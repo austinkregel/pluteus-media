@@ -292,6 +292,24 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
       assert rows("edition_isbn") == [["9780107716882", "OL2M"]]
     end
 
+    test "a redirect's location is held as the key it names, path or bare, or as written" do
+      # Each form as the October 2026 dump writes one: with its path, bare, an edition
+      # merged into an author, and a line of free text with a tab in it.
+      held!([], [
+        redirect("/books/OL1M", "/books/OL2M"),
+        redirect("/books/OL3M", "OL4M"),
+        redirect("/books/OL5M", "/authors/OL6120853A"),
+        redirect("/books/OL7M", "Diplomatarium\tIslandicum, Bd. 1")
+      ])
+
+      assert rows("redirect") == [
+               ["OL1M", "OL2M"],
+               ["OL3M", "OL4M"],
+               ["OL5M", "/authors/OL6120853A"],
+               ["OL7M", "Diplomatarium\tIslandicum, Bd. 1"]
+             ]
+    end
+
     test "an edition the publisher keyed by its Internet Archive item is held by that key" do
       # One of the three such records in the October 2026 dump, as the publisher wrote it.
       held!([
