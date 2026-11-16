@@ -89,6 +89,109 @@ defmodule Pluteus.Publication do
     end
   end
 
+  @typedoc """
+  One identifier a package document states: its value as written, the scheme an EPUB 2
+  package names in its `opf:scheme` attribute, and each `identifier-type` an EPUB 3
+  package refines it with, as the refinement's scheme and value.
+  """
+  @type stated_identifier :: %{
+          value: String.t(),
+          scheme: String.t() | nil,
+          types: [{String.t() | nil, String.t()}]
+        }
+
+  @doc """
+  The identifiers the publication's package document states, in the order it states them.
+  """
+  @spec identifiers(String.t()) :: {:ok, [stated_identifier()]} | {:error, refusal()}
+  def identifiers(location) do
+    with {:ok, package} <- package(location),
+         {:ok, bytes} <- entry(location, package, @structure) do
+      stated(bytes, package)
+    end
+  end
+
+  @doc """
+  The identifiers a package document read on its own states — the `metadata.opf` a
+  library manager writes beside a book — refused where its root is not a package, since
+  a document of another kind states no publication's identifiers. `name` says which
+  document it is in a refusal.
+  """
+  @spec package_identifiers(binary(), String.t()) ::
+          {:ok, [stated_identifier()]} | {:error, refusal()}
+  def package_identifiers(bytes, name) do
+    with {:ok, read} <- parse(bytes, name, &root/3, nil) do
+      case read do
+        "package" -> stated(bytes, name)
+        other -> {:error, {:unreadable, name, {:not_a_package, other}}}
+      end
+    end
+  end
+
+  defp root({:startElement, _uri, name, _qname, _attributes}, _location, nil), do: folded(name)
+  defp root(_event, _location, read), do: read
+
+  @dublin_core ~c"http://purl.org/dc/elements/1.1/"
+
+  defp stated(bytes, name) do
+    state = %{identifiers: [], types: %{}, open: nil}
+
+    with {:ok, read} <- parse(bytes, name, &identifying/3, state) do
+      {:ok,
+       read.identifiers
+       |> Enum.reverse()
+       |> Enum.map(fn {id, identifier} ->
+         Map.put(identifier, :types, Enum.reverse(Map.get(read.types, id, [])))
+       end)}
+    end
+  end
+
+  # A `dc:identifier` is read whole, its text gathered until it ends. A `meta` refining
+  # one names it by `#id`, and its text is the type.
+  defp identifying({:startElement, @dublin_core, ~c"identifier", _qname, attributes}, _, read) do
+    open = %{
+      kind: :identifier,
+      id: attribute(attributes, "id"),
+      scheme: attribute(attributes, "scheme"),
+      text: []
+    }
+
+    %{read | open: open}
+  end
+
+  defp identifying({:startElement, _uri, ~c"meta", _qname, attributes}, _location, read) do
+    with "identifier-type" <- attribute(attributes, "property"),
+         "#" <> id <- attribute(attributes, "refines") do
+      %{
+        read
+        | open: %{kind: :type, refines: id, scheme: attribute(attributes, "scheme"), text: []}
+      }
+    else
+      _another_meta -> read
+    end
+  end
+
+  defp identifying({:characters, text}, _location, %{open: %{} = open} = read),
+    do: %{read | open: %{open | text: [open.text, to_string(text)]}}
+
+  defp identifying({:endElement, @dublin_core, ~c"identifier", _qname}, _location, read) do
+    %{id: id, scheme: scheme, text: text} = read.open
+    identifier = %{value: text |> IO.iodata_to_binary() |> String.trim(), scheme: scheme}
+    %{read | identifiers: [{id, identifier} | read.identifiers], open: nil}
+  end
+
+  defp identifying(
+         {:endElement, _uri, ~c"meta", _qname},
+         _location,
+         %{open: %{kind: :type}} = read
+       ) do
+    %{refines: id, scheme: scheme, text: text} = read.open
+    type = {scheme, text |> IO.iodata_to_binary() |> String.trim()}
+    %{read | types: Map.update(read.types, id, [type], &[type | &1]), open: nil}
+  end
+
+  defp identifying(_event, _location, read), do: read
+
   # The container names the package document and nothing else is read from it. A
   # publication may declare several renditions; the first is the one it opens with.
   defp package(location) do
