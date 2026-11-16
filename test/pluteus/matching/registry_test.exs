@@ -164,6 +164,17 @@ defmodule Pluteus.Matching.RegistryTest do
       assert Registry.stated_on("mbdump.tar.bz2", "mbdump.tar.bz2") == :error
     end
 
+    test "a book's ISBN is read from an EPUB's package, in each of the four ways one says so" do
+      # §9.3: what decides an identifier is an ISBN is the registry's, not the reader's.
+      assert %{
+               formats: ["fmt/483"],
+               schemes: ["isbn"],
+               identifier_types: %{"onix:codelist5" => ["15"]},
+               prefixes: ["urn:isbn:", "isbn:"],
+               bare_prefixes: ["978", "979"]
+             } = Registry.package_keys!("open_library")
+    end
+
     test "a corpus whose entry names no address cannot be fetched" do
       assert_raise KeyError, fn -> Registry.fetch!("discogs") end
     end
