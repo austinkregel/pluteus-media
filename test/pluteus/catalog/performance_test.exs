@@ -26,7 +26,7 @@ defmodule Pluteus.Catalog.PerformanceTest do
     end
 
     test "its vocabulary is closed, and an open attribute has none" do
-      assert WorkTypes.vocabulary("performance") == ~w(studio live demo remix alternate)
+      assert WorkTypes.vocabulary("performance") == ~w(studio live demo remix alternate cover)
       assert WorkTypes.vocabulary("key") == nil
     end
 
@@ -38,7 +38,7 @@ defmodule Pluteus.Catalog.PerformanceTest do
 
       assert [message] = errors_on(changeset).significant_attributes
       assert message =~ ~s(gives performance the value "bootleg")
-      assert message =~ "studio, live, demo, remix, alternate"
+      assert message =~ "studio, live, demo, remix, alternate, cover"
     end
 
     test "a type that does not name it refuses it" do
