@@ -42,7 +42,7 @@ defmodule Pluteus.Workers.FetchCorpusFile do
       url: said.url,
       length: said.length,
       last_modified: DateTime.to_iso8601(said.last_modified),
-      sha256: said.sha256
+      digests: said.digests
     })
   end
 
@@ -55,7 +55,7 @@ defmodule Pluteus.Workers.FetchCorpusFile do
       url: Map.fetch!(args, "url"),
       length: Map.fetch!(args, "length"),
       last_modified: last_modified,
-      sha256: Map.fetch!(args, "sha256")
+      digests: Map.fetch!(args, "digests")
     }
 
     deadline = System.monotonic_time(:millisecond) + @budget_ms
