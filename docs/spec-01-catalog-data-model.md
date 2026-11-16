@@ -447,7 +447,7 @@ different rendering of the same material means a new expression.
 | Case | Treatment | Link |
 | --- | --- | --- |
 | Adaptation across form (film of a novel) | New work | LRM-R22 |
-| Cover | New work, created by the performer | LRM-R22 |
+| Cover | New expression, performed by the covering artist | LRM-R2 |
 | Remix with new composition | New work | LRM-R22 |
 | Remix that is a transform only | New expression | LRM-R24 |
 | Live version | New expression | LRM-R2 |
@@ -459,8 +459,12 @@ Notes:
 
 Adaptation across form is settled by LRM itself, not by this document.
 
-For covers, the original author is reached through LRM-R22 rather than by direct
-attribution. This is correct: the cover artist created something new.
+A cover is still the song. Another artist performing it renders the same material,
+as a live version does, so it realizes the original's work: the song's author is
+credited on the work, and the covering artist on the expression that is their
+performance. A cover that rewrites the song — new lyrics, a new composition — is
+the case the test above makes a new work, and is not a cover in this table's
+sense.
 
 "Remix" does not map to a single treatment. A remix introducing new percussion,
 restructured arrangement, or new tempo and time signature is a new composition.
@@ -516,15 +520,16 @@ registry's:
 | demo | a preliminary recording made ahead of the finished one |
 | remix | a finished recording reworked by changing its mix |
 | alternate | the same performer giving the song another arrangement or delivery: an alternate take, a re-recording, a stripped version |
+| cover | another artist's performance of the song |
 
-Two recordings of one song by one performer differ as a live take differs from
-the studio one, or a demo from the finished recording, and LRM's musical
-attributes do not reach that: key and medium of performance can agree across
-every one of them. Performance measures distance from the canonical form as the
-others do. A work whose representative performance is studio places its live,
-demo and alternate recordings one step further from it, which is what lets §8.6
-resolve to the recording a household treats as the song. A cover is not among
-these: it is a work of its own ([ANNEX-A] §A.1).
+Two recordings of one song differ as a live take differs from the studio one, a
+demo from the finished recording, or another artist's cover from the original
+(§6.4), and LRM's musical attributes do not reach that: key and medium of
+performance can agree across every one of them. Performance measures distance
+from the canonical form as the others do. A work whose representative
+performance is studio places its live, demo, alternate and cover recordings one
+step further from it, which is what lets §8.6 resolve to the recording a
+household treats as the song.
 
 **These measure distance from the canonical form, and do nothing else.** They
 order expressions where a work has several (§8.6); where it has one, the
