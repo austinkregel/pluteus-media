@@ -11,8 +11,10 @@ defmodule Pluteus.Matching.BookKeysTest do
 
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.Place
   alias Pluteus.Matching.BookKeys
 
   @t0 ~U[2026-11-16 12:00:00.000000Z]
@@ -107,6 +109,35 @@ defmodule Pluteus.Matching.BookKeysTest do
         ])
 
       assert carried(id) == {:ok, %{"isbn" => ["9781098150624"]}}
+    end
+
+    test "a metadata companion of another name is another kind of document, and not read", %{
+      inbox: inbox
+    } do
+      # A `.plexmatch` beside a text file, as the development library holds one: not XML.
+      %{"notes.txt" => id} =
+        place!(inbox, [
+          {"notes.txt", "Torrent downloaded from somewhere.\n"},
+          {".plexmatch", "title: King of the Hill\nyear: 1997\n"}
+        ])
+
+      manifestation =
+        Repo.get!(DigitalItem, Ingest.get_acquisition!(id).digital_item_id).manifestation_id
+
+      assert [_plexmatch] = Catalog.associated(manifestation, Place.companion_link("metadata"))
+
+      assert carried(id) == {:ok, %{}}
+    end
+
+    test "a metadata.opf that will not parse is said", %{inbox: inbox} do
+      %{"book.epub" => id} =
+        place!(inbox, [
+          {"book.epub", epub(package([{"urn:uuid:3f0e8c1a-8f1d-4a1e-9c1e-2b3c4d5e6f70", ""}]))},
+          {"metadata.opf", "<package><metadata>"}
+        ])
+
+      assert {:error, {"package_unreadable", %{"unreadable" => unreadable}}} = carried(id)
+      assert unreadable =~ "metadata.opf"
     end
   end
 end
