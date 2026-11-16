@@ -1,0 +1,212 @@
+defmodule Pluteus.Corpus.OpenLibraryTest do
+  @moduledoc """
+  Open Library's dumps are fetched from the item its latest address redirects to, dated
+  by the name of the file it redirects to, and verified against the SHA-1 the Internet
+  Archive's file list states for each file (spec-05 §5.7).
+
+  Against a real HTTP server on this host laid out as the publisher and the Internet
+  Archive lay out a dump, because what is under test is what they state and what the
+  fetch makes of it.
+  """
+
+  use Pluteus.DataCase, async: false
+
+  alias Pluteus.Corpus
+  alias Pluteus.Corpus.Acquire
+  alias Pluteus.Ingest
+
+  @corpus "open_library"
+  @at ~U[2026-11-02 15:28:54Z]
+
+  defmodule Server do
+    @moduledoc false
+    import Plug.Conn
+
+    def init(served), do: served
+
+    # Serves whatever path the test put in the agent: a body with the last-modified time
+    # it announces, or a redirect.
+    def call(conn, served) do
+      case Agent.get(served, &Map.fetch!(&1, conn.request_path)) do
+        {:redirect, location} ->
+          conn |> put_resp_header("location", location) |> send_resp(302, "")
+
+        {body, last_modified} ->
+          conn
+          |> put_resp_header("last-modified", http_date(last_modified))
+          |> send_resp(200, body)
+      end
+    end
+
+    defp http_date(datetime), do: Calendar.strftime(datetime, "%a, %d %b %Y %H:%M:%S GMT")
+  end
+
+  setup do
+    {:ok, served} = Agent.start_link(fn -> %{} end)
+
+    {:ok, server} =
+      Bandit.start_link(plug: {Server, served}, ip: {127, 0, 0, 1}, port: 0, startup_log: false)
+
+    {:ok, {_address, port}} = ThousandIsland.listener_info(server)
+    origin = "http://127.0.0.1:#{port}"
+
+    on_exit(fn -> File.rm_rf!(Path.join(Corpus.directory(), @corpus)) end)
+
+    %{
+      served: served,
+      origin: origin,
+      options: [from: origin <> "/download/", redirect: origin <> "/data/latest.txt.gz"]
+    }
+  end
+
+  defp sha1(bytes), do: :sha |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
+
+  # A dump's item under `/download/ol_dump_<date>/`, its file list stating each file's
+  # SHA-1 as the Internet Archive writes it, and the latest address redirecting to its
+  # editions file. `stated` overrides what the list says of a file.
+  defp dump(served, origin, date, files, stated \\ %{}) do
+    item = "/download/ol_dump_#{date}/"
+
+    listed =
+      for {name, body} <- files do
+        """
+          <file name="#{name}" source="original">
+            <mtime>1793632351</mtime>
+            <size>#{byte_size(body)}</size>
+            <md5>#{:md5 |> :crypto.hash(body) |> Base.encode16(case: :lower)}</md5>
+            <sha1>#{Map.get(stated, name, sha1(body))}</sha1>
+            <format>GZIP</format>
+          </file>
+        """
+      end
+
+    list = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <files>
+      <file name="ol_dump_#{date}_files.xml" source="original">
+        <format>Metadata</format>
+        <md5>cbbc08b5129d407c72cafe98dde50bfc</md5>
+        <summation>md5</summation>
+      </file>
+    #{listed}</files>
+    """
+
+    paths =
+      files
+      |> Map.new(fn {name, body} -> {item <> name, {body, @at}} end)
+      |> Map.put(item <> "ol_dump_#{date}_files.xml", {list, @at})
+      |> Map.put(
+        "/data/latest.txt.gz",
+        {:redirect, "#{origin}#{item}ol_dump_editions_#{date}.txt.gz"}
+      )
+
+    Agent.update(served, &Map.merge(&1, paths))
+  end
+
+  defp files(date) do
+    [
+      {"ol_dump_editions_#{date}.txt.gz", "the editions"},
+      {"ol_dump_redirects_#{date}.txt.gz", "the redirects"}
+    ]
+  end
+
+  describe "§5.7. A snapshot is the dump the latest address redirects to" do
+    test "dated by the file's name, and each file recorded with the SHA-1 it agreed with", %{
+      served: served,
+      origin: origin,
+      options: options
+    } do
+      dump(served, origin, "2026-10-31", files("2026-10-31"))
+
+      assert {:ok, snapshot} = Acquire.fetch(@corpus, options)
+      assert snapshot.stated_on == ~D[2026-10-31]
+      assert snapshot.state == :verified
+
+      assert snapshot.files["ol_dump_editions_2026-10-31.txt.gz"] == %{
+               "url" =>
+                 "#{origin}/download/ol_dump_2026-10-31/ol_dump_editions_2026-10-31.txt.gz",
+               "size" => byte_size("the editions"),
+               "last_modified" => "2026-11-02T15:28:54Z",
+               "sha1" => sha1("the editions")
+             }
+
+      assert snapshot.files["ol_dump_redirects_2026-10-31.txt.gz"]["sha1"] ==
+               sha1("the redirects")
+    end
+
+    test "a file whose SHA-1 is not the one listed refuses the snapshot", %{
+      served: served,
+      origin: origin,
+      options: options
+    } do
+      file = "ol_dump_redirects_2026-10-31.txt.gz"
+      dump(served, origin, "2026-10-31", files("2026-10-31"), %{file => sha1("other")})
+
+      assert {:refused, refused} = Acquire.fetch(@corpus, options)
+      assert refused.refused_because == "digest_disagrees"
+      assert Corpus.current(@corpus) == nil
+
+      assert [finding] = Enum.filter(Ingest.open_findings(), &(&1.corpus == @corpus))
+
+      assert finding.detail == %{
+               "file" => file,
+               "algorithm" => "sha1",
+               "stated" => sha1("other"),
+               "fetched" => sha1("the redirects"),
+               "stated_on" => "2026-10-31"
+             }
+    end
+
+    test "a file list naming no entry for one of the files begins nothing", %{
+      served: served,
+      origin: origin,
+      options: options
+    } do
+      dump(served, origin, "2026-10-31", Enum.take(files("2026-10-31"), 1))
+
+      assert Acquire.begin(@corpus, options) ==
+               {:error, {:no_checksum, "ol_dump_redirects_2026-10-31.txt.gz"}}
+
+      assert Corpus.Repo.aggregate(Corpus.Snapshot, :count) == 0
+    end
+
+    test "a redirect to anything but one of the snapshot's files begins nothing", %{
+      served: served,
+      origin: origin,
+      options: options
+    } do
+      for location <- [
+            "#{origin}/download/ol_dump_2026-10-31/ol_dump_works_2026-10-31.txt.gz",
+            "#{origin}/download/ol_dump_editions_2026-10-31.txt.gz",
+            "https://elsewhere.example/download/ol_dump_2026-10-31/ol_dump_editions_2026-10-31.txt.gz"
+          ] do
+        Agent.update(served, &Map.put(&1, "/data/latest.txt.gz", {:redirect, location}))
+
+        assert Acquire.begin(@corpus, options) == {:error, {:redirects_to_no_snapshot, location}}
+      end
+
+      assert Corpus.Repo.aggregate(Corpus.Snapshot, :count) == 0
+    end
+
+    test "a file fetched over several jobs comes from the item it began in", %{
+      served: served,
+      origin: origin,
+      options: options
+    } do
+      dump(served, origin, "2026-10-31", files("2026-10-31"))
+      {:ok, snapshot, [{editions, said} | _rest]} = Acquire.begin(@corpus, options)
+
+      assert :paused =
+               Acquire.fetch_file(snapshot, editions, said,
+                 until: System.monotonic_time(:millisecond) - 1
+               )
+
+      # The publisher's next dump, published while this one was still arriving.
+      dump(served, origin, "2026-11-30", files("2026-11-30"))
+
+      assert {:fetched, fetched} = Acquire.fetch_file(snapshot, editions, said)
+      assert fetched.stated_on == ~D[2026-10-31]
+      assert fetched.files[editions]["sha1"] == sha1("the editions")
+    end
+  end
+end
