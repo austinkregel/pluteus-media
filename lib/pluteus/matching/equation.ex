@@ -27,6 +27,7 @@ defmodule Pluteus.Matching.Equation do
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Aggregation
   alias Pluteus.Catalog.Asset
+  alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.Embodiment
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
@@ -62,11 +63,16 @@ defmodule Pluteus.Matching.Equation do
 
         {:ok, _decided} = Dedup.decide(candidate.id, level, Principals.system!().id)
 
+        moving =
+          moving
+          |> Map.put("carried", carry_credits(moving))
+          |> Map.put("recycled", recycled(moving))
+
         moved =
           Map.merge(pair, %{
             "candidate" => candidate.id,
             "decision" => Atom.to_string(level),
-            "moved" => Map.put(moving, "recycled", recycled(moving))
+            "moved" => moving
           })
 
         report!(record, moved)
@@ -151,6 +157,36 @@ defmodule Pluteus.Matching.Equation do
     }
   end
 
+  # A work gathers every performance of a song, a cover among them (spec-01 §6.4), and
+  # placement credits a track's performers on its work. The work an expression is moved
+  # out of is recycled once it holds nothing, which would leave its performers credited on
+  # a res nobody reaches and the performance reading as the surviving work's. So what the
+  # emptied work credited goes with the expressions that leave it, credited on each, and
+  # the copies made are recorded so an undo removes exactly them.
+  #
+  # Where two expressions become one there is nothing to carry: one recording is one
+  # performance, by whoever the surviving one credits.
+  defp carry_credits(%{"expressions" => expressions}) do
+    for {expression, work} <- expressions,
+        credit <- Repo.all(from c in Credit, where: c.work_id == ^work, order_by: c.id) do
+      %Credit{}
+      |> Credit.changeset(%{
+        expression_id: expression,
+        role: credit.role,
+        position: credit.position,
+        name: credit.name,
+        musicbrainz_id: credit.musicbrainz_id,
+        agent_id: credit.agent_id,
+        agent_kind: credit.agent_kind,
+        provenance: credit.provenance
+      })
+      |> Repo.insert!()
+      |> Map.fetch!(:id)
+    end
+  end
+
+  defp carry_credits(_one_expression), do: []
+
   # The recyclings now holding what the decision emptied.
   defp recycled(%{"from" => from, "from_work" => work}), do: recyclings([from, work])
   defp recycled(%{"expressions" => expressions}), do: recyclings(Map.values(expressions))
@@ -190,6 +226,7 @@ defmodule Pluteus.Matching.Equation do
     Repo.transaction(fn ->
       for recycling <- moved["recycled"], do: {:ok, _} = Lifecycle.restore(recycling)
       put_back(moved)
+      uncarry(moved)
 
       candidate
       |> Candidate.decision_changeset(%{
@@ -216,6 +253,18 @@ defmodule Pluteus.Matching.Equation do
   defp put_back(%{"expressions" => expressions}) do
     for {expression, work} <- expressions, do: {:ok, _} = Catalog.realize(work, expression)
   end
+
+  # The credits carried to the moved expressions go, and each is again credited only on the
+  # work it is back under. A record naming no carried credits has none to remove.
+  defp uncarry(%{"carried" => carried}) do
+    {count, _} = Repo.delete_all(from c in Credit, where: c.id in ^carried)
+
+    if count != length(carried) do
+      raise "an equation carried #{length(carried)} credits and #{count} were still held"
+    end
+  end
+
+  defp uncarry(_carried_nothing), do: :ok
 
   # A selection carried to the survivor goes back to the expression it was of; one dropped
   # because its aggregate selected the survivor already is made again beside that one.
