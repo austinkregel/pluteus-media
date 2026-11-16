@@ -59,7 +59,7 @@ defmodule PluteusWeb.RecordingsApiTest do
         })
         |> json_response(422)
 
-      assert inspect(body["detail"]) =~ "studio, live, demo, remix, alternate"
+      assert inspect(body["detail"]) =~ "studio, live, demo, remix, alternate, cover"
     end
 
     test "a request naming no attributes object is refused", %{conn: conn} do
