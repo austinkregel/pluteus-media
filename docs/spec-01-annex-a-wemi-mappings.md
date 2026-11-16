@@ -48,7 +48,8 @@ release, as a manifestation, does have parts — media and tracks, through
 LRM-R26 — and track order is the positions on those (spec-01 §12.1), never on
 an asset and never repeated on the aggregation.
 
-Covers and remixes follow §6.4: a cover is a new work via LRM-R22; a nightcore
+Covers and remixes follow §6.4: a cover is another performance of the song, so
+another expression of its work, credited to the artist performing it; a nightcore
 or sped-up edit is a new expression via LRM-R24.
 
 ## A.2 Film
@@ -232,10 +233,9 @@ carries an authored attribute beside its own:
 | Graphic narrative | language, colourization | authored |
 | Software | platform, revision | authored |
 
-Musical's authored attribute is performance — studio, live, demo, remix or
-alternate — because the recordings a household holds of one song by one performer
-differ in exactly that, and LRM's key and medium of performance can agree across
-all of them. spec-01 §6.5 defines its values.
+Musical's authored attribute is performance — studio, live, demo, remix, alternate
+or cover — because the recordings a household holds of one song differ in exactly
+that, and LRM's key and medium of performance can agree across all of them. spec-01 §6.5 defines its values.
 
 LRM's *art works* row gives medium of execution, which suits a painting and says
 nothing useful about a photograph — hence a still image row of its own. Personal
