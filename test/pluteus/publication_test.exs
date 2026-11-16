@@ -175,6 +175,87 @@ defmodule Pluteus.PublicationTest do
     end
   end
 
+  describe "spec-05 §9.3. A package states its identifiers, and how it says what each is" do
+    test "an EPUB 3 package refines an identifier with its type", %{at: at} do
+      package = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <dc:identifier id="pub-id">978-1-098-15399-1</dc:identifier>
+          <meta refines="#pub-id" property="identifier-type" scheme="onix:codelist5">15</meta>
+          <dc:identifier id="uuid">urn:uuid:3f0e8c1a-8f1d-4a1e-9c1e-2b3c4d5e6f70</dc:identifier>
+          <meta property="dcterms:modified">2026-05-13T17:41:39Z</meta>
+          <dc:title>Learning API Styles</dc:title>
+        </metadata>
+        <manifest/>
+        <spine/>
+      </package>
+      """
+
+      Storage.put(
+        at,
+        archive([
+          {"META-INF/container.xml", container("OPS/book.opf")},
+          {"OPS/book.opf", package}
+        ])
+      )
+
+      assert Publication.identifiers(at) ==
+               {:ok,
+                [
+                  %{value: "978-1-098-15399-1", scheme: nil, types: [{"onix:codelist5", "15"}]},
+                  %{
+                    value: "urn:uuid:3f0e8c1a-8f1d-4a1e-9c1e-2b3c4d5e6f70",
+                    scheme: nil,
+                    types: []
+                  }
+                ]}
+    end
+
+    test "an EPUB 2 package names an identifier's scheme in an attribute", %{at: at} do
+      package = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+          <dc:identifier opf:scheme="URI" id="id">http://www.gutenberg.org/1342</dc:identifier>
+          <dc:identifier opf:scheme="ISBN">0-8044-2957-X</dc:identifier>
+        </metadata>
+        <manifest/>
+        <spine/>
+      </package>
+      """
+
+      Storage.put(
+        at,
+        archive([{"META-INF/container.xml", container("content.opf")}, {"content.opf", package}])
+      )
+
+      assert Publication.identifiers(at) ==
+               {:ok,
+                [
+                  %{value: "http://www.gutenberg.org/1342", scheme: "URI", types: []},
+                  %{value: "0-8044-2957-X", scheme: "ISBN", types: []}
+                ]}
+    end
+
+    test "a package read on its own states the same, and another document states none" do
+      package = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <dc:identifier>isbn:9781492052203</dc:identifier>
+        </metadata>
+      </package>
+      """
+
+      assert Publication.package_identifiers(package, "metadata.opf") ==
+               {:ok, [%{value: "isbn:9781492052203", scheme: nil, types: []}]}
+
+      assert Publication.package_identifiers("<movie><title>A film</title></movie>", "film.nfo") ==
+               {:error, {:unreadable, "film.nfo", {:not_a_package, "movie"}}}
+    end
+  end
+
   # A publication whose spine is every document given, in the order given, which is what
   # makes the order assertable: the archive holds them in whichever order it likes.
   defp held(location, spine, beside \\ %{}) do
