@@ -105,10 +105,16 @@ defmodule PluteusWeb.WriteController do
   def propose(conn, _params),
     do: Native.invalid(conn, "a proposal names the two res it is about, as left_id and right_id")
 
-  def decide(conn, %{"id" => id, "decision" => decision}) when is_map_key(@decisions, decision) do
+  # A decision at a level of sameness names the half that survives, as `kept`.
+  def decide(conn, %{"id" => id, "decision" => decision} = params)
+      when is_map_key(@decisions, decision) do
+    opts = for {"kept", kept} <- params, do: {:kept, kept}
+
     Native.write(
       conn,
-      fn -> Dedup.decide(id, Map.fetch!(@decisions, decision), conn.assigns.principal.id) end,
+      fn ->
+        Dedup.decide(id, Map.fetch!(@decisions, decision), conn.assigns.principal.id, opts)
+      end,
       fn conn, candidate ->
         json(conn, %{"id" => candidate.id, "decision" => candidate.decision})
       end
