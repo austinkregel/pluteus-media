@@ -139,10 +139,15 @@ defmodule Pluteus.Matching.Registry do
   Where a fetched corpus's files are, which files they are, how each is verified, and what
   states the snapshot's date (§5.7, §15).
 
-  A file is verified by its size against the length announced for it, or by its digest
-  against the publisher's checksum file. The date is the last-modified time the files
-  agree on, or the name of the directory a pointer file names, where the publisher keeps
-  each snapshot in a directory of its own.
+  A file is verified by its size against the length announced for it, by its SHA-256
+  against the publisher's checksum file, or by its SHA-1 against the file list the
+  Internet Archive keeps for an item. The date is the last-modified time the files agree
+  on, the name of the directory a pointer file names, where the publisher keeps each
+  snapshot in a directory of its own, or the file a fixed address redirects to, where the
+  publisher names each snapshot's files for its date.
+
+  A file named for its snapshot's date writes `{stated_on}` where the date goes, and
+  `named/2` gives the name a snapshot's file has.
 
   A corpus whose entry gives none of this is not yet acquirable, and asking raises rather
   than guessing at an address.
@@ -150,8 +155,8 @@ defmodule Pluteus.Matching.Registry do
   @spec fetch!(String.t()) :: %{
           from: String.t(),
           files: [String.t()],
-          verified_by: :size | {:sha256, String.t()},
-          stated_by: :last_modified | {:pointer, String.t()},
+          verified_by: :size | {:sha256, String.t()} | {:files_xml, String.t()},
+          stated_by: :last_modified | {:pointer, String.t()} | {:redirect, String.t()},
           every_months: pos_integer()
         }
   def fetch!(corpus) do
@@ -237,9 +242,38 @@ defmodule Pluteus.Matching.Registry do
 
   defp verified_by("size", _entry), do: :size
   defp verified_by("sha256", entry), do: {:sha256, Map.fetch!(entry, "checksums")}
+  defp verified_by("files_xml", entry), do: {:files_xml, Map.fetch!(entry, "checksums")}
 
   defp stated_by("last_modified", _entry), do: :last_modified
   defp stated_by("pointer", entry), do: {:pointer, Map.fetch!(entry, "pointer")}
+  defp stated_by("redirect", entry), do: {:redirect, Map.fetch!(entry, "redirect")}
+
+  @stated_on "{stated_on}"
+
+  @doc """
+  The name a snapshot's file has: the registry's name, with the snapshot's date where the
+  name writes `{stated_on}`. A name with no such place is the same for every snapshot.
+  """
+  @spec named(String.t(), Date.t()) :: String.t()
+  def named(file, %Date{} = stated_on),
+    do: String.replace(file, @stated_on, Date.to_iso8601(stated_on))
+
+  @doc """
+  The date a file's name states, read against the registry's name for it: `{:ok, date}`
+  where the name is the registry's with an ISO 8601 date in place of `{stated_on}`, and
+  `:error` where it is not, or where the registry's name has no place for a date.
+  """
+  @spec stated_on(String.t(), String.t()) :: {:ok, Date.t()} | :error
+  def stated_on(file, name) do
+    with [before, rest] <- String.split(file, @stated_on, parts: 2),
+         between when between >= 0 <- byte_size(name) - byte_size(before) - byte_size(rest),
+         true <- String.starts_with?(name, before) and String.ends_with?(name, rest),
+         {:ok, stated_on} <- Date.from_iso8601(binary_part(name, byte_size(before), between)) do
+      {:ok, stated_on}
+    else
+      _not_this_file -> :error
+    end
+  end
 
   @doc """
   The order of evidence rank the deployment applies (§5.3).
