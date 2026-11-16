@@ -3,23 +3,30 @@ defmodule Pluteus.Catalog.Selection do
   Which of a work's expressions a principal is given (spec-01 §8.6, [spec-10] §8.1).
 
   §8.1 requires the primary action resolve to a specific expression without asking, and
-  §8.6 says how: "Selection therefore returns the preferred expression where available and
-  the default otherwise." Three things answer, in that order.
+  orders the answers: what the principal chose, then distance from the representative
+  expression, then, where distance does not separate them, the principal's preference among
+  the nearest; where that too is silent, the surface asks once.
 
   **What the principal chose.** §8.1's ask-once answer, where one was recorded and the
   expression it names still realizes the work.
 
-  **What the principal prefers.** Their `audio_language` range, matched against the
-  expression's own resolved name by [RFC4647] basic filtering — the same matching §6.1's
-  language step uses. Placement names each parallel expression of a container by the
-  language of its audio, so the language of the expression is in its nomen rather than among
-  §6.5's attributes: a moving image's significant attributes are aspect ratio and
-  colourization, and every expression of one container shares both.
-
   **What the work is.** `Pluteus.Catalog.Distance`'s ordering, nearest the canonical form
   first, which §8.6 prefers to container track order "so that 'original audio' derives from
-  what the work is rather than from how the file was muxed". Ties break on the identifier,
-  so the answer is the same across calls as §7.4 requires.
+  what the work is rather than from how the file was muxed". One expression nearest of all
+  answers.
+
+  **What the principal prefers**, among the expressions equally nearest. Their
+  `audio_language` range, matched against the expression's own resolved name by [RFC4647]
+  basic filtering — the same matching §6.1's language step uses. Placement names each
+  parallel expression of a container by the language of its audio, so the language of the
+  expression is in its nomen rather than among §6.5's attributes: a moving image's
+  significant attributes are aspect ratio and colourization, and every expression of one
+  container shares both.
+
+  **Nothing tells them apart.** The first of the nearest by identifier is given, so acting
+  never waits on a choice and the answer is the same across calls as §7.4 requires, and the
+  answer says it is `:tied` and which expressions tie, so the surface says nobody chose it
+  and asks.
 
   A work with no live expression raises. §8.6's promise that selection is never empty rests
   on the container's default track always being present, which is a fact about a container
@@ -45,9 +52,10 @@ defmodule Pluteus.Catalog.Selection do
   @typedoc """
   What a principal is given for a work.
 
-  `by` says which of the three answered, which is what §8.6:794 needs: where the resolved
-  expression is not what the principal's preference asked for, the surface indicates it
-  unobtrusively, and it can only do that if it is told.
+  `by` says what answered, which is what §8.6:794 needs: where the resolved expression is
+  not what the principal's preference asked for, the surface indicates it unobtrusively, and
+  it can only do that if it is told. `tied` names the expressions nothing told apart where
+  `by` is `:tied`, the one given among them, and is empty otherwise.
 
   `digital_item` is the file the action would act on, and is nil for a work the household
   describes but holds no file for (spec-01 §5.2). There is nothing to act on then, and
@@ -57,7 +65,8 @@ defmodule Pluteus.Catalog.Selection do
           expression: Expression.t(),
           digital_item: Ecto.UUID.t() | nil,
           alternatives: non_neg_integer(),
-          by: :only | :chosen | :preferred | :nearest
+          by: :only | :chosen | :nearest | :preferred | :tied,
+          tied: [Ecto.UUID.t()]
         }
 
   @doc """
@@ -74,21 +83,22 @@ defmodule Pluteus.Catalog.Selection do
         raise ArgumentError, "work #{work_id} has no expression to select among"
 
       [only] ->
-        answer(only, :only, 0)
+        answer({only, :only, []}, 0)
 
       expressions ->
-        {expression, by} = decide(work_id, principal_id, profile, expressions)
-
-        answer(expression, by, length(expressions) - 1)
+        work_id
+        |> decide(principal_id, profile, expressions)
+        |> answer(length(expressions) - 1)
     end
   end
 
-  defp answer(expression, by, alternatives) do
+  defp answer({expression, by, tied}, alternatives) do
     %{
       expression: expression,
       digital_item: carrier(expression.id),
       alternatives: alternatives,
-      by: by
+      by: by,
+      tied: tied
     }
   end
 
@@ -149,12 +159,22 @@ defmodule Pluteus.Catalog.Selection do
   end
 
   defp decide(work_id, principal_id, profile, expressions) do
-    standing = Enum.find(expressions, &(&1.id == chosen(principal_id, work_id)))
+    case Enum.find(expressions, &(&1.id == chosen(principal_id, work_id))) do
+      nil -> unchosen(work_id, principal_id, profile, expressions)
+      standing -> {standing, :chosen, []}
+    end
+  end
 
-    cond do
-      standing -> {standing, :chosen}
-      wanted = preferred(principal_id, profile, expressions) -> {wanted, :preferred}
-      true -> {nearest(work_id, expressions), :nearest}
+  defp unchosen(work_id, principal_id, profile, expressions) do
+    case nearest(work_id, expressions) do
+      [nearest] ->
+        {nearest, :nearest, []}
+
+      [first | _] = tied ->
+        case preferred(principal_id, profile, tied) do
+          nil -> {first, :tied, Enum.map(tied, & &1.id)}
+          wanted -> {wanted, :preferred, []}
+        end
     end
   end
 
@@ -176,11 +196,13 @@ defmodule Pluteus.Catalog.Selection do
     end)
   end
 
+  # Every expression at the least distance from the work, in identifier order.
   defp nearest(work_id, expressions) do
     work = Repo.get!(Work, work_id)
+    significant = Representative.significant(work_id)
+    [closest | _] = ordered = Distance.order(expressions, work, significant)
+    least = Distance.of(work, closest, significant)
 
-    expressions
-    |> Distance.order(work, Representative.significant(work_id))
-    |> hd()
+    Enum.take_while(ordered, &(Distance.of(work, &1, significant) == least))
   end
 end
