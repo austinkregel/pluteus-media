@@ -94,6 +94,9 @@ config :pluteus, Oban,
       # MusicBrainz begins an export at about 00:20 UTC on Wednesdays and Saturdays and
       # finishes its archives by about 05:15.
       {"0 7 * * *", Pluteus.Workers.AcquireCorpus, args: %{corpus: "musicbrainz"}},
+      # Open Library dumps monthly; the October 2026 dump's files were last modified two
+      # days after the date it is named for, and the worker asks nothing until one is due.
+      {"0 9 * * *", Pluteus.Workers.AcquireCorpus, args: %{corpus: "open_library"}},
       # spec-05 §7: matching runs on a schedule over the catalog, never because of a render
       # or a search (§14).
       {"*/5 * * * *", Pluteus.Workers.KeyPositions},
@@ -101,7 +104,10 @@ config :pluteus, Oban,
       {"2-59/5 * * * *", Pluteus.Workers.ApplyPositions},
       {"3-59/5 * * * *", Pluteus.Workers.KeyMusic},
       {"4-59/5 * * * *", Pluteus.Workers.ResolveMusic},
-      {"*/5 * * * *", Pluteus.Workers.ApplyMusic}
+      {"*/5 * * * *", Pluteus.Workers.ApplyMusic},
+      {"1-59/5 * * * *", Pluteus.Workers.KeyBooks},
+      {"2-59/5 * * * *", Pluteus.Workers.ResolveBooks},
+      {"3-59/5 * * * *", Pluteus.Workers.ApplyBooks}
     ]
   ]
 
