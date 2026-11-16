@@ -62,6 +62,32 @@ defmodule Pluteus.Corpus.BibliographyTest do
     assert Bibliography.editions_with_isbn("9781098153991") == []
   end
 
+  test "a redirect naming its location bare is followed as one naming its path" do
+    held!(
+      [
+        edition("OL1M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL2W"}]})
+      ],
+      [redirect("/works/OL2W", "OL3W")]
+    )
+
+    assert Bibliography.editions_with_isbn("9780107716882") == [
+             %{"edition" => "OL1M", "works" => ["OL3W"]}
+           ]
+  end
+
+  test "a redirect naming something that is no work raises when it is followed" do
+    held!(
+      [
+        edition("OL1M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL2W"}]})
+      ],
+      [redirect("/works/OL2W", "Diplomatarium Islandicum, Bd. 1")]
+    )
+
+    assert_raise RuntimeError,
+                 ~r/the redirect from OL2W names "Diplomatarium Islandicum, Bd. 1", which is no work/,
+                 fn -> Bibliography.editions_with_isbn("9780107716882") end
+  end
+
   test "redirects that return to a key already passed through raise" do
     held!(
       [
