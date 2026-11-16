@@ -23,12 +23,12 @@ defmodule Pluteus.Matching.MusicTest do
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
   alias Pluteus.Corpus
+  alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
   alias Pluteus.DiscId
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Credits
   alias Pluteus.Lifecycle
-  alias Pluteus.Matching.Equation
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Music
   alias Pluteus.Music, as: Library
@@ -393,7 +393,8 @@ defmodule Pluteus.Matching.MusicTest do
       assert candidate.decision == :same_expression
       assert candidate.decided_by == Principals.system!().id
 
-      assert {:ok, %{decision: :distinct}} = Equation.undo(detail, member.id)
+      assert {:ok, %{decision: :distinct}} =
+               Dedup.redecide(detail["candidate"], :distinct, member.id)
 
       assert compilation |> manifestation() |> Catalog.expressions_in() == [compiled]
       assert {:live, _} = Lifecycle.state(compiled.id)
@@ -412,7 +413,7 @@ defmodule Pluteus.Matching.MusicTest do
     } do
       run_stages!()
       [%{detail: detail}] = match_findings()
-      {:ok, _} = Equation.undo(detail, member.id)
+      {:ok, _} = Dedup.redecide(detail["candidate"], :distinct, member.id)
 
       # A newer snapshot makes every match due again.
       later = corpus_rows() |> dump() |> verified(~D[2026-12-04]) |> import_whole()
@@ -431,6 +432,32 @@ defmodule Pluteus.Matching.MusicTest do
         |> Enum.flat_map(& &1["equations"])
 
       assert Enum.any?(declined, &(&1["outcome"] == "declined"))
+    end
+
+    test "a member may say they are the same song and not the same recording", %{
+      album: album,
+      compilation: compilation,
+      actor: member
+    } do
+      [compiled] = compilation |> manifestation() |> Catalog.expressions_in()
+      run_stages!()
+      [%{detail: %{"candidate" => pair}}] = match_findings()
+      kept = Repo.get!(Candidate, pair).left_id
+
+      assert {:ok, %{decision: :same_work}} =
+               Dedup.redecide(pair, :same_work, member.id, kept: kept)
+
+      assert expression(compilation).id == compiled.id
+      assert expression(compilation).work_id == expression(album).work_id
+      refute expression(album).id == compiled.id
+
+      # A newer snapshot makes every match due again, and the member's level stands.
+      later = corpus_rows() |> dump() |> verified(~D[2026-12-04]) |> import_whole()
+      assert later.state == :imported
+      run_stages!()
+
+      assert Repo.get!(Candidate, pair).decision == :same_work
+      assert expression(compilation).id == compiled.id
     end
   end
 
@@ -491,7 +518,7 @@ defmodule Pluteus.Matching.MusicTest do
       [%{detail: detail}] = Enum.filter(match_findings(), &(&1.kind == "equated"))
       assert detail["decision"] == "same_work"
 
-      {:ok, _} = Equation.undo(detail, member.id)
+      {:ok, _} = Dedup.redecide(detail["candidate"], :distinct, member.id)
 
       assert expression(cover).work_id == cover_work
       assert {:live, _} = Lifecycle.state(cover_work)
