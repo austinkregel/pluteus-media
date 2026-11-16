@@ -78,6 +78,7 @@ defmodule Pluteus.Backup do
     musicbrainz.release_group musicbrainz.release_group_gid_redirect
     musicbrainz.work musicbrainz.work_gid_redirect
     musicbrainz.isrc
+    open_library.edition_isbn open_library.edition_work open_library.redirect
   )
 
   @doc """
