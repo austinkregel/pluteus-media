@@ -941,10 +941,24 @@ name an edit as against an abstraction without a per-provider convention.
 ### 9.3 Books, ebooks and audiobooks
 
 **Keys the holding carries.** An EPUB's OPF package carries `dc:identifier`
-elements with a scheme attribute, which is where its ISBN lives. Calibre writes a
-`metadata.opf` beside the file — a companion under spec-04 §4.6 — using
-`prefix:value` identifiers such as `isbn:`, `amazon:` and `goodreads:`, which is
-again a scheme and a value.
+elements, which is where its ISBN lives, and says in one of four ways that an
+identifier is one:
+
+| Way | Written as |
+| --- | --- |
+| an EPUB 2 scheme attribute | `<dc:identifier opf:scheme="ISBN">` |
+| an EPUB 3 refinement | a `meta` with `property="identifier-type"` refining the identifier, from a code list such as ONIX list 5 |
+| a prefix on the value | `urn:isbn:`, or Calibre's `isbn:` |
+| no statement at all | thirteen digits beginning with a prefix the EAN system gives only to books, `978` or `979` |
+
+EPUB 3 has no scheme attribute, and publishers' EPUB 3 packages commonly state
+the ISBN as the bare value. The registry entry says which schemes, code-list
+values and prefixes are read. Calibre writes a `metadata.opf` beside the file —
+a companion under spec-04 §4.6 — using `prefix:value` identifiers such as
+`isbn:`, `amazon:` and `goodreads:`, which is again a scheme and a value.
+
+An ISBN-10 and the ISBN-13 formed from it are one identifier, and an ISBN is
+recorded in its thirteen-digit form.
 
 **The level trap.** An ISBN identifies one edition in one format, which is a
 manifestation. A paperback and a hardback of one edition are two ISBNs and one
