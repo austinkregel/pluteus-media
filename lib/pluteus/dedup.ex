@@ -28,6 +28,7 @@ defmodule Pluteus.Dedup do
   alias Pluteus.Catalog.Aggregation
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.Association
+  alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.Expression
@@ -37,6 +38,7 @@ defmodule Pluteus.Dedup do
   alias Pluteus.Catalog.Res
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Lifecycle
+  alias Pluteus.Lifecycle.Recycling
   alias Pluteus.Repo
 
   @doc """
@@ -132,35 +134,47 @@ defmodule Pluteus.Dedup do
     |> Repo.insert()
   end
 
+  @levels ~w(same_holding same_manifestation same_expression same_work)a
+
+  @typedoc "A level at which a pair is one."
+  @type level :: :same_holding | :same_manifestation | :same_expression | :same_work
+
+  @typedoc "What a pair may be decided."
+  @type decision :: level() | :place_of_capture | :distinct
+
   @doc """
-  Records a person's decision about one pair.
+  Records a person's decision about one pair nobody has decided.
 
   Every level is carried out with the decision, in one transaction. Each moves
   children under the surviving res and recycles whichever of the res they left is
   holding nothing, attributed to the deciding principal. None purges and none
   deletes an asset (§8.3), so every level stays reversible for spec-01 §14.1's
-  window. The pair's earlier half — the one whose identifier was minted first —
-  is the survivor.
+  window, and what each moved is recorded on the pair, which is what `redecide/4`
+  reverses.
 
-  `:same_holding` names two digital items. The later one's assets are moved under
-  the earlier one, and the holding they left is recycled, with its manifestation
-  and whatever is above it if they are then holding nothing. The bytes do not
-  move.
+  The survivor is the half of the pair named `:kept`, which a decision at a level of
+  sameness requires: the one thing the two become carries the survivor's name, and
+  which name that is belongs to whoever decides. Matching keeps the half whose
+  identifier was minted first.
+
+  `:same_holding` names two digital items. The other one's assets are moved under
+  the kept one, and the holding they left is recycled, with its manifestation and
+  whatever is above it if they are then holding nothing. The bytes do not move.
 
   `:same_manifestation` is the level above it. The pair names two digital items or
-  two manifestations, and the later one's manifestation gives up its digital items
-  and its items to the earlier one's, which is then recycled along with any
-  expression it was the only manifestation of.
+  two manifestations, and the other one's manifestation gives up its digital items
+  and its items to the kept one's, which is then recycled along with any expression
+  it was the only manifestation of.
 
   `:same_expression` is the level above that. The pair names two digital items or
-  two manifestations, and the later of the two — the one whose identifier was
-  minted second — has its manifestation moved under the earlier one's expression.
-  Whichever of the work and expression it was placed under are left holding
-  nothing are recycled, so one work remains.
+  two manifestations, each embodying one expression, and the other one's
+  manifestation is moved under the kept one's expression. Whichever of the work and
+  expression it was placed under are left holding nothing are recycled, so one work
+  remains.
 
   `:same_work` is the level above it, and is carried out the same way one level
-  up: the later one's expressions are realized under the earlier one's work, and
-  the work they left is recycled if it is holding nothing. **Both expressions
+  up: the other one's expressions are realized under the kept one's work, and the
+  work they left is recycled if it is holding nothing. **Both expressions
   remain**, because that is the whole of what this decision says — a live
   recording and a studio recording of one song realize one work and are not one
   realization, and two dumps of one game stand in the same relation (spec-04
@@ -169,66 +183,146 @@ defmodule Pluteus.Dedup do
 
   `:distinct` carries nothing out. The row is the whole of it, and it is what
   keeps the pair from being raised again (§8.3, [spec-05] §8.5).
-  """
-  @spec decide(
-          Ecto.UUID.t(),
-          :same_holding
-          | :same_manifestation
-          | :same_expression
-          | :same_work
-          | :place_of_capture
-          | :distinct,
-          Ecto.UUID.t(),
-          DateTime.t()
-        ) :: {:ok, Candidate.t()} | {:error, term()}
-  def decide(candidate_id, decision, principal_id, now \\ DateTime.utc_now()) do
-    candidate = Repo.get!(Candidate, candidate_id)
 
+  A pair already decided is refused with the decision it carries: a decision is
+  changed by `redecide/4`, which reverses what the first one moved.
+
+  Options:
+
+    * `:kept` — the surviving half of the pair, at a level of sameness.
+    * `:now` — the moment of the decision.
+  """
+  @spec decide(Ecto.UUID.t(), decision(), Ecto.UUID.t(), keyword()) ::
+          {:ok, Candidate.t()} | {:error, term()}
+  def decide(candidate_id, decision, principal_id, opts \\ []) do
     Repo.transaction(fn ->
-      decided = record_decision(candidate, decision, principal_id, now)
-      carry_out(decision, candidate, principal_id, now)
-      decided
+      candidate_id |> locked!() |> decided!(decision, principal_id, opts)
     end)
   end
 
-  defp record_decision(candidate, decision, principal_id, now) do
+  @doc """
+  Changes a decision already made (§8.3, [spec-10] §15.4): what it moved goes back
+  exactly — what it recycled is restored at its original identifiers, what it moved
+  returns to where it was, and credits it carried are removed — and the pair is
+  decided anew, in one transaction. Taking `:distinct` is how a person says a
+  decision matching made was wrong; any level of sameness is how they say what the
+  two are instead.
+
+  A decision about where a work was made is reconsidered by `reconsider/1`, which
+  restores what matching had recorded, and is not changed here.
+  """
+  @spec redecide(Ecto.UUID.t(), level() | :distinct, Ecto.UUID.t(), keyword()) ::
+          {:ok, Candidate.t()} | {:error, term()}
+  def redecide(candidate_id, decision, principal_id, opts \\ []) do
+    Repo.transaction(fn ->
+      candidate_id
+      |> locked!()
+      |> undone!()
+      |> decided!(decision, principal_id, opts)
+    end)
+  end
+
+  @doc """
+  What deciding a pair at a level of sameness would do, without doing it: the res
+  that survives at that level, the res that go into the bin, each the root of what
+  goes with it, and what moves, with each credit a decision would carry named by the
+  expression it goes to, its name and its role.
+
+  The decision is carried out and rolled back, so what is described is exactly what
+  deciding does, and a level the pair does not admit is refused with the reason
+  deciding would give. Nothing the rolled-back decision made is named by its
+  identifier, since none of it exists.
+  """
+  @spec plan(Ecto.UUID.t(), level(), Ecto.UUID.t(), keyword()) ::
+          {:ok, %{String.t() => term()}} | {:error, term()}
+  def plan(candidate_id, level, principal_id, opts) when level in @levels do
+    Repo.transaction(fn ->
+      case decide(candidate_id, level, principal_id, opts) do
+        {:ok, decided} -> Repo.rollback({:planned, planned(decided)})
+        {:error, reason} -> Repo.rollback({:refused, reason})
+      end
+    end)
+    |> case do
+      {:error, {:planned, plan}} -> {:ok, plan}
+      {:error, {:refused, reason}} -> {:error, reason}
+    end
+  end
+
+  defp planned(%Candidate{moved: moved}) do
+    binned =
+      Repo.all(
+        from r in Recycling,
+          where: r.id in ^moved["recycled"],
+          order_by: r.root_id,
+          select: r.root_id
+      )
+
+    %{
+      "kept" => moved["kept"],
+      "binned" => binned,
+      "moved" => moved |> Map.delete("recycled") |> carried_described()
+    }
+  end
+
+  defp carried_described(%{"carried" => carried} = moved) do
+    described =
+      Repo.all(
+        from c in Credit,
+          where: c.id in ^carried,
+          order_by: [c.expression_id, c.role, c.position],
+          select: %{"expression" => c.expression_id, "name" => c.name, "role" => c.role}
+      )
+
+    Map.put(moved, "carried", described)
+  end
+
+  defp carried_described(moved), do: moved
+
+  # Two people deciding one pair at once are one after the other: the second meets the
+  # first's decision.
+  defp locked!(candidate_id),
+    do: Repo.one!(from c in Candidate, where: c.id == ^candidate_id, lock: "FOR UPDATE")
+
+  # The decision is written before anything moves, so the database refuses one the pair
+  # does not admit while nothing has; what it moved is written once it has moved.
+  defp decided!(%Candidate{decision: nil} = candidate, decision, principal_id, opts) do
+    now = Keyword.get(opts, :now, DateTime.utc_now())
+    pending = if decision in @levels, do: %{}, else: nil
+
+    decided =
+      record!(candidate, %{
+        decision: decision,
+        decided_by: principal_id,
+        decided_at: now,
+        moved: pending
+      })
+
+    case carry_out(decision, candidate, opts, principal_id, now) do
+      nil -> decided
+      moved -> record!(decided, %{moved: moved})
+    end
+  end
+
+  defp decided!(%Candidate{decision: decided}, _decision, _principal_id, _opts),
+    do: Repo.rollback({:already_decided, decided})
+
+  defp record!(candidate, changes) do
     candidate
-    |> Candidate.decision_changeset(%{
-      decision: decision,
-      decided_by: principal_id,
-      decided_at: now
-    })
+    |> Candidate.decision_changeset(changes)
     |> Repo.update()
     |> case do
-      {:ok, decided} -> decided
+      {:ok, recorded} -> recorded
       {:error, changeset} -> Repo.rollback(changeset)
     end
   end
 
-  defp carry_out(:same_holding, candidate, principal_id, now) do
-    case resolve_same_holding(candidate, principal_id, now) do
-      :ok -> :ok
-      {:error, reason} -> Repo.rollback(reason)
-    end
-  end
-
-  defp carry_out(:same_manifestation, candidate, principal_id, now) do
-    case resolve_same_manifestation(candidate, principal_id, now) do
-      :ok -> :ok
-      {:error, reason} -> Repo.rollback(reason)
-    end
-  end
-
-  defp carry_out(:same_expression, candidate, principal_id, now) do
-    case resolve_same_expression(candidate, principal_id, now) do
-      :ok -> :ok
-      {:error, reason} -> Repo.rollback(reason)
-    end
-  end
-
-  defp carry_out(:same_work, candidate, principal_id, now) do
-    case resolve_same_work(candidate, principal_id, now) do
-      :ok -> :ok
+  defp carry_out(level, candidate, opts, principal_id, now) when level in @levels do
+    with {:ok, kept} <- Keyword.fetch(opts, :kept),
+         {:ok, {kept, other}} <- halves(candidate, kept),
+         {:ok, moved} <- resolve(level, kept, other, principal_id, now) do
+      moved
+    else
+      :error -> Repo.rollback(:names_no_survivor)
       {:error, reason} -> Repo.rollback(reason)
     end
   end
@@ -237,7 +331,7 @@ defmodule Pluteus.Dedup do
   # household's own, and no later answer from a gazetteer replaces it ([spec-05] §8.7).
   # Matching's own coarser answer is what the member has just answered more finely, so it
   # goes; nothing a member wrote is touched.
-  defp carry_out(:place_of_capture, candidate, _principal_id, _now) do
+  defp carry_out(:place_of_capture, candidate, _opts, _principal_id, _now) do
     %{place: place, captured: captured} = place_and_captured!(candidate)
     refinement = Refinements.name!("place-of-capture")
 
@@ -248,7 +342,7 @@ defmodule Pluteus.Dedup do
     )
 
     case Catalog.associate(captured, place, refinement, :local) do
-      {:ok, _association} -> :ok
+      {:ok, _association} -> nil
       {:error, reason} -> Repo.rollback(reason)
     end
   end
@@ -256,7 +350,28 @@ defmodule Pluteus.Dedup do
   # The row records it and there is nothing to move. Stated rather than left to a
   # catch-all, so a level added to the vocabulary without a clause here raises
   # instead of recording a decision it did not carry out.
-  defp carry_out(:distinct, _candidate, _principal_id, _now), do: :ok
+  defp carry_out(:distinct, _candidate, _opts, _principal_id, _now), do: nil
+
+  defp halves(%Candidate{left_id: kept, right_id: other}, kept), do: {:ok, {kept, other}}
+  defp halves(%Candidate{left_id: other, right_id: kept}, kept), do: {:ok, {kept, other}}
+  defp halves(%Candidate{}, kept), do: {:error, {:not_in_pair, kept}}
+
+  # What a decision moved goes back, and the pair is open again for the decision that
+  # replaces it.
+  defp undone!(%Candidate{decision: nil}), do: Repo.rollback(:not_decided)
+
+  defp undone!(%Candidate{decision: :place_of_capture, id: id}),
+    do: raise(ArgumentError, "#{id} decides a place of capture, which is reconsidered")
+
+  defp undone!(%Candidate{decision: :distinct} = candidate), do: reopened!(candidate)
+
+  defp undone!(%Candidate{decision: level, moved: moved} = candidate) when level in @levels do
+    for recycling <- moved["recycled"], do: {:ok, _restored} = Lifecycle.restore(recycling)
+    put_back(level, moved)
+    reopened!(candidate)
+  end
+
+  defp reopened!(candidate), do: candidate |> Candidate.reopened_changeset() |> Repo.update!()
 
   @doc """
   A member saying a work was not made in a place matching recorded for it ([spec-10]
@@ -365,36 +480,22 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  defp resolve_same_holding(
-         %Candidate{left_id: first_id, right_id: second_id},
-         principal_id,
-         now
-       ) do
-    kept = holding_of!(first_id)
-    losing = holding_of!(second_id)
+  # Each level answers what it moved, which is what puts it back: the res kept at the
+  # level, what moved under it and from where, and the recyclings now holding whatever the
+  # decision emptied.
+  defp resolve(:same_holding, kept, other, principal_id, now) do
+    kept = holding_of!(kept)
+    losing = holding_of!(other)
     manifestation_id = Repo.get!(DigitalItem, losing).manifestation_id
+    assets = losing |> Catalog.assets_of() |> Enum.map(& &1.id)
 
-    for asset <- Catalog.assets_of(losing) do
-      {:ok, _} = Catalog.hold(kept, asset.id)
-    end
+    for asset <- assets, do: {:ok, _} = Catalog.hold(kept, asset)
 
-    with :ok <- recycle_each([losing], principal_id, now) do
-      recycle_emptied_manifestation(manifestation_id, [losing], principal_id, now)
-    end
-  end
-
-  defp resolve_same_manifestation(
-         %Candidate{left_id: first_id, right_id: second_id},
-         principal_id,
-         now
-       ) do
-    kept = manifestation_of!(first_id)
-    losing = manifestation_of!(second_id)
-
-    if kept == losing do
-      {:error, :already_one_manifestation}
-    else
-      move_exemplars(losing, kept, principal_id, now)
+    with {:ok, holding} <- recycle_each([losing], principal_id, now),
+         {:ok, above} <-
+           recycle_emptied_manifestation(manifestation_id, [losing], principal_id, now) do
+      {:ok,
+       %{"kept" => kept, "holding" => losing, "assets" => assets, "recycled" => holding ++ above}}
     end
   end
 
@@ -402,43 +503,66 @@ defmodule Pluteus.Dedup do
   # are its digital items and its items alike. Leaving the items behind would keep
   # the losing manifestation live, so two rows would survive a decision that says
   # they are one.
-  defp move_exemplars(losing, kept, principal_id, now) do
-    exemplars = Catalog.digital_items_of(losing) ++ Catalog.items_of(losing)
+  defp resolve(:same_manifestation, kept, other, principal_id, now) do
+    kept = manifestation_of!(kept)
+    losing = manifestation_of!(other)
 
-    for exemplar <- exemplars do
-      {:ok, _} = Catalog.exemplify(kept, exemplar.id)
+    if kept == losing do
+      {:error, :already_one_manifestation}
+    else
+      digital_items = losing |> Catalog.digital_items_of() |> Enum.map(& &1.id)
+      items = losing |> Catalog.items_of() |> Enum.map(& &1.id)
+
+      for exemplar <- digital_items ++ items, do: {:ok, _} = Catalog.exemplify(kept, exemplar)
+
+      with {:ok, recycled} <- recycle_emptied_manifestation(losing, [], principal_id, now) do
+        {:ok,
+         %{
+           "kept" => kept,
+           "manifestation" => losing,
+           "digital_items" => digital_items,
+           "items" => items,
+           "recycled" => recycled
+         }}
+      end
     end
-
-    recycle_emptied_manifestation(losing, [], principal_id, now)
   end
 
-  defp resolve_same_expression(
-         %Candidate{left_id: first_id, right_id: second_id},
-         principal_id,
-         now
-       ) do
-    first = manifestation_of!(first_id)
-    second = manifestation_of!(second_id)
+  # One expression is the same as one expression: a manifestation embodying several would
+  # leave which of them the decision is about to a guess.
+  defp resolve(:same_expression, kept, other, principal_id, now) do
+    manifestation = manifestation_of!(other)
 
-    case Catalog.expressions_in(first) do
-      [kept] -> move_under(second, kept.id, principal_id, now)
-      [] -> {:error, :first_embodies_no_expression}
-      [_ | _] -> {:error, :first_embodies_several_expressions}
+    with {:ok, kept} <- one_expression(manifestation_of!(kept), :kept),
+         {:ok, from} <- one_expression(manifestation, :other) do
+      if kept.id == from.id do
+        {:error, :already_one_expression}
+      else
+        move_under(manifestation, from, kept.id, principal_id, now)
+      end
     end
   end
 
-  defp resolve_same_work(
-         %Candidate{left_id: first_id, right_id: second_id},
-         principal_id,
-         now
-       ) do
-    first = manifestation_of!(first_id)
-    second = manifestation_of!(second_id)
+  defp resolve(:same_work, kept, other, principal_id, now) do
+    case works_realized_by(manifestation_of!(kept)) do
+      [work] ->
+        realize_under(work, Catalog.expressions_in(manifestation_of!(other)), principal_id, now)
 
-    case works_realized_by(first) do
-      [kept] -> realize_under(kept, Catalog.expressions_in(second), principal_id, now)
-      [] -> {:error, :first_embodies_no_expression}
-      [_ | _] -> {:error, :first_realizes_several_works}
+      [] ->
+        {:error, :kept_embodies_no_expression}
+
+      [_ | _] ->
+        {:error, :kept_realizes_several_works}
+    end
+  end
+
+  defp one_expression(manifestation_id, half) do
+    case {Catalog.expressions_in(manifestation_id), half} do
+      {[expression], _half} -> {:ok, expression}
+      {[], :kept} -> {:error, :kept_embodies_no_expression}
+      {[], :other} -> {:error, :other_embodies_no_expression}
+      {[_ | _], :kept} -> {:error, :kept_embodies_several_expressions}
+      {[_ | _], :other} -> {:error, :other_embodies_several_expressions}
     end
   end
 
@@ -449,47 +573,120 @@ defmodule Pluteus.Dedup do
     |> Enum.uniq()
   end
 
-  # Every expression the pair's later half embodies is realized under the surviving
+  # Every expression the pair's other half embodies is realized under the surviving
   # work. The expressions themselves are untouched: §8.3's *same work* says the two
   # realize one creation and says nothing about the realizations being one.
   defp realize_under(work_id, expressions, principal_id, now) do
-    moving = Enum.reject(expressions, &(&1.work_id == work_id))
+    moving = expressions |> Enum.reject(&(&1.work_id == work_id)) |> Map.new(&{&1.id, &1.work_id})
 
-    for expression <- moving do
-      {:ok, _} = Catalog.realize(work_id, expression.id)
+    for {expression, _from} <- moving, do: {:ok, _} = Catalog.realize(work_id, expression)
+
+    carried = carry_credits(moving)
+
+    emptied =
+      moving
+      |> Map.values()
+      |> Enum.uniq()
+      |> Enum.filter(&(Catalog.expressions_of(&1) == []))
+
+    with {:ok, recycled} <- recycle_each(emptied, principal_id, now) do
+      {:ok,
+       %{
+         "kept" => work_id,
+         "expressions" => moving,
+         "carried" => carried,
+         "recycled" => recycled
+       }}
     end
-
-    moving
-    |> Enum.map(& &1.work_id)
-    |> Enum.uniq()
-    |> Enum.filter(&(Catalog.expressions_of(&1) == []))
-    |> recycle_each(principal_id, now)
   end
 
+  # A work gathers every performance of a song, a cover among them (spec-01 §6.4), and
+  # placement credits a track's performers on its work. The work an expression is moved
+  # out of is recycled once it holds nothing, which would leave its performers credited on
+  # a res nobody reaches and the performance reading as the surviving work's. So what the
+  # work it left credited goes with each expression, credited on it, and the copies made
+  # are recorded so that putting the decision back removes exactly them.
+  defp carry_credits(moving) do
+    for {expression, work} <- Enum.sort(moving),
+        credit <- Repo.all(from c in Credit, where: c.work_id == ^work, order_by: c.id) do
+      %Credit{}
+      |> Credit.changeset(%{
+        expression_id: expression,
+        role: credit.role,
+        position: credit.position,
+        name: credit.name,
+        musicbrainz_id: credit.musicbrainz_id,
+        agent_id: credit.agent_id,
+        agent_kind: credit.agent_kind,
+        provenance: credit.provenance
+      })
+      |> Repo.insert!()
+      |> Map.fetch!(:id)
+    end
+  end
+
+  # The recyclings made, so that what a decision put in the bin is what putting it back
+  # restores.
   defp recycle_each(res_ids, principal_id, now) do
-    Enum.reduce_while(res_ids, :ok, fn res_id, :ok ->
+    Enum.reduce_while(res_ids, {:ok, []}, fn res_id, {:ok, made} ->
       case Lifecycle.recycle(res_id, principal_id, now: now) do
-        {:ok, _recycling} -> {:cont, :ok}
+        {:ok, recycling} -> {:cont, {:ok, made ++ [recycling.id]}}
         {:error, reason} -> {:halt, {:error, {res_id, reason}}}
       end
     end)
   end
 
-  defp move_under(manifestation_id, expression_id, principal_id, now) do
-    left = Catalog.expressions_in(manifestation_id) |> Enum.reject(&(&1.id == expression_id))
-
+  # The aggregates selecting the expression a manifestation leaves are read before it
+  # leaves: each one's arrangement, and whether it selects the survivor too, in which case
+  # its selection of the one left goes rather than moving. Where the expression is still
+  # embodied elsewhere nothing selecting it changes, and nothing is recorded.
+  defp move_under(manifestation_id, from, expression_id, principal_id, now) do
     {:ok, _} = Catalog.embody(expression_id, manifestation_id)
 
-    {_count, _} =
+    {1, _} =
       Repo.delete_all(
         from e in Embodiment,
-          where: e.manifestation_id == ^manifestation_id,
-          where: e.expression_id in ^Enum.map(left, & &1.id)
+          where: e.manifestation_id == ^manifestation_id and e.expression_id == ^from.id
       )
 
-    emptied = Enum.filter(left, &(Catalog.manifestations_of(&1.id) == []))
+    emptied = if Catalog.manifestations_of(from.id) == [], do: [from], else: []
+    aggregated_by = Enum.flat_map(emptied, &selections(&1.id, expression_id))
     carry_aggregations(emptied, expression_id)
-    recycle_emptied(emptied, principal_id, now)
+
+    with {:ok, recycled} <- recycle_emptied(emptied, principal_id, now) do
+      {:ok,
+       %{
+         "kept" => expression_id,
+         "manifestation" => manifestation_id,
+         "from" => from.id,
+         "from_work" => from.work_id,
+         "aggregated_by" => aggregated_by,
+         "recycled" => recycled
+       }}
+    end
+  end
+
+  defp selections(emptied_id, kept_id) do
+    selecting_kept =
+      Repo.all(
+        from a in Aggregation,
+          where: a.aggregated_expression_id == ^kept_id,
+          select: a.aggregating_expression_id
+      )
+
+    Repo.all(
+      from a in Aggregation,
+        where: a.aggregated_expression_id == ^emptied_id,
+        order_by: a.aggregating_expression_id,
+        select: {a.aggregating_expression_id, a.arrangement}
+    )
+    |> Enum.map(fn {aggregating, arrangement} ->
+      %{
+        "aggregating" => aggregating,
+        "arrangement" => arrangement,
+        "also_selected_kept" => aggregating in selecting_kept
+      }
+    end)
   end
 
   # An expression the decision empties goes into the bin, and every aggregate that selected
@@ -518,6 +715,72 @@ defmodule Pluteus.Dedup do
     end
 
     :ok
+  end
+
+  # What each level moved returns to where it was. The recyclings are restored first, so
+  # everything put back is put back under a live res.
+  defp put_back(:same_holding, %{"holding" => holding, "assets" => assets}) do
+    for asset <- assets, do: {:ok, _} = Catalog.hold(holding, asset)
+  end
+
+  defp put_back(:same_manifestation, %{"manifestation" => manifestation} = moved) do
+    for exemplar <- moved["digital_items"] ++ moved["items"],
+        do: {:ok, _} = Catalog.exemplify(manifestation, exemplar)
+  end
+
+  defp put_back(
+         :same_expression,
+         %{"manifestation" => manifestation, "kept" => kept, "from" => from} = moved
+       ) do
+    {:ok, _} = Catalog.embody(from, manifestation)
+
+    {1, _} =
+      Repo.delete_all(
+        from e in Embodiment,
+          where: e.manifestation_id == ^manifestation and e.expression_id == ^kept
+      )
+
+    for selection <- moved["aggregated_by"], do: reselect(selection, kept, from)
+  end
+
+  # The credits carried to the moved expressions go, and each is again credited only on the
+  # work it is back under.
+  defp put_back(:same_work, %{"expressions" => expressions, "carried" => carried}) do
+    for {expression, work} <- expressions, do: {:ok, _} = Catalog.realize(work, expression)
+
+    {count, _} = Repo.delete_all(from c in Credit, where: c.id in ^carried)
+
+    if count != length(carried) do
+      raise "a decision carried #{length(carried)} credits and #{count} were still held"
+    end
+  end
+
+  # A selection carried to the survivor goes back to the expression it was of; one dropped
+  # because its aggregate selected the survivor already is made again beside that one.
+  defp reselect(%{"aggregating" => aggregating, "also_selected_kept" => false}, kept, from) do
+    {1, _} =
+      Repo.update_all(
+        from(a in Aggregation,
+          where:
+            a.aggregating_expression_id == ^aggregating and a.aggregated_expression_id == ^kept
+        ),
+        set: [aggregated_expression_id: from]
+      )
+  end
+
+  defp reselect(
+         %{"aggregating" => aggregating, "also_selected_kept" => true} = selection,
+         _kept,
+         from
+       ) do
+    {:ok, _} =
+      %Aggregation{}
+      |> Aggregation.changeset(%{
+        aggregating_expression_id: aggregating,
+        aggregated_expression_id: from,
+        arrangement: selection["arrangement"]
+      })
+      |> Repo.insert()
   end
 
   # An expression left with no manifestation goes; its work goes with it when
@@ -565,13 +828,13 @@ defmodule Pluteus.Dedup do
   # went.
   defp recycle_emptied_manifestation(manifestation_id, going, principal_id, now) do
     if holds_nothing?(manifestation_id, going) do
-      with :ok <- recycle_each([manifestation_id], principal_id, now) do
-        manifestation_id
-        |> emptied_expressions()
-        |> recycle_emptied(principal_id, now)
+      with {:ok, manifestation} <- recycle_each([manifestation_id], principal_id, now),
+           {:ok, above} <-
+             manifestation_id |> emptied_expressions() |> recycle_emptied(principal_id, now) do
+        {:ok, manifestation ++ above}
       end
     else
-      :ok
+      {:ok, []}
     end
   end
 
