@@ -155,10 +155,31 @@
       "advances": true
     },
     "open_library": {
+      "name": "Open Library",
       "answers": ["openlibrary_work", "openlibrary_edition", "isbn"],
       "terms": "The Internet Archive asserts no new rights over the data; some contributions may carry rights of their own.",
+      "attribution": {
+        "for": "The publisher names no licence and asks for no credit. The household credits every corpus it holds, so that what a page says came from outside the house can be traced to where, and the licence it links is the publisher's own statement of the data's terms.",
+        "what": "Which edition and which work a book is, from the ISBN it carries, read from the household's own copy.",
+        "link": "https://openlibrary.org/",
+        "licence": "No new rights asserted by the Internet Archive",
+        "licence_link": "https://openlibrary.org/developers/licensing"
+      },
       "acquisition": "fetched",
-      "advances": true
+      "advances": true,
+      "fetch": {
+        "for": "The publisher's monthly dumps, each an Internet Archive item named for its date, holding one file per record type named for the same date. The editions dump states each edition's ISBNs and the works it belongs to, which is everything matching reads; the redirects dump says which edition or work a merged one became. The works dump is not held: an edition names its work's key, and nothing reads a work's own record.",
+        "from": "https://archive.org/download/",
+        "files": ["ol_dump_editions_{stated_on}.txt.gz", "ol_dump_redirects_{stated_on}.txt.gz"],
+        "verified_by": "files_xml",
+        "checksums": "ol_dump_{stated_on}_files.xml",
+        "verified_by_for": "The Internet Archive keeps a file list for every item, stating each file's size, MD5 and SHA-1, so a file is verified by its SHA-1 against the entry naming it.",
+        "stated_by": "redirect",
+        "redirect": "https://openlibrary.org/data/ol_dump_editions_latest.txt.gz",
+        "stated_by_for": "The publisher's address for the newest editions dump redirects to that dump's file in its item, and the file is named for the date of the dump; the snapshot is dated by it.",
+        "every_months": 1,
+        "every_months_for": "The publisher dumps monthly, and a newer snapshot makes every match drawn from the older one due again (spec-05 §8.7). A snapshot is due once the one in use is a month old, or where none is."
+      }
     },
     "geonames": {
       "name": "GeoNames",
