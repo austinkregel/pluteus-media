@@ -294,19 +294,25 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
 
     test "a redirect's location is held as the key it names, path or bare, or as written" do
       # Each form as the October 2026 dump writes one: with its path, bare, an edition
-      # merged into an author, and a line of free text with a tab in it.
+      # merged into an author, a line of free text with a tab in it, and a key written
+      # with a trailing slash beside the record for the same work without one.
       held!([], [
         redirect("/books/OL1M", "/books/OL2M"),
         redirect("/books/OL3M", "OL4M"),
         redirect("/books/OL5M", "/authors/OL6120853A"),
-        redirect("/books/OL7M", "Diplomatarium\tIslandicum, Bd. 1")
+        redirect("/books/OL7M", "Diplomatarium\tIslandicum, Bd. 1"),
+        redirect("/works/OL16602671W", "/works/OL2292321W"),
+        redirect("/works/OL16602671W/", "/works/OL2292321W")
       ])
 
+      # Ordered by the database's collation, which sorts the slash after letters.
       assert rows("redirect") == [
+               ["OL16602671W", "OL2292321W"],
                ["OL1M", "OL2M"],
                ["OL3M", "OL4M"],
                ["OL5M", "/authors/OL6120853A"],
-               ["OL7M", "Diplomatarium\tIslandicum, Bd. 1"]
+               ["OL7M", "Diplomatarium\tIslandicum, Bd. 1"],
+               ["/works/OL16602671W/", "OL2292321W"]
              ]
     end
 
