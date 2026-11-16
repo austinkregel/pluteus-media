@@ -345,6 +345,17 @@ purge, and it MUST NOT delete an asset; assets are deleted only by the rules in
 §3.3. Because the emptied res are recycled, spec-01 §14.1's window makes the
 decision reversible for thirty days.
 
+The person deciding names which half of the pair survives, and the one thing the
+two become carries its name. Matching, deciding a pair it equated ([spec-05]
+§8.4), keeps the half whose identifier was minted first.
+
+A decision records what it moved, and changing it reverses exactly that — what it
+recycled is restored at its original identifiers and what it moved returns —
+before the new decision is carried out. A pair already decided is not decided a
+second time any other way. A pair matching proposed at a level of sameness MAY be
+decided at any level of sameness, or *distinct*: a person who knows matching's
+"same recording" is wrong may know the two are the same song.
+
 Children are every res one level below, so a manifestation's are its digital
 items and its items alike. Moving one kind and not the other would leave the res
 that was decided away still holding something, and therefore still live — two
