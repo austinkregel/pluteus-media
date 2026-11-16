@@ -7,12 +7,20 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
   Against a real HTTP server on this host laid out as the publisher and the Internet
   Archive lay out a dump, because what is under test is what they state and what the
   fetch makes of it.
+
+  A verified snapshot is imported whole or not at all (spec-05 §5.7, §9.3). Not async:
+  an import exchanges the `open_library` schema itself, which no other test may be
+  reading at the time.
   """
 
   use Pluteus.DataCase, async: false
 
+  import Pluteus.OpenLibraryFixtures
+
   alias Pluteus.Corpus
   alias Pluteus.Corpus.Acquire
+  alias Pluteus.Corpus.OpenLibrary
+  alias Pluteus.Corpus.Repo, as: CorpusRepo
   alias Pluteus.Ingest
 
   @corpus "open_library"
@@ -207,6 +215,92 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
       assert {:fetched, fetched} = Acquire.fetch_file(snapshot, editions, said)
       assert fetched.stated_on == ~D[2026-10-31]
       assert fetched.files[editions]["sha1"] == sha1("the editions")
+    end
+  end
+
+  defp rows(table) do
+    CorpusRepo.query!("SELECT * FROM open_library.#{table} ORDER BY 1, 2").rows
+  end
+
+  describe "§5.7, §9.3. An import holds each edition's ISBNs and works, a step at a time" do
+    test "extracted, transformed, each table loaded in a step of its own, then exchanged" do
+      editions = [
+        edition("OL10000008M", %{
+          "isbn_10" => ["0107716887"],
+          "isbn_13" => ["9780107716882"],
+          "works" => [%{"key" => "/works/OL14903346W"}]
+        }),
+        edition("OL1000115M", %{
+          "isbn_10" => ["0-8044-2957-X"],
+          "works" => [%{"key" => "/works/OL451065W"}]
+        }),
+        edition("OL7M", %{"title" => "An edition stating no ISBN"})
+      ]
+
+      redirects = [
+        redirect("/books/OL1M", "/books/OL10000008M"),
+        redirect("/works/OL2W", "/works/OL451065W"),
+        redirect("/authors/OL3A", "/authors/OL46053A")
+      ]
+
+      snapshot = verified(editions, redirects, ~D[2026-10-31])
+      directory = Corpus.snapshot_directory(@corpus, ~D[2026-10-31])
+
+      assert OpenLibrary.import_snapshot(snapshot) == {:continuing, :extracted}
+      assert OpenLibrary.import_snapshot(snapshot) == {:continuing, :transformed}
+
+      for table <- ~w(edition_isbn edition_work redirect) do
+        assert OpenLibrary.import_snapshot(snapshot) == {:continuing, {:loaded, table}}
+      end
+
+      assert %{state: :imported} = imported = OpenLibrary.import_snapshot(snapshot)
+      assert Corpus.current(@corpus).id == imported.id
+
+      # An ISBN-10 and the ISBN-13 it is the same as are one row.
+      assert rows("edition_isbn") == [
+               ["9780107716882", "OL10000008M"],
+               ["9780804429573", "OL1000115M"]
+             ]
+
+      assert rows("edition_work") == [
+               ["OL10000008M", "OL14903346W"],
+               ["OL1000115M", "OL451065W"]
+             ]
+
+      assert rows("redirect") == [["OL1M", "OL10000008M"], ["OL2W", "OL451065W"]]
+      refute File.exists?(directory)
+    end
+
+    test "an ISBN an edition states that does not check is not held" do
+      held!([
+        edition("OL1M", %{"isbn_13" => ["9780107716883", "9780107716882"]})
+      ])
+
+      assert rows("edition_isbn") == [["9780107716882", "OL1M"]]
+    end
+
+    test "a lookup reads the snapshot in use until the exchange, and the new one after" do
+      held!([edition("OL1M", %{"isbn_13" => ["9780107716882"]})], [], ~D[2026-09-30])
+      later = verified([edition("OL2M", %{"isbn_13" => ["9780107716882"]})], [], ~D[2026-10-31])
+
+      for _step <- 1..5 do
+        assert {:continuing, _step} = OpenLibrary.import_snapshot(later)
+        assert rows("edition_isbn") == [["9780107716882", "OL1M"]]
+      end
+
+      assert %{state: :imported} = OpenLibrary.import_snapshot(later)
+      assert rows("edition_isbn") == [["9780107716882", "OL2M"]]
+    end
+
+    test "a key not of the publisher's form is a dump that is not what it claims, and raises" do
+      snapshot =
+        verified([edition("not-a-key", %{"isbn_13" => ["9780107716882"]})], [], ~D[2026-10-31])
+
+      assert {:continuing, :extracted} = OpenLibrary.import_snapshot(snapshot)
+
+      assert_raise RuntimeError, ~r/is not a \/books\/OL…M key/, fn ->
+        OpenLibrary.import_snapshot(snapshot)
+      end
     end
   end
 end
