@@ -20,7 +20,11 @@ defmodule Pluteus.Dedup.Candidate do
   A level of sameness is proposed where matching equates two res itself ([spec-05]
   §8.4): the pair is the one the equation was carried out through, decided as proposed by
   the System principal, so that it is a decided pair like any other and a member's later
-  decision that the two are distinct is recorded on the same row.
+  decision about the two is recorded on the same row. A member may decide such a pair at
+  any level of sameness, or distinct; a proposed association only as proposed or distinct.
+
+  A decision at a level of sameness records what it moved, which is what reverses it, and
+  a decision at no level of sameness has nothing to record.
   """
 
   use Ecto.Schema
@@ -42,6 +46,7 @@ defmodule Pluteus.Dedup.Candidate do
     field :decision, Ecto.Enum, values: @decisions
     field :decided_by, UUIDv7
     field :decided_at, :utc_datetime_usec
+    field :moved, :map
 
     field :proposed, Ecto.Enum, values: @proposals
     field :source, :string
@@ -112,15 +117,16 @@ defmodule Pluteus.Dedup.Candidate do
   A decision withdrawn by the person it is theirs to make, which leaves the pair open.
   """
   def reopened_changeset(candidate),
-    do: change(candidate, decision: nil, decided_by: nil, decided_at: nil)
+    do: change(candidate, decision: nil, decided_by: nil, decided_at: nil, moved: nil)
 
   def decision_changeset(candidate, attrs) do
     candidate
-    |> cast(attrs, [:decision, :decided_by, :decided_at])
+    |> cast(attrs, [:decision, :decided_by, :decided_at, :moved])
     |> validate_required([:decision, :decided_by, :decided_at])
     |> check_constraint(:decision, name: :decision_must_be_known)
     |> check_constraint(:decision, name: :decision_is_attributed)
     |> check_constraint(:decision, name: :a_proposal_is_decided_as_proposed)
+    |> check_constraint(:moved, name: :a_decision_records_what_it_moved)
     |> foreign_key_constraint(:decided_by)
   end
 end
