@@ -303,7 +303,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
       {:ok, %{work: stray, manifestation: second}} = Catalog.create_work("Odyssey, rescan")
 
       {:ok, candidate} = Dedup.propose(first.id, second.id, actor.id)
-      {:ok, _} = Dedup.decide(candidate.id, :same_expression, actor.id)
+      {:ok, _} = Dedup.decide(candidate.id, :same_expression, actor.id, kept: first.id)
 
       assert {:recycled, _, _} = Lifecycle.state(stray.id)
       assert [%Expression{id: only}] = Catalog.expressions_of(work.id)
