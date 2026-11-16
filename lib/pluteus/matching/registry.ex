@@ -203,12 +203,14 @@ defmodule Pluteus.Matching.Registry do
 
   @doc """
   Where a book carries an ISBN a corpus answers (§9.3): the formats whose holdings are
-  read for a package document, and the four ways a package says an identifier is one —
-  the scheme an attribute names, the type a refinement gives as a code list's value, a
-  prefix on the value, and the prefixes a value naming no scheme begins with to claim it.
+  read for a package document, the names of the metadata companions read as one, and the
+  four ways a package says an identifier is one — the scheme an attribute names, the type
+  a refinement gives as a code list's value, a prefix on the value, and the prefixes a
+  value naming no scheme begins with to claim it.
   """
   @spec package_keys!(String.t()) :: %{
           formats: [String.t()],
+          companions: [String.t()],
           schemes: [String.t()],
           identifier_types: %{String.t() => [String.t()]},
           prefixes: [String.t()],
@@ -219,6 +221,7 @@ defmodule Pluteus.Matching.Registry do
 
     %{
       formats: Map.fetch!(entry, "formats"),
+      companions: Map.fetch!(entry, "companions"),
       schemes: Map.fetch!(entry, "schemes"),
       identifier_types: Map.fetch!(entry, "identifier_types"),
       prefixes: Map.fetch!(entry, "prefixes"),
