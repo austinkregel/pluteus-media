@@ -10,13 +10,12 @@ defmodule Pluteus.Corpus.MusicBrainz do
     1. **Extract.** The tables the registry holds are taken out of the archive in one pass,
        with the schema sequence the dump states. A dump written in another schema is
        refused, since its columns are not the ones the held tables were written for; the
-       snapshot in use stays in use, and the refusal is a finding. A staging schema shaped
-       like `musicbrainz` is made, and named for the snapshot it belongs to.
+       snapshot in use stays in use, and the refusal is a finding. Staging begins beside
+       `musicbrainz` (`Pluteus.Corpus.Staging`).
     2. **Load.** One table per step, loaded and indexed in one transaction, so a table
        staged is a table whole.
     3. **Exchange.** Once every table is staged, the staging schema and `musicbrainz` are
-       exchanged in the same transaction as the snapshot is marked imported. A lookup sees
-       the snapshot that was in use until the transaction commits, and the new one after.
+       exchanged in the same transaction as the snapshot is marked imported.
 
   **The tables are loaded as the publisher wrote them**: each archive member is its
   table's `COPY` output, in PostgreSQL's text format, and is read back the same way.
@@ -28,11 +27,12 @@ defmodule Pluteus.Corpus.MusicBrainz do
   alias Pluteus.Corpus
   alias Pluteus.Corpus.Repo
   alias Pluteus.Corpus.Snapshot
+  alias Pluteus.Corpus.Staging
   alias Pluteus.Matching.Registry
 
   @corpus "musicbrainz"
   @archive "mbdump.tar.bz2"
-  @staging "musicbrainz_incoming"
+  @schema "musicbrainz"
 
   # What a lookup needs of each table, built once its rows are loaded. Every identifier and
   # redirect is unique in the publisher's own schema, so an index here that cannot be made
@@ -69,13 +69,16 @@ defmodule Pluteus.Corpus.MusicBrainz do
     %{tables: tables} = Registry.dump!(@corpus)
 
     if File.dir?(extracted) do
-      case Enum.reject(tables, &(&1 in staged(snapshot))) do
+      case Enum.reject(tables, &(&1 in Staging.staged(@schema, snapshot))) do
         [table | _rest] ->
-          load(table, extracted)
+          path = Path.join([extracted, "mbdump", table])
+          Staging.load(@schema, table, &copy(&1, path), Map.fetch!(@indexes, table))
           {:continuing, {:loaded, table}}
 
         [] ->
-          exchange(snapshot, directory)
+          imported = Staging.exchange(@schema, snapshot)
+          File.rm_rf!(directory)
+          imported
       end
     else
       extract(snapshot, directory, extracted, tables)
@@ -104,7 +107,7 @@ defmodule Pluteus.Corpus.MusicBrainz do
 
     if stated == Integer.to_string(held_for) do
       File.rename!(extracting, extracted)
-      stage(snapshot)
+      Staging.begin(@schema, snapshot)
       {:continuing, :extracted}
     else
       File.rm_rf!(extracting)
@@ -116,74 +119,9 @@ defmodule Pluteus.Corpus.MusicBrainz do
     end
   end
 
-  # A staging schema left by another snapshot's import is not this one's, and goes.
-  defp stage(snapshot) do
-    {:ok, _} =
-      Repo.transaction(fn ->
-        Repo.query!("DROP SCHEMA IF EXISTS #{@staging} CASCADE")
-        Repo.query!("CREATE SCHEMA #{@staging}")
-        Repo.query!("COMMENT ON SCHEMA #{@staging} IS '#{snapshot.id}'")
-      end)
-  end
-
-  # The tables staged so far, which are whole: each is made, loaded and indexed in one
-  # transaction. A staging schema belonging to another snapshot is not this one's to
-  # continue, and raises.
-  defp staged(snapshot) do
-    %{rows: [[owner]]} =
-      Repo.query!(
-        "SELECT obj_description(oid, 'pg_namespace') FROM pg_namespace WHERE nspname = $1",
-        [@staging]
-      )
-
-    if owner != Integer.to_string(snapshot.id) do
-      raise "#{@staging} belongs to snapshot #{inspect(owner)}, not #{snapshot.id}"
-    end
-
-    %{rows: rows} =
-      Repo.query!("SELECT table_name FROM information_schema.tables WHERE table_schema = $1", [
-        @staging
-      ])
-
-    List.flatten(rows)
-  end
-
-  defp load(table, extracted) do
-    {:ok, _} =
-      Repo.transaction(
-        fn ->
-          Repo.query!("CREATE TABLE #{@staging}.#{table} (LIKE musicbrainz.#{table})")
-          %SQL.Stream{} = copy(table, Path.join([extracted, "mbdump", table]))
-          Repo.query!("SET LOCAL maintenance_work_mem = '1GB'")
-          for index <- Map.fetch!(@indexes, table), do: Repo.query!(indexed(table, index))
-        end,
-        timeout: :infinity
-      )
-  end
-
-  defp copy(table, path) do
+  # Each member is its table's COPY output, read back the same way.
+  defp copy(staged, path) do
     rows = File.stream!(path, 1_048_576)
-    Enum.into(rows, SQL.stream(Repo, "COPY #{@staging}.#{table} FROM STDIN"))
-  end
-
-  defp indexed(table, "ADD " <> _rest = constraint),
-    do: "ALTER TABLE #{@staging}.#{table} #{constraint}"
-
-  defp indexed(table, {:unique, columns}),
-    do: "CREATE UNIQUE INDEX ON #{@staging}.#{table} (#{columns})"
-
-  defp indexed(table, {:index, columns}), do: "CREATE INDEX ON #{@staging}.#{table} (#{columns})"
-
-  defp exchange(snapshot, directory) do
-    {:ok, imported} =
-      Repo.transaction(fn ->
-        Repo.query!("ALTER SCHEMA musicbrainz RENAME TO musicbrainz_previous")
-        Repo.query!("ALTER SCHEMA #{@staging} RENAME TO musicbrainz")
-        Repo.query!("DROP SCHEMA musicbrainz_previous CASCADE")
-        Corpus.imported(snapshot)
-      end)
-
-    File.rm_rf!(directory)
-    imported
+    %SQL.Stream{} = Enum.into(rows, SQL.stream(Repo, "COPY #{staged} FROM STDIN"))
   end
 end
