@@ -184,6 +184,8 @@
         "for": "Where a book carries its ISBN (spec-05 §9.3): the `dc:identifier` elements of the package document inside an EPUB, and of a `metadata.opf` a library manager writes beside one, which is a metadata companion whose root is a package. A package says an identifier is an ISBN in one of four ways, and each is read: an EPUB 2 package's `opf:scheme` attribute; an EPUB 3 package's `identifier-type` refinement (EPUB 3.3 §5.5.3.1.1), whose ONIX code list 5 value 15 is ISBN-13; a `urn:isbn:` value, or the `isbn:` prefix Calibre writes; and a value naming no scheme at all that is thirteen digits beginning with a prefix the EAN system gives to books, which is how the household's own EPUBs state theirs.",
         "formats": ["fmt/483"],
         "formats_for": "The formats whose holdings are an EPUB and are read for a package document.",
+        "companions": ["metadata.opf"],
+        "companions_for": "The names of the metadata companions read as a package: the one a library manager writes beside a book. A metadata companion of another name — a media manager's `.nfo`, a `.plexmatch` — is another kind of document and is not read for an ISBN.",
         "schemes": ["isbn"],
         "identifier_types": { "onix:codelist5": ["15"] },
         "prefixes": ["urn:isbn:", "isbn:"],
