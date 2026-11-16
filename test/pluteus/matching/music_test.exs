@@ -21,14 +21,17 @@ defmodule Pluteus.Matching.MusicTest do
   alias Pluteus.Catalog.Aggregation
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Nomen
+  alias Pluteus.Catalog.Profile
   alias Pluteus.Corpus
   alias Pluteus.Dedup.Candidate
   alias Pluteus.DiscId
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.Credits
   alias Pluteus.Lifecycle
   alias Pluteus.Matching.Equation
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Music
+  alias Pluteus.Music, as: Library
   alias Pluteus.Principals
 
   @t0 ~U[2026-11-07 12:00:00.000000Z]
@@ -429,6 +432,78 @@ defmodule Pluteus.Matching.MusicTest do
 
       assert Enum.any?(declined, &(&1["outcome"] == "declined"))
     end
+  end
+
+  # A cover is still the song: one work, and another performance of it (spec-01 §6.4).
+  # Two recordings carrying one work identifier are two expressions of one work, and each
+  # keeps the performer who made it.
+  describe "§6.4. A cover is another performance of the same work" do
+    setup %{inbox: inbox} do
+      placed =
+        place!(inbox, %{
+          "album/song.flac" =>
+            media!(:flac,
+              tags:
+                track_tags("Album", @album, %{
+                  "artist" => "The original",
+                  "musicbrainz_trackid" => @song,
+                  "musicbrainz_workid" => @song_work
+                })
+            ),
+          "compilation/cover.flac" =>
+            media!(:flac,
+              frequency: 660,
+              tags:
+                track_tags("Compilation", @compilation, %{
+                  "artist" => "A cover band",
+                  "musicbrainz_trackid" => @other,
+                  "musicbrainz_workid" => @song_work
+                })
+            )
+        })
+
+      %{original: placed["album/song.flac"], cover: placed["compilation/cover.flac"]}
+    end
+
+    test "is one work with two expressions, each crediting its own performer", %{
+      original: original,
+      cover: cover
+    } do
+      run_stages!()
+
+      original_recording = expression(original)
+      cover_recording = expression(cover)
+
+      refute original_recording.id == cover_recording.id
+      assert original_recording.work_id == cover_recording.work_id
+
+      assert performers(original) == ["The original"]
+      assert performers(cover) == ["A cover band"]
+    end
+
+    test "undone, each performance is a work again and the carried credit is gone", %{
+      cover: cover,
+      actor: member
+    } do
+      cover_work = expression(cover).work_id
+      run_stages!()
+
+      [%{detail: detail}] = Enum.filter(match_findings(), &(&1.kind == "equated"))
+      assert detail["decision"] == "same_work"
+
+      {:ok, _} = Equation.undo(detail, member.id)
+
+      assert expression(cover).work_id == cover_work
+      assert {:live, _} = Lifecycle.state(cover_work)
+      assert Credits.credits_of(expression(cover).id) == []
+      assert performers(cover) == ["A cover band"]
+    end
+  end
+
+  # Who a song is by, as the music surfaces read it.
+  defp performers(acquisition_id) do
+    [song] = Library.songs([manifestation(acquisition_id)], %Profile{})
+    Enum.map(song.artists, & &1.name)
   end
 
   describe "32. A cue sheet's disc ID matches a medium as an equality" do
