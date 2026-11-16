@@ -82,7 +82,6 @@ defmodule Pluteus.Matching.BooksTest do
 
   defp identifiers(res) do
     Repo.all(from n in Nomen, where: n.res_id == ^res and not is_nil(n.scheme))
-    |> Enum.reject(&(&1.scheme == "category"))
     |> Map.new(&{&1.scheme, &1.nomen_string})
   end
 
