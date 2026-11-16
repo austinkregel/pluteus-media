@@ -186,18 +186,41 @@ defmodule Pluteus.Corpus.OpenLibrary do
   end
 
   # The redirects dump redirects authors and lists as well as editions and works; only an
-  # edition's or a work's is read, and it must point at its own kind.
+  # edition's or a work's is read. Its location is held as the key it names, and as the
+  # publisher wrote it where it names none (`location/3`).
   defp redirect_rows(line) do
     case record(line) do
       {"/books/" <> _ = key, record} ->
-        [key!(key, "/books/", "M"), ?\t, key!(record["location"], "/books/", "M"), ?\n]
+        [key!(key, "/books/", "M"), ?\t, location(record["location"], "/books/", "M"), ?\n]
 
       {"/works/" <> _ = key, record} ->
-        [key!(key, "/works/", "W"), ?\t, key!(record["location"], "/works/", "W"), ?\n]
+        [key!(key, "/works/", "W"), ?\t, location(record["location"], "/works/", "W"), ?\n]
 
       {_another_kind, _record} ->
         []
     end
+  end
+
+  # A location names a key of its redirect's own kind, with its path as the publisher
+  # writes it nearly always, or bare: 4,695 of the October 2026 dump's 1,276,625 edition
+  # and work redirects write it bare, every one of them of its own kind. Two name no
+  # edition at all — an author, and a line of free text — and are held as written, in
+  # COPY's text escaping, so that a lookup following one raises naming what it found
+  # rather than the import refusing a corpus over records nothing can reach.
+  defp location(location, prefix, kind) do
+    bare = String.replace_prefix(location, prefix, "")
+
+    if bare =~ ~r/\AOL[0-9]+#{kind}\z/ or item_key?(bare, kind),
+      do: bare,
+      else: escaped(location)
+  end
+
+  defp escaped(text) do
+    text
+    |> String.replace("\\", "\\\\")
+    |> String.replace("\t", "\\t")
+    |> String.replace("\n", "\\n")
+    |> String.replace("\r", "\\r")
   end
 
   defp record(line) do
