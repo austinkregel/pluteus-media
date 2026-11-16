@@ -292,6 +292,19 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
       assert rows("edition_isbn") == [["9780107716882", "OL2M"]]
     end
 
+    test "an edition the publisher keyed by its Internet Archive item is held by that key" do
+      # One of the three such records in the October 2026 dump, as the publisher wrote it.
+      held!([
+        edition("ia:lonestar118timbe00wesl", %{
+          "isbn_13" => ["9780515108668"],
+          "isbn_10" => ["0515108669"],
+          "ocaid" => "lonestar118timbe00wesl"
+        })
+      ])
+
+      assert rows("edition_isbn") == [["9780515108668", "ia:lonestar118timbe00wesl"]]
+    end
+
     test "a key not of the publisher's form is a dump that is not what it claims, and raises" do
       snapshot =
         verified([edition("not-a-key", %{"isbn_13" => ["9780107716882"]})], [], ~D[2026-10-31])
