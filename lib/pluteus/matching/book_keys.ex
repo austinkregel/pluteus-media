@@ -12,8 +12,9 @@ defmodule Pluteus.Matching.BookKeys do
   be an ISBN that does not check is a finding (criterion 12). So is a book carrying two
   different ISBNs, since an ISBN allows one at its level (§5.4, criterion 23): the
   evidence is contradictory, and neither is written. A package that cannot be read is a
-  finding too. A metadata companion whose root is not a package is another kind of
-  document and states no ISBN; that is what it is, not a failure.
+  finding too. A metadata companion is read only where the registry names it as one a
+  library manager writes, and one of that name whose root is not a package is another
+  kind of document and states no ISBN; that is what it is, not a failure.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -48,7 +49,7 @@ defmodule Pluteus.Matching.BookKeys do
     keys = Registry.package_keys!(@corpus)
 
     with {:ok, own} <- own(acquisition, location, keys),
-         {:ok, beside} <- beside(manifestation) do
+         {:ok, beside} <- beside(manifestation, keys) do
       (own ++ beside)
       |> Enum.filter(&claims?(&1, keys))
       |> formed(keys)
@@ -66,8 +67,9 @@ defmodule Pluteus.Matching.BookKeys do
     end
   end
 
-  # The metadata companions linked to the book, read where their root is a package.
-  defp beside(manifestation) do
+  # The metadata companions linked to the book under a name the registry gives a library
+  # manager's package, read where their root is a package.
+  defp beside(manifestation, keys) do
     companions = Catalog.associated(manifestation, Place.companion_link("metadata"))
 
     Repo.all(
@@ -77,6 +79,7 @@ defmodule Pluteus.Matching.BookKeys do
         join: d in DigitalItem,
         on: d.id == a.digital_item_id,
         where: d.manifestation_id in ^companions,
+        where: fragment("regexp_replace(?, '^.*/', '')", a.inbox_path) in ^keys.companions,
         order_by: s.id,
         select: {s.location, a.inbox_path}
     )
