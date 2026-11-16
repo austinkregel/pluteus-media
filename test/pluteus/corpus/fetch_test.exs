@@ -65,6 +65,21 @@ defmodule Pluteus.Corpus.FetchTest do
 
     defp serve(conn, "/missing", _from), do: send_resp(conn, 404, "")
 
+    # A fixed address naming the newest snapshot by redirecting to it.
+    defp serve(conn, "/latest", _from) do
+      conn
+      |> put_resp_header("location", "https://elsewhere.example/item_2026-10-31/dump.gz")
+      |> send_resp(302, "")
+    end
+
+    defp serve(conn, "/latest-relative", _from) do
+      conn
+      |> put_resp_header("location", "/item_2026-10-31/dump.gz")
+      |> send_resp(302, "")
+    end
+
+    defp serve(conn, "/redirects-nowhere", _from), do: send_resp(conn, 302, "")
+
     defp past_the_end(conn) do
       conn
       |> put_resp_header("content-range", "bytes */#{byte_size(@body)}")
@@ -99,6 +114,29 @@ defmodule Pluteus.Corpus.FetchTest do
       assert sha256 == :sha256 |> :crypto.hash(@body) |> Base.encode16(case: :lower)
       assert md5 == :md5 |> :crypto.hash(@body) |> Base.encode16(case: :lower)
       refute File.exists?(path <> ".partial")
+    end
+  end
+
+  describe "§5.7. Where a fixed address redirects names the snapshot behind it" do
+    test "the location is answered, not followed", %{origin: origin} do
+      assert Fetch.location("#{origin}/latest", user_agent: "pluteus-test") ==
+               {:ok, "https://elsewhere.example/item_2026-10-31/dump.gz"}
+
+      assert_received {:asked, "/latest", []}
+      refute_received {:asked, _path, _range}
+    end
+
+    test "a relative location is resolved against the address", %{origin: origin} do
+      assert Fetch.location("#{origin}/latest-relative", user_agent: "pluteus-test") ==
+               {:ok, "#{origin}/item_2026-10-31/dump.gz"}
+    end
+
+    test "an address that does not redirect, or names nowhere, says so", %{origin: origin} do
+      assert Fetch.location("#{origin}/whole", user_agent: "pluteus-test") ==
+               {:error, {:status, 200}}
+
+      assert Fetch.location("#{origin}/redirects-nowhere", user_agent: "pluteus-test") ==
+               {:error, {:not_announced, "location"}}
     end
   end
 
