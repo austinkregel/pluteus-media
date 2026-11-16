@@ -9,6 +9,7 @@ defmodule PluteusWeb.NativeApiTest do
 
   alias Pluteus.Catalog
   alias Pluteus.Dedup
+  alias Pluteus.Dedup.Candidate
   alias Pluteus.Lifecycle
   alias Pluteus.Preferences
   alias Pluteus.Preferences.Registry
@@ -316,16 +317,43 @@ defmodule PluteusWeb.NativeApiTest do
       # One candidate per level, because deciding one resolves it. The guard on the
       # route is what this is about: it admitted three of the five, so `same_work`
       # was unreachable although the level shipped.
-      for decision <- ~w(same_holding same_manifestation same_expression same_work distinct) do
+      for decision <- ~w(same_holding same_manifestation same_expression same_work) do
         candidate = a_candidate()
 
         body =
           conn
-          |> post("/duplicate-candidates/#{candidate.id}/decision", %{"decision" => decision})
+          |> post("/duplicate-candidates/#{candidate.id}/decision", %{
+            "decision" => decision,
+            "kept" => candidate.right_id
+          })
           |> json_response(200)
 
         assert body == %{"id" => candidate.id, "decision" => decision}
       end
+
+      candidate = a_candidate()
+
+      assert conn
+             |> post("/duplicate-candidates/#{candidate.id}/decision", %{"decision" => "distinct"})
+             |> json_response(200) == %{"id" => candidate.id, "decision" => "distinct"}
+    end
+
+    test "a level of sameness naming no survivor, or one outside the pair, is refused", %{
+      conn: conn
+    } do
+      candidate = a_candidate()
+      path = "/duplicate-candidates/#{candidate.id}/decision"
+
+      body = conn |> post(path, %{"decision" => "same_work"}) |> json_response(422)
+      assert body["detail"]["reason"] =~ "names_no_survivor"
+
+      stranger = a_candidate().left_id
+
+      body =
+        conn |> post(path, %{"decision" => "same_work", "kept" => stranger}) |> json_response(422)
+
+      assert body["detail"]["reason"] =~ "not_in_pair"
+      assert Repo.get!(Candidate, candidate.id).decision == nil
     end
 
     test "a decision outside the vocabulary is refused naming all five", %{conn: conn} do
