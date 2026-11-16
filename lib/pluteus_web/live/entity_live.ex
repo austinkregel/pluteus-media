@@ -579,6 +579,10 @@ defmodule PluteusWeb.EntityLive do
           >
             This is the version nearest what the work itself is, rather than one you asked for.
           </p>
+
+          <p :if={@action.by == :tied} class="mt-1 text-body-sm text-on-surface-muted">
+            {length(@action.tied)} of these versions can't be told apart, and nobody has chosen, so the first plays.
+          </p>
         </section>
 
         <section
