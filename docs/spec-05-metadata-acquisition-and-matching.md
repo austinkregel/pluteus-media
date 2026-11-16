@@ -951,8 +951,9 @@ identifier is one:
 | a prefix on the value | `urn:isbn:`, or Calibre's `isbn:` |
 | no statement at all | thirteen digits beginning with a prefix the EAN system gives only to books, `978` or `979` |
 
-EPUB 3 has no scheme attribute, and publishers' EPUB 3 packages commonly state
-the ISBN as the bare value. The registry entry says which schemes, code-list
+EPUB 3 has no scheme attribute, and an EPUB 3 package may state its ISBN as the
+bare value with no refinement, as every EPUB 3 package in the development library
+does. The registry entry says which schemes, code-list
 values and prefixes are read. Calibre writes a `metadata.opf` beside the file —
 a companion under spec-04 §4.6 — using `prefix:value` identifiers such as
 `isbn:`, `amazon:` and `goodreads:`, which is again a scheme and a value.
