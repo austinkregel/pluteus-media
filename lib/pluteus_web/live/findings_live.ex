@@ -19,10 +19,10 @@ defmodule PluteusWeb.FindingsLive do
   alias Pluteus.Actor
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Dedup
   alias Pluteus.Design.Glyphs
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Finding
-  alias Pluteus.Matching.Equation
   alias Pluteus.Principals.Principal
   alias Pluteus.Repo
   alias PluteusWeb.Absence
@@ -79,7 +79,7 @@ defmodule PluteusWeb.FindingsLive do
     {:ok, _cleared} =
       Actor.as(principal, fn ->
         Repo.transaction(fn ->
-          {:ok, _distinct} = Equation.undo(finding.detail, principal)
+          {:ok, _distinct} = Dedup.redecide(finding.detail["candidate"], :distinct, principal)
           {:ok, cleared} = Ingest.clear_finding(id, principal)
           cleared
         end)
