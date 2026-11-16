@@ -670,7 +670,9 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       {:ok, _} = Catalog.create_nomen(%{res_id: second.id, nomen_string: "Letter from Ada"})
       {:ok, candidate} = Dedup.propose(first.digital_item_id, second.digital_item_id, actor.id)
-      {:ok, _} = Dedup.decide(candidate.id, :same_expression, actor.id)
+
+      {:ok, _} =
+        Dedup.decide(candidate.id, :same_expression, actor.id, kept: first.digital_item_id)
 
       assert Repo.get!(Asset, second.id).location == location
       assert Storage.exists?(location)
@@ -1212,7 +1214,8 @@ defmodule Pluteus.Ingest.PlacementTest do
       {:ok, candidate} =
         Dedup.propose(manifestation_of(european), manifestation_of(american), actor.id)
 
-      {:ok, _decided} = Dedup.decide(candidate.id, :same_work, actor.id)
+      {:ok, _decided} =
+        Dedup.decide(candidate.id, :same_work, actor.id, kept: manifestation_of(european))
 
       kept = work_of(european)
 
@@ -2134,7 +2137,9 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       stray_work = work_of(rescan)
       {:ok, candidate} = Dedup.propose(first.digital_item_id, rescan.digital_item_id, actor.id)
-      {:ok, _} = Dedup.decide(candidate.id, :same_expression, actor.id)
+
+      {:ok, _} =
+        Dedup.decide(candidate.id, :same_expression, actor.id, kept: first.digital_item_id)
 
       assert {:recycled, _, _} = Lifecycle.state(stray_work)
       assert [expression] = Catalog.expressions_in(manifestation_of(first))
