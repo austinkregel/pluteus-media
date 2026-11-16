@@ -183,7 +183,8 @@ defmodule Pluteus.Music do
     track_ids = Enum.map(tracks, &elem(&1, 1))
 
     works = works_of(album_ids ++ track_ids)
-    credits = effective_credits(Map.values(works))
+    performances = performances_of(track_ids)
+    credits = effective_credits(Map.values(works), Map.values(performances))
     items = digital_items_of(album_ids ++ track_ids)
     assets = assets_of(Map.values(items))
     probes = probes_of(album_ids ++ track_ids, items, assets)
@@ -196,6 +197,7 @@ defmodule Pluteus.Music do
 
     found = %{
       works: works,
+      performances: performances,
       credits: credits,
       items: items,
       assets: assets,
@@ -233,7 +235,7 @@ defmodule Pluteus.Music do
       title: found.names[track_id],
       disc: disc,
       track: position,
-      artists: artists(found.credits[{found.works[track_id], :artist}], found.names),
+      artists: artists(performers(track_id, found), found.names),
       digital_item_id: item,
       master: master,
       original: item && found.assets[{item, :acquired}],
@@ -288,14 +290,38 @@ defmodule Pluteus.Music do
     )
   end
 
+  # The recording each track embodies. A work gathers every performance of a song — a
+  # cover and a live take among them (spec-01 §6.4) — so who a song is by is the
+  # performance's to say before it is the work's.
+  defp performances_of(track_ids) do
+    Map.new(
+      Repo.all(
+        from e in Embodiment,
+          where: e.manifestation_id in ^track_ids,
+          where: not e.augmentation,
+          order_by: e.expression_id,
+          select: {e.manifestation_id, e.expression_id}
+      )
+    )
+  end
+
+  # A song's performers: those credited on its recording where any are, and otherwise those
+  # credited on its work, which is where placement credits a track's artists.
+  defp performers(track_id, found) do
+    found.credits[{found.performances[track_id], :artist}] ||
+      found.credits[{found.works[track_id], :artist}]
+  end
+
   # A member's correction outranks placement's credits of the same role: where
-  # a work carries credits of several provenances in a role, only the most
-  # authoritative are read.
-  defp effective_credits(work_ids) do
+  # a work or an expression carries credits of several provenances in a role,
+  # only the most authoritative are read.
+  defp effective_credits(work_ids, expression_ids) do
     ranks = Nomen.provenance_rank()
 
-    Repo.all(from c in Credit, where: c.work_id in ^work_ids)
-    |> Enum.group_by(&{&1.work_id, &1.role})
+    Repo.all(
+      from c in Credit, where: c.work_id in ^work_ids or c.expression_id in ^expression_ids
+    )
+    |> Enum.group_by(&{&1.work_id || &1.expression_id, &1.role})
     |> Map.new(fn {key, credits} ->
       best = Enum.min_by(credits, &Enum.find_index(ranks, fn p -> p == &1.provenance end))
 
