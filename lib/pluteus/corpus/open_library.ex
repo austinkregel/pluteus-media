@@ -18,8 +18,10 @@ defmodule Pluteus.Corpus.OpenLibrary do
        exchanged in the same transaction as the snapshot is marked imported.
 
   **Every dump row is `type, key, revision, last_modified, JSON`**, tab-separated, as the
-  publisher documents it, and the JSON is the record. A key that is not the publisher's
-  `OL…M` or `OL…W` form is a dump that is not what it claims to be, and the step raises.
+  publisher documents it, and the JSON is the record. A work's key is `OL…W`. An
+  edition's is `OL…M`, or, for a few records the publisher made in 2013 from Internet
+  Archive items, `ia:` and the item's identifier — three in the October 2026 dump. A key
+  of neither form is a dump that is not what it claims to be, and the step raises.
 
   An ISBN an edition states that does not check is not held: what is answered is the
   edition a holding's checked ISBN names, and an ISBN that does not check names none.
@@ -205,12 +207,16 @@ defmodule Pluteus.Corpus.OpenLibrary do
 
   defp key!(path, prefix, kind) do
     with ^prefix <> identifier <- path,
-         true <- identifier =~ ~r/\AOL[0-9]+#{kind}\z/ do
+         true <- identifier =~ ~r/\AOL[0-9]+#{kind}\z/ or item_key?(identifier, kind) do
       identifier
     else
       _not_the_publisher_s -> raise "#{inspect(path)} is not a #{prefix}OL…#{kind} key"
     end
   end
+
+  # An Internet Archive identifier is letters, digits, underscores, hyphens and periods.
+  defp item_key?(identifier, "M"), do: identifier =~ ~r/\Aia:[A-Za-z0-9_.-]+\z/
+  defp item_key?(_identifier, "W"), do: false
 
   defp load_or_exchange(snapshot, directory, transformed) do
     staged = Staging.staged(@schema, snapshot)
