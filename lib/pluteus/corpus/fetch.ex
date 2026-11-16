@@ -26,6 +26,9 @@ defmodule Pluteus.Corpus.Fetch do
 
   @timeout 60_000
 
+  # The redirect statuses that name the resource elsewhere by `Location`.
+  @redirects [301, 302, 303, 307, 308]
+
   @typedoc """
   What arrived: its size, and a digest per algorithm the caller asked for.
   """
@@ -115,6 +118,43 @@ defmodule Pluteus.Corpus.Fetch do
       {:ok, {{_version, 200, _reason}, headers, _body}} -> announced(headers)
       {:ok, {{_version, status, _reason}, _headers, _body}} -> {:error, {:status, status}}
       {:error, reason} -> {:error, {:transport, reason}}
+    end
+  end
+
+  @doc """
+  Asks where `url` redirects to, without following it: how a publisher whose newest
+  snapshot sits behind a fixed address names which snapshot that is.
+
+  A location relative to `url` is resolved against it, as HTTP defines. An answer that is
+  not a redirect is its status, and a redirect naming no location is an error saying so,
+  because either way the publisher has not said where the snapshot is.
+  """
+  @spec location(String.t(), keyword()) ::
+          {:ok, String.t()}
+          | {:error,
+             {:status, pos_integer()} | {:not_announced, String.t()} | {:transport, term()}}
+  def location(url, options) do
+    user_agent = Keyword.fetch!(options, :user_agent)
+    headers = [{~c"user-agent", String.to_charlist(user_agent)}]
+    http_options = Keyword.put(http_options(url), :autoredirect, false)
+
+    case :httpc.request(
+           :head,
+           {String.to_charlist(url), headers},
+           [{:timeout, @timeout} | http_options],
+           []
+         ) do
+      {:ok, {{_version, status, _reason}, headers, _body}} when status in @redirects ->
+        case header(headers, "location") do
+          nil -> {:error, {:not_announced, "location"}}
+          location -> {:ok, url |> URI.merge(location) |> URI.to_string()}
+        end
+
+      {:ok, {{_version, status, _reason}, _headers, _body}} ->
+        {:error, {:status, status}}
+
+      {:error, reason} ->
+        {:error, {:transport, reason}}
     end
   end
 
