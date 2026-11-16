@@ -202,6 +202,31 @@ defmodule Pluteus.Matching.Registry do
   end
 
   @doc """
+  Where a book carries an ISBN a corpus answers (§9.3): the formats whose holdings are
+  read for a package document, and the four ways a package says an identifier is one —
+  the scheme an attribute names, the type a refinement gives as a code list's value, a
+  prefix on the value, and the prefixes a value naming no scheme begins with to claim it.
+  """
+  @spec package_keys!(String.t()) :: %{
+          formats: [String.t()],
+          schemes: [String.t()],
+          identifier_types: %{String.t() => [String.t()]},
+          prefixes: [String.t()],
+          bare_prefixes: [String.t()]
+        }
+  def package_keys!(corpus) do
+    entry = corpus |> corpus() |> Map.fetch!("keys")
+
+    %{
+      formats: Map.fetch!(entry, "formats"),
+      schemes: Map.fetch!(entry, "schemes"),
+      identifier_types: Map.fetch!(entry, "identifier_types"),
+      prefixes: Map.fetch!(entry, "prefixes"),
+      bare_prefixes: Map.fetch!(entry, "bare_prefixes")
+    }
+  end
+
+  @doc """
   What is held of a corpus published as a database dump: the schema sequence the held
   tables are written for, and the tables, in the order they are loaded.
   """
