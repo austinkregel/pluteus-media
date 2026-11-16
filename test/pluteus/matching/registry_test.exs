@@ -131,6 +131,39 @@ defmodule Pluteus.Matching.RegistryTest do
       assert keys.disc.sample_rate == 44_100 and keys.disc.channels == 2
     end
 
+    test "Open Library is dated by where its latest address redirects, and verified by SHA-1" do
+      # §5.7: the Internet Archive's file list states a SHA-1 for every file of an item.
+      assert %{
+               from: "https://archive.org/download/",
+               files: [
+                 "ol_dump_editions_{stated_on}.txt.gz",
+                 "ol_dump_redirects_{stated_on}.txt.gz"
+               ],
+               verified_by: {:files_xml, "ol_dump_{stated_on}_files.xml"},
+               stated_by:
+                 {:redirect, "https://openlibrary.org/data/ol_dump_editions_latest.txt.gz"},
+               every_months: 1
+             } = Registry.fetch!("open_library")
+
+      assert Registry.attribution!("open_library").licence_link ==
+               "https://openlibrary.org/developers/licensing"
+    end
+
+    test "a file named for its snapshot's date is named, and its name read back, by it" do
+      file = "ol_dump_editions_{stated_on}.txt.gz"
+
+      assert Registry.named(file, ~D[2026-10-31]) == "ol_dump_editions_2026-10-31.txt.gz"
+      assert Registry.named("mbdump.tar.bz2", ~D[2026-10-31]) == "mbdump.tar.bz2"
+
+      assert Registry.stated_on(file, "ol_dump_editions_2026-10-31.txt.gz") ==
+               {:ok, ~D[2026-10-31]}
+
+      assert Registry.stated_on(file, "ol_dump_works_2026-10-31.txt.gz") == :error
+      assert Registry.stated_on(file, "ol_dump_editions_latest.txt.gz") == :error
+      assert Registry.stated_on(file, "ol_dump_editions_.gz") == :error
+      assert Registry.stated_on("mbdump.tar.bz2", "mbdump.tar.bz2") == :error
+    end
+
     test "a corpus whose entry names no address cannot be fetched" do
       assert_raise KeyError, fn -> Registry.fetch!("discogs") end
     end
