@@ -159,6 +159,62 @@ defmodule Pluteus.IngestFixtures do
   end
 
   @doc """
+  An EPUB holding `package` as its package document and one chapter, laid out as the
+  format requires: the `mimetype` entry first and stored, then the container naming the
+  package.
+  """
+  @spec epub(String.t()) :: binary()
+  def epub(package) do
+    container = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+      <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+    </container>
+    """
+
+    chapter = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <html xmlns="http://www.w3.org/1999/xhtml"><body><p>The first chapter.</p></body></html>
+    """
+
+    entries = [
+      {~c"mimetype", "application/epub+zip"},
+      {~c"META-INF/container.xml", container},
+      {~c"OEBPS/content.opf", package},
+      {~c"OEBPS/ch01.html", chapter}
+    ]
+
+    {:ok, {_name, bytes}} = :zip.create(~c"book.epub", entries, [:memory, {:uncompress, :all}])
+    bytes
+  end
+
+  @doc """
+  A package document stating `identifiers`, each `{value, attributes}` written as a
+  `dc:identifier`, and `refinements`, each written as a `meta` element as given. The
+  manifest and spine name one chapter, as `epub/1`'s does.
+  """
+  @spec package([{String.t(), String.t()}], [String.t()]) :: String.t()
+  def package(identifiers, refinements \\ []) do
+    stated =
+      Enum.map_join(identifiers, "\n", fn {value, attributes} ->
+        "<dc:identifier #{attributes}>#{value}</dc:identifier>"
+      end)
+
+    """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+        <dc:title>A book</dc:title>
+        #{stated}
+        #{Enum.join(refinements, "\n")}
+      </metadata>
+      <manifest><item id="ch01" href="ch01.html" media-type="application/xhtml+xml"/></manifest>
+      <spine><itemref idref="ch01"/></spine>
+    </package>
+    """
+  end
+
+  @doc """
   Writes bytes into the inbox at a relative path.
   """
   @spec drop!(Path.t(), String.t(), binary()) :: Path.t()
