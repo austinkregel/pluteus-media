@@ -19,6 +19,7 @@ defmodule Pluteus.Workers.ImportCorpus do
 
   alias Pluteus.Corpus.Geonames
   alias Pluteus.Corpus.MusicBrainz
+  alias Pluteus.Corpus.OpenLibrary
   alias Pluteus.Corpus.Repo, as: CorpusRepo
   alias Pluteus.Corpus.Snapshot
   alias Pluteus.Ingest
@@ -50,4 +51,5 @@ defmodule Pluteus.Workers.ImportCorpus do
 
   defp importer("geonames"), do: Geonames
   defp importer("musicbrainz"), do: MusicBrainz
+  defp importer("open_library"), do: OpenLibrary
 end
