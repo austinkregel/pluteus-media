@@ -276,6 +276,11 @@ already decided is refused with the decision it carries, and a pair already
 raised and undecided answers with that candidate, since a pair appears once
 ([spec-05] §8.5).
 
+A decision names its level as `decision`, and a decision at a level of sameness
+names the half of the pair that survives as `kept`. A decision missing it, or
+naming a res that is neither half, is refused naming which. A pair already
+decided is refused with the decision it carries.
+
 **What `/devices` names is a credential, not a screen.** [spec-06] §4.1 lets one
 device hold a credential for each of several principals, so each entry is the
 requesting principal's own credential on a device, and `DELETE` revokes that one
