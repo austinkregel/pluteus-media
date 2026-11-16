@@ -186,28 +186,30 @@ defmodule Pluteus.Corpus.OpenLibrary do
   end
 
   # The redirects dump redirects authors and lists as well as editions and works; only an
-  # edition's or a work's is read. Its location is held as the key it names, and as the
-  # publisher wrote it where it names none (`location/3`).
+  # edition's or a work's is read. Its key and its location are each held as the key they
+  # name, and as the publisher wrote them where they name none (`held_as/3`).
   defp redirect_rows(line) do
     case record(line) do
       {"/books/" <> _ = key, record} ->
-        [key!(key, "/books/", "M"), ?\t, location(record["location"], "/books/", "M"), ?\n]
+        [held_as(key, "/books/", "M"), ?\t, held_as(record["location"], "/books/", "M"), ?\n]
 
       {"/works/" <> _ = key, record} ->
-        [key!(key, "/works/", "W"), ?\t, location(record["location"], "/works/", "W"), ?\n]
+        [held_as(key, "/works/", "W"), ?\t, held_as(record["location"], "/works/", "W"), ?\n]
 
       {_another_kind, _record} ->
         []
     end
   end
 
-  # A location names a key of its redirect's own kind, with its path as the publisher
-  # writes it nearly always, or bare: 4,695 of the October 2026 dump's 1,276,625 edition
-  # and work redirects write it bare, every one of them of its own kind. Two name no
-  # edition at all — an author, and a line of free text — and are held as written, in
-  # COPY's text escaping, so that a lookup following one raises naming what it found
-  # rather than the import refusing a corpus over records nothing can reach.
-  defp location(location, prefix, kind) do
+  # A redirect's key and location name a key of its own kind, with its path as the
+  # publisher writes it nearly always, or bare: 4,695 of the October 2026 dump's 1,276,625
+  # edition and work redirects write the location bare, every one of them of its own kind.
+  # Three name no key at all and are held as written, in COPY's text escaping: two
+  # locations, an author and a line of free text, and one key written with a trailing
+  # slash beside the record for the same work without one. A lookup following a location
+  # that names no key raises naming what it found, and nothing looks up a key no
+  # identifier names; the import does not refuse a corpus over records nothing can reach.
+  defp held_as(location, prefix, kind) do
     bare = String.replace_prefix(location, prefix, "")
 
     if bare =~ ~r/\AOL[0-9]+#{kind}\z/ or item_key?(bare, kind),
