@@ -4,8 +4,9 @@ defmodule Pluteus.Catalog.SelectionTest do
   others there were.
 
   §8.1 requires the resolution happen without asking, so what is asserted here is the order
-  the three answers come in — what the principal chose, what they prefer, what the work is —
-  and that the count of alternatives is stated.
+  the answers come in — what the principal chose, what the work is, what they prefer among
+  the equally near — that a tie nothing separates is said, and that the count of
+  alternatives is stated.
   """
 
   use Pluteus.DataCase, async: true
@@ -129,48 +130,7 @@ defmodule Pluteus.Catalog.SelectionTest do
     end
   end
 
-  describe "what the principal prefers comes next" do
-    test "the audio language range picks the expression named in it", %{
-      principal: principal,
-      profile: profile
-    } do
-      %{work: work, english: english} = a_film_in_two_languages()
-      {:ok, _set} = Preferences.set(principal.id, "audio_language", "en")
-
-      assert %{expression: answered, by: :preferred} =
-               Selection.for_principal(work.id, principal.id, profile)
-
-      assert answered.id == english.id
-    end
-
-    test "a range nothing matches falls through to what the work is", %{
-      principal: principal,
-      profile: profile
-    } do
-      # §8.6 forbids reporting an absence: a preference nothing satisfies is not an error.
-      %{work: work} = a_film_in_two_languages()
-      {:ok, _set} = Preferences.set(principal.id, "audio_language", "ja")
-
-      assert %{expression: answered, by: :nearest} =
-               Selection.for_principal(work.id, principal.id, profile)
-
-      refute answered == nil
-    end
-
-    test "stating no language leaves the work to decide", %{
-      principal: principal,
-      profile: profile
-    } do
-      %{work: work, russian: russian} = a_film_in_two_languages()
-
-      # The default range narrows nothing, so the answer is the nearest by identifier, which
-      # is the expression placement made first.
-      assert %{expression: answered} = Selection.for_principal(work.id, principal.id, profile)
-      assert answered.id == russian.id
-    end
-  end
-
-  describe "what the work is decides the rest" do
+  describe "what the work is comes next" do
     test "the expression nearest the canonical form answers", %{
       principal: principal,
       profile: profile
@@ -181,10 +141,70 @@ defmodule Pluteus.Catalog.SelectionTest do
       {:ok, _described} = Representative.describe(english.id, %{"aspect_ratio" => 1.33})
       {:ok, _differs} = Representative.describe(russian.id, %{"aspect_ratio" => 2.35})
 
+      assert %{expression: answered, by: :nearest, tied: []} =
+               Selection.for_principal(work.id, principal.id, profile)
+
+      assert answered.id == english.id
+    end
+
+    test "and outranks what the principal prefers", %{principal: principal, profile: profile} do
+      %{work: work, russian: russian, english: english} = a_film_in_two_languages()
+      {:ok, _set} = Preferences.set(principal.id, "audio_language", "ru")
+
+      {:ok, _canonical} = Representative.represent(work.id, %{"aspect_ratio" => 1.33})
+      {:ok, _described} = Representative.describe(english.id, %{"aspect_ratio" => 1.33})
+      {:ok, _differs} = Representative.describe(russian.id, %{"aspect_ratio" => 2.35})
+
       assert %{expression: answered, by: :nearest} =
                Selection.for_principal(work.id, principal.id, profile)
 
       assert answered.id == english.id
+    end
+  end
+
+  describe "what the principal prefers decides among the equally near" do
+    test "the audio language range picks the expression named in it", %{
+      principal: principal,
+      profile: profile
+    } do
+      %{work: work, english: english} = a_film_in_two_languages()
+      {:ok, _set} = Preferences.set(principal.id, "audio_language", "en")
+
+      assert %{expression: answered, by: :preferred, tied: []} =
+               Selection.for_principal(work.id, principal.id, profile)
+
+      assert answered.id == english.id
+    end
+  end
+
+  describe "where nothing tells them apart, the first plays and the tie is said" do
+    test "a range nothing matches leaves the two tied", %{
+      principal: principal,
+      profile: profile
+    } do
+      # §8.6 forbids reporting an absence: a preference nothing satisfies is not an error.
+      %{work: work, russian: russian, english: english} = a_film_in_two_languages()
+      {:ok, _set} = Preferences.set(principal.id, "audio_language", "ja")
+
+      assert %{expression: answered, by: :tied, tied: tied} =
+               Selection.for_principal(work.id, principal.id, profile)
+
+      assert answered.id == russian.id
+      assert tied == [russian.id, english.id]
+    end
+
+    test "stating no language leaves the first by identifier, said to be tied", %{
+      principal: principal,
+      profile: profile
+    } do
+      %{work: work, russian: russian} = a_film_in_two_languages()
+
+      # The default range narrows nothing, so the first by identifier is given, which is the
+      # expression placement made first.
+      assert %{expression: answered, by: :tied} =
+               Selection.for_principal(work.id, principal.id, profile)
+
+      assert answered.id == russian.id
     end
 
     test "the same work answers alike across calls", %{principal: principal, profile: profile} do
