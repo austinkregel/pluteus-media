@@ -512,7 +512,9 @@ defmodule Pluteus.Assets.ConformanceTest do
       [first_expression] = Catalog.expressions_in(context.manifestation.id)
 
       assert {:ok, %{decision: :same_expression}} =
-               Dedup.decide(context.candidate.id, :same_expression, context.principal.id)
+               Dedup.decide(context.candidate.id, :same_expression, context.principal.id,
+                 kept: context.letter.id
+               )
 
       assert [%{id: moved_under}] = Catalog.expressions_in(context.rescan.id)
       assert moved_under == first_expression.id
@@ -527,7 +529,10 @@ defmodule Pluteus.Assets.ConformanceTest do
       {:ok, %{expression: reading}} =
         Catalog.add_expression(context.rescan_work.id, "Letter from Ada, read aloud")
 
-      {:ok, _} = Dedup.decide(context.candidate.id, :same_expression, context.principal.id)
+      {:ok, _} =
+        Dedup.decide(context.candidate.id, :same_expression, context.principal.id,
+          kept: context.letter.id
+        )
 
       assert {:live, _} = Lifecycle.state(context.rescan_work.id)
       assert {:live, _} = Lifecycle.state(reading.id)
@@ -539,7 +544,9 @@ defmodule Pluteus.Assets.ConformanceTest do
       [first_expression] = Catalog.expressions_in(context.manifestation.id)
 
       assert {:ok, %{decision: :same_work}} =
-               Dedup.decide(context.candidate.id, :same_work, context.principal.id)
+               Dedup.decide(context.candidate.id, :same_work, context.principal.id,
+                 kept: context.letter.id
+               )
 
       # spec-03 §8.3's level above *same expression*: one work, two realizations of
       # it. A live take and a studio take of one song stand in this relation, and so
@@ -560,7 +567,10 @@ defmodule Pluteus.Assets.ConformanceTest do
       {:ok, %{expression: reading}} =
         Catalog.add_expression(context.rescan_work.id, "Letter from Ada, read aloud")
 
-      {:ok, _} = Dedup.decide(context.candidate.id, :same_work, context.principal.id)
+      {:ok, _} =
+        Dedup.decide(context.candidate.id, :same_work, context.principal.id,
+          kept: context.letter.id
+        )
 
       assert {:live, _} = Lifecycle.state(context.rescan_work.id)
       assert {:live, _} = Lifecycle.state(reading.id)
@@ -604,7 +614,9 @@ defmodule Pluteus.Assets.ConformanceTest do
       assets_before = Repo.aggregate(Asset, :count)
 
       assert {:ok, %{decision: :same_holding}} =
-               Dedup.decide(context.candidate.id, :same_holding, context.principal.id)
+               Dedup.decide(context.candidate.id, :same_holding, context.principal.id,
+                 kept: context.letter.id
+               )
 
       held = context.letter.id |> Catalog.assets_of() |> Enum.map(& &1.id) |> Enum.sort()
       assert held == Enum.sort([context.first.id, context.second.id])
@@ -628,7 +640,7 @@ defmodule Pluteus.Assets.ConformanceTest do
       stored!(copy.id, bytes: StorageFixtures.png("a third scan"))
       {:ok, pair} = Dedup.propose(copy.id, letter.id, principal.id)
 
-      {:ok, _} = Dedup.decide(pair.id, :same_holding, principal.id)
+      {:ok, _} = Dedup.decide(pair.id, :same_holding, principal.id, kept: letter.id)
 
       assert {:recycled, _, _} = Lifecycle.state(copy.id)
       assert {:live, _} = Lifecycle.state(manifestation.id)
@@ -641,7 +653,7 @@ defmodule Pluteus.Assets.ConformanceTest do
         Dedup.propose(context.rescan.id, context.manifestation.id, context.principal.id)
 
       assert_raise MatchError, fn ->
-        Dedup.decide(pair.id, :same_holding, context.principal.id)
+        Dedup.decide(pair.id, :same_holding, context.principal.id, kept: context.manifestation.id)
       end
     end
 
@@ -650,7 +662,9 @@ defmodule Pluteus.Assets.ConformanceTest do
       {:ok, %{item: print}} = Catalog.create_item(context.rescan.id, "Ada's print")
 
       assert {:ok, %{decision: :same_manifestation}} =
-               Dedup.decide(context.candidate.id, :same_manifestation, context.principal.id)
+               Dedup.decide(context.candidate.id, :same_manifestation, context.principal.id,
+                 kept: context.letter.id
+               )
 
       assert Catalog.digital_items_of(context.rescan.id) == []
       assert Catalog.items_of(context.rescan.id) == []
@@ -673,7 +687,10 @@ defmodule Pluteus.Assets.ConformanceTest do
       {:ok, %{manifestation: reissue}} =
         Catalog.add_manifestation(context.rescan_expression.id, "a reissue")
 
-      {:ok, _} = Dedup.decide(context.candidate.id, :same_manifestation, context.principal.id)
+      {:ok, _} =
+        Dedup.decide(context.candidate.id, :same_manifestation, context.principal.id,
+          kept: context.letter.id
+        )
 
       assert {:recycled, _, _} = Lifecycle.state(context.rescan.id)
       assert {:live, _} = Lifecycle.state(reissue.id)
@@ -686,7 +703,7 @@ defmodule Pluteus.Assets.ConformanceTest do
       {:ok, %{digital_item: copy}} = Catalog.create_digital_item(manifestation.id, "copy")
       {:ok, pair} = Dedup.propose(copy.id, letter.id, principal.id)
 
-      assert Dedup.decide(pair.id, :same_manifestation, principal.id) ==
+      assert Dedup.decide(pair.id, :same_manifestation, principal.id, kept: letter.id) ==
                {:error, :already_one_manifestation}
 
       # The rollback takes the decision row with it, so the pair is still open.
