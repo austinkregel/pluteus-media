@@ -5,15 +5,17 @@ defmodule Pluteus.Corpus.Acquire do
 
   **The snapshot is dated before anything is fetched.** The publisher is asked what it
   announces for every file of the snapshot — a length and a last-modified time — and the
-  date is the one the registry says states it: the time those files agree on, or the name
-  of the directory the publisher's pointer file names. Files whose times disagree are two
-  snapshots, or one being regenerated mid-fetch, and nothing is fetched until they agree.
+  date is the one the registry says states it: the time those files agree on, the name of
+  the directory the publisher's pointer file names, or the name of the file a fixed
+  address redirects to. Files whose times disagree are two snapshots, or one being
+  regenerated mid-fetch, and nothing is fetched until they agree.
 
-  **Each file is held to what was announced.** Where the publisher publishes checksums,
-  they are read before anything is fetched and each file's digest is compared with its
-  own. Where the registry says it publishes none, the size announced is the only check
-  there is. A file that disagrees refuses the snapshot, which records a finding and leaves
-  the snapshot in use in use.
+  **Each file is held to what was announced.** Where the publisher publishes checksums —
+  a checksum file beside the archives, or the file list the Internet Archive keeps for an
+  item — they are read before anything is fetched and each file's digest is compared with
+  its own. Where the registry says it publishes none, the size announced is the only
+  check there is. A file that disagrees refuses the snapshot, which records a finding and
+  leaves the snapshot in use in use.
 
   **Each file's address is fixed when the snapshot begins**, and travels with what was
   announced for it, so a file fetched over several jobs is fetched from one place even
@@ -32,6 +34,7 @@ defmodule Pluteus.Corpus.Acquire do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Matching.Registry
   alias Pluteus.Repo
+  alias Pluteus.Xml
 
   @doc """
   Whether a corpus is due a new snapshot: none has been imported, or the one in use is as
@@ -64,13 +67,14 @@ defmodule Pluteus.Corpus.Acquire do
 
   @typedoc """
   What a file of a snapshot is fetched against: where it is, the length and time its
-  publisher announced, and the SHA-256 its publisher states where it states one.
+  publisher announced, and the digests its publisher states, keyed by the algorithm's
+  name (`"sha256"`, `"sha1"`), which are none where it states none.
   """
   @type said :: %{
           url: String.t(),
           length: non_neg_integer(),
           last_modified: DateTime.t(),
-          sha256: String.t() | nil
+          digests: %{String.t() => String.t()}
         }
 
   @typedoc "Each file of a snapshot, and what its publisher announced for it."
@@ -82,25 +86,36 @@ defmodule Pluteus.Corpus.Acquire do
 
   Answers the snapshot — new, part fetched, or already verified, imported or refused —
   with the announcement its files are fetched against. Files dated differently, a pointer
-  that names no date, a checksum file that names no line for one of them, or a question
-  the publisher did not answer, stop here and nothing is begun.
+  that names no date, a redirect to anything but one of the snapshot's files, a checksum
+  file that names no line for one of them, or a question the publisher did not answer,
+  stop here and nothing is begun.
 
   Options:
 
     * `:from` — the address the files, or the publisher's pointer file, are under, where
+      it is not the registry's.
+    * `:redirect` — the fixed address that redirects to the newest snapshot's file, where
       it is not the registry's.
   """
   @spec begin(String.t(), keyword()) ::
           {:ok, Snapshot.t(), announcement()}
           | {:error, {:dates_disagree, %{String.t() => Date.t()}}}
           | {:error, {:pointer_names_no_date, String.t()}}
+          | {:error, {:redirects_to_no_snapshot, String.t()}}
           | {:error, {:no_checksum, String.t()}}
           | {:error, {String.t(), term()}}
   def begin(corpus, options \\ []) do
     %{files: files, verified_by: verified_by, stated_by: stated_by} = Registry.fetch!(corpus)
 
-    with {:ok, under, pointed} <- located(address(corpus, options), stated_by),
-         {:ok, digests} <- checksums(under, verified_by, files),
+    stated_by =
+      case {stated_by, Keyword.fetch(options, :redirect)} do
+        {{:redirect, _latest}, {:ok, latest}} -> {:redirect, latest}
+        {stated_by, :error} -> stated_by
+      end
+
+    with {:ok, under, pointed} <- located(address(corpus, options), stated_by, files),
+         files = Enum.map(files, &named(&1, pointed)),
+         {:ok, digests} <- checksums(under, verified_by, files, pointed),
          {:ok, announced} <- announce(under, files, digests),
          {:ok, stated_on} <- dated(stated_by, pointed, announced) do
       {:ok, Corpus.begin(corpus, stated_on), announced}
@@ -158,14 +173,35 @@ defmodule Pluteus.Corpus.Acquire do
         detail = %{"file" => file, "announced" => length, "fetched" => size}
         {:refused, Corpus.refused(snapshot, "size_disagrees", detail)}
 
-      said.sha256 && said.sha256 != arrived.digests.sha256 ->
-        detail = %{"file" => file, "stated" => said.sha256, "fetched" => arrived.digests.sha256}
+      disagreeing = disagreeing(said.digests, arrived.digests) ->
+        {algorithm, stated, fetched} = disagreeing
+
+        detail = %{
+          "file" => file,
+          "algorithm" => algorithm,
+          "stated" => stated,
+          "fetched" => fetched
+        }
+
         {:refused, Corpus.refused(snapshot, "digest_disagrees", detail)}
 
       true ->
         record(snapshot, file, said)
     end
   end
+
+  defp disagreeing(stated, arrived) do
+    Enum.find_value(stated, fn {algorithm, digest} ->
+      case Map.fetch!(arrived, digest_algorithm(algorithm)) do
+        ^digest -> nil
+        fetched -> {algorithm, digest, fetched}
+      end
+    end)
+  end
+
+  # The algorithm a publisher names, as `:crypto` names it.
+  defp digest_algorithm("sha256"), do: :sha256
+  defp digest_algorithm("sha1"), do: :sha
 
   @doc """
   Fetches every outstanding file of the snapshot a corpus's publisher announces, one after
@@ -202,12 +238,20 @@ defmodule Pluteus.Corpus.Acquire do
   defp address(corpus, options),
     do: Keyword.get_lazy(options, :from, fn -> Registry.fetch!(corpus).from end)
 
-  # Where the snapshot's files are: under the address itself, or under the directory the
-  # publisher's pointer file names there, along with the date that name states. A name
-  # stating none is no snapshot, and nothing under it is asked for.
-  defp located(from, :last_modified), do: {:ok, from, nil}
+  # Where the snapshot's files are: under the address itself, under the directory the
+  # publisher's pointer file names there, or in the directory of the file the publisher's
+  # fixed address redirects to; along with the date the name states. A name stating none
+  # is no snapshot, and nothing under it is asked for.
+  defp located(from, :last_modified, _files), do: {:ok, from, nil}
 
-  defp located(from, {:pointer, pointer}) do
+  defp located(from, {:redirect, latest}, files) do
+    case Fetch.location(latest, user_agent: Corpus.user_agent()) do
+      {:ok, location} -> redirected(from, location, files)
+      {:error, stopped} -> {:error, {latest, stopped}}
+    end
+  end
+
+  defp located(from, {:pointer, pointer}, _files) do
     case Fetch.text(from <> pointer, user_agent: Corpus.user_agent()) do
       {:ok, body} ->
         directory = String.trim(body)
@@ -231,26 +275,97 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # The digest the publisher states for each file, read from its checksum file, one
-  # `<digest> *<file>` or `<digest>  <file>` line per file.
-  defp checksums(_under, :size, _files), do: {:ok, %{}}
-
-  defp checksums(under, {:sha256, checksums}, files) do
-    with {:ok, body} <- checksum_file(under <> checksums, checksums) do
-      stated =
-        body
-        |> String.split("\n", trim: true)
-        |> Map.new(fn line ->
-          [digest, named] = String.split(line, ~r/\s+/, parts: 2)
-          {String.trim_leading(named, "*"), String.downcase(digest)}
-        end)
-
-      case Enum.reject(files, &Map.has_key?(stated, &1)) do
-        [] -> {:ok, Map.take(stated, files)}
-        [unstated | _rest] -> {:error, {:no_checksum, unstated}}
-      end
+  # The redirect names one of the snapshot's files, under the registry's address, in a
+  # directory of the snapshot's own; the file's name is the date. A redirect anywhere else
+  # is not to this corpus's snapshot.
+  defp redirected(from, location, files) do
+    with true <- String.starts_with?(location, from),
+         within = String.replace_prefix(location, from, ""),
+         directory when directory != "." <- Path.dirname(within),
+         {:ok, stated_on} <- dated_by_name(files, Path.basename(within)) do
+      {:ok, from <> directory <> "/", stated_on}
+    else
+      _elsewhere -> {:error, {:redirects_to_no_snapshot, location}}
     end
   end
+
+  defp dated_by_name(files, name) do
+    Enum.find_value(files, :error, fn file ->
+      case Registry.stated_on(file, name) do
+        {:ok, stated_on} -> {:ok, stated_on}
+        :error -> nil
+      end
+    end)
+  end
+
+  # A snapshot's name for a registry file, where the snapshot is dated before its files
+  # are announced; one dated by its files' own times names each as the registry does.
+  defp named(file, nil), do: file
+  defp named(file, %Date{} = stated_on), do: Registry.named(file, stated_on)
+
+  # The digests the publisher states for each file, keyed by algorithm: read from its
+  # checksum file, one `<digest> *<file>` or `<digest>  <file>` line per file, or from the
+  # `<sha1>` of each `<file>` in an item's file list.
+  defp checksums(_under, :size, _files, _stated_on), do: {:ok, %{}}
+
+  defp checksums(under, {:sha256, checksums}, files, stated_on) do
+    checksums = named(checksums, stated_on)
+
+    with {:ok, body} <- checksum_file(under <> checksums, checksums) do
+      body
+      |> String.split("\n", trim: true)
+      |> Map.new(fn line ->
+        [digest, named] = String.split(line, ~r/\s+/, parts: 2)
+        {String.trim_leading(named, "*"), String.downcase(digest)}
+      end)
+      |> stated_for(files, "sha256")
+    end
+  end
+
+  defp checksums(under, {:files_xml, list}, files, stated_on) do
+    list = named(list, stated_on)
+
+    with {:ok, body} <- checksum_file(under <> list, list),
+         {:ok, stated} <- listed(body, list) do
+      stated_for(stated, files, "sha1")
+    end
+  end
+
+  defp stated_for(stated, files, algorithm) do
+    case Enum.reject(files, &Map.has_key?(stated, &1)) do
+      [] -> {:ok, Map.new(files, &{&1, %{algorithm => Map.fetch!(stated, &1)}})}
+      [unstated | _rest] -> {:error, {:no_checksum, unstated}}
+    end
+  end
+
+  defp listed(body, list) do
+    case Xml.read(body, &listing/3, %{file: nil, text: nil, sha1: %{}}) do
+      {:ok, %{sha1: sha1}} -> {:ok, sha1}
+      {:error, refusal} -> {:error, {list, refusal}}
+    end
+  end
+
+  # The list's other elements — sizes, MD5s, formats — are not what a file is held to.
+  defp listing({:startElement, _uri, ~c"file", _qname, attributes}, _location, state) do
+    named = for {_uri, _prefix, ~c"name", value} <- attributes, do: to_string(value)
+    %{state | file: List.first(named)}
+  end
+
+  defp listing({:startElement, _uri, ~c"sha1", _qname, _attributes}, _location, state),
+    do: %{state | text: []}
+
+  defp listing({:characters, characters}, _location, %{text: text} = state) when is_list(text),
+    do: %{state | text: [text, to_string(characters)]}
+
+  defp listing({:endElement, _uri, ~c"sha1", _qname}, _location, %{file: file} = state) do
+    digest = state.text |> IO.iodata_to_binary() |> String.trim() |> String.downcase()
+    %{state | text: nil, sha1: Map.put(state.sha1, file, digest)}
+  end
+
+  defp listing({:endElement, _uri, ~c"file", _qname}, _location, state),
+    do: %{state | file: nil}
+
+  defp listing(_event, _location, state), do: state
 
   defp checksum_file(url, name) do
     case Fetch.text(url, user_agent: Corpus.user_agent()) do
@@ -265,7 +380,7 @@ defmodule Pluteus.Corpus.Acquire do
 
       case Fetch.head(url, user_agent: Corpus.user_agent()) do
         {:ok, said} ->
-          said = Map.merge(said, %{url: url, sha256: Map.get(digests, file)})
+          said = Map.merge(said, %{url: url, digests: Map.get(digests, file, %{})})
           {:cont, {:ok, [{file, said} | announced]}}
 
         {:error, stopped} ->
@@ -289,12 +404,13 @@ defmodule Pluteus.Corpus.Acquire do
   end
 
   defp dated({:pointer, _pointer}, %Date{} = stated_on, _announced), do: {:ok, stated_on}
+  defp dated({:redirect, _latest}, %Date{} = stated_on, _announced), do: {:ok, stated_on}
 
   # What is held of a file: one already whole at its destination is what arrived, and is
-  # digested where the publisher states a digest; otherwise it is fetched, resuming any
-  # partial download.
+  # digested by each algorithm the publisher states a digest in; otherwise it is fetched,
+  # resuming any partial download.
   defp arrived(said, destination, deadline) do
-    algorithms = if said.sha256, do: [:sha256], else: []
+    algorithms = said.digests |> Map.keys() |> Enum.map(&digest_algorithm/1)
 
     case File.stat(destination) do
       {:ok, %File.Stat{size: size}} ->
@@ -319,7 +435,9 @@ defmodule Pluteus.Corpus.Acquire do
 
         files = Map.put(held.files, file, recorded(said))
 
-        if Enum.all?(Registry.fetch!(held.corpus).files, &Map.has_key?(files, &1)) do
+        named = Enum.map(Registry.fetch!(held.corpus).files, &named(&1, held.stated_on))
+
+        if Enum.all?(named, &Map.has_key?(files, &1)) do
           {:verified, Corpus.verified(held, files)}
         else
           {:fetched, Corpus.fetched(held, files)}
@@ -329,12 +447,12 @@ defmodule Pluteus.Corpus.Acquire do
     recorded
   end
 
+  # Each digest the file agreed with is recorded under its algorithm's name.
   defp recorded(said) do
-    %{
+    Map.merge(said.digests, %{
       "url" => said.url,
       "size" => said.length,
-      "last_modified" => DateTime.to_iso8601(said.last_modified),
-      "sha256" => said.sha256
-    }
+      "last_modified" => DateTime.to_iso8601(said.last_modified)
+    })
   end
 end
