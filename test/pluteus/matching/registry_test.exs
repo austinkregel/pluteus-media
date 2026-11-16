@@ -168,6 +168,7 @@ defmodule Pluteus.Matching.RegistryTest do
       # §9.3: what decides an identifier is an ISBN is the registry's, not the reader's.
       assert %{
                formats: ["fmt/483"],
+               companions: ["metadata.opf"],
                schemes: ["isbn"],
                identifier_types: %{"onix:codelist5" => ["15"]},
                prefixes: ["urn:isbn:", "isbn:"],
