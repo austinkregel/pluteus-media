@@ -84,7 +84,10 @@ defmodule PluteusWeb.RecordingsApiTest do
       assert proposal["signal"] == "member"
 
       conn
-      |> post("/duplicate-candidates/#{proposal["id"]}/decision", %{decision: "same_work"})
+      |> post("/duplicate-candidates/#{proposal["id"]}/decision", %{
+        decision: "same_work",
+        kept: studio.id
+      })
       |> json_response(200)
 
       works =
@@ -92,7 +95,7 @@ defmodule PluteusWeb.RecordingsApiTest do
         |> Enum.map(&Repo.get!(Expression, &1).work_id)
         |> Enum.uniq()
 
-      assert [_one] = works
+      assert works == [Repo.get!(Expression, studio_recording.id).work_id]
     end
 
     test "a pair of works is refused, since no decision could resolve it", %{conn: conn} do
