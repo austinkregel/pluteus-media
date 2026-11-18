@@ -4,6 +4,8 @@ defmodule Pluteus.Ingest.Streams do
   durations, and the identity of each stream in a container.
   """
 
+  alias Pluteus.Ingest.Registry
+
   @key {__MODULE__, :ffprobe_version}
 
   # A player's preference among streams, which muxers rewrite freely. It is not
@@ -11,9 +13,13 @@ defmodule Pluteus.Ingest.Streams do
   @unstable_dispositions ["default"]
 
   @doc """
-  A file's embedded tags, with keys lowercased: the container's, and those of
-  its first audio stream, where Ogg and Opus keep them. The container's win
-  where both carry a key.
+  A file's embedded tags, with keys lowercased: the container's, and, for a format
+  the registry says keeps its tags on the audio stream, those of its first audio
+  stream. The container's win where both carry a key.
+
+  Only such a format's stream is read. Elsewhere a stream's tags describe the stream:
+  a Matroska track's title is a label such as "French (France)", and read as the
+  file's it would name the holding.
 
   Keys and values are in Unicode normal form C. Taggers differ in whether
   "é" is one code point or "e" and a combining accent, and two files naming
@@ -22,18 +28,23 @@ defmodule Pluteus.Ingest.Streams do
   @spec tags(map() | nil) :: map()
   def tags(nil), do: %{}
 
-  def tags(probe) do
-    stream_tags =
-      probe
-      |> Map.get("streams", [])
-      |> Enum.find(%{}, &(&1["codec_type"] == "audio"))
-      |> Map.get("tags", %{})
-
-    stream_tags
-    |> Map.merge(get_in(probe, ["format", "tags"]) || %{})
+  def tags(%{"format" => %{"format_name" => format_name} = format} = probe) do
+    format_name
+    |> Registry.tags_on_stream?()
+    |> stream_tags(probe)
+    |> Map.merge(format["tags"] || %{})
     |> Map.new(fn {key, value} ->
       {key |> String.downcase() |> String.normalize(:nfc), String.normalize(value, :nfc)}
     end)
+  end
+
+  defp stream_tags(false, _probe), do: %{}
+
+  defp stream_tags(true, probe) do
+    probe
+    |> Map.get("streams", [])
+    |> Enum.find(%{}, &(&1["codec_type"] == "audio"))
+    |> Map.get("tags", %{})
   end
 
   @doc """
