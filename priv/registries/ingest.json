@@ -481,6 +481,12 @@
       "flac": ";"
     }
   },
+  "stream_tags": {
+    "for": "The containers whose own tags the probe reports on the audio stream, keyed by the format name the probe reports. An Ogg file has no header of its own to hold them: Vorbis comments and Opus tags travel in the codec's header packets, so the probe hangs every tag of the file on its audio stream and the format block carries none. Everywhere else a stream's tags describe that stream. Matroska and MP4 give each track a title and a language of its own, and a track's title is a label such as \"French (France)\" or a release group's \"JPBD@Japanese\"; read as the file's, it names an episode after its soundtrack. A format absent here is read from its format block alone.",
+    "of_format": [
+      "ogg"
+    ]
+  },
   "credit_evidence": {
     "for": "Which tags name whom, per category and per level (spec-04 §6.9). The level is the point: an author made the text and is credited on the work, while a narrator made one reading of it and is credited on that expression. A role takes the first tag present, so a file naming nobody in any of them credits nobody and §6.2's correction supplies the name. The tag names are conventions among taggers rather than anything a container format fixes, which is why they are seed data a release replaces.",
     "of_category": {
