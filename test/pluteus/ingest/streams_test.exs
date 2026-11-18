@@ -1,6 +1,7 @@
 defmodule Pluteus.Ingest.StreamsTest do
   @moduledoc """
-  Reading a date out of a container's own tags.
+  Reading a container's own tags: which of a probe's tags are the file's, and the date
+  among them.
 
   The reading is pure, so it is exercised directly rather than through a placed file:
   what matters is which values are a date and which are not, and a file carrying each
@@ -11,6 +12,52 @@ defmodule Pluteus.Ingest.StreamsTest do
 
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.Streams
+
+  describe "spec-04 §5.1. A stream's tags describe the stream, not the holding" do
+    test "a Matroska track's title and language are not the file's" do
+      probe = %{
+        "format" => %{
+          "format_name" => "matroska,webm",
+          "tags" => %{"ENCODER" => "libebml v1.4.5 + libmatroska v1.7.1"}
+        },
+        "streams" => [
+          %{"codec_type" => "video"},
+          %{
+            "codec_type" => "audio",
+            "tags" => %{"title" => "French (France)", "language" => "fre"}
+          }
+        ]
+      }
+
+      assert Streams.tags(probe) == %{"encoder" => "libebml v1.4.5 + libmatroska v1.7.1"}
+    end
+
+    test "an Ogg file's tags are read from its audio stream, which is where it keeps them" do
+      probe = %{
+        "format" => %{"format_name" => "ogg"},
+        "streams" => [
+          %{"codec_type" => "audio", "tags" => %{"TITLE" => "Everything", "ALBUM" => "Atlas"}}
+        ]
+      }
+
+      assert Streams.tags(probe) == %{"title" => "Everything", "album" => "Atlas"}
+    end
+
+    test "the container's tag wins where its stream carries the same key" do
+      probe = %{
+        "format" => %{"format_name" => "ogg", "tags" => %{"title" => "Atlas"}},
+        "streams" => [%{"codec_type" => "audio", "tags" => %{"title" => "Everything"}}]
+      }
+
+      assert Streams.tags(probe)["title"] == "Atlas"
+    end
+
+    test "a probe naming no format raises rather than reading no tags" do
+      assert_raise FunctionClauseError, fn ->
+        Streams.tags(%{"streams" => [%{"codec_type" => "audio", "tags" => %{"title" => "x"}}]})
+      end
+    end
+  end
 
   describe "spec-01 §6.4. The date a container states, at the precision it states it" do
     test "a year is a year" do
