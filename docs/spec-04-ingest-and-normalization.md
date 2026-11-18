@@ -280,6 +280,16 @@ container. On placement, the probe output becomes derived annotations of the
 probing tool on the manifestation (spec-02 §4), since re-running the probe
 regenerates them from the asset.
 
+**A stream's tags describe the stream, not the holding.** A container that
+carries several tracks gives each a title and a language of its own, and a
+track's title is a label — "French (France)", a release group's "JPBD@Japanese"
+— which, read as the holding's, names an episode after its soundtrack. The
+holding's embedded tags are the container's. Some formats have no header of
+their own to hold them: an Ogg file carries its tags in the codec's header
+packets, where a probe reports them on the audio stream. Which formats do so is
+a registry (spec-01 §17), keyed by format, and only for those are a stream's
+tags read as the holding's.
+
 **Where PRONOM holds no byte signature for a format, the deployment MAY hold one
 of its own**, and the format is then that signature's name rather than a PUID. A
 registry (spec-01 §17) gives per format the offset, the bytes expected there, and
