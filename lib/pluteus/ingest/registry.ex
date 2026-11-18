@@ -359,6 +359,19 @@ defmodule Pluteus.Ingest.Registry do
   def tag_separator(format_name), do: registry()["tag_separators"]["of_format"][format_name]
 
   @doc """
+  Whether a container's own tags are reported on its audio stream rather than in its
+  format block (spec-04 §6.3).
+
+  Keyed by the format name the probe reports. An Ogg file keeps its tags in the codec's
+  header packets, so the probe reports them on the stream; a Matroska or MP4 file keeps
+  its own in its header and gives each track tags describing that track, and a track's
+  title read as the file's names the holding after the track.
+  """
+  @spec tags_on_stream?(String.t()) :: boolean()
+  def tags_on_stream?(format_name) when is_binary(format_name),
+    do: format_name in registry()["stream_tags"]["of_format"]
+
+  @doc """
   Who a holding of this category credits, per level, or nil where the registry names none
   (spec-04 §6.9).
 
