@@ -2082,6 +2082,25 @@ defmodule Pluteus.Ingest.PlacementTest do
       refute commentary_work in listed
     end
 
+    test "a track's own title names the track and not the film", %{inbox: inbox} do
+      # spec-04 §5.1. A Matroska track's title is its label in a player's menu. The file
+      # states no title of its own, so the film is named by its file.
+      bytes =
+        media!(:film,
+          audio: [{"fre", "aac", nil}, {"eng", "aac", nil}],
+          track_titles: ["French (France)", "English"]
+        )
+
+      [film] = ingest!(inbox, %{"movies/Stalker.mkv" => bytes})
+      expressions = Catalog.expressions_in(manifestation_of(film))
+      [%Expression{work_id: work_id} | _] = expressions
+
+      assert names(work_id) == ["Stalker (fre)"]
+
+      assert expressions |> Enum.flat_map(&names(&1.id)) |> Enum.sort() ==
+               ["Stalker (eng)", "Stalker (fre)"]
+    end
+
     test "a downmix of one language is not a second expression", %{inbox: inbox} do
       bytes = media!(:film, audio: [{"rus", "flac", nil}, {"rus", "aac", nil}])
 
