@@ -339,7 +339,8 @@ defmodule Pluteus.IngestFixtures do
     * `:wav` — PCM audio
     * `:film` — a Matroska container of lossy H.264 video and the audio
       streams `audio:` lists as `{language, codec, disposition}`; by default
-      Russian FLAC and an English AAC commentary
+      Russian FLAC and an English AAC commentary. `track_titles:` gives the
+      audio streams their own titles, in the same order
     * `:film_remuxed` — the default `:film` remuxed with its streams in
       reverse order and its audio re-encoded to PCM, as a normalization might
     * `:ffv1` — lossless video with no audio
@@ -419,6 +420,7 @@ defmodule Pluteus.IngestFixtures do
 
   defp args(:film, opts, _dir) do
     audio = Keyword.get(opts, :audio, [{"rus", "flac", nil}, {"eng", "aac", "comment"}])
+    titles = Keyword.get(opts, :track_titles, [])
 
     inputs =
       audio
@@ -434,7 +436,8 @@ defmodule Pluteus.IngestFixtures do
       |> Enum.with_index()
       |> Enum.flat_map(fn {{language, codec, disposition}, index} ->
         ["-c:a:#{index}", codec, "-metadata:s:a:#{index}", "language=#{language}"] ++
-          ["-disposition:a:#{index}", disposition || "0"]
+          ["-disposition:a:#{index}", disposition || "0"] ++
+          track_title(index, Enum.at(titles, index))
       end)
 
     moving() ++
@@ -490,6 +493,9 @@ defmodule Pluteus.IngestFixtures do
 
   defp tags(tags),
     do: Enum.flat_map(tags, fn {key, value} -> ["-metadata", "#{key}=#{value}"] end)
+
+  defp track_title(_index, nil), do: []
+  defp track_title(index, title), do: ["-metadata:s:a:#{index}", "title=#{title}"]
 
   # Chapters travel in a metadata file rather than on the command line, so they are
   # written beside the output and read back in as a second input.
