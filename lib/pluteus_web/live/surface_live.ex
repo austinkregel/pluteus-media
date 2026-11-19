@@ -27,6 +27,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Catalog.Selection
   alias Pluteus.Dedup
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Place
@@ -327,6 +328,12 @@ defmodule PluteusWeb.SurfaceLive do
     |> assign(:playing, playing(socket.assigns.principal_id, socket.assigns.profile))
     |> assign(:borne, borne(work.id))
     |> assign(:trickplay, trickplay(surface, borne(work.id)))
+    |> assign(:poster, poster(surface, borne(work.id)))
+    |> assign(:made, made(surface, work.id, borne(work.id), socket.assigns.profile))
+    |> assign(
+      :alternatives,
+      alternatives(surface, work.id, socket.assigns.principal_id, socket.assigns.profile)
+    )
     |> assign_new(:page, fn -> 0 end)
     |> assign(:pages, paged(surface, borne(work.id)))
     |> opened()
@@ -540,6 +547,51 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp trickplay(_another_surface, _borne), do: nil
 
+  # §11.3's key frame, which the picture shows until the medium plays. Asked for where it
+  # is not held yet, as trickplay is, and absent until it is.
+  defp poster("player", borne) when is_binary(borne) do
+    profile = Map.fetch!(Registry.key_frame(), "name")
+
+    case Presentation.get(borne, profile) do
+      nil ->
+        Presentation.ask(borne, profile)
+        nil
+
+      %Asset{} = held ->
+        "/#{Native.paths()[:manifestation]}/#{borne}/presentation/#{held.profile}"
+    end
+  end
+
+  defp poster(_another_surface, _borne), do: nil
+
+  # Who made the holding and when the copy being played was issued, each only where it is
+  # recorded. Only the player's band says it; the chapter list says its credits by role.
+  defp made("player", work_id, borne, profile) do
+    makers =
+      work_id
+      |> Listening.credited(profile)
+      |> Enum.flat_map(& &1.names)
+      |> Enum.uniq()
+
+    issued = borne && Reading.stated(borne)
+
+    Enum.reject([makers != [] && Enum.join(makers, ", "), issued], &(&1 in [nil, false]))
+  end
+
+  defp made(_another_surface, _work_id, _borne, _profile), do: []
+
+  # §8.1: the alternatives are reachable in one action from where the primary action is,
+  # and that action states how many there are. The other versions are listed on the
+  # holding's own page, so the door leads there.
+  defp alternatives("player", work_id, principal_id, profile) do
+    case Selection.for_principal(work_id, principal_id, profile) do
+      %{alternatives: 0} -> nil
+      %{alternatives: count} -> %{count: count, at: ~p"/works/#{work_id}" <> "#entity-band-5"}
+    end
+  end
+
+  defp alternatives(_another_surface, _work_id, _principal_id, _profile), do: nil
+
   # The manifestation the holding is carried by, which is the address an image profile
   # is asked for at (§11.1).
   defp borne(work_id) do
@@ -705,6 +757,9 @@ defmodule PluteusWeb.SurfaceLive do
           preferences={@preferences}
           refusal={@refusal}
           trickplay={@trickplay}
+          made={@made}
+          alternatives={@alternatives}
+          poster={@poster}
           page={@page}
           pages={@pages}
           shown={@shown}
@@ -736,6 +791,9 @@ defmodule PluteusWeb.SurfaceLive do
   attr :preferences, :map, required: true
   attr :refusal, :any, required: true
   attr :trickplay, :any, required: true
+  attr :made, :list, required: true
+  attr :alternatives, :any, required: true
+  attr :poster, :any, required: true
   attr :page, :integer, required: true
   attr :pages, :any, required: true
   attr :shown, :any, required: true
@@ -755,6 +813,9 @@ defmodule PluteusWeb.SurfaceLive do
       preferences={@preferences}
       refusal={@refusal}
       trickplay={@trickplay}
+      made={@made}
+      alternatives={@alternatives}
+      poster={@poster}
     />
     """
   end
