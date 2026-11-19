@@ -35,6 +35,7 @@ defmodule PluteusWeb.BrowseLive do
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
   alias PluteusWeb.Interface
+  alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.Picture
   alias PluteusWeb.TransportLive
@@ -412,7 +413,7 @@ defmodule PluteusWeb.BrowseLive do
       <li :for={id <- @surface.entries}>
         <.row
           res={id}
-          at={~p"/works/#{id}"}
+          at={Members.path(%{work_id: id, category: @surface.categories[id]})}
           name={Map.fetch!(@surface.names, id)}
           category={@surface.categories[id]}
           members={@surface.members[id]}
@@ -473,7 +474,7 @@ defmodule PluteusWeb.BrowseLive do
       <li :for={id <- @surface.entries}>
         <.row
           res={id}
-          at={~p"/works/#{id}"}
+          at={Members.path(%{work_id: id, category: @surface.categories[id]})}
           name={Map.fetch!(@surface.names, id)}
           category={@surface.categories[id]}
           members={@surface.members[id]}
@@ -682,7 +683,7 @@ defmodule PluteusWeb.BrowseLive do
         >
           <.tile
             res={id}
-            at={~p"/works/#{id}/view"}
+            at={Members.path(%{work_id: id, category: @surface.categories[id]})}
             name={Map.fetch!(@surface.names, id)}
             mark={mark(@surface.categories[id])}
             borne={@surface.borne[id]}
