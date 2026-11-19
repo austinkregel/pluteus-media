@@ -755,7 +755,10 @@ defmodule PluteusWeb.EntityLive do
 
       <ul :if={@surface.entries != []} class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
         <li :for={id <- @surface.entries}>
-          <.link navigate={~p"/works/#{id}"} class="group flex flex-col gap-2">
+          <.link
+            navigate={Members.path(%{work_id: id, category: @surface.categories[id]})}
+            class="group flex flex-col gap-2"
+          >
             <span class={[
               "flex aspect-square items-center justify-center overflow-hidden rounded-md",
               "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
