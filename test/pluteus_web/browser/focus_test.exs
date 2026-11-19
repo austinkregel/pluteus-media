@@ -163,7 +163,7 @@ defmodule PluteusWeb.Browser.FocusTest do
       browser = open!("/everything?category=document")
 
       Browser.press(browser, "#row-#{work}")
-      Browser.await(browser, "return window.location.pathname === '/works/#{work}'")
+      Browser.await(browser, "return window.location.pathname === '/works/#{work}/read'")
       Browser.await(browser, "return window.liveSocket.main.isConnected()")
 
       {tag, id} = Browser.focused(browser)
