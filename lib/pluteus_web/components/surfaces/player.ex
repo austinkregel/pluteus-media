@@ -28,6 +28,9 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :preferences, :map, required: true
   attr :refusal, :any, default: nil
   attr :trickplay, :any, default: nil
+  attr :made, :list, default: []
+  attr :alternatives, :map, default: nil
+  attr :poster, :string, default: nil
 
   def surface(assigns) do
     assigns =
@@ -36,13 +39,20 @@ defmodule PluteusWeb.Surfaces.Player do
       |> assign(:streams, streams(assigns.playable))
       |> assign(:extent, extent(assigns.playable))
 
+    assigns = assign(assigns, :said, said(assigns.made, assigns.extent))
+
     ~H"""
     <div class="flex w-full flex-1 flex-col">
-      <Medium.band name={@name} category={@category} />
+      <Medium.band
+        name={@name}
+        category={@category}
+        said={@said}
+        alternatives={@alternatives}
+      />
 
       <div class="flex flex-1 flex-col lg:flex-row">
         <div class="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
-          <.picture playable={@playable} reserved={@reserved} name={@name} />
+          <.picture playable={@playable} reserved={@reserved} name={@name} poster={@poster} />
 
           <Medium.controls
             :if={match?({:ok, _ready}, @playable)}
@@ -65,6 +75,7 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :playable, :any, required: true
   attr :reserved, :any, required: true
   attr :name, :string, required: true
+  attr :poster, :string, default: nil
 
   defp picture(%{playable: {:error, _refusal}} = assigns) do
     ~H"""
@@ -95,10 +106,14 @@ defmodule PluteusWeb.Surfaces.Player do
       ]}
       style={box(@reserved)}
     >
+      <%!-- §11.3's key frame stands in the picture until the medium plays, so the
+            surface shows what the holding looks like before anybody presses anything.
+            Absent where none is derived yet: the element then shows what it decodes. --%>
       <video
         id="player-medium"
         preload="metadata"
         aria-label={@name}
+        poster={@poster}
         class="size-full"
         src={~p"/assets/#{first_part(@playable).asset_id}/content"}
       >
@@ -301,6 +316,11 @@ defmodule PluteusWeb.Surfaces.Player do
 
     if Enum.any?(durations, &is_nil/1), do: nil, else: Enum.sum(durations)
   end
+
+  # The line beneath the name: who made it and when, as the surface was handed them, then
+  # how long it runs where that is recorded.
+  defp said(made, nil), do: made
+  defp said(made, extent), do: made ++ [Medium.clock(extent)]
 
   # A category §20 reserves nothing for leaves the box to the medium.
   defp box(nil), do: nil
