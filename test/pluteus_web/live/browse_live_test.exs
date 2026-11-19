@@ -29,9 +29,9 @@ defmodule PluteusWeb.BrowseLiveTest do
     # whether it does is a property of the link rather than of anything observable on the
     # page it lands on — which is why it is asserted on the link.
     test "a row reaches its holding by live navigation", %{conn: conn} do
-      work = holding("document")
+      work = holding("television_series")
 
-      {:ok, live, _html} = live(conn, ~p"/everything?#{[category: "document"]}")
+      {:ok, live, _html} = live(conn, ~p"/everything?#{[category: "television_series"]}")
 
       assert {:error, {:live_redirect, %{to: to}}} =
                live |> element(~s{a[href="/works/#{work}"]}) |> render_click()
@@ -44,9 +44,9 @@ defmodule PluteusWeb.BrowseLiveTest do
     # row leads somewhere that renders, not the navigation a person makes. The session a
     # navigation actually mounts from is asserted in `PluteusWeb.EntityLiveTest`.
     test "a holding reached that way answers for its own kind", %{conn: conn} do
-      work = holding("document")
+      work = holding("television_series")
 
-      {:ok, live, _html} = live(conn, ~p"/everything?#{[category: "document"]}")
+      {:ok, live, _html} = live(conn, ~p"/everything?#{[category: "television_series"]}")
 
       assert {:ok, _page, html} =
                live
@@ -54,7 +54,42 @@ defmodule PluteusWeb.BrowseLiveTest do
                |> render_click()
                |> follow_redirect(Plug.Conn.put_req_header(conn, "accept", "text/html"))
 
-      assert html =~ "a document"
+      assert html =~ "a television_series"
+    end
+  end
+
+  describe "§12.1. A holding opens on the surface its category is presented on" do
+    # Opening a film on a page of facts about it, with the picture one more press away,
+    # presents it as though it were a document. The row goes where the category is
+    # presented, and only a category a page presents — a series listing its episodes —
+    # opens on the page.
+    test "a row opens a moving image in the player, and a text in the reader",
+         %{conn: conn} do
+      video = named("A home video", "home_video")
+      letter = named("A letter", "document")
+
+      {:ok, _live, html} = live(conn, ~p"/everything?#{[category: "home_video,document"]}")
+
+      assert html =~ ~s|href="/works/#{video}/play"|
+      assert html =~ ~s|href="/works/#{letter}/read"|
+      refute html =~ ~s|href="/works/#{video}"|
+      refute html =~ ~s|href="/works/#{letter}"|
+    end
+
+    test "a search result opens where its row would", %{conn: conn} do
+      video = named("A home video", "home_video")
+
+      {:ok, _live, html} = live(conn, ~p"/search?#{[q: "home video"]}")
+
+      assert html =~ ~s|href="/works/#{video}/play"|
+    end
+
+    test "a holding nothing has categorized opens on its page", %{conn: conn} do
+      uncategorized = named("Something uncategorized", nil)
+
+      {:ok, _live, html} = live(conn, ~p"/search?#{[q: "uncategorized"]}")
+
+      assert html =~ ~s|href="/works/#{uncategorized}"|
     end
 
     test "every mode in the rail is reached the same way", %{conn: conn} do
@@ -196,7 +231,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything?category=document")
 
-      assert html =~ ~s|href="/works/#{letter}"|
+      assert html =~ ~s|href="/works/#{letter}/read"|
     end
 
     test "an axis nothing narrows by is answered, not crashed into", %{conn: conn} do
@@ -407,8 +442,8 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/sets")
 
-      assert html =~ ~s|href="/works/#{release}"|
-      refute html =~ ~s|href="/works/#{letter}"|
+      assert html =~ ~s|href="/works/#{release}/play"|
+      refute html =~ ~s|href="/works/#{letter}|
       assert html =~ "of 1 holding"
     end
 
