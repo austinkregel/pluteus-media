@@ -12,19 +12,26 @@ defmodule PluteusWeb.Surfaces.Medium do
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
   @doc """
-  The kind, the name, and a way back.
+  The kind, the name, what distinguishes the holding, and a way back.
 
   Back is the browser's own history rather than a link to one surface: a person reached
   this from wherever they reached it from, and a link that guessed would take them
   somewhere they had not been.
+
+  `said` is the line beneath the name — who made it, when, how long it runs — each part
+  present only where something recorded it. `alternatives` is §8.1's door to the other
+  versions, which the surface carrying the primary action has to carry too, with the count
+  stated; it is absent where there are none.
   """
   attr :name, :string, required: true
   attr :category, :string, required: true
+  attr :said, :list, default: []
+  attr :alternatives, :map, default: nil
 
   def band(assigns) do
     ~H"""
     <header class={[
-      "flex shrink-0 flex-wrap items-center gap-4 px-4 py-4 sm:px-6",
+      "flex shrink-0 flex-wrap items-end gap-4 px-4 py-4 sm:px-6",
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
       <button
@@ -40,13 +47,34 @@ defmodule PluteusWeb.Surfaces.Medium do
         Back
       </button>
 
-      <div class="flex min-w-0 flex-col">
+      <div class="flex min-w-0 flex-col gap-1">
         <.kind category={@category} />
         <h1 class="truncate text-title-lg font-medium text-on-surface-strong">{@name}</h1>
+        <p :if={@said != []} id="surface-said" class="text-body-sm text-on-surface-muted">
+          {Enum.join(@said, " · ")}
+        </p>
       </div>
+
+      <span class="grow"></span>
+
+      <.link
+        :if={@alternatives}
+        id="surface-alternatives"
+        navigate={@alternatives.at}
+        class={[
+          "min-h-target-pointer inline-flex shrink-0 items-center rounded-md px-4",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
+          "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
+        ]}
+      >
+        {versions(@alternatives.count)}
+      </.link>
     </header>
     """
   end
+
+  defp versions(1), do: "1 other version"
+  defp versions(count), do: "#{count} other versions"
 
   @doc """
   What kind of holding this is, in the household's word for it and under its own glyph.
