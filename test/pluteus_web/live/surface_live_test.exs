@@ -131,6 +131,70 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
   end
 
+  describe "§8.1, §11.3. The player says what it is playing before it plays it" do
+    # The key frame stands in the picture until the medium plays, so the surface shows what
+    # the holding looks like rather than a box of whatever the first frame decodes to.
+    test "the key frame is the picture's poster where it is held, and asked for where not",
+         %{conn: conn, inbox: inbox} do
+      film = a_moving_picture(inbox)
+      manifestation = manifestation_of(film)
+
+      {:ok, _live, asked} = live(conn, ~p"/works/#{film}/play")
+
+      refute asked =~ ~s|poster=|
+
+      {:ok, made} = Generate.run(manifestation, Registry.key_frame()["name"])
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      {:ok, _live, held} = live(conn, ~p"/works/#{film}/play")
+
+      assert held =~
+               ~s|poster="/manifestations/#{manifestation}/presentation/#{made.profile}"|
+    end
+
+    test "the line beneath the name says how long it runs", %{conn: conn, inbox: inbox} do
+      film = a_moving_picture(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert has_element?(live, "#surface-said", "0:11")
+    end
+
+    test "a holding nothing dates or credits says only its length",
+         %{conn: conn, inbox: inbox} do
+      film = a_moving_picture(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert live |> element("#surface-said") |> render() =~ ~r|>\s*0:11\s*</p>|
+    end
+
+    # §8.1: the alternatives are one action away from the primary action, and that action
+    # states how many there are. The player carries the primary action, so it carries the
+    # door too.
+    test "a film held in two versions offers the other, counted, from the player",
+         %{conn: conn} do
+      film = named("Duck and Cover", "home_video")
+      {:ok, _version} = Catalog.add_expression(film, "Duck and Cover, restored")
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert has_element?(
+               live,
+               ~s|#surface-alternatives[href="/works/#{film}#entity-band-5"]|,
+               "1 other version"
+             )
+    end
+
+    test "a film held in one version offers no door to others", %{conn: conn} do
+      film = named("Duck and Cover", "home_video")
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      refute has_element?(live, "#surface-alternatives")
+    end
+  end
+
   describe "§12.2. The medium's own tracks, each choice its own state" do
     test "the audio tracks a file carries are listed, by what the file states",
          %{conn: conn, inbox: inbox} do
