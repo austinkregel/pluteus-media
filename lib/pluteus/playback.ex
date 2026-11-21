@@ -280,19 +280,57 @@ defmodule Pluteus.Playback do
   @spec play(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
           :ok | {:error, {:not_played, String.t()}}
   def play(principal_id, device_id, work_id, %Profile{} = profile) do
-    case Catalog.category_of(work_id, Place.category_scheme()) do
-      nil -> started(principal_id, device_id, work_id, profile)
-      category -> play_if_played(principal_id, device_id, work_id, profile, category)
+    with :ok <- played(work_id) do
+      started(principal_id, device_id, work_id, profile)
     end
   end
 
-  # A holding nothing has categorized is started rather than refused: §5.2 makes an
+  @doc """
+  Puts a res at the end of the principal's queue, after whatever is already in it.
+
+  What is current and how far into it the principal is are untouched: queueing something
+  is not starting it. A principal with no queue is given one holding only this, with
+  nothing current, which is a queue nobody has started (§12.3). Refused for a res that is
+  not played, as `play/4` refuses it.
+  """
+  @spec enqueue(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
+          :ok | {:error, {:not_played, String.t()}}
+  def enqueue(principal_id, device_id, work_id, %Profile{} = profile) do
+    with :ok <- played(work_id) do
+      {added, _index} = queue_for(work_id, principal_id, profile)
+      {held, current, position} = held_queue(principal_id)
+
+      {:ok, _queue} =
+        Consumption.save_play_queue(principal_id, held ++ added, current, position, device_id)
+
+      :ok
+    end
+  end
+
+  # The principal's queue as it stands, with what is current and how far into it: what an
+  # addition goes after and leaves alone. No queue is an empty one that nothing is playing.
+  defp held_queue(principal_id) do
+    case Consumption.play_queue(principal_id) do
+      nil ->
+        {[], nil, 0}
+
+      queue ->
+        held =
+          for e <- Enum.sort_by(queue.entries, & &1.position),
+              do: Map.take(e, ~w(res_id queued_from)a)
+
+        {held, queue.current_index, queue.position_ms}
+    end
+  end
+
+  # A holding nothing has categorized is played rather than refused: §5.2 makes an
   # unrecorded category *not yet examined*, and refusing on a question nobody has
   # answered would read as a statement that it cannot be played.
-  defp play_if_played(principal_id, device_id, work_id, profile, category) do
-    if Surfaces.plays?(category),
-      do: started(principal_id, device_id, work_id, profile),
-      else: {:error, {:not_played, category}}
+  defp played(work_id) do
+    case Catalog.category_of(work_id, Place.category_scheme()) do
+      nil -> :ok
+      category -> if Surfaces.plays?(category), do: :ok, else: {:error, {:not_played, category}}
+    end
   end
 
   defp started(principal_id, device_id, work_id, profile) do
