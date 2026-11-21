@@ -306,6 +306,78 @@ defmodule Pluteus.Matching.Music do
   defp answer("musicbrainz_disc", discid), do: Discography.media_with_disc(discid)
   defp answer(scheme, mbid), do: Discography.identifier(scheme, mbid)
 
+  # --- What identified a release ---------------------------------------------------------
+
+  @doc """
+  The schemes through which the household's MusicBrainz copy established what a release
+  is, read from the current records about the release, its work, its media, its tracks
+  and the recordings they carry.
+
+  Where something identified it, `{:identified, schemes}`, each scheme once whatever
+  number of tracks it identified, in the order of the schemes' names. Where nothing did,
+  why not, each a different fact a surface says differently ([spec-10] §5.2):
+
+    * `:candidate` — an answer is waiting for a person to decide it;
+    * `:failed` — matching tried and could not;
+    * `:not_yet_examined` — keying has not reached it, or an answer is still to come;
+    * `:unknown` — the copy was consulted and holds nothing for what it carries.
+  """
+  @spec release_identified_by(Ecto.UUID.t()) ::
+          {:identified, [String.t()]} | :candidate | :failed | :not_yet_examined | :unknown
+  def release_identified_by(release_manifestation_id) do
+    records = records_about_a_release(release_manifestation_id)
+    applied = for {scheme, :applied} <- records, into: MapSet.new(), do: scheme
+
+    if MapSet.size(applied) > 0,
+      do:
+        {:identified,
+         @track_schemes |> Map.keys() |> Enum.sort() |> Enum.filter(&(&1 in applied))},
+      else: unidentified(MapSet.new(records, &elem(&1, 1)))
+  end
+
+  # Why nothing identified it, the most actionable reason first. No record at all is a
+  # release keying has not reached.
+  defp unidentified(states) do
+    cond do
+      :candidate in states -> :candidate
+      :failed in states -> :failed
+      MapSet.size(states) == 0 -> :not_yet_examined
+      :keyed in states or :resolved in states -> :not_yet_examined
+      MapSet.equal?(states, MapSet.new([:empty])) -> :unknown
+    end
+  end
+
+  # Every current record about the release, its work, its media, its tracks and the
+  # recordings they carry, as {scheme, state}.
+  defp records_about_a_release(release_manifestation_id) do
+    media =
+      from p in ManifestationPart,
+        where: p.whole_id == ^release_manifestation_id,
+        select: p.part_id
+
+    tracks = from p in ManifestationPart, where: p.whole_id in subquery(media), select: p.part_id
+
+    work =
+      from e in Embodiment,
+        join: x in Expression,
+        on: x.id == e.expression_id,
+        where: e.manifestation_id == ^release_manifestation_id,
+        select: x.work_id
+
+    recordings =
+      from e in Embodiment, where: e.manifestation_id in subquery(tracks), select: e.expression_id
+
+    Repo.all(
+      from m in MatchRecord,
+        where: m.source == @corpus and is_nil(m.superseded_by_id),
+        where:
+          m.res_id == ^release_manifestation_id or m.res_id in subquery(media) or
+            m.res_id in subquery(tracks) or m.res_id in subquery(work) or
+            m.res_id in subquery(recordings),
+        select: {m.scheme, m.state}
+    )
+  end
+
   # --- Apply ----------------------------------------------------------------------------
 
   @doc """
