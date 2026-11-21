@@ -1899,6 +1899,133 @@ defmodule Pluteus.Ingest.PlacementTest do
   defp issued(res_id),
     do: Catalog.associated(res_id, Refinements.name!("time-of-publication-or-manufacture"))
 
+  describe "§6.4. Placement records who issued a release, and what each medium was" do
+    test "the label a track names created its release, as a collective agent",
+         %{inbox: inbox} do
+      [track] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac, tags: Map.put(album("Kind of Blue", 1), "label", "Columbia"))
+        })
+
+      assert [label] = issued_by(release_of(track))
+      assert Repo.get!(Res, label).kind == :collective_agent
+      assert names(label) == ["Columbia"]
+      assert issued_by(manifestation_of(track)) == []
+    end
+
+    test "a publisher tag names the label where no label tag does", %{inbox: inbox} do
+      [track] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac, tags: Map.put(album("Kind of Blue", 1), "publisher", "Columbia"))
+        })
+
+      assert [label] = issued_by(release_of(track))
+      assert names(label) == ["Columbia"]
+    end
+
+    test "every track of a release relates it to its label once", %{inbox: inbox} do
+      [first, second] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac, tags: Map.put(album("Kind of Blue", 1), "label", "Columbia")),
+          "KoB/02.flac" =>
+            media!(:flac,
+              frequency: 500,
+              tags: Map.put(album("Kind of Blue", 2), "label", "Columbia")
+            )
+        })
+
+      assert release_of(first) == release_of(second)
+      assert [_one] = issued_by(release_of(first))
+    end
+
+    # The point of the key: two releases naming one label find one agent, so everything a
+    # label issued is reachable from it.
+    test "two releases naming one label name one agent", %{inbox: inbox} do
+      [first, second] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac, tags: Map.put(album("Kind of Blue", 1), "label", "Columbia")),
+          "Milestones/01.flac" =>
+            media!(:flac,
+              frequency: 500,
+              tags: Map.put(album("Milestones", 1), "label", "Columbia")
+            )
+        })
+
+      refute release_of(first) == release_of(second)
+      assert issued_by(release_of(first)) == issued_by(release_of(second))
+    end
+
+    test "a label is not the artist of the same name", %{inbox: inbox} do
+      [track] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac, tags: Map.put(album("Kind of Blue", 1), "label", "Miles Davis"))
+        })
+
+      [label] = issued_by(release_of(track))
+
+      refute label in Enum.map(Repo.all(Pluteus.Ingest.ArtistKey), & &1.artist_id)
+    end
+
+    test "the carrier stated is recorded on the medium, as stated", %{inbox: inbox} do
+      [track] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac, tags: Map.put(album("Kind of Blue", 1), "media", ~s|12" Vinyl|))
+        })
+
+      [%{whole_id: medium}] = Catalog.wholes_of(manifestation_of(track))
+
+      assert Catalog.category_of(medium, Registry.carrier_scheme()) == ~s|12" Vinyl|
+      assert Catalog.category_of(release_of(track), Registry.carrier_scheme()) == nil
+    end
+
+    test "a track naming neither records neither", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1))})
+
+      [%{whole_id: medium}] = Catalog.wholes_of(manifestation_of(track))
+
+      assert issued_by(release_of(track)) == []
+      assert Catalog.category_of(medium, Registry.carrier_scheme()) == nil
+    end
+
+    test "a release placed before labels were read can be read afterwards",
+         %{inbox: inbox} do
+      [track] =
+        ingest!(inbox, %{
+          "KoB/01.flac" =>
+            media!(:flac,
+              tags:
+                album("Kind of Blue", 1) |> Map.put("label", "Columbia") |> Map.put("media", "CD")
+            )
+        })
+
+      release = release_of(track)
+      [%{whole_id: medium}] = Catalog.wholes_of(manifestation_of(track))
+      [label] = issued_by(release)
+
+      # As it would stand for a release placed before either was read.
+      Repo.delete_all(
+        from a in Association, where: a.subject_id == ^release and a.object_id == ^label
+      )
+
+      Repo.delete_all(from c in Pluteus.Catalog.Category, where: c.res_id == ^medium)
+
+      assert Place.record_issue(track) == :recorded
+      assert issued_by(release) == [label]
+      assert Catalog.category_of(medium, Registry.carrier_scheme()) == "CD"
+
+      assert Place.record_issue(track) == :recorded
+      assert issued_by(release) == [label]
+    end
+  end
+
+  defp issued_by(res_id), do: Catalog.associated(res_id, Refinements.name!("issued-by"))
+
   describe "16. Contradictory evidence and a taken position are findings, never guesses" do
     test "a track carrying two release identifiers is not placed", %{inbox: inbox} do
       tags = Map.put(album("Kind of Blue", 1), "MUSICBRAINZ_ALBUMID", "mb-one;mb-two")
