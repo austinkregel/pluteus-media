@@ -296,6 +296,49 @@ defmodule Pluteus.Assets do
   end
 
   @doc """
+  What the household knows about the bytes of a holding held in the given assets.
+
+  The worst of them stands for the whole, since a release one of whose files is corrupt
+  is not a sound release: a mismatch before bytes that could not be read, either before
+  an asset nobody currently knows to be intact ([spec-10] §16.3's third state), and only
+  then intact. `at` is when the least recently checked of them was last found intact,
+  which is how long the household has gone without looking at the whole; it is nil for
+  every state but intact.
+
+  Nil where there are no assets, since a holding with no bytes has no integrity to know.
+  """
+  @spec standing([Ecto.UUID.t()], DateTime.t()) ::
+          %{state: :mismatched | :unreadable | :unverified | :verified, at: DateTime.t() | nil}
+          | nil
+  def standing(asset_ids, now \\ DateTime.utc_now())
+  def standing([], _now), do: nil
+
+  def standing(asset_ids, now) do
+    latest =
+      Repo.all(
+        from v in Verification,
+          where: v.asset_id in ^asset_ids,
+          distinct: v.asset_id,
+          order_by: [asc: v.asset_id, desc: v.occurred_at, desc: v.inserted_at],
+          select: v.outcome
+      )
+
+    overdue =
+      Repo.one(from a in unverified_query(now), where: a.id in ^asset_ids, select: count(a.id))
+
+    cond do
+      :mismatched in latest -> %{state: :mismatched, at: nil}
+      :unreadable in latest -> %{state: :unreadable, at: nil}
+      overdue > 0 -> %{state: :unverified, at: nil}
+      true -> %{state: :verified, at: least_recent(asset_ids)}
+    end
+  end
+
+  defp least_recent(asset_ids) do
+    Repo.one(from a in Asset, where: a.id in ^asset_ids, select: min(a.verified_at))
+  end
+
+  @doc """
   The normalized copies an asset supports (spec-01 §13.2).
 
   Only an acquired original supports anything: with it gone, nothing remains to
