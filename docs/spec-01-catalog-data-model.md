@@ -418,9 +418,18 @@ refinements a document in this series cites, and no others:
 | --- | --- | --- |
 | LRM-R35 | time of capture | [spec-05] §9.7 |
 | LRM-R35 | time of publication or manufacture | §6.4 |
+| LRM-R7 | issued by | [spec-04] §6.4 |
 | LRM-R33 | place of capture | [spec-05] §9.7 |
 | LRM-R1 | a place within a place | [spec-05] §9.7 |
 | LRM-R1 | a household arrangement position and a source's numbering for the same member | [spec-05] §9.2 |
+
+LRM-R7 (manifestation to agent, many-to-many) is carried the same way, as an
+association typed by the registry, rather than as a table of its own. Its scope
+note extends creation to "the publication process for published
+manifestations", and LRM's own example is a record label creating the
+publication of a sound recording, which is the label Annex A §A.1 names as the
+creator of a release. Only the publishing case is cited, so only it is a
+refinement.
 
 LRM names further candidates — time of work conception or creation, time of
 expression creation, period of ownership of an item, date of birth of a person,
