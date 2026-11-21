@@ -2,7 +2,8 @@
   "relations": {
     "LRM-R33": "a res to a place, declared at res level and many-to-many",
     "LRM-R35": "a res to a time-span, declared at res level and many-to-many",
-    "LRM-R1": "a res to a res, which LRM leaves to an implementation to refine"
+    "LRM-R1": "a res to a res, which LRM leaves to an implementation to refine",
+    "LRM-R7": "a manifestation to an agent responsible for creating it, which for a published manifestation includes publishing it"
   },
   "refinements": [
     {
@@ -16,6 +17,12 @@
       "relation": "LRM-R35",
       "for": "when a manifestation was issued or pressed, as the container states it. This is a property of the edition rather than of the work, which is why it hangs off the manifestation",
       "cited_by": "spec-01 6.4"
+    },
+    {
+      "name": "issued-by",
+      "relation": "LRM-R7",
+      "for": "a release and the label or publisher that issued it, as its container names it. LRM's own example of the relation is a record label creating the publication of a recording, and the release is the manifestation it created rather than the work or the performance",
+      "cited_by": "spec-04 6.4"
     },
     {
       "name": "place-of-capture",
