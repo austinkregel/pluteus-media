@@ -33,6 +33,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Cue
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.IssuerKey
   alias Pluteus.Ingest.NarrationKey
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.ReleaseKey
@@ -187,12 +188,12 @@ defmodule Pluteus.Ingest.Place do
   # would deadlock instead of queueing.
   #
   # The order every placement keeps is: the tool version, then the time-span key for the
-  # date its container states, then its one grouping key — a release, a serial or a
-  # narration — then the artist keys its credits name. `locked!/3` holds a placement to
-  # it, taking the key's lock on the read, since an insert that conflicts locks nothing
-  # and the row may already be there.
+  # date its container states, then the issuer key for the label a release names, then its
+  # one grouping key — a release, a serial or a narration — then the artist keys its
+  # credits name. `locked!/3` holds a placement to it, taking the key's lock on the read,
+  # since an insert that conflicts locks nothing and the row may already be there.
   #
-  # The two that do not depend on the catalog are taken here, before anything is written.
+  # The three that do not depend on the catalog are taken here, before anything is written.
   # The tool version comes first because a placement of a file carrying no streams would
   # otherwise never take it at all. The time-span key is second, and it has to be here
   # rather than where the date is recorded: a date is shared by every holding issued then,
@@ -208,6 +209,12 @@ defmodule Pluteus.Ingest.Place do
     case issued_date(acquisition) do
       nil -> :ok
       date -> time_span_for(date)
+    end
+
+    case released?(acquisition) && issuer(acquisition) do
+      nil -> :ok
+      false -> :ok
+      name -> issuer_for(name)
     end
 
     :ok
@@ -235,6 +242,13 @@ defmodule Pluteus.Ingest.Place do
     do: place_container(acquisition)
 
   defp place_by_class(%Acquisition{} = acquisition), do: place_by_itself(acquisition)
+
+  # Whether placement will put this acquisition on a release, which is the one holding a
+  # label is recorded for: the audio branch above, answered without placing.
+  defp released?(%Acquisition{media_class: :audio} = acquisition),
+    do: category_of(acquisition) not in ["audiobook", "podcast_episode"]
+
+  defp released?(%Acquisition{}), do: false
 
   defp place_released(acquisition) do
     case cue_sheet_for(acquisition) do
@@ -892,6 +906,153 @@ defmodule Pluteus.Ingest.Place do
     res.id
   end
 
+  @doc """
+  Records the label and the carrier a placed track's container states, for a holding
+  placed before placement read them.
+
+  The same reading, taken afterwards: the same tags, the same agent and the same relation
+  placement would have written, on the release the track is part of and the medium it is
+  on. A holding that is not on a release is not one a label is recorded for.
+  """
+  @spec record_issue(Acquisition.t()) :: :recorded | :states_none | :not_released | :purged
+  def record_issue(%Acquisition{state: :placed} = acquisition) do
+    case Lifecycle.state(acquisition.digital_item_id) do
+      {:purged, _res, _tombstone} ->
+        :purged
+
+      _live_or_recycled ->
+        Actor.as(Principals.system!().id, fn -> issue_of_held(acquisition) end)
+    end
+  end
+
+  defp issue_of_held(acquisition) do
+    carried = Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
+
+    case on_a_release(carried) do
+      nil -> :not_released
+      {release, medium} -> recorded_issue(acquisition, release, medium)
+    end
+  end
+
+  defp recorded_issue(acquisition, release, medium) do
+    name = issuer(acquisition)
+    if name, do: issuer_for(name)
+
+    :ok = record_issuer(acquisition, release)
+    :ok = record_carrier(acquisition, medium)
+
+    stated = [name, Streams.first(embedded_tags(acquisition), Registry.carriers_stated_by())]
+    if Enum.any?(stated), do: :recorded, else: :states_none
+  end
+
+  # The release and medium a carried manifestation is on, which the catalogue answers
+  # whatever the acquisition recorded about itself: a track is a part of a medium that is
+  # a part of the release, and a release ripped to one file is carried whole, its one
+  # medium its first part. A holding that is neither is on no release. A serial issue is
+  # a part of its serial too, and a serial is a part of nothing, so it is told apart by
+  # the second step.
+  defp on_a_release(carried) do
+    case Catalog.wholes_of(carried) do
+      [%{whole_id: medium}] ->
+        case Catalog.wholes_of(medium) do
+          [%{whole_id: release}] -> {release, medium}
+          [] -> nil
+        end
+
+      [] ->
+        case Catalog.parts_of(carried) do
+          [%{part_id: medium} | _more] -> released_whole(carried, medium)
+          [] -> nil
+        end
+    end
+  end
+
+  # A whole carried in one file is a release where its parts are media holding tracks,
+  # rather than a comic archive's pages or a serial's issues.
+  defp released_whole(carried, medium) do
+    if Catalog.parts_of(medium) != [], do: {carried, medium}
+  end
+
+  @doc """
+  The label or publisher a holding's container names as having issued it, or nil where it
+  names none.
+  """
+  @spec issuer(Acquisition.t()) :: String.t() | nil
+  def issuer(acquisition) do
+    case Streams.first(embedded_tags(acquisition), Registry.issuers()) do
+      nil -> nil
+      name -> name |> String.trim() |> String.normalize(:nfc) |> blank_to_nil()
+    end
+  end
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(name), do: name
+
+  # Joins the collective agent holding the name, or creates it, as `time_span_for/1` joins
+  # a span, and held for the rest of the transaction. An agent since recycled or purged
+  # issues nothing any more, and a new agent takes the name over.
+  defp issuer_for(name) do
+    now = DateTime.utc_now()
+
+    {inserted, _} =
+      Repo.insert_all(IssuerKey, [%{key: name, inserted_at: now, updated_at: now}],
+        on_conflict: :nothing,
+        conflict_target: :key
+      )
+
+    existing = locked!(IssuerKey, :key, name)
+
+    if inserted == 0 and live?(existing.issuer_id),
+      do: existing.issuer_id,
+      else: create_issuer(existing, name)
+  end
+
+  defp create_issuer(issuer_key, name) do
+    {:ok, %{res: res}} = Catalog.create_named_res(:collective_agent, automatic(name))
+
+    issuer_key |> Ecto.Changeset.change(issuer_id: res.id) |> Repo.update!()
+
+    res.id
+  end
+
+  # spec-01 Annex A §A.1: the label created the release, which is LRM-R7 and goes on the
+  # release manifestation. Every track of a release names the same label, so the relation
+  # is there by the second and is recorded where it is absent. The agent was established
+  # before anything was written, in the order placements keep.
+  defp record_issuer(acquisition, release_manifestation_id) do
+    case issuer(acquisition) do
+      nil -> :ok
+      name -> issued_by(release_manifestation_id, Repo.get!(IssuerKey, name).issuer_id)
+    end
+  end
+
+  defp issued_by(release_manifestation_id, issuer_id) do
+    refinement = Refinements.name!("issued-by")
+
+    unless issuer_id in Catalog.associated(release_manifestation_id, refinement) do
+      {:ok, _} = Catalog.associate(release_manifestation_id, issuer_id, refinement, :automatic)
+    end
+
+    :ok
+  end
+
+  # LRM's category of carrier, on the medium the track is on: a disc or a side is what was
+  # pressed, and a release of two discs may be one CD and one DVD. Recorded as the container
+  # states it, by the first file to state one, since every track of a medium states the
+  # medium's own carrier.
+  defp record_carrier(acquisition, medium_id) do
+    scheme = Registry.carrier_scheme()
+
+    with stated when is_binary(stated) <-
+           Streams.first(embedded_tags(acquisition), Registry.carriers_stated_by()),
+         carrier when carrier != "" <- String.trim(stated),
+         nil <- Catalog.category_of(medium_id, scheme) do
+      {:ok, _} = Catalog.categorize(medium_id, scheme, carrier, :automatic)
+    end
+
+    :ok
+  end
+
   # A sounding or moving holding is measured in time, which its container states.
   # A container that states no duration is a holding of unknown length: the figure
   # is recorded where it is known and never invented, and the absence surfaces
@@ -985,6 +1146,8 @@ defmodule Pluteus.Ingest.Place do
 
     {:ok, _} = Catalog.add_manifestation_part(medium, track.id, position)
     {:ok, _} = Catalog.aggregate(release.expression_id, recording.id)
+    :ok = record_issuer(acquisition, release.manifestation_id)
+    :ok = record_carrier(acquisition, medium)
     carry(acquisition, track.id)
   end
 
@@ -1120,6 +1283,8 @@ defmodule Pluteus.Ingest.Place do
       place_cue_track(release, medium, cue_track, finish)
     end)
 
+    :ok = record_issuer(acquisition, release.manifestation_id)
+    :ok = record_carrier(acquisition, medium)
     carry(acquisition, release.manifestation_id)
   end
 
