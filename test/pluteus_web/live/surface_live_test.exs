@@ -817,6 +817,145 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
   end
 
+  describe "§8.4, §12.1. A release is presented as its bands, over the transport" do
+    setup do
+      library = Pluteus.MusicFixtures.library!()
+      album = library.albums["01 So What.flac"]
+
+      %{library: library, album: album, release: Catalog.work_of(album)}
+    end
+
+    test "it says what it is, who made it, and its tracks as the medium numbers them",
+         %{conn: conn, library: library, release: release} do
+      {:ok, live, html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, "#release-name", "Kind of Blue")
+      assert html =~ "2 tracks"
+
+      assert has_element?(
+               live,
+               ~s|#release-said a[href$="/#{library.artist_id}"]|,
+               library.artist
+             )
+
+      so_what = library.songs["01 So What.flac"]
+      freddie = library.songs["02 Freddie.flac"]
+
+      assert live |> element("#release-track-#{so_what}") |> render() =~ ~r|>\s*1\s*<|
+      assert live |> element("#release-track-#{freddie}") |> render() =~ ~r|>\s*2\s*<|
+      assert has_element?(live, "#release-tracks", "one medium, positions from each file's tags")
+    end
+
+    test "the cover held for it is its picture", %{conn: conn, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, ~s|img#release-cover[src^="/manifestations/"]|)
+    end
+
+    # §5.3: what nothing has established is said in words in the value's place. Matching
+    # has not keyed this release, which is a different fact from one it found in nothing.
+    test "what its bytes are held as is said, and a match nobody has made is said as that",
+         %{conn: conn, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, "#release-facts", "FLAC")
+      assert has_element?(live, "#release-facts", "not yet examined")
+    end
+
+    test "who issued it and what it was ripped from are said, with where that came from",
+         %{conn: conn, library: library, release: release} do
+      album = library.albums["01 So What.flac"]
+      [%{part_id: medium}] = Catalog.parts_of(album)
+
+      Pluteus.Actor.as(Principals.system!().id, fn ->
+        {:ok, %{res: label}} =
+          Catalog.create_named_res(:collective_agent, %{
+            nomen_string: "Columbia",
+            provenance: :automatic
+          })
+
+        {:ok, _} = Catalog.associate(album, label.id, "issued-by", :automatic)
+
+        {:ok, _} =
+          Catalog.categorize(medium, Pluteus.Ingest.Registry.carrier_scheme(), "CD", :automatic)
+      end)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, "#release-said", "Columbia")
+      assert has_element?(live, "#release-stated", "label as the files' tags state")
+      assert has_element?(live, "#release-facts", "Ripped from")
+      assert has_element?(live, "#release-facts", "CD")
+    end
+
+    # §16.3: bytes nobody has checked are not drawn as sound.
+    test "bytes nobody has checked are unverified, and checked ones say when",
+         %{conn: conn, library: library, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, "#release-standing", "Unverified")
+
+      for song <-
+            Pluteus.Music.album(library.albums["01 So What.flac"], %Pluteus.Catalog.Profile{}).songs do
+        {:ok, _} = Pluteus.Assets.verify(song.original.id)
+      end
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, "#release-standing", "Verified")
+      assert has_element?(live, "#release-standing", "today")
+    end
+
+    test "pressing a track plays it, from the release", %{
+      conn: conn,
+      library: library,
+      release: release
+    } do
+      freddie = library.songs["02 Freddie.flac"]
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      live |> element("#release-track-#{freddie}") |> render_click()
+
+      assert has_element?(live, ~s|#release-track-#{freddie}[aria-current="true"]|)
+      assert live |> find_live_child("transport-live") |> render() =~ "Freddie Freeloader"
+    end
+
+    # §12.3: queueing is not starting, so nothing becomes current.
+    test "Queue puts its tracks in the queue without playing them",
+         %{conn: conn, library: library, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      live |> element("#release-queue") |> render_click()
+
+      [queue] = Pluteus.Consumption.PlayQueue |> Repo.all() |> Repo.preload(:entries)
+
+      assert queue.current_index == nil
+
+      assert queue.entries |> Enum.sort_by(& &1.position) |> Enum.map(& &1.res_id) ==
+               [library.songs["01 So What.flac"], library.songs["02 Freddie.flac"]]
+    end
+
+    # §15.1: a value is correctable where it is shown, and the correction is acknowledged.
+    test "a name that is not right is replaced by the household's own, where it is shown",
+         %{conn: conn, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      live |> element("#release-not-right") |> render_click()
+
+      live
+      |> form("#release-naming", %{"name" => "Kind of Blue (Legacy Edition)"})
+      |> render_submit()
+
+      assert has_element?(live, "#release-name", "Kind of Blue (Legacy Edition)")
+      assert has_element?(live, "#release-named", "Named Kind of Blue (Legacy Edition).")
+
+      {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(again, "#release-name", "Kind of Blue (Legacy Edition)")
+    end
+  end
+
   describe "§12.1, §12.3. A container of pages is read one page at a time" do
     test "the position runs over the pages placement counted, not the pages made",
          %{conn: conn, inbox: inbox} do
