@@ -3,7 +3,8 @@ defmodule Pluteus.Ingest.LockOrderTest do
   The order a placement takes the rows two placements contend for (spec-04 §6.1).
 
   Two placements running at once meet on a grouping key, on the artist keys their credits
-  name, and on the time-span key for the date their containers state. Taking them in one
+  name, on the time-span key for the date their containers state, and on the issuer key
+  for the label a release names. Taking them in one
   order is what makes them queue; taking them in two orders is a deadlock.
 
   The order is the transaction's rather than one placement's, because several placements
@@ -68,6 +69,29 @@ defmodule Pluteus.Ingest.LockOrderTest do
     assert held, "the time-span key was never locked"
     assert artist, "no artist key was taken, so this asserts nothing"
     assert held < artist, "the artist key was taken before the time-span key was held"
+  end
+
+  # A label is shared by every release it issued, so it is as contended as an artist and a
+  # date are, and it takes its place in the same order: after the date, before the release
+  # and the artists.
+  test "an issuer key is held after the time-span key and before the release and artist keys",
+       %{inbox: inbox} do
+    drop!(inbox, "ESP/01.flac", media!(:flac, tags: Map.put(dated_track(), "label", "Columbia")))
+
+    inbox |> acquire_settled!(@t0) |> acquired()
+
+    queries = queries_during(fn -> Place.place_due(inbox) end)
+
+    locked = fn table -> Enum.find_index(queries, &(&1 =~ table and &1 =~ "FOR UPDATE")) end
+    span = locked.("time_span_keys")
+    issuer = locked.("issuer_keys")
+    release = locked.("release_keys")
+    artist = Enum.find_index(queries, &(&1 =~ "artist_keys"))
+
+    assert issuer, "the issuer key was never locked"
+    assert span < issuer, "the issuer key was held before the time-span key"
+    assert issuer < release, "the release key was held before the issuer key"
+    assert issuer < artist, "an artist key was taken before the issuer key was held"
   end
 
   test "an artist key is held from the read rather than from the write" do
