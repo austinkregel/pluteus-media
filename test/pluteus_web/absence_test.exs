@@ -134,6 +134,40 @@ defmodule PluteusWeb.AbsenceTest do
       assert body["own"]["loudness"] == %{"state" => "not_yet_examined"}
     end
 
+    # The registry names the tool a field is answered by. Another tool writing a body of the
+    # same type over the same bytes, carrying measures of its own and not this one, does
+    # not make the field unexamined.
+    test "held: the value the field's own tool measured, beside another tool's body",
+         %{conn: conn} do
+      {:ok, %{manifestation: manifestation}} = Catalog.create_work("The Dig")
+
+      for {tool, body} <- [
+            {"pluteus-native", %{"loudness_lufs" => -14.2}},
+            {"pluteus-sidecar", %{"tempo_bpm" => 120.0}}
+          ] do
+        {:ok, derivation} =
+          Annotations.record_derivation(%{
+            tool: tool,
+            version: "1",
+            input_id: manifestation.id,
+            parameters: %{},
+            derived_at: DateTime.utc_now()
+          })
+
+        {:ok, _measured} =
+          Annotations.annotate(%{
+            target_id: manifestation.id,
+            body_type: "measurements",
+            body: body,
+            derivation_id: derivation.id
+          })
+      end
+
+      body = conn |> get("/manifestations/#{manifestation.id}") |> json_response(200)
+
+      assert body["own"]["loudness"] == %{"state" => "held", "value" => -14.2}
+    end
+
     test "attempted, failed: a tool looked and could not", %{conn: conn, principal: principal} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("The Dig")
       {:ok, tool_version} = Annotations.record_tool_version("pluteus-native", "1")
