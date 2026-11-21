@@ -75,7 +75,7 @@ defmodule Pluteus.Representation do
   def of_many(res_list, %Profile{} = profile) do
     res_ids = Enum.map(res_list, & &1.id)
     evidence = Absence.for_res(res_ids)
-    measurements = Annotations.current_bodies(res_ids, @measurements)
+    measurements = Annotations.current_by_tool(res_ids, @measurements)
     categories = Catalog.categories_of_many(res_ids)
 
     # [spec-10] §11.2 requires a visual res's dimensions in this call, so a surface
@@ -421,12 +421,14 @@ defmodule Pluteus.Representation do
 
   defp own(%Res{kind: :manifestation}, context) do
     # The registry names which of a kind's fields a deriving tool answers for, and
-    # where in its body the measurement sits (spec-10 §20).
+    # where in its body the measurement sits (spec-10 §20). Read from that tool's body
+    # alone: another tool deriving the same body type over the same bytes is not the one
+    # the field is answered by.
     for descriptor <- Pluteus.Representation.Registry.derived_fields(:manifestation), into: %{} do
       name = descriptor["name"]
-      key = descriptor["derived"]["key"]
+      %{"tool" => tool, "key" => key} = descriptor["derived"]
 
-      {name, field(Map.get(context.measurements, key), context, as: name)}
+      {name, field(get_in(context.measurements, [tool, :body, key]), context, as: name)}
     end
   end
 
