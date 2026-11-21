@@ -146,6 +146,43 @@ defmodule Pluteus.Assets.ConformanceTest do
     end
   end
 
+  # spec-10 §16.2 shows this on the holding and §16.3 forbids drawing not knowing as sound,
+  # so a holding in several files stands as the worst of them.
+  describe "5 and 3, for a holding. Its bytes stand as the worst of the assets holding them" do
+    test "every asset checked within its interval is intact, since the least recent check",
+         %{letter: letter} do
+      older = stored!(letter.id)
+      newer = stored!(letter.id)
+      {:ok, _} = Assets.record_verification(older.id, :verified, days_ago(20))
+      {:ok, _} = Assets.record_verification(newer.id, :verified, days_ago(2))
+
+      assert %{state: :verified, at: at} = Assets.standing([older.id, newer.id])
+      assert at == Repo.get!(Asset, older.id).verified_at
+    end
+
+    test "one never checked makes the holding unverified, not sound", %{letter: letter} do
+      checked = stored!(letter.id)
+      unchecked = stored!(letter.id)
+      {:ok, _} = Assets.record_verification(checked.id, :verified, days_ago(2))
+
+      assert %{state: :unverified, at: nil} = Assets.standing([checked.id, unchecked.id])
+    end
+
+    test "one whose bytes changed makes the holding changed, whatever the rest say",
+         %{letter: letter} do
+      altered = stored!(letter.id)
+      unchecked = stored!(letter.id)
+      :ok = Storage.put(altered.location, "not the letter")
+      {:ok, _} = Assets.verify(altered.id)
+
+      assert %{state: :mismatched} = Assets.standing([altered.id, unchecked.id])
+    end
+
+    test "a holding with no bytes has no integrity to know" do
+      assert Assets.standing([]) == nil
+    end
+  end
+
   describe "6. Re-encoding lossy essence is rejected; lossless into the standard codec is not" do
     test "lossy is refused", %{letter: letter} do
       lossy = stored!(letter.id, essence: :lossy)
