@@ -180,6 +180,45 @@ defmodule Pluteus.Annotations do
   end
 
   @doc """
+  The current derived bodies of one type on each of many targets, kept apart by the tool
+  that derived each, with that tool's version.
+
+  Several tools may derive a body of one type over the same input — an in-process tool
+  and the sidecar each write `measurements` of a track — and each body is that tool's
+  account alone. A reader asking for one measure has to be able to say whose it wants,
+  which `current_bodies/2`'s one body per target cannot answer. A target with none is
+  absent.
+  """
+  @spec current_by_tool([Ecto.UUID.t()], String.t()) :: %{
+          Ecto.UUID.t() => %{String.t() => %{version: String.t(), body: map()}}
+        }
+  def current_by_tool([], _body_type), do: %{}
+
+  def current_by_tool(target_ids, body_type) do
+    asked = from a in Annotation, where: a.target_id in ^target_ids and a.body_type == ^body_type
+
+    inputs =
+      from d in Derivation, where: d.id in subquery(from(a in asked, select: a.derivation_id))
+
+    Repo.all(
+      from a in asked,
+        join: d in Derivation,
+        on: d.id == a.derivation_id,
+        join: v in assoc(d, :tool_version),
+        where: a.derivation_id in subquery(current_derivations(inputs)),
+        order_by: a.id,
+        select: {a.target_id, v.tool, v.version, a.body}
+    )
+    |> Enum.group_by(&elem(&1, 0))
+    |> Map.new(fn {target, bodies} ->
+      {target,
+       Map.new(bodies, fn {_target, tool, version, body} ->
+         {tool, %{version: version, body: body}}
+       end)}
+    end)
+  end
+
+  @doc """
   Every derived annotation on a target that a newer run has superseded. They
   are kept, so that a supersession can be reviewed before anything is deleted.
   """
