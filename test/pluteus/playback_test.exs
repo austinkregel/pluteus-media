@@ -205,6 +205,41 @@ defmodule Pluteus.PlaybackTest do
     end
   end
 
+  describe "§12.3. Queueing a holding adds it without starting it" do
+    test "a release is put after what is queued, and what is playing stays playing",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{tracks: [first, _second], sides: sides} = a_release_in_one_file(inbox)
+      %{work: reading, manifestation: read} = a_reading(inbox, [%{"track" => "1"}])
+      device = a_device(principal)
+
+      :ok = Playback.play(principal.id, device, reading, profile)
+      :ok = Playback.enqueue(principal.id, device, first, profile)
+
+      queue = Consumption.play_queue(principal.id)
+
+      assert queue.entries |> Enum.sort_by(& &1.position) |> Enum.map(& &1.res_id) ==
+               [read | sides]
+
+      assert queue.current_index == 0
+      assert %{res_id: ^read} = Playback.current(principal.id, profile)
+    end
+
+    # A queue with nothing current is one nobody has started (§12.3), so the transport has
+    # nothing to show as playing.
+    test "queueing with no queue makes one that nothing is playing from",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{release: release, sides: sides} = a_release_in_one_file(inbox)
+
+      :ok = Playback.enqueue(principal.id, a_device(principal), release, profile)
+
+      queue = Consumption.play_queue(principal.id)
+
+      assert queue.entries |> Enum.sort_by(& &1.position) |> Enum.map(& &1.res_id) == sides
+      assert queue.current_index == nil
+      assert Playback.current(principal.id, profile) == nil
+    end
+  end
+
   describe "§13.3. Playing something resumes where this principal left it" do
     test "the position is the one reported, not the beginning", %{principal: principal} do
       # §13.2 tracks nothing under ten minutes for this category, and the figure it
