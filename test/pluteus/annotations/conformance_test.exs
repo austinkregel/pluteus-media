@@ -284,6 +284,21 @@ defmodule Pluteus.Annotations.ConformanceTest do
 
       assert %Annotation{} = Repo.get(Annotation, old.id)
     end
+
+    # Both stand, so a reader asking for one tool's account gets that tool's body and not
+    # whichever of the two was read first.
+    test "each tool's current body is read as that tool's, with its version", context do
+      ocr!(context.recording.id, "tesseract", "5.3.4", 1, 0.31)
+      ocr!(context.recording.id, "paddleocr", "2.8.1", 2, 0.97)
+
+      assert %{
+               "tesseract" => %{version: "5.3.4", body: %{"confidence" => 0.31}},
+               "paddleocr" => %{version: "2.8.1", body: %{"confidence" => 0.97}}
+             } =
+               Annotations.current_by_tool([context.recording.id], "transcript")[
+                 context.recording.id
+               ]
+    end
   end
 
   describe "7. A derived annotation never supersedes an authored one" do
