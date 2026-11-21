@@ -67,15 +67,21 @@ defmodule Pluteus.Music do
       :probe,
       :created,
       :duration_s,
-      :bpm
+      :bpm,
+      :named_by
     ]
 
     @type t :: %__MODULE__{}
   end
 
   defmodule Album do
-    @moduledoc "A release manifestation as an album, with its songs in order."
-    defstruct [:id, :work_id, :name, :artists, :songs, :created]
+    @moduledoc """
+    A release manifestation as an album, with its songs in order.
+
+    `original` and `probe` are the release's own acquired asset and its reading, which a
+    release ripped to one file has and a release held as a file per track does not.
+    """
+    defstruct [:id, :work_id, :name, :artists, :songs, :created, :original, :probe]
     @type t :: %__MODULE__{}
   end
 
@@ -127,6 +133,48 @@ defmodule Pluteus.Music do
   @spec album(Ecto.UUID.t(), Profile.t()) :: Album.t() | nil
   def album(album_id, profile) do
     if album_id in album_ids(), do: hd(albums([album_id], profile)), else: nil
+  end
+
+  @doc """
+  The live album a release work is published as, or nil where the work is published as
+  none — a track's work, or a release whose manifestation is recycled.
+
+  The release manifestation is the one embodying the work that is not itself a part of
+  another: a release's media embody the same expression and are parts of it.
+  """
+  @spec album_of_work(Ecto.UUID.t(), Profile.t()) :: Album.t() | nil
+  def album_of_work(work_id, profile) do
+    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
+
+    found =
+      Repo.one(
+        from m in Manifestation,
+          join: e in Embodiment,
+          on: e.manifestation_id == m.id,
+          join: x in Expression,
+          on: x.id == e.expression_id,
+          where: x.work_id == ^work_id,
+          where:
+            fragment(
+              """
+              (SELECT c.value FROM categories c
+                 WHERE c.res_id = ? AND c.scheme = ?
+                 ORDER BY array_position(?::text[], c.provenance::text) LIMIT 1) = ?
+              """,
+              x.work_id,
+              ^Place.category_scheme(),
+              ^ranks,
+              ^Registry.release_category()
+            ),
+          where: m.id not in subquery(from p in ManifestationPart, select: p.part_id),
+          where: m.id not in subquery(recycled()),
+          where: m.id not in subquery(purged()),
+          order_by: m.id,
+          limit: 1,
+          select: m.id
+      )
+
+    found && hd(albums([found], profile))
   end
 
   @doc """
@@ -188,10 +236,11 @@ defmodule Pluteus.Music do
     items = digital_items_of(album_ids ++ track_ids)
     assets = assets_of(Map.values(items))
     probes = probes_of(album_ids ++ track_ids, items, assets)
-    measurements = Annotations.current_bodies(track_ids, "measurements")
+    measurements = Annotations.current_by_tool(track_ids, "measurements")
     agents = for {_key, list} <- credits, credit <- list, credit.agent_id, do: credit.agent_id
     masters = for {{_item, :normalized}, asset} <- assets, do: asset.id
-    names = names(album_ids ++ track_ids ++ agents ++ masters, profile)
+    nomens = nomens(album_ids ++ track_ids ++ agents ++ masters, profile)
+    names = Map.new(nomens, fn {id, nomen} -> {id, nomen.nomen_string} end)
     created = created(album_ids ++ track_ids)
     extents = extents_of(track_ids)
 
@@ -203,6 +252,7 @@ defmodule Pluteus.Music do
       assets: assets,
       probes: probes,
       names: names,
+      nomens: nomens,
       created: created,
       extents: extents,
       measurements: measurements
@@ -244,9 +294,34 @@ defmodule Pluteus.Music do
       probe: found.probes[track_id] || (extent && found.probes[album_id]),
       created: found.created[track_id],
       duration_s: duration_s(extent, found.probes[track_id]),
-      bpm: found.measurements[track_id]["tempo_bpm"]
+      bpm: measure(found.measurements[track_id], "tempo_bpm"),
+      named_by: named_by(found.nomens[track_id])
     }
   end
+
+  @doc """
+  One measure of a track, from whichever tool's current body carries it, or nil where
+  none does.
+
+  Each tool measures different things of the same bytes, so the measure names the body
+  it is in. Two tools carrying one measure would be two accounts of it with nothing to
+  choose between them, and that raises rather than showing whichever was read first.
+  """
+  @spec measure(%{String.t() => %{body: map()}} | nil, String.t()) :: number() | nil
+  def measure(nil, _key), do: nil
+
+  def measure(by_tool, key) do
+    case for({_tool, %{body: %{^key => value}}} <- by_tool, do: value) do
+      [] -> nil
+      [value] -> value
+      several -> raise ArgumentError, "#{length(several)} tools measured #{key} of one track"
+    end
+  end
+
+  # Who in the household gave a song the name it is shown under, where the name is the
+  # household's own rather than what the release carried.
+  defp named_by(%Nomen{provenance: :local, assigner_id: assigner}), do: assigner
+  defp named_by(_carried_or_absent), do: nil
 
   # An album credited to no album artist is credited to its songs' artists.
   defp album(album_id, songs, found) do
@@ -256,13 +331,17 @@ defmodule Pluteus.Music do
         credited -> credited
       end
 
+    item = found.items[album_id]
+
     %Album{
       id: album_id,
       work_id: found.works[album_id],
       name: found.names[album_id],
       artists: album_artists,
       songs: songs,
-      created: found.created[album_id]
+      created: found.created[album_id],
+      original: item && found.assets[{item, :acquired}],
+      probe: found.probes[album_id]
     }
   end
 
@@ -411,11 +490,10 @@ defmodule Pluteus.Music do
     )
   end
 
-  defp names(res_ids, profile) do
+  defp nomens(res_ids, profile) do
     res_ids
     |> Enum.uniq()
     |> Resolution.resolve_many(profile)
-    |> Map.new(fn {id, nomen} -> {id, nomen.nomen_string} end)
   end
 
   defp created(res_ids) do
