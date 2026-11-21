@@ -33,6 +33,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Listening
+  alias Pluteus.Music.Release
   alias Pluteus.Paging
   alias Pluteus.Places
   alias Pluteus.Playback
@@ -128,7 +129,7 @@ defmodule PluteusWeb.SurfaceLive do
     with :ok <- Playback.play(principal, device, work.id, profile),
          :ok <- Playback.jump(principal, device, String.to_integer(index)),
          :ok <- TransportLive.announce(principal) do
-      {:noreply, assign(socket, :playing, playing(principal, profile))}
+      {:noreply, socket |> assign(:playing, playing(principal, profile)) |> measuring()}
     else
       {:error, {:not_played, _category}} ->
         {:noreply, put_flash(socket, :error, "This is not something that plays.")}
@@ -138,6 +139,57 @@ defmodule PluteusWeb.SurfaceLive do
 
       {:error, :current_outside_queue} ->
         {:noreply, put_flash(socket, :error, "That is no longer an entry of the queue.")}
+    end
+  end
+
+  def handle_event("queue-release", _params, %{assigns: %{device_id: nil}} = socket) do
+    {:noreply, put_flash(socket, :error, unenrolled())}
+  end
+
+  # Put after whatever is already queued, leaving what is playing where it is. The
+  # transport is told so its queue shows what was added.
+  def handle_event("queue-release", _params, socket) do
+    %{principal_id: principal, device_id: device, profile: profile, work: work} = socket.assigns
+
+    with :ok <- Playback.enqueue(principal, device, work.id, profile),
+         :ok <- TransportLive.announce(principal) do
+      {:noreply, assign(socket, :announcement, "Added to the queue.")}
+    else
+      {:error, {:not_played, _category}} ->
+        {:noreply, put_flash(socket, :error, "This is not something that plays.")}
+    end
+  end
+
+  # §15.1: a name is correctable where it is shown. The household's own name is recorded
+  # beside the one the release carried, which stays: a local name outranks it in
+  # resolution and replaces nothing (spec-01 §7.4). It carries no assigner, because a
+  # name with one is that person's alone (spec-01 §7.3) and a correction is everyone's;
+  # who made it is the change feed's record, as for every catalog write.
+  def handle_event("name-it", _params, socket) do
+    {:noreply, assign(socket, naming: true, named: nil)}
+  end
+
+  def handle_event("leave-name", _params, socket) do
+    {:noreply, assign(socket, :naming, false)}
+  end
+
+  def handle_event("rename", %{"name" => name}, socket) do
+    %{principal_id: principal, work: work, profile: profile} = socket.assigns
+    name = String.trim(name)
+
+    if name == "" do
+      {:noreply, put_flash(socket, :error, "A name has to say something.")}
+    else
+      {:ok, _nomen} =
+        Actor.as(principal, fn ->
+          Catalog.create_nomen(%{res_id: work.id, nomen_string: name, provenance: :local})
+        end)
+
+      {:noreply,
+       socket
+       |> assign(naming: false, named: "Named #{name}.", announcement: "Named #{name}.")
+       |> assign(:name, named(work.id, profile))
+       |> assign(:release, released(socket.assigns.surface, work.id, principal, profile))}
     end
   end
 
@@ -334,6 +386,13 @@ defmodule PluteusWeb.SurfaceLive do
       :alternatives,
       alternatives(surface, work.id, socket.assigns.principal_id, socket.assigns.profile)
     )
+    |> assign(
+      :release,
+      released(surface, work.id, socket.assigns.principal_id, socket.assigns.profile)
+    )
+    |> measuring()
+    |> assign_new(:naming, fn -> false end)
+    |> assign_new(:named, fn -> nil end)
     |> assign_new(:page, fn -> 0 end)
     |> assign(:pages, paged(surface, borne(work.id)))
     |> opened()
@@ -583,7 +642,8 @@ defmodule PluteusWeb.SurfaceLive do
   # §8.1: the alternatives are reachable in one action from where the primary action is,
   # and that action states how many there are. The other versions are listed on the
   # holding's own page, so the door leads there.
-  defp alternatives("player", work_id, principal_id, profile) do
+  defp alternatives(surface, work_id, principal_id, profile)
+       when surface in ["player", "transport and queue"] do
     case Selection.for_principal(work_id, principal_id, profile) do
       %{alternatives: 0} -> nil
       %{alternatives: count} -> %{count: count, at: ~p"/works/#{work_id}" <> "#entity-band-5"}
@@ -591,6 +651,28 @@ defmodule PluteusWeb.SurfaceLive do
   end
 
   defp alternatives(_another_surface, _work_id, _principal_id, _profile), do: nil
+
+  # What the queue surface shows of a release: everything §8.4's bands hold, read once
+  # for the page. A recording is played from the same surface and is no release, so it
+  # has none, and the surface lists the queue it fills.
+  defp released("transport and queue", work_id, principal_id, profile) do
+    case Pluteus.Music.album_of_work(work_id, profile) do
+      nil -> nil
+      album -> Release.of(album, principal_id, profile)
+    end
+  end
+
+  defp released(_another_surface, _work_id, _principal_id, _profile), do: nil
+
+  # What a tool computed of the track the transport is carrying, where that track is on
+  # this release. Read again whenever the track changes, so the card describes what is
+  # playing rather than what was playing when the page opened.
+  defp measuring(%{assigns: %{release: %{queued_at: queued_at}, playing: playing}} = socket)
+       when is_map_key(queued_at, playing) do
+    assign(socket, :measured, Release.measured(playing))
+  end
+
+  defp measuring(socket), do: assign(socket, :measured, nil)
 
   # The manifestation the holding is carried by, which is the address an image profile
   # is asked for at (§11.1).
@@ -767,6 +849,10 @@ defmodule PluteusWeb.SurfaceLive do
           chapters={@chapters}
           credited={@credited}
           cover={@cover}
+          release={@release}
+          measured={@measured}
+          naming={@naming}
+          named={@named}
         />
       </div>
     </Chrome.shell>
@@ -801,6 +887,10 @@ defmodule PluteusWeb.SurfaceLive do
   attr :chapters, :list, required: true
   attr :credited, :list, required: true
   attr :cover, :any, required: true
+  attr :release, :any, required: true
+  attr :measured, :any, required: true
+  attr :naming, :boolean, required: true
+  attr :named, :any, required: true
 
   defp presented(%{surface: "player"} = assigns) do
     ~H"""
@@ -822,7 +912,17 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp presented(%{surface: "transport and queue"} = assigns) do
     ~H"""
-    <Music.surface name={@name} category={@category} queue={@queue} playing={@playing} />
+    <Music.surface
+      name={@name}
+      category={@category}
+      queue={@queue}
+      playing={@playing}
+      release={@release}
+      alternatives={@alternatives}
+      measured={@measured}
+      naming={@naming}
+      named={@named}
+    />
     """
   end
 
