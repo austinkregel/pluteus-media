@@ -584,6 +584,30 @@ placement follows, before it asks MusicBrainz anything. A credit acquires an
 artist wherever it was placed, and a catalog holding credits from before this
 was required does not stay half-named.
 
+#### Label and carrier
+
+Placement records who issued the release and what each medium was issued on, as
+the tags say them.
+
+The label is the agent that created the release (spec-01 Annex A §A.1). It is
+the value of the first of `label`, `publisher` and `organization` the track
+carries, in Unicode normal form C, and it is related to the release
+manifestation by an association refining LRM-R7 (spec-01 §6.3), with automatic
+provenance. The label is a collective agent, created where none exists for the
+name: two releases naming one label name one agent. Its name is its key,
+recorded by ingest and unique as an artist's is, and kept apart from the artist
+keys, so a label and an artist sharing a name are two agents until matching
+(spec-05) or a person says they are one. Every track of a release names its
+label, and the relation is written once.
+
+The carrier is LRM's category of carrier, recorded on the medium manifestation
+the track is on, under a categorization scheme of its own (spec-01 §3.3): the
+value of `media` as stated, such as `CD` or `12" Vinyl`. The first track of a
+medium to state one records it; a medium is one carrier.
+
+A track stating neither records neither. Nothing is inferred from the format of
+the file: a FLAC rip is not evidence of a CD.
+
 #### A release in one file
 
 A release ripped to a single file with a cue sheet beside it is one digital item
