@@ -122,6 +122,24 @@ defmodule PluteusWeb.TransportTest do
       assert moved(live) == moved
     end
 
+    # §12.3 gives a speed to spoken word alone: music at another speed is not the
+    # recording, so a principal who listens to books faster still hears it as recorded.
+    test "music is offered no speed and is played as recorded", %{conn: conn, subject: subject} do
+      %{release: release} = a_release(conn)
+
+      # The first request admits the principal, which is who the speed is held for; the
+      # transport reads it when it mounts, so the surface is opened again after.
+      {:ok, _first, _html} = live(conn, ~p"/everything?category=album")
+      principal = Principals.principal_for(issuer(), subject)
+      {:ok, _held} = Preferences.set(principal.id, "playback_speed", "1.5")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      refute has_element?(player(live), "#transport-speed")
+      assert has_element?(player(live), ~s|#transport-medium[data-speed="1"]|)
+    end
+
     test "taking up another entry moves the element", %{conn: conn} do
       %{release: release} = a_release(conn)
 
