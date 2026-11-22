@@ -167,6 +167,12 @@ defmodule Pluteus.Surfaces.Registry do
     do: fetch("seek_granularities") |> Map.fetch!("of_unit") |> Map.fetch!(to_string(unit))
 
   @doc """
+  Whether a category carries spoken word, which is where §12.3 offers a playback speed.
+  """
+  @spec spoken_word?(String.t() | nil) :: boolean()
+  def spoken_word?(category), do: category in Map.fetch!(fetch("spoken_word"), "categories")
+
+  @doc """
   The classifications a text track may carry (§17.4).
   """
   @spec text_track_classifications() :: [String.t()]
