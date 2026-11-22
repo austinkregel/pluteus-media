@@ -72,12 +72,14 @@ defmodule Pluteus.Browse.Query do
   @type refusal ::
           {:unknown_mode, String.t()}
           | {:unknown_category, String.t()}
+          | {:not_a_year, String.t()}
+          | {:not_a_day, String.t()}
           | {:inert_axis, String.t()}
 
   # The axes a query may narrow on. Declared here rather than where the narrowing is
   # implemented, because what a query can express is what an address can ask for: a
   # request naming any other axis is refused before anything tries to answer it.
-  @narrowable ~w(category decade person)
+  @narrowable ~w(category decade year arrived person)
 
   @doc """
   The axes a query may narrow on. The rest are named and inert.
@@ -250,7 +252,7 @@ defmodule Pluteus.Browse.Query do
   end
 
   # A category is a closed vocabulary, so a value outside it names nothing this
-  # deployment could ever hold and the request is malformed. The other axes carry
+  # deployment could ever hold and the request is malformed. A decade and a person carry
   # identifiers, which no registry bounds: one naming nothing selects nothing, which is
   # an empty surface rather than a bad request.
   defp admissible(values, "category") do
@@ -260,9 +262,30 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
+  # A year and a day are spelled one way, so a value spelled otherwise is a malformed
+  # request rather than a year or a day nothing happens to carry.
+  defp admissible(values, "year") do
+    case Enum.reject(values, &String.match?(&1, ~r/\A\d{4}\z/)) do
+      [] -> {:ok, values}
+      [malformed | _rest] -> {:error, {:not_a_year, malformed}}
+    end
+  end
+
+  defp admissible(values, "arrived") do
+    case Enum.reject(values, &day?/1) do
+      [] -> {:ok, values}
+      [malformed | _rest] -> {:error, {:not_a_day, malformed}}
+    end
+  end
+
   defp admissible(_values, axis) when axis not in @narrowable do
     {:error, {:inert_axis, axis}}
   end
 
   defp admissible(values, _identifiers), do: {:ok, values}
+
+  defp day?(value) do
+    String.match?(value, ~r/\A\d{4}-\d{2}-\d{2}\z/) and
+      match?({:ok, _day}, Date.from_iso8601(value))
+  end
 end
