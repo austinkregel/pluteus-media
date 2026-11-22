@@ -105,6 +105,34 @@ defmodule PluteusWeb.TransportTest do
       assert live |> player() |> element("#transport-medium") |> render() == before,
              "a position report changed what the element is told, so it would seek"
     end
+
+    # The position the bar renders goes stale while something plays, so the element
+    # follows the count of the server's own moves rather than the position. A pause is a
+    # render for another reason, and must leave that count where it was.
+    test "pausing renders the bar again without moving the element", %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      moved = moved(live)
+      live |> player() |> element("#transport-play") |> render_click()
+
+      assert has_element?(player(live), ~s|#transport-medium[data-playing="false"]|)
+      assert moved(live) == moved
+    end
+
+    test "taking up another entry moves the element", %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      moved = moved(live)
+      live |> player() |> element("#transport-next") |> render_click()
+
+      assert moved(live) > moved
+    end
   end
 
   describe "Narrowing keeps what is playing" do
@@ -427,6 +455,13 @@ defmodule PluteusWeb.TransportTest do
   # The player is a LiveView of its own, rendered sticky inside whatever surface is up,
   # so its controls are addressed through the child rather than the page around it.
   defp player(live), do: find_live_child(live, "transport-live")
+
+  defp moved(live) do
+    rendered = live |> player() |> element("#transport-medium") |> render()
+    [_whole, count] = Regex.run(~r/data-moved="(\d+)"/, rendered)
+
+    String.to_integer(count)
+  end
 
   defp finished(live) do
     res = live |> player() |> element("#transport-medium") |> render() |> res_of()
