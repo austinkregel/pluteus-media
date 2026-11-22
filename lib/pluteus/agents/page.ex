@@ -16,11 +16,12 @@ defmodule Pluteus.Agents.Page do
   cost grows with each track of each release is a page that stops loading.
   """
 
-  import Ecto.Query, only: [from: 2, recursive_ctes: 2, union_all: 2, with_cte: 3]
+  import Ecto.Query, only: [from: 2, recursive_ctes: 2, subquery: 1, union_all: 2, with_cte: 3]
 
   alias Pluteus.Annotations
   alias Pluteus.Assets
   alias Pluteus.Browse
+  alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
@@ -88,6 +89,7 @@ defmodule Pluteus.Agents.Page do
       total: surface.total,
       groups: grouped(holdings),
       facts: facts(holdings),
+      connections: connections(id, holdings),
       notes: notes(id, profile)
     }
   end
@@ -276,6 +278,47 @@ defmodule Pluteus.Agents.Page do
       unmeasured: Enum.count(lengths, &is_nil/1),
       not_known_intact: Enum.filter(holdings, &not_known_intact?/1)
     }
+  end
+
+  # §8.4's band 6: the holdings beside these ones. The year the earliest of them came out
+  # and the day the earliest of them arrived, each with how many others are there, which
+  # is what following it shows that this page does not. One with no others leads nowhere
+  # new and is not offered.
+  defp connections(agent_id, holdings) do
+    [
+      beside("everything", "year", earliest_year(holdings), agent_id),
+      beside("recently_added", "arrived", earliest_arrival(holdings), agent_id)
+    ]
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp earliest_year(holdings) do
+    case holdings |> Enum.map(& &1.year) |> Enum.reject(&is_nil/1) do
+      [] -> nil
+      years -> years |> Enum.min() |> Integer.to_string()
+    end
+  end
+
+  defp earliest_arrival(holdings) do
+    ids = Enum.map(holdings, & &1.id)
+
+    Repo.one(
+      from a in subquery(Entries.arrival_days()), where: a.res_id in ^ids, select: min(a.value)
+    )
+  end
+
+  defp beside(_mode, _axis, nil, _agent_id), do: nil
+
+  # The value came from the agent's own holdings, so the agent is among what it holds and
+  # a distribution without it is a broken invariant rather than a count of nought.
+  defp beside(mode, axis, value, agent_id) do
+    {:ok, query} = Query.parse(mode, %{axis => value})
+    %{"person" => %{^agent_id => own}} = Entries.distributions(["person"], query)
+
+    case Entries.count(query) - own do
+      0 -> nil
+      others -> %{axis: axis, value: value, others: others, query: query}
+    end
   end
 
   # §16.3: nothing checked, or checked and found wanting. A holding with no bytes has no
