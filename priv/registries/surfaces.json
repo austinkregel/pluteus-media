@@ -314,6 +314,35 @@
     }
   },
 
+  "audio_codec_names": {
+    "for": "What a person calls the codec an audio stream is encoded in, keyed by the name the probe reports. A surface saying what a holding is held as says it in these words (§8.5): the probe's own identifier is the model's vocabulary. Keyed codecs are the audio ones the ingest registry classifies; a prefix names a family the probe reports one identifier per sample layout for. A codec named in neither is one nothing here has met, and a surface raises rather than printing the identifier.",
+    "of_codec": {
+      "aac": "AAC",
+      "alac": "ALAC",
+      "ape": "Monkey's Audio",
+      "ac3": "Dolby Digital",
+      "amr_nb": "AMR",
+      "amr_wb": "AMR-WB",
+      "dts": "DTS",
+      "eac3": "Dolby Digital Plus",
+      "flac": "FLAC",
+      "mlp": "MLP",
+      "mp2": "MP2",
+      "mp3": "MP3",
+      "opus": "Opus",
+      "shorten": "Shorten",
+      "truehd": "Dolby TrueHD",
+      "tta": "TTA",
+      "vorbis": "Vorbis",
+      "wavpack": "WavPack",
+      "wmav1": "WMA",
+      "wmav2": "WMA"
+    },
+    "of_prefix": {
+      "pcm_": "PCM"
+    }
+  },
+
   "spoken_word": {
     "for": "The categories that carry spoken word, which §12.3 gives a playback speed: a client-side property that changes no rendition. A reading and an episode of talk are listened to for what is said, and hearing it faster or slower leaves it what it is; music played at another speed is not the recording any more, so it is not offered there. The speeds a person may choose are the `playback_speed` preference's.",
     "categories": [
