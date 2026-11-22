@@ -414,8 +414,12 @@ defmodule Pluteus.IngestFixtures do
 
   defp args(:wav, opts, _dir), do: tone(opts)
 
+  # The MP4 muxer writes only the keys it has an atom for and drops the rest, `publisher`
+  # among them, unless told to keep every key a fixture was given.
   defp args(:m4b, opts, dir) do
-    tone(opts) ++ chapters(opts[:chapters], dir) ++ ["-c:a", "aac"] ++ tags(opts[:tags] || %{})
+    tone(opts) ++
+      chapters(opts[:chapters], dir) ++
+      ["-c:a", "aac", "-movflags", "use_metadata_tags"] ++ tags(opts[:tags] || %{})
   end
 
   defp args(:film, opts, _dir) do
