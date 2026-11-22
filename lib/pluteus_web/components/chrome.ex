@@ -358,6 +358,11 @@ defmodule PluteusWeb.Chrome do
     String.upcase(<<first::utf8>>) <> rest
   end
 
+  # A day is carried as the address spells it and read as a person writes it.
+  defp label("arrived", value) do
+    "Arrived " <> Calendar.strftime(Date.from_iso8601!(value), "%-d %B %Y")
+  end
+
   defp label(_axis, value), do: value
 
   # §14.1: every surface states which principal it is acting as, continuously and
