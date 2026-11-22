@@ -43,6 +43,22 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
       end
     end
 
+    # §8.5: an artist's page counts eleven releases, not eleven "Music". The counted word
+    # heads a list of one kind of holding, so it is plural and in the household's words.
+    test "each drawn category carries the word a list of them is counted by" do
+      for category <- Surfaces.drawn_categories() do
+        counted = Surfaces.category_icon(category).counted
+
+        assert is_binary(counted) and counted != ""
+        assert counted == String.downcase(counted), "#{category} is counted as #{counted}"
+
+        refute String.contains?(counted, "_"),
+               "#{category} is counted as #{counted}, which is the model's spelling"
+      end
+
+      assert Surfaces.category_icon("album").counted == "releases"
+    end
+
     test "every category placement can record is either drawn or a companion" do
       # The gap this closes: a category added to ingest and not here would be listed by
       # the browse surfaces and raise when something tried to draw it.
