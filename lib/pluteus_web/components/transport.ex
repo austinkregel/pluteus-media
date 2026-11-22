@@ -23,6 +23,7 @@ defmodule PluteusWeb.Transport do
   The bar, from what the transport is showing.
   """
   attr :showing, :map, required: true
+  attr :moved, :integer, required: true, doc: "how many times the server has moved the element"
   attr :playing?, :boolean, default: false
   attr :queue_open?, :boolean, default: false
 
@@ -50,7 +51,7 @@ defmodule PluteusWeb.Transport do
         "bg-surface-raised"
       ]}
     >
-      <.medium :if={@refusal == nil} showing={@showing} playing?={@playing?} />
+      <.medium :if={@refusal == nil} showing={@showing} moved={@moved} playing?={@playing?} />
 
       <.offer :if={@offering} next={@offering} seconds={@offer_seconds} />
 
@@ -271,6 +272,7 @@ defmodule PluteusWeb.Transport do
   # The parts travel as data because a holding in several files is one sequence: a
   # position is against the whole, which no single source can express.
   attr :showing, :map, required: true
+  attr :moved, :integer, required: true
   attr :playing?, :boolean, required: true
 
   defp medium(assigns) do
@@ -281,6 +283,7 @@ defmodule PluteusWeb.Transport do
       data-from={from(@showing)}
       data-to={to(@showing)}
       data-position={@showing.position_ms}
+      data-moved={@moved}
       data-playing={to_string(@playing?)}
       data-res={@showing.res_id}
       data-interval={Continuity.reporting_interval_ms()}
