@@ -112,33 +112,136 @@ defmodule PluteusWeb.EntityLiveTest do
   end
 
   describe "§8.4. An agent's page is what it is credited on" do
-    test "the band holds the release and not its tracks",
+    test "its releases are the holdings, and not their tracks",
          %{conn: conn, album: album, library: library} do
       artist = credited_on(conn, album)
 
-      body = conn |> as_a_person(~p"/artists/#{artist}") |> html_response(200)
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
-      assert body =~ ~s|id="entity-credits"|
-      assert body =~ ~s|href="/works/#{album}"|
+      assert has_element?(live, "#agent-name", library.artist)
+      assert has_element?(live, "#agent-name-from", "Name as the files credit it")
 
-      # Every track credits the artist too, and the release presents them, so the band
-      # holds the release alone: three credits, one holding.
-      assert body =~ "1 holding"
+      # A release lands on the surface it is presented on, not on its page of facts.
+      assert has_element?(live, ~s|#agent-releases a[href="/works/#{album}/play"]|)
+
+      # Every track credits the artist too, and the release presents them, so the page
+      # holds the release alone: three credits, one release.
+      assert has_element?(live, "#agent-facts", "Releases")
+      assert live |> element("#agent-releases") |> render() =~ ~r|>\s*1, oldest first\s*<|
       assert match?([_one, _two | _more], tracks(library))
     end
 
     test "a release that holds a cover is drawn with it", %{conn: conn, album: album} do
       artist = credited_on(conn, album)
 
-      body = conn |> as_a_person(~p"/artists/#{artist}") |> html_response(200)
+      {:ok, _live, html} = live(interface(conn), ~p"/artists/#{artist}")
 
-      assert body =~ "/presentation/image-320"
+      assert html =~ "/presentation/image-320"
     end
 
-    test "a holding is not an agent, and carries no such band", %{conn: conn, album: album} do
+    # §16.2: what the household knows of a holding's bytes is on the holding, and the page
+    # says how much of the whole is not known to be intact.
+    test "what nobody has checked is said on the release and in the facts",
+         %{conn: conn, album: album} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      assert has_element?(live, "#agent-holding-#{album}", "Unverified")
+      assert has_element?(live, "#agent-integrity", "1 unverified")
+      assert has_element?(live, "#agent-integrity-of", "Kind of Blue")
+    end
+
+    test "Play fills the queue with everything of theirs that plays and starts it",
+         %{conn: conn, album: album, library: library} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      live |> element("#agent-play") |> render_click()
+
+      [queue] = Pluteus.Consumption.PlayQueue |> Repo.all() |> Repo.preload(:entries)
+
+      assert queue.current_index == 0
+
+      assert queue.entries |> Enum.sort_by(& &1.position) |> Enum.map(& &1.res_id) ==
+               [library.songs["01 So What.flac"], library.songs["02 Freddie.flac"]]
+
+      assert has_element?(live, "#agent-holding-#{album}", "Playing")
+    end
+
+    test "Shuffle fills the queue with the same entries, each still from its release",
+         %{conn: conn, album: album, library: library} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      live |> element("#agent-shuffle") |> render_click()
+
+      [queue] = Pluteus.Consumption.PlayQueue |> Repo.all() |> Repo.preload(:entries)
+
+      assert queue.current_index == 0
+
+      assert queue.entries |> Enum.map(& &1.res_id) |> Enum.sort() ==
+               Enum.sort([library.songs["01 So What.flac"], library.songs["02 Freddie.flac"]])
+
+      assert Enum.all?(queue.entries, &(&1.queued_from == album))
+    end
+
+    test "the releases are ordered oldest first, and the other way on asking",
+         %{conn: conn, album: album} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      live |> element("#agent-releases-order") |> render_click()
+
+      assert live |> element("#agent-releases") |> render() =~ ~r|>\s*1, newest first\s*<|
+      assert has_element?(live, "#agent-releases-order", "Oldest first")
+    end
+
+    # §15.1: a name is correctable where it is shown.
+    test "a name that is not right is replaced by the household's own",
+         %{conn: conn, album: album, library: library} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      live |> element("#agent-not-right") |> render_click()
+      live |> form("#agent-naming", %{"name" => "The Miles Davis Sextet"}) |> render_submit()
+
+      assert has_element?(live, "#agent-name", "The Miles Davis Sextet")
+      assert has_element?(live, "#agent-named", "Named The Miles Davis Sextet.")
+      assert has_element?(live, "#agent-name-from", "The name the household gave")
+      assert has_element?(live, "#agent-also", library.artist)
+    end
+
+    # §8.4's band 7: what a person writes is kept, and attributed to them.
+    test "what someone writes about them is kept on the page",
+         %{conn: conn, album: album} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      assert has_element?(live, "#agent-notes", "Not yet examined")
+
+      live |> element("#agent-write") |> render_click()
+
+      live
+      |> form("#agent-writing", %{
+        "text" => "Recorded in two sessions at Columbia's 30th Street Studio."
+      })
+      |> render_submit()
+
+      assert has_element?(live, "#agent-notes article", "30th Street Studio")
+      assert has_element?(live, "#agent-notes article", "written by a person")
+      refute has_element?(live, "#agent-notes", "Not yet examined")
+    end
+
+    test "a holding is not an agent, and carries no agent's page", %{conn: conn, album: album} do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
-      refute body =~ ~s|id="entity-credits"|
+      refute body =~ ~s|id="agent"|
     end
   end
 
@@ -288,8 +391,12 @@ defmodule PluteusWeb.EntityLiveTest do
   end
 
   defp as_a_person(conn, path) do
-    conn |> Plug.Conn.put_req_header("accept", "text/html") |> get(path)
+    conn |> interface() |> get(path)
   end
+
+  # An entity's address answers the representation unless the interface is asked for
+  # (§10.1), and a live page is the interface.
+  defp interface(conn), do: Plug.Conn.put_req_header(conn, "accept", "text/html")
 
   defp work_of(manifestation_id) do
     [expression | _rest] = Catalog.expressions_in(manifestation_id)
