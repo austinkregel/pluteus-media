@@ -15,6 +15,7 @@ defmodule PluteusWeb.Transport do
 
   alias Pluteus.Continuity.Registry, as: Continuity
   alias Pluteus.Playback
+  alias Pluteus.Preferences.Registry, as: PreferencesRegistry
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Picture
@@ -24,6 +25,7 @@ defmodule PluteusWeb.Transport do
   """
   attr :showing, :map, required: true
   attr :moved, :integer, required: true, doc: "how many times the server has moved the element"
+  attr :speed, :string, required: true, doc: "the principal's playback speed"
   attr :playing?, :boolean, default: false
   attr :queue_open?, :boolean, default: false
 
@@ -51,7 +53,13 @@ defmodule PluteusWeb.Transport do
         "bg-surface-raised"
       ]}
     >
-      <.medium :if={@refusal == nil} showing={@showing} moved={@moved} playing?={@playing?} />
+      <.medium
+        :if={@refusal == nil}
+        showing={@showing}
+        moved={@moved}
+        speed={speed_for(@showing, @speed)}
+        playing?={@playing?}
+      />
 
       <.offer :if={@offering} next={@offering} seconds={@offer_seconds} />
 
@@ -81,8 +89,57 @@ defmodule PluteusWeb.Transport do
           disabled?={@extent == nil or @refusal != nil}
         />
 
+        <.speed :if={Surfaces.spoken_word?(@showing.category)} speed={@speed} />
+
         <.volume />
       </div>
+    </div>
+    """
+  end
+
+  # §12.3's speed is for spoken word only: anything else plays as it was recorded,
+  # whatever the principal listens to a book at.
+  defp speed_for(%{category: category}, speed) do
+    if Surfaces.spoken_word?(category), do: speed, else: "1"
+  end
+
+  # §12.3: chosen without dragging, so a group of choices rather than a slider. A radio
+  # group is one tab stop, and the arrow keys move the choice within it.
+  attr :speed, :string, required: true
+
+  defp speed(assigns) do
+    assigns =
+      assign(assigns, :speeds, Map.fetch!(PreferencesRegistry.domain("playback_speed"), "values"))
+
+    ~H"""
+    <div
+      id="transport-speed"
+      role="radiogroup"
+      aria-label="Playback speed"
+      class="flex items-center gap-1"
+    >
+      <span aria-hidden="true" class="mr-1 text-body-sm text-on-surface-muted">Speed</span>
+      <button
+        :for={speed <- @speeds}
+        type="button"
+        role="radio"
+        id={"transport-speed-#{String.replace(speed, ".", "-")}"}
+        phx-click="transport-speed"
+        phx-value-speed={speed}
+        aria-checked={to_string(speed == @speed)}
+        aria-label={"#{speed} times"}
+        tabindex={if speed == @speed, do: "0", else: "-1"}
+        class={[
+          "min-h-target-touch min-w-target-touch rounded-md px-2 text-body-sm",
+          "border-[length:var(--sys-border-width-component)]",
+          if(speed == @speed,
+            do: "border-border-strong bg-fill-subtle font-medium text-on-surface-strong",
+            else: "border-transparent text-on-surface-muted hover:bg-fill-subtle-strong"
+          )
+        ]}
+      >
+        {speed}×
+      </button>
     </div>
     """
   end
@@ -273,6 +330,7 @@ defmodule PluteusWeb.Transport do
   # position is against the whole, which no single source can express.
   attr :showing, :map, required: true
   attr :moved, :integer, required: true
+  attr :speed, :string, required: true
   attr :playing?, :boolean, required: true
 
   defp medium(assigns) do
@@ -284,6 +342,7 @@ defmodule PluteusWeb.Transport do
       data-to={to(@showing)}
       data-position={@showing.position_ms}
       data-moved={@moved}
+      data-speed={@speed}
       data-playing={to_string(@playing?)}
       data-res={@showing.res_id}
       data-interval={Continuity.reporting_interval_ms()}
