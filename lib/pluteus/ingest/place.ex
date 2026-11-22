@@ -188,7 +188,7 @@ defmodule Pluteus.Ingest.Place do
   # would deadlock instead of queueing.
   #
   # The order every placement keeps is: the tool version, then the time-span key for the
-  # date its container states, then the issuer key for the label a release names, then its
+  # date its container states, then the issuer key for the label or publisher it names, then its
   # one grouping key — a release, a serial or a narration — then the artist keys its
   # credits name. `locked!/3` holds a placement to it, taking the key's lock on the read,
   # since an insert that conflicts locks nothing and the row may already be there.
@@ -211,7 +211,7 @@ defmodule Pluteus.Ingest.Place do
       date -> time_span_for(date)
     end
 
-    case released?(acquisition) && issuer(acquisition) do
+    case issued?(acquisition) && issuer(acquisition) do
       nil -> :ok
       false -> :ok
       name -> issuer_for(name)
@@ -243,12 +243,14 @@ defmodule Pluteus.Ingest.Place do
 
   defp place_by_class(%Acquisition{} = acquisition), do: place_by_itself(acquisition)
 
-  # Whether placement will put this acquisition on a release, which is the one holding a
-  # label is recorded for: the audio branch above, answered without placing.
-  defp released?(%Acquisition{media_class: :audio} = acquisition),
-    do: category_of(acquisition) not in ["audiobook", "podcast_episode"]
+  # Whether placement will put this acquisition on a holding an issuer is recorded for: a
+  # release, whose label issued it, or a reading, whose publisher did (the issuers
+  # registry). An episode is a work of its own within its serial and is issued by nobody
+  # its tags name. The audio branch above, answered without placing.
+  defp issued?(%Acquisition{media_class: :audio} = acquisition),
+    do: category_of(acquisition) != "podcast_episode"
 
-  defp released?(%Acquisition{}), do: false
+  defp issued?(%Acquisition{}), do: false
 
   defp place_released(acquisition) do
     case cue_sheet_for(acquisition) do
@@ -369,6 +371,7 @@ defmodule Pluteus.Ingest.Place do
     record_chapters(acquisition, narration, sequence)
     restate_extent(narration)
     record_issue_date(acquisition, narration.manifestation_id)
+    :ok = record_issuer(acquisition, narration.manifestation_id)
     record_analysis_source(narration.manifestation_id, narration.digital_item_id)
 
     {:ok, _event} =
@@ -907,12 +910,13 @@ defmodule Pluteus.Ingest.Place do
   end
 
   @doc """
-  Records the label and the carrier a placed track's container states, for a holding
-  placed before placement read them.
+  Records the label and the carrier a placed track's container states, or the publisher a
+  placed reading's does, for a holding placed before placement read them.
 
   The same reading, taken afterwards: the same tags, the same agent and the same relation
   placement would have written, on the release the track is part of and the medium it is
-  on. A holding that is not on a release is not one a label is recorded for.
+  on, or on the reading itself. A holding on no release that is no reading is not one an
+  issuer is recorded for.
   """
   @spec record_issue(Acquisition.t()) :: :recorded | :states_none | :not_released | :purged
   def record_issue(%Acquisition{state: :placed} = acquisition) do
@@ -929,9 +933,29 @@ defmodule Pluteus.Ingest.Place do
     carried = Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
     case on_a_release(carried) do
-      nil -> :not_released
-      {release, medium} -> recorded_issue(acquisition, release, medium)
+      {release, medium} ->
+        recorded_issue(acquisition, release, medium)
+
+      nil ->
+        if a_reading?(carried), do: recorded_reading(acquisition, carried), else: :not_released
     end
+  end
+
+  # Answered by the catalogue rather than by the acquisition, which recorded no category
+  # before placement began keeping one: a reading is the manifestation a narration key
+  # names.
+  defp a_reading?(carried) do
+    Repo.exists?(from k in NarrationKey, where: k.narration_manifestation_id == ^carried)
+  end
+
+  # A reading is issued by its publisher and pressed on nothing, so only the issuer is read.
+  defp recorded_reading(acquisition, reading) do
+    name = issuer(acquisition)
+    if name, do: issuer_for(name)
+
+    :ok = record_issuer(acquisition, reading)
+
+    if name, do: :recorded, else: :states_none
   end
 
   defp recorded_issue(acquisition, release, medium) do
@@ -1015,22 +1039,23 @@ defmodule Pluteus.Ingest.Place do
     res.id
   end
 
-  # spec-01 Annex A §A.1: the label created the release, which is LRM-R7 and goes on the
-  # release manifestation. Every track of a release names the same label, so the relation
-  # is there by the second and is recorded where it is absent. The agent was established
-  # before anything was written, in the order placements keep.
-  defp record_issuer(acquisition, release_manifestation_id) do
+  # spec-01 Annex A §A.1: the label created the release and the publisher the reading,
+  # which is LRM-R7 and goes on the manifestation. Every track of a release and every part
+  # of a reading names the same issuer, so the relation is there by the second and is
+  # recorded where it is absent. The agent was established before anything was written,
+  # in the order placements keep.
+  defp record_issuer(acquisition, manifestation_id) do
     case issuer(acquisition) do
       nil -> :ok
-      name -> issued_by(release_manifestation_id, Repo.get!(IssuerKey, name).issuer_id)
+      name -> issued_by(manifestation_id, Repo.get!(IssuerKey, name).issuer_id)
     end
   end
 
-  defp issued_by(release_manifestation_id, issuer_id) do
+  defp issued_by(manifestation_id, issuer_id) do
     refinement = Refinements.name!("issued-by")
 
-    unless issuer_id in Catalog.associated(release_manifestation_id, refinement) do
-      {:ok, _} = Catalog.associate(release_manifestation_id, issuer_id, refinement, :automatic)
+    unless issuer_id in Catalog.associated(manifestation_id, refinement) do
+      {:ok, _} = Catalog.associate(manifestation_id, issuer_id, refinement, :automatic)
     end
 
     :ok
