@@ -14,6 +14,7 @@ defmodule Pluteus.Browse.EntriesTest do
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
   alias Pluteus.Catalog
+  alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
 
@@ -100,6 +101,65 @@ defmodule Pluteus.Browse.EntriesTest do
       standalone("Harbour at dawn")
 
       assert ids(%{"decade" => "1960s"}) == []
+    end
+  end
+
+  describe "A year is the stated date's, wherever the date is stated" do
+    test "a release gathering tracks dated to the day is in that year" do
+      %{release: release, tracks: tracks} = release_of("Kind of Blue", ["So What", "Freddie"])
+
+      for track <- tracks, do: issued(track, "1959-08-17")
+
+      assert release in ids(%{"year" => "1959"})
+      refute release in ids(%{"year" => "1958"})
+    end
+
+    test "a date stated only to a decade is in that decade and in no year" do
+      photograph = standalone("Harbour at dawn")
+      issued(photograph, "196x")
+
+      assert photograph in ids(%{"decade" => "1960s"})
+      assert Repo.all(from y in subquery(Entries.years()), where: y.res_id == ^photograph) == []
+    end
+  end
+
+  describe "A holding arrived when the last of its files did" do
+    test "a release arrived when its tracks' files did, though no file is the release's own" do
+      # The bytes of a release are on its tracks, whose manifestations are parts of a
+      # medium that is a part of the release. A relation reading only the files on a
+      # work's own manifestation finds none for any release.
+      %{release: release, tracks: [first, second]} = release_of("Kind of Blue", ["So", "Fr"])
+      arrived(first, ~U[2026-09-20 09:41:00.000000Z])
+      arrived(second, ~U[2026-09-21 01:00:00.000000Z])
+
+      assert release in ids(%{"arrived" => "2026-09-21"})
+      refute release in ids(%{"arrived" => "2026-09-20"})
+    end
+
+    test "a whole arrived when the parts beneath it did" do
+      %{serial: serial, issues: [issue]} = serial_of("Sandman", ["Preludes"])
+      arrived(issue, ~U[2026-10-12 07:10:00.000000Z])
+
+      assert serial in ids(%{"arrived" => "2026-10-12"})
+    end
+
+    test "Recently added puts the release that arrived last first" do
+      %{release: earlier, tracks: [track]} = release_of("Kind of Blue", ["So What"])
+      %{release: later, tracks: [other]} = release_of("Bitches Brew", ["Pharaoh's Dance"])
+      arrived(track, ~U[2026-09-18 12:00:00.000000Z])
+      arrived(other, ~U[2026-10-12 08:06:00.000000Z])
+
+      {:ok, query} = Query.parse("recently_added", %{})
+
+      assert Entries.ids(query, 2) == [later, earlier]
+    end
+
+    test "a holding whose files are all still in the inbox has not arrived" do
+      photograph = standalone("Harbour at dawn")
+      arrived(photograph, nil)
+
+      assert Repo.all(from a in subquery(Entries.arrival_days()), where: a.res_id == ^photograph) ==
+               []
     end
   end
 
@@ -255,6 +315,33 @@ defmodule Pluteus.Browse.EntriesTest do
       )
 
     work_id
+  end
+
+  # A file carrying the work's manifestation, released from the inbox at `at`. Written
+  # directly, because what is under test is what the relation reads and not how
+  # placement wrote it.
+  defp arrived(work_id, at) do
+    [expression | _rest] = Catalog.expressions_of(work_id)
+    [manifestation | _more] = Catalog.manifestations_of(expression.id)
+    {:ok, %{digital_item: item}} = Catalog.create_digital_item(manifestation.id, "a file")
+    id = UUIDv7.generate()
+
+    Repo.insert!(%Acquisition{
+      id: id,
+      inbox_path: "inbox/#{id}",
+      inbox_directory: "inbox",
+      location: "store/#{id}",
+      state: :placed,
+      inbox_released_at: at,
+      size: 1,
+      digest: id,
+      digest_algorithm: "sha256",
+      format: "flac",
+      essence: :lossless,
+      media_class: :audio,
+      category: "music_recording",
+      digital_item_id: item.id
+    })
   end
 
   defp standalone(name, category \\ "photograph") do
