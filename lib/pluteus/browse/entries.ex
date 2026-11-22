@@ -238,18 +238,56 @@ defmodule Pluteus.Browse.Entries do
 
   defp ordered(query, _mode), do: order_by(query, [work: w], w.id)
 
-  # When each work's files arrived. A release read from twelve files arrived when the
-  # last of them did, because that is when the household had it.
-  defp arrivals do
-    from x in Expression,
-      join: e in Embodiment,
-      on: e.expression_id == x.id,
+  @doc """
+  When each work's files arrived. A release read from twelve files arrived when the last
+  of them did, because that is when the household had it.
+
+  The files are wherever the bytes are: on the manifestations the work answers for, its
+  own and those of the tracks it aggregates, and on every part beneath them, since a
+  reading split across files holds its bytes on the parts and not on the whole.
+  """
+  @spec arrivals() :: Ecto.Query.t()
+  def arrivals do
+    from u in subquery(beneath()),
       join: d in DigitalItem,
-      on: d.manifestation_id == e.manifestation_id,
+      on: d.manifestation_id == u.manifestation_id,
       join: a in Acquisition,
       on: a.digital_item_id == d.id,
-      group_by: x.work_id,
-      select: %{work_id: x.work_id, at: max(a.inbox_released_at)}
+      group_by: u.work_id,
+      select: %{work_id: u.work_id, at: max(a.inbox_released_at)}
+  end
+
+  # Every manifestation a work answers for, and every part beneath each of them.
+  defp beneath do
+    answered =
+      from m in subquery(answers_for()),
+        select: %{work_id: m.work_id, manifestation_id: m.manifestation_id}
+
+    deeper =
+      from p in ManifestationPart,
+        join: u in "beneath",
+        on: u.manifestation_id == p.whole_id,
+        select: %{work_id: u.work_id, manifestation_id: p.part_id}
+
+    from(u in "beneath",
+      select: %{
+        work_id: type(u.work_id, Ecto.UUID),
+        manifestation_id: type(u.manifestation_id, Ecto.UUID)
+      }
+    )
+    |> recursive_ctes(true)
+    |> with_cte("beneath", as: ^union(answered, ^deeper))
+  end
+
+  @doc """
+  The day each work arrived, by `arrivals/0`, as the facet carries it. A work whose files
+  are all still in the inbox has not arrived and carries none.
+  """
+  @spec arrival_days() :: Ecto.Query.t()
+  def arrival_days do
+    from a in subquery(arrivals()),
+      where: not is_nil(a.at),
+      select: %{res_id: a.work_id, value: fragment("to_char(?, 'YYYY-MM-DD')", a.at)}
   end
 
   # A work that gathers others: a release against its tracks. The aggregating side of
@@ -342,6 +380,18 @@ defmodule Pluteus.Browse.Entries do
     from d in subquery(dates()),
       distinct: true,
       select: %{res_id: d.res_id, value: fragment("substr(?, 1, 3) || '0s'", d.value)}
+  end
+
+  @doc """
+  The year each work's date falls in, for every date stated to a year or better. A date
+  stated only to a decade or a season has no year and carries none.
+  """
+  @spec years() :: Ecto.Query.t()
+  def years do
+    from d in subquery(dates()),
+      where: fragment("? ~ '^[0-9]{4}'", d.value),
+      distinct: true,
+      select: %{res_id: d.res_id, value: fragment("substr(?, 1, 4)", d.value)}
   end
 
   @doc """
@@ -488,11 +538,14 @@ defmodule Pluteus.Browse.Entries do
 
   defp values_of("category"), do: effective_categories()
   defp values_of("decade"), do: decades()
+  defp values_of("year"), do: years()
+  defp values_of("arrived"), do: arrival_days()
   defp values_of("person"), do: creditors()
 
   # Disjunctive within the axis: a work carrying any of the values is held. Matched
   # through a subquery rather than a join, so a work carrying two of them is held once.
-  defp on({axis, values}, query) when axis in ["category", "decade", "person"] do
+  defp on({axis, values}, query)
+       when axis in ["category", "decade", "year", "arrived", "person"] do
     carrying =
       from v in subquery(values_of(axis)), where: v.value in ^values, select: v.res_id
 
