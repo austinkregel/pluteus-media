@@ -240,6 +240,79 @@ defmodule Pluteus.PlaybackTest do
     end
   end
 
+  describe "§8.4. Several holdings play as one queue" do
+    test "in order, each holding's entries together and each from its own grouping",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{release: release, sides: sides} = a_release_in_one_file(inbox)
+      %{work: reading, manifestation: read} = a_reading(inbox, [%{"track" => "1"}])
+
+      :ok =
+        Playback.play_all(
+          principal.id,
+          a_device(principal),
+          [reading, release],
+          :in_order,
+          profile
+        )
+
+      queue = Consumption.play_queue(principal.id)
+      entries = Enum.sort_by(queue.entries, & &1.position)
+
+      assert Enum.map(entries, & &1.res_id) == [read | sides]
+
+      assert Enum.map(entries, & &1.queued_from) == [
+               nil | Enum.map(sides, fn _side -> release end)
+             ]
+
+      assert queue.current_index == 0
+      assert %{res_id: ^read} = Playback.current(principal.id, profile)
+    end
+
+    test "shuffled, the same entries in some order, still each from its own grouping",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{release: release, sides: sides} = a_release_in_one_file(inbox)
+      %{work: reading, manifestation: read} = a_reading(inbox, [%{"track" => "1"}])
+
+      :ok =
+        Playback.play_all(
+          principal.id,
+          a_device(principal),
+          [reading, release],
+          :shuffled,
+          profile
+        )
+
+      entries = Consumption.play_queue(principal.id).entries
+
+      assert entries |> Enum.map(& &1.res_id) |> Enum.sort() == Enum.sort([read | sides])
+
+      for entry <- entries do
+        assert entry.queued_from == if(entry.res_id == read, do: nil, else: release)
+      end
+    end
+
+    # A queue quietly shorter than what was asked for is not an answer.
+    test "one holding that is not played refuses all of them, and nothing is queued",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{release: release} = a_release_in_one_file(inbox)
+      %{work: reading} = a_reading(inbox, [%{"track" => "1"}])
+
+      {:ok, _category} =
+        Catalog.categorize(reading, Place.category_scheme(), "document", :local)
+
+      assert {:error, {:not_played, "document"}} =
+               Playback.play_all(
+                 principal.id,
+                 a_device(principal),
+                 [release, reading],
+                 :in_order,
+                 profile
+               )
+
+      assert Consumption.play_queue(principal.id) == nil
+    end
+  end
+
   describe "§13.3. Playing something resumes where this principal left it" do
     test "the position is the one reported, not the beginning", %{principal: principal} do
       # §13.2 tracks nothing under ten minutes for this category, and the figure it
