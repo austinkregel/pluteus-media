@@ -333,6 +333,14 @@ const MediaSession = {
   updated() {
     this.bind()
     this.follow()
+
+    // A patch redraws the chapter line and the controls from the position the server last
+    // rendered, which is behind the element while it plays. An entry that cannot be played
+    // is drawn with no element at all.
+    if (!this.medium()) return
+
+    const {parts} = this.state()
+    if (parts.length && this.holding(parts) >= 0) this.drawn(this.elapsed())
   },
 
   medium() {
@@ -362,6 +370,55 @@ const MediaSession = {
 
     this.roving()
     this.speeds()
+    this.stepping()
+  },
+
+  // A reading's previous and next step by chapter. Which chapter is playing is known
+  // here and nowhere else, so the stepping is the hook's: past the first or the last
+  // chapter the press goes on to the entry beside it, which is the server's to move to.
+  stepping() {
+    this.el.addEventListener("click", (event) => {
+      const control = event.target.closest("[data-chapter]")
+      if (!control || control.disabled) return
+
+      const {chapters} = this.state()
+      const by = control.dataset.chapter === "next" ? 1 : -1
+      const target = this.chapterAt(chapters, this.elapsed()) + by
+
+      if (target >= 0 && target < chapters.length) {
+        this.drawn(chapters[target].start_ms)
+        this.seek(chapters[target].start_ms)
+      } else if (control.dataset.entry === "true") {
+        this.pushEvent(by > 0 ? "transport-next" : "transport-previous", {})
+      }
+    })
+  },
+
+  // The last chapter to begin at or before a position. A position before the first
+  // begins is counted in the first, since there is no chapter before it to be in.
+  chapterAt(chapters, position) {
+    let at = 0
+    chapters.forEach((chapter, index) => {
+      if (chapter.start_ms <= position) at = index
+    })
+    return at
+  },
+
+  // What the controls and the line beneath the name say about the chapter a position is
+  // in. Run as the reading plays and after every patch, which redraws both from the
+  // position the server last rendered.
+  chaptered(elapsed) {
+    const {chapters} = this.state()
+    if (!chapters.length) return null
+
+    const at = this.chapterAt(chapters, elapsed)
+    const previous = this.el.querySelector("#transport-previous")
+    const next = this.el.querySelector("#transport-next")
+
+    if (previous) previous.disabled = at === 0 && previous.dataset.entry !== "true"
+    if (next) next.disabled = at === chapters.length - 1 && next.dataset.entry !== "true"
+
+    return {chapter: chapters[at], at, of: chapters.length}
   },
 
   // A radio group is one tab stop, and the arrow keys move the choice within it. The
@@ -439,6 +496,10 @@ const MediaSession = {
   // position moves with it, so the deployment is not left speaking of the part before.
   ended() {
     const {parts, res} = this.state()
+
+    // A source the entry does not hold ending is the one it is leaving, not this one.
+    if (this.holding(parts) < 0) return
+
     const index = this.part(parts)
 
     if (index === parts.length - 1) return this.finished()
@@ -539,6 +600,7 @@ const MediaSession = {
       position: parseInt(position, 10),
       moved: parseInt(moved, 10),
       speed: parseFloat(speed),
+      chapters: JSON.parse(this.medium().dataset.chapters),
       interval: parseInt(interval, 10),
       res,
       playing: this.medium().dataset.playing === "true"
@@ -571,6 +633,8 @@ const MediaSession = {
   // for any other reason leaves the element where it is, in whichever part it has
   // reached.
   follow() {
+    if (!this.medium()) return
+
     const {parts, from, position, playing, moved, speed} = this.state()
     if (!parts.length) return
 
@@ -611,8 +675,12 @@ const MediaSession = {
   },
 
   advanced() {
-    const {to, interval, res} = this.state()
+    const {to, interval, res, parts} = this.state()
     const at = this.medium().currentTime * 1000
+
+    // Between another entry's parts arriving and its source loading, the element goes on
+    // reporting the time of the source it is leaving, which is no position in this one.
+    if (this.holding(parts) < 0) return
 
     // The end of the region is the end of this entry, which the element does not know:
     // the file goes on past it.
@@ -642,14 +710,20 @@ const MediaSession = {
     if (!slider) return
 
     const whole = parseInt(slider.max, 10)
+    const through = whole > 0 ? `${clock(elapsed)} of ${clock(whole)}` : `${clock(elapsed)}, of a length not recorded`
+    const chaptered = this.chaptered(elapsed)
 
     slider.value = Math.floor(elapsed)
-    slider.setAttribute(
-      "aria-valuetext",
-      whole > 0 ? `${clock(elapsed)} of ${clock(whole)}` : `${clock(elapsed)}, of a length not recorded`
-    )
+    slider.setAttribute("aria-valuetext", chaptered ? `${through}, in chapter ${chaptered.chapter.name}` : through)
 
     if (elapsedAt) elapsedAt.textContent = clock(elapsed)
+
+    // Said as the server says it, so a render and a patch agree.
+    const line = this.el.querySelector("#transport-chapter")
+    if (line && chaptered) {
+      const said = whole > 0 ? `${clock(elapsed)} of ${clock(whole)}` : clock(elapsed)
+      line.textContent = `Chapter ${chaptered.chapter.name}, ${chaptered.at + 1} of ${chaptered.of} · ${said}`
+    }
   },
 
   finished() {
