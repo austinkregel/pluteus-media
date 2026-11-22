@@ -131,7 +131,8 @@ defmodule Pluteus.Surfaces.Registry do
 
   @doc """
   How a category is identified on a surface: the glyph that says which it is, the broad
-  class whose colour groups it, and the word a household uses for it.
+  class whose colour groups it, the word a household uses for it, and the word a list of
+  them is counted by.
 
   Raises for a category nothing draws. A companion is the case: it is never presented as
   a holding, so it carries no glyph and no colour, and a surface reaching for one has
@@ -141,13 +142,14 @@ defmodule Pluteus.Surfaces.Registry do
           glyph: String.t(),
           class: String.t(),
           name: String.t(),
-          members: String.t() | nil
+          members: String.t() | nil,
+          counted: String.t()
         }
   def category_icon(category) do
-    %{"glyph" => glyph, "class" => class, "name" => name} =
+    %{"glyph" => glyph, "class" => class, "name" => name, "counted" => counted} =
       drawn = fetch("category_icons") |> Map.fetch!("of_category") |> Map.fetch!(category)
 
-    %{glyph: glyph, class: class, name: name, members: drawn["members"]}
+    %{glyph: glyph, class: class, name: name, members: drawn["members"], counted: counted}
   end
 
   @doc """
