@@ -10,8 +10,11 @@ defmodule PluteusWeb.EntityLiveTest do
 
   use PluteusWeb.ConnCase, async: true
 
+  import Ecto.Query, only: [from: 2, subquery: 1]
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Browse.Entries
+  alias Pluteus.Browse.Query
   alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Res
@@ -238,6 +241,45 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#agent-notes", "Not yet examined")
     end
 
+    # §8.4's band 6: the year their earliest release came out and the day their earliest
+    # holding arrived, each leading to the others there.
+    test "the holdings beside theirs are offered by year and by arrival, counting the others",
+         %{conn: conn, album: album} do
+      artist = credited_on(conn, album)
+      same_year = Catalog.create_work(%{nomen_string: "Giant Steps", provenance: :automatic})
+      {:ok, %{work: beside, manifestation: manifestation}} = same_year
+      issued(manifestation.id, "1959-03")
+
+      day = arrival_day(album)
+      others = arrived_on(day) - 1
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      assert has_element?(live, "#agent-connection-year", "Released in")
+      assert has_element?(live, "#agent-connection-year", "1959")
+      assert has_element?(live, "#agent-connection-year", "· 1 other")
+      assert has_element?(live, ~s|#agent-connection-year[href="/everything?year=1959"]|)
+
+      assert has_element?(live, "#agent-connection-arrived", "Arrived on")
+      assert has_element?(live, "#agent-connection-arrived", "· #{others} other")
+
+      assert has_element?(
+               live,
+               ~s|#agent-connection-arrived[href="/recently-added?arrived=#{day}"]|
+             )
+
+      assert beside.id in ids_in(%{"year" => "1959"})
+    end
+
+    test "a connection leading to nothing but their own is not offered",
+         %{conn: conn, album: album} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      refute has_element?(live, "#agent-connection-year")
+    end
+
     test "a holding is not an agent, and carries no agent's page", %{conn: conn, album: album} do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
@@ -415,6 +457,36 @@ defmodule PluteusWeb.EntityLiveTest do
   end
 
   defp tracks(library), do: for({_name, held} <- library.songs, do: work_of(held))
+
+  defp issued(manifestation_id, date) do
+    {:ok, %{res: span}} =
+      Catalog.create_named_res(:time_span, %{nomen_string: date, provenance: :automatic})
+
+    {:ok, _} =
+      Catalog.associate(
+        manifestation_id,
+        span.id,
+        "time-of-publication-or-manufacture",
+        :automatic
+      )
+  end
+
+  # Read from the relation Recently added orders by, rather than from the clock the
+  # fixture ran under, since the day is whatever placement released the files on.
+  defp arrival_day(work_id) do
+    Repo.one!(
+      from a in subquery(Entries.arrival_days()),
+        where: a.res_id == ^work_id,
+        select: a.value
+    )
+  end
+
+  defp arrived_on(day), do: length(ids_in(%{"arrived" => day}))
+
+  defp ids_in(params) do
+    {:ok, query} = Query.parse("everything", params)
+    Entries.ids(query, 100)
+  end
 
   defp item_of(manifestation_id) do
     [item | _rest] = Catalog.digital_items_of(manifestation_id)
