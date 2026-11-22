@@ -114,6 +114,12 @@ defmodule PluteusWeb.BrowseLive do
   defp refused({:unknown_category, value}),
     do: "There is nothing here of a kind called #{value}."
 
+  defp refused({:not_a_year, value}),
+    do: "#{value} is not a year."
+
+  defp refused({:not_a_day, value}),
+    do: "#{value} is not a day."
+
   defp refused({:unknown_mode, mode}),
     do: "There is no way of looking at the catalogue called #{mode}."
 
