@@ -64,6 +64,7 @@ defmodule Pluteus.Playback do
   alias Pluteus.Ingest.Streams
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
+  alias Pluteus.Listening
   alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
@@ -115,6 +116,7 @@ defmodule Pluteus.Playback do
           res_id: Ecto.UUID.t(),
           name: String.t(),
           category: String.t() | nil,
+          chapters: [Listening.chapter()],
           playable: {:ok, playable()} | {:error, refusal()},
           credited: [String.t()],
           cover: Ecto.UUID.t() | nil,
@@ -144,11 +146,13 @@ defmodule Pluteus.Playback do
     entries = Enum.sort_by(queue.entries, & &1.position)
     names = Resolution.visible_many(Enum.map(entries, & &1.res_id), profile)
     current = Enum.at(entries, queue.current_index)
+    category = Catalog.category_of(Catalog.work_of(current.res_id), Place.category_scheme())
 
     %{
       res_id: current.res_id,
       name: named(names, current.res_id, profile),
-      category: Catalog.category_of(Catalog.work_of(current.res_id), Place.category_scheme()),
+      category: category,
+      chapters: chapters_of(category, current.res_id, profile),
       playable: for_manifestation(current.res_id),
       credited: credited_for(current, profile),
       cover: Cover.for_manifestation(current.res_id, current.queued_from),
@@ -164,6 +168,17 @@ defmodule Pluteus.Playback do
           }
         end
     }
+  end
+
+  # The chapters of what is playing, where its category is presented with a chapter list
+  # (§12.1): a reading moves chapter by chapter, and a track of a release has none to move
+  # by. A holding nothing has categorized has no presentation to ask.
+  defp chapters_of(nil, _res_id, _profile), do: []
+
+  defp chapters_of(category, res_id, profile) do
+    if "chapters" in Map.fetch!(Surfaces.category_presentation(category), "requires"),
+      do: Listening.chapters(res_id, profile),
+      else: []
   end
 
   # A track crediting nobody is by whoever its release is by: a container names an album
