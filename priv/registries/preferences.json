@@ -49,6 +49,12 @@
       "domain": { "kind": "one_of", "values": ["on", "off"] },
       "default": "on"
     },
+    "playback_speed": {
+      "requires": "spec-10 §12.3",
+      "description": "How fast spoken word is played, as a multiple of the speed it was recorded at, where the category carries spoken word (the surfaces registry's `spoken_word`). §12.3 makes it a client-side property that changes no rendition, chosen without dragging, so the domain is the set of choices rather than a range. Held per principal because a person listens at the speed they listen at, on every device and every book. §12.3 names no values, so the six here are this deployment's.",
+      "domain": { "kind": "one_of", "values": ["0.75", "1", "1.25", "1.5", "1.75", "2"] },
+      "default": "1"
+    },
 
     "language": {
       "requires": "spec-01 §7.4, spec-10 §6.1",
