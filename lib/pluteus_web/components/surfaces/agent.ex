@@ -5,7 +5,8 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   The bands in their order — what kind of agent this is and by which names, Play and
   Shuffle across everything that plays, the photograph's place, the facts of the whole
-  body of work, the holdings grouped by what each is, and what the household has written
+  body of work, the holdings grouped by what each is, the holdings beside them, and what
+  the household has written
   — with the photograph placed beside the first three by the grid rather than by the
   document, so a reader meets the name before the picture.
 
@@ -19,6 +20,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   alias Pluteus.Agents.Page
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
+  alias PluteusWeb.Chrome
   alias PluteusWeb.Members
   alias PluteusWeb.Picture
 
@@ -45,6 +47,8 @@ defmodule PluteusWeb.Surfaces.Agent do
       </div>
 
       <.holdings :for={group <- @page.groups} group={group} order={@order} />
+
+      <.connections connections={@page.connections} />
 
       <.notes notes={@page.notes} kind={@page.kind} writing={@writing} />
     </div>
@@ -438,6 +442,56 @@ defmodule PluteusWeb.Surfaces.Agent do
     </span>
     """
   end
+
+  # §8.4's band 6: a door to the holdings beside these ones, each saying how many others it
+  # leads to. Absent where nothing is beside them.
+  attr :connections, :list, required: true
+
+  defp connections(assigns) do
+    ~H"""
+    <section
+      :if={@connections != []}
+      id="agent-connections"
+      aria-labelledby="agent-connections-heading"
+      class="flex flex-col gap-4"
+    >
+      <div class={[
+        "flex items-center gap-3 pb-3",
+        "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}>
+        <h2 id="agent-connections-heading" class="text-title-md font-medium text-on-surface-strong">
+          Connections
+        </h2>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <.link
+          :for={connection <- @connections}
+          id={"agent-connection-#{connection.axis}"}
+          navigate={Chrome.address(connection.query)}
+          class={[
+            "inline-flex min-h-target-touch items-center gap-2 rounded-full bg-surface-overlay px-4",
+            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
+          ]}
+        >
+          <span class="text-on-surface-muted">{lead(connection.axis)}</span>
+          <span>{shown(connection)}</span>
+          <span class="text-on-surface-muted">
+            · {connection.others} {plural(connection.others, "other")}
+          </span>
+        </.link>
+      </div>
+    </section>
+    """
+  end
+
+  defp lead("year"), do: "Released in"
+  defp lead("arrived"), do: "Arrived on"
+
+  defp shown(%{axis: "year", value: year}), do: year
+
+  defp shown(%{axis: "arrived", value: day}),
+    do: Calendar.strftime(Date.from_iso8601!(day), "%-d %B %Y")
 
   # §8.4's band 7: what members of the household have written, attributed to who wrote it,
   # and the invitation to write where nothing has been.
