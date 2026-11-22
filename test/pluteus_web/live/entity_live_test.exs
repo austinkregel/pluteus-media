@@ -280,6 +280,24 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#agent-connection-year")
     end
 
+    test "an artist nothing has narrowed carries the groups door shut, saying why",
+         %{conn: conn, album: album} do
+      artist = credited_on(conn, album)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      assert has_element?(live, "#agent-connection-groups", "Other groups held")
+
+      assert has_element?(
+               live,
+               "#agent-connection-groups",
+               "· no artist yet narrowed to a group"
+             )
+
+      assert has_element?(live, ~s|#agent-connection-groups[aria-disabled="true"]|)
+      refute has_element?(live, "#agent-connection-groups[href]")
+    end
+
     test "a holding is not an agent, and carries no agent's page", %{conn: conn, album: album} do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
