@@ -791,7 +791,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, _live, html} = live(conn, ~p"/works/#{book}/play")
 
       assert html =~ ~s|id="listening-chapters-absent"|
-      assert html =~ "Nothing in this states where its chapters are."
+      assert html =~ "It states no chapters, so none are listed."
+      assert html =~ "None stated"
       refute html =~ ~s|id="listening-chapters"|
     end
 
@@ -884,10 +885,91 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil)
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{book}/play")
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
-      assert html =~ "Written by Ursula K. Le Guin"
-      assert html =~ "Read by Rob Inglis"
+      assert credit_line(live) =~ "Written by Ursula K. Le Guin · Read by Rob Inglis"
+      assert has_element?(live, ~s|#listening-said a[href^="/artists/"]|, "Ursula K. Le Guin")
+      assert has_element?(live, ~s|#listening-said a[href^="/artists/"]|, "Rob Inglis")
+    end
+
+    # Someone reading their own book is one fact, not two lines naming them twice.
+    test "a reading its author reads is said to be written and read by them",
+         %{conn: conn, inbox: inbox} do
+      book =
+        a_reading(inbox,
+          chapters: nil,
+          tags: %{"artist" => "Ursula K. Le Guin", "composer" => "Ursula K. Le Guin"}
+        )
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert credit_line(live) =~ "Written and read by Ursula K. Le Guin"
+      refute credit_line(live) =~ "Read by"
+    end
+
+    # Resume is the primary action once there is somewhere to resume from, and its name
+    # carries where that is; the beginning is the one alternative.
+    test "a reading begun is resumed from where its listener stopped, on this browser",
+         %{conn: conn, inbox: inbox} do
+      book =
+        a_reading(inbox,
+          chapters: [{"The Shadow", {0, 3_000}}, {"The Loosing", {3_000, 6_000}}]
+        )
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(live, "#listening-start", "Play")
+      refute has_element?(live, "#listening-from-start")
+
+      live |> element("#listening-start") |> render_click()
+
+      # §13.2's thresholds keep a reading this short from being resumable at all, so the
+      # position its listener holds is written as a report would have left it.
+      [queue] = Repo.all(Pluteus.Consumption.PlayQueue)
+
+      Repo.insert!(%Pluteus.Events.ResumePosition{
+        principal_id: queue.principal_id,
+        device_id: queue.changed_by_device_id,
+        res_id: manifestation_of(book),
+        position: 4_000,
+        unit: :millisecond,
+        reported_at: DateTime.utc_now(),
+        sequence: 1,
+        playing: false
+      })
+
+      # Opened again in the same browser, which is the device the position came from.
+      render_patch(live, ~p"/works/#{book}/play")
+
+      assert has_element?(live, "#listening-start", "Resume")
+      assert has_element?(live, ~s|#listening-start[aria-label="Resume from 4 seconds"]|)
+      assert has_element?(live, "#listening-from-start", "From the beginning")
+      assert has_element?(live, "#listening-stopped", "in chapter The Loosing")
+      assert has_element?(live, "#listening-stopped", "on this browser")
+
+      assert has_element?(
+               live,
+               ~s|#listening-chapters button[aria-current="true"]|,
+               "The Loosing"
+             )
+
+      # Opened in another browser, which says where the position came from by the label
+      # that browser was enrolled under.
+      label = Repo.get!(Pluteus.Principals.Device, queue.changed_by_device_id).label
+      {:ok, elsewhere, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(elsewhere, "#listening-stopped", "on #{label}")
+    end
+
+    test "what the bytes are held as and in, and where the chapters come from, are said",
+         %{conn: conn, inbox: inbox} do
+      book = a_reading(inbox, chapters: [{"The Shadow", {0, 3_000}}])
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(live, "#listening-held-as", "kbps")
+      assert has_element?(live, "#listening-held-in", "One ")
+      assert has_element?(live, "#listening-chapters-from", "The file's own chapter marks")
     end
 
     # §8.5 keeps the model's own vocabulary off a surface, and a role with no words for it
@@ -1330,7 +1412,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       # narrator arrives in.
       reading(
         chapters: opts[:chapters],
-        tags: %{"artist" => "Ursula K. Le Guin", "composer" => "Rob Inglis"}
+        tags: opts[:tags] || %{"artist" => "Ursula K. Le Guin", "composer" => "Rob Inglis"}
       )
     )
 
@@ -1357,6 +1439,17 @@ defmodule PluteusWeb.SurfaceLiveTest do
     Normalize.normalize_due(fn _class -> nil end)
 
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
+  end
+
+  # The line beneath a reading's name as a person reads it, whatever elements carry it.
+  defp credit_line(live) do
+    live
+    |> element("#listening-said")
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.text()
+    |> String.split()
+    |> Enum.join(" ")
   end
 
   defp manifestation_of(work_id) do
