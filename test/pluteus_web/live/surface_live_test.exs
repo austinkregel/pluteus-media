@@ -907,6 +907,25 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute credit_line(live) =~ "Read by"
     end
 
+    # LRM-R7: a reading is issued by its publisher, which its files' tags name and the line
+    # beneath its name says before when it was issued.
+    test "the publisher its files name is said beside who wrote and read it",
+         %{conn: conn, inbox: inbox} do
+      book =
+        a_reading(inbox,
+          chapters: nil,
+          tags: %{
+            "artist" => "Ursula K. Le Guin",
+            "composer" => "Rob Inglis",
+            "publisher" => "Recorded Books"
+          }
+        )
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert credit_line(live) =~ "Read by Rob Inglis · Recorded Books"
+    end
+
     # Resume is the primary action once there is somewhere to resume from, and its name
     # carries where that is; the beginning is the one alternative.
     test "a reading begun is resumed from where its listener stopped, on this browser",
