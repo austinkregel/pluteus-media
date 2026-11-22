@@ -14,11 +14,13 @@ defmodule PluteusWeb.Transport do
   use PluteusWeb, :html
 
   alias Pluteus.Continuity.Registry, as: Continuity
+  alias Pluteus.Listening
   alias Pluteus.Playback
   alias Pluteus.Preferences.Registry, as: PreferencesRegistry
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Picture
+  alias PluteusWeb.Surfaces.Medium
 
   @doc """
   The bar, from what the transport is showing.
@@ -70,8 +72,20 @@ defmodule PluteusWeb.Transport do
 
         <span class="flex w-56 min-w-0 shrink-0 flex-col">
           <span class="truncate text-body-md text-on-surface-strong">{@showing.name}</span>
-          <span class="truncate text-body-sm text-on-surface-muted">
+          <span
+            :if={@refusal || @showing.chapters == []}
+            class="truncate text-body-sm text-on-surface-muted"
+          >
             {@refusal || by(@showing)}
+          </span>
+          <%!-- A reading says which chapter it is in, which the hook keeps current as it
+                plays: the position here is where it was when this was rendered. --%>
+          <span
+            :if={!@refusal && @showing.chapters != []}
+            id="transport-chapter"
+            class="truncate text-body-sm text-on-surface-muted"
+          >
+            {in_chapter(@showing.chapters, @showing.position_ms, @extent)}
           </span>
         </span>
 
@@ -185,6 +199,56 @@ defmodule PluteusWeb.Transport do
   attr :refused?, :boolean, required: true
   attr :queue_open?, :boolean, required: true
 
+  defp controls(%{showing: %{chapters: [_one | _more]}} = assigns) do
+    first? = assigns.showing.index == 0
+    last? = Playback.next_after(assigns.showing) == nil
+    at = chapter_at(assigns.showing.chapters, assigns.showing.position_ms)
+
+    assigns =
+      assigns
+      |> assign(:entry_before?, not first?)
+      |> assign(:entry_after?, not last?)
+      |> assign(:no_previous?, at == 0 and first?)
+      |> assign(:no_next?, at == length(assigns.showing.chapters) - 1 and last?)
+
+    ~H"""
+    <%!-- A reading steps by chapter: previous and next take the person to where the chapter
+          before or after begins, and past the first or the last to the entry beside it.
+          The hook does the stepping, since it is the one that knows which chapter is
+          playing now, and keeps each control's state as the chapter changes. --%>
+    <div id="transport-controls" role="toolbar" aria-label="Transport" class="flex items-center gap-1">
+      <button
+        type="button"
+        id="transport-previous"
+        data-chapter="previous"
+        data-entry={to_string(@entry_before?)}
+        disabled={@no_previous?}
+        aria-label="The chapter before this one"
+        class={control()}
+      >
+        <.icon name="previous-mini" />
+      </button>
+
+      <.play_control playing?={@playing?} refused?={@refused?} />
+
+      <button
+        type="button"
+        id="transport-next"
+        data-chapter="next"
+        data-entry={to_string(@entry_after?)}
+        disabled={@no_next?}
+        aria-label="The chapter after this one"
+        class={control()}
+      >
+        <.icon name="next-mini" />
+      </button>
+
+      <.mute_control />
+      <.queue_control showing={@showing} queue_open?={@queue_open?} />
+    </div>
+    """
+  end
+
   defp controls(assigns) do
     assigns =
       assigns
@@ -204,16 +268,7 @@ defmodule PluteusWeb.Transport do
         <.icon name="previous-mini" />
       </button>
 
-      <button
-        type="button"
-        id="transport-play"
-        phx-click="transport-play"
-        disabled={@refused?}
-        aria-label={if @playing?, do: "Pause", else: "Play"}
-        class={control()}
-      >
-        <.icon name={if @playing?, do: "hero-pause-mini", else: "hero-play-mini"} />
-      </button>
+      <.play_control playing?={@playing?} refused?={@refused?} />
 
       <button
         type="button"
@@ -226,28 +281,60 @@ defmodule PluteusWeb.Transport do
         <.icon name="next-mini" />
       </button>
 
-      <button
-        type="button"
-        id="transport-mute"
-        aria-label="Mute"
-        aria-pressed="false"
-        class={control()}
-      >
-        <.icon name="hero-speaker-wave-mini" />
-      </button>
-
-      <button
-        type="button"
-        id="transport-queue-toggle"
-        phx-click="transport-queue"
-        aria-expanded={to_string(@queue_open?)}
-        aria-controls="transport-queue"
-        aria-label={"The queue, #{length(@showing.queue)} entries"}
-        class={control()}
-      >
-        <.icon name="hero-queue-list-mini" />
-      </button>
+      <.mute_control />
+      <.queue_control showing={@showing} queue_open?={@queue_open?} />
     </div>
+    """
+  end
+
+  attr :playing?, :boolean, required: true
+  attr :refused?, :boolean, required: true
+
+  defp play_control(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="transport-play"
+      phx-click="transport-play"
+      disabled={@refused?}
+      aria-label={if @playing?, do: "Pause", else: "Play"}
+      class={control()}
+    >
+      <.icon name={if @playing?, do: "hero-pause-mini", else: "hero-play-mini"} />
+    </button>
+    """
+  end
+
+  defp mute_control(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="transport-mute"
+      aria-label="Mute"
+      aria-pressed="false"
+      class={control()}
+    >
+      <.icon name="hero-speaker-wave-mini" />
+    </button>
+    """
+  end
+
+  attr :showing, :map, required: true
+  attr :queue_open?, :boolean, required: true
+
+  defp queue_control(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="transport-queue-toggle"
+      phx-click="transport-queue"
+      aria-expanded={to_string(@queue_open?)}
+      aria-controls="transport-queue"
+      aria-label={"The queue, #{length(@showing.queue)} entries"}
+      class={control()}
+    >
+      <.icon name="hero-queue-list-mini" />
+    </button>
     """
   end
 
@@ -296,18 +383,30 @@ defmodule PluteusWeb.Transport do
         <.icon name="back-10-mini" />
       </button>
 
-      <label for="transport-position" class="sr-only">Position</label>
-      <input
-        type="range"
-        id="transport-position"
-        min="0"
-        max={@extent || 0}
-        step={@steps["small"]}
-        value={@showing.position_ms}
-        disabled={@disabled?}
-        aria-valuetext={spoken(@showing.position_ms, @extent)}
-        class="grow accent-fill-solid"
-      />
+      <div class="relative flex grow items-center">
+        <label for="transport-position" class="sr-only">Position</label>
+        <input
+          type="range"
+          id="transport-position"
+          min="0"
+          max={@extent || 0}
+          step={@steps["small"]}
+          value={@showing.position_ms}
+          disabled={@disabled?}
+          aria-valuetext={spoken(@showing, @extent)}
+          class="w-full accent-fill-solid"
+        />
+
+        <%!-- Where each chapter begins, above the track. Never in the accessible tree: the
+              slider says which chapter its value is in. --%>
+        <span
+          :for={at <- Medium.marks(Listening.starts(@showing.chapters), @extent)}
+          aria-hidden="true"
+          class="pointer-events-none absolute -top-1.5 h-1.5 w-0.5 bg-border-strong"
+          style={"left: #{at}%"}
+        >
+        </span>
+      </div>
 
       <button
         type="button"
@@ -345,6 +444,7 @@ defmodule PluteusWeb.Transport do
       data-speed={@speed}
       data-playing={to_string(@playing?)}
       data-res={@showing.res_id}
+      data-chapters={chapters(@showing.chapters)}
       data-interval={Continuity.reporting_interval_ms()}
       class="hidden"
     >
@@ -456,19 +556,55 @@ defmodule PluteusWeb.Transport do
   defp from(%{playable: {:ok, %{from_ms: from}}}), do: from
   defp to(%{playable: {:ok, %{to_ms: to}}}), do: to
 
-  # A place in the whole, since a bare figure says nothing about how far through.
-  defp spoken(position_ms, nil), do: "#{clock(position_ms)}, of a length not recorded"
-  defp spoken(position_ms, extent), do: "#{clock(position_ms)} of #{clock(extent)}"
-
-  defp clock(nil), do: "--:--"
-
-  defp clock(milliseconds) do
-    total = div(milliseconds, 1000)
-    minutes = div(total, 60)
-    seconds = rem(total, 60)
-
-    "#{minutes}:#{String.pad_leading(to_string(seconds), 2, "0")}"
+  # Where each chapter begins and what it is called, which is what the hook steps by and
+  # names as the reading plays.
+  defp chapters(chapters) do
+    Jason.encode!(for chapter <- chapters, do: %{name: chapter.name, start_ms: chapter.start_ms})
   end
+
+  # Which chapter a position is in: the last to begin at or before it. A position before
+  # the first begins is counted in the first, since there is no chapter before it to be in.
+  defp chapter_at(chapters, position_ms) do
+    chapters
+    |> Enum.with_index()
+    |> Enum.filter(fn {chapter, _index} -> chapter.start_ms <= position_ms end)
+    |> List.last({nil, 0})
+    |> elem(1)
+  end
+
+  # The line beneath a reading's name, said the way the hook says it so the two agree.
+  defp in_chapter(chapters, position_ms, extent) do
+    at = chapter_at(chapters, position_ms)
+    chapter = Enum.at(chapters, at)
+    where = "Chapter #{chapter.name}, #{at + 1} of #{length(chapters)}"
+
+    case extent do
+      nil -> "#{where} · #{clock(position_ms)}"
+      extent -> "#{where} · #{clock(position_ms)} of #{clock(extent)}"
+    end
+  end
+
+  # A place in the whole, since a bare figure says nothing about how far through, and in a
+  # reading which chapter that place is in.
+  defp spoken(%{position_ms: position_ms, chapters: chapters}, extent) do
+    whole =
+      case extent do
+        nil -> "#{clock(position_ms)}, of a length not recorded"
+        extent -> "#{clock(position_ms)} of #{clock(extent)}"
+      end
+
+    case chapters do
+      [] ->
+        whole
+
+      chapters ->
+        "#{whole}, in chapter #{Enum.at(chapters, chapter_at(chapters, position_ms)).name}"
+    end
+  end
+
+  # Hours where there are hours, said as the medium's own surfaces say them: a reading of
+  # three hours said in minutes alone is a figure nobody reads as a time.
+  defp clock(milliseconds), do: Medium.clock(milliseconds)
 
   defp seconds(milliseconds), do: div(milliseconds, 1000)
 
