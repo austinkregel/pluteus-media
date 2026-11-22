@@ -812,6 +812,34 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert live |> find_live_child("transport-live") |> render() =~ ~s|data-position="3000"|
     end
 
+    # §12.3: spoken word is given a speed, chosen without dragging, and it is the person's
+    # own — so it is held, and the next time anything is read to them it is read at it.
+    test "a reading is played at the speed its listener chose, and keeps it",
+         %{conn: conn, inbox: inbox} do
+      book = a_reading(inbox, chapters: nil)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-start") |> render_click()
+
+      player = find_live_child(live, "transport-live")
+
+      assert has_element?(player, ~s|#transport-speed[role="radiogroup"]|)
+      assert has_element?(player, ~s|#transport-speed-1[aria-checked="true"]|)
+      assert has_element?(player, ~s|#transport-medium[data-speed="1"]|)
+
+      player |> element("#transport-speed-1-5") |> render_click()
+
+      assert has_element?(player, ~s|#transport-speed-1-5[aria-checked="true"]|)
+      assert has_element?(player, ~s|#transport-medium[data-speed="1.5"]|)
+
+      {:ok, again, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(
+               find_live_child(again, "transport-live"),
+               ~s|#transport-medium[data-speed="1.5"]|
+             )
+    end
+
     test "who the reading credits is said in the role each is credited in",
          %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil)
