@@ -128,7 +128,9 @@ defmodule Pluteus.BrowseTest do
       {:ok, query} = Query.parse("everything", %{})
       surface = Browse.surface(query, principal.id, %Profile{})
 
-      assert map_size(surface.facets) == 5
+      assert Enum.sort(Map.keys(surface.facets)) ==
+               Enum.sort(Pluteus.Surfaces.Registry.facets())
+
       assert [_looking, _unverified, _undated, _unkinded, _undecided] = surface.unfinished
       assert surface.query == %{query | principal_id: principal.id, profile: %Profile{}}
     end
