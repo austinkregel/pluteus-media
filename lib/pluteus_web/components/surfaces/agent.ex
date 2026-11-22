@@ -48,7 +48,7 @@ defmodule PluteusWeb.Surfaces.Agent do
 
       <.holdings :for={group <- @page.groups} group={group} order={@order} />
 
-      <.connections connections={@page.connections} />
+      <.connections connections={@page.connections} kind={@page.kind} />
 
       <.notes notes={@page.notes} kind={@page.kind} writing={@writing} />
     </div>
@@ -445,12 +445,17 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   # §8.4's band 6: a door to the holdings beside these ones, each saying how many others it
   # leads to. Absent where nothing is beside them.
+  #
+  # The other groups held are the groups MusicBrainz has narrowed an artist to, and an
+  # artist nothing has narrowed is not known to be one. So on an artist the door is shown
+  # shut, carrying why, rather than counting groups it cannot be said to be among.
   attr :connections, :list, required: true
+  attr :kind, :atom, required: true
 
   defp connections(assigns) do
     ~H"""
     <section
-      :if={@connections != []}
+      :if={@connections != [] or @kind == :artist}
       id="agent-connections"
       aria-labelledby="agent-connections-heading"
       class="flex flex-col gap-4"
@@ -480,6 +485,19 @@ defmodule PluteusWeb.Surfaces.Agent do
             · {connection.others} {plural(connection.others, "other")}
           </span>
         </.link>
+        <span
+          :if={@kind == :artist}
+          id="agent-connection-groups"
+          aria-disabled="true"
+          class={[
+            "inline-flex min-h-target-touch items-center gap-2 rounded-full px-4",
+            "border-[length:var(--sys-border-width-hairline)] border-dashed border-border-strong",
+            "text-body-sm text-on-surface-muted"
+          ]}
+        >
+          <span>Other groups held</span>
+          <span>· no artist yet narrowed to a group</span>
+        </span>
       </div>
     </section>
     """
