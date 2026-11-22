@@ -361,6 +361,26 @@ const MediaSession = {
     this.on("#transport-mute", "click", (control) => this.toggleMute(control))
 
     this.roving()
+    this.speeds()
+  },
+
+  // A radio group is one tab stop, and the arrow keys move the choice within it. The
+  // group is drawn only while spoken word is playing, so the keys are taken where they
+  // arrive rather than bound to a group that may not exist yet.
+  speeds() {
+    this.el.addEventListener("keydown", (event) => {
+      const group = event.target.closest("#transport-speed")
+      const moves = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}
+      if (!group || !(event.key in moves)) return
+
+      event.preventDefault()
+      const choices = [...group.querySelectorAll('[role="radio"]')]
+      const here = choices.findIndex((choice) => choice.getAttribute("aria-checked") === "true")
+      const next = choices[(here + moves[event.key] + choices.length) % choices.length]
+
+      next.click()
+      next.focus()
+    })
   },
 
   on(selector, event, handle) {
@@ -510,7 +530,7 @@ const MediaSession = {
 
   // The parts, the bounds and where the server says the person is.
   state() {
-    const {parts, from, to, position, moved, interval, res} = this.medium().dataset
+    const {parts, from, to, position, moved, speed, interval, res} = this.medium().dataset
 
     return {
       parts: JSON.parse(parts),
@@ -518,6 +538,7 @@ const MediaSession = {
       to: to === undefined || to === "" ? null : parseInt(to, 10),
       position: parseInt(position, 10),
       moved: parseInt(moved, 10),
+      speed: parseFloat(speed),
       interval: parseInt(interval, 10),
       res,
       playing: this.medium().dataset.playing === "true"
@@ -550,10 +571,15 @@ const MediaSession = {
   // for any other reason leaves the element where it is, in whichever part it has
   // reached.
   follow() {
-    const {parts, from, position, playing, moved} = this.state()
+    const {parts, from, position, playing, moved, speed} = this.state()
     if (!parts.length) return
 
     const medium = this.medium()
+
+    // §12.3's speed changes no rendition, so it is the element's to apply. The default rate
+    // is set too, because loading another part resets the rate to it.
+    medium.defaultPlaybackRate = speed
+    medium.playbackRate = speed
 
     if (moved !== this.moved || this.holding(parts) < 0) {
       const {part, offset} = this.within(parts, position)
