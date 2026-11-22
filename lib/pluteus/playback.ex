@@ -307,6 +307,58 @@ defmodule Pluteus.Playback do
     end
   end
 
+  @doc """
+  Starts several holdings playing as one queue: each holding's own entries one after
+  another in the order given, or every entry of all of them shuffled.
+
+  What an agent's Play and Shuffle start (§8.4's band 2 on its page). Each entry keeps
+  the grouping it came in with, as `queue_for/3` records it, so a shuffled track still
+  says which release it is from (§12.3). Refused, as `play/4` refuses, where any of the
+  holdings is not something that plays: choosing which of a person's holdings to play is
+  the caller's, and a queue quietly shorter than what was asked for is not an answer.
+  """
+  @spec play_all(
+          Ecto.UUID.t(),
+          Ecto.UUID.t(),
+          [Ecto.UUID.t(), ...],
+          :in_order | :shuffled,
+          Profile.t()
+        ) :: :ok | {:error, {:not_played, String.t()}}
+  def play_all(principal_id, device_id, [_first | _rest] = work_ids, order, %Profile{} = profile)
+      when order in [:in_order, :shuffled] do
+    with :ok <- all_played(work_ids) do
+      entries =
+        work_ids
+        |> Enum.flat_map(fn work_id -> work_id |> queue_for(principal_id, profile) |> elem(0) end)
+        |> ordered(order)
+
+      %{res_id: first} = hd(entries)
+
+      {:ok, _queue} =
+        Consumption.save_play_queue(
+          principal_id,
+          entries,
+          0,
+          resumed(principal_id, first),
+          device_id
+        )
+
+      Consumption.playing(principal_id, device_id, first)
+    end
+  end
+
+  defp all_played(work_ids) do
+    Enum.find_value(work_ids, :ok, fn work_id ->
+      case played(work_id) do
+        :ok -> nil
+        refused -> refused
+      end
+    end)
+  end
+
+  defp ordered(entries, :in_order), do: entries
+  defp ordered(entries, :shuffled), do: Enum.shuffle(entries)
+
   # The principal's queue as it stands, with what is current and how far into it: what an
   # addition goes after and leaves alone. No queue is an empty one that nothing is playing.
   defp held_queue(principal_id) do
