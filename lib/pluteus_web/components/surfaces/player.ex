@@ -48,6 +48,7 @@ defmodule PluteusWeb.Surfaces.Player do
         category={@category}
         said={@said}
         alternatives={@alternatives}
+        about={~p"/works/#{@work.id}"}
       />
 
       <div class="flex flex-1 flex-col lg:flex-row">
