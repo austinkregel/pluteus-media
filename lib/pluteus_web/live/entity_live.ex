@@ -20,10 +20,10 @@ defmodule PluteusWeb.EntityLive do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Actor
+  alias Pluteus.Agents.Page, as: AgentPage
   alias Pluteus.Annotations
   alias Pluteus.Annotations.Derivation
-  alias Pluteus.Browse
-  alias Pluteus.Browse.Query
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Addressing
@@ -35,6 +35,7 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
+  alias Pluteus.Playback
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Registry
   alias Pluteus.Principals.Principal
@@ -51,7 +52,8 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.NotFoundError
-  alias PluteusWeb.Picture
+  alias PluteusWeb.Surfaces.Agent
+  alias PluteusWeb.TransportLive
 
   # §5.2's seven absences, each in words. A state with none raises rather than rendering
   # §8.4's band 5 is structure and band 6 is connections. §8.5 forbids the model's own
@@ -104,6 +106,7 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:contexts, session["contexts"] || %{})
      |> assign(:findings, Ingest.open_finding_count())
      |> assign(:transport, Interface.transport(session))
+     |> assign(:device_id, session["device_id"])
      |> assign(:announcement, "")}
   end
 
@@ -143,7 +146,8 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:noun, ComposedName.noun(res.kind))
      |> assign(:addresses, addresses(representation, profile))
      |> assign(:medium, medium(res))
-     |> assign(:credits, credits(res, socket.assigns.principal_id, profile))
+     |> assign(:agent_page, agent_page(res, socket.assigns.principal_id, profile))
+     |> assign(order: :oldest, naming: false, named: nil, writing: false)
      |> assign(:members, members)
      |> assign(:members_word, members_word(res))
      |> assign(:carry_on, carry_on(members))
@@ -171,18 +175,104 @@ defmodule PluteusWeb.EntityLive do
   # on the surface that lists holdings.
   @shown 12
 
-  # §8.4's band 5 for an agent: what it is credited on, as the holdings a browse surface
-  # would list rather than as every res a credit names. A release's tracks each credit
-  # the artist, so a page listing them all would say the album twelve times and bury the
-  # eleven other releases; the browse selection already answers which of them a household
-  # is shown, and this is that selection narrowed to one agent.
-  defp credits(%Res{kind: kind} = res, principal_id, profile) when kind in @agents do
-    {:ok, query} = Query.parse("everything", %{"person" => res.id})
+  # An agent's page draws its own bands, because what it is credited on, grouped by what
+  # each holding is, is the page's substance rather than one relation among others.
+  defp agent_page(%Res{kind: kind} = res, principal_id, profile) when kind in @agents,
+    do: AgentPage.of(res, principal_id, profile)
 
-    Browse.surface(query, principal_id, profile, @shown)
+  defp agent_page(_another_kind, _principal_id, _profile), do: nil
+
+  @impl Phoenix.LiveView
+  def handle_event("agent-play", _params, socket), do: play_all(socket, :in_order)
+  def handle_event("agent-shuffle", _params, socket), do: play_all(socket, :shuffled)
+
+  def handle_event("agent-order", _params, socket) do
+    order = if socket.assigns.order == :oldest, do: :newest, else: :oldest
+
+    {:noreply, assign(socket, :order, order)}
   end
 
-  defp credits(_another_kind, _principal_id, _profile), do: nil
+  # §15.1: a name is correctable where it is shown. The household's name is recorded
+  # beside the one the files gave, which stays, and outranks it in resolution (spec-01
+  # §7.4). It carries no assigner, because a name with one is that person's alone (spec-01
+  # §7.3) and a correction is everyone's.
+  def handle_event("name-it", _params, socket),
+    do: {:noreply, assign(socket, naming: true, named: nil)}
+
+  def handle_event("leave-name", _params, socket), do: {:noreply, assign(socket, :naming, false)}
+
+  def handle_event("rename", %{"name" => name}, socket) do
+    %{principal_id: principal, res: res, profile: profile} = socket.assigns
+
+    case String.trim(name) do
+      "" ->
+        {:noreply, put_flash(socket, :error, "A name has to say something.")}
+
+      name ->
+        {:ok, _nomen} =
+          Actor.as(principal, fn ->
+            Catalog.create_nomen(%{res_id: res.id, nomen_string: name, provenance: :local})
+          end)
+
+        {:noreply,
+         socket
+         |> assign(naming: false, named: "Named #{name}.", announcement: "Named #{name}.")
+         |> assign(:representation, Representation.of(res, profile))
+         |> assign(:agent_page, agent_page(res, principal, profile))}
+    end
+  end
+
+  def handle_event("write-it", _params, socket), do: {:noreply, assign(socket, :writing, true)}
+
+  def handle_event("leave-writing", _params, socket),
+    do: {:noreply, assign(socket, :writing, false)}
+
+  # §8.4's band 7: an authored account, attributed to the principal who wrote it (spec-02
+  # §4.1). It is household-visible, as every annotation is (spec-02 §10).
+  def handle_event("write", %{"text" => text}, socket) do
+    %{principal_id: principal, res: res, profile: profile} = socket.assigns
+
+    case String.trim(text) do
+      "" ->
+        {:noreply, put_flash(socket, :error, "There is nothing written to keep.")}
+
+      text ->
+        {:ok, _annotation} =
+          Annotations.annotate(%{
+            target_id: res.id,
+            body_type: AgentPage.history(),
+            body: %{"text" => text},
+            principal_id: principal
+          })
+
+        {:noreply,
+         socket
+         |> assign(writing: false, announcement: "Kept what you wrote.")
+         |> assign(:agent_page, agent_page(res, principal, profile))}
+    end
+  end
+
+  defp play_all(%{assigns: %{device_id: nil}} = socket, _order) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       "This browser holds no enrolment, so there is nowhere to record what it plays."
+     )}
+  end
+
+  defp play_all(socket, order) do
+    %{principal_id: principal, device_id: device, profile: profile, agent_page: page} =
+      socket.assigns
+
+    :ok = Playback.play_all(principal, device, AgentPage.playable(page), order, profile)
+    :ok = TransportLive.announce(principal)
+
+    {:noreply,
+     socket
+     |> assign(:agent_page, agent_page(socket.assigns.res, principal, profile))
+     |> assign(:announcement, if(order == :shuffled, do: "Shuffled.", else: "Playing."))}
+  end
 
   # §8.4's band 5 for a work that gathers others. A category the registry gives no word
   # for its members is a category that gathers none, so nothing is read for it: this is
@@ -492,7 +582,18 @@ defmodule PluteusWeb.EntityLive do
       socket={@socket}
       transport={@transport}
     >
-      <div id="entity" class="mx-auto max-w-measure px-4 py-10 sm:px-6">
+      <Layouts.flash_group :if={@agent_page} flash={@flash} />
+      <Agent.page
+        :if={@agent_page}
+        name={name(@representation)}
+        page={@agent_page}
+        order={@order}
+        naming={@naming}
+        named={@named}
+        writing={@writing}
+      />
+
+      <div :if={!@agent_page} id="entity" class="mx-auto max-w-measure px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
 
         <header class="mb-10">
@@ -668,8 +769,6 @@ defmodule PluteusWeb.EntityLive do
           </dl>
         </section>
 
-        <.credited :if={@credits} res={@res} surface={@credits} />
-
         <Members.band
           :if={@members_word}
           members={@members}
@@ -681,7 +780,7 @@ defmodule PluteusWeb.EntityLive do
           :for={{band, heading} <- [{5, "Structure"}, {6, "Connections"}]}
           id={"entity-band-#{band}"}
           heading={heading}
-          rows={in_band(@representation, band, @credits)}
+          rows={in_band(@representation, band)}
           addresses={@addresses}
         />
 
@@ -719,90 +818,6 @@ defmodule PluteusWeb.EntityLive do
         </section>
       </div>
     </Chrome.shell>
-    """
-  end
-
-  # What an agent is credited on, as the holdings themselves: the cover where one is
-  # held, the name, and when it was issued. A bound of twelve, with everything beyond it
-  # at the same query on the surface that lists holdings — which is the lateral movement
-  # §9.4 requires of anything a band leaves out.
-  attr :res, :map, required: true
-  attr :surface, :map, required: true
-
-  defp credited(assigns) do
-    ~H"""
-    <section id="entity-credits" aria-labelledby="entity-credits-heading" class="mb-10">
-      <div class="mb-3 flex flex-wrap items-baseline gap-3">
-        <h2 id="entity-credits-heading" class="text-title-md font-medium text-on-surface-strong">
-          Credited on
-        </h2>
-        <span class="text-body-sm text-on-surface-muted">
-          {@surface.total} {holdings(@surface.total)}
-        </span>
-        <span class="grow"></span>
-        <.link
-          :if={@surface.total > length(@surface.entries)}
-          navigate={~p"/everything?#{[person: @res.id]}"}
-          class="text-body-sm text-on-surface-strong underline"
-        >
-          All {@surface.total}
-        </.link>
-      </div>
-
-      <p :if={@surface.entries == []} class="text-body-md text-on-surface-muted">
-        Nothing this is credited on is held.
-      </p>
-
-      <ul :if={@surface.entries != []} class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
-        <li :for={id <- @surface.entries}>
-          <.link
-            navigate={Members.path(%{work_id: id, category: @surface.categories[id]})}
-            class="group flex flex-col gap-2"
-          >
-            <span class={[
-              "flex aspect-square items-center justify-center overflow-hidden rounded-md",
-              "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
-              "bg-surface-raised group-hover:border-border-strong"
-            ]}>
-              <Picture.picture src={
-                @surface.covers[id] &&
-                  ~p"/manifestations/#{@surface.covers[id]}/presentation/image-320"
-              }>
-                <.member_glyph category={@surface.categories[id]} />
-              </Picture.picture>
-            </span>
-
-            <span class="text-body-sm text-on-surface-strong">
-              {Map.fetch!(@surface.names, id)}
-            </span>
-            <span :if={@surface.dates[id]} class="text-caption text-on-surface-muted">
-              {@surface.dates[id]}
-            </span>
-          </.link>
-        </li>
-      </ul>
-    </section>
-    """
-  end
-
-  defp holdings(1), do: "holding"
-  defp holdings(_many), do: "holdings"
-
-  # What stands for a member's cover beneath it: its category's glyph, or A.8.8's marker
-  # where nothing has recorded what kind of thing it is.
-  attr :category, :string, default: nil
-
-  defp member_glyph(%{category: nil} = assigns) do
-    ~H"""
-    <.icon name="state-not-yet-examined" class="text-on-surface-muted" />
-    """
-  end
-
-  defp member_glyph(assigns) do
-    assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.category))
-
-    ~H"""
-    <.icon name={@mark.glyph} class={Picture.hue(@mark.class)} />
     """
   end
 
@@ -994,14 +1009,10 @@ defmodule PluteusWeb.EntityLive do
     representation |> Map.fetch!("own") |> Enum.sort_by(&elem(&1, 0))
   end
 
-  # A relation the page has already drawn is not listed again as identifiers: an agent's
-  # credits are the band above, under the names and covers of the holdings they are on.
-  defp in_band(representation, band, credits) do
+  defp in_band(representation, band) do
     placed = relations()
-    drawn = if credits, do: ["credited_as"], else: []
 
     for {relation, field} <- Map.fetch!(representation, "related"),
-        relation not in drawn,
         {^band, label} <- [Map.fetch!(placed, relation)] do
       {label, field}
     end
