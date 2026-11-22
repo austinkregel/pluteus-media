@@ -167,6 +167,27 @@ defmodule Pluteus.Surfaces.Registry do
     do: fetch("seek_granularities") |> Map.fetch!("of_unit") |> Map.fetch!(to_string(unit))
 
   @doc """
+  What a person calls the codec an audio stream is encoded in (§8.5). A codec the registry
+  names in neither table raises, rather than reaching a surface as the probe's identifier.
+  """
+  @spec audio_codec_name(String.t()) :: String.t()
+  def audio_codec_name(codec) do
+    names = fetch("audio_codec_names")
+
+    case Map.fetch(Map.fetch!(names, "of_codec"), codec) do
+      {:ok, name} ->
+        name
+
+      :error ->
+        Enum.find_value(Map.fetch!(names, "of_prefix"), fn {prefix, name} ->
+          String.starts_with?(codec, prefix) && name
+        end) ||
+          raise ArgumentError,
+                "#{inspect(codec)} is a codec the audio_codec_names registry does not name"
+    end
+  end
+
+  @doc """
   Whether a category carries spoken word, which is where §12.3 offers a playback speed.
   """
   @spec spoken_word?(String.t() | nil) :: boolean()
