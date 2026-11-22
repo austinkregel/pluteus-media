@@ -98,6 +98,22 @@ defmodule Pluteus.Browse.QueryTest do
                Query.parse("everything", %{"place" => "somewhere"})
     end
 
+    test "a year is four digits and a day is a calendar date, spelled one way" do
+      assert {:ok, query} =
+               Query.parse("everything", %{"year" => "2003", "arrived" => "2026-09-20"})
+
+      assert Query.on(query, "year") == ["2003"]
+      assert Query.on(query, "arrived") == ["2026-09-20"]
+
+      assert {:error, {:not_a_year, "03"}} = Query.parse("everything", %{"year" => "03"})
+      assert {:error, {:not_a_year, "2000s"}} = Query.parse("everything", %{"year" => "2000s"})
+
+      for malformed <- ["2026-9-20", "20260920", "2026-02-30", "yesterday"] do
+        assert {:error, {:not_a_day, ^malformed}} =
+                 Query.parse("everything", %{"arrived" => malformed})
+      end
+    end
+
     test "every axis a query admits is one something narrows by" do
       for axis <- Query.narrowable_axes() do
         assert axis in Surfaces.facets(),
