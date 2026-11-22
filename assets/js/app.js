@@ -340,14 +340,15 @@ const MediaSession = {
   },
 
   // Once per element: `updated` runs on every patch, and a listener added twice reports
-  // twice.
+  // twice. Which element is listened to is remembered here rather than marked on it, since
+  // a patch takes away any attribute the server did not render.
   bind() {
     const medium = this.medium()
 
-    if (medium && !medium.dataset.bound) {
-      medium.dataset.bound = "true"
+    if (medium && this.listening !== medium) {
+      this.listening = medium
       medium.addEventListener("timeupdate", () => this.advanced())
-      medium.addEventListener("ended", () => this.finished())
+      medium.addEventListener("ended", () => this.ended())
     }
 
     if (this.bound) return
@@ -377,11 +378,60 @@ const MediaSession = {
     return slider && parseInt(slider.max, 10) > 0
   },
 
-  // Where in the sequence, which is what the slider and the server both speak in.
+  // Where in the sequence, which is what the slider and the server both speak in: every
+  // part before the one the element holds, and how far into that one it is.
   elapsed() {
-    const {from} = this.state()
+    const {from, parts} = this.state()
 
-    return this.medium().currentTime * 1000 - from
+    return this.before(parts, this.part(parts)) + this.medium().currentTime * 1000 - from
+  },
+
+  // Which of the parts the element holds. Read from what it loaded rather than from its
+  // `src` attribute: the server renders none, so a patch takes the attribute away while
+  // the resource it named goes on playing. One it holds that is none of them is a state
+  // nothing here produces, and is said rather than read as the first.
+  part(parts) {
+    const index = this.holding(parts)
+
+    if (index < 0) throw new Error(`the element holds ${this.medium().currentSrc}, which is no part of this holding`)
+
+    return index
+  },
+
+  holding(parts) {
+    const loaded = this.medium().currentSrc
+
+    return parts.findIndex((part) => this.address(part) === loaded)
+  },
+
+  address(part) {
+    return new URL(part.src, window.location.href).href
+  },
+
+  // How long the parts before one run. A sequence is played only where every part but
+  // the last is measured, so each of these has a length.
+  before(parts, index) {
+    return parts.slice(0, index).reduce((sum, part) => sum + part.duration_ms, 0)
+  },
+
+  // One file of a reading ending is not the reading ending: the next part takes over
+  // where it left off, and the holding is finished only when the last part is. The
+  // position moves with it, so the deployment is not left speaking of the part before.
+  ended() {
+    const {parts, res} = this.state()
+    const index = this.part(parts)
+
+    if (index === parts.length - 1) return this.finished()
+
+    const medium = this.medium()
+    const at = this.before(parts, index + 1)
+
+    medium.src = parts[index + 1].src
+    medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
+
+    this.reportedAt = at
+    this.reached = at
+    this.pushEvent("transport-position", {res: res, position_ms: at})
   },
 
   seek(elapsed) {
@@ -389,9 +439,20 @@ const MediaSession = {
     const {part, offset} = this.within(parts, elapsed)
     const medium = this.medium()
 
-    if (medium.src !== new URL(part.src, window.location.href).href) {
+    // Another part is another source, and loading one leaves the element paused. A seek
+    // moves where the person is listening; it does not stop them listening.
+    if (medium.currentSrc !== this.address(part)) {
+      const playing = !medium.paused
+
       medium.src = part.src
-      medium.addEventListener("loadedmetadata", () => (medium.currentTime = (from + offset) / 1000), {once: true})
+      medium.addEventListener(
+        "loadedmetadata",
+        () => {
+          medium.currentTime = (from + offset) / 1000
+          if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
+        },
+        {once: true}
+      )
     } else {
       medium.currentTime = (from + offset) / 1000
     }
@@ -449,13 +510,14 @@ const MediaSession = {
 
   // The parts, the bounds and where the server says the person is.
   state() {
-    const {parts, from, to, position, interval, res} = this.medium().dataset
+    const {parts, from, to, position, moved, interval, res} = this.medium().dataset
 
     return {
       parts: JSON.parse(parts),
       from: from === undefined || from === "" ? 0 : parseInt(from, 10),
       to: to === undefined || to === "" ? null : parseInt(to, 10),
       position: parseInt(position, 10),
+      moved: parseInt(moved, 10),
       interval: parseInt(interval, 10),
       res,
       playing: this.medium().dataset.playing === "true"
@@ -482,22 +544,25 @@ const MediaSession = {
     throw new Error(`position ${position} is past every part of this holding`)
   },
 
-  // Every patch runs this, so it moves the element only where the server names a
-  // position the hook has not already reached.
+  // Every patch runs this, so it moves the element only where the server has moved it —
+  // an entry taken up, a chapter pressed — or where the element holds no part to play
+  // from. The position the server renders goes stale while something plays, so a patch
+  // for any other reason leaves the element where it is, in whichever part it has
+  // reached.
   follow() {
-    const {parts, from, position, playing} = this.state()
+    const {parts, from, position, playing, moved} = this.state()
     if (!parts.length) return
 
     const medium = this.medium()
-    const {part, offset} = this.within(parts, position)
 
-    if (medium.src !== new URL(part.src, window.location.href).href) {
-      medium.src = part.src
+    if (moved !== this.moved || this.holding(parts) < 0) {
+      const {part, offset} = this.within(parts, position)
+
+      if (medium.currentSrc !== this.address(part)) medium.src = part.src
+
       this.seekTo = from + offset
       this.reached = position
-    } else if (position !== this.reached) {
-      this.seekTo = from + offset
-      this.reached = position
+      this.moved = moved
     }
 
     if (this.seekTo !== undefined) {
@@ -520,7 +585,7 @@ const MediaSession = {
   },
 
   advanced() {
-    const {from, to, interval, res} = this.state()
+    const {to, interval, res} = this.state()
     const at = this.medium().currentTime * 1000
 
     // The end of the region is the end of this entry, which the element does not know:
@@ -530,7 +595,7 @@ const MediaSession = {
       return this.finished()
     }
 
-    const elapsed = at - from
+    const elapsed = this.elapsed()
     this.drawn(elapsed)
 
     // Nothing recorded how long this is, which §13.2's thresholds measure against.
