@@ -13,12 +13,14 @@ defmodule Pluteus.Listening.Facts do
   alias Pluteus.Annotations
   alias Pluteus.Assets
   alias Pluteus.Browse.Entries
+  alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Expression
   alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Events
@@ -44,6 +46,7 @@ defmodule Pluteus.Listening.Facts do
   """
   @spec of(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil, Profile.t()) :: %{
           credits: [%{role: atom(), agents: [agent()]}],
+          issuers: [String.t()],
           issued: String.t() | nil,
           standing: map() | nil,
           stopped: stopped() | nil,
@@ -55,6 +58,7 @@ defmodule Pluteus.Listening.Facts do
 
     %{
       credits: credits(work_id, profile),
+      issuers: issuers(borne, profile),
       issued: issued(work_id),
       standing: acquired |> Enum.map(& &1.id) |> Assets.standing(),
       stopped: stopped(principal_id, borne, device_id),
@@ -102,6 +106,15 @@ defmodule Pluteus.Listening.Facts do
 
       %{role: role, agents: agents}
     end
+  end
+
+  # Who published the reading (LRM-R7), by the names they are known by: placement records
+  # the publisher its files' tags name on the reading's manifestation.
+  defp issuers(borne, profile) do
+    agents = Catalog.associated(borne, Refinements.name!("issued-by"))
+    names = Resolution.resolve_many(agents, profile)
+
+    for agent <- agents, names[agent], do: names[agent].nomen_string
   end
 
   # The earliest date any of its containers stated, as its year where it has one and as
