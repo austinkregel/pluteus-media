@@ -64,12 +64,14 @@
       }
     },
     "facets": {
-      "for": "The axes a facet may be taken on. Each is a relation the catalog already holds, so a count can be computed against the current query as §9.3 requires: a facet whose count cannot be recomputed is a false statement about what selecting it will do.",
+      "for": "The axes a facet may be taken on. Each is a relation the catalog already holds, so a count can be computed against the current query as §9.3 requires: a facet whose count cannot be recomputed is a false statement about what selecting it will do. `year` is the stated date's year, beside the decade it falls in. `arrived` is the day a holding's files arrived, by the last of them to be released from the inbox, which is when the household had the whole of it and the moment Recently added orders by.",
       "known": [
         "category",
         "person",
         "place",
         "decade",
+        "year",
+        "arrived",
         "language"
       ]
     }
