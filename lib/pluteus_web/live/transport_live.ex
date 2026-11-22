@@ -65,6 +65,7 @@ defmodule PluteusWeb.TransportLive do
      |> assign(:offering, nil)
      |> assign(:offer_seconds, 0)
      |> assign(:moved, 0)
+     |> assign(:speed, Preferences.held(session["principal_id"], "playback_speed"))
      |> showing(), layout: false}
   end
 
@@ -78,6 +79,7 @@ defmodule PluteusWeb.TransportLive do
         :if={@showing}
         showing={@showing}
         moved={@moved}
+        speed={@speed}
         playing?={@playing?}
         queue_open?={@queue_open?}
         offering={@offering}
@@ -110,6 +112,14 @@ defmodule PluteusWeb.TransportLive do
   @impl Phoenix.LiveView
   def handle_event("transport-play", _params, socket) do
     {:noreply, assign(socket, :playing?, not socket.assigns.playing?)}
+  end
+
+  # §12.3's speed, held as the principal's own so every device and every book plays at it.
+  # A value the registry does not offer is a request nothing here drew, and is refused.
+  def handle_event("transport-speed", %{"speed" => speed}, socket) do
+    {:ok, _held} = Preferences.set(socket.assigns.principal_id, "playback_speed", speed)
+
+    {:noreply, assign(socket, :speed, speed)}
   end
 
   def handle_event("transport-queue", _params, socket) do
