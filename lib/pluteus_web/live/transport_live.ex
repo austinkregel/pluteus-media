@@ -64,6 +64,7 @@ defmodule PluteusWeb.TransportLive do
      |> assign(:queue_open?, false)
      |> assign(:offering, nil)
      |> assign(:offer_seconds, 0)
+     |> assign(:moved, 0)
      |> showing(), layout: false}
   end
 
@@ -76,6 +77,7 @@ defmodule PluteusWeb.TransportLive do
       <Transport.bar
         :if={@showing}
         showing={@showing}
+        moved={@moved}
         playing?={@playing?}
         queue_open?={@queue_open?}
         offering={@offering}
@@ -180,7 +182,8 @@ defmodule PluteusWeb.TransportLive do
     {:noreply,
      socket
      |> assign(:playing?, true)
-     |> assign(:showing, %{socket.assigns.showing | position_ms: position_ms})}
+     |> assign(:showing, %{socket.assigns.showing | position_ms: position_ms})
+     |> moved()}
   end
 
   def handle_info(:offer_tick, %{assigns: %{offering: nil}} = socket), do: {:noreply, socket}
@@ -194,12 +197,17 @@ defmodule PluteusWeb.TransportLive do
   end
 
   defp showing(socket) do
-    assign(
-      socket,
-      :showing,
-      Playback.current(socket.assigns.principal_id, socket.assigns.profile)
-    )
+    socket
+    |> assign(:showing, Playback.current(socket.assigns.principal_id, socket.assigns.profile))
+    |> moved()
   end
+
+  # The element is where the position is while something plays, and a report from it
+  # moves nothing here, so the position this renders goes stale as it plays. What the
+  # element is told to follow is therefore the count of the times this has moved it — an
+  # entry taken up, a chapter pressed — and not the position: a render for any other
+  # reason, a pause or a refusal, then leaves it where it is.
+  defp moved(socket), do: update(socket, :moved, &(&1 + 1))
 
   # Another of the principal's devices may have changed the queue between a render and a
   # press. No catch-all, so a refusal added later surfaces.
