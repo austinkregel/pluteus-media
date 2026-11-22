@@ -551,9 +551,11 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp counted([_one]), do: " · 1 chapter"
   defp counted(chapters), do: " · #{length(chapters)} chapters"
 
-  # When it was issued and how long it runs, each where it is recorded.
+  # Who published it, when it was issued and how long it runs, each where it is recorded.
   defp line(reading, length_ms) do
-    Enum.reject([reading.issued, length_ms && Medium.clock(length_ms)], &is_nil/1)
+    publishers = if reading.issuers != [], do: Enum.join(reading.issuers, " / ")
+
+    Enum.reject([publishers, reading.issued, length_ms && Medium.clock(length_ms)], &is_nil/1)
   end
 
   defp stated(1), do: "Names, credits and date as the file's tags state them"
