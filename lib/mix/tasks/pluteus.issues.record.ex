@@ -1,20 +1,20 @@
 defmodule Mix.Tasks.Pluteus.Issues.Record do
-  @shortdoc "Records the label and carrier each placed track's container states"
+  @shortdoc "Records the label, publisher and carrier each placed holding's container states"
 
   @moduledoc """
-  Reads who issued every release already in the catalogue, and on what.
+  Reads who issued every release and reading already in the catalogue, and on what.
 
-  Placement reads a track's label and carrier as it places the track, so releases placed
-  before it read them carry neither, and a release surface has no label to name and no
-  carrier to say it was ripped from. This reads them now, through placement's own path, so
-  what it records is what placement would have.
+  Placement reads a track's label and carrier, and a reading's publisher, as it places
+  them, so holdings placed before it read them carry none, and their surfaces have no
+  issuer to name and no carrier to say a release was ripped from. This reads them now,
+  through placement's own path, so what it records is what placement would have.
 
-  Running it again records nothing new: a release already related to its label, and a
-  medium already carrying a carrier, are left as they are.
+  Running it again records nothing new: a release or a reading already related to its
+  issuer, and a medium already carrying a carrier, are left as they are.
 
-  A track whose container names neither is left alone and counted, because its label is
-  unexamined rather than missed; a holding on no release is counted apart, and so is one
-  that was purged.
+  A holding whose container names neither is left alone and counted, because its issuer
+  is unexamined rather than missed; a holding on no release that is no reading is counted
+  apart, and so is one that was purged.
   """
 
   use Mix.Task
@@ -42,9 +42,9 @@ defmodule Mix.Tasks.Pluteus.Issues.Record do
 
     Mix.shell().info("""
     #{recorded + stated_none + not_released + purged} placed holdings read.
-      #{recorded} name a label or a carrier, and their release now carries it.
-      #{stated_none} are on a release and name neither.
-      #{not_released} are on no release.
+      #{recorded} name a label, a publisher or a carrier, and their release or reading now carries it.
+      #{stated_none} are on a release or are a reading, and name none of them.
+      #{not_released} are on no release and are no reading.
       #{purged} were purged, and there is nothing left to record it on.
     """)
   end
