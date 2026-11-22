@@ -33,6 +33,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Listening
+  alias Pluteus.Listening.Facts
   alias Pluteus.Music.Release
   alias Pluteus.Paging
   alias Pluteus.Places
@@ -208,6 +209,29 @@ defmodule PluteusWeb.SurfaceLive do
     with :ok <- Playback.play(principal, device, work.id, profile),
          :ok <- TransportLive.announce(principal),
          :ok <- TransportLive.seek(principal, chapter.start_ms) do
+      {:noreply, assign(socket, :playing, playing(principal, profile))}
+    else
+      {:error, {:not_played, _category}} ->
+        {:noreply, put_flash(socket, :error, "This is not something that plays.")}
+
+      {:error, :no_queue} ->
+        {:noreply, put_flash(socket, :error, "Nothing is held under this.")}
+    end
+  end
+
+  def handle_event("from-start", _params, %{assigns: %{device_id: nil}} = socket) do
+    {:noreply, put_flash(socket, :error, unenrolled())}
+  end
+
+  # The one alternative to resuming: the reading started, and the player sent to where it
+  # begins. Told where to be rather than reported to have got there, for the reason a
+  # chapter is.
+  def handle_event("from-start", _params, socket) do
+    %{principal_id: principal, device_id: device, profile: profile, work: work} = socket.assigns
+
+    with :ok <- Playback.play(principal, device, work.id, profile),
+         :ok <- TransportLive.announce(principal),
+         :ok <- TransportLive.seek(principal, 0) do
       {:noreply, assign(socket, :playing, playing(principal, profile))}
     else
       {:error, {:not_played, _category}} ->
@@ -536,7 +560,7 @@ defmodule PluteusWeb.SurfaceLive do
 
     socket
     |> assign(:chapters, chaptered(borne, profile))
-    |> assign(:credited, Listening.credited(work.id, profile))
+    |> assign(:reading, listened(socket))
     |> assign(:cover, cover)
     |> assign(:reserved, Geometry.reserve(measured(cover), category))
   end
@@ -544,8 +568,23 @@ defmodule PluteusWeb.SurfaceLive do
   defp listening(socket) do
     socket
     |> assign(:chapters, [])
-    |> assign(:credited, [])
+    |> assign(:reading, nil)
     |> assign(:cover, nil)
+  end
+
+  # Who wrote and read it, what is known of its bytes and where the principal stopped. A
+  # reading nothing carries has no bytes and nowhere to have stopped, which is the
+  # refusal's to say.
+  defp listened(%{assigns: %{borne: nil}}), do: nil
+
+  defp listened(%{assigns: assigns}) do
+    Facts.of(
+      assigns.work.id,
+      assigns.borne,
+      assigns.principal_id,
+      assigns.device_id,
+      assigns.profile
+    )
   end
 
   defp chaptered(nil, _profile), do: []
@@ -847,7 +886,7 @@ defmodule PluteusWeb.SurfaceLive do
           shown={@shown}
           reserved={@reserved}
           chapters={@chapters}
-          credited={@credited}
+          reading={@reading}
           cover={@cover}
           release={@release}
           measured={@measured}
@@ -885,7 +924,7 @@ defmodule PluteusWeb.SurfaceLive do
   attr :shown, :any, required: true
   attr :reserved, :any, required: true
   attr :chapters, :list, required: true
-  attr :credited, :list, required: true
+  attr :reading, :any, required: true
   attr :cover, :any, required: true
   attr :release, :any, required: true
   attr :measured, :any, required: true
@@ -933,10 +972,11 @@ defmodule PluteusWeb.SurfaceLive do
       category={@category}
       playable={@playable}
       chapters={@chapters}
-      credited={@credited}
+      reading={@reading}
       cover={@cover}
       reserved={@reserved}
-      playing={@playing == @work.id or @playing in Enum.map(@queue, & &1.res_id)}
+      naming={@naming}
+      named={@named}
     />
     """
   end
