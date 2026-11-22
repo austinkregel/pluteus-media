@@ -314,6 +314,14 @@
     }
   },
 
+  "spoken_word": {
+    "for": "The categories that carry spoken word, which §12.3 gives a playback speed: a client-side property that changes no rendition. A reading and an episode of talk are listened to for what is said, and hearing it faster or slower leaves it what it is; music played at another speed is not the recording any more, so it is not offered there. The speeds a person may choose are the `playback_speed` preference's.",
+    "categories": [
+      "audiobook",
+      "podcast_episode"
+    ]
+  },
+
   "text_track_classifications": {
     "for": "The classifications of §17.4. These are different products under one language label: a person who cannot hear, offered English and given a plain subtitle track, loses every cue the plot turns on. A track whose classification no container flag establishes is `unknown`, which the picker shows as unknown rather than guessing.",
     "known": [
