@@ -812,6 +812,46 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert live |> find_live_child("transport-live") |> render() =~ ~s|data-position="3000"|
     end
 
+    # The transport moves through a reading the way the reading is divided: previous and
+    # next by chapter, where each begins marked on the bar, and which one is playing said
+    # beneath the name.
+    test "the transport steps a reading by chapter and says which it is in",
+         %{conn: conn, inbox: inbox} do
+      book =
+        a_reading(inbox,
+          chapters: [{"The Shadow", {0, 3_000}}, {"The Loosing", {3_000, 6_000}}]
+        )
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-start") |> render_click()
+
+      player = find_live_child(live, "transport-live")
+
+      assert has_element?(player, "#transport-chapter", "Chapter The Shadow, 1 of 2")
+
+      assert has_element?(
+               player,
+               ~s|#transport-previous[data-chapter="previous"][disabled]|,
+               ""
+             )
+
+      assert has_element?(player, ~s|#transport-next[data-chapter="next"]|)
+      refute has_element?(player, "#transport-next[disabled]")
+      assert has_element?(player, ~s|#transport-next[aria-label="The chapter after this one"]|)
+      assert render(player) =~ ~r/style="left: [\d.]+%"/
+
+      assert has_element?(
+               player,
+               ~s|#transport-position[aria-valuetext$=", in chapter The Shadow"]|
+             )
+
+      live |> element(~s|#listening-chapters button[phx-value-index="1"]|) |> render_click()
+
+      assert has_element?(player, "#transport-chapter", "Chapter The Loosing, 2 of 2")
+      assert has_element?(player, "#transport-next[disabled]")
+      refute has_element?(player, "#transport-previous[disabled]")
+    end
+
     # §12.3: spoken word is given a speed, chosen without dragging, and it is the person's
     # own — so it is held, and the next time anything is read to them it is read at it.
     test "a reading is played at the speed its listener chose, and keeps it",
