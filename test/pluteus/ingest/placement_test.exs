@@ -2022,6 +2022,47 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Place.record_issue(track) == :recorded
       assert issued_by(release) == [label]
     end
+
+    # LRM-R7: a reading is issued by its publisher, as a release is by its label, and the
+    # relation is on what the reading is held as.
+    test "a reading is issued by the publisher its files name", %{inbox: inbox} do
+      [part] =
+        ingest!(inbox, %{
+          "Earthsea/earthsea.m4b" =>
+            reading(tags: %{"artist" => "Ursula K. Le Guin", "publisher" => "Recorded Books"})
+        })
+
+      [publisher] = issued_by(manifestation_of(part))
+
+      assert Repo.all(
+               from n in Pluteus.Catalog.Nomen,
+                 where: n.res_id == ^publisher,
+                 select: n.nomen_string
+             ) == ["Recorded Books"]
+    end
+
+    test "a reading placed before publishers were read can be read afterwards",
+         %{inbox: inbox} do
+      [part] =
+        ingest!(inbox, %{
+          "Earthsea/earthsea.m4b" =>
+            reading(tags: %{"artist" => "Ursula K. Le Guin", "publisher" => "Recorded Books"})
+        })
+
+      reading = manifestation_of(part)
+      [publisher] = issued_by(reading)
+
+      # As it would stand for a reading placed before either a publisher or a category
+      # was recorded: the catalogue, not the acquisition, says it is a reading.
+      Repo.delete_all(
+        from a in Association, where: a.subject_id == ^reading and a.object_id == ^publisher
+      )
+
+      part = part |> Ecto.Changeset.change(category: nil) |> Repo.update!()
+
+      assert Place.record_issue(part) == :recorded
+      assert issued_by(reading) == [publisher]
+    end
   end
 
   defp issued_by(res_id), do: Catalog.associated(res_id, Refinements.name!("issued-by"))
