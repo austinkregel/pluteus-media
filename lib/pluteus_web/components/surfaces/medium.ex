@@ -21,12 +21,16 @@ defmodule PluteusWeb.Surfaces.Medium do
   `said` is the line beneath the name — who made it, when, how long it runs — each part
   present only where something recorded it. `alternatives` is §8.1's door to the other
   versions, which the surface carrying the primary action has to carry too, with the count
-  stated; it is absent where there are none.
+  stated; it is absent where there are none. `about` is the address of the holding's own
+  page — its facts, credits, copies and notes — for a surface whose page is not where a
+  person lands, and it sits quiet beside the versions because using the holding is what
+  the surface is for.
   """
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :said, :list, default: []
   attr :alternatives, :map, default: nil
+  attr :about, :string, default: nil
 
   def band(assigns) do
     ~H"""
@@ -56,6 +60,18 @@ defmodule PluteusWeb.Surfaces.Medium do
       </div>
 
       <span class="grow"></span>
+
+      <.link
+        :if={@about}
+        id="surface-about"
+        navigate={@about}
+        class="min-h-target-pointer inline-flex shrink-0 items-center gap-2 px-3 text-body-md text-on-surface-strong"
+      >
+        <.icon name="hero-information-circle-mini" />
+        <span class="border-b-[length:var(--sys-border-width-hairline)] border-border-strong">
+          About this {String.downcase(Surfaces.category_icon(@category).name)}
+        </span>
+      </.link>
 
       <.link
         :if={@alternatives}
