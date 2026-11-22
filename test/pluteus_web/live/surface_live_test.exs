@@ -186,6 +186,20 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
+    # The player is where a film lands, so its own page — the facts, credits, copies and
+    # notes — is reached from it in one step, named for what the holding is.
+    test "the player leads to the holding's own page, named for its kind", %{conn: conn} do
+      film = named("Duck and Cover", "home_video")
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert has_element?(
+               live,
+               ~s|#surface-about[href="/works/#{film}"]|,
+               "About this home video"
+             )
+    end
+
     test "a film held in one version offers no door to others", %{conn: conn} do
       film = named("Duck and Cover", "home_video")
 
