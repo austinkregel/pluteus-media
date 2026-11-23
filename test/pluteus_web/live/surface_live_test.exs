@@ -1067,6 +1067,166 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
   end
 
+  describe "§15.1, §15.2. A reading is corrected where what it says is shown" do
+    setup %{inbox: inbox} do
+      %{book: a_reading(inbox, chapters: nil)}
+    end
+
+    defp corrected_today, do: Calendar.strftime(Date.utc_today(), "%-d %B")
+
+    test "Not right? opens each value the line shows, as the tags state it",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      live |> element("#listening-not-right") |> render_click()
+
+      assert has_element?(live, ~s|#listening-correct-name[value="A Wizard of Earthsea"]|)
+      assert has_element?(live, ~s|button[aria-label="Take Ursula K. Le Guin off who wrote it"]|)
+      assert has_element?(live, ~s|button[aria-label="Take Rob Inglis off who read it"]|)
+      assert has_element?(live, "#listening-correct-author-from", "As the file's tags state them")
+      assert has_element?(live, "#listening-correct-issuer-from", "The file's tags name nobody")
+      assert has_element?(live, "#listening-correct-issued-from", "The file's tags state none")
+      refute has_element?(live, "#listening-not-right")
+    end
+
+    test "someone taken off and someone new added is recorded, said and acknowledged",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-not-right") |> render_click()
+
+      live
+      |> element(~s|button[aria-label="Take Ursula K. Le Guin off who wrote it"]|)
+      |> render_click()
+
+      live
+      |> form("#listening-correcting", %{"find" => %{"author" => "Ursula Le Guin"}})
+      |> render_change()
+
+      assert has_element?(
+               live,
+               "#listening-correct-author-from",
+               "Changed here: Ursula K. Le Guin taken off. The file's tags name one."
+             )
+
+      live
+      |> element("#listening-offer-author-0", "Add “Ursula Le Guin” as someone new")
+      |> render_click()
+
+      live |> form("#listening-correcting") |> render_submit()
+
+      assert credit_line(live) =~ "Written by Ursula Le Guin · Read by Rob Inglis"
+
+      assert has_element?(
+               live,
+               "#listening-stated",
+               "Who wrote it as corrected here on #{corrected_today()}; the name and who read it as the file's tags state them"
+             )
+
+      assert has_element?(
+               live,
+               "#listening-recorded",
+               "Recorded who wrote it. The file's tags are kept as they were."
+             )
+    end
+
+    test "someone already known is offered with how much they are credited on",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-not-right") |> render_click()
+
+      live
+      |> form("#listening-correcting", %{"find" => %{"narrator" => "inglis"}})
+      |> render_change()
+
+      assert has_element?(live, "#listening-offer-narrator-0", "Rob Inglis")
+      assert has_element?(live, "#listening-offer-narrator-0", "Credited on 1 holding here")
+      assert has_element?(live, ~s|#listening-find-narrator[aria-expanded="true"]|)
+    end
+
+    test "a corrected field says when, and puts back what the tags say",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-not-right") |> render_click()
+      live |> form("#listening-correcting", %{"issued" => "1968-11"}) |> render_submit()
+
+      assert credit_line(live) =~ "1968"
+
+      live |> element("#listening-not-right") |> render_click()
+
+      assert has_element?(
+               live,
+               "#listening-correct-issued-from",
+               "Corrected on #{corrected_today()}"
+             )
+
+      live |> element("#listening-put-back-issued") |> render_click()
+
+      refute credit_line(live) =~ "1968"
+      assert has_element?(live, "#listening-recorded", "Put back what the tags say of the date.")
+
+      # The tags state no date, so the line says nothing of one being as they state it.
+      assert has_element?(
+               live,
+               "#listening-stated",
+               "Names and credits as the file's tags state them"
+             )
+    end
+
+    test "a date in no form a date takes is refused beside it, and nothing is recorded",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-not-right") |> render_click()
+      live |> form("#listening-correcting", %{"issued" => "November 1968"}) |> render_submit()
+
+      assert has_element?(
+               live,
+               "#listening-correct-issued-refused",
+               "Write the date as a year, a month or a day, such as 1987-06-14."
+             )
+
+      assert has_element?(live, ~s|#listening-correct-issued[aria-invalid="true"]|)
+
+      assert has_element?(
+               live,
+               ~s|#listening-correct-issued[aria-describedby~="listening-correct-issued-refused"]|
+             )
+
+      assert has_element?(
+               live,
+               "#shell-announcement",
+               "Nothing was recorded. Write the date as a year, a month or a day"
+             )
+
+      refute has_element?(live, "#listening-recorded")
+    end
+
+    test "recording what it already says records nothing, and says so",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-not-right") |> render_click()
+      live |> form("#listening-correcting") |> render_submit()
+
+      assert has_element?(live, "#listening-recorded", "Nothing differs from what it says now.")
+    end
+
+    test "an agent the list did not offer is refused, not recorded", %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-not-right") |> render_click()
+
+      Process.flag(:trap_exit, true)
+
+      assert {{%RuntimeError{message: message}, _stack}, _call} =
+               catch_exit(
+                 render_click(live, "draft-add", %{
+                   "field" => "author",
+                   "id" => Ecto.UUID.generate()
+                 })
+               )
+
+      assert message =~ "was not offered as author"
+    end
+  end
+
   describe "§8.4, §12.1. A release is presented as its bands, over the transport" do
     setup do
       library = Pluteus.MusicFixtures.library!()
@@ -1203,6 +1363,22 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
 
       assert has_element?(again, "#release-name", "Kind of Blue (Legacy Edition)")
+    end
+
+    # The household's name is one name: correcting it again replaces it rather than adding
+    # a second that the first outranks.
+    test "a name corrected twice is known by the second", %{conn: conn, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      for name <- ["Kind of Blue (Legacy Edition)", "Kind of Blue"] do
+        live |> element("#release-not-right") |> render_click()
+        live |> form("#release-naming", %{"name" => name}) |> render_submit()
+      end
+
+      {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(again, "#release-name", "Kind of Blue")
+      refute has_element?(again, "#release-name", "Legacy Edition")
     end
   end
 
