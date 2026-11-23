@@ -43,6 +43,9 @@ defmodule Pluteus.Catalog do
   alias Pluteus.Catalog.WorkInspiration
   alias Pluteus.Catalog.WorkPart
   alias Pluteus.Formats
+  alias Pluteus.Lifecycle
+  alias Pluteus.Lifecycle.RecycledRes
+  alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.PlatformEvents
   alias Pluteus.Repo
   alias Pluteus.Storage
@@ -140,6 +143,47 @@ defmodule Pluteus.Catalog do
       {:ok, %{nomen: nomen}} -> {:ok, nomen}
       {:error, _step, reason, _changes} -> {:error, reason}
     end
+  end
+
+  @doc """
+  The household's own names for a res: local, assigned by no one person, in no scheme, and
+  not withdrawn to the bin.
+  """
+  @spec household_names(Ecto.UUID.t()) :: [Nomen.t()]
+  def household_names(res_id) do
+    Repo.all(
+      from n in Nomen,
+        where: n.res_id == ^res_id and n.provenance == :local,
+        where: is_nil(n.assigner_id) and is_nil(n.scheme),
+        where: n.id not in subquery(from r in RecycledRes, select: r.res_id),
+        where: n.id not in subquery(from t in Tombstone, select: t.res_id)
+    )
+  end
+
+  @doc """
+  Withdraws the household's own names for a res to the bin, from where each can be
+  restored. What a source named it stays, and is what it is known by again.
+  """
+  @spec withdraw_household_names(Ecto.UUID.t(), Ecto.UUID.t()) :: :ok
+  def withdraw_household_names(res_id, principal_id) do
+    for nomen <- household_names(res_id),
+        do: {:ok, _} = Lifecycle.recycle(nomen.id, principal_id)
+
+    :ok
+  end
+
+  @doc """
+  Names a res as the household names it, in place of whatever the household named it
+  before (spec-01 §7.4). The household's name is one name: two local names of one res are
+  ranked by when they were made, so a correction made second would lose to the first.
+  """
+  @spec name_for_household(Ecto.UUID.t(), String.t(), Ecto.UUID.t()) :: {:ok, Nomen.t()}
+  def name_for_household(res_id, name, principal_id) do
+    Repo.transaction(fn ->
+      :ok = withdraw_household_names(res_id, principal_id)
+      {:ok, nomen} = create_nomen(%{res_id: res_id, nomen_string: name, provenance: :local})
+      nomen
+    end)
   end
 
   @doc """
