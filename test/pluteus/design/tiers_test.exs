@@ -60,6 +60,34 @@ defmodule Pluteus.Design.TiersTest do
     end
   end
 
+  describe "A.2.7. What is drawn on a solid draws its own pair under forced colours" do
+    # A forced-colours browser keeps an authored system colour and plates text in Canvas,
+    # so Canvas ink on a solid bound to CanvasText vanishes unless the element opts out of
+    # the adjustment and renders the pair the build binds (build.ex's `@forced`).
+    @solid ~r/(?:^|\s)bg-(?:class-[a-z]+|status-[a-z]+|fill-solid)(?:\s|$)/
+
+    test "every class string with a solid ground opts out of the adjustment" do
+      for path <- sources(),
+          String.ends_with?(path, [".ex", ".heex"]),
+          {line, number} <- Enum.with_index(String.split(File.read!(path), "\n"), 1),
+          class <- Regex.scan(~r/"([^"]*)"/, line, capture: :all_but_first) |> List.flatten(),
+          class =~ @solid,
+          not String.contains?(class, "forced-color-adjust-none") do
+        flunk(
+          "#{Path.relative_to(path, File.cwd!())}:#{number} draws on a solid without " <>
+            "forced-color-adjust-none, so its words vanish into the plate: #{class}"
+        )
+      end
+    end
+
+    test "a solid ground is caught and a solid hover rung or an accent is not" do
+      assert "bg-class-audio text-on-class" =~ @solid
+      assert "rounded bg-status-error px-2" =~ @solid
+      refute "hover:bg-fill-solid-strong" =~ @solid
+      refute "w-24 accent-fill-solid" =~ @solid
+    end
+  end
+
   # Each primitive under every utility prefix Tailwind generates it for.
   defp primitive_classes do
     names =
