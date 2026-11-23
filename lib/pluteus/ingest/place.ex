@@ -22,6 +22,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Actor
   alias Pluteus.Annotations
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Addressing
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.DigitalItem
@@ -35,6 +36,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.IssuerKey
   alias Pluteus.Ingest.NarrationKey
+  alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.ReleaseKey
   alias Pluteus.Ingest.SerialKey
@@ -389,8 +391,23 @@ defmodule Pluteus.Ingest.Place do
   # against the whole reading, so each is shifted past the parts that come before it. A
   # chapter at nought in part two is an hour into the reading, and recording it at nought
   # would put it in part one.
+  #
+  # Files reach the inbox in no order the reading promises, so a part may arrive after one
+  # that follows it. That later part was offset past the parts placed before it and not
+  # past this one, so every region of the reading from where this part begins is moved on
+  # by this part's length before this part's own are recorded.
   defp record_chapters(acquisition, narration, sequence) do
     offset = parts_before(narration, sequence)
+    length = stated_duration_ms(acquisition.probe)
+
+    Repo.update_all(
+      from(a in Address,
+        where:
+          a.target_id == ^narration.manifestation_id and a.selector_type == :temporal and
+            a.start_ms >= ^offset
+      ),
+      inc: [start_ms: length, end_ms: length]
+    )
 
     for chapter <- Streams.chapters(acquisition.probe) do
       {:ok, %{address: address}} =
@@ -721,26 +738,7 @@ defmodule Pluteus.Ingest.Place do
   # identifier is the asset's.
   defp record_probe(%Acquisition{probe: nil}), do: :states_none
 
-  defp record_probe(acquisition) do
-    {:ok, derivation} =
-      Annotations.record_derivation(%{
-        tool: "ffprobe",
-        version: Streams.ffprobe_version(),
-        input_id: acquisition.id,
-        parameters: %{},
-        derived_at: DateTime.utc_now()
-      })
-
-    {:ok, _} =
-      Annotations.annotate(%{
-        target_id: acquisition.id,
-        body_type: "probe",
-        body: acquisition.probe,
-        derivation_id: derivation.id
-      })
-
-    :recorded
-  end
+  defp record_probe(acquisition), do: Probe.record(acquisition.id, acquisition.probe)
 
   # spec-01 §8.4. How much of the holding there is, in the unit its medium is
   # measured along. Every normalized position is a fraction of this figure, and
