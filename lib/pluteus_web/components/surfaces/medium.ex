@@ -43,7 +43,7 @@ defmodule PluteusWeb.Surfaces.Medium do
         id="surface-back"
         onclick="history.back()"
         class={[
-          "min-h-target-pointer shrink-0 rounded-md px-4",
+          "min-h-target-touch shrink-0 rounded-md px-4",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
@@ -65,7 +65,7 @@ defmodule PluteusWeb.Surfaces.Medium do
         :if={@about}
         id="surface-about"
         navigate={@about}
-        class="min-h-target-pointer inline-flex shrink-0 items-center gap-2 px-3 text-body-md text-on-surface-strong"
+        class="min-h-target-touch inline-flex shrink-0 items-center gap-2 px-3 text-body-md text-on-surface-strong"
       >
         <.icon name="hero-information-circle-mini" />
         <span class="border-b-[length:var(--sys-border-width-hairline)] border-border-strong">
@@ -78,7 +78,7 @@ defmodule PluteusWeb.Surfaces.Medium do
         id="surface-alternatives"
         navigate={@alternatives.at}
         class={[
-          "min-h-target-pointer inline-flex shrink-0 items-center rounded-md px-4",
+          "min-h-target-touch inline-flex shrink-0 items-center rounded-md px-4",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
@@ -282,7 +282,7 @@ defmodule PluteusWeb.Surfaces.Medium do
           id="player-fullscreen"
           data-act="fullscreen"
           class={[
-            "min-h-target-pointer shrink-0 rounded-md px-4",
+            "min-h-target-touch shrink-0 rounded-md px-4",
             "border-[length:var(--sys-border-width-component)] border-border-strong",
             "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong",
             "disabled:text-on-surface-muted disabled:opacity-100"
@@ -350,7 +350,7 @@ defmodule PluteusWeb.Surfaces.Medium do
   defp accent do
     [
       "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
-      "rounded-full bg-fill-subtle text-on-surface-muted disabled:opacity-100"
+      "rounded-md bg-fill-subtle text-on-surface-muted disabled:opacity-100"
     ]
   end
 end
