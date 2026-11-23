@@ -391,24 +391,13 @@ defmodule Pluteus.Music do
       found.credits[{found.works[track_id], :artist}]
   end
 
-  # A member's correction outranks placement's credits of the same role: where
-  # a work or an expression carries credits of several provenances in a role,
-  # only the most authoritative are read.
   defp effective_credits(work_ids, expression_ids) do
-    ranks = Nomen.provenance_rank()
-
     Repo.all(
-      from c in Credit, where: c.work_id in ^work_ids or c.expression_id in ^expression_ids
+      from c in Credit.in_force(),
+        where: c.work_id in ^work_ids or c.expression_id in ^expression_ids,
+        order_by: c.position
     )
     |> Enum.group_by(&{&1.work_id || &1.expression_id, &1.role})
-    |> Map.new(fn {key, credits} ->
-      best = Enum.min_by(credits, &Enum.find_index(ranks, fn p -> p == &1.provenance end))
-
-      {key,
-       credits
-       |> Enum.filter(&(&1.provenance == best.provenance))
-       |> Enum.sort_by(& &1.position)}
-    end)
   end
 
   defp artists(nil, _names), do: []
