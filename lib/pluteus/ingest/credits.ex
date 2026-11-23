@@ -247,6 +247,40 @@ defmodule Pluteus.Ingest.Credits do
     artist
   end
 
+  @doc """
+  Brings a work's creators (LRM-R5) into line with the credits on it in force.
+
+  Placement makes every agent a work's tags credit one of its creators. A member's
+  correction outranks some of those credits, and an agent credited only by outranked ones
+  no longer made the work as far as anything reads it, so it stops being a creator; an
+  agent the member credited becomes one. A creator no credit on the work names was
+  recorded by something other than a credit, and is left as it is.
+  """
+  @spec creators_in_force(Ecto.UUID.t()) :: :ok
+  def creators_in_force(work_id) do
+    in_force =
+      Repo.all(
+        from c in Credit.in_force(),
+          where: c.work_id == ^work_id and not is_nil(c.agent_id),
+          distinct: true,
+          select: c.agent_id
+      )
+
+    {_count, _} =
+      Repo.delete_all(
+        from w in WorkCreator,
+          where: w.work_id == ^work_id and w.agent_id not in ^in_force,
+          where:
+            w.agent_id in subquery(
+              from c in Credit, where: c.work_id == ^work_id, select: c.agent_id
+            )
+      )
+
+    for agent_id <- in_force, do: credit_creator(work_id, agent_id)
+
+    :ok
+  end
+
   defp credit_creator(work_id, agent_id) do
     credited =
       Repo.exists?(
