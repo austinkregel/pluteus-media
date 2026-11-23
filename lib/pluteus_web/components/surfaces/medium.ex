@@ -69,7 +69,7 @@ defmodule PluteusWeb.Surfaces.Medium do
       >
         <.icon name="hero-information-circle-mini" />
         <span class="border-b-[length:var(--sys-border-width-hairline)] border-border-strong">
-          About this {String.downcase(Surfaces.category_icon(@category).name)}
+          About this {String.downcase(Surfaces.category_icon(@category).one)}
         </span>
       </.link>
 
@@ -105,7 +105,7 @@ defmodule PluteusWeb.Surfaces.Medium do
     ~H"""
     <span class="flex items-center gap-2 text-body-sm text-on-surface-muted">
       <.icon name={Surfaces.category_icon(@category).glyph} class={hue(@category)} />
-      {Surfaces.category_icon(@category).name}
+      {Surfaces.category_icon(@category).one}
     </span>
     """
   end
