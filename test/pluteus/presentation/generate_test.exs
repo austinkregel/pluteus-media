@@ -164,6 +164,45 @@ defmodule Pluteus.Presentation.GenerateTest do
     end
   end
 
+  describe "an audio holding's own picture is its image" do
+    test "the picture a file embeds is drawn at the profile's width", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
+      subject = manifestation_of(track)
+
+      {:ok, made} = Generate.run(subject, "image-640")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      # The embedded still is 64x48, so the profile's ceiling leaves it there.
+      assert {made.width, made.height} == {64, 48}
+      assert made.media_type == "image/jpeg"
+      assert made.source_asset_id == Normalize.master_of(track.digital_item_id).id
+    end
+
+    test "the picture copied out to draw it from does not stay", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
+      subject = manifestation_of(track)
+
+      {:ok, made} = Generate.run(subject, "image-160")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      refute Storage.exists?(Presentation.location_for(subject, "picture", 0, "mjpeg"))
+    end
+
+    test "a file embedding no picture has no image", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac)})
+
+      assert Generate.run(manifestation_of(track), "image-640") ==
+               {:refused, :profile_does_not_apply}
+    end
+
+    test "one picture is not a holding of pages", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
+
+      assert {:error, "holding_has_no_pages", %{page: 2}} =
+               Generate.run(manifestation_of(track), "image-640", 2)
+    end
+  end
+
   describe "29. Every derivative has its orientation applied" do
     test "an image stating a quarter turn comes out turned", %{inbox: inbox} do
       # Orientation 6 is a 90 degree clockwise rotation, so a 64x48 source becomes
