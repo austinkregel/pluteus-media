@@ -105,7 +105,7 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   defp not_played(category) do
-    "A #{Surfaces.category_icon(category).name |> String.downcase()} is not something " <>
+    "A #{Surfaces.category_icon(category).one |> String.downcase()} is not something " <>
       "that plays, so there is nowhere to start it."
   end
 
@@ -842,7 +842,7 @@ defmodule PluteusWeb.BrowseLive do
   defp ink(mark), do: hue(mark.class)
 
   defp kind(:unkinded, _members), do: Absence.words("not_yet_examined")
-  defp kind(mark, members), do: "#{mark.name}#{gathered(mark, members)}"
+  defp kind(mark, members), do: "#{mark.one}#{gathered(mark, members)}"
 
   # Who it is by, then what it is, then what it is held as. The last is what tells two
   # editions of one book apart: both are documents by nobody, and one is an EPUB and the
