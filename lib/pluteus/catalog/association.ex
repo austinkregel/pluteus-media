@@ -20,7 +20,9 @@ defmodule Pluteus.Catalog.Association do
   use Ecto.Schema
 
   import Ecto.Changeset
+  import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
 
@@ -53,6 +55,38 @@ defmodule Pluteus.Catalog.Association do
   """
   @spec same_thing() :: String.t()
   def same_thing, do: Refinements.name!("same-thing")
+
+  @doc """
+  The associations in force, as a query a reader of a member-correctable relation starts
+  from, bound as `:association`.
+
+  Where one res is associated under one refinement from several layers, only the most
+  authoritative layer's associations are in force: a publisher or a date a member stated
+  replaces what placement read, which stays recorded beside it. A relation every layer
+  adds to rather than replaces — §7.5's `same-thing` among them — is read from the table
+  itself.
+  """
+  @spec in_force() :: Ecto.Query.t()
+  def in_force do
+    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
+
+    from a in __MODULE__,
+      as: :association,
+      where:
+        not exists(
+          from o in __MODULE__,
+            where: o.subject_id == parent_as(:association).subject_id,
+            where: o.refinement == parent_as(:association).refinement,
+            where:
+              fragment(
+                "array_position(?::text[], ?::text) < array_position(?::text[], ?::text)",
+                ^ranks,
+                o.provenance,
+                ^ranks,
+                parent_as(:association).provenance
+              )
+        )
+  end
 
   def changeset(association, attrs) do
     association
