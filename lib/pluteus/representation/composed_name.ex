@@ -201,8 +201,9 @@ defmodule Pluteus.Representation.ComposedName do
   defp sentence(<<first::utf8, rest::binary>>),
     do: String.upcase(<<first::utf8>>) <> rest <> "."
 
-  # A work's creators and the agents credited on it, which is what §6.3 reaches
-  # for. Both are gathered for the whole page at once.
+  # A work's creators and the agents credited on it in force, which is what §6.3 reaches
+  # for, so a name composed for a client says who the interface says. Both are gathered
+  # for the whole page at once.
   defp agents_of(works) do
     work_ids = works |> Map.values() |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
@@ -216,7 +217,7 @@ defmodule Pluteus.Representation.ComposedName do
 
     credits =
       Repo.all(
-        from c in Credit,
+        from c in Credit.in_force(),
           where: c.work_id in ^work_ids and not is_nil(c.agent_id),
           order_by: [c.role, c.position],
           select: {c.work_id, c.agent_id}
