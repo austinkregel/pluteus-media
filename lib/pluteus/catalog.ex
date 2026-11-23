@@ -673,6 +673,22 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
+  The res one res is associated with under a refinement, by the most authoritative layer
+  that associates it with any (`Pluteus.Catalog.Association.in_force/0`): where a member
+  said, what the member said, and otherwise what placement read. In the order they were
+  recorded.
+  """
+  @spec in_force(Ecto.UUID.t(), String.t()) :: [Ecto.UUID.t()]
+  def in_force(subject_id, refinement) do
+    Repo.all(
+      from a in Association.in_force(),
+        where: a.subject_id == ^subject_id and a.refinement == ^refinement,
+        order_by: [asc: a.inserted_at, asc: a.object_id],
+        select: a.object_id
+    )
+  end
+
+  @doc """
   Every res associated with the given one under a refinement, in either
   direction.
   """
