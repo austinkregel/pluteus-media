@@ -27,7 +27,10 @@ defmodule Pluteus.Ingest.PlacementTest do
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Work
+  alias Pluteus.Consumption
+  alias Pluteus.Consumption.PlayQueue
   alias Pluteus.Dedup
+  alias Pluteus.Events.ResumePosition
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Credits
@@ -40,6 +43,7 @@ defmodule Pluteus.Ingest.PlacementTest do
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
   alias Pluteus.Presentation.Geometry
+  alias Pluteus.PrincipalFixtures
   alias Pluteus.Principals
   alias Pluteus.Storage
   alias Pluteus.StorageFixtures
@@ -1052,6 +1056,78 @@ defmodule Pluteus.Ingest.PlacementTest do
                Streams.duration_ms(first.probe) + Streams.duration_ms(second.probe)
 
       assert three.end_ms - three.start_ms == 6000
+    end
+
+    test "a part arriving after one that follows it moves where a person stopped past it",
+         %{inbox: inbox} do
+      # Someone listening before part two arrived stopped a second into part three, which
+      # was then a second past part one. Once part two is placed, the same place in the
+      # book is part two's length further on, and a resume at the old figure would replay
+      # part two's ending as if it were part three.
+      prefix = unique_prefix()
+
+      part = fn number ->
+        reading(
+          book: prefix,
+          chapters: [{"Part #{number}", {0, 6000}}],
+          tags: %{"track" => "#{number}"}
+        )
+      end
+
+      [first, _third] =
+        ingest!(inbox, %{"#{prefix}/01.m4b" => part.(1), "#{prefix}/03.m4b" => part.(3)})
+
+      reading = manifestation_of(first)
+      {:ok, principal} = Principals.create_principal(%{role: "member"})
+      device = PrincipalFixtures.a_device(principal.id, "a phone").id
+      stopped = Streams.duration_ms(first.probe) + 1000
+      before_it = 500
+
+      {:ok, _} =
+        %ResumePosition{}
+        |> ResumePosition.changeset(%{
+          principal_id: principal.id,
+          res_id: reading,
+          device_id: device,
+          position: stopped,
+          unit: :millisecond,
+          reported_at: DateTime.utc_now(),
+          sequence: 1,
+          playing: false
+        })
+        |> Repo.insert()
+
+      {:ok, _} =
+        Consumption.save_play_queue(
+          principal.id,
+          [%{res_id: reading, queued_from: nil}],
+          0,
+          stopped,
+          device
+        )
+
+      {:ok, other} = Principals.create_principal(%{role: "member"})
+      elsewhere = PrincipalFixtures.a_device(other.id, "a laptop").id
+
+      {:ok, _} =
+        Consumption.save_play_queue(
+          other.id,
+          [%{res_id: reading, queued_from: nil}],
+          0,
+          before_it,
+          elsewhere
+        )
+
+      [second] = ingest!(inbox, %{"#{prefix}/02.m4b" => part.(2)})
+      moved = stopped + Streams.duration_ms(second.probe)
+
+      assert [%{position: ^moved}] =
+               Repo.all(from r in ResumePosition, where: r.principal_id == ^principal.id)
+
+      assert %{position_ms: ^moved} = Repo.get!(PlayQueue, principal.id)
+
+      # A place in part one is before the part that arrived, so it is where it was.
+      assert %{position_ms: ^before_it} = Repo.get!(PlayQueue, other.id)
     end
 
     test "a container stating no chapters produces none", %{inbox: inbox} do
