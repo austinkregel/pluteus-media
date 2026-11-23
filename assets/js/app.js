@@ -79,67 +79,105 @@ const Focus = {
   }
 }
 
-// WAI-ARIA's combobox with a list: focus stays in the field, the arrow keys move which
-// option is active, Enter takes the active one and Escape empties the field. The options
-// are the server's; which one is active is this field's own, kept across the patches that
-// replace them and reset to the first when the list it moved through is gone.
-const Combobox = {
+// A field finding someone, and what it found as native buttons beneath it. Focus moves for
+// real: the down arrow from the field reaches the first, the arrows move between them, the
+// up arrow from the first and Escape go back to the field, and a printable key goes back
+// to the field with the character it types. Enter in the field never submits the form,
+// since what was typed is a search and a name is added only by the button that says so.
+//
+// The field carries what the list beneath it was found for. Until that is what the field
+// holds — the field sends after a pause, and the answer takes a round trip — the list is
+// answering earlier text, so it is made inert and the line beneath the field says it is
+// looking: no key, pointer or tab reaches what was found for something else. The same four
+// directions, confirm and back serve a remote, and the down arrow past the last offer
+// leaves the list for whatever follows it.
+const Finder = {
   mounted() {
-    this.active = 0
-    this.stale = false
-    // What was typed is sent after a pause, so until the answer arrives the options in the
-    // page are what the previous text found, and Enter must not take one of them.
-    this.el.addEventListener("input", () => { this.stale = true })
     this.el.addEventListener("keydown", (event) => this.key(event))
+    this.el.addEventListener("input", (event) => {
+      if (event.target === this.field()) this.mark()
+    })
+    // A patch replaces the list and moves `data-found` without any input event, so the
+    // fieldset is watched for both.
+    this.observer = new MutationObserver(() => this.mark())
+    this.observer.observe(this.el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-found"]
+    })
     this.mark()
+    this.el.addEventListener("click", (event) => {
+      if (!event.target.closest("[data-offer]")) return
+      // The server empties the field it found from; a field with focus is not patched, so
+      // it is emptied here to say the same, and focus returns to it for the next name.
+      const field = this.field()
+      field.value = ""
+      field.focus()
+    })
   },
 
-  updated() {
-    this.stale = false
-    const count = this.options().length
-    if (this.active >= count) this.active = 0
-    this.mark()
-  },
+  destroyed() { this.observer.disconnect() },
 
-  key(event) {
-    const options = this.options()
+  field() { return this.el.querySelector("input[data-found]") },
 
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (options.length === 0) return
-      event.preventDefault()
-      const step = event.key === "ArrowDown" ? 1 : -1
-      this.active = (this.active + step + options.length) % options.length
-      this.mark()
-    } else if (event.key === "Enter") {
-      // Enter in this field never submits the form: what was typed is a search, and a
-      // name is added only by the option that says it will be.
-      event.preventDefault()
-      const chosen = options[this.active]
-      if (!chosen || this.stale) return
-      this.el.value = ""
-      this.active = 0
-      chosen.click()
-    } else if (event.key === "Escape" && this.el.value !== "") {
-      event.preventDefault()
-      this.el.value = ""
-      this.el.dispatchEvent(new Event("input", {bubbles: true}))
-    }
-  },
+  offers() { return [...this.el.querySelectorAll("[data-offer]")] },
 
-  // The list is named by aria-controls only while it is drawn.
-  options() {
-    const controls = this.el.getAttribute("aria-controls")
-    const list = controls && document.getElementById(controls)
-    return list ? [...list.querySelectorAll('[role="option"]')] : []
+  stale() {
+    const field = this.field()
+    return field.value.trim() !== field.dataset.found
   },
 
   mark() {
-    const options = this.options()
-    options.forEach((option, index) => option.setAttribute("aria-selected", String(index === this.active)))
+    const stale = this.stale()
+    const list = this.el.querySelector("[data-offers]")
+    if (list) {
+      list.inert = stale
+      list.toggleAttribute("aria-busy", stale)
+    }
+    this.el.querySelector("[data-found-words]").hidden = stale
+    this.el.querySelector("[data-looking]").hidden = !stale
+  },
 
-    const active = options[this.active]
-    if (active) this.el.setAttribute("aria-activedescendant", active.id)
-    else this.el.removeAttribute("aria-activedescendant")
+  // The control after the list in the document's order, which is where the down arrow
+  // goes from the last offer.
+  after(last) {
+    const all = [...document.querySelectorAll(focusable)].filter(reachable)
+    return all[all.indexOf(last) + 1]
+  },
+
+  key(event) {
+    const field = this.field()
+    const offers = this.offers()
+    const at = offers.indexOf(event.target)
+
+    if (event.target === field) {
+      if (event.key === "Enter") {
+        event.preventDefault()
+      } else if (event.key === "ArrowDown" && offers.length > 0 && !this.stale()) {
+        event.preventDefault()
+        offers[0].focus()
+      } else if (event.key === "Escape" && field.value !== "") {
+        event.preventDefault()
+        field.value = ""
+        field.dispatchEvent(new Event("input", {bubbles: true}))
+      }
+    } else if (at >= 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault()
+        const next = at < offers.length - 1 ? offers[at + 1] : this.after(offers[at])
+        if (next) next.focus()
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault()
+        if (at === 0) field.focus()
+        else offers[at - 1].focus()
+      } else if (event.key === "Escape") {
+        event.preventDefault()
+        field.focus()
+      } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== " ") {
+        field.focus()
+      }
+    }
   }
 }
 
@@ -433,7 +471,6 @@ const MediaSession = {
     this.on("#transport-mute", "click", (control) => this.toggleMute(control))
 
     this.roving()
-    this.speeds()
     this.stepping()
   },
 
@@ -483,25 +520,6 @@ const MediaSession = {
     if (next) next.disabled = at === chapters.length - 1 && next.dataset.entry !== "true"
 
     return {chapter: chapters[at], at, of: chapters.length}
-  },
-
-  // A radio group is one tab stop, and the arrow keys move the choice within it. The
-  // group is drawn only while spoken word is playing, so the keys are taken where they
-  // arrive rather than bound to a group that may not exist yet.
-  speeds() {
-    this.el.addEventListener("keydown", (event) => {
-      const group = event.target.closest("#transport-speed")
-      const moves = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}
-      if (!group || !(event.key in moves)) return
-
-      event.preventDefault()
-      const choices = [...group.querySelectorAll('[role="radio"]')]
-      const here = choices.findIndex((choice) => choice.getAttribute("aria-checked") === "true")
-      const next = choices[(here + moves[event.key] + choices.length) % choices.length]
-
-      next.click()
-      next.focus()
-    })
   },
 
   on(selector, event, handle) {
@@ -800,7 +818,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, Combobox, Focus, MediaSession, Player, Waveform},
+  hooks: {...colocatedHooks, Finder, Focus, MediaSession, Player, Waveform},
 })
 
 // Show progress bar on live navigation and form submits.
