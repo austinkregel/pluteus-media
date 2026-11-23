@@ -236,7 +236,7 @@ defmodule PluteusWeb.SurfaceLive do
         found: found
     }
 
-    {:noreply, assign(socket, :correcting, draft)}
+    {:noreply, socket |> assign(:correcting, draft) |> found_said(params["_target"], draft)}
   end
 
   def handle_event("draft-remove", %{"field" => key, "index" => index}, socket) do
@@ -795,6 +795,22 @@ defmodule PluteusWeb.SurfaceLive do
   end
 
   defp acknowledged(socket, said), do: assign(socket, recorded: said, announcement: said)
+
+  # §17.7: what a field finding someone found is said through the shell's live region,
+  # which is rendered unconditionally, rather than one drawn with the form. Only the field
+  # typed into speaks; a change to any other field says nothing of it.
+  defp found_said(socket, ["find", key], draft) do
+    field = Map.fetch!(@agent_fields, key)
+    term = String.trim(draft.find[field])
+
+    assign(
+      socket,
+      :announcement,
+      Listen.found_in_words(field, term, Listen.offers(field, term, draft.found[field]))
+    )
+  end
+
+  defp found_said(socket, [other], _draft) when other in ["name", "issued"], do: socket
 
   # The cover a reading is known by: a cover held beside it, or else the picture its own
   # file carries (spec-07 §6.4 answers a cover the same two ways). Where the cover's width
