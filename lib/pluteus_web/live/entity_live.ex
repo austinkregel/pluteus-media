@@ -210,9 +210,7 @@ defmodule PluteusWeb.EntityLive do
 
       name ->
         {:ok, _nomen} =
-          Actor.as(principal, fn ->
-            Catalog.create_nomen(%{res_id: res.id, nomen_string: name, provenance: :local})
-          end)
+          Actor.as(principal, fn -> Catalog.name_for_household(res.id, name, principal) end)
 
         {:noreply,
          socket
