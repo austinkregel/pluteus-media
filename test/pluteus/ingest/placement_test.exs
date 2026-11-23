@@ -1023,6 +1023,37 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert two.start_ms == Streams.duration_ms(first.probe)
     end
 
+    test "a part arriving after one that follows it moves that one's chapters past it",
+         %{inbox: inbox} do
+      # Files reach the inbox in no order a reading promises. Part three placed before part
+      # two is offset past part one alone, so part two's arrival moves it past part two.
+      prefix = unique_prefix()
+
+      part = fn number ->
+        reading(
+          book: prefix,
+          chapters: [{"Part #{number}", {0, 6000}}],
+          tags: %{"track" => "#{number}"}
+        )
+      end
+
+      [first, _third] =
+        ingest!(inbox, %{"#{prefix}/01.m4b" => part.(1), "#{prefix}/03.m4b" => part.(3)})
+
+      [second] = ingest!(inbox, %{"#{prefix}/02.m4b" => part.(2)})
+
+      assert [one, two, three] = chapters_of(first)
+      assert Enum.map([one, two, three], &names(&1.id)) == [["Part 1"], ["Part 2"], ["Part 3"]]
+
+      assert one.start_ms == 0
+      assert two.start_ms == Streams.duration_ms(first.probe)
+
+      assert three.start_ms ==
+               Streams.duration_ms(first.probe) + Streams.duration_ms(second.probe)
+
+      assert three.end_ms - three.start_ms == 6000
+    end
+
     test "a container stating no chapters produces none", %{inbox: inbox} do
       prefix = unique_prefix()
 
