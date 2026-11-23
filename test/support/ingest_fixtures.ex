@@ -127,7 +127,8 @@ defmodule Pluteus.IngestFixtures do
   A reading in an MP4 container, which is the shape a published one arrives in.
 
   `chapters` are `{title, {from_ms, to_ms}}` within this file, as a container states them:
-  a part of a reading in several files numbers its own chapters from nought.
+  a part of a reading in several files numbers its own chapters from nought. `art: true`
+  embeds a picture as the file's own cover.
   """
   @spec reading(keyword()) :: binary()
   def reading(opts) do
@@ -137,7 +138,12 @@ defmodule Pluteus.IngestFixtures do
         Map.new(opts[:tags] || %{})
       )
 
-    media!(:m4b, duration: opts[:duration] || 6, chapters: opts[:chapters], tags: tags)
+    media!(:m4b,
+      duration: opts[:duration] || 6,
+      chapters: opts[:chapters],
+      tags: tags,
+      art: opts[:art]
+    )
   end
 
   @doc """
@@ -334,7 +340,7 @@ defmodule Pluteus.IngestFixtures do
     * `:mp3` — lossy audio
     * `:m4b` — lossy audio in an MP4 container, which separates several values in
       one tag with a comma where ID3 and Vorbis use a semicolon; `chapters:` are
-      `{title, {from_ms, to_ms}}` pairs
+      `{title, {from_ms, to_ms}}` pairs, and `art: true` embeds a JPEG as its cover
     * `:bursts` — a tone in short bursts separated by silence
     * `:wav` — PCM audio
     * `:film` — a Matroska container of lossy H.264 video and the audio
@@ -378,18 +384,9 @@ defmodule Pluteus.IngestFixtures do
   defp output_name(:large_still), do: "out.png"
 
   defp args(:flac, opts, dir) do
-    art =
-      if opts[:art] do
-        art = Path.join(dir, "art.jpg")
-        ffmpeg!(still() ++ [art])
+    {picture, mapped, _after_picture} = picture(opts[:art], dir)
 
-        ["-i", art, "-map", "0", "-map", "1", "-c:a", "flac", "-c:v", "copy"] ++
-          ["-disposition:v", "attached_pic"]
-      else
-        []
-      end
-
-    tone(opts) ++ art ++ tags(stated(opts))
+    tone(opts) ++ picture ++ mapped ++ ["-c:a", "flac"] ++ tags(stated(opts))
   end
 
   defp args(:cd_flac, opts, _dir) do
@@ -415,11 +412,22 @@ defmodule Pluteus.IngestFixtures do
   defp args(:wav, opts, _dir), do: tone(opts)
 
   # The MP4 muxer writes only the keys it has an atom for and drops the rest, `publisher`
-  # among them, unless told to keep every key a fixture was given.
+  # among them, unless told to keep every key a fixture was given. Keeping every key
+  # writes them where a cover has no place, so a file embedding a picture is written
+  # with only the keys that have an atom.
+  #
+  # The picture is the second input where there is one, so the chapters' metadata file is
+  # the input after it: an output option such as `-map_metadata` placed before an `-i`
+  # would be taken as that input's.
   defp args(:m4b, opts, dir) do
+    {picture, mapped, after_picture} = picture(opts[:art], dir)
+    every_key = if opts[:art], do: [], else: ["-movflags", "use_metadata_tags"]
+
     tone(opts) ++
-      chapters(opts[:chapters], dir) ++
-      ["-c:a", "aac", "-movflags", "use_metadata_tags"] ++ tags(opts[:tags] || %{})
+      picture ++
+      chapters(opts[:chapters], dir, after_picture) ++
+      mapped ++
+      ["-c:a", "aac"] ++ every_key ++ tags(opts[:tags] || %{})
   end
 
   defp args(:film, opts, _dir) do
@@ -501,11 +509,26 @@ defmodule Pluteus.IngestFixtures do
   defp track_title(_index, nil), do: []
   defp track_title(index, title), do: ["-metadata:s:a:#{index}", "title=#{title}"]
 
-  # Chapters travel in a metadata file rather than on the command line, so they are
-  # written beside the output and read back in as a second input.
-  defp chapters(nil, _dir), do: []
+  # A JPEG embedded as the file's own cover: the input, the streams mapped into the output
+  # with the picture marked as attached rather than as video, and the index the next input
+  # takes.
+  defp picture(nil, _dir), do: {[], [], 1}
 
-  defp chapters(chapters, dir) do
+  defp picture(true, dir) do
+    art = Path.join(dir, "art.jpg")
+    ffmpeg!(still() ++ [art])
+
+    {["-i", art],
+     ["-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic"], 2}
+  end
+
+  # Chapters travel in a metadata file rather than on the command line, so they are
+  # written beside the output and read back in as the input `input` numbers.
+  defp chapters(chapters, dir, input \\ 1)
+
+  defp chapters(nil, _dir, _input), do: []
+
+  defp chapters(chapters, dir, input) do
     path = Path.join(dir, "chapters.txt")
 
     body =
@@ -521,7 +544,7 @@ defmodule Pluteus.IngestFixtures do
 
     File.write!(path, ";FFMETADATA1\n" <> body)
 
-    ["-i", path, "-map_metadata", "1", "-map_chapters", "1"]
+    ["-i", path, "-map_metadata", "#{input}", "-map_chapters", "#{input}"]
   end
 
   # Bounded to two threads: the suite runs many of these at once, and ffmpeg's default
