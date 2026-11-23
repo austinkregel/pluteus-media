@@ -108,9 +108,10 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The labels that issued it (LRM-R7), by the names they are known by.
+  # The labels that issued it (LRM-R7), by the names they are known by, a label a member
+  # named outranking the one its tags named.
   defp issuers(release_id, profile) do
-    agents = Catalog.associated(release_id, Refinements.name!("issued-by"))
+    agents = Catalog.in_force(release_id, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
 
     for agent <- agents, names[agent], do: names[agent].nomen_string
