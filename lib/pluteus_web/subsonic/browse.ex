@@ -327,8 +327,7 @@ defmodule PluteusWeb.Subsonic.Browse do
   defp embedded_picture(%Song{original: nil}), do: nil
 
   defp embedded_picture(%Song{original: original, probe: probe}) do
-    stream =
-      Enum.find(probe["streams"] || [], &(get_in(&1, ["disposition", "attached_pic"]) == 1))
+    stream = Streams.attached_picture(probe)
 
     if stream do
       {bytes, 0} =
