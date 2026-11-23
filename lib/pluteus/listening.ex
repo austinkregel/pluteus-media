@@ -74,7 +74,7 @@ defmodule Pluteus.Listening do
   def credited(work_id, %Profile{} = profile) do
     credits =
       Repo.all(
-        from c in Credit,
+        from c in Credit.in_force(),
           left_join: x in Expression,
           on: x.id == c.expression_id,
           where: c.work_id == ^work_id or x.work_id == ^work_id,
