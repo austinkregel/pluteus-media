@@ -113,7 +113,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <div class="flex min-w-0 flex-col gap-2 [grid-area:identity]">
       <span class="flex items-center gap-2 text-body-md text-on-surface-muted">
         <.icon name={@mark.glyph <> "-mini"} class="text-class-audio" />
-        {@mark.name}{counted(@chapters)}
+        {@mark.one}{counted(@chapters)}
       </span>
 
       <h1 id="listening-name" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
