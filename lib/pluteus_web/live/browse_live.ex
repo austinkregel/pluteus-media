@@ -638,9 +638,11 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  defp pill do
+  # A.4.3: a value offered to narrow by is a chip, at the small radius; the pill is for a
+  # facet already applied, which the query's own chips draw.
+  defp chip do
     [
-      "min-h-target-touch flex items-center gap-2 rounded-full px-4",
+      "min-h-target-touch flex items-center gap-2 rounded-sm px-4",
       "border-[length:var(--sys-border-width-component)] border-border-subtle",
       "bg-fill-subtle hover:bg-fill-subtle-strong"
     ]
@@ -800,7 +802,7 @@ defmodule PluteusWeb.BrowseLive do
       <.link id={"row-#{@res}"} navigate={@at} class="flex min-w-0 grow items-center gap-4 px-2 py-3">
         <.cover at={@cover} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
-          <span class="truncate text-body-md font-medium text-on-surface-strong">
+          <span class="truncate text-body-md text-on-surface-strong">
             {@name}<span :if={@alike} class="font-normal text-on-surface-muted"> ({@alike})</span>
           </span>
           <span class="truncate text-body-sm text-on-surface-muted">
@@ -820,7 +822,7 @@ defmodule PluteusWeb.BrowseLive do
         phx-value-res={@res}
         aria-label={"Play #{@name}"}
         class={[
-          "min-h-target-pointer min-w-target-pointer flex shrink-0 items-center justify-center",
+          "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
           "rounded-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
       >
@@ -884,12 +886,12 @@ defmodule PluteusWeb.BrowseLive do
   defp hue(class), do: Picture.hue(class)
 
   # Complete literals: a class built from a value generates no rule and renders colourless.
-  defp bar("video"), do: "bg-class-video"
-  defp bar("audio"), do: "bg-class-audio"
-  defp bar("image"), do: "bg-class-image"
-  defp bar("text"), do: "bg-class-text"
-  defp bar("software"), do: "bg-class-software"
-  defp bar("package"), do: "bg-class-package"
+  defp bar("video"), do: "bg-class-video forced-color-adjust-none"
+  defp bar("audio"), do: "bg-class-audio forced-color-adjust-none"
+  defp bar("image"), do: "bg-class-image forced-color-adjust-none"
+  defp bar("text"), do: "bg-class-text forced-color-adjust-none"
+  defp bar("software"), do: "bg-class-software forced-color-adjust-none"
+  defp bar("package"), do: "bg-class-package forced-color-adjust-none"
 
   # Who and where sit together because they are the same question asked of a holding, and
   # where cannot be answered, so the band says so beside the people it can name.
@@ -917,7 +919,7 @@ defmodule PluteusWeb.BrowseLive do
       </h2>
       <ul :if={@values != []} class="mt-3 flex flex-wrap gap-2">
         <li :for={{value, count} <- @values}>
-          <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={pill()}>
+          <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={chip()}>
             <.icon name="hero-user-mini" class="text-on-surface-muted" />
             <span class="text-body-md text-on-surface-strong">{@labels[value] || value}</span>
             <span class="font-mono text-caption text-on-surface-muted">{count}</span>
@@ -925,14 +927,14 @@ defmodule PluteusWeb.BrowseLive do
         </li>
 
         <li :if={@uncredited > 0}>
-          <span class={pill()}>
+          <span class={chip()}>
             <span class="text-body-md text-on-surface-muted">Nobody named yet</span>
             <span class="font-mono text-caption text-on-surface-muted">{@uncredited}</span>
           </span>
         </li>
 
         <li :if={@rest > 0}>
-          <button type="button" disabled class={pill()} aria-describedby="people-rest">
+          <button type="button" disabled class={chip()} aria-describedby="people-rest">
             <span class="text-body-md text-on-surface-muted">{@rest} more</span>
           </button>
           <span id="people-rest" class="sr-only">
