@@ -95,7 +95,7 @@ defmodule Pluteus.Browse.Search do
 
     credited =
       from m in subquery(matching),
-        join: c in Credit,
+        join: c in subquery(Credit.in_force()),
         on: c.agent_id == m.res_id,
         left_join: x in Expression,
         on: x.id == c.expression_id,
