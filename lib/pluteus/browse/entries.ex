@@ -400,14 +400,23 @@ defmodule Pluteus.Browse.Entries do
   A work carries as many as its manifestations were issued in, so this is a set. What a
   surface shows beside a name is the earliest of them, which is the caller's to take:
   the relation is what is recorded and the choice of one is a presentation.
+
+  A manifestation a member dated is dated as the member said and not also as its tags
+  said: a correction outranks placement's reading, which stays recorded beside it.
   """
   @spec dates() :: Ecto.Query.t()
   def dates do
     refinement = Refinements.name!("time-of-publication-or-manufacture")
 
+    corrected =
+      from c in Association,
+        where: c.refinement == ^refinement and c.provenance == :local,
+        select: c.subject_id
+
     from m in subquery(answers_for()),
       join: a in Association,
       on: a.subject_id == m.manifestation_id and a.refinement == ^refinement,
+      where: a.provenance == :local or a.subject_id not in subquery(corrected),
       join: n in Nomen,
       on: n.res_id == a.object_id and is_nil(n.assigner_id),
       distinct: true,
@@ -445,7 +454,7 @@ defmodule Pluteus.Browse.Entries do
   """
   @spec creditors() :: Ecto.Query.t()
   def creditors do
-    from c in Credit,
+    from c in Credit.in_force(),
       where: not is_nil(c.work_id),
       distinct: true,
       select: %{res_id: c.work_id, value: type(c.agent_id, :string)}
