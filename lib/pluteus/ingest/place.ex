@@ -875,13 +875,16 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # Joins the time-span holding the date, or creates it, as `release_for/4` joins a
-  # release, and held for the rest of the transaction so two placements stating one date
-  # queue on it rather than each making a span of its own.
-  #
-  # A span whose res has since been recycled or purged no longer dates anything, and a
-  # new span takes the date over.
-  defp time_span_for(date) do
+  @doc """
+  The time-span a date as stated names, joined where one holds it and created where none
+  does, and held for the rest of the transaction so two writers stating one date queue on
+  it rather than each making a span of its own. Must run inside a transaction.
+
+  A span whose res has since been recycled or purged no longer dates anything, and a new
+  span takes the date over.
+  """
+  @spec time_span_for(String.t()) :: Ecto.UUID.t()
+  def time_span_for(date) do
     now = DateTime.utc_now()
 
     {inserted, _} =
@@ -1010,10 +1013,17 @@ defmodule Pluteus.Ingest.Place do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(name), do: name
 
-  # Joins the collective agent holding the name, or creates it, as `time_span_for/1` joins
-  # a span, and held for the rest of the transaction. An agent since recycled or purged
-  # issues nothing any more, and a new agent takes the name over.
-  defp issuer_for(name) do
+  @doc """
+  The collective agent an issuer's name names, joined where one holds it and created
+  where none does, as `time_span_for/1` joins a span, and held for the rest of the
+  transaction. Must run inside a transaction.
+
+  An agent since recycled or purged issues nothing any more, and a new agent takes the
+  name over. One created is named with the provenance given: placement's reading of a
+  tag is automatic, and a name a member typed is the household's.
+  """
+  @spec issuer_for(String.t(), :automatic | :local) :: Ecto.UUID.t()
+  def issuer_for(name, provenance \\ :automatic) do
     now = DateTime.utc_now()
 
     {inserted, _} =
@@ -1026,11 +1036,12 @@ defmodule Pluteus.Ingest.Place do
 
     if inserted == 0 and live?(existing.issuer_id),
       do: existing.issuer_id,
-      else: create_issuer(existing, name)
+      else: create_issuer(existing, name, provenance)
   end
 
-  defp create_issuer(issuer_key, name) do
-    {:ok, %{res: res}} = Catalog.create_named_res(:collective_agent, automatic(name))
+  defp create_issuer(issuer_key, name, provenance) do
+    {:ok, %{res: res}} =
+      Catalog.create_named_res(:collective_agent, %{nomen_string: name, provenance: provenance})
 
     issuer_key |> Ecto.Changeset.change(issuer_id: res.id) |> Repo.update!()
 
