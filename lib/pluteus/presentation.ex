@@ -18,9 +18,11 @@ defmodule Pluteus.Presentation do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Annotations
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.Streams
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Presentation.Asset
@@ -338,13 +340,40 @@ defmodule Pluteus.Presentation do
 
   A subject whose class is unknown — nothing has been placed under it — applies to
   nothing, because there are no bytes to derive from.
+
+  A profile naming `pictured_classes` applies to a holding of one of those classes only
+  where the bytes it would be drawn from carry a picture of their own: an audiobook whose
+  file embeds its cover has that cover in every graded width, and one whose file embeds
+  none has no image at all rather than one still to be made.
   """
   @spec applies?(map(), Ecto.UUID.t()) :: boolean()
   def applies?(profile, subject_id) do
     case classification(subject_id) do
-      nil -> false
-      {:companion, kind} -> kind in Map.fetch!(profile, "companion_kinds")
-      {class, _no_kind} -> Atom.to_string(class) in Map.fetch!(profile, "classes")
+      nil ->
+        false
+
+      {:companion, kind} ->
+        kind in Map.fetch!(profile, "companion_kinds")
+
+      {class, _no_kind} ->
+        class = Atom.to_string(class)
+
+        class in Map.fetch!(profile, "classes") or
+          (class in Map.get(profile, "pictured_classes", []) and pictured?(subject_id))
+    end
+  end
+
+  # Read from the probe of the master a derivative is drawn from, which is the copy
+  # whose picture would be shown. A master nobody has probed is not yet examined, and
+  # nothing is drawn from a picture nobody has seen.
+  defp pictured?(subject_id) do
+    case source_for(subject_id) do
+      nil ->
+        false
+
+      source ->
+        probe = Annotations.current_bodies([source.id], "probe")[source.id]
+        Streams.attached_picture(probe) != nil
     end
   end
 end
