@@ -28,6 +28,9 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Representative
+  alias Pluteus.Consumption.PlayQueue
+  alias Pluteus.Consumption.PlayQueueEntry
+  alias Pluteus.Events.ResumePosition
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Container
@@ -395,18 +398,35 @@ defmodule Pluteus.Ingest.Place do
   # Files reach the inbox in no order the reading promises, so a part may arrive after one
   # that follows it. That later part was offset past the parts placed before it and not
   # past this one, so every region of the reading from where this part begins is moved on
-  # by this part's length before this part's own are recorded.
+  # by this part's length before this part's own are recorded — and so is every place a
+  # person stopped in it, or the next resume would land this part's length short of
+  # where they were.
   defp record_chapters(acquisition, narration, sequence) do
     offset = parts_before(narration, sequence)
     length = stated_duration_ms(acquisition.probe)
+    reading = narration.manifestation_id
 
     Repo.update_all(
       from(a in Address,
-        where:
-          a.target_id == ^narration.manifestation_id and a.selector_type == :temporal and
-            a.start_ms >= ^offset
+        where: a.target_id == ^reading and a.selector_type == :temporal and a.start_ms >= ^offset
       ),
       inc: [start_ms: length, end_ms: length]
+    )
+
+    Repo.update_all(
+      from(r in ResumePosition,
+        where: r.res_id == ^reading and r.unit == :millisecond and r.position >= ^offset
+      ),
+      inc: [position: length]
+    )
+
+    Repo.update_all(
+      from(q in PlayQueue,
+        join: e in PlayQueueEntry,
+        on: e.principal_id == q.principal_id and e.position == q.current_index,
+        where: e.res_id == ^reading and q.position_ms >= ^offset
+      ),
+      inc: [position_ms: length]
     )
 
     for chapter <- Streams.chapters(acquisition.probe) do
