@@ -86,13 +86,15 @@ defmodule PluteusWeb.Settings do
           phx-value-value={value}
           aria-pressed={to_string(@value == value)}
           class={[
-            "min-h-target-touch rounded-md px-3 text-body-sm",
+            "group inline-flex items-center gap-1 min-h-target-touch rounded-md px-3 text-body-sm",
             "border-[length:var(--sys-border-width-component)] border-border-strong",
             "bg-fill-subtle text-on-surface-muted hover:bg-fill-subtle-strong",
-            "aria-pressed:bg-surface-overlay aria-pressed:font-medium",
-            "aria-pressed:text-on-surface-strong"
+            "aria-pressed:bg-fill-subtle-strong aria-pressed:text-on-surface-strong"
           ]}
         >
+          <%!-- A.8.3: a fill and an ink are colour, and under forced colours they are the
+                system's for every option alike, so the chosen one carries a glyph. --%>
+          <.icon name="hero-check-circle-micro" class="hidden shrink-0 group-aria-pressed:block" />
           {said(value)}
         </button>
       </div>
