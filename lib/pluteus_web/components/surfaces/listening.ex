@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Listening do
 
   use PluteusWeb, :html
 
+  alias Pluteus.Listening.Corrections
   alias Pluteus.Listening.Facts
   alias Pluteus.Playback
   alias Pluteus.Surfaces.Registry, as: Surfaces
@@ -36,8 +37,9 @@ defmodule PluteusWeb.Surfaces.Listening do
   attr :reading, :map, required: true
   attr :cover, :any, required: true
   attr :reserved, :any, required: true
-  attr :naming, :boolean, required: true
-  attr :named, :any, required: true
+  attr :correcting, :any, required: true, doc: "the correction being drafted, or nil"
+  attr :recorded, :any, required: true, doc: "what the last correction recorded, or nil"
+  attr :corrected, :map, required: true, doc: "each field the household corrected, and when"
 
   def surface(assigns) do
     assigns =
@@ -60,8 +62,9 @@ defmodule PluteusWeb.Surfaces.Listening do
             chapters={@chapters}
             reading={@reading}
             length_ms={@length_ms}
-            naming={@naming}
-            named={@named}
+            correcting={@correcting}
+            recorded={@recorded}
+            corrected={@corrected}
           />
           <.action
             playable={@playable}
@@ -99,8 +102,9 @@ defmodule PluteusWeb.Surfaces.Listening do
   attr :chapters, :list, required: true
   attr :reading, :map, required: true
   attr :length_ms, :any, required: true
-  attr :naming, :boolean, required: true
-  attr :named, :any, required: true
+  attr :correcting, :any, required: true
+  attr :recorded, :any, required: true
+  attr :corrected, :map, required: true
 
   defp identity(assigns) do
     assigns =
@@ -130,18 +134,18 @@ defmodule PluteusWeb.Surfaces.Listening do
       </p>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <%!-- §15.3: where what the line says came from. A reading's names, credits and
-              date are read from its files' tags and from nothing else. --%>
+        <%!-- §15.3: where what the line says came from — the files' tags, or the
+              household, field by field. --%>
         <p id="listening-stated" class="text-body-sm text-on-surface-muted">
-          {stated(@reading.held_in.files)}
+          {stated(@corrected, @reading)}
         </p>
 
         <button
-          :if={!@naming}
+          :if={!@correcting}
           type="button"
           id="listening-not-right"
-          phx-click="name-it"
-          aria-label="Not right? Give this the name it should have"
+          phx-click="correct"
+          aria-label="Not right? Correct the name, the credits, the publisher or the date"
           class={[
             "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
             "border-[length:var(--sys-border-width-hairline)] border-border-strong",
@@ -152,49 +156,445 @@ defmodule PluteusWeb.Surfaces.Listening do
         </button>
       </div>
 
-      <.form
-        :if={@naming}
-        for={%{}}
-        as={:naming}
-        id="listening-naming"
-        phx-submit="rename"
-        class="flex flex-wrap items-end gap-3"
-      >
-        <label class="flex min-w-0 grow flex-col gap-1 text-body-sm text-on-surface-muted">
-          The name this should have
-          <input
-            type="text"
-            name="name"
-            value={@name}
-            required
-            phx-mounted={JS.focus()}
-            class={[
-              "min-h-target-touch rounded-md bg-surface-base px-3 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-component"
-            ]}
-          />
-        </label>
-        <button
-          type="submit"
-          id="listening-name-it"
-          class="min-h-target-touch rounded-md bg-fill-solid px-4 text-body-md font-medium text-on-fill hover:bg-fill-solid-strong"
-        >
-          Name it
-        </button>
-        <button
-          type="button"
-          id="listening-keep-name"
-          phx-click="leave-name"
-          class="min-h-target-touch rounded-md px-4 text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        >
-          Keep the name it has
-        </button>
-      </.form>
+      <.correcting
+        :if={@correcting}
+        draft={@correcting}
+        corrected={@corrected}
+        files={@reading.held_in.files}
+      />
 
-      <p :if={@named} id="listening-named" class="text-body-sm text-on-surface-muted">{@named}</p>
+      <p
+        :if={@recorded}
+        id="listening-recorded"
+        class="flex items-center gap-2 text-body-sm text-on-surface-strong"
+      >
+        <.icon name="hero-check-circle-micro" class="shrink-0" /> {@recorded}
+      </p>
     </div>
     """
   end
+
+  # §15.2's second tier: each value the line shows, a field in place. Nothing is written
+  # until Record these, and only what was changed is written then.
+  attr :draft, :map, required: true
+  attr :corrected, :map, required: true
+  attr :files, :integer, required: true
+
+  defp correcting(assigns) do
+    ~H"""
+    <.form
+      for={%{}}
+      id="listening-correcting"
+      phx-change="draft"
+      phx-submit="record-correction"
+      aria-labelledby="listening-correcting-heading"
+      class={[
+        "mt-2 flex flex-col gap-5 rounded-md bg-surface-raised p-4",
+        "border-[length:var(--sys-border-width-hairline)] border-border-component"
+      ]}
+    >
+      <h2
+        id="listening-correcting-heading"
+        class="text-title-sm font-medium text-on-surface-strong"
+      >
+        What this should say
+      </h2>
+
+      <div class="flex flex-col gap-1">
+        <label for="listening-correct-name" class="text-body-sm text-on-surface-muted">
+          The name this should have
+        </label>
+        <input
+          id="listening-correct-name"
+          type="text"
+          name="name"
+          value={@draft.name}
+          aria-describedby={described(:name, @draft, ["listening-correct-name-from"])}
+          aria-invalid={Map.has_key?(@draft.refused, :name) && "true"}
+          phx-mounted={JS.focus()}
+          class={field_class(:name, @draft)}
+        />
+        <.from field={:name} draft={@draft} corrected={@corrected} files={@files} />
+        <.refused field={:name} draft={@draft} />
+      </div>
+
+      <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+        <.agents field={:author} draft={@draft} corrected={@corrected} files={@files} />
+        <.agents field={:narrator} draft={@draft} corrected={@corrected} files={@files} />
+        <.agents field={:issuer} draft={@draft} corrected={@corrected} files={@files} />
+
+        <div class="flex flex-col gap-1">
+          <label for="listening-correct-issued" class="text-body-sm text-on-surface-muted">
+            When it was published
+          </label>
+          <input
+            id="listening-correct-issued"
+            type="text"
+            name="issued"
+            value={@draft.issued}
+            aria-describedby={
+              described(:issued, @draft, [
+                "listening-correct-issued-how",
+                "listening-correct-issued-from"
+              ])
+            }
+            aria-invalid={Map.has_key?(@draft.refused, :issued) && "true"}
+            class={field_class(:issued, @draft)}
+          />
+          <span id="listening-correct-issued-how" class="text-caption text-on-surface-muted">
+            A year, a month or a day, written 1987, 1987-06 or 1987-06-14
+          </span>
+          <.from field={:issued} draft={@draft} corrected={@corrected} files={@files} />
+          <.refused field={:issued} draft={@draft} />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          id="listening-record"
+          class="min-h-target-touch rounded-md bg-fill-solid px-4 text-body-md font-medium text-on-fill hover:bg-fill-solid-strong"
+        >
+          Record these
+        </button>
+        <button
+          type="button"
+          id="listening-leave"
+          phx-click="leave-correction"
+          class="min-h-target-touch rounded-md px-4 text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
+        >
+          Leave it as it is
+        </button>
+        <span class="text-body-sm text-on-surface-muted">
+          What the {tags(@files)} say is kept beside whatever you record.
+        </span>
+      </div>
+    </.form>
+    """
+  end
+
+  # A list of agents: each one held a button taking it off, and a field finding someone
+  # to add. The field is a combobox (WAI-ARIA's pattern): the arrow keys move through what
+  # it found, Enter takes one, and Escape empties it. A name nobody here is known by is
+  # added only by the option saying so, never by Enter on what was typed.
+  attr :field, :atom, required: true
+  attr :draft, :map, required: true
+  attr :corrected, :map, required: true
+  attr :files, :integer, required: true
+
+  defp agents(assigns) do
+    field = assigns.field
+    key = Atom.to_string(field)
+    term = String.trim(assigns.draft.find[field])
+    found = assigns.draft.found[field]
+
+    known = Enum.map(found, &%{id: &1.id, name: &1.name, said: holdings(field, &1.holdings)})
+    named? = Enum.any?(found, &(String.downcase(&1.name) == String.downcase(term)))
+
+    offers =
+      if term != "" and not named?,
+        do: known ++ [%{id: nil, name: term, said: "Nobody here is known by that name yet"}],
+        else: known
+
+    assigns =
+      assign(assigns,
+        key: key,
+        held: assigns.draft.values[field],
+        offers: offers,
+        legend: legend(field),
+        adding: adding(field)
+      )
+
+    ~H"""
+    <fieldset
+      id={"listening-correct-#{@key}"}
+      aria-describedby={described(@field, @draft, ["listening-correct-#{@key}-from"])}
+      class="flex min-w-0 flex-col gap-2"
+    >
+      <legend class="mb-2 text-body-sm text-on-surface-muted">{@legend}</legend>
+
+      <ul :if={@held != []} class="flex flex-wrap gap-2">
+        <li :for={{agent, index} <- Enum.with_index(@held)}>
+          <button
+            type="button"
+            id={"listening-#{@key}-held-#{held_as(agent)}"}
+            phx-click="draft-remove"
+            phx-value-field={@key}
+            phx-value-index={index}
+            aria-label={"Take #{agent.name} off #{in_words(@field)}"}
+            class={[
+              "flex min-h-target-touch items-center gap-2 rounded-full bg-fill-subtle py-0 pl-4 pr-3",
+              "border-[length:var(--sys-border-width-component)] border-border-strong",
+              "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
+            ]}
+          >
+            <span>{agent.name}</span> <.icon name="hero-x-mark-micro" />
+          </button>
+        </li>
+      </ul>
+
+      <label for={"listening-find-#{@key}"} class="sr-only">{@adding}</label>
+      <input
+        id={"listening-find-#{@key}"}
+        type="text"
+        name={"find[#{@key}]"}
+        value={@draft.find[@field]}
+        placeholder={@adding}
+        role="combobox"
+        aria-expanded={to_string(@offers != [])}
+        aria-controls={@offers != [] && "listening-offers-#{@key}"}
+        aria-autocomplete="list"
+        autocomplete="off"
+        phx-debounce="200"
+        phx-hook="Combobox"
+        class={field_class(@field, @draft)}
+      />
+
+      <%!-- A.6: the list is raised over the form, and its edge is what says where it ends,
+            so it takes the strong border. Which option Enter takes is said twice — a strong
+            left edge and a weight step — because a background step alone is colour alone
+            (§17.9) and is replaced under forced colours. --%>
+      <ul
+        :if={@offers != []}
+        id={"listening-offers-#{@key}"}
+        role="listbox"
+        aria-label={@legend}
+        class={[
+          "flex flex-col gap-0.5 rounded-md bg-surface-overlay p-1",
+          "border-[length:var(--sys-border-width-hairline)] border-border-strong"
+        ]}
+      >
+        <li
+          :for={{offer, index} <- Enum.with_index(@offers)}
+          id={"listening-offer-#{@key}-#{index}"}
+          role="option"
+          aria-selected={to_string(index == 0)}
+          phx-click="draft-add"
+          phx-value-field={@key}
+          phx-value-id={offer.id}
+          phx-value-name={!offer.id && offer.name}
+          class={[
+            "flex min-h-target-touch cursor-pointer flex-col justify-center gap-0.5 rounded-sm px-3 py-1",
+            "border-l-[length:var(--sys-border-width-component)] border-transparent",
+            "hover:bg-fill-subtle-strong aria-selected:border-border-strong",
+            "aria-selected:bg-fill-subtle-strong aria-selected:font-semibold"
+          ]}
+        >
+          <span class="text-body-md text-on-surface-strong">
+            {if offer.id, do: offer.name, else: new(@field, offer.name)}
+          </span>
+          <span class="text-caption text-on-surface-muted">{offer.said}</span>
+        </li>
+      </ul>
+
+      <.from field={@field} draft={@draft} corrected={@corrected} files={@files} />
+      <.refused field={@field} draft={@draft} />
+    </fieldset>
+    """
+  end
+
+  # §15.3 beneath each field: what changed in this draft, or that the household corrected
+  # it and when — with the way back — or that it is as the tags state it, or that the tags
+  # state nothing for it.
+  attr :field, :atom, required: true
+  attr :draft, :map, required: true
+  attr :corrected, :map, required: true
+  attr :files, :integer, required: true
+
+  defp from(assigns) do
+    assigns = assign(assigns, :key, Atom.to_string(assigns.field))
+
+    ~H"""
+    <span
+      id={"listening-correct-#{@key}-from"}
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-on-surface-muted"
+    >
+      {from_words(@field, @draft, @corrected, @files)}
+      <.icon
+        :if={unstated?(@field, @draft, @corrected)}
+        name="state-unknown-micro"
+        class="order-first"
+      />
+      <button
+        :if={unchanged?(@field, @draft) and Map.has_key?(@corrected, @field)}
+        type="button"
+        id={"listening-put-back-#{@key}"}
+        phx-click="put-back"
+        phx-value-field={@key}
+        class={[
+          "min-h-target-touch rounded-md px-3 text-body-sm text-on-surface-strong",
+          "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+          "hover:bg-fill-subtle-strong"
+        ]}
+      >
+        Put back what the tags say
+      </button>
+    </span>
+    """
+  end
+
+  attr :field, :atom, required: true
+  attr :draft, :map, required: true
+
+  defp refused(assigns) do
+    assigns = assign(assigns, :said, assigns.draft.refused[assigns.field])
+
+    ~H"""
+    <p
+      :if={@said}
+      id={"listening-correct-#{@field}-refused"}
+      class="flex items-center gap-2 text-body-sm text-on-surface-strong"
+    >
+      <.icon name="hero-exclamation-circle-mini" class="shrink-0 text-status-error" /> {@said}
+    </p>
+    """
+  end
+
+  # The house field (core_components.ex): its ground, its placeholder ink, and its edge
+  # taking the error colour while the field is refused.
+  defp field_class(field, draft) do
+    [
+      "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+      "placeholder:text-on-surface-muted border-[length:var(--sys-border-width-component)]",
+      if(Map.has_key?(draft.refused, field),
+        do: "border-status-error",
+        else: "border-border-component"
+      )
+    ]
+  end
+
+  # What describes a field, and why it was refused where it was: a refusal is read with
+  # the field it belongs to, not only seen beside it.
+  defp described(field, draft, ids) do
+    if Map.has_key?(draft.refused, field),
+      do: Enum.join(ids ++ ["listening-correct-#{field}-refused"], " "),
+      else: Enum.join(ids, " ")
+  end
+
+  # A chip is known by whom it holds, so taking one off leaves the next with its own
+  # identity rather than the one removed (§17.7): an agent by its identifier, and one the
+  # household names for the first time by that name.
+  defp held_as(%{id: id}) when is_binary(id), do: id
+
+  defp held_as(%{id: nil, name: name}),
+    do: "new-" <> (name |> String.downcase() |> String.replace(~r/[^\p{L}\p{N}]+/u, "-"))
+
+  defp from_words(field, draft, corrected, files) do
+    cond do
+      not unchanged?(field, draft) ->
+        changed(field, draft, corrected, files)
+
+      Map.has_key?(corrected, field) ->
+        "Corrected on #{Calendar.strftime(corrected[field], "%-d %B")}"
+
+      unstated?(field, draft, corrected) ->
+        unstated(field, files)
+
+      field in [:author, :narrator] ->
+        "As the #{tags(files)} state them"
+
+      true ->
+        "As the #{tags(files)} state it"
+    end
+  end
+
+  defp unchanged?(field, draft), do: now(field, draft) == draft.was[field]
+
+  defp unstated?(field, draft, corrected),
+    do:
+      unchanged?(field, draft) and not Map.has_key?(corrected, field) and
+        draft.was[field] in ["", []]
+
+  defp now(:name, draft), do: String.trim(draft.name)
+  defp now(:issued, draft), do: String.trim(draft.issued)
+  defp now(field, draft) when field in [:author, :narrator, :issuer], do: draft.values[field]
+
+  defp unstated(:issued, files), do: "The #{tags(files)} state none"
+
+  defp unstated(field, files) when field in [:author, :narrator, :issuer],
+    do: "The #{tags(files)} name nobody"
+
+  # What a draft changed of a list, said as who was taken off and who was added; a name
+  # or a date changed is said only to be changed.
+  defp changed(field, draft, corrected, files) when field in [:author, :narrator, :issuer] do
+    was = Enum.map(draft.was[field], & &1.name)
+    now = Enum.map(draft.values[field], & &1.name)
+
+    [
+      (was -- now) |> in_list() |> then(&(&1 && "#{&1} taken off")),
+      (now -- was) |> in_list() |> then(&(&1 && "#{&1} added"))
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join("; ")
+    |> then(&"Changed here: #{&1}.")
+    |> Kernel.<>(stated_count(field, draft, corrected, files))
+  end
+
+  defp changed(field, _draft, _corrected, _files) when field in [:name, :issued],
+    do: "Changed here."
+
+  defp stated_count(field, draft, corrected, files) do
+    if Map.has_key?(corrected, field),
+      do: "",
+      else: " The #{tags(files)} name #{in_figures(length(draft.was[field]))}."
+  end
+
+  defp in_list([]), do: nil
+
+  defp in_list(names) do
+    names
+    |> Enum.with_index()
+    |> Enum.map_join(fn {name, at} -> joined(at, length(names)) <> name end)
+  end
+
+  # A count a person reads in a sentence, in words up to twelve.
+  defp in_figures(0), do: "nobody"
+
+  defp in_figures(count) when count in 1..12,
+    do: Enum.at(~w(one two three four five six seven eight nine ten eleven twelve), count - 1)
+
+  defp in_figures(count), do: Integer.to_string(count)
+
+  defp legend(:author), do: "Written by"
+  defp legend(:narrator), do: "Read by"
+  defp legend(:issuer), do: "Published by"
+
+  defp adding(:author), do: "Add someone who wrote it"
+  defp adding(:narrator), do: "Add someone who read it"
+  defp adding(:issuer), do: "Add who published it"
+
+  defp new(:issuer, name), do: "Add “#{name}” as a publisher of its own"
+  defp new(role, name) when role in [:author, :narrator], do: "Add “#{name}” as someone new"
+
+  defp holdings(:issuer, 1), do: "Published 1 holding here"
+  defp holdings(:issuer, count), do: "Published #{count} holdings here"
+  defp holdings(role, 1) when role in [:author, :narrator], do: "Credited on 1 holding here"
+
+  defp holdings(role, count) when role in [:author, :narrator],
+    do: "Credited on #{count} holdings here"
+
+  defp tags(1), do: "file's tags"
+  defp tags(_files), do: "files' tags"
+
+  @doc """
+  How a correction's fields are said to a person, in the order the line says them.
+  """
+  @spec fields_in_words([atom()]) :: String.t()
+  def fields_in_words(fields) do
+    fields |> Enum.map(&in_words/1) |> in_list()
+  end
+
+  @doc """
+  That the tags a reading was read from are kept beside what was recorded.
+  """
+  @spec tags_kept(map()) :: String.t()
+  def tags_kept(reading), do: "The #{tags(reading.held_in.files)} are kept as they were."
+
+  defp in_words(:name), do: "the name"
+  defp in_words(:author), do: "who wrote it"
+  defp in_words(:narrator), do: "who read it"
+  defp in_words(:issuer), do: "who published it"
+  defp in_words(:issued), do: "the date"
 
   # Who it credits, each a door to their own page. Where the people who wrote it are the
   # people who read it, they are named once.
@@ -206,19 +606,22 @@ defmodule PluteusWeb.Surfaces.Listening do
         assigns,
         :said,
         if(Facts.read_by_its_authors?(assigns.credits),
-          do: [%{words: "Written and read by", agents: authors(assigns.credits)}],
+          do: [
+            %{role: :author, words: "Written and read by", agents: authors(assigns.credits)}
+          ],
           else:
             for(
               credit <- assigns.credits,
-              do: %{words: in_role(credit.role), agents: credit.agents}
+              do: %{role: credit.role, words: in_role(credit.role), agents: credit.agents}
             )
         )
       )
 
     # Written compactly and kept from the formatter: a line break between a name and the
-    # comma after it is a space a person reads.
+    # comma after it is a space a person reads. A link is known by its role as well as its
+    # agent, because one person may be credited in two (§17.7).
     ~H"""
-    <span :for={{credit, index} <- Enum.with_index(@said)} phx-no-format><span :if={index > 0}> · </span>{credit.words <> " "}<span :for={{agent, at} <- Enum.with_index(credit.agents)}>{joined(at, length(credit.agents))}<.link id={"listening-credit-#{agent.id}"} navigate={"/#{Native.paths()[agent.kind]}/#{agent.id}"} class="text-on-surface-strong underline decoration-border-strong underline-offset-4">{agent.name}</.link></span></span>
+    <span :for={{credit, index} <- Enum.with_index(@said)} phx-no-format><span :if={index > 0}> · </span>{credit.words <> " "}<span :for={{agent, at} <- Enum.with_index(credit.agents)}>{joined(at, length(credit.agents))}<.link id={"listening-credit-#{credit.role}-#{agent.id}"} navigate={"/#{Native.paths()[agent.kind]}/#{agent.id}"} class="text-on-surface-strong underline decoration-border-strong underline-offset-4">{agent.name}</.link></span></span>
     """
   end
 
@@ -585,13 +988,60 @@ defmodule PluteusWeb.Surfaces.Listening do
 
   # Who published it, when it was issued and how long it runs, each where it is recorded.
   defp line(reading, length_ms) do
-    publishers = if reading.issuers != [], do: Enum.join(reading.issuers, " / ")
+    publishers = if reading.issuers != [], do: Enum.map_join(reading.issuers, " / ", & &1.name)
 
     Enum.reject([publishers, reading.issued, length_ms && Medium.clock(length_ms)], &is_nil/1)
   end
 
-  defp stated(1), do: "Names, credits and date as the file's tags state them"
-  defp stated(_files), do: "Names, credits and date as the files' tags state them"
+  # The household's fields first, then the tags', each naming only what the line shows: a
+  # credit or a date the tags state none of is not said to be as the tags state it.
+  defp stated(corrected, reading) when corrected == %{} do
+    said =
+      [
+        "names",
+        Enum.any?(reading.credits) && "credits",
+        reading.issued != nil && "date"
+      ]
+      |> Enum.filter(& &1)
+      |> in_list()
+
+    capitalized("#{said} as the #{tags(reading.held_in.files)} state them")
+  end
+
+  defp stated(corrected, reading) do
+    {ours, theirs} =
+      Corrections.fields()
+      |> Enum.filter(&(Map.has_key?(corrected, &1) or shown?(&1, reading)))
+      |> Enum.split_with(&Map.has_key?(corrected, &1))
+
+    ours = "#{fields_in_words(ours)} as corrected here#{when_corrected(corrected)}"
+
+    case theirs do
+      [] ->
+        ours
+
+      theirs ->
+        "#{ours}; #{fields_in_words(theirs)} as the #{tags(reading.held_in.files)} state them"
+    end
+    |> capitalized()
+  end
+
+  defp shown?(:name, _reading), do: true
+  defp shown?(:issuer, reading), do: reading.issuers != []
+  defp shown?(:issued, reading), do: reading.issued != nil
+
+  defp shown?(role, reading) when role in [:author, :narrator],
+    do: Enum.any?(reading.credits, &(&1.role == role))
+
+  # The day the household corrected them, where it was one day.
+  defp when_corrected(corrected) do
+    case corrected |> Map.values() |> Enum.map(&DateTime.to_date/1) |> Enum.uniq() do
+      [day] -> " on #{Calendar.strftime(day, "%-d %B")}"
+      _several -> ""
+    end
+  end
+
+  defp capitalized(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 
   # The chapter the principal stopped in, where they stopped somewhere and the reading is
   # divided.
