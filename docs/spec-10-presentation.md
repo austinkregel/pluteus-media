@@ -762,6 +762,12 @@ is refused.
 Image profiles are the graded widths §20 names. Beyond the threshold §20 names,
 a scan is served as a tiled pyramid under the [IIIF-IMAGE] URL grammar.
 
+An audio holding whose file carries a picture of its own — the cover embedded
+beside its audio — has the image profiles of that picture, so a reading held
+with no cover beside it is still known by the one it was published with. A file
+carrying none has no image profile at all, and its cover, where it has one, is a
+companion (§12.2).
+
 That grammar's bare region form is absolute pixels, which spec-01 §8.4 forbids
 as an addressing basis. **spec-01 §8.4 governs stored selectors, which must
 survive a re-encode; a display-time crop against a named derivative is not
