@@ -458,18 +458,26 @@ defmodule Pluteus.Representation do
     %{"tool" => derivation.tool_version.tool, "version" => derivation.tool_version.version}
   end
 
+  # The credits in force, so a client is told who the interface says made a work: a role a
+  # member corrected carries what the member said and not the tags' credits beside it.
   defp credits(work_id),
-    do: Repo.all(from c in Credit, where: c.work_id == ^work_id, order_by: [c.role, c.position])
+    do:
+      Repo.all(
+        from c in Credit.in_force(),
+          where: c.work_id == ^work_id,
+          order_by: [c.role, c.position]
+      )
 
   defp ids(query), do: Repo.all(query)
 
   # What a credit names, which since spec-04 §6.9 is a work or an expression: an author
   # is credited on the text and a narrator on the reading of it, and both are credits of
   # the same agent. Each is listed as the res the credit names rather than resolved to
-  # one level, because which of the two it is, is the fact the credit records.
+  # one level, because which of the two it is, is the fact the credit records. Only a
+  # credit in force relates the agent to it.
   defp credited_as(agent_id) do
     ids(
-      from c in Credit,
+      from c in Credit.in_force(),
         where: c.agent_id == ^agent_id,
         order_by: [asc: c.role, asc: c.position, asc: c.id],
         select: coalesce(c.work_id, c.expression_id)
