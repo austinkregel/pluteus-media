@@ -171,6 +171,19 @@ defmodule Pluteus.Ingest.Streams do
   end
 
   @doc """
+  The picture a file carries of itself — the cover art embedded beside its audio — as
+  the probe read that stream, or nil where it carries none.
+  """
+  @spec attached_picture(map() | nil) :: map() | nil
+  def attached_picture(nil), do: nil
+
+  def attached_picture(probe) do
+    probe
+    |> Map.get("streams", [])
+    |> Enum.find(&(get_in(&1, ["disposition", "attached_pic"]) == 1))
+  end
+
+  @doc """
   The chapters a container declares, each with its title and its range in
   milliseconds ([spec-10] §11.3).
 
