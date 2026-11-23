@@ -59,6 +59,23 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
       assert Surfaces.category_icon("album").counted == "releases"
     end
 
+    # A surface about one holding names it as one: a release's page says Release, and a
+    # film's offers About this film rather than About this films.
+    test "each drawn category carries the word for one of them" do
+      for category <- Surfaces.drawn_categories() do
+        one = Surfaces.category_icon(category).one
+
+        assert is_binary(one) and one != ""
+
+        refute String.contains?(one, "_"),
+               "#{category} is called #{one} as one, which is the model's spelling"
+      end
+
+      assert Surfaces.category_icon("album").one == "Release"
+      assert Surfaces.category_icon("film").one == "Film"
+      assert Surfaces.category_icon("audiobook").one == "Audiobook"
+    end
+
     test "every category placement can record is either drawn or a companion" do
       # The gap this closes: a category added to ingest and not here would be listed by
       # the browse surfaces and raise when something tried to draw it.
