@@ -29,6 +29,7 @@ defmodule Pluteus.Listening.Facts do
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Principals.Device
   alias Pluteus.Repo
+  alias Pluteus.Representation.Absence
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
   @typedoc "One agent a credit names, with what an address to its page needs."
@@ -51,7 +52,8 @@ defmodule Pluteus.Listening.Facts do
           standing: map() | nil,
           stopped: stopped() | nil,
           held_as: [String.t()],
-          held_in: %{files: non_neg_integer(), format: String.t() | nil}
+          held_in: %{files: non_neg_integer(), format: String.t() | nil},
+          absent: %{credits: atom(), issued: atom()}
         }
   def of(work_id, borne, principal_id, device_id, %Profile{} = profile) do
     acquired = acquired(borne)
@@ -63,7 +65,27 @@ defmodule Pluteus.Listening.Facts do
       standing: acquired |> Enum.map(& &1.id) |> Assets.standing(),
       stopped: stopped(principal_id, borne, device_id),
       held_as: held_as(acquired),
-      held_in: held_in(acquired)
+      held_in: held_in(acquired),
+      absent: absent(work_id, borne)
+    }
+  end
+
+  # The state the line says where it holds no credit or no date (spec-10 §5.2): what a
+  # person asserted about the field, then a failure at the current tool version, and
+  # otherwise *unknown* — the files' tags were read at placement and stated none. A date
+  # asserted about the copy being read outranks one asserted about the work.
+  defp absent(work_id, borne) do
+    evidence = Absence.for_res([work_id, borne])
+    for_work = Map.fetch!(evidence, work_id)
+
+    %{
+      credits: Absence.state(for_work, "credits", :unknown),
+      issued:
+        Absence.state(
+          Map.fetch!(evidence, borne),
+          "time_span",
+          Absence.state(for_work, "time_span", :unknown)
+        )
     }
   end
 
