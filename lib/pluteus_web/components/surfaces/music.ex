@@ -133,7 +133,7 @@ defmodule PluteusWeb.Surfaces.Music do
           aria-label="Not right? Give this release the name it should have"
           class={[
             "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "hover:bg-fill-subtle-strong"
           ]}
         >
@@ -165,15 +165,18 @@ defmodule PluteusWeb.Surfaces.Music do
             required
             phx-mounted={JS.focus()}
             class={[
-              "min-h-target-touch rounded-md bg-surface-base px-3 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-component"
+              "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+              "border-[length:var(--sys-border-width-component)] border-border-strong"
             ]}
           />
         </label>
         <button
           type="submit"
           id="release-name-it"
-          class="min-h-target-touch rounded-md bg-fill-solid px-4 text-body-md font-medium text-on-fill hover:bg-fill-solid-strong"
+          class={[
+            "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
+          ]}
         >
           Name it
         </button>
@@ -227,7 +230,7 @@ defmodule PluteusWeb.Surfaces.Music do
         phx-value-index={first_index(@release)}
         class={[
           "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
-          "bg-class-audio text-body-md font-medium text-on-class"
+          "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
         ]}
       >
         <.icon name="hero-play-mini" /> Play
@@ -240,7 +243,7 @@ defmodule PluteusWeb.Surfaces.Music do
         phx-click="queue-release"
         class={[
           "inline-flex min-h-target-touch items-center gap-2 rounded-md px-4",
-          "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
       >
@@ -253,7 +256,7 @@ defmodule PluteusWeb.Surfaces.Music do
         navigate={@alternatives.at}
         class={[
           "inline-flex min-h-target-touch items-center rounded-md px-4",
-          "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
       >
@@ -283,7 +286,7 @@ defmodule PluteusWeb.Surfaces.Music do
   defp standing(%{standing: %{state: :verified}} = assigns) do
     ~H"""
     <span id="release-standing" class="flex items-center gap-3">
-      <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm font-medium text-on-status-success">
+      <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm text-on-status-success forced-color-adjust-none">
         <.icon name="hero-shield-check-micro" /> Verified
       </span>
       <span class="text-body-sm text-on-surface-muted">{ago(@standing.at)}</span>
@@ -296,7 +299,7 @@ defmodule PluteusWeb.Surfaces.Music do
     <span
       id="release-standing"
       class={[
-        "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm font-medium text-on-surface-strong",
+        "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm text-on-surface-strong",
         "border-[length:var(--sys-border-width-hairline)] border-border-strong"
       ]}
     >
@@ -311,7 +314,7 @@ defmodule PluteusWeb.Surfaces.Music do
     <.link
       id="release-standing"
       navigate={~p"/findings"}
-      class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm font-medium text-on-status-error"
+      class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
     >
       <.icon name="hero-exclamation-circle-micro" /> {damaged(@standing.state)}
     </.link>
@@ -607,11 +610,14 @@ defmodule PluteusWeb.Surfaces.Music do
       phx-value-index={@index}
       aria-current={@playing && "true"}
       class={[
-        "flex min-h-target-touch w-full items-center gap-3 rounded-sm px-3 text-left",
-        "border-l-[length:var(--sys-border-width-component)] hover:bg-fill-subtle-strong",
+        "flex min-h-target-touch w-full items-center gap-3 rounded-sm pr-3 text-left",
+        "hover:bg-fill-subtle-strong",
         if(@playing,
-          do: "border-border-strong bg-fill-subtle font-medium",
-          else: "border-transparent"
+          do: [
+            "pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
+            "bg-fill-subtle"
+          ],
+          else: "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
         )
       ]}
     >
@@ -667,11 +673,11 @@ defmodule PluteusWeb.Surfaces.Music do
         <p class="flex items-center gap-2 text-body-sm">
           <span
             aria-hidden="true"
-            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill-subtle-strong font-medium text-on-surface-strong"
+            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill-subtle-strong text-on-surface-strong"
           >
             {initial(by)}
           </span>
-          <span class="font-medium text-on-surface-strong">
+          <span class="text-on-surface-strong">
             {by || "Someone with no name of their own here"}
           </span>
           <span class="text-on-surface-muted">
