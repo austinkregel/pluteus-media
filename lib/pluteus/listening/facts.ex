@@ -13,13 +13,12 @@ defmodule Pluteus.Listening.Facts do
   alias Pluteus.Annotations
   alias Pluteus.Assets
   alias Pluteus.Browse.Entries
+  alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
-  alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Expression
-  alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
@@ -116,33 +115,10 @@ defmodule Pluteus.Listening.Facts do
   # the publisher its files' tags name on the reading's manifestation, and a publisher a
   # member named outranks it.
   defp issuers(borne, profile) do
-    agents = in_force(borne, Refinements.name!("issued-by"))
+    agents = Catalog.in_force(borne, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
 
     for agent <- agents, names[agent], do: %{id: agent, name: names[agent].nomen_string}
-  end
-
-  @doc """
-  The res a manifestation is associated with under a refinement, by the most
-  authoritative layer that associates it with any: where a member said, what the member
-  said, and otherwise what placement read. In the order they were recorded.
-  """
-  @spec in_force(Ecto.UUID.t(), String.t()) :: [Ecto.UUID.t()]
-  def in_force(subject_id, refinement) do
-    held =
-      Repo.all(
-        from a in Association,
-          where: a.subject_id == ^subject_id and a.refinement == ^refinement,
-          order_by: [asc: a.inserted_at, asc: a.object_id],
-          select: {a.object_id, a.provenance}
-      )
-
-    ranks = Nomen.provenance_rank()
-
-    case Enum.min_by(held, &Enum.find_index(ranks, fn p -> p == elem(&1, 1) end), fn -> nil end) do
-      nil -> []
-      {_object, best} -> for {object, ^best} <- held, do: object
-    end
   end
 
   # The earliest date any of its containers stated, as its year where it has one and as
