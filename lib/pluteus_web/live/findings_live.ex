@@ -269,7 +269,7 @@ defmodule PluteusWeb.FindingsLive do
         phx-click="undo-equation"
         phx-value-id={@finding.id}
         class={[
-          "min-h-target-pointer shrink-0 rounded-md px-4",
+          "min-h-target-touch shrink-0 rounded-md px-4",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
@@ -283,7 +283,7 @@ defmodule PluteusWeb.FindingsLive do
         phx-click="clear"
         phx-value-id={@finding.id}
         class={[
-          "min-h-target-pointer shrink-0 rounded-md px-4",
+          "min-h-target-touch shrink-0 rounded-md px-4",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
