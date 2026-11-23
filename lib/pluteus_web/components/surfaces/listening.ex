@@ -70,7 +70,13 @@ defmodule PluteusWeb.Surfaces.Listening do
             at={@at}
             length_ms={@length_ms}
           />
-          <.cover cover={@cover} name={@name} category={@category} reserved={@reserved} />
+          <.cover
+            cover={@cover}
+            name={@name}
+            category={@category}
+            reserved={@reserved}
+            files={@reading.held_in.files}
+          />
           <.facts reading={@reading} chapters={@chapters} />
         </div>
 
@@ -355,11 +361,14 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # §8.4's band 3: the cover, or §5.3's words in the place it would have gone.
+  # §8.4's band 3: the cover, or §5.3's words in the place it would have gone. A cover
+  # taken from the picture the reading's own file carries says so beneath it, because
+  # nobody chose it as the cover: it is whatever the file was published with.
   attr :cover, :any, required: true
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :reserved, :any, required: true
+  attr :files, :integer, required: true
 
   defp cover(%{cover: nil} = assigns) do
     assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.category))
@@ -380,13 +389,33 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  defp cover(assigns) do
+  defp cover(%{cover: %{from: :file}} = assigns) do
+    ~H"""
+    <div class="flex w-48 flex-col gap-2 [grid-area:medium]">
+      <img
+        id="listening-cover"
+        src={@cover.at}
+        alt={"The cover of #{@name}, from the picture embedded in #{embedded_in(@files)}"}
+        style={"aspect-ratio: #{@reserved}"}
+        class={[
+          "w-48 rounded-md object-cover",
+          "border-[length:var(--sys-border-width-hairline)] border-border-subtle bg-surface-raised"
+        ]}
+      />
+      <span id="listening-cover-from" class="text-caption text-on-surface-muted">
+        Cover from the file's own picture
+      </span>
+    </div>
+    """
+  end
+
+  defp cover(%{cover: %{from: :companion}} = assigns) do
     ~H"""
     <img
       id="listening-cover"
-      src={~p"/manifestations/#{@cover}/presentation/image-640"}
+      src={@cover.at}
       alt={"The cover of #{@name}"}
-      style={@reserved && "aspect-ratio: #{@reserved}"}
+      style={"aspect-ratio: #{@reserved}"}
       class={[
         "w-48 rounded-md object-cover [grid-area:medium]",
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle bg-surface-raised"
@@ -394,6 +423,9 @@ defmodule PluteusWeb.Surfaces.Listening do
     />
     """
   end
+
+  defp embedded_in(1), do: "the file"
+  defp embedded_in(_several), do: "its files"
 
   # §8.4's band 4: what the bytes are held as, what they are held in, and where the
   # chapters come from — each a recorded fact or its state in words.
