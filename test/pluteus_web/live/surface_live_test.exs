@@ -22,6 +22,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Registry, as: Matching
   alias Pluteus.Paging
+  alias Pluteus.Presentation
   alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Presentation.Registry
@@ -991,6 +992,45 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#listening-chapters-from", "The file's own chapter marks")
     end
 
+    # A reading held with no cover beside it is known by the picture its file carries, and
+    # says that is where its cover came from. The width drawn is made before the page is,
+    # because an image answering that it is still being made would be drawn broken.
+    test "the picture its file carries is its cover, and is said to be",
+         %{conn: conn, inbox: inbox} do
+      book = a_reading(inbox, chapters: nil, art: true)
+      borne = manifestation_of(book)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(
+               live,
+               ~s|img#listening-cover[src="/manifestations/#{borne}/presentation/image-640"]|
+             )
+
+      assert has_element?(
+               live,
+               ~s|#listening-cover[alt="The cover of A Wizard of Earthsea, from the picture embedded in the file"]|
+             )
+
+      assert has_element?(live, "#listening-cover-from", "Cover from the file's own picture")
+
+      made = Presentation.get(borne, "image-640")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      assert {made.width, made.height} == {64, 48}
+      assert has_element?(live, ~s|#listening-cover[style="aspect-ratio: 1.3333"]|)
+    end
+
+    test "a reading whose file carries no picture says its cover is not held",
+         %{conn: conn, inbox: inbox} do
+      book = a_reading(inbox, chapters: nil)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(live, "#listening-cover", "Cover art not held")
+      refute has_element?(live, "#listening-cover-from")
+    end
+
     # §8.5 keeps the model's own vocabulary off a surface, and a role with no words for it
     # would reach a person as the column's value.
     test "every role a credit may be in is said in words" do
@@ -1431,7 +1471,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
       # narrator arrives in.
       reading(
         chapters: opts[:chapters],
-        tags: opts[:tags] || %{"artist" => "Ursula K. Le Guin", "composer" => "Rob Inglis"}
+        tags: opts[:tags] || %{"artist" => "Ursula K. Le Guin", "composer" => "Rob Inglis"},
+        art: opts[:art]
       )
     )
 
