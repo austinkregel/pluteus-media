@@ -16,6 +16,7 @@ defmodule Pluteus.Listening.CorrectionsTest do
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Normalize
@@ -24,6 +25,8 @@ defmodule Pluteus.Listening.CorrectionsTest do
   alias Pluteus.Listening.Corrections
   alias Pluteus.Listening.Facts
   alias Pluteus.Principals
+  alias Pluteus.Representation
+  alias Pluteus.Representation.ComposedName
 
   @t0 ~U[2026-09-18 12:00:00.000000Z]
   @profile %Profile{}
@@ -104,6 +107,34 @@ defmodule Pluteus.Listening.CorrectionsTest do
 
       refute work in Repo.all(Search.works("Ursula K", @profile))
       assert work in Repo.all(Search.works("U. K. Le", @profile))
+    end
+
+    test "someone taken off no longer made it, to the catalog or to a client",
+         %{work: work, borne: borne, actor: actor} = context do
+      tags_author = agent(facts(context), :author)
+
+      {:ok, _} =
+        Corrections.record(actor.id, work, borne, %{author: [%{id: nil, name: "U. K. Le Guin"}]})
+
+      household_author = agent(facts(context), :author)
+
+      assert Catalog.creators_of(work) == [household_author.id]
+
+      work_res = Repo.get!(Res, work)
+      represented = Representation.of(work_res, @profile)
+
+      assert %{"credits" => %{"state" => "held", "value" => [%{name: "U. K. Le Guin"}]}} =
+               represented["own"]
+
+      assert ComposedName.for_one(work_res, @profile) == "An audiobook, with U. K. Le Guin."
+
+      taken_off = Representation.of(Repo.get!(Res, tags_author.id), @profile)
+      refute work in field_value(taken_off["related"]["created"])
+      refute work in field_value(taken_off["related"]["credited_as"])
+
+      :ok = Corrections.put_back(actor.id, work, borne, :author)
+
+      assert Catalog.creators_of(work) == [tags_author.id]
     end
 
     test "someone the household names for the first time is named as the household's",
@@ -246,5 +277,26 @@ defmodule Pluteus.Listening.CorrectionsTest do
 
       assert Corrections.known(:credited, "  ", @profile) == []
     end
+
+    test "a holding counts for whoever it is credited to or published by as corrected",
+         %{work: work, borne: borne, actor: actor} do
+      {:ok, _} =
+        Corrections.record(actor.id, work, borne, %{
+          author: [%{id: nil, name: "U. K. Le Guin"}],
+          issuer: [%{id: nil, name: "Recorded Books Audio"}]
+        })
+
+      assert [%{name: "U. K. Le Guin", holdings: 1}, %{name: "Ursula K. Le Guin", holdings: 0}] =
+               Corrections.known(:credited, "guin", @profile)
+
+      assert [
+               %{name: "Recorded Books Audio", holdings: 1},
+               %{name: "Recorded Books", holdings: 0}
+             ] =
+               Corrections.known(:issuer, "record", @profile)
+    end
   end
+
+  defp field_value(%{"state" => "held", "value" => value}), do: value
+  defp field_value(%{"state" => _absent}), do: []
 end
