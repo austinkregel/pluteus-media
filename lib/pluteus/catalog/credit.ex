@@ -21,6 +21,9 @@ defmodule Pluteus.Catalog.Credit do
   use Ecto.Schema
 
   import Ecto.Changeset
+  import Ecto.Query, only: [from: 2]
+
+  alias Pluteus.Catalog.Nomen
 
   @roles ~w(artist album_artist author narrator)a
   @provenances ~w(seeded automatic local)a
@@ -74,4 +77,38 @@ defmodule Pluteus.Catalog.Credit do
   """
   @spec roles() :: [atom()]
   def roles, do: @roles
+
+  @doc """
+  The credits in force, as a query every reader of credits starts from, bound as
+  `:credit`.
+
+  A member's correction outranks placement's credits of the same role: where one work or
+  expression carries credits of several provenances in a role, only those of the most
+  authoritative are in force, so a role a member corrected says what the member said and
+  nothing the tags said beside it — on the holding's own page, in a list, on the page of
+  the person taken off it, and in what a search for them finds.
+  """
+  @spec in_force() :: Ecto.Query.t()
+  def in_force do
+    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
+
+    from c in __MODULE__,
+      as: :credit,
+      where:
+        not exists(
+          from o in __MODULE__,
+            where: o.role == parent_as(:credit).role,
+            where:
+              o.work_id == parent_as(:credit).work_id or
+                o.expression_id == parent_as(:credit).expression_id,
+            where:
+              fragment(
+                "array_position(?::text[], ?::text) < array_position(?::text[], ?::text)",
+                ^ranks,
+                o.provenance,
+                ^ranks,
+                parent_as(:credit).provenance
+              )
+        )
+  end
 end
