@@ -75,6 +75,65 @@ defmodule Pluteus.Design.Build do
     {"motion", "reduced"} => "(prefers-reduced-motion: reduce)"
   }
 
+  # A.2.7: under forced colours the semantic tier is rebound once to system colour keywords,
+  # in their defined pairs, and every component follows with no work of its own. A keyword
+  # is not a value the token format can hold — its colour is the person's, chosen outside
+  # the page — so the binding is an expression of the build's, keyed by role.
+  #
+  # Each role takes the keyword of the pair it is drawn in, and a ground takes the keyword
+  # its ink's pair names. A surface and a subtle fill both carry `on.surface` ink, so both
+  # are Canvas under CanvasText — a subtle fill bound to ButtonFace would sit under an ink
+  # bound to CanvasText, which is no pair at all; the browser's own mapping already draws a
+  # native button as ButtonFace, from its element. A solid and its ink are Highlight and
+  # HighlightText, and A.6 names two more — a boundary binds to ButtonBorder and a focus
+  # indicator to Highlight. A class or status colour is a solid with an `on` pair and is
+  # also drawn as an ink on a surface, so it takes CanvasText with Canvas for its own ink:
+  # the Canvas pair either way round. What tells the classes and the statuses apart under
+  # forced colours is the glyph and the words each already carries (A.2.6, §17.9).
+  #
+  # A class, status or solid role is a ground and an ink at once, which no single keyword
+  # can be under the browser's backplate: a forced-colours browser keeps a system colour an
+  # author states, and draws a Canvas plate behind text, so Canvas ink on a CanvasText solid
+  # vanishes into its own plate. So whatever is drawn on such a solid opts out of the
+  # adjustment (`forced-color-adjust-none`) and renders the pair as bound, light on dark,
+  # with no plate — tiers_test.exs asserts every one does.
+  #
+  # Every colour role is bound, and the build raises on one this does not name, so a role
+  # added to the token file cannot reach forced colours as the author's colour by omission.
+  @forced %{
+    "sys.color.border.component" => "ButtonBorder",
+    "sys.color.border.component-strong" => "ButtonBorder",
+    "sys.color.border.strong" => "ButtonBorder",
+    "sys.color.border.subtle" => "ButtonBorder",
+    "sys.color.class.audio" => "CanvasText",
+    "sys.color.class.image" => "CanvasText",
+    "sys.color.class.package" => "CanvasText",
+    "sys.color.class.software" => "CanvasText",
+    "sys.color.class.text" => "CanvasText",
+    "sys.color.class.video" => "CanvasText",
+    "sys.color.fill.solid" => "Highlight",
+    "sys.color.fill.solid-strong" => "Highlight",
+    "sys.color.fill.subtle" => "Canvas",
+    "sys.color.fill.subtle-strong" => "Canvas",
+    "sys.color.focus.ring" => "Highlight",
+    "sys.color.on.class" => "Canvas",
+    "sys.color.on.fill" => "HighlightText",
+    "sys.color.on.status.error" => "Canvas",
+    "sys.color.on.status.info" => "Canvas",
+    "sys.color.on.status.success" => "Canvas",
+    "sys.color.on.status.warning" => "Canvas",
+    "sys.color.on.surface.muted" => "CanvasText",
+    "sys.color.on.surface.strong" => "CanvasText",
+    "sys.color.status.error" => "CanvasText",
+    "sys.color.status.info" => "CanvasText",
+    "sys.color.status.success" => "CanvasText",
+    "sys.color.status.warning" => "CanvasText",
+    "sys.color.surface.base" => "Canvas",
+    "sys.color.surface.overlay" => "Canvas",
+    "sys.color.surface.raised" => "Canvas",
+    "sys.color.surface.subtle" => "Canvas"
+  }
+
   # A.3.4's measure. Named here because two things about it are singular: its unit is
   # not one the format's dimension type admits, and a measure is a maximum width
   # rather than a spacing step, so it belongs in the namespace that yields `max-w-`
@@ -93,9 +152,31 @@ defmodule Pluteus.Design.Build do
       semantics(),
       contexts(),
       reading_themes(),
+      forced(),
       registrations()
     ]
     |> Enum.join("\n")
+  end
+
+  @doc """
+  The system colour keyword each colour role is rebound to under forced colours (A.2.7).
+
+  Raises where the token file holds a colour role this does not bind, or this binds one
+  the token file does not hold.
+  """
+  @spec forced_colours() :: %{String.t() => String.t()}
+  def forced_colours do
+    roles = colour_roles()
+    unbound = roles -- Map.keys(@forced)
+    unknown = Map.keys(@forced) -- roles
+
+    unless unbound == [] and unknown == [] do
+      raise ArgumentError,
+            "A.2.7 rebinds every colour role under forced colours: " <>
+              "unbound #{inspect(unbound)}, not in the token file #{inspect(unknown)}"
+    end
+
+    @forced
   end
 
   @doc """
@@ -334,18 +415,67 @@ defmodule Pluteus.Design.Build do
   #
   # Dark is named here because A.2.3 makes it the theme the language is authored in: it
   # overrides nothing, so its region block is every value another theme reassigns, put
-  # back to what the token file authored. Restating the roles would not do it — a role
-  # names a primitive, and it is the primitives a theme moves.
+  # back to what the token file authored.
+  #
+  # A theme moves the primitives, and a region restating the primitives alone moves nothing
+  # anyone sees: a custom property's `var()` is resolved on the element that declares it, so
+  # a role declared on the root names the root's primitive however the region below rebinds
+  # it. So each region restates every colour role as well, which resolves them against the
+  # region's own ramp — and a context that moves a role, as `contrast: more` does, is
+  # restated against regions too, or a region would quietly drop it.
   defp reading_themes do
+    roles = colour_declarations(Tokens.all())
+
     themes =
       for {"theme", name} <- Tokens.overrides(),
-          do: reading_theme(name, overrides(name))
+          do: reading_theme(name, roles ++ overrides(name))
 
-    Enum.join([reading_theme("dark", authored(themed_paths())) | themes], "\n")
+    Enum.join(
+      [reading_theme("dark", authored(themed_paths()) ++ roles) | themes] ++
+        [region_contexts()],
+      "\n"
+    )
   end
 
   defp reading_theme(name, declarations) do
     block(~s(:root [data-reading-theme="#{name}"]), declarations)
+  end
+
+  defp region_contexts do
+    Enum.map_join(Tokens.overrides(), "\n", fn {modifier, name} ->
+      case colour_declarations(Tokens.all(name), name) do
+        [] ->
+          ""
+
+        roles ->
+          block(~s(:root[data-#{modifier}="#{name}"] [data-reading-theme]), roles) <>
+            region_preference(modifier, name, roles)
+      end
+    end)
+  end
+
+  defp region_preference(modifier, name, roles) do
+    case @queries[{modifier, name}] do
+      nil ->
+        ""
+
+      query ->
+        declarations =
+          roles |> Enum.join("\n") |> String.split("\n") |> Enum.map_join("\n", &("  " <> &1))
+
+        "\n@media #{query} {\n" <>
+          ~s|  :root:not([data-#{modifier}]) [data-reading-theme] {\n| <>
+          declarations <> "\n  }\n}\n"
+    end
+  end
+
+  defp colour_declarations(tokens, context \\ "tokens") do
+    tokens
+    |> Enum.filter(fn {path, token} ->
+      String.starts_with?(path, "sys.color.") and colour?(path, token)
+    end)
+    |> Enum.sort()
+    |> Enum.map(fn {path, token} -> declaration(path, token, context) end)
   end
 
   # Every path any theme context reassigns, which is what a region returning to the
@@ -364,6 +494,34 @@ defmodule Pluteus.Design.Build do
     |> Enum.filter(fn {path, _token} -> MapSet.member?(wanted, path) end)
     |> Enum.sort()
     |> Enum.map(fn {path, token} -> declaration(path, token) end)
+  end
+
+  # A.2.7's rebinding, after every context and region so it is the last word on each role.
+  # Each selector is one class step heavier than the heaviest that rebinds a role where it
+  # applies — `:root[data-contrast]` on the root, `:root[data-contrast] [data-reading-theme]`
+  # in a region — so a person who has asked for more contrast, or for a reading theme, and
+  # whose system forces colours gets the system's colours there too.
+  defp forced do
+    declarations =
+      forced_colours()
+      |> Enum.sort()
+      |> Enum.map_join("\n", fn {path, keyword} -> "    #{variable(path)}: #{keyword};" end)
+
+    """
+    /* A.2.7: under forced colours every colour role is the system's. */
+    @media (forced-colors: active) {
+      :root:root, :root:root [data-reading-theme] {
+    #{declarations}
+      }
+    }
+    """
+  end
+
+  defp colour_roles do
+    for {path, token} <- tier("sys"),
+        String.starts_with?(path, "sys.color."),
+        colour?(path, token),
+        do: path
   end
 
   # Layer 3. The `inline` keyword is load-bearing: without it the value is copied at
