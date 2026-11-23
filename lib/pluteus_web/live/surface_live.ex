@@ -23,7 +23,6 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Actor
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Addressing
-  alias Pluteus.Catalog.Cover
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
@@ -599,11 +598,9 @@ defmodule PluteusWeb.SurfaceLive do
   @cover_profile "image-640"
 
   defp covered(borne, work_id) do
-    {:ok, profile} = Registry.profile(@cover_profile)
-
-    case Cover.for_manifestation(borne, work_id) do
-      nil -> if Presentation.applies?(profile, borne), do: drawn(borne, :file)
-      companion -> drawn(companion, :companion)
+    case Presentation.cover(@cover_profile, borne, work_id) do
+      nil -> nil
+      {from, subject} -> drawn(subject, from)
     end
   end
 
