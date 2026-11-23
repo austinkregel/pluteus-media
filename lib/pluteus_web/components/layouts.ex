@@ -166,17 +166,20 @@ defmodule PluteusWeb.Layouts do
             type="button"
             id={"#{@at}-context-#{modifier}-#{context}"}
             class={[
-              "rounded-full px-3 text-body-sm min-h-target-pointer",
+              "group inline-flex items-center gap-1 rounded-md px-3 text-body-sm min-h-target-touch",
               "border-[length:var(--sys-border-width-component)]",
               "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
               "border-border-component hover:border-border-component-strong",
-              "aria-pressed:border-border-strong aria-pressed:font-semibold",
+              "aria-pressed:border-border-strong",
               "transition-colors duration-[var(--sys-motion-duration-state)] ease-standard"
             ]}
             data-modifier={modifier}
             data-context={context}
             aria-pressed={to_string(Map.get(@contexts, modifier) == context)}
           >
+            <%!-- A.8.3's separate indicator: the edge alone is one system colour among
+                  others under forced colours, and the glyph is not. --%>
+            <.icon name="hero-check-circle-micro" class="hidden shrink-0 group-aria-pressed:block" />
             {context}
           </button>
         </div>
