@@ -33,10 +33,13 @@ defmodule PluteusWeb.CoreComponentsTest do
       assert button("solid") =~ "bg-fill-solid"
     end
 
-    test "a control reaches A.4.2's pointer floor by name" do
+    test "a control reaches A.4.2's touch floor by name" do
       # Written as a number in each component it becomes something each one remembers;
-      # asked for by name it is one value the density context can move.
-      assert button("subtle") =~ "min-h-target-pointer"
+      # asked for by name it is one value the density context can move. The touch floor
+      # and not the pointer one, because A.4.2 sizes targets for the coarsest pointer
+      # present and forbids a finer one shrinking anything by default.
+      assert button("subtle") =~ "min-h-target-touch"
+      refute button("subtle") =~ "min-h-target-pointer"
     end
   end
 
