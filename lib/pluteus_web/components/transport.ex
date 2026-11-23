@@ -166,7 +166,7 @@ defmodule PluteusWeb.Transport do
     do: "#{Enum.join(credited, ", ")} · #{kind_of(category)}"
 
   defp kind_of(nil), do: Absence.words("not_yet_examined")
-  defp kind_of(category), do: Surfaces.category_icon(category).name
+  defp kind_of(category), do: Surfaces.category_icon(category).one
 
   # The cover over the category glyph, or over A.8.8's marker where the kind is unrecorded.
   attr :showing, :map, required: true
