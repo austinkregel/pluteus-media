@@ -34,6 +34,7 @@ defmodule Pluteus.Listening.Corrections do
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Catalog.WorkCreator
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle.RecycledRes
@@ -112,10 +113,12 @@ defmodule Pluteus.Listening.Corrections do
     end
   end
 
+  # Who made the work follows who is credited on it, so it is brought into line once the
+  # credits are written, whichever fields were.
   defp written(fields, changes, principal_id, work_id, borne) do
     for field <- fields, do: write(field, changes[field], principal_id, work_id, borne)
 
-    :ok
+    Credits.creators_in_force(work_id)
   end
 
   @doc """
@@ -123,7 +126,10 @@ defmodule Pluteus.Listening.Corrections do
   """
   @spec put_back(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), field()) :: :ok
   def put_back(principal_id, work_id, borne, field) when field in @fields do
-    as_one_write(principal_id, fn -> withdraw(field, principal_id, work_id, borne) end)
+    as_one_write(principal_id, fn ->
+      :ok = withdraw(field, principal_id, work_id, borne)
+      Credits.creators_in_force(work_id)
+    end)
   end
 
   # Attributed to the principal, as every catalog write is, and all of it or none of it.
@@ -265,10 +271,22 @@ defmodule Pluteus.Listening.Corrections do
   defp withdraw(:name, principal_id, work_id, _borne),
     do: Catalog.withdraw_household_names(work_id, principal_id)
 
+  # A withdrawn author takes with it the creator relation its credit made, which
+  # `Credits.creators_in_force/1` makes again for any agent still credited.
   defp withdraw(role, _principal_id, work_id, borne) when role in [:author, :narrator] do
     subject = credited(role, work_id, borne)
-    ids = Enum.map(own_credits(subject, role), & &1.id)
+    withdrawn = own_credits(subject, role)
+    ids = Enum.map(withdrawn, & &1.id)
     {_count, _} = Repo.delete_all(from c in Credit, where: c.id in ^ids)
+
+    if role == :author do
+      agents = Enum.map(withdrawn, & &1.agent_id)
+
+      {_count, _} =
+        Repo.delete_all(
+          from w in WorkCreator, where: w.work_id == ^work_id and w.agent_id in ^agents
+        )
+    end
 
     :ok
   end
@@ -423,7 +441,7 @@ defmodule Pluteus.Listening.Corrections do
   defp holdings(:credited, ids) do
     Map.new(
       Repo.all(
-        from c in Credit,
+        from c in Credit.in_force(),
           where: c.agent_id in ^ids,
           group_by: c.agent_id,
           select:
@@ -437,7 +455,7 @@ defmodule Pluteus.Listening.Corrections do
 
     Map.new(
       Repo.all(
-        from a in Association,
+        from a in Association.in_force(),
           where: a.object_id in ^ids and a.refinement == ^refinement,
           group_by: a.object_id,
           select: {a.object_id, count(a.subject_id, :distinct)}
