@@ -45,6 +45,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     assigns =
       assigns
       |> assign(:length_ms, length_ms(assigns.playable))
+      |> assign(:length_absent, length_absent(assigns.playable))
       |> assign(:at, at(assigns.chapters, assigns.reading.stopped))
 
     ~H"""
@@ -62,6 +63,7 @@ defmodule PluteusWeb.Surfaces.Listening do
             chapters={@chapters}
             reading={@reading}
             length_ms={@length_ms}
+            length_absent={@length_absent}
             correcting={@correcting}
             recorded={@recorded}
             corrected={@corrected}
@@ -102,6 +104,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   attr :chapters, :list, required: true
   attr :reading, :map, required: true
   attr :length_ms, :any, required: true
+  attr :length_absent, :string, required: true
   attr :correcting, :any, required: true
   attr :recorded, :any, required: true
   attr :corrected, :map, required: true
@@ -110,7 +113,9 @@ defmodule PluteusWeb.Surfaces.Listening do
     assigns =
       assign(assigns,
         mark: Surfaces.category_icon(assigns.category),
-        line: line(assigns.reading, assigns.length_ms)
+        line: line(assigns.reading, assigns.length_ms, assigns.length_absent),
+        credits_absent:
+          {:absent, :credits, "Credited to", Atom.to_string(assigns.reading.absent.credits)}
       )
 
     ~H"""
@@ -122,14 +127,14 @@ defmodule PluteusWeb.Surfaces.Listening do
 
       <h1 id="listening-name" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
 
-      <p
-        :if={@reading.credits != [] or @line != []}
-        id="listening-said"
-        class="text-body-md text-on-surface-muted"
-      >
-        <.credited credits={@reading.credits} />
-        <span :for={{part, index} <- Enum.with_index(@line)}>
-          <span :if={index > 0 or @reading.credits != []}> · </span>{part}
+      <%!-- §5.3: what the line does not hold is said in its place, so a line naming no
+            publisher reads as a source that stated none rather than as one that failed
+            to render. --%>
+      <p id="listening-said" class="text-body-md text-on-surface-muted">
+        <.credited :if={@reading.credits != []} credits={@reading.credits} />
+        <.absent :if={@reading.credits == []} id="listening-credits-absent" part={@credits_absent} />
+        <span :for={part <- @line}>
+          <span> · </span> <.said part={part} />
         </span>
       </p>
 
@@ -148,7 +153,7 @@ defmodule PluteusWeb.Surfaces.Listening do
           aria-label="Not right? Correct the name, the credits, the publisher or the date"
           class={[
             "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "hover:bg-fill-subtle-strong"
           ]}
         >
@@ -253,7 +258,10 @@ defmodule PluteusWeb.Surfaces.Listening do
         <button
           type="submit"
           id="listening-record"
-          class="min-h-target-touch rounded-md bg-fill-solid px-4 text-body-md font-medium text-on-fill hover:bg-fill-solid-strong"
+          class={[
+            "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
+          ]}
         >
           Record these
         </button>
@@ -274,9 +282,20 @@ defmodule PluteusWeb.Surfaces.Listening do
   end
 
   # A list of agents: each one held a button taking it off, and a field finding someone
-  # to add. The field is a combobox (WAI-ARIA's pattern): the arrow keys move through what
-  # it found, Enter takes one, and Escape empties it. A name nobody here is known by is
-  # added only by the option saying so, never by Enter on what was typed.
+  # to add, with what it found as a list of buttons beneath it.
+  #
+  # Not WAI-ARIA's combobox, whose options are generic elements given a role: A.2.7
+  # assigns forced colours from element semantics, so such an option gets no mapping and
+  # the one that is active is shown by nothing. Each thing found is a native button
+  # instead, reached by real focus — the down arrow from the field, the arrows between
+  # them, Escape or typing back to the field — so the house focus ring marks the one Enter
+  # takes, under every contrast and colour mode. The same four directions, confirm and back
+  # are a remote's (§17.5): the down arrow past the last leaves the list for the control
+  # after it, so nothing below is out of reach. A line beneath the field says how many were
+  # found and how to reach them, and the shell's live region says it as it changes. While
+  # what was typed has not been answered the list is inert and the line says it is looking,
+  # so nothing found for earlier text is taken by any key. A name nobody here is known by is
+  # added only by the button saying so, and Enter in the field never submits the form.
   attr :field, :atom, required: true
   attr :draft, :map, required: true
   attr :corrected, :map, required: true
@@ -286,21 +305,15 @@ defmodule PluteusWeb.Surfaces.Listening do
     field = assigns.field
     key = Atom.to_string(field)
     term = String.trim(assigns.draft.find[field])
-    found = assigns.draft.found[field]
-
-    known = Enum.map(found, &%{id: &1.id, name: &1.name, said: holdings(field, &1.holdings)})
-    named? = Enum.any?(found, &(String.downcase(&1.name) == String.downcase(term)))
-
-    offers =
-      if term != "" and not named?,
-        do: known ++ [%{id: nil, name: term, said: "Nobody here is known by that name yet"}],
-        else: known
+    offers = offers(field, term, assigns.draft.found[field])
 
     assigns =
       assign(assigns,
         key: key,
+        term: term,
         held: assigns.draft.values[field],
         offers: offers,
+        found_words: found_in_words(field, term, offers),
         legend: legend(field),
         adding: adding(field)
       )
@@ -309,10 +322,13 @@ defmodule PluteusWeb.Surfaces.Listening do
     <fieldset
       id={"listening-correct-#{@key}"}
       aria-describedby={described(@field, @draft, ["listening-correct-#{@key}-from"])}
+      phx-hook="Finder"
       class="flex min-w-0 flex-col gap-2"
     >
       <legend class="mb-2 text-body-sm text-on-surface-muted">{@legend}</legend>
 
+      <%!-- A.4.3: a value held in a field is a chip, at the small radius; the pill is a
+            facet's. --%>
       <ul :if={@held != []} class="flex flex-wrap gap-2">
         <li :for={{agent, index} <- Enum.with_index(@held)}>
           <button
@@ -323,7 +339,7 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-index={index}
             aria-label={"Take #{agent.name} off #{in_words(@field)}"}
             class={[
-              "flex min-h-target-touch items-center gap-2 rounded-full bg-fill-subtle py-0 pl-4 pr-3",
+              "flex min-h-target-touch items-center gap-2 rounded-sm bg-fill-subtle py-0 pl-4 pr-3",
               "border-[length:var(--sys-border-width-component)] border-border-strong",
               "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
             ]}
@@ -333,57 +349,58 @@ defmodule PluteusWeb.Surfaces.Listening do
         </li>
       </ul>
 
-      <label for={"listening-find-#{@key}"} class="sr-only">{@adding}</label>
+      <label for={"listening-find-#{@key}"} class="text-body-sm text-on-surface-muted">
+        {@adding}
+      </label>
       <input
         id={"listening-find-#{@key}"}
         type="text"
         name={"find[#{@key}]"}
         value={@draft.find[@field]}
-        placeholder={@adding}
-        role="combobox"
-        aria-expanded={to_string(@offers != [])}
-        aria-controls={@offers != [] && "listening-offers-#{@key}"}
-        aria-autocomplete="list"
+        data-found={@term}
+        aria-describedby={"listening-found-#{@key}"}
         autocomplete="off"
         phx-debounce="200"
-        phx-hook="Combobox"
         class={field_class(@field, @draft)}
       />
+      <span id={"listening-found-#{@key}"} class="text-caption text-on-surface-muted">
+        <span data-found-words>{@found_words}</span>
+        <span data-looking hidden>Looking for who is known by that…</span>
+      </span>
 
-      <%!-- A.6: the list is raised over the form, and its edge is what says where it ends,
-            so it takes the strong border. Which option Enter takes is said twice — a strong
-            left edge and a weight step — because a background step alone is colour alone
-            (§17.9) and is replaced under forced colours. --%>
+      <%!-- A picker, so on the overlay surface at the overlay's radius (A.4.3), and A.6:
+            its edge is what says where it ends, so it takes the strong border at a
+            boundary's width rather than a separator's. --%>
       <ul
         :if={@offers != []}
         id={"listening-offers-#{@key}"}
-        role="listbox"
-        aria-label={@legend}
+        data-offers
+        aria-label={"Who to add: #{String.downcase(@legend)}"}
         class={[
-          "flex flex-col gap-0.5 rounded-md bg-surface-overlay p-1",
-          "border-[length:var(--sys-border-width-hairline)] border-border-strong"
+          "flex flex-col gap-0.5 rounded-lg bg-surface-overlay p-1",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
+          "aria-busy:opacity-60"
         ]}
       >
-        <li
-          :for={{offer, index} <- Enum.with_index(@offers)}
-          id={"listening-offer-#{@key}-#{index}"}
-          role="option"
-          aria-selected={to_string(index == 0)}
-          phx-click="draft-add"
-          phx-value-field={@key}
-          phx-value-id={offer.id}
-          phx-value-name={!offer.id && offer.name}
-          class={[
-            "flex min-h-target-touch cursor-pointer flex-col justify-center gap-0.5 rounded-sm px-3 py-1",
-            "border-l-[length:var(--sys-border-width-component)] border-transparent",
-            "hover:bg-fill-subtle-strong aria-selected:border-border-strong",
-            "aria-selected:bg-fill-subtle-strong aria-selected:font-semibold"
-          ]}
-        >
-          <span class="text-body-md text-on-surface-strong">
-            {if offer.id, do: offer.name, else: new(@field, offer.name)}
-          </span>
-          <span class="text-caption text-on-surface-muted">{offer.said}</span>
+        <li :for={offer <- @offers}>
+          <button
+            type="button"
+            id={"listening-offer-#{@key}-#{held_as(offer)}"}
+            data-offer
+            phx-click="draft-add"
+            phx-value-field={@key}
+            phx-value-id={offer.id}
+            phx-value-name={!offer.id && offer.name}
+            class={[
+              "flex min-h-target-touch w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1",
+              "text-left hover:bg-fill-subtle-strong"
+            ]}
+          >
+            <span class="text-body-md text-on-surface-strong">
+              {if offer.id, do: offer.name, else: new(@field, offer.name)}
+            </span>
+            <span class="text-caption text-on-surface-muted">{offer.said}</span>
+          </button>
         </li>
       </ul>
 
@@ -423,7 +440,7 @@ defmodule PluteusWeb.Surfaces.Listening do
         phx-value-field={@key}
         class={[
           "min-h-target-touch rounded-md px-3 text-body-sm text-on-surface-strong",
-          "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
           "hover:bg-fill-subtle-strong"
         ]}
       >
@@ -450,15 +467,15 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # The house field (core_components.ex): its ground, its placeholder ink, and its edge
-  # taking the error colour while the field is refused.
+  # The house field (core_components.ex): its ground, its placeholder ink, and the strong
+  # edge that is all that says where it is, taking the error colour while it is refused.
   defp field_class(field, draft) do
     [
       "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
       "placeholder:text-on-surface-muted border-[length:var(--sys-border-width-component)]",
       if(Map.has_key?(draft.refused, field),
         do: "border-status-error",
-        else: "border-border-component"
+        else: "border-border-strong"
       )
     ]
   end
@@ -558,6 +575,55 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp legend(:author), do: "Written by"
   defp legend(:narrator), do: "Read by"
   defp legend(:issuer), do: "Published by"
+
+  @doc """
+  What a field finding someone offers for what was typed: each agent found, with how much
+  it is credited on or published here, and then — where nobody found is known by exactly
+  that name — the name itself, to be added as someone new.
+  """
+  @spec offers(atom(), String.t(), [map()]) :: [map()]
+  def offers(field, term, found) do
+    known = Enum.map(found, &%{id: &1.id, name: &1.name, said: holdings(field, &1.holdings)})
+    named? = Enum.any?(found, &(String.downcase(&1.name) == String.downcase(term)))
+
+    if term != "" and not named?,
+      do: known ++ [%{id: nil, name: term, said: "Nobody here is known by that name yet"}],
+      else: known
+  end
+
+  @doc """
+  What a field finding someone says it found: nothing until something is typed, then how
+  many were found, whether the name can be added as someone new, and how to reach them —
+  since a list appearing is not something a person who cannot see it learns of otherwise.
+  """
+  @spec found_in_words(atom(), String.t(), [map()]) :: String.t()
+  def found_in_words(_field, "", _offers), do: ""
+
+  def found_in_words(field, _term, offers) do
+    found(field, Enum.count(offers, & &1.id), Enum.any?(offers, &is_nil(&1.id)))
+  end
+
+  defp found(:issuer, 0, true),
+    do:
+      "No publisher here is known by that name. The down arrow reaches adding it as one of its own."
+
+  defp found(role, 0, true) when role in [:author, :narrator],
+    do: "Nobody here is known by that name. The down arrow reaches adding them as someone new."
+
+  defp found(_field, 1, false), do: "One found here. The down arrow reaches it."
+
+  defp found(_field, count, false) when count > 1,
+    do: "#{capitalized(in_figures(count))} found here. The down arrow reaches them."
+
+  defp found(:issuer, count, true) when count > 0,
+    do:
+      "#{capitalized(in_figures(count))} found here, then a way to add the name as a publisher " <>
+        "of its own. The down arrow reaches them."
+
+  defp found(role, count, true) when role in [:author, :narrator] and count > 0,
+    do:
+      "#{capitalized(in_figures(count))} found here, then a way to add the name as someone " <>
+        "new. The down arrow reaches them."
 
   defp adding(:author), do: "Add someone who wrote it"
   defp adding(:narrator), do: "Add someone who read it"
@@ -664,7 +730,7 @@ defmodule PluteusWeb.Surfaces.Listening do
           aria-label={resume_label(@reading.stopped)}
           class={[
             "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
-            "bg-class-audio text-body-md font-medium text-on-class"
+            "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
           ]}
         >
           <.icon name="hero-play-mini" /> {if @reading.stopped, do: "Resume", else: "Play"}
@@ -677,7 +743,7 @@ defmodule PluteusWeb.Surfaces.Listening do
           phx-click="from-start"
           class={[
             "inline-flex min-h-target-touch items-center rounded-md px-4",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
           ]}
         >
@@ -690,7 +756,7 @@ defmodule PluteusWeb.Surfaces.Listening do
           phx-click="queue-release"
           class={[
             "inline-flex min-h-target-touch items-center gap-2 rounded-md px-4",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
           ]}
         >
@@ -729,7 +795,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp standing(%{standing: %{state: :verified}} = assigns) do
     ~H"""
     <span id="listening-standing" class="flex items-center gap-3">
-      <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm font-medium text-on-status-success">
+      <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm text-on-status-success forced-color-adjust-none">
         <.icon name="hero-shield-check-micro" /> Verified
       </span>
       <span class="text-body-sm text-on-surface-muted">{Music.ago(@standing.at)}</span>
@@ -742,7 +808,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <span
       id="listening-standing"
       class={[
-        "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm font-medium text-on-surface-strong",
+        "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm text-on-surface-strong",
         "border-[length:var(--sys-border-width-hairline)] border-border-strong"
       ]}
     >
@@ -757,7 +823,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <.link
       id="listening-standing"
       navigate={~p"/findings"}
-      class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm font-medium text-on-status-error"
+      class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
     >
       <.icon name="hero-exclamation-circle-micro" /> Damaged
     </.link>
@@ -935,11 +1001,14 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-index={index}
             aria-current={index == @at && "true"}
             class={[
-              "flex min-h-target-touch w-full flex-col justify-center gap-1.5 rounded-sm px-3 text-left",
-              "border-l-[length:var(--sys-border-width-component)] hover:bg-fill-subtle-strong",
+              "flex min-h-target-touch w-full flex-col justify-center gap-1.5 rounded-sm pr-3 text-left",
+              "hover:bg-fill-subtle-strong",
               if(index == @at,
-                do: "border-border-strong bg-fill-subtle font-medium",
-                else: "border-transparent"
+                do: [
+                  "pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
+                  "bg-fill-subtle"
+                ],
+                else: "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
               )
             ]}
           >
@@ -986,12 +1055,77 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp counted([_one]), do: " · 1 chapter"
   defp counted(chapters), do: " · #{length(chapters)} chapters"
 
-  # Who published it, when it was issued and how long it runs, each where it is recorded.
-  defp line(reading, length_ms) do
-    publishers = if reading.issuers != [], do: Enum.map_join(reading.issuers, " / ", & &1.name)
-
-    Enum.reject([publishers, reading.issued, length_ms && Medium.clock(length_ms)], &is_nil/1)
+  # Who published it, when it was issued and how long it runs: each as recorded, or its
+  # absence in §5.2's words. A date's state is the record's (`Facts`): what a person
+  # asserted, a failure, or the tags read and stating none. A publisher is no field an
+  # assertion may be about (the registry's absence fields), so the tags stating none is all
+  # there is to say. A length's is the playback refusal's: no file is *not held*, a part
+  # nobody has measured *not yet examined*.
+  defp line(reading, length_ms, length_absent) do
+    [
+      case reading.issuers do
+        [] -> {:absent, :issuer, "Publisher", "unknown"}
+        issuers -> {:held, :issuer, Enum.map_join(issuers, " / ", & &1.name)}
+      end,
+      case reading.issued do
+        nil -> {:absent, :issued, "Date", Atom.to_string(reading.absent.issued)}
+        issued -> {:held, :issued, issued}
+      end,
+      case length_ms do
+        nil -> {:absent, :length, "Length", length_absent}
+        length_ms -> {:held, :length, Medium.clock(length_ms)}
+      end
+    ]
   end
+
+  attr :part, :any, required: true
+
+  defp said(%{part: {:held, _field, text}} = assigns) do
+    assigns = assign(assigns, :text, text)
+
+    ~H"""
+    <span>{@text}</span>
+    """
+  end
+
+  defp said(%{part: {:absent, field, _label, _state}} = assigns) do
+    assigns = assign(assigns, :id, "listening-#{field}-absent")
+
+    ~H"""
+    <.absent id={@id} part={@part} />
+    """
+  end
+
+  # An absence in the line: the marker A.8.8 draws for its state, what is absent, and
+  # the state in §5.2's words.
+  attr :id, :string, required: true
+  attr :part, :any, required: true
+
+  defp absent(%{part: {:absent, _field, label, state}} = assigns) do
+    assigns = assign(assigns, label: label, state: state, glyph: absence_glyph(state))
+
+    ~H"""
+    <span id={@id} class="inline-flex items-center gap-1">
+      <.icon name={@glyph} class="shrink-0" />{@label}: <Absence.statement state={@state} />
+    </span>
+    """
+  end
+
+  defp absence_glyph("not_held"), do: "state-not-held-micro"
+  defp absence_glyph("not_yet_examined"), do: "state-not-yet-examined-micro"
+  defp absence_glyph("attempted_failed"), do: "state-attempted-failed-micro"
+  defp absence_glyph("unknown"), do: "state-unknown-micro"
+  defp absence_glyph("sought_not_found"), do: "state-sought-not-found-micro"
+  defp absence_glyph("known_unknowable"), do: "state-known-unknowable-micro"
+  defp absence_glyph("known_absent"), do: "state-known-absent-micro"
+
+  # Why a reading has no length to state, one clause per refusal `Playback` gives: no file
+  # is *not held*; bytes not yet normalized, or a part no probe has measured, are *not yet
+  # examined*. Only read where no length was had.
+  defp length_absent({:error, {:holds_no_file, _manifestation}}), do: "not_held"
+  defp length_absent({:error, {:not_normalized, _manifestation}}), do: "not_yet_examined"
+  defp length_absent({:error, {:sequence_unmeasured, _manifestation}}), do: "not_yet_examined"
+  defp length_absent({:ok, _playable}), do: "not_yet_examined"
 
   # The household's fields first, then the tags', each naming only what the line shows: a
   # credit or a date the tags state none of is not said to be as the tags state it.
