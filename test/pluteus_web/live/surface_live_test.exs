@@ -11,6 +11,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Annotations
+  alias Pluteus.Annotations.Annotation
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
@@ -874,13 +876,16 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       player = find_live_child(live, "transport-live")
 
-      assert has_element?(player, ~s|#transport-speed[role="radiogroup"]|)
-      assert has_element?(player, ~s|#transport-speed-1[aria-checked="true"]|)
+      # A.2.7: native radios, not buttons given a role.
+      assert has_element?(player, ~s|#transport-speed input[type="radio"][name="speed"]|)
+      refute has_element?(player, ~s|#transport-speed [role="radio"]|)
+      assert has_element?(player, ~s|#transport-speed-1[checked]|)
       assert has_element?(player, ~s|#transport-medium[data-speed="1"]|)
 
-      player |> element("#transport-speed-1-5") |> render_click()
+      player |> form("#transport-speed", %{"speed" => "1.5"}) |> render_change()
 
-      assert has_element?(player, ~s|#transport-speed-1-5[aria-checked="true"]|)
+      assert has_element?(player, ~s|#transport-speed-1-5[checked]|)
+      refute has_element?(player, ~s|#transport-speed-1[checked]|)
       assert has_element?(player, ~s|#transport-medium[data-speed="1.5"]|)
 
       {:ok, again, _html} = live(conn, ~p"/works/#{book}/play")
@@ -1074,6 +1079,48 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
     defp corrected_today, do: Calendar.strftime(Date.utc_today(), "%-d %B")
 
+    # §5.3: the line says in words what it does not hold, in the place it would have gone,
+    # so a publisher the tags never named is not a gap that reads as a failure to render.
+    test "what the tags state none of is said as unknown on the line",
+         %{conn: conn, book: book} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(
+               live,
+               "#listening-said #listening-issuer-absent",
+               "Publisher: unknown — a source was consulted and stated none"
+             )
+
+      assert has_element?(
+               live,
+               "#listening-said #listening-issued-absent",
+               "Date: unknown — a source was consulted and stated none"
+             )
+
+      assert has_element?(live, "#listening-issuer-absent svg")
+      refute has_element?(live, "#listening-credits-absent")
+    end
+
+    # §5.2: the state is the record's, so a person's assertion about the field is what the
+    # line says, not the tags' silence beneath it.
+    test "a date a person looked for and did not find is said so on the line",
+         %{conn: conn, book: book} do
+      {:ok, member} = Principals.create_principal(%{role: "member"})
+
+      {:ok, _assertion} =
+        Annotations.annotate(%{
+          target_id: book,
+          body_type: Annotation.absence(),
+          body: %{"field" => "time_span", "assertion" => "sought_not_found"},
+          principal_id: member.id
+        })
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(live, "#listening-issued-absent", "Date: looked for and not found")
+      refute has_element?(live, "#listening-issued-absent", "unknown")
+    end
+
     test "Not right? opens each value the line shows, as the tags state it",
          %{conn: conn, book: book} do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
@@ -1100,7 +1147,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       live
       |> form("#listening-correcting", %{"find" => %{"author" => "Ursula Le Guin"}})
-      |> render_change()
+      |> render_change(%{"_target" => ["find", "author"]})
 
       assert has_element?(
                live,
@@ -1108,8 +1155,17 @@ defmodule PluteusWeb.SurfaceLiveTest do
                "Changed here: Ursula K. Le Guin taken off. The file's tags name one."
              )
 
+      assert has_element?(
+               live,
+               "#listening-found-author",
+               "Nobody here is known by that name. The down arrow reaches adding them as someone new."
+             )
+
       live
-      |> element("#listening-offer-author-0", "Add “Ursula Le Guin” as someone new")
+      |> element(
+        "#listening-offer-author-new-ursula-le-guin",
+        "Add “Ursula Le Guin” as someone new"
+      )
       |> render_click()
 
       live |> form("#listening-correcting") |> render_submit()
@@ -1136,11 +1192,35 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       live
       |> form("#listening-correcting", %{"find" => %{"narrator" => "inglis"}})
-      |> render_change()
+      |> render_change(%{"_target" => ["find", "narrator"]})
 
-      assert has_element?(live, "#listening-offer-narrator-0", "Rob Inglis")
-      assert has_element?(live, "#listening-offer-narrator-0", "Credited on 1 holding here")
-      assert has_element?(live, ~s|#listening-find-narrator[aria-expanded="true"]|)
+      # A.2.7: what was found is a native button each, not an element given a role, so
+      # forced colours map it and real focus reaches it.
+      assert has_element?(live, "#listening-offers-narrator button[data-offer]", "Rob Inglis")
+
+      assert has_element?(
+               live,
+               "#listening-offers-narrator button[data-offer]",
+               "Credited on 1 holding here"
+             )
+
+      refute has_element?(live, "#listening-correcting [role=option]")
+      refute has_element?(live, "#listening-correcting [role=listbox]")
+
+      # §17.7: said through the shell's region, which exists before the form does, and
+      # written beneath the field for whoever reads it there. "inglis" names nobody exactly,
+      # so the list also offers it as someone new, and the words say both.
+      found =
+        "One found here, then a way to add the name as someone new. The down arrow reaches them."
+
+      assert has_element?(live, "#shell-announcement", found)
+      refute has_element?(live, "#listening-correcting [role=status]")
+      assert has_element?(live, "#listening-found-narrator [data-found-words]", found)
+
+      assert has_element?(
+               live,
+               ~s|#listening-find-narrator[aria-describedby="listening-found-narrator"]|
+             )
     end
 
     test "a corrected field says when, and puts back what the tags say",
