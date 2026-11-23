@@ -618,9 +618,10 @@ defmodule PluteusWeb.EntityLive do
               id="entity-primary-action"
               navigate={surface_path(@res.id, @surface_at)}
               class={[
-                "rounded-full px-4 min-h-target-pointer inline-flex items-center",
-                "text-body-md font-medium",
-                "bg-fill-solid text-on-fill hover:bg-fill-solid-strong"
+                "rounded-md px-4 min-h-target-touch inline-flex items-center",
+                "text-body-md text-on-surface-strong",
+                "bg-fill-subtle hover:bg-fill-subtle-strong",
+                "border-[length:var(--sys-border-width-component)] border-border-strong"
               ]}
             >
               {verb(@noun)}
@@ -631,9 +632,10 @@ defmodule PluteusWeb.EntityLive do
               id="entity-primary-action"
               navigate={Members.path(@carry_on)}
               class={[
-                "rounded-full px-4 min-h-target-pointer inline-flex items-center",
-                "text-body-md font-medium",
-                "bg-fill-solid text-on-fill hover:bg-fill-solid-strong"
+                "rounded-md px-4 min-h-target-touch inline-flex items-center",
+                "text-body-md text-on-surface-strong",
+                "bg-fill-subtle hover:bg-fill-subtle-strong",
+                "border-[length:var(--sys-border-width-component)] border-border-strong"
               ]}
             >
               {carried(@carry_on)}
@@ -646,7 +648,7 @@ defmodule PluteusWeb.EntityLive do
               disabled
               aria-describedby="entity-action-why"
               class={[
-                "rounded-full px-4 min-h-target-pointer text-body-md font-medium",
+                "rounded-md px-4 min-h-target-touch text-body-md",
                 "bg-fill-subtle text-on-surface-muted",
                 "border-[length:var(--sys-border-width-component)] border-border-component"
               ]}
