@@ -201,6 +201,15 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
+    test "a film's page is named for one film", %{conn: conn} do
+      film = named("Duck and Cover", "film")
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert has_element?(live, ~s|#surface-about[href="/works/#{film}"]|, "About this film")
+      refute has_element?(live, "#surface-about", "About this films")
+    end
+
     test "a film held in one version offers no door to others", %{conn: conn} do
       film = named("Duck and Cover", "home_video")
 
@@ -773,7 +782,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/works/#{book}/play")
 
-      assert html =~ "2 chapters"
+      assert html =~ "Audiobook · 2 chapters"
       assert has_element?(live, ~s|#listening-chapters button[phx-value-index="0"]|, "The Shadow")
 
       assert has_element?(
@@ -1031,6 +1040,24 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#listening-cover-from")
     end
 
+    # The transport is known by the cover the holding's own page is known by, so a reading
+    # whose cover is its file's picture is not drawn as its glyph while it plays.
+    test "the transport shows the picture its file carries while it plays",
+         %{conn: conn, inbox: inbox} do
+      book = a_reading(inbox, chapters: nil, art: true)
+      borne = manifestation_of(book)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      made = Presentation.get(borne, "image-640")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      live |> element("#listening-start") |> render_click()
+
+      assert live
+             |> find_live_child("transport-live")
+             |> has_element?(~s|img[src="/manifestations/#{borne}/presentation/image-320"]|)
+    end
+
     # §8.5 keeps the model's own vocabulary off a surface, and a role with no words for it
     # would reach a person as the column's value.
     test "every role a credit may be in is said in words" do
@@ -1053,7 +1080,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, html} = live(conn, ~p"/works/#{release}/play")
 
       assert has_element?(live, "#release-name", "Kind of Blue")
-      assert html =~ "2 tracks"
+      assert html =~ "Release · 2 tracks"
 
       assert has_element?(
                live,
