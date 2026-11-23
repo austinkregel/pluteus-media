@@ -49,7 +49,10 @@ defmodule PluteusWeb.TransportTest do
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
-      assert live |> player() |> element("#transport") |> render() =~ "Recordings"
+      bar = live |> player() |> element("#transport") |> render()
+
+      assert bar =~ "Recording"
+      refute bar =~ "Recordings"
     end
   end
 
@@ -60,7 +63,7 @@ defmodule PluteusWeb.TransportTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      assert render(live) =~ "Miles Davis · Music"
+      assert render(live) =~ "Miles Davis · Release"
 
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
@@ -72,7 +75,7 @@ defmodule PluteusWeb.TransportTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      assert render(live) =~ "Music · 2 tracks"
+      assert render(live) =~ "Release · 2 tracks"
     end
   end
 
