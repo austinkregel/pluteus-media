@@ -206,7 +206,7 @@ defmodule Pluteus.Playback do
   defp credited(work_id, profile) do
     agents =
       Repo.all(
-        from c in Credit,
+        from c in Credit.in_force(),
           where: c.work_id == ^work_id,
           where: not is_nil(c.agent_id),
           order_by: [c.role, c.position],
