@@ -225,7 +225,7 @@ defmodule PluteusWeb.Chrome do
             if @collapsed, do: "Show the mode names", else: "Leave the width to the surface"
           }
           class={[
-            "min-h-target-pointer min-w-target-pointer flex shrink-0 items-center justify-center",
+            "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
             "rounded-md text-on-surface-muted hover:bg-fill-subtle-strong"
           ]}
         >
@@ -381,7 +381,7 @@ defmodule PluteusWeb.Chrome do
       aria-describedby="identity-switch-why"
       class={[
         "min-h-target-touch min-w-target-touch flex items-center justify-center rounded-md",
-        "bg-surface-overlay px-1 text-caption font-medium text-on-surface-strong",
+        "bg-fill-subtle-strong px-1 text-caption text-on-surface-strong",
         "disabled:opacity-100"
       ]}
     >
@@ -412,7 +412,7 @@ defmodule PluteusWeb.Chrome do
         aria-label={"Acting as #{who(@principal_name)}. Switch principal."}
         aria-describedby="identity-switch-why"
         class={[
-          "shrink-0 min-h-target-pointer min-w-target-pointer flex items-center justify-center",
+          "shrink-0 min-h-target-touch min-w-target-touch flex items-center justify-center",
           "rounded-md text-on-surface-muted disabled:opacity-100"
         ]}
       >
@@ -551,19 +551,32 @@ defmodule PluteusWeb.Chrome do
   end
 
   # Collapsed, the word goes to the accessible name and the glyph carries the face. The
-  # left edge a current mode is marked by becomes a filled ground, since a 2px edge on a
-  # 64px square is a mark nobody finds.
+  # current mode's left edge becomes an edge all round, since one component-width edge
+  # on a 64px square is a mark nobody finds; the box is sized with its border, so the
+  # glyph does not move.
+  #
+  # Only the current mode has an edge at all; the rest take its width as padding instead.
+  # A transparent edge is still an edge under forced colours, where the system draws every
+  # border in its own colour, so an edge on every mode would mark them all current (A.2.7).
+  # The ground and the ink step are colour, and the system's for every mode alike there,
+  # so the edge is what says which is current.
   defp mode_face(current, collapsed) do
     [
       "min-h-target-touch flex items-center rounded-md",
       "text-body-md text-on-surface-muted",
-      if(collapsed,
-        do: "w-16 justify-center",
-        else: "gap-3 px-3 border-l-[length:var(--sys-border-width-component)] border-transparent"
-      ),
-      current && collapsed && "bg-surface-overlay text-on-surface-strong",
+      collapsed && "w-16 justify-center",
+      !collapsed && "gap-3 pr-3",
+      current && collapsed &&
+        [
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
+          "bg-fill-subtle-strong text-on-surface-strong"
+        ],
       current && !collapsed &&
-        "border-border-strong bg-surface-overlay font-medium text-on-surface-strong"
+        [
+          "pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
+          "bg-fill-subtle-strong text-on-surface-strong"
+        ],
+      !current && !collapsed && "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
     ]
   end
 
@@ -595,7 +608,7 @@ defmodule PluteusWeb.Chrome do
         aria-hidden="true"
         class={[
           "absolute right-0 top-0 min-w-6 rounded-full px-1 text-center",
-          "bg-status-warning text-caption font-medium text-on-status-warning"
+          "bg-status-warning text-caption text-on-status-warning forced-color-adjust-none"
         ]}
       >
         {@findings}
@@ -625,7 +638,7 @@ defmodule PluteusWeb.Chrome do
       "bg-surface-raised"
     ]}>
       <span class="shrink-0 text-body-sm text-on-surface-muted">Acting as</span>
-      <span class="truncate text-body-sm font-medium text-on-surface-strong">
+      <span class="truncate text-body-sm text-on-surface-strong">
         {who(@principal_name)}
       </span>
       <%!-- §9.5 makes search reachable from every mode, which below the rail's
@@ -774,11 +787,22 @@ defmodule PluteusWeb.Chrome do
 
   # Each tab takes the width its own name needs and the bar scrolls past the edge, rather
   # than every tab taking a seventh of a phone and every name being cut in half.
+  #
+  # The current tab is marked by a bar along its top edge (A.8.3's separate indicator),
+  # which only it carries — an ink step is colour, and under forced colours every tab's ink
+  # is the system's. The others take the bar's width as padding, so nothing moves.
   defp tab_face(current) do
     [
       "shrink-0 min-h-target-touch min-w-20 flex flex-col items-center justify-center gap-1",
-      "px-3 py-2 text-caption text-on-surface-muted",
-      current && "text-on-surface-strong font-medium"
+      "px-3 pb-2 text-caption",
+      if(current,
+        do: [
+          "pt-2 border-t-[length:var(--sys-border-width-component)] border-border-strong",
+          "text-on-surface-strong"
+        ],
+        else:
+          "pt-[calc(var(--spacing)*2+var(--sys-border-width-component))] text-on-surface-muted"
+      )
     ]
   end
 end
