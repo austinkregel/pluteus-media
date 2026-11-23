@@ -104,7 +104,7 @@ defmodule PluteusWeb.Members do
         <span class="truncate text-body-sm text-on-surface-muted">{beneath(@member)}</span>
       </span>
 
-      <span :if={@member.resumed_ms} class="shrink-0 text-body-sm font-medium text-on-surface-strong">
+      <span :if={@member.resumed_ms} class="shrink-0 text-body-sm text-on-surface-strong">
         Resume
       </span>
 
