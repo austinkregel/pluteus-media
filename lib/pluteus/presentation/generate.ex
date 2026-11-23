@@ -112,7 +112,7 @@ defmodule Pluteus.Presentation.Generate do
     extension = extension(Map.fetch!(declared, "format"))
     location = Presentation.location_for(subject_id, profile, ordinal, extension)
 
-    case shown(subject_id, source, ordinal) do
+    case shown(subject_id, declared, source, ordinal) do
       {:ok, from, scratch?} ->
         made = made(subject_id, declared, source, location, from, ordinal)
         if scratch?, do: Storage.delete(from)
@@ -148,11 +148,50 @@ defmodule Pluteus.Presentation.Generate do
   # whole; §12.1's page reader asks for page *n* of a container of pages, and then the
   # bytes are an entry of it. The ordinal is the page, which is also what identifies the
   # artefact (§11.6), so one archive yields one image profile per page rather than one.
-  defp shown(subject_id, %Asset{format: format} = source, ordinal) do
-    case {Formats.archive_format(format), ordinal} do
-      {nil, 0} -> {:ok, source.location, false}
-      {nil, page} -> {:error, "holding_has_no_pages", %{page: page}}
-      {_archive, page} -> page(subject_id, source, page)
+  # A holding whose class the profile serves only by its own picture is drawn from that
+  # picture, and has one picture rather than pages.
+  defp shown(subject_id, declared, %Asset{format: format} = source, ordinal) do
+    case {pictured_class?(subject_id, declared), Formats.archive_format(format), ordinal} do
+      {true, _archive, 0} -> picture(subject_id, source)
+      {true, _archive, page} -> {:error, "holding_has_no_pages", %{page: page}}
+      {false, nil, 0} -> {:ok, source.location, false}
+      {false, nil, page} -> {:error, "holding_has_no_pages", %{page: page}}
+      {false, _archive, page} -> page(subject_id, source, page)
+    end
+  end
+
+  defp pictured_class?(subject_id, declared) do
+    {class, _kind} = Presentation.classification(subject_id)
+    Atom.to_string(class) in Map.get(declared, "pictured_classes", [])
+  end
+
+  # The picture is copied out of the file as it is stored, into a place of its own, and
+  # the profile is then encoded from it as from any still: its orientation is read from
+  # its own bytes, which a container's leading bytes would not be. Copied rather than
+  # decoded, so nothing is lost before the one encode that makes the derivative.
+  defp picture(subject_id, source) do
+    with {:ok, probe} <- probed(source),
+         %{} = stream <- Streams.attached_picture(probe) || {:error, "picture_not_held", %{}} do
+      at = Presentation.location_for(subject_id, "picture", 0, stream["codec_name"])
+      target = Storage.path(at)
+      File.mkdir_p!(Path.dirname(target))
+
+      args =
+        ~w(-loglevel error -nostdin -y -i) ++
+          [Storage.path(source.location), "-map", "0:#{stream["index"]}", "-c", "copy"] ++
+          ["-frames:v", "1", "-f", "image2", "-update", "1"] ++ @threads ++ [target]
+
+      case System.cmd("ffmpeg", args, stderr_to_stdout: true) do
+        {_output, 0} -> {:ok, at, true}
+        {output, status} -> {:error, "picture_not_copied", %{status: status, output: output}}
+      end
+    end
+  end
+
+  defp probed(source) do
+    case Probe.probe(source.location) do
+      {:ok, probe} -> {:ok, probe}
+      {:error, reason} -> {:error, "source_unprobeable", %{reason: inspect(reason)}}
     end
   end
 
