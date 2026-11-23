@@ -168,6 +168,24 @@ defmodule Pluteus.Browser do
   end
 
   @doc """
+  Has the page answer media queries as a person's system would, for the features given —
+  `%{"forced-colors" => "active"}` among them — until the session ends.
+
+  What a page does under a mode the person chose outside it, which A.2.7 says is a silent
+  failure when it goes wrong, is answerable only by rendering in that mode. It goes through
+  chromedriver's passthrough to the DevTools protocol, since WebDriver has no such command.
+  """
+  @spec emulate_media(t(), %{String.t() => String.t()}) :: :ok
+  def emulate_media(%{session: session}, features) do
+    request(:post, "/session/#{session}/goog/cdp/execute", %{
+      cmd: "Emulation.setEmulatedMedia",
+      params: %{features: Enum.map(features, fn {name, value} -> %{name: name, value: value} end)}
+    })
+
+    :ok
+  end
+
+  @doc """
   Clicks the first element a CSS selector names.
   """
   @spec click(t(), String.t()) :: :ok
