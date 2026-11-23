@@ -195,6 +195,25 @@ defmodule Pluteus.Presentation.GenerateTest do
                {:refused, :profile_does_not_apply}
     end
 
+    # A lossless file outside the standard format is re-encoded, and the picture travels into
+    # the master with every other stream. The master is what the image is drawn from, so it
+    # is the master's own probe that says it carries one.
+    test "a picture carried into a re-encoded master is drawn from it", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.m4a" => media!(:alac, art: true)})
+      subject = manifestation_of(track)
+
+      master = Normalize.master_of(track.digital_item_id)
+      refute master.id == track.id
+      assert master.format == "fmt/279"
+      on_exit(fn -> Storage.delete(master.location) end)
+
+      {:ok, made} = Generate.run(subject, "image-320")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      assert {made.width, made.height} == {64, 48}
+      assert made.source_asset_id == master.id
+    end
+
     test "one picture is not a holding of pages", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
 
