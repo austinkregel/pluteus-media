@@ -243,7 +243,7 @@ defmodule Pluteus.Browse do
   defp credited(entries, profile) do
     credits =
       Repo.all(
-        from c in Credit,
+        from c in Credit.in_force(),
           where: c.work_id in ^entries,
           where: not is_nil(c.agent_id),
           order_by: [c.role, c.position],
