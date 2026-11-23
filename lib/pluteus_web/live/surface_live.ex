@@ -32,6 +32,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Listening
+  alias Pluteus.Listening.Corrections
   alias Pluteus.Listening.Facts
   alias Pluteus.Music.Release
   alias Pluteus.Paging
@@ -182,9 +183,7 @@ defmodule PluteusWeb.SurfaceLive do
       {:noreply, put_flash(socket, :error, "A name has to say something.")}
     else
       {:ok, _nomen} =
-        Actor.as(principal, fn ->
-          Catalog.create_nomen(%{res_id: work.id, nomen_string: name, provenance: :local})
-        end)
+        Actor.as(principal, fn -> Catalog.name_for_household(work.id, name, principal) end)
 
       {:noreply,
        socket
@@ -192,6 +191,141 @@ defmodule PluteusWeb.SurfaceLive do
        |> assign(:name, named(work.id, profile))
        |> assign(:release, released(socket.assigns.surface, work.id, principal, profile))}
     end
+  end
+
+  # The fields of a reading's correction as a form names them. A key no field carries is
+  # not something the form offered, and `Map.fetch!/2` raises on it.
+  @fields %{
+    "name" => :name,
+    "author" => :author,
+    "narrator" => :narrator,
+    "issuer" => :issuer,
+    "issued" => :issued
+  }
+
+  @agent_fields %{"author" => :author, "narrator" => :narrator, "issuer" => :issuer}
+
+  # §15.1, §15.2: a reading's name, credits, publisher and date are corrected where they
+  # are shown, as one field each, drafted here and written only when recorded. The
+  # draft holds what the page said when it opened, so what is recorded is what changed.
+  def handle_event("correct", _params, socket) do
+    {:noreply, assign(socket, correcting: draft(socket.assigns), recorded: nil)}
+  end
+
+  def handle_event("leave-correction", _params, socket) do
+    {:noreply, assign(socket, :correcting, nil)}
+  end
+
+  # The fields typed into, kept as typed, and each list of people asked who is known by
+  # what has been typed so far. The form sends every field it draws, so one missing is a
+  # request this form did not make, and raises.
+  def handle_event("draft", params, %{assigns: %{correcting: draft}} = socket) do
+    find = Map.fetch!(params, "find")
+    terms = Map.new(@agent_fields, fn {key, field} -> {field, Map.fetch!(find, key)} end)
+
+    found =
+      Map.new(terms, fn {field, term} ->
+        {field, Corrections.known(known_as(field), term, socket.assigns.profile)}
+      end)
+
+    draft = %{
+      draft
+      | name: Map.fetch!(params, "name"),
+        issued: Map.fetch!(params, "issued"),
+        find: terms,
+        found: found
+    }
+
+    {:noreply, assign(socket, :correcting, draft)}
+  end
+
+  def handle_event("draft-remove", %{"field" => key, "index" => index}, socket) do
+    field = Map.fetch!(@agent_fields, key)
+    draft = socket.assigns.correcting
+
+    {:noreply,
+     assign(socket, :correcting, %{
+       draft
+       | values: Map.update!(draft.values, field, &List.delete_at(&1, String.to_integer(index)))
+     })}
+  end
+
+  # Only what the list offered is taken: an agent it found, or the name typed as someone
+  # new. Anything else sent is not something this surface offered, and raises.
+  def handle_event("draft-add", %{"field" => key} = params, socket) do
+    field = Map.fetch!(@agent_fields, key)
+    draft = socket.assigns.correcting
+    chosen = offered!(draft, field, params)
+
+    values =
+      Map.update!(draft.values, field, fn held ->
+        cond do
+          field == :issuer -> [chosen]
+          chosen.id && Enum.any?(held, &(&1.id == chosen.id)) -> held
+          true -> held ++ [chosen]
+        end
+      end)
+
+    {:noreply,
+     assign(socket, :correcting, %{
+       draft
+       | values: values,
+         find: Map.put(draft.find, field, ""),
+         found: Map.put(draft.found, field, [])
+     })}
+  end
+
+  def handle_event("record-correction", params, socket) do
+    %{principal_id: principal, work: work, borne: borne, correcting: draft} = socket.assigns
+
+    draft = %{draft | name: Map.fetch!(params, "name"), issued: Map.fetch!(params, "issued")}
+
+    case Corrections.record(principal, work.id, borne, changes(draft)) do
+      {:ok, []} ->
+        {:noreply,
+         socket
+         |> assign(:correcting, nil)
+         |> acknowledged("Nothing differs from what it says now.")}
+
+      {:ok, fields} ->
+        kept = Listen.tags_kept(socket.assigns.reading)
+
+        {:noreply,
+         socket
+         |> assign(:correcting, nil)
+         |> corrected()
+         |> acknowledged("Recorded #{Listen.fields_in_words(fields)}. #{kept}")}
+
+      # Said where it was refused, and said aloud: a refusal only seen beside the field is
+      # one a person not looking there does not learn of.
+      {:error, refused} ->
+        said =
+          Corrections.fields()
+          |> Enum.filter(&Map.has_key?(refused, &1))
+          |> Enum.map_join(" ", &refused[&1])
+
+        {:noreply,
+         socket
+         |> assign(:correcting, %{draft | refused: refused})
+         |> assign(:announcement, "Nothing was recorded. #{said}")}
+    end
+  end
+
+  def handle_event("put-back", %{"field" => key}, socket) do
+    %{principal_id: principal, work: work, borne: borne} = socket.assigns
+    field = Map.fetch!(@fields, key)
+
+    unless Map.has_key?(socket.assigns.corrected, field) do
+      raise "#{key} of #{work.id} is not corrected, so there is nothing to put back"
+    end
+
+    :ok = Corrections.put_back(principal, work.id, borne, field)
+
+    {:noreply,
+     socket
+     |> assign(:correcting, nil)
+     |> corrected()
+     |> acknowledged("Put back what the tags say of #{Listen.fields_in_words([field])}.")}
   end
 
   def handle_event("chapter", _params, %{assigns: %{device_id: nil}} = socket) do
@@ -417,6 +551,8 @@ defmodule PluteusWeb.SurfaceLive do
     |> measuring()
     |> assign_new(:naming, fn -> false end)
     |> assign_new(:named, fn -> nil end)
+    |> assign_new(:correcting, fn -> nil end)
+    |> assign_new(:recorded, fn -> nil end)
     |> assign_new(:page, fn -> 0 end)
     |> assign(:pages, paged(surface, borne(work.id)))
     |> opened()
@@ -562,6 +698,7 @@ defmodule PluteusWeb.SurfaceLive do
     socket
     |> assign(:chapters, chaptered(borne, profile))
     |> assign(:reading, listened(socket))
+    |> assign(:corrected, if(borne, do: Corrections.corrected(work.id, borne), else: %{}))
     |> assign(:cover, cover)
     |> assign(:reserved, if(cover, do: cover.ratio, else: Geometry.reserve(nil, category)))
   end
@@ -570,6 +707,7 @@ defmodule PluteusWeb.SurfaceLive do
     socket
     |> assign(:chapters, [])
     |> assign(:reading, nil)
+    |> assign(:corrected, %{})
     |> assign(:cover, nil)
   end
 
@@ -590,6 +728,73 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp chaptered(nil, _profile), do: []
   defp chaptered(borne, profile), do: Listening.chapters(borne, profile)
+
+  # What the page says now, which the draft starts from and is compared with: a field the
+  # draft still says the same of is not recorded.
+  defp draft(%{name: name, reading: reading, work: work}) do
+    values = %{
+      author: agents_in(reading, :author),
+      narrator: agents_in(reading, :narrator),
+      issuer: Enum.map(reading.issuers, &%{id: &1.id, name: &1.name})
+    }
+
+    issued = Corrections.date(work.id) || ""
+    nothing = Map.new(@agent_fields, fn {_key, field} -> {field, ""} end)
+
+    %{
+      was: Map.merge(values, %{name: name, issued: issued}),
+      name: name,
+      issued: issued,
+      values: values,
+      find: nothing,
+      found: Map.new(nothing, fn {field, _term} -> {field, []} end),
+      refused: %{}
+    }
+  end
+
+  defp agents_in(reading, role) do
+    case Enum.find(reading.credits, &(&1.role == role)) do
+      nil -> []
+      credit -> Enum.map(credit.agents, &%{id: &1.id, name: &1.name})
+    end
+  end
+
+  defp known_as(:issuer), do: :issuer
+  defp known_as(role) when role in [:author, :narrator], do: :credited
+
+  defp offered!(draft, field, %{"id" => id}) do
+    case Enum.find(draft.found[field], &(&1.id == id)) do
+      nil -> raise "#{id} was not offered as #{field}"
+      agent -> %{id: agent.id, name: agent.name}
+    end
+  end
+
+  defp offered!(draft, field, %{"name" => name}) do
+    term = String.trim(draft.find[field])
+
+    unless term != "" and name == term do
+      raise "#{inspect(name)} was not offered as someone new for #{field}"
+    end
+
+    %{id: nil, name: term}
+  end
+
+  defp changes(draft) do
+    now =
+      Map.merge(draft.values, %{name: String.trim(draft.name), issued: String.trim(draft.issued)})
+
+    for field <- Corrections.fields(), now[field] != draft.was[field], into: %{} do
+      {field, now[field]}
+    end
+  end
+
+  defp corrected(socket) do
+    socket
+    |> assign(:name, named(socket.assigns.work.id, socket.assigns.profile))
+    |> listening()
+  end
+
+  defp acknowledged(socket, said), do: assign(socket, recorded: said, announcement: said)
 
   # The cover a reading is known by: a cover held beside it, or else the picture its own
   # file carries (spec-07 §6.4 answers a cover the same two ways). Where the cover's width
@@ -921,6 +1126,9 @@ defmodule PluteusWeb.SurfaceLive do
           measured={@measured}
           naming={@naming}
           named={@named}
+          correcting={@correcting}
+          recorded={@recorded}
+          corrected={@corrected}
         />
       </div>
     </Chrome.shell>
@@ -959,6 +1167,9 @@ defmodule PluteusWeb.SurfaceLive do
   attr :measured, :any, required: true
   attr :naming, :boolean, required: true
   attr :named, :any, required: true
+  attr :correcting, :any, required: true
+  attr :recorded, :any, required: true
+  attr :corrected, :map, required: true
 
   defp presented(%{surface: "player"} = assigns) do
     ~H"""
@@ -1004,8 +1215,9 @@ defmodule PluteusWeb.SurfaceLive do
       reading={@reading}
       cover={@cover}
       reserved={@reserved}
-      naming={@naming}
-      named={@named}
+      correcting={@correcting}
+      recorded={@recorded}
+      corrected={@corrected}
     />
     """
   end
