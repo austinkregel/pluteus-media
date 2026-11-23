@@ -79,6 +79,70 @@ const Focus = {
   }
 }
 
+// WAI-ARIA's combobox with a list: focus stays in the field, the arrow keys move which
+// option is active, Enter takes the active one and Escape empties the field. The options
+// are the server's; which one is active is this field's own, kept across the patches that
+// replace them and reset to the first when the list it moved through is gone.
+const Combobox = {
+  mounted() {
+    this.active = 0
+    this.stale = false
+    // What was typed is sent after a pause, so until the answer arrives the options in the
+    // page are what the previous text found, and Enter must not take one of them.
+    this.el.addEventListener("input", () => { this.stale = true })
+    this.el.addEventListener("keydown", (event) => this.key(event))
+    this.mark()
+  },
+
+  updated() {
+    this.stale = false
+    const count = this.options().length
+    if (this.active >= count) this.active = 0
+    this.mark()
+  },
+
+  key(event) {
+    const options = this.options()
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (options.length === 0) return
+      event.preventDefault()
+      const step = event.key === "ArrowDown" ? 1 : -1
+      this.active = (this.active + step + options.length) % options.length
+      this.mark()
+    } else if (event.key === "Enter") {
+      // Enter in this field never submits the form: what was typed is a search, and a
+      // name is added only by the option that says it will be.
+      event.preventDefault()
+      const chosen = options[this.active]
+      if (!chosen || this.stale) return
+      this.el.value = ""
+      this.active = 0
+      chosen.click()
+    } else if (event.key === "Escape" && this.el.value !== "") {
+      event.preventDefault()
+      this.el.value = ""
+      this.el.dispatchEvent(new Event("input", {bubbles: true}))
+    }
+  },
+
+  // The list is named by aria-controls only while it is drawn.
+  options() {
+    const controls = this.el.getAttribute("aria-controls")
+    const list = controls && document.getElementById(controls)
+    return list ? [...list.querySelectorAll('[role="option"]')] : []
+  },
+
+  mark() {
+    const options = this.options()
+    options.forEach((option, index) => option.setAttribute("aria-selected", String(index === this.active)))
+
+    const active = options[this.active]
+    if (active) this.el.setAttribute("aria-activedescendant", active.id)
+    else this.el.removeAttribute("aria-activedescendant")
+  }
+}
+
 // A waveform artefact is a peak array rather than a picture, so band 3 draws it. The ink
 // comes from the computed colour, which follows the theme and survives forced colours.
 const Waveform = {
@@ -736,7 +800,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, Focus, MediaSession, Player, Waveform},
+  hooks: {...colocatedHooks, Combobox, Focus, MediaSession, Player, Waveform},
 })
 
 // Show progress bar on live navigation and form submits.
