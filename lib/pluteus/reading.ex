@@ -116,7 +116,8 @@ defmodule Pluteus.Reading do
   end
 
   @doc """
-  When the copy being read was issued, as its own container stated it.
+  When the copy being read was issued, as its own container stated it or as a member
+  corrected it.
 
   Read from the copy rather than from the work, because a date is a property of an
   edition: a reissue and a first printing are one work and two dates, and the one to
@@ -127,7 +128,7 @@ defmodule Pluteus.Reading do
     refinement = Refinements.name!("time-of-publication-or-manufacture")
 
     Repo.one(
-      from a in Association,
+      from a in Association.in_force(),
         join: n in Nomen,
         on: n.res_id == a.object_id and is_nil(n.assigner_id),
         where: a.subject_id == ^manifestation_id and a.refinement == ^refinement,
