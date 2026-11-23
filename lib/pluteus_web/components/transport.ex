@@ -117,8 +117,10 @@ defmodule PluteusWeb.Transport do
     if Surfaces.spoken_word?(category), do: speed, else: "1"
   end
 
-  # §12.3: chosen without dragging, so a group of choices rather than a slider. A radio
-  # group is one tab stop, and the arrow keys move the choice within it.
+  # §12.3: chosen without dragging, so a group of choices rather than a slider. Native
+  # radios (A.2.7): the browser makes the group one tab stop and moves the choice with the
+  # arrow keys, forced colours draws which is checked from the element itself, and the
+  # house ring marks the focused one. Each label is the whole target.
   attr :speed, :string, required: true
 
   defp speed(assigns) do
@@ -126,35 +128,31 @@ defmodule PluteusWeb.Transport do
       assign(assigns, :speeds, Map.fetch!(PreferencesRegistry.domain("playback_speed"), "values"))
 
     ~H"""
-    <div
-      id="transport-speed"
-      role="radiogroup"
-      aria-label="Playback speed"
-      class="flex items-center gap-1"
-    >
-      <span aria-hidden="true" class="mr-1 text-body-sm text-on-surface-muted">Speed</span>
-      <button
-        :for={speed <- @speeds}
-        type="button"
-        role="radio"
-        id={"transport-speed-#{String.replace(speed, ".", "-")}"}
-        phx-click="transport-speed"
-        phx-value-speed={speed}
-        aria-checked={to_string(speed == @speed)}
-        aria-label={"#{speed} times"}
-        tabindex={if speed == @speed, do: "0", else: "-1"}
-        class={[
-          "min-h-target-touch min-w-target-touch rounded-md px-2 text-body-sm",
-          "border-[length:var(--sys-border-width-component)]",
-          if(speed == @speed,
-            do: "border-border-strong bg-fill-subtle font-medium text-on-surface-strong",
-            else: "border-transparent text-on-surface-muted hover:bg-fill-subtle-strong"
-          )
-        ]}
-      >
-        {speed}×
-      </button>
-    </div>
+    <form id="transport-speed" phx-change="transport-speed">
+      <fieldset class="flex items-center gap-1">
+        <legend class="sr-only">Playback speed</legend>
+        <span aria-hidden="true" class="mr-1 text-body-sm text-on-surface-muted">Speed</span>
+        <label
+          :for={speed <- @speeds}
+          class={[
+            "inline-flex min-h-target-touch cursor-pointer items-center gap-1 rounded-md px-2",
+            "text-body-sm hover:bg-fill-subtle-strong",
+            if(speed == @speed, do: "text-on-surface-strong", else: "text-on-surface-muted")
+          ]}
+        >
+          <input
+            type="radio"
+            id={"transport-speed-#{String.replace(speed, ".", "-")}"}
+            name="speed"
+            value={speed}
+            checked={speed == @speed}
+            aria-label={"#{speed} times"}
+            class="size-4 shrink-0 accent-fill-solid"
+          />
+          <span aria-hidden="true">{speed}×</span>
+        </label>
+      </fieldset>
+    </form>
     """
   end
 
