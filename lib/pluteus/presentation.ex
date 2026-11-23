@@ -20,6 +20,7 @@ defmodule Pluteus.Presentation do
 
   alias Pluteus.Annotations
   alias Pluteus.Catalog.AssetRole
+  alias Pluteus.Catalog.Cover
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Streams
@@ -360,6 +361,26 @@ defmodule Pluteus.Presentation do
 
         class in Map.fetch!(profile, "classes") or
           (class in Map.get(profile, "pictured_classes", []) and pictured?(subject_id))
+    end
+  end
+
+  @doc """
+  What a holding's cover is drawn from at one profile, and where that came from.
+
+  A cover held beside it, or the one worn by the work it is grouped under, is a companion
+  ([spec-10] §12.2). Where neither is held, the picture the holding's own file carries is
+  its cover wherever the profile applies to it (§11.2). Nil where it has neither.
+  """
+  @spec cover(String.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil) ::
+          {:companion | :file, Ecto.UUID.t()} | nil
+  def cover(profile_name, manifestation_id, grouping_work_id) do
+    case Cover.for_manifestation(manifestation_id, grouping_work_id) do
+      nil ->
+        {:ok, profile} = Registry.profile(profile_name)
+        if applies?(profile, manifestation_id), do: {:file, manifestation_id}
+
+      companion ->
+        {:companion, companion}
     end
   end
 
