@@ -194,9 +194,12 @@ defmodule Pluteus.Ingest.Credits do
   artist, even where the names agree: matching or a person links them. A key
   whose artist has since been recycled or purged names a new one, as a release
   key does.
+
+  One created is named with the provenance given: placement's reading of a tag is
+  automatic, and a name a member typed is the household's.
   """
-  @spec artist_for(String.t(), Ecto.UUID.t() | nil) :: Res.t()
-  def artist_for(name, musicbrainz_id) do
+  @spec artist_for(String.t(), Ecto.UUID.t() | nil, :automatic | :local) :: Res.t()
+  def artist_for(name, musicbrainz_id, provenance \\ :automatic) do
     name = normalize(name)
     key = key_for(name, musicbrainz_id)
     now = DateTime.utc_now()
@@ -215,7 +218,7 @@ defmodule Pluteus.Ingest.Credits do
 
     if inserted == 0 and live?(existing.artist_id),
       do: Repo.get!(Res, existing.artist_id),
-      else: create_artist(existing, name, musicbrainz_id)
+      else: create_artist(existing, name, musicbrainz_id, provenance)
   end
 
   defp key_for(name, nil), do: "name:" <> name
@@ -226,9 +229,9 @@ defmodule Pluteus.Ingest.Credits do
   defp live?(nil), do: false
   defp live?(res_id), do: match?({:live, _}, Lifecycle.state(res_id))
 
-  defp create_artist(artist_key, name, musicbrainz_id) do
+  defp create_artist(artist_key, name, musicbrainz_id, provenance) do
     {:ok, %{res: artist}} =
-      Catalog.create_named_res(:artist, %{nomen_string: name, provenance: :automatic})
+      Catalog.create_named_res(:artist, %{nomen_string: name, provenance: provenance})
 
     if musicbrainz_id do
       {:ok, _} =
