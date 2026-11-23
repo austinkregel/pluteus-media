@@ -28,6 +28,7 @@ defmodule Pluteus.Ingest.Normalize do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Lifecycle
   alias Pluteus.Lifecycle.RecycledRes
@@ -258,7 +259,8 @@ defmodule Pluteus.Ingest.Normalize do
 
     with :ok <- encode(original.location, location, standard),
          :ok <- same_content(original.location, location, acquisition.media_class),
-         {:ok, measurement} <- measure(location) do
+         {:ok, measurement} <- measure(location),
+         {:ok, probe} <- probed(location) do
       Actor.as(Principals.system!().id, fn ->
         {:ok, _} =
           Assets.normalize(
@@ -278,6 +280,7 @@ defmodule Pluteus.Ingest.Normalize do
             }
           )
 
+        :recorded = Probe.record(id, probe)
         retire(previous)
         :re_encoded
       end)
@@ -319,6 +322,19 @@ defmodule Pluteus.Ingest.Normalize do
     case Catalog.measure(location) do
       {:ok, measurement} -> {:ok, measurement}
       {:error, reason} -> {:error, "master_unreadable", %{reason: inspect(reason)}}
+    end
+  end
+
+  # What the master holds is read from the master. A derivative drawn from it — the
+  # picture a file carries of itself among them — is drawn from what this copy holds, and
+  # the original's probe describes the original.
+  defp probed(location) do
+    case Probe.probe(location) do
+      {:ok, probe} ->
+        {:ok, probe}
+
+      {:error, {:ffprobe, status, said}} ->
+        {:error, "master_unprobeable", %{status: status, said: said}}
     end
   end
 
