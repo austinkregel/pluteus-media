@@ -47,7 +47,6 @@ defmodule Pluteus.Playback do
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Association
-  alias Pluteus.Catalog.Cover
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Embodiment
@@ -65,6 +64,7 @@ defmodule Pluteus.Playback do
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Listening
+  alias Pluteus.Presentation
   alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
@@ -155,7 +155,7 @@ defmodule Pluteus.Playback do
       chapters: chapters_of(category, current.res_id, profile),
       playable: for_manifestation(current.res_id),
       credited: credited_for(current, profile),
-      cover: Cover.for_manifestation(current.res_id, current.queued_from),
+      cover: cover_of(current),
       position_ms: queue.position_ms,
       extent_ms: extent_ms(current.res_id),
       index: queue.current_index,
@@ -168,6 +168,17 @@ defmodule Pluteus.Playback do
           }
         end
     }
+  end
+
+  # What the transport's thumbnail is drawn from: the cover a holding's own page is known
+  # by, at the width the thumbnail asks for.
+  @thumbnail_profile "image-320"
+
+  defp cover_of(current) do
+    case Presentation.cover(@thumbnail_profile, current.res_id, current.queued_from) do
+      nil -> nil
+      {_from, subject} -> subject
+    end
   end
 
   # The chapters of what is playing, where its category is presented with a chapter list
