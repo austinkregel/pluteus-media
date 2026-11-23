@@ -18,6 +18,87 @@ defmodule Pluteus.Design.BuildTest do
     %{css: Build.stylesheet()}
   end
 
+  describe "A.2.7. Under forced colours every colour role is the system's" do
+    # CSS Color 4's system colours. A keyword outside the list is no colour at all under
+    # forced colours, and a declaration naming one is dropped.
+    @system ~w(AccentColor AccentColorText ActiveText ButtonBorder ButtonFace ButtonText
+               Canvas CanvasText Field FieldText GrayText Highlight HighlightText LinkText
+               Mark MarkText SelectedItem SelectedItemText VisitedText)
+
+    test "every colour role is rebound to a system colour", %{css: css} do
+      [_before, block] = String.split(css, "@media (forced-colors: active) {", parts: 2)
+      [block | _after] = String.split(block, "\n}\n", parts: 2)
+
+      roles =
+        Tokens.all()
+        |> Map.keys()
+        |> Enum.filter(&String.starts_with?(&1, "sys.color."))
+
+      assert roles != []
+
+      for role <- roles do
+        variable = Build.variable(role)
+        assert [_, keyword] = Regex.run(~r/#{variable}: (\w+);/, block), "#{role} is not rebound"
+        assert keyword in @system, "#{role} is rebound to #{keyword}, which is no system colour"
+      end
+    end
+
+    test "a ground and the ink drawn on it are one of the system's pairs" do
+      # A.2.7: "System colours are used in their defined pairs." Each ground is listed
+      # with the ink the interface draws on it; a pair either way round is the pair.
+      pairs = [
+        MapSet.new(~w(Canvas CanvasText)),
+        MapSet.new(~w(ButtonFace ButtonText)),
+        MapSet.new(~w(Field FieldText)),
+        MapSet.new(~w(Highlight HighlightText)),
+        MapSet.new(~w(SelectedItem SelectedItemText)),
+        MapSet.new(~w(Mark MarkText)),
+        MapSet.new(~w(AccentColor AccentColorText))
+      ]
+
+      forced = Build.forced_colours()
+
+      drawn =
+        for ground <- ~w(surface.base surface.subtle surface.raised surface.overlay
+                         fill.subtle fill.subtle-strong),
+            ink <- ~w(on.surface.strong on.surface.muted class.audio status.error),
+            do: {ground, ink}
+
+      solids =
+        [{"fill.solid", "on.fill"}, {"fill.solid-strong", "on.fill"}] ++
+          for(
+            class <- ~w(audio image package software text video),
+            do: {"class.#{class}", "on.class"}
+          ) ++
+          for status <- ~w(error info success warning),
+              do: {"status.#{status}", "on.status.#{status}"}
+
+      for {ground, ink} <- drawn ++ solids do
+        bound = MapSet.new([forced["sys.color.#{ground}"], forced["sys.color.#{ink}"]])
+
+        assert bound in pairs,
+               "#{ink} on #{ground} is #{inspect(MapSet.to_list(bound))}, which is no system pair"
+      end
+    end
+
+    test "a boundary is ButtonBorder and a focus indicator Highlight, as A.6 names them" do
+      assert %{"sys.color.border.strong" => "ButtonBorder", "sys.color.focus.ring" => "Highlight"} =
+               Build.forced_colours()
+    end
+
+    test "the rebinding outweighs every context and region that rebinds a role", %{css: css} do
+      # `contrast: more` rebinds roles on `:root[data-contrast]` and a reading region on
+      # `:root[data-contrast] [data-reading-theme]`, so a bare `:root` after them would lose
+      # to both; each forced selector is as specific as the heaviest and comes later.
+      assert css =~
+               "@media (forced-colors: active) {\n  :root:root, :root:root [data-reading-theme] {"
+
+      forced = index(css, "(forced-colors: active)")
+      assert index(css, ":root[data-contrast=\"more\"] {") < forced
+      assert index(css, ":root[data-contrast=\"more\"] [data-reading-theme] {") < forced
+    end
+  end
+
   describe "A.10.1. Three layers, in this order" do
     test "primitives in the theme layer, semantics outside it, then registrations", %{css: css} do
       theme = index(css, "@theme {")
@@ -134,13 +215,33 @@ defmodule Pluteus.Design.BuildTest do
       assert css =~ ~s(:root [data-reading-theme="light"] {)
       assert css =~ ~s(:root [data-reading-theme="dark"] {)
 
-      # A theme moves the primitives, so a region restating the roles would resolve them
-      # against whichever ramp the root is carrying and read as the theme it was set
-      # against. The authored block states the primitives at their authored values.
+      # The authored block states the primitives at their authored values, and each block
+      # restates the colour roles: a `var()` resolves on the element declaring it, so a
+      # role declared only on the root names the root's ramp inside every region, and
+      # rebinding the region's primitives alone changes nothing on screen.
       authored = scope(css, ~s(:root [data-reading-theme="dark"]))
+      light = scope(css, ~s(:root [data-reading-theme="light"]))
 
       assert authored =~ "--color-grey-01: #101113;"
-      refute authored =~ "--sys-color-surface-base:"
+
+      for block <- [authored, light] do
+        assert block =~ "--sys-color-surface-base: var(--color-grey-01);"
+        assert block =~ "--sys-color-on-surface-strong: var(--color-grey-12);"
+      end
+
+      assert light =~ "--color-grey-01: #fcfcfd;"
+    end
+
+    test "a context that moves a role moves it inside a reading region too", %{css: css} do
+      # `contrast: more` moves roles rather than primitives, and a region restating the
+      # authored roles would undo it inside the region unless the context follows it there.
+      more = scope(css, ~s(:root[data-contrast="more"] [data-reading-theme]))
+
+      assert more =~ "--sys-color-on-surface-muted: var(--color-grey-12);"
+      assert css =~ "  :root:not([data-contrast]) [data-reading-theme] {"
+
+      assert index(css, ~s(:root [data-reading-theme="light"] {)) <
+               index(css, ~s(:root[data-contrast="more"] [data-reading-theme] {))
     end
 
     test "a context with a media feature also applies before any script runs", %{css: css} do
