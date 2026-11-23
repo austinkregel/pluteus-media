@@ -2404,9 +2404,23 @@ defmodule Pluteus.Ingest.PlacementTest do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
+  # The work the holding is of. A film's commentary is a work of its own, embodied in the
+  # same manifestation as an augmentation, and nothing orders the two: the holding's own
+  # work is the one embodied as content.
   defp work_of(acquisition) do
-    [expression | _] = Catalog.expressions_in(manifestation_of(acquisition))
-    expression.work_id
+    manifestation = manifestation_of(acquisition)
+
+    [work_id] =
+      Repo.all(
+        from x in Expression,
+          join: e in Embodiment,
+          on: e.expression_id == x.id,
+          where: e.manifestation_id == ^manifestation and not e.augmentation,
+          distinct: true,
+          select: x.work_id
+      )
+
+    work_id
   end
 
   defp release_of(track) do
