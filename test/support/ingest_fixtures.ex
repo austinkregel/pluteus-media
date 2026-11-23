@@ -343,6 +343,8 @@ defmodule Pluteus.IngestFixtures do
       `{title, {from_ms, to_ms}}` pairs, and `art: true` embeds a JPEG as its cover
     * `:bursts` — a tone in short bursts separated by silence
     * `:wav` — PCM audio
+    * `:alac` — lossless audio in an MP4 container, a format normalization re-encodes;
+      `art: true` embeds a JPEG as its cover
     * `:film` — a Matroska container of lossy H.264 video and the audio
       streams `audio:` lists as `{language, codec, disposition}`; by default
       Russian FLAC and an English AAC commentary. `track_titles:` gives the
@@ -374,6 +376,7 @@ defmodule Pluteus.IngestFixtures do
   defp output_name(:bursts), do: "out.flac"
   defp output_name(:mp3), do: "out.mp3"
   defp output_name(:wav), do: "out.wav"
+  defp output_name(:alac), do: "out.m4a"
   defp output_name(:m4b), do: "out.m4b"
   defp output_name(:film), do: "out.mkv"
   defp output_name(:film_remuxed), do: "out.mkv"
@@ -410,6 +413,12 @@ defmodule Pluteus.IngestFixtures do
   end
 
   defp args(:wav, opts, _dir), do: tone(opts)
+
+  defp args(:alac, opts, dir) do
+    {picture, mapped, _after_picture} = picture(opts[:art], dir)
+
+    tone(opts) ++ picture ++ mapped ++ ["-c:a", "alac"] ++ tags(stated(opts))
+  end
 
   # The MP4 muxer writes only the keys it has an atom for and drops the rest, `publisher`
   # among them, unless told to keep every key a fixture was given. Keeping every key
