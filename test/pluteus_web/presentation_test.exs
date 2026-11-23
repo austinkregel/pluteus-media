@@ -448,14 +448,24 @@ defmodule PluteusWeb.PresentationTest do
              |> Map.fetch!(:status) == 404
     end
 
-    test "an image profile of an audio holding does not exist", %{conn: conn, inbox: inbox} do
+    test "an image profile of an audio holding embedding no picture does not exist",
+         %{conn: conn, inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac)})
 
-      # A music recording's artwork is a companion holding with a res of its own
-      # (spec-10 §12.1), so it is asked for there and not here.
+      # Artwork held beside it is a companion holding with a res of its own (spec-10
+      # §12.2), so it is asked for there and not here.
       assert conn
              |> get("/manifestations/#{manifestation_of(track)}/presentation/image-320")
              |> Map.fetch!(:status) == 404
+    end
+
+    test "an image profile of an audio holding embedding a picture does apply",
+         %{conn: conn, inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
+
+      assert conn
+             |> get("/manifestations/#{manifestation_of(track)}/presentation/image-320")
+             |> Map.fetch!(:status) == 202
     end
 
     test "a waveform of an audio holding does apply", %{conn: conn, inbox: inbox} do
