@@ -1,13 +1,15 @@
 defmodule Pluteus.Catalog.StructureTest do
   @moduledoc """
-  Stream addressing (spec-01 §8.5) and manifestation whole-part (spec-01 §12.1,
-  §14.3).
+  Stream addressing (spec-01 §8.5), the work a container belongs to where a
+  commentary rides in it (spec-01 §5.3), and manifestation whole-part (spec-01
+  §12.1, §14.3).
   """
 
   use Pluteus.DataCase, async: true
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Address
+  alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.ManifestationPart
   alias Pluteus.Lifecycle
 
@@ -156,6 +158,30 @@ defmodule Pluteus.Catalog.StructureTest do
                Catalog.add_manifestation_part(context.medium.id, context.medium.id, 3)
 
       assert %{part_id: [_]} = errors_on(changeset)
+    end
+  end
+
+  describe "§5.3, a commentary riding in a film's container is not the film's work" do
+    test "the container belongs to the film, whichever of the two was identified first" do
+      # Identifiers order by the millisecond they were made in and at random within one,
+      # so the commentary is made a millisecond before the film to be first by
+      # identifier, then moved into the film's container.
+      {:ok, %{manifestation: elsewhere}} = Catalog.create_work("Stalker, an earlier transfer")
+
+      {:ok, %{work: commentary, embodiment: riding}} =
+        Catalog.create_work_embodied_in(elsewhere.id, "Commentary on Stalker")
+
+      Process.sleep(2)
+      {:ok, %{work: film, manifestation: container}} = Catalog.create_work("Stalker")
+
+      {1, _} =
+        Repo.update_all(
+          from(e in Embodiment, where: e.expression_id == ^riding.expression_id),
+          set: [manifestation_id: container.id]
+        )
+
+      assert commentary.id < film.id
+      assert Catalog.work_of(container.id) == film.id
     end
   end
 
