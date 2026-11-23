@@ -99,7 +99,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           aria-label={"Not right? Give #{@name} the name it should have"}
           class={[
             "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "hover:bg-fill-subtle-strong"
           ]}
         >
@@ -127,15 +127,18 @@ defmodule PluteusWeb.Surfaces.Agent do
             required
             phx-mounted={JS.focus()}
             class={[
-              "min-h-target-touch rounded-md bg-surface-base px-3 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-component"
+              "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+              "border-[length:var(--sys-border-width-component)] border-border-strong"
             ]}
           />
         </label>
         <button
           type="submit"
           id="agent-name-it"
-          class="min-h-target-touch rounded-md bg-fill-solid px-4 text-body-md font-medium text-on-fill hover:bg-fill-solid-strong"
+          class={[
+            "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
+          ]}
         >
           Name it
         </button>
@@ -175,7 +178,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         phx-click="agent-play"
         class={[
           "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
-          "bg-class-audio text-body-md font-medium text-on-class"
+          "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
         ]}
       >
         <.icon name="hero-play-mini" /> Play
@@ -186,7 +189,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         phx-click="agent-shuffle"
         class={[
           "inline-flex min-h-target-touch items-center gap-2 rounded-md px-4",
-          "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
           "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
       >
@@ -282,7 +285,7 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   defp integrity(%{holdings: []} = assigns) do
     ~H"""
-    <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm font-medium text-on-status-success">
+    <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm text-on-status-success forced-color-adjust-none">
       <.icon name="hero-shield-check-micro" /> All verified
     </span>
     """
@@ -297,7 +300,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       <span
         :if={length(@holdings) > @damaged}
         class={[
-          "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm font-medium text-on-surface-strong",
+          "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm text-on-surface-strong",
           "border-[length:var(--sys-border-width-hairline)] border-border-strong"
         ]}
       >
@@ -306,7 +309,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       <.link
         :if={@damaged > 0}
         navigate={~p"/findings"}
-        class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm font-medium text-on-status-error"
+        class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
       >
         <.icon name="hero-exclamation-circle-micro" /> {@damaged} damaged
       </.link>
@@ -345,7 +348,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           phx-click="agent-order"
           class={[
             "min-h-target-touch rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "hover:bg-fill-subtle-strong"
           ]}
         >
@@ -397,15 +400,12 @@ defmodule PluteusWeb.Surfaces.Agent do
         <.standing_badge :if={@holding.standing} standing={@holding.standing} />
       </span>
 
-      <span class={[
-        "text-body-sm text-on-surface-strong",
-        @holding.playing? && "font-medium"
-      ]}>
+      <span class="text-body-sm text-on-surface-strong">
         {@holding.name}
       </span>
       <span
         :if={@holding.playing?}
-        class="inline-flex items-center gap-1 text-caption font-medium text-on-surface-strong"
+        class="inline-flex items-center gap-1 text-caption text-on-surface-strong"
       >
         <.icon name="hero-play-micro" /> Playing
       </span>
@@ -426,7 +426,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp standing_badge(%{standing: %{state: :unverified}} = assigns) do
     ~H"""
     <span class={[
-      "absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-base px-2 text-caption font-medium text-on-surface-strong",
+      "absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-base px-2 text-caption text-on-surface-strong",
       "border-[length:var(--sys-border-width-hairline)] border-border-strong"
     ]}>
       <.icon name="integrity-overdue-micro" /> Unverified
@@ -437,7 +437,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp standing_badge(%{standing: %{state: state}} = assigns)
        when state in [:mismatched, :unreadable] do
     ~H"""
-    <span class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-status-error px-2 text-caption font-medium text-on-status-error">
+    <span class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-status-error px-2 text-caption text-on-status-error forced-color-adjust-none">
       <.icon name="hero-exclamation-circle-micro" /> Damaged
     </span>
     """
@@ -474,8 +474,8 @@ defmodule PluteusWeb.Surfaces.Agent do
           id={"agent-connection-#{connection.axis}"}
           navigate={Chrome.address(connection.query)}
           class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-full bg-surface-overlay px-4",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "inline-flex min-h-target-touch items-center gap-2 rounded-sm bg-fill-subtle px-4",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
           ]}
         >
@@ -490,8 +490,8 @@ defmodule PluteusWeb.Surfaces.Agent do
           id="agent-connection-groups"
           aria-disabled="true"
           class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-full px-4",
-            "border-[length:var(--sys-border-width-hairline)] border-dashed border-border-strong",
+            "inline-flex min-h-target-touch items-center gap-2 rounded-sm px-4",
+            "border-[length:var(--sys-border-width-component)] border-dashed border-border-strong",
             "text-body-sm text-on-surface-muted"
           ]}
         >
@@ -534,7 +534,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         ]}
       >
         <p class="text-body-sm text-on-surface-muted">
-          <span class="font-medium text-on-surface-strong">
+          <span class="text-on-surface-strong">
             {note.by || "Someone with no name of their own"}
           </span>
           · {Calendar.strftime(note.at, "%-d %B %Y")} · written by a person
@@ -563,7 +563,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           aria-label={"Write one — #{String.downcase(@subject)}"}
           class={[
             "min-h-target-touch shrink-0 rounded-md px-4 text-body-md text-on-surface-strong",
-            "border-[length:var(--sys-border-width-hairline)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong",
             "hover:bg-fill-subtle-strong"
           ]}
         >
@@ -587,8 +587,8 @@ defmodule PluteusWeb.Surfaces.Agent do
             required
             phx-mounted={JS.focus()}
             class={[
-              "rounded-md bg-surface-base px-3 py-2 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-component"
+              "rounded-md bg-fill-subtle px-3 py-2 text-body-md text-on-surface-strong",
+              "border-[length:var(--sys-border-width-component)] border-border-strong"
             ]}
           ></textarea>
         </label>
@@ -596,7 +596,10 @@ defmodule PluteusWeb.Surfaces.Agent do
           <button
             type="submit"
             id="agent-save-writing"
-            class="min-h-target-touch rounded-md bg-fill-solid px-4 text-body-md font-medium text-on-fill hover:bg-fill-solid-strong"
+            class={[
+              "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
+              "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
+            ]}
           >
             Keep it
           </button>
