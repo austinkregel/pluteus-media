@@ -474,8 +474,11 @@ defmodule Pluteus.Catalog do
   reach one through what they embody or carry; a reified address reaches one
   through its target.
 
-  A manifestation embodying expressions of several works (§5.3) answers with the
-  first by identifier, so the answer is the same on every call.
+  A manifestation answers with the work it embodies as content. A commentary is a
+  work of its own embodied in the same manifestation as an augmentation ([spec-04]
+  §6.5), and is never the work the manifestation belongs to. A manifestation
+  embodying expressions of several works as content (§5.3) answers with the first
+  by identifier, so the answer is the same on every call.
   """
   @spec work_of(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def work_of(res_id) do
@@ -495,7 +498,7 @@ defmodule Pluteus.Catalog do
       from e in Embodiment,
         join: x in Expression,
         on: x.id == e.expression_id,
-        where: e.manifestation_id == ^id,
+        where: e.manifestation_id == ^id and not e.augmentation,
         order_by: x.work_id,
         limit: 1,
         select: x.work_id
