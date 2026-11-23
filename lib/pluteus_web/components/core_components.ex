@@ -50,10 +50,12 @@ defmodule PluteusWeb.CoreComponents do
   # requires — a name assembled at run time produces no rule at all.
   defp edge, do: "border-[length:var(--sys-border-width-component)]"
 
-  # A.4.2's pointer floor, the smallest a control may be on this surface. A remote
+  # A.4.2's touch floor: targets are sized for the coarsest pointer present, and the
+  # media features that would say which pointer that is are unreliable in exactly the
+  # hybrid cases that matter, so nothing is sized to a finer one by default. A remote
   # surface takes `min-h-target-remote`, which is why the floor is asked for by name
   # rather than written as a number each control remembers.
-  defp target, do: "min-h-target-pointer"
+  defp target, do: "min-h-target-touch"
 
   @doc """
   Renders a notice.
@@ -91,7 +93,7 @@ defmodule PluteusWeb.CoreComponents do
         "flex items-start gap-3 rounded-lg p-4",
         "bg-surface-overlay text-on-surface-strong",
         edge(),
-        @kind == :info && "border-border-component",
+        @kind == :info && "border-border-strong",
         @kind == :error && "border-status-error"
       ]}>
         <.icon
@@ -103,13 +105,16 @@ defmodule PluteusWeb.CoreComponents do
           class={["shrink-0", @kind == :error && "text-status-error"]}
         />
         <div class="grow text-body-sm">
-          <p :if={@title} class="font-semibold">{@title}</p>
+          <p :if={@title} class="font-medium">{@title}</p>
           <p>{msg}</p>
         </div>
         <button
           type="button"
           id={"#{@id}-close"}
-          class="shrink-0 rounded-sm text-on-surface-muted hover:text-on-surface-strong"
+          class={[
+            "-my-3 -mr-3 flex min-h-target-touch min-w-target-touch shrink-0 items-center",
+            "justify-center rounded-md text-on-surface-muted hover:text-on-surface-strong"
+          ]}
           aria-label="close"
         >
           <.icon name="hero-x-mark-mini" />
@@ -122,11 +127,12 @@ defmodule PluteusWeb.CoreComponents do
   @doc """
   Renders a button, or a link styled as one.
 
-  The variant is A.11's emphasis vocabulary. `bare` has no fill and no edge;
-  `subtle` is the resting control; `strong` adds A.6's significant boundary and a
-  heavier weight, which is how a primary action is distinguished where colour is
-  spent elsewhere; `solid` is a field for a glyph and takes no label, since no ramp
-  step reaches 4.5:1 on a solid fill in both themes.
+  The variant is the emphasis a control carries. `bare` has no fill and no edge;
+  `subtle` is the resting control; `strong` takes A.6's significant boundary, which is
+  how a primary action is distinguished where colour is spent elsewhere — not a weight,
+  since the token file gives body text the regular weight alone; `solid` is a field for
+  a glyph and takes no label, since no ramp step reaches 4.5:1 on a solid fill in both
+  themes.
 
   An unmapped variant raises, per A.9.5.
 
@@ -150,11 +156,13 @@ defmodule PluteusWeb.CoreComponents do
         "border-border-component hover:border-border-component-strong"
       ],
       "strong" => [
-        "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong font-semibold",
+        "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
         edge(),
         "border-border-strong"
       ],
-      "solid" => ["bg-fill-solid hover:bg-fill-solid-strong text-on-fill"]
+      "solid" => [
+        "bg-fill-solid hover:bg-fill-solid-strong text-on-fill forced-color-adjust-none"
+      ]
     }
 
     assigns =
@@ -287,7 +295,7 @@ defmodule PluteusWeb.CoreComponents do
           checked={@checked}
           class={
             @class ||
-              ["size-5 shrink-0 rounded-sm bg-fill-subtle", edge(), "border-border-component"]
+              ["size-5 shrink-0 rounded-sm bg-fill-subtle", edge(), "border-border-strong"]
           }
           {@rest}
         />
@@ -362,13 +370,15 @@ defmodule PluteusWeb.CoreComponents do
 
   # An input is something a person operates, so it takes a fill rather than a
   # surface, and the ring comes from app.css's one `:focus-visible` rule rather than
-  # from each field remembering it.
+  # from each field remembering it. A subtle fill is one tone step from the surface it
+  # sits on, so the edge is the only thing that says where the field is, and A.6 gives
+  # an edge that carries something the strong border.
   defp field_classes do
     [
       "w-full rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
       "placeholder:text-on-surface-muted",
       edge(),
-      "border-border-component",
+      "border-border-strong",
       target()
     ]
   end
@@ -412,7 +422,7 @@ defmodule PluteusWeb.CoreComponents do
     ~H"""
     <header class={[@actions != [] && "flex items-start justify-between gap-6", "pb-4"]}>
       <div>
-        <h1 class="text-title-md font-semibold text-on-surface-strong">
+        <h1 class="text-title-md font-medium text-on-surface-strong">
           {render_slot(@inner_block)}
         </h1>
         <p :if={@subtitle != []} class="text-body-sm text-on-surface-muted">
