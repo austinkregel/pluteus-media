@@ -41,6 +41,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Preferences
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Asset
+  alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Presentation.Registry
   alias Pluteus.Principals
@@ -552,17 +553,18 @@ defmodule PluteusWeb.SurfaceLive do
   # What the chapter list needs and no other surface pays for: how the container says the
   # reading is divided, who it credits in which role, and the cover it is known by.
   #
-  # §11.2's box is the cover's: a reading has no shape of its own and the figure §20 names
-  # for the category is the shape its cover is expected in.
+  # §11.2's box is the cover's: a reading has no shape of its own, so the box takes the
+  # cover's where there is one and the figure §20 names for the category where there is
+  # not.
   defp listening(%{assigns: %{surface: "transport and chapter list"}} = socket) do
     %{work: work, profile: profile, borne: borne, category: category} = socket.assigns
-    cover = borne && Cover.for_manifestation(borne, work.id)
+    cover = borne && covered(borne, work.id)
 
     socket
     |> assign(:chapters, chaptered(borne, profile))
     |> assign(:reading, listened(socket))
     |> assign(:cover, cover)
-    |> assign(:reserved, Geometry.reserve(measured(cover), category))
+    |> assign(:reserved, if(cover, do: cover.ratio, else: Geometry.reserve(nil, category)))
   end
 
   defp listening(socket) do
@@ -590,8 +592,38 @@ defmodule PluteusWeb.SurfaceLive do
   defp chaptered(nil, _profile), do: []
   defp chaptered(borne, profile), do: Listening.chapters(borne, profile)
 
-  defp measured(nil), do: nil
-  defp measured(res_id), do: Geometry.for_res([res_id])[res_id]
+  # The cover a reading is known by: a cover held beside it, or else the picture its own
+  # file carries (spec-07 §6.4 answers a cover the same two ways). Where the cover's width
+  # is not made yet it is made while the page waits, as spec-07's cover art is: a page
+  # cannot retry an image that answered 202, and one picture is quick to scale.
+  @cover_profile "image-640"
+
+  defp covered(borne, work_id) do
+    {:ok, profile} = Registry.profile(@cover_profile)
+
+    case Cover.for_manifestation(borne, work_id) do
+      nil -> if Presentation.applies?(profile, borne), do: drawn(borne, :file)
+      companion -> drawn(companion, :companion)
+    end
+  end
+
+  defp drawn(subject, from) do
+    held =
+      case Presentation.get(subject, @cover_profile) do
+        nil ->
+          {:ok, made} = Generate.run(subject, @cover_profile)
+          made
+
+        held ->
+          held
+      end
+
+    %{
+      from: from,
+      at: "/#{Native.paths()[:manifestation]}/#{subject}/presentation/#{@cover_profile}",
+      ratio: Geometry.ratio(held.width, held.height)
+    }
+  end
 
   # One look pending at a time, so turning several pages while the first is still being
   # made does not leave a look in flight for each of them. A page a tool tried and could
