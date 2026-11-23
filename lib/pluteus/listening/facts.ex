@@ -13,12 +13,13 @@ defmodule Pluteus.Listening.Facts do
   alias Pluteus.Annotations
   alias Pluteus.Assets
   alias Pluteus.Browse.Entries
-  alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
+  alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Expression
+  alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
@@ -46,7 +47,7 @@ defmodule Pluteus.Listening.Facts do
   """
   @spec of(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil, Profile.t()) :: %{
           credits: [%{role: atom(), agents: [agent()]}],
-          issuers: [String.t()],
+          issuers: [%{id: Ecto.UUID.t(), name: String.t()}],
           issued: String.t() | nil,
           standing: map() | nil,
           stopped: stopped() | nil,
@@ -82,21 +83,24 @@ defmodule Pluteus.Listening.Facts do
   end
 
   # spec-04 §6.9 credits the author on the text and the narrator on the reading of it, so
-  # both levels are read. Each role keeps its people in the order placement credited them.
+  # both levels are read. Each role keeps its people in the order they are credited in, and
+  # a role a member corrected is read as the member said it.
   defp credits(work_id, profile) do
-    credits =
+    in_force =
       Repo.all(
-        from c in Credit,
+        from c in Credit.in_force(),
           left_join: x in Expression,
           on: x.id == c.expression_id,
-          join: r in Res,
-          on: r.id == c.agent_id,
           where: c.work_id == ^work_id or x.work_id == ^work_id,
-          order_by: [asc: c.role, asc: c.position, asc: c.id],
-          select: {c.role, c.agent_id, r.kind}
+          where: not is_nil(c.agent_id),
+          order_by: [asc: c.role, asc: c.position, asc: c.id]
       )
 
-    names = credits |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Resolution.resolve_many(profile)
+    ids = in_force |> Enum.map(& &1.agent_id) |> Enum.uniq()
+    kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
+    credits = for credit <- in_force, do: {credit.role, credit.agent_id, kinds[credit.agent_id]}
+
+    names = Resolution.resolve_many(ids, profile)
 
     for role <- credits |> Enum.map(&elem(&1, 0)) |> Enum.uniq() do
       agents =
@@ -109,12 +113,36 @@ defmodule Pluteus.Listening.Facts do
   end
 
   # Who published the reading (LRM-R7), by the names they are known by: placement records
-  # the publisher its files' tags name on the reading's manifestation.
+  # the publisher its files' tags name on the reading's manifestation, and a publisher a
+  # member named outranks it.
   defp issuers(borne, profile) do
-    agents = Catalog.associated(borne, Refinements.name!("issued-by"))
+    agents = in_force(borne, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
 
-    for agent <- agents, names[agent], do: names[agent].nomen_string
+    for agent <- agents, names[agent], do: %{id: agent, name: names[agent].nomen_string}
+  end
+
+  @doc """
+  The res a manifestation is associated with under a refinement, by the most
+  authoritative layer that associates it with any: where a member said, what the member
+  said, and otherwise what placement read. In the order they were recorded.
+  """
+  @spec in_force(Ecto.UUID.t(), String.t()) :: [Ecto.UUID.t()]
+  def in_force(subject_id, refinement) do
+    held =
+      Repo.all(
+        from a in Association,
+          where: a.subject_id == ^subject_id and a.refinement == ^refinement,
+          order_by: [asc: a.inserted_at, asc: a.object_id],
+          select: {a.object_id, a.provenance}
+      )
+
+    ranks = Nomen.provenance_rank()
+
+    case Enum.min_by(held, &Enum.find_index(ranks, fn p -> p == elem(&1, 1) end), fn -> nil end) do
+      nil -> []
+      {_object, best} -> for {object, ^best} <- held, do: object
+    end
   end
 
   # The earliest date any of its containers stated, as its year where it has one and as
