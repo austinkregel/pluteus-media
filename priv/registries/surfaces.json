@@ -279,24 +279,24 @@
   },
 
   "category_icons": {
-    "for": "What identifies a category on a surface, and what the household calls it. The glyph identifies the category and the colour groups it: twelve glyphs over five hues, because colour is preattentive and good at coarse grouping and poor at carrying a dozen identities, while a glyph carries identity precisely, survives monochrome and forced colours, and reads at three metres where a hue distinction does not. The colour follows the broad class the bytes decide; the glyph carries the finer category the bytes cannot. A companion takes neither, because it is never presented as a holding and so nothing draws it.\n\nThe name is the household's word rather than a pluralized category: a person browsing says Music and Television, not Albums and Television episodes.\n\nThe counted word is what a list of them is headed and counted by where they are one kind of thing among a person's work: an artist has eleven releases rather than eleven musics, and a director's television is so many episodes.\n\nA category that gathers others — a podcast, a comic series — takes the stack in its members' colour, because what distinguishes it from one of its members is that it is a collection of them, and a glyph shared with its member would leave colour as the only thing telling the two apart.",
+    "for": "What identifies a category on a surface, and what the household calls it. The glyph identifies the category and the colour groups it: twelve glyphs over five hues, because colour is preattentive and good at coarse grouping and poor at carrying a dozen identities, while a glyph carries identity precisely, survives monochrome and forced colours, and reads at three metres where a hue distinction does not. The colour follows the broad class the bytes decide; the glyph carries the finer category the bytes cannot. A companion takes neither, because it is never presented as a holding and so nothing draws it.\n\nThe name is the household's word rather than a pluralized category: a person browsing says Music and Television, not Albums and Television episodes.\n\nThe counted word is what a list of them is headed and counted by where they are one kind of thing among a person's work: an artist has eleven releases rather than eleven musics, and a director's television is so many episodes.\n\nThe one word is what a single holding of it is called where a surface is about that one thing: a release's page says Release and not Music, a film's page offers About this film, and the transport says what is playing is a recording.\n\nA category that gathers others — a podcast, a comic series — takes the stack in its members' colour, because what distinguishes it from one of its members is that it is a collection of them, and a glyph shared with its member would leave colour as the only thing telling the two apart.",
     "of_category": {
-      "music_recording": { "glyph": "music-recording", "class": "audio", "name": "Recordings", "counted": "recordings" },
-      "album": { "glyph": "music-recording", "class": "audio", "name": "Music", "members": "tracks", "counted": "releases" },
-      "audiobook": { "glyph": "audiobook", "class": "audio", "name": "Audiobooks", "counted": "audiobooks" },
-      "podcast_episode": { "glyph": "hero-microphone", "class": "audio", "name": "Episodes", "counted": "episodes" },
-      "podcast": { "glyph": "hero-rectangle-stack", "class": "audio", "name": "Podcasts", "members": "episodes", "counted": "podcasts" },
-      "film": { "glyph": "hero-film", "class": "video", "name": "Films", "counted": "films" },
-      "television_episode": { "glyph": "hero-tv", "class": "video", "name": "Television", "counted": "episodes" },
-      "television_series": { "glyph": "hero-rectangle-stack", "class": "video", "name": "Series", "members": "episodes", "counted": "series" },
-      "home_video": { "glyph": "hero-video-camera", "class": "video", "name": "Home video", "counted": "home videos" },
-      "photograph": { "glyph": "hero-photo", "class": "image", "name": "Photographs", "counted": "photographs" },
-      "scan": { "glyph": "scan", "class": "image", "name": "Scans", "counted": "scans" },
-      "document": { "glyph": "hero-document-text", "class": "text", "name": "Documents", "counted": "documents" },
-      "ebook": { "glyph": "hero-book-open", "class": "text", "name": "Ebooks", "counted": "ebooks" },
-      "comic_issue": { "glyph": "comic-issue", "class": "package", "name": "Comics", "counted": "issues" },
-      "comic_series": { "glyph": "hero-rectangle-stack", "class": "package", "name": "Comic series", "members": "issues", "counted": "comic series" },
-      "video_game": { "glyph": "video-game", "class": "software", "name": "Games", "counted": "games" }
+      "music_recording": { "glyph": "music-recording", "class": "audio", "name": "Recordings", "one": "Recording", "counted": "recordings" },
+      "album": { "glyph": "music-recording", "class": "audio", "name": "Music", "one": "Release", "members": "tracks", "counted": "releases" },
+      "audiobook": { "glyph": "audiobook", "class": "audio", "name": "Audiobooks", "one": "Audiobook", "counted": "audiobooks" },
+      "podcast_episode": { "glyph": "hero-microphone", "class": "audio", "name": "Episodes", "one": "Episode", "counted": "episodes" },
+      "podcast": { "glyph": "hero-rectangle-stack", "class": "audio", "name": "Podcasts", "one": "Podcast", "members": "episodes", "counted": "podcasts" },
+      "film": { "glyph": "hero-film", "class": "video", "name": "Films", "one": "Film", "counted": "films" },
+      "television_episode": { "glyph": "hero-tv", "class": "video", "name": "Television", "one": "Episode", "counted": "episodes" },
+      "television_series": { "glyph": "hero-rectangle-stack", "class": "video", "name": "Series", "one": "Series", "members": "episodes", "counted": "series" },
+      "home_video": { "glyph": "hero-video-camera", "class": "video", "name": "Home video", "one": "Home video", "counted": "home videos" },
+      "photograph": { "glyph": "hero-photo", "class": "image", "name": "Photographs", "one": "Photograph", "counted": "photographs" },
+      "scan": { "glyph": "scan", "class": "image", "name": "Scans", "one": "Scan", "counted": "scans" },
+      "document": { "glyph": "hero-document-text", "class": "text", "name": "Documents", "one": "Document", "counted": "documents" },
+      "ebook": { "glyph": "hero-book-open", "class": "text", "name": "Ebooks", "one": "Ebook", "counted": "ebooks" },
+      "comic_issue": { "glyph": "comic-issue", "class": "package", "name": "Comics", "one": "Comic", "counted": "issues" },
+      "comic_series": { "glyph": "hero-rectangle-stack", "class": "package", "name": "Comic series", "one": "Comic series", "members": "issues", "counted": "comic series" },
+      "video_game": { "glyph": "video-game", "class": "software", "name": "Games", "one": "Game", "counted": "games" }
     }
   },
 
