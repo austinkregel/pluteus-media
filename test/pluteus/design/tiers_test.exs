@@ -80,6 +80,29 @@ defmodule Pluteus.Design.TiersTest do
       end
     end
 
+    # The scan above reads class strings, so a solid set through an inline style is one it
+    # cannot see. A solid is therefore drawn only by its utility.
+    @inline_solid ~r/background(?:-color)?:\s*var\(--sys-color-(?:class|status|fill-solid)/
+
+    test "no inline style sets a solid ground the scan cannot see" do
+      for path <- sources(),
+          String.ends_with?(path, [".ex", ".heex"]),
+          {line, number} <- Enum.with_index(String.split(File.read!(path), "\n"), 1),
+          line =~ @inline_solid do
+        flunk(
+          "#{Path.relative_to(path, File.cwd!())}:#{number} sets a solid ground in an inline " <>
+            "style, where the forced-colours scan does not reach; draw it with its utility: " <>
+            String.trim(line)
+        )
+      end
+    end
+
+    test "an inline solid ground is caught and an inline surface is not" do
+      assert "background-color: var(--sys-color-status-error);" =~ @inline_solid
+      assert ~S|background: var(--sys-color-class-#{class})| =~ @inline_solid
+      refute "background-color: var(--sys-color-surface-base);" =~ @inline_solid
+    end
+
     test "a solid ground is caught and a solid hover rung or an accent is not" do
       assert "bg-class-audio text-on-class" =~ @solid
       assert "rounded bg-status-error px-2" =~ @solid
