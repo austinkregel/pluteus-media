@@ -56,6 +56,86 @@ defmodule PluteusWeb.TransportTest do
     end
   end
 
+  describe "A.9.3. A playback failure is said, and it is the one notice that interrupts" do
+    test "a browser refusing to start says so on the page, as an alert", %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      render_hook(element(player(live), "#transport"), "transport-refused", %{
+        "why" => "NotAllowedError: play() can only be initiated by a user gesture"
+      })
+
+      assert has_element?(
+               player(live),
+               ~s|[role="alert"]|,
+               "This browser would not start playing: NotAllowedError"
+             )
+    end
+
+    test "an entry gone from the queue is said politely", %{conn: conn, subject: subject} do
+      # Not a playback failure, so it waits for a pause in what a screen reader is saying.
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      # Another device left only the entry playing here between this render and the press.
+      principal = Principals.principal_for(issuer(), subject)
+      queue = Consumption.play_queue(principal.id)
+      [first | _rest] = Enum.sort_by(queue.entries, & &1.position)
+
+      {:ok, _queue} =
+        Consumption.save_play_queue(
+          principal.id,
+          [%{res_id: first.res_id, queued_from: first.queued_from}],
+          0,
+          0,
+          queue.changed_by_device_id
+        )
+
+      live |> player() |> element(~s|button[phx-click="transport-next"]|) |> render_click()
+
+      assert has_element?(
+               player(live),
+               ~s|[role="status"]|,
+               "That is no longer an entry of the queue."
+             )
+
+      refute has_element?(player(live), ~s|[role="alert"]|)
+    end
+  end
+
+  describe "A.8.3. Mute says it is pressed by its glyph, which forced colours keeps" do
+    test "both glyphs are drawn, and aria-pressed decides which shows", %{conn: conn} do
+      # The script flips aria-pressed and nothing else, so the glyph has to follow from
+      # that attribute in the stylesheet: a pressed state carried by a fill alone is the
+      # system's colour for both states under forced colours.
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      assert has_element?(player(live), ~s|#transport-mute[class~="group"][aria-pressed="false"]|)
+
+      sounding =
+        live
+        |> player()
+        |> element(~s|#transport-mute svg[class~="group-aria-pressed:hidden"]|)
+        |> render()
+
+      muted =
+        live
+        |> player()
+        |> element(~s|#transport-mute svg[class~="hidden"][class~="group-aria-pressed:block"]|)
+        |> render()
+
+      assert sounding =~ drawing("hero-speaker-wave-mini")
+      assert muted =~ drawing("hero-speaker-x-mark-mini")
+    end
+  end
+
   describe "A row and the bar say who a holding is by" do
     test "the artist leads the second line, and the kind follows it", %{conn: conn} do
       # The kind stays: it is what tells two holdings of one name apart.
@@ -476,6 +556,14 @@ defmodule PluteusWeb.TransportTest do
   # The player is a LiveView of its own, rendered sticky inside whatever surface is up,
   # so its controls are addressed through the child rather than the page around it.
   defp player(live), do: find_live_child(live, "transport-live")
+
+  # A glyph's first path, which is what tells one drawing from another in rendered markup.
+  defp drawing(name) do
+    rendered = render_component(&PluteusWeb.Icon.icon/1, name: name)
+    [_whole, path] = Regex.run(~r/ d="([^"]+)"/, rendered)
+
+    path
+  end
 
   defp moved(live) do
     rendered = live |> player() |> element("#transport-medium") |> render()
