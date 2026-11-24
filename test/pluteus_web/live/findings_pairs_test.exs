@@ -143,6 +143,30 @@ defmodule PluteusWeb.FindingsPairsTest do
     end
   end
 
+  describe "§14.1. Whoever decides is named, here and in the chrome" do
+    test "a principal with a person of their own is named by that person", %{pair: pair} do
+      subject = a_subject()
+
+      Pluteus.Actor.as(Principals.system!().id, fn ->
+        {:ok, %{res: person}} = Catalog.create_named_res(:person, "Ada Lovelace")
+        {:ok, principal} = Principals.create_principal(%{role: "member", person_id: person.id})
+        {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
+      end)
+
+      conn =
+        build_conn()
+        |> through_proxy(subject)
+        |> on_a_surface()
+        |> Plug.Conn.put_req_header("accept", "text/html")
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      live |> element("#decide-how-#{pair.id}") |> render_click()
+
+      assert has_element?(live, "#identity-principal", "Ada Lovelace")
+      assert has_element?(live, "#deciding-#{pair.id}", "Recorded against Ada Lovelace.")
+    end
+  end
+
   describe "§8.3. Deciding at the level and with the name a person chooses" do
     test "records both, and the card leaves saying what was decided and where to look",
          %{conn: conn, pair: pair} = context do
