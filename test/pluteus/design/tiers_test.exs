@@ -111,6 +111,32 @@ defmodule Pluteus.Design.TiersTest do
     end
   end
 
+  describe "A.4.2. A slider is a target, so it reaches the touch floor" do
+    @range ~r/<input\b[^>]*\btype="range"[^>]*>/s
+
+    test "every range input asks for min-h-target-touch" do
+      for {path, input} <- ranges(), not (input =~ ~r/class=[^>]*\bmin-h-target-touch\b/s) do
+        flunk(
+          "#{Path.relative_to(path, File.cwd!())} draws a range below the touch floor: " <>
+            input
+        )
+      end
+    end
+
+    test "the scan finds the ranges it is meant to" do
+      assert Enum.count_until(ranges(), 7) == 7
+      assert [_ | _] = Regex.scan(@range, ~s(<input\n  type="range"\n  class="w-24"\n/>))
+    end
+  end
+
+  defp ranges do
+    for path <- sources(),
+        String.ends_with?(path, [".ex", ".heex"]),
+        [input] <- Regex.scan(@range, File.read!(path)) do
+      {path, input}
+    end
+  end
+
   # Each primitive under every utility prefix Tailwind generates it for.
   defp primitive_classes do
     names =
