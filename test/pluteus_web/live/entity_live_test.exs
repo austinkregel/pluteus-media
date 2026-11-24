@@ -162,6 +162,7 @@ defmodule PluteusWeb.EntityLiveTest do
       {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
       live |> element("#agent-play") |> render_click()
+      played(live)
 
       [queue] = Pluteus.Consumption.PlayQueue |> Repo.all() |> Repo.preload(:entries)
 
@@ -180,6 +181,7 @@ defmodule PluteusWeb.EntityLiveTest do
       {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
       live |> element("#agent-shuffle") |> render_click()
+      played(live)
 
       [queue] = Pluteus.Consumption.PlayQueue |> Repo.all() |> Repo.preload(:entries)
 
@@ -457,6 +459,11 @@ defmodule PluteusWeb.EntityLiveTest do
   # An entity's address answers the representation unless the interface is asked for
   # (§10.1), and a live page is the interface.
   defp interface(conn), do: Plug.Conn.put_req_header(conn, "accept", "text/html")
+
+  # Starting something tells the player on the principal's own topic, and the player reads
+  # the queue when it hears. A render of the player waits for that, so the test does not end
+  # — taking its connection with it — while the player is still reading.
+  defp played(live), do: live |> find_live_child("transport-live") |> render()
 
   defp work_of(manifestation_id) do
     [expression | _rest] = Catalog.expressions_in(manifestation_id)
