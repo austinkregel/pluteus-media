@@ -48,6 +48,12 @@ defmodule Pluteus.Lifecycle do
   @window_days 30
 
   @doc """
+  How many days the recycle bin holds what goes into it before it is purged (§14.1).
+  """
+  @spec window_days() :: pos_integer()
+  def window_days, do: @window_days
+
+  @doc """
   Where a res stands.
 
   `:absent` means no res ever carried the identifier. A purged one is never
