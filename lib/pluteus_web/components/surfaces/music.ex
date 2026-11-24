@@ -38,7 +38,7 @@ defmodule PluteusWeb.Surfaces.Music do
     <div class="flex w-full flex-1 flex-col">
       <Medium.band name={@name} category={@category} />
 
-      <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 sm:p-6">
+      <div class="flex w-full flex-1 flex-col gap-4 p-4 sm:p-6">
         <.entries entries={@queue} playing={@playing} />
       </div>
     </div>
