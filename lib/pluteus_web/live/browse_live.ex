@@ -622,8 +622,9 @@ defmodule PluteusWeb.BrowseLive do
       patch={@at}
       class={[
         "flex flex-col gap-3 rounded-md p-4",
-        "border-[length:var(--sys-border-width-component)] border-border-strong",
-        "bg-fill-subtle hover:bg-fill-subtle-strong"
+        "bg-fill-subtle hover:bg-fill-subtle-strong",
+        "border-[length:var(--sys-border-width-component)]",
+        "border-border-component hover:border-border-component-strong"
       ]}
     >
       <span class="flex items-center gap-3">
@@ -642,9 +643,10 @@ defmodule PluteusWeb.BrowseLive do
   # facet already applied, which the query's own chips draw.
   defp chip do
     [
-      "min-h-target-touch flex items-center gap-2 rounded-sm px-4",
-      "border-[length:var(--sys-border-width-component)] border-border-subtle",
-      "bg-fill-subtle hover:bg-fill-subtle-strong"
+      "min-h-target-touch flex items-center gap-2 rounded-sm px-4 text-body-sm",
+      "bg-fill-subtle hover:bg-fill-subtle-strong",
+      "border-[length:var(--sys-border-width-component)]",
+      "border-border-component hover:border-border-component-strong"
     ]
   end
 
@@ -921,21 +923,23 @@ defmodule PluteusWeb.BrowseLive do
         <li :for={{value, count} <- @values}>
           <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={chip()}>
             <.icon name="hero-user-mini" class="text-on-surface-muted" />
-            <span class="text-body-md text-on-surface-strong">{@labels[value] || value}</span>
+            <span class="text-on-surface-strong">{@labels[value] || value}</span>
             <span class="font-mono text-caption text-on-surface-muted">{count}</span>
           </.link>
         </li>
 
         <li :if={@uncredited > 0}>
-          <span class={chip()}>
-            <span class="text-body-md text-on-surface-muted">Nobody named yet</span>
+          <%!-- A count, not a value to narrow by: nothing narrows to "nobody", so it takes
+                the chip's size and none of a control's ground or edge. --%>
+          <span class="min-h-target-touch flex items-center gap-2 px-4 text-body-sm">
+            <span class="text-on-surface-muted">Nobody named yet</span>
             <span class="font-mono text-caption text-on-surface-muted">{@uncredited}</span>
           </span>
         </li>
 
         <li :if={@rest > 0}>
           <button type="button" disabled class={chip()} aria-describedby="people-rest">
-            <span class="text-body-md text-on-surface-muted">{@rest} more</span>
+            <span class="text-on-surface-muted">{@rest} more</span>
           </button>
           <span id="people-rest" class="sr-only">
             The rest are reached from People, which has no surface yet.
@@ -1062,7 +1066,7 @@ defmodule PluteusWeb.BrowseLive do
       aria-describedby={"door-#{slug(@label)}-why"}
       class={[door_face(), "w-full text-left disabled:opacity-100"]}
     >
-      <span class="grow text-body-md text-on-surface-muted">{@label}</span>
+      <span class="grow text-on-surface-muted">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-muted">{@count}</span>
     </button>
     <p id={"door-#{slug(@label)}-why"} class="sr-only">{@why}</p>
@@ -1078,7 +1082,7 @@ defmodule PluteusWeb.BrowseLive do
       aria-describedby={"door-#{slug(@label)}-why"}
       class={[door_face(), "w-full text-left disabled:opacity-100"]}
     >
-      <span class="grow text-body-md text-on-surface-strong">{@label}</span>
+      <span class="grow text-on-surface-strong">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-strong">{@count}</span>
     </button>
     <p id={"door-#{slug(@label)}-why"} class="sr-only">
@@ -1090,7 +1094,7 @@ defmodule PluteusWeb.BrowseLive do
   defp door(assigns) do
     ~H"""
     <.link id={"door-#{slug(@label)}"} navigate={@at} class={door_face()}>
-      <span class="grow text-body-md text-on-surface-strong">{@label}</span>
+      <span class="grow text-on-surface-strong">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-strong">{@count}</span>
     </.link>
     """
@@ -1098,9 +1102,10 @@ defmodule PluteusWeb.BrowseLive do
 
   defp door_face do
     [
-      "min-h-target-touch flex items-center gap-3 rounded-md px-4",
-      "border-[length:var(--sys-border-width-component)] border-border-subtle",
-      "bg-fill-subtle hover:bg-fill-subtle-strong"
+      "min-h-target-touch flex items-center gap-3 rounded-md px-4 text-body-sm",
+      "bg-fill-subtle hover:bg-fill-subtle-strong",
+      "border-[length:var(--sys-border-width-component)]",
+      "border-border-component hover:border-border-component-strong"
     ]
   end
 
