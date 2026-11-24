@@ -90,23 +90,54 @@ defmodule Pluteus.Catalog.Representative do
   Merged rather than replaced, because a member recording what kind of recording
   something is has said nothing about its key, and a write that replaced the map would
   erase whatever was already known about it.
+
+  Who said each attribute named, and when, is recorded beside it ([spec-10] §15.3), so a
+  surface can say a recording is a demo because Ada said so. An attribute removed takes
+  that record with it.
   """
-  @spec revise(:work | :expression, Ecto.UUID.t(), map()) ::
+  @spec revise(:work | :expression, Ecto.UUID.t(), map(), Ecto.UUID.t()) ::
           {:ok, Work.t() | Expression.t()} | {:error, Ecto.Changeset.t()}
-  def revise(:work, work_id, changes) do
-    represent(work_id, merged(Repo.get!(Work, work_id).representative_attributes, changes))
+  def revise(:work, work_id, changes, principal_id) do
+    work = Repo.get!(Work, work_id)
+
+    work
+    |> Work.attributes_changeset(
+      %{
+        representative_attributes: merged(work.representative_attributes, changes),
+        attributes_said: said(work.attributes_said, changes, principal_id)
+      },
+      significant(work_id)
+    )
+    |> Repo.update()
   end
 
-  def revise(:expression, expression_id, changes) do
+  def revise(:expression, expression_id, changes, principal_id) do
     expression = Repo.get!(Expression, expression_id)
 
-    describe(expression_id, merged(expression.significant_attributes, changes))
+    expression
+    |> Expression.attributes_changeset(
+      %{
+        significant_attributes: merged(expression.significant_attributes, changes),
+        attributes_said: said(expression.attributes_said, changes, principal_id)
+      },
+      significant(expression.work_id)
+    )
+    |> Repo.update()
   end
 
   defp merged(held, changes) do
     Enum.reduce(changes, held, fn
       {attribute, nil}, held -> Map.delete(held, attribute)
       {attribute, value}, held -> Map.put(held, attribute, value)
+    end)
+  end
+
+  defp said(held, changes, principal_id) do
+    at = DateTime.to_iso8601(DateTime.utc_now())
+
+    Enum.reduce(changes, held, fn
+      {attribute, nil}, held -> Map.delete(held, attribute)
+      {attribute, _value}, held -> Map.put(held, attribute, %{"by" => principal_id, "at" => at})
     end)
   end
 
