@@ -56,6 +56,18 @@ defmodule PluteusWeb.FindingsLive do
      |> gathered()}
   end
 
+  # A pair raised from a selection arrives naming itself, and opens on its levels: the
+  # person came here to decide it.
+  @impl Phoenix.LiveView
+  def handle_params(%{"pair" => id}, _uri, socket) do
+    card = card!(socket, id)
+
+    {:noreply,
+     update(socket, :deciding, &Map.put(&1, id, Deciding.open(card, socket.assigns.principal_id)))}
+  end
+
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
   # §5.2's states with A.8.8's marker for each, assembled here because A.9.5 admits no
   # glyph name built in a template: a name assembled at render time is invisible to the
   # stylesheet's build and yields an element with no rule at all.
