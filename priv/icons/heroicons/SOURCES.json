@@ -112,6 +112,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/plus.svg"
     },
     {
+      "path": "16/solid/question-mark-circle.svg",
+      "sha256": "4fdb713ee3e6d387c1dc8d9cfdf6f4e370dd87cbb360417a7f8a5e9e3d316f4c",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/question-mark-circle.svg"
+    },
+    {
       "path": "16/solid/queue-list.svg",
       "sha256": "aa8575cc1253b806c2964ac94ccdcbd93993d48438ef826492d20653aad151ea",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/queue-list.svg"
@@ -275,6 +280,11 @@
       "path": "20/solid/plus.svg",
       "sha256": "3fdba588fa071fe2d0a26e520f68e4dd8ca67c053ed9fe2e8185daff6622a609",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/plus.svg"
+    },
+    {
+      "path": "20/solid/question-mark-circle.svg",
+      "sha256": "6c477b5cb805625912bdbd12f1737442901ae30dbd55a2ec03dc29a79ab431bf",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/question-mark-circle.svg"
     },
     {
       "path": "20/solid/queue-list.svg",
@@ -442,6 +452,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/plus.svg"
     },
     {
+      "path": "24/outline/question-mark-circle.svg",
+      "sha256": "0187052648b5683b4f3dc671ee861039f6476325f08a666cc5abf1d5381d202f",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/question-mark-circle.svg"
+    },
+    {
       "path": "24/outline/queue-list.svg",
       "sha256": "aa08b011e64493839e49d26fd8d200997e9d181b139b5ee951c4d8d498265914",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/queue-list.svg"
@@ -540,7 +555,8 @@
     "chevron-left",
     "chevron-right",
     "square-2-stack",
-    "link"
+    "link",
+    "question-mark-circle"
   ],
   "licence": "MIT, Copyright (c) Tailwind Labs, Inc.",
   "tag": "v2.2.0"
