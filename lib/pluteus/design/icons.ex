@@ -92,13 +92,17 @@ defmodule Pluteus.Design.Icons do
   """
   @spec inventory() :: [String.t()]
   def inventory do
-    category() ++ modes() ++ transport() ++ controls() ++ findings()
+    category() ++ modes() ++ transport() ++ controls() ++ findings() ++ questions()
   end
 
   # §16.1's two cards a person decides on: a pair that may be one thing, marked by two
   # stacked squares, and an equation matching made, marked by a link. A badge says which
   # in words; the glyph is what tells them apart down a list.
   defp findings, do: ~w(square-2-stack link)
+
+  # §8.1's question, asked once beside the action where nothing tells two versions apart:
+  # marked as a question, so it reads as asked of the person rather than told to them.
+  defp questions, do: ~w(question-mark-circle)
 
   # A.8.6's category table, wherever it names a base-set glyph rather than a drawn one.
   # The five drawn categories — music recording, audiobook, scan, comic issue and video
