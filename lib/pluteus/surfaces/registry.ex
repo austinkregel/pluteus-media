@@ -14,6 +14,7 @@ defmodule Pluteus.Surfaces.Registry do
   bytes at all, so every hazard is one a person asserts.
   """
 
+  alias Pluteus.Catalog.Credit
   alias Pluteus.Matching.Registry, as: MatchingRegistry
   alias Pluteus.Registry
 
@@ -206,6 +207,52 @@ defmodule Pluteus.Surfaces.Registry do
   @spec sameness_said() :: %{String.t() => String.t()}
   def sameness_said,
     do: fetch("sameness") |> Map.fetch!("said") |> Map.drop(~w(digital_item item))
+
+  @doc """
+  How a category's maker is named for several holdings at once: the credit role it is
+  recorded in, and the words the selection's action is said in, with `{count}` where the
+  number selected goes. Nil for a category that credits no maker a person names here,
+  which is a designed absence: the action is not offered for it.
+  """
+  @spec maker(String.t()) ::
+          %{
+            role: atom(),
+            action: String.t(),
+            asked_one: String.t(),
+            asked_many: String.t(),
+            commit: String.t(),
+            replaces: String.t()
+          }
+          | nil
+  def maker(category) do
+    case fetch("makers") |> Map.fetch!("of_category") |> Map.fetch(category) do
+      :error ->
+        nil
+
+      {:ok, words} ->
+        %{
+          role: words |> Map.fetch!("role") |> credit_role!(),
+          action: Map.fetch!(words, "action"),
+          asked_one: Map.fetch!(words, "asked_one"),
+          asked_many: Map.fetch!(words, "asked_many"),
+          commit: Map.fetch!(words, "commit"),
+          replaces: Map.fetch!(words, "replaces")
+        }
+    end
+  end
+
+  # A role is one the credit schema holds, read back against its own list rather than made
+  # into an atom from the registry's spelling.
+  defp credit_role!(role) do
+    Enum.find(Credit.roles(), &(Atom.to_string(&1) == role)) ||
+      raise ArgumentError, "the makers registry names #{role}, which no credit is held in"
+  end
+
+  @doc """
+  Every category whose maker a selection may name.
+  """
+  @spec maker_categories() :: [String.t()]
+  def maker_categories, do: fetch("makers") |> Map.fetch!("of_category") |> Map.keys()
 
   @doc """
   What one value of the performance attribute is called: its name, what choosing it
