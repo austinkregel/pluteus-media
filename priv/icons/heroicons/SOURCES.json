@@ -72,6 +72,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/information-circle.svg"
     },
     {
+      "path": "16/solid/link.svg",
+      "sha256": "be2d517aa70460629d2135b14ba9e4db08b46a8287b6eaa47a90bb9343f2cf50",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/link.svg"
+    },
+    {
       "path": "16/solid/magnifying-glass.svg",
       "sha256": "4a38114adc3ca0648db244e816f56f4b7ccd7c66914e03ea5a353f4bb94def40",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/magnifying-glass.svg"
@@ -130,6 +135,11 @@
       "path": "16/solid/speaker-x-mark.svg",
       "sha256": "661acec0a9474b6a5f900d95c19300085fb3ad2ccbb16491f9e82332ff32c54a",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/speaker-x-mark.svg"
+    },
+    {
+      "path": "16/solid/square-2-stack.svg",
+      "sha256": "edc156651a7bce88a144471c24b893afb8d0f7f0a0e9094b434177efe9cccea9",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/square-2-stack.svg"
     },
     {
       "path": "16/solid/squares-2x2.svg",
@@ -227,6 +237,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/information-circle.svg"
     },
     {
+      "path": "20/solid/link.svg",
+      "sha256": "df3dde21da4ac66fa61346360fd7321002a3b2da65c217f7516666aac9713342",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/link.svg"
+    },
+    {
       "path": "20/solid/magnifying-glass.svg",
       "sha256": "8a17adedd8c598f02b3bbaa015cbcc927b2bbae5f2cf9a6e5358a7fc2b4c4a18",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/magnifying-glass.svg"
@@ -285,6 +300,11 @@
       "path": "20/solid/speaker-x-mark.svg",
       "sha256": "1413b56f4a3487cdef4bf526602a5889a48683d5b4d617e8e3a70ae88b88b4ff",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/speaker-x-mark.svg"
+    },
+    {
+      "path": "20/solid/square-2-stack.svg",
+      "sha256": "775283ef22f72a91fed6bfe4898f12efb78e63847bb40afe813a682b48ea8125",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/square-2-stack.svg"
     },
     {
       "path": "20/solid/squares-2x2.svg",
@@ -382,6 +402,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/information-circle.svg"
     },
     {
+      "path": "24/outline/link.svg",
+      "sha256": "ffdc20f6386b3a50f581fbcc3bb79df69096f3f82127876aa6189342c6eca2f5",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/link.svg"
+    },
+    {
       "path": "24/outline/magnifying-glass.svg",
       "sha256": "3566eaf416d279baea18ebc5ccb5a9500f646a1afd42d1dc04f48581e24797eb",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/magnifying-glass.svg"
@@ -440,6 +465,11 @@
       "path": "24/outline/speaker-x-mark.svg",
       "sha256": "2b492521abd78c47eca84d3339be2c68c69a6c590e267070455c6d2394520336",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/speaker-x-mark.svg"
+    },
+    {
+      "path": "24/outline/square-2-stack.svg",
+      "sha256": "a1489116fddd28f9d7a7fe2904e1dcc2858c5dc474af534ed7db88ac9692beb4",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/square-2-stack.svg"
     },
     {
       "path": "24/outline/squares-2x2.svg",
@@ -508,7 +538,9 @@
     "shield-check",
     "check-circle",
     "chevron-left",
-    "chevron-right"
+    "chevron-right",
+    "square-2-stack",
+    "link"
   ],
   "licence": "MIT, Copyright (c) Tailwind Labs, Inc.",
   "tag": "v2.2.0"
