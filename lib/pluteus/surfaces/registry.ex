@@ -208,6 +208,31 @@ defmodule Pluteus.Surfaces.Registry do
     do: fetch("sameness") |> Map.fetch!("said") |> Map.drop(~w(digital_item item))
 
   @doc """
+  What one value of the performance attribute is called: its name, what choosing it
+  claims, and how one recording of the kind is said in a sentence. A value the registry
+  does not word raises.
+  """
+  @spec recording_kind(String.t()) :: %{name: String.t(), described: String.t(), one: String.t()}
+  def recording_kind(value) do
+    %{"name" => name, "described" => described, "one" => one} =
+      fetch("recording_kinds") |> Map.fetch!("of_value") |> Map.fetch!(value)
+
+    %{name: name, described: described, one: one}
+  end
+
+  @doc """
+  Every value of the performance attribute the registry words.
+  """
+  @spec recording_kinds() :: [String.t()]
+  def recording_kinds, do: fetch("recording_kinds") |> Map.fetch!("of_value") |> Map.keys()
+
+  @doc """
+  What choosing no kind is called.
+  """
+  @spec unsaid_kind() :: String.t()
+  def unsaid_kind, do: fetch("recording_kinds") |> Map.fetch!("unsaid")
+
+  @doc """
   Every category whose pairs are asked about in its own words.
   """
   @spec sameness_categories() :: [String.t()]
