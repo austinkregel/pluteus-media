@@ -30,6 +30,8 @@ defmodule PluteusWeb.Chrome do
   use PluteusWeb, :html
 
   alias Pluteus.Browse.Query
+  alias Pluteus.Dedup
+  alias Pluteus.Ingest
 
   # Each glyph is the whole name of the drawing at the band the chrome renders it in.
   # A.9.5 admits no name assembled at a call site, because a class or a name built at run
@@ -580,6 +582,15 @@ defmodule PluteusWeb.Chrome do
       !current && !collapsed && "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
     ]
   end
+
+  @doc """
+  What the findings link counts: every finding nobody has cleared and every pair of
+  holdings nobody has decided, which are the two things the findings surface asks a
+  person to look at ([spec-10] §16.1). Both are the household's, so the figure is the same
+  on every surface and for every principal.
+  """
+  @spec outstanding() :: non_neg_integer()
+  def outstanding, do: Ingest.open_finding_count() + Dedup.undecided_count()
 
   # The findings link is on every surface, carrying how many are uncleared. A finding is
   # the household's rather than a principal's, so the figure is nobody's consumption.
