@@ -310,9 +310,12 @@ defmodule PluteusWeb.Transport do
       id="transport-mute"
       aria-label="Mute"
       aria-pressed="false"
-      class={control()}
+      class={["group", control()]}
     >
-      <.icon name="hero-speaker-wave-mini" />
+      <%!-- A.8.3's separate indicator, carried by the glyph because a pressed state
+            drawn in colour is the system's for both states under forced colours. --%>
+      <.icon name="hero-speaker-wave-mini" class="group-aria-pressed:hidden" />
+      <.icon name="hero-speaker-x-mark-mini" class="hidden group-aria-pressed:block" />
     </button>
     """
   end
@@ -350,7 +353,7 @@ defmodule PluteusWeb.Transport do
         step="5"
         value="100"
         aria-valuetext="100 per cent"
-        class="w-24 accent-fill-solid"
+        class="min-h-target-touch w-24 accent-fill-solid"
       />
     </div>
     """
@@ -392,15 +395,17 @@ defmodule PluteusWeb.Transport do
           value={@showing.position_ms}
           disabled={@disabled?}
           aria-valuetext={spoken(@showing, @extent)}
-          class="w-full accent-fill-solid"
+          class="min-h-target-touch w-full accent-fill-solid"
         />
 
         <%!-- Where each chapter begins, above the track. Never in the accessible tree: the
-              slider says which chapter its value is in. --%>
+              slider says which chapter its value is in. Placed from the middle of the
+              slider's box, where its track sits, so they stay beside the track at the
+              height the touch floor gives the box. --%>
         <span
           :for={at <- Medium.marks(Listening.starts(@showing.chapters), @extent)}
           aria-hidden="true"
-          class="pointer-events-none absolute -top-1.5 h-1.5 w-0.5 bg-border-strong"
+          class="pointer-events-none absolute bottom-1/2 mb-2 h-1.5 w-0.5 bg-border-strong"
           style={"left: #{at}%"}
         >
         </span>
@@ -469,23 +474,25 @@ defmodule PluteusWeb.Transport do
         Next: {@next.name}, in {@seconds} {if @seconds == 1, do: "second", else: "seconds"}
       </span>
 
-      <button
+      <.button
         type="button"
         id="transport-offer-take"
         phx-click="transport-offer-take"
-        class={control()}
+        variant="strong"
+        class="shrink-0"
       >
-        <span class="px-2 text-body-sm">Play it now</span>
-      </button>
+        Play it now
+      </.button>
 
-      <button
+      <.button
         type="button"
         id="transport-offer-cancel"
         phx-click="transport-offer-cancel"
-        class={control()}
+        variant="bare"
+        class="shrink-0"
       >
-        <span class="px-2 text-body-sm">Stop here</span>
-      </button>
+        Stop here
+      </.button>
     </div>
     """
   end
