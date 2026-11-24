@@ -28,7 +28,6 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.Selection
   alias Pluteus.Dedup
-  alias Pluteus.Ingest
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Listening
@@ -74,7 +73,7 @@ defmodule PluteusWeb.SurfaceLive do
      |> assign(:profile, profile)
      |> assign(:principal_name, principal_name(socket.assigns.principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
-     |> assign(:findings, Ingest.open_finding_count())
+     |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
      |> assign(:preferences, Preferences.held_by(socket.assigns.principal_id))
