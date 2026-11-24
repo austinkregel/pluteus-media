@@ -36,6 +36,10 @@ defmodule PluteusWeb.RecordingsApiTest do
                "id" => expression.id,
                "attributes" => %{"key" => "E minor", "performance" => "live"}
              }
+
+      # [spec-10] §15.3: who said it is the principal the request was made as.
+      %{"by" => by} = Repo.get!(Expression, expression.id).attributes_said["performance"]
+      assert %Pluteus.Principals.Principal{} = Repo.get!(Pluteus.Principals.Principal, by)
     end
 
     test "a work's representative performance is recorded the same way", %{conn: conn} do
