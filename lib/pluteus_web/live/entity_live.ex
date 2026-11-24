@@ -29,11 +29,14 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Catalog.Addressing
   alias Pluteus.Catalog.DeepLink
   alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Representative
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.Selection
+  alias Pluteus.Catalog.WorkTypes
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
+  alias Pluteus.Music.SongPage
   alias Pluteus.Playback
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Registry
@@ -46,12 +49,15 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Absence
   alias PluteusWeb.BadRequestError
   alias PluteusWeb.Chrome
+  alias PluteusWeb.Deciding
   alias PluteusWeb.GoneError
   alias PluteusWeb.Interface
   alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.NotFoundError
+  alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Agent
+  alias PluteusWeb.Surfaces.Song
   alias PluteusWeb.TransportLive
 
   # §5.2's seven absences, each in words. A state with none raises rather than rendering
@@ -101,7 +107,7 @@ defmodule PluteusWeb.EntityLive do
      socket
      |> assign(:profile, profile)
      |> assign(:principal_id, principal_id)
-     |> assign(:principal_name, principal_name(principal_id, profile))
+     |> assign(:principal_name, Interface.principal_name(principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
      |> assign(:findings, Chrome.outstanding())
      |> assign(:transport, Interface.transport(session))
@@ -146,6 +152,9 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:addresses, addresses(representation, profile))
      |> assign(:medium, medium(res))
      |> assign(:agent_page, agent_page(res, socket.assigns.principal_id, profile))
+     |> assign(:song_page, song_page(res, socket.assigns.principal_id, profile))
+     |> assign(versions_open: false, kinds_open: false, tie_dismissed: false)
+     |> assign(deciding: %{}, cards: %{}, decided: nil)
      |> assign(order: :oldest, naming: false, named: nil, writing: false)
      |> assign(:members, members)
      |> assign(:members_word, members_word(res))
@@ -181,7 +190,144 @@ defmodule PluteusWeb.EntityLive do
 
   defp agent_page(_another_kind, _principal_id, _profile), do: nil
 
+  # A song draws its own bands too: which of its recordings plays for this person is the
+  # page's substance (§8.1), and the rest is about that one recording.
+  defp song_page(%Res{kind: :work, id: id}, principal_id, profile) do
+    if SongPage.drawn?(id), do: SongPage.of(id, principal_id, profile)
+  end
+
+  defp song_page(_another_kind, _principal_id, _profile), do: nil
+
+  defp song_shown(socket) do
+    %{res: res, principal_id: principal, profile: profile} = socket.assigns
+
+    assign(socket, :song_page, SongPage.of(res.id, principal, profile))
+  end
+
+  # §8.1: Play acts on the recording the selection gives this person, and Queue puts the
+  # same one at the end of their queue without starting it.
   @impl Phoenix.LiveView
+  def handle_event("song-play", _params, socket),
+    do: song_played(socket, &Playback.play/4, "Playing.")
+
+  def handle_event("song-queue", _params, socket),
+    do: song_played(socket, &Playback.enqueue/4, "Queued.")
+
+  def handle_event("song-versions", _params, socket),
+    do: {:noreply, update(socket, :versions_open, &(not &1))}
+
+  # §8.1's answer, recorded as this person's and nobody else's (§14.5). Only a recording
+  # the page offered may be chosen.
+  def handle_event("song-choose", %{"expression" => expression}, socket) do
+    %{song_page: page, principal_id: principal} = socket.assigns
+
+    unless Enum.any?(page.versions, &(&1.expression_id == expression and &1.places != [])) do
+      raise ArgumentError, "#{expression} is not a recording this page offered"
+    end
+
+    {:ok, _chosen} = Selection.choose(principal, page.work_id, expression)
+
+    {:noreply,
+     socket |> song_shown() |> assign(:announcement, "That one plays for you from now on.")}
+  end
+
+  def handle_event("song-tie-yes", _params, socket) do
+    %{song_page: page, principal_id: principal} = socket.assigns
+    {:ok, _chosen} = Selection.choose(principal, page.work_id, page.selection.expression.id)
+
+    {:noreply,
+     socket |> song_shown() |> assign(:announcement, "That one plays for you from now on.")}
+  end
+
+  def handle_event("song-tie-another", _params, socket),
+    do: {:noreply, assign(socket, versions_open: true, tie_dismissed: true)}
+
+  def handle_event("song-tie-unknown", _params, socket),
+    do: {:noreply, assign(socket, :tie_dismissed, true)}
+
+  def handle_event("song-say-kind", _params, socket),
+    do: {:noreply, update(socket, :kinds_open, &(not &1))}
+
+  # spec-01 §6.5's performance, said of the recording that plays and attributed to whoever
+  # said it ([spec-10] §15.3). Not said removes what was said. Only a value the registry's
+  # vocabulary admits is offered, and anything else raises.
+  def handle_event("song-kind", %{"kind" => kind}, socket) do
+    %{song_page: page, principal_id: principal} = socket.assigns
+
+    value =
+      cond do
+        kind == "unsaid" -> nil
+        kind in WorkTypes.vocabulary("performance") -> kind
+        true -> raise ArgumentError, "#{inspect(kind)} is not a kind this page offers"
+      end
+
+    {:ok, _revised} =
+      Actor.as(principal, fn ->
+        Representative.revise(
+          :expression,
+          page.playing.expression_id,
+          %{"performance" => value},
+          principal
+        )
+      end)
+
+    said =
+      if value,
+        do: "Recorded: #{Surfaces.recording_kind(value).one}.",
+        else: "Recorded: not said."
+
+    {:noreply, socket |> song_shown() |> assign(kinds_open: false, announcement: said)}
+  end
+
+  # §15.4: "Not right?" beside a decision that two recordings are one song opens the same
+  # panel the findings surface decides pairs in, on that decision.
+  def handle_event("decide-how", %{"id" => id}, socket) do
+    %{song_page: page, principal_id: principal, profile: profile} = socket.assigns
+
+    %{candidate: candidate} =
+      Enum.find(page.also, &(&1.candidate.id == id)) ||
+        raise ArgumentError, "#{id} is not a decision this page shows"
+
+    if Map.has_key?(socket.assigns.deciding, id) do
+      {:noreply, update(socket, :deciding, &Map.delete(&1, id))}
+    else
+      card = Pairs.card(candidate, profile)
+
+      {:noreply,
+       socket
+       |> update(:cards, &Map.put(&1, id, card))
+       |> update(:deciding, &Map.put(&1, id, Deciding.open(card, principal)))}
+    end
+  end
+
+  def handle_event("cancel", %{"id" => id}, socket),
+    do: {:noreply, update(socket, :deciding, &Map.delete(&1, id))}
+
+  def handle_event("deciding", %{"pair" => id} = params, socket) do
+    card = Map.fetch!(socket.assigns.cards, id)
+    principal = socket.assigns.principal_id
+
+    {:noreply,
+     update(socket, :deciding, fn deciding ->
+       Map.update!(deciding, id, &Deciding.changed(&1, card, params, principal))
+     end)}
+  end
+
+  def handle_event("decide", %{"pair" => id} = params, socket) do
+    card = Map.fetch!(socket.assigns.cards, id)
+
+    case Deciding.decide(card, params, socket.assigns.principal_id) do
+      {:ok, notice} ->
+        socket |> update(:deciding, &Map.delete(&1, id)) |> after_deciding(notice)
+
+      {:error, :decided_meanwhile} ->
+        {:noreply,
+         socket
+         |> song_shown()
+         |> put_flash(:error, "Someone decided these while this page was open.")}
+    end
+  end
+
   def handle_event("agent-play", _params, socket), do: play_all(socket, :in_order)
   def handle_event("agent-shuffle", _params, socket), do: play_all(socket, :shuffled)
 
@@ -247,6 +393,39 @@ defmodule PluteusWeb.EntityLive do
          |> assign(writing: false, announcement: "Kept what you wrote.")
          |> assign(:agent_page, agent_page(res, principal, profile))}
     end
+  end
+
+  # A decision keeping the other song's name puts this one in the recycle bin, so there is
+  # no page here to show it on: the person is taken to the song that survives, told what
+  # was decided. Otherwise the page is drawn again with the decision said on it.
+  defp after_deciding(socket, notice) do
+    case Lifecycle.state(socket.assigns.res.id) do
+      {:live, _res} ->
+        {:noreply, socket |> song_shown() |> assign(decided: notice, announcement: notice.said)}
+
+      {:recycled, _res, _recycling} ->
+        %{at: at} = notice
+        {:noreply, socket |> put_flash(:info, notice.said) |> push_navigate(to: at)}
+    end
+  end
+
+  defp song_played(%{assigns: %{device_id: nil}} = socket, _act, _said) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       "This browser holds no enrolment, so there is nowhere to record what it plays."
+     )}
+  end
+
+  defp song_played(socket, act, said) do
+    %{principal_id: principal, device_id: device, profile: profile, res: res} = socket.assigns
+
+    # A song's category is one that plays, which is why the page offers Play at all.
+    :ok = act.(principal, device, res.id, profile)
+    :ok = TransportLive.announce(principal)
+
+    {:noreply, assign(socket, :announcement, said)}
   end
 
   defp play_all(%{assigns: %{device_id: nil}} = socket, _order) do
@@ -360,23 +539,6 @@ defmodule PluteusWeb.EntityLive do
   # already built it, so the round trip would make a unit the model names depend on what
   # the virtual machine has loaded.
   defp unit(selector), do: Address.unit(struct(Address, selector))
-
-  # §14.1 wants the name a person recognises, and a principal's name is its person's,
-  # resolved like any other res's at the boundary. A principal with no person of its own
-  # has none, and the chrome says that rather than being handed a stand-in.
-  defp principal_name(principal_id, profile) do
-    case Repo.get(Principal, principal_id) do
-      %Principal{person_id: nil} -> nil
-      %Principal{person_id: person} -> resolved_name(person, profile)
-    end
-  end
-
-  defp resolved_name(person, profile) do
-    case Resolution.resolve_many([person], profile) do
-      %{^person => nomen} -> nomen.nomen_string
-      %{} -> nil
-    end
-  end
 
   # §10.2: the region is shown on the medium and not only named — a band across the
   # waveform, an outline on the picture. A selector whose medium this page does not draw
@@ -590,7 +752,24 @@ defmodule PluteusWeb.EntityLive do
         writing={@writing}
       />
 
-      <div :if={!@agent_page} id="entity" class="mx-auto max-w-measure px-4 py-10 sm:px-6">
+      <Layouts.flash_group :if={@song_page} flash={@flash} />
+      <Song.page
+        :if={@song_page}
+        page={@song_page}
+        versions_open={@versions_open}
+        kinds_open={@kinds_open}
+        tie_dismissed={@tie_dismissed}
+        deciding={@deciding}
+        cards={@cards}
+        decided={@decided}
+        principal_name={@principal_name}
+      />
+
+      <div
+        :if={!@agent_page and !@song_page}
+        id="entity"
+        class="mx-auto max-w-measure px-4 py-10 sm:px-6"
+      >
         <Layouts.flash_group flash={@flash} />
 
         <header class="mb-10">
