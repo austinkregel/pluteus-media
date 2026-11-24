@@ -17,11 +17,13 @@ defmodule Pluteus.Assets do
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Reconstruction
   alias Pluteus.Catalog.Verification
+  alias Pluteus.Jobs.Repo, as: JobsRepo
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
   alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.Workers.VerifyAsset
 
   @doc """
   Gives an asset a further role.
@@ -294,6 +296,80 @@ defmodule Pluteus.Assets do
             ^now
           )
   end
+
+  @doc """
+  Queues a check of each asset's bytes now, rather than when the schedule next reaches
+  it. An asset whose check is already waiting or running is not queued twice: the
+  worker admits one at a time per asset, and the one already queued is the check asked
+  for.
+  """
+  @spec check_now([Ecto.UUID.t()]) :: :ok
+  def check_now(asset_ids) do
+    for asset_id <- asset_ids,
+        do: {:ok, _job} = Oban.insert(VerifyAsset.new(%{asset_id: asset_id}))
+
+    :ok
+  end
+
+  @doc """
+  The assets among those given whose check is waiting or running: a check is queued for
+  it and no outcome has been recorded since it was.
+
+  The outcome is what ends it rather than the job's own state, because the worker says a
+  check finished as soon as it records the outcome, before the queue marks the job done;
+  a surface answering that message reads the outcome, not the queue.
+  """
+  @spec checking([Ecto.UUID.t()]) :: MapSet.t(Ecto.UUID.t())
+  def checking([]), do: MapSet.new()
+
+  def checking(asset_ids) do
+    worker = inspect(VerifyAsset)
+
+    queued =
+      JobsRepo.all(
+        from j in Oban.Job,
+          where: j.worker == ^worker,
+          where: j.state in ~w(available scheduled executing retryable),
+          where: fragment("?->>'asset_id'", j.args) in ^asset_ids,
+          select: {fragment("?->>'asset_id'", j.args), j.inserted_at}
+      )
+
+    checked =
+      Repo.all(
+        from v in Verification,
+          where: v.asset_id in ^Enum.map(queued, &elem(&1, 0)),
+          group_by: v.asset_id,
+          select: {v.asset_id, max(v.inserted_at)}
+      )
+      |> Map.new()
+
+    for {asset, since} <- queued,
+        not answered?(checked[asset], since),
+        into: MapSet.new(),
+        do: asset
+  end
+
+  defp answered?(nil, _since), do: false
+
+  defp answered?(checked, since),
+    do: NaiveDateTime.compare(to_naive(checked), to_naive(since)) != :lt
+
+  defp to_naive(%DateTime{} = at), do: DateTime.to_naive(at)
+  defp to_naive(%NaiveDateTime{} = at), do: at
+
+  @doc """
+  Subscribes the caller to `{:checked, asset_id}` whenever a check of an asset's bytes
+  finishes, whatever it found.
+  """
+  @spec subscribe_checked() :: :ok
+  def subscribe_checked, do: Phoenix.PubSub.subscribe(Pluteus.PubSub, "checked")
+
+  @doc """
+  Says that a check of an asset's bytes has finished.
+  """
+  @spec broadcast_checked(Ecto.UUID.t()) :: :ok
+  def broadcast_checked(asset_id),
+    do: Phoenix.PubSub.broadcast(Pluteus.PubSub, "checked", {:checked, asset_id})
 
   @doc """
   What the household knows about the bytes of a holding held in the given assets.
