@@ -152,18 +152,32 @@
     </p>
     <div class="mb-4 flex flex-wrap gap-2">
       <span
-        :for={status <- ~w(error warning success info)}
-        class="rounded-full px-3 py-1 text-body-sm"
-        style={"background-color: var(--sys-color-status-#{status}); color: var(--sys-color-on-status-#{status})"}
+        :for={
+          {status, pair} <- [
+            {"error", "bg-status-error text-on-status-error forced-color-adjust-none"},
+            {"warning", "bg-status-warning text-on-status-warning forced-color-adjust-none"},
+            {"success", "bg-status-success text-on-status-success forced-color-adjust-none"},
+            {"info", "bg-status-info text-on-status-info forced-color-adjust-none"}
+          ]
+        }
+        class={["rounded-full px-3 py-1 text-body-sm", pair]}
       >
         {status}
       </span>
     </div>
     <div class="flex flex-wrap gap-2">
       <span
-        :for={class <- ~w(video audio text image software package)}
-        class="rounded-full px-3 py-1 text-body-sm"
-        style={"background-color: var(--sys-color-class-#{class}); color: var(--sys-color-on-class)"}
+        :for={
+          {class, ground} <- [
+            {"video", "bg-class-video forced-color-adjust-none"},
+            {"audio", "bg-class-audio forced-color-adjust-none"},
+            {"text", "bg-class-text forced-color-adjust-none"},
+            {"image", "bg-class-image forced-color-adjust-none"},
+            {"software", "bg-class-software forced-color-adjust-none"},
+            {"package", "bg-class-package forced-color-adjust-none"}
+          ]
+        }
+        class={["rounded-full px-3 py-1 text-body-sm text-on-class", ground]}
       >
         {class}
       </span>
