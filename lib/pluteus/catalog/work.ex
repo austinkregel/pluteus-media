@@ -11,6 +11,9 @@ defmodule Pluteus.Catalog.Work do
   work, keyed by the attribute names its type names. They measure distance from the
   canonical form and order competing expressions (§8.6); they say nothing about what the
   work is about, which is categorization (§3.3).
+
+  `attributes_said` holds who said each attribute a person recorded and when, keyed by
+  the same names ([spec-10] §15.3). An attribute with no entry was written by placement.
   """
 
   use Ecto.Schema
@@ -23,6 +26,7 @@ defmodule Pluteus.Catalog.Work do
   @foreign_key_type UUIDv7
   schema "works" do
     field :representative_attributes, :map, default: %{}
+    field :attributes_said, :map, default: %{}
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -44,7 +48,7 @@ defmodule Pluteus.Catalog.Work do
   @spec attributes_changeset(t(), map(), [String.t()]) :: Ecto.Changeset.t()
   def attributes_changeset(work, attrs, permitted) do
     work
-    |> cast(attrs, [:representative_attributes])
+    |> cast(attrs, [:representative_attributes, :attributes_said])
     |> Attributes.only(:representative_attributes, permitted)
   end
 end
