@@ -268,6 +268,28 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ ~s|phx-hook="Player"|
     end
 
+    # A.8.3: the hook flips aria-pressed and nothing else, so the glyph follows that
+    # attribute in the stylesheet, and forced colours, which takes the fill, keeps it.
+    test "mute draws both glyphs, and aria-pressed decides which shows",
+         %{conn: conn, inbox: inbox} do
+      film = a_film(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert has_element?(live, ~s|#player-mute[class~="group"][aria-pressed="false"]|)
+
+      sounding =
+        live |> element(~s|#player-mute svg[class~="group-aria-pressed:hidden"]|) |> render()
+
+      muted =
+        live
+        |> element(~s|#player-mute svg[class~="hidden"][class~="group-aria-pressed:block"]|)
+        |> render()
+
+      assert sounding =~ drawing("hero-speaker-wave-mini")
+      assert muted =~ drawing("hero-speaker-x-mark-mini")
+    end
+
     # §11.3's frames, which a person scrubbing is shown. The surface carries the figures
     # that find a frame in the sprite rather than the frame: which one to show follows
     # from a position the server does not have.
@@ -1807,5 +1829,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
     {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), category, :automatic)
 
     work.id
+  end
+
+  # A glyph's first path, which is what tells one drawing from another in rendered markup.
+  defp drawing(name) do
+    rendered = render_component(&PluteusWeb.Icon.icon/1, name: name)
+    [_whole, path] = Regex.run(~r/ d="([^"]+)"/, rendered)
+
+    path
   end
 end
