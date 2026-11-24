@@ -25,20 +25,19 @@ defmodule PluteusWeb.FindingsLive do
 
   use PluteusWeb, :surface
 
-  alias Pluteus.Actor
   alias Pluteus.Catalog.Profile
-  alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Design.Glyphs
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Finding
-  alias Pluteus.Principals.Principal
   alias Pluteus.Repo
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
+  alias PluteusWeb.Deciding
   alias PluteusWeb.Interface
   alias PluteusWeb.Pairs
+  alias PluteusWeb.Words
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -47,7 +46,7 @@ defmodule PluteusWeb.FindingsLive do
     {:ok,
      socket
      |> assign(:profile, profile)
-     |> assign(:principal_name, principal_name(socket.assigns.principal_id, profile))
+     |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
      |> assign(:transport, Interface.transport(session))
      |> assign(:announcement, "")
@@ -94,17 +93,17 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   # The levels open with nothing chosen for a pair nobody has decided, and with matching's
-  # own decision chosen for an equation, which is what a person saying it is not right is
-  # disagreeing with. The name offered first is the half minted first, which is the one
-  # matching keeps.
+  # own decision chosen for an equation (`PluteusWeb.Deciding.open/2`).
   def handle_event("decide-how", %{"id" => id}, socket) do
     card = card!(socket, id)
-    [first, _second] = card.halves
-
-    opened = %{kept: first.id, level: chosen(card)}
     principal = socket.assigns.principal_id
 
-    {:noreply, update(socket, :deciding, &toggled(&1, id, card, opened, principal))}
+    {:noreply,
+     update(socket, :deciding, fn deciding ->
+       if Map.has_key?(deciding, id),
+         do: Map.delete(deciding, id),
+         else: Map.put(deciding, id, Deciding.open(card, principal))
+     end)}
   end
 
   def handle_event("cancel", %{"id" => id}, socket) do
@@ -113,144 +112,47 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, update(socket, :deciding, &Map.delete(&1, id))}
   end
 
-  # Deciding the two are not the same keeps no name, so the names are not asked for then
-  # and the one chosen before stands for when another level is chosen again.
   def handle_event("deciding", %{"pair" => id} = params, socket) do
     card = card!(socket, id)
-    opened = Map.fetch!(socket.assigns.deciding, id)
-    kept = Map.get(params, "kept", opened.kept)
-    _halves = Pairs.kept_and_other(card.halves, kept)
-    level = params |> Map.get("level") |> offered_level!(card)
-
-    levels =
-      if kept == opened.kept,
-        do: opened.levels,
-        else: Pairs.levels(card, kept, socket.assigns.principal_id)
+    principal = socket.assigns.principal_id
 
     {:noreply,
-     update(
-       socket,
-       :deciding,
-       &Map.put(&1, id, %{opened | kept: kept, level: level, levels: levels})
-     )}
+     update(socket, :deciding, fn deciding ->
+       Map.update!(deciding, id, &Deciding.changed(&1, card, params, principal))
+     end)}
   end
 
-  def handle_event("decide", %{"pair" => id, "level" => "distinct"}, socket) do
+  # An equation's decision is replaced and its report cleared in the one transaction.
+  def handle_event("decide", %{"pair" => id} = params, socket) do
     card = card!(socket, id)
-    :distinct = offered_level!("distinct", card)
+    principal = socket.assigns.principal_id
+    equation = Enum.find(socket.assigns.equations, &(&1.card.id == id))
 
-    decided(socket, card, :distinct, nil, nil)
-  end
+    cleared = fn ->
+      if equation, do: {:ok, _} = Ingest.clear_finding(equation.finding.id, principal)
+    end
 
-  def handle_event("decide", %{"pair" => id, "kept" => kept, "level" => level}, socket) do
-    card = card!(socket, id)
-    {kept_half, other} = Pairs.kept_and_other(card.halves, kept)
-    level = offered_level!(level, card)
-
-    decided(socket, card, level, kept_half, other)
+    card |> Deciding.decide(params, principal, cleared) |> decided(socket, id)
   end
 
   def handle_event("not-the-same", %{"id" => id}, socket) do
-    card = card!(socket, id)
-
-    decided(socket, card, :distinct, nil, nil)
+    socket |> card!(id) |> Deciding.distinct(socket.assigns.principal_id) |> decided(socket, id)
   end
-
-  defp decided(socket, card, level, kept, other) do
-    principal = socket.assigns.principal_id
-    equation = Enum.find(socket.assigns.equations, &(&1.card.id == card.id))
-
-    Actor.as(principal, fn ->
-      Repo.transaction(fn -> carried_out(card, level, kept, principal, equation) end)
-    end)
-    |> case do
-      {:ok, _decided} ->
-        notice = notice(card, level, kept, other)
-
-        {:noreply,
-         socket
-         |> update(:deciding, &Map.delete(&1, card.id))
-         |> gathered()
-         |> assign(decided: notice, announcement: notice.said)}
-
-      {:error, {:already_decided, _decision}} ->
-        {:noreply,
-         socket
-         |> gathered()
-         |> put_flash(:error, "Someone decided these while this page was open.")}
-    end
-  end
-
-  # A pair nobody has decided is decided; an equation's decision is replaced, and its
-  # report cleared with it, in the one transaction.
-  defp carried_out(card, level, kept, principal, equation) do
-    case decision(card.candidate.decision, card.id, level, kept, principal) do
-      {:ok, decided} ->
-        if equation, do: {:ok, _} = Ingest.clear_finding(equation.finding.id, principal)
-        decided
-
-      {:error, reason} ->
-        Repo.rollback(reason)
-    end
-  end
-
-  defp decision(nil, id, :distinct, _kept, principal), do: Dedup.decide(id, :distinct, principal)
-
-  defp decision(nil, id, level, kept, principal),
-    do: Dedup.decide(id, level, principal, kept: kept.id)
-
-  defp decision(_decided, id, :distinct, _kept, principal),
-    do: Dedup.redecide(id, :distinct, principal)
-
-  defp decision(_decided, id, level, kept, principal),
-    do: Dedup.redecide(id, level, principal, kept: kept.id)
 
   # What a decision did, said once it is done: the card has left, and this says where to.
-  defp notice(card, :distinct, _kept, _other) do
-    [left, right] = card.halves
-
-    %{
-      said:
-        "You decided #{left.label} and #{right.label} are not the same. " <>
-          "Nothing will join them again unless someone decides otherwise.",
-      at: nil,
-      opened: nil
-    }
+  defp decided({:ok, notice}, socket, id) do
+    {:noreply,
+     socket
+     |> update(:deciding, &Map.delete(&1, id))
+     |> gathered()
+     |> assign(decided: notice, announcement: notice.said)}
   end
 
-  defp notice(card, level, kept, other) do
-    noun = Pairs.noun(card, level)
-
-    %{
-      said: "You decided #{other.label} is the same #{noun} as #{kept.label}.",
-      at: kept.work_id && ~p"/works/#{kept.work_id}",
-      opened: "Open the #{card.words.nouns.work}"
-    }
-  end
-
-  defp toggled(deciding, id, card, opened, principal) do
-    if Map.has_key?(deciding, id) do
-      Map.delete(deciding, id)
-    else
-      Map.put(deciding, id, Map.put(opened, :levels, Pairs.levels(card, opened.kept, principal)))
-    end
-  end
-
-  # An equation's own decision, which is what "Not right?" opens on.
-  defp chosen(%{candidate: %Candidate{decision: nil}}), do: nil
-  defp chosen(%{candidate: %Candidate{decision: decision}}), do: decision
-
-  # A level is one the card offered, and nothing else: what is sent names it by the
-  # registry's own word, read back against the list rather than turned into an atom.
-  defp offered_level!(nil, _card), do: nil
-
-  defp offered_level!("distinct", %{candidate: %Candidate{decision: decision}})
-       when not is_nil(decision),
-       do: :distinct
-
-  defp offered_level!(level, _card) do
-    Enum.find(Pairs.levels(), &(Atom.to_string(&1) == level)) ||
-      raise ArgumentError, "#{inspect(level)} is not a level this surface offers"
+  defp decided({:error, :decided_meanwhile}, socket, _id) do
+    {:noreply,
+     socket
+     |> gathered()
+     |> put_flash(:error, "Someone decided these while this page was open.")}
   end
 
   defp card!(socket, id) do
@@ -299,13 +201,6 @@ defmodule PluteusWeb.FindingsLive do
     |> Enum.sort_by(& &1.count, :desc)
   end
 
-  defp principal_name(principal_id, profile) do
-    case Repo.get(Principal, principal_id) do
-      %Principal{person_id: nil} -> nil
-      %Principal{person_id: person_id} -> Resolution.resolve_many([person_id], profile)[person_id]
-    end
-  end
-
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
@@ -317,7 +212,7 @@ defmodule PluteusWeb.FindingsLive do
       socket={@socket}
       transport={@transport}
     >
-      <div id="findings" class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-10">
+      <div id="findings" class="w-full px-4 py-8 sm:px-6 lg:px-10">
         <Layouts.flash_group flash={@flash} />
 
         <header class="mb-6 flex flex-col gap-2">
@@ -393,24 +288,18 @@ defmodule PluteusWeb.FindingsLive do
     ]
     |> Enum.reject(&is_nil/1)
     |> said_together()
-    |> capitalized()
+    |> Words.capitalized()
     |> Kernel.<>(".")
   end
 
   defp counted(0, _one, _many), do: nil
   defp counted(1, one, _many), do: "one #{one}"
-  defp counted(count, _one, many), do: "#{number(count)} #{many}"
+  defp counted(count, _one, many), do: "#{Words.number(count)} #{many}"
 
-  @numbers ~w(two three four five six seven eight nine ten eleven twelve)
-
-  defp number(count) when count in 2..12, do: Enum.at(@numbers, count - 2)
-  defp number(count), do: Integer.to_string(count)
-
+  # Each kind is a clause of its own, so they are set apart by commas before the last.
   defp said_together([one]), do: one
   defp said_together([one, two]), do: "#{one}, and #{two}"
   defp said_together([one, two, three]), do: "#{one}, #{two}, and #{three}"
-
-  defp capitalized(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 
   attr :card, :map, required: true
   attr :deciding, :map, default: nil
@@ -537,11 +426,10 @@ defmodule PluteusWeb.FindingsLive do
         </div>
       </div>
 
-      <.deciding
+      <Deciding.panel
         :if={@deciding}
         card={@card}
         deciding={@deciding}
-        equation?={@equation?}
         principal_name={@principal_name}
       />
     </article>
@@ -559,174 +447,6 @@ defmodule PluteusWeb.FindingsLive do
     </div>
     """
   end
-
-  attr :card, :map, required: true
-  attr :deciding, :map, required: true
-  attr :equation?, :boolean, required: true
-  attr :principal_name, :any, required: true
-
-  # The levels, and the name that survives, in one form: changing either asks again what
-  # each level would do, because which half is kept can change what a level admits.
-  defp deciding(assigns) do
-    ~H"""
-    <form
-      id={"deciding-#{@card.id}"}
-      phx-change="deciding"
-      phx-submit="decide"
-      class={[
-        "grid gap-8 pt-4 lg:grid-cols-[3fr_2fr]",
-        "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
-      ]}
-    >
-      <input type="hidden" name="pair" value={@card.id} />
-
-      <fieldset class="flex min-w-0 flex-col gap-1" aria-labelledby={"what-#{@card.id}"}>
-        <h3 id={"what-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-          What are they?
-        </h3>
-
-        <.choice
-          :for={level <- @deciding.levels}
-          id={"level-#{@card.id}-#{level.level}"}
-          name="level"
-          value={level.level}
-          checked={@deciding.level == level.level}
-          disabled={Map.has_key?(level, :refused)}
-          label={level.label}
-          said={level[:said] || level.refused}
-        />
-
-        <.choice
-          :if={@equation?}
-          id={"level-#{@card.id}-distinct"}
-          name="level"
-          value={:distinct}
-          checked={@deciding.level == :distinct}
-          disabled={false}
-          label="Not the same"
-          said="The two are separated again, exactly as they were before matching joined them, and nothing joins them again unless someone decides otherwise."
-        />
-      </fieldset>
-
-      <div class="flex flex-col gap-4">
-        <fieldset
-          :if={@deciding.level != :distinct}
-          class="flex min-w-0 flex-col gap-1"
-          aria-labelledby={"name-#{@card.id}"}
-        >
-          <h3 id={"name-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-            The {@card.words.nouns.work} is called
-          </h3>
-
-          <.choice
-            :for={half <- @card.halves}
-            id={"kept-#{@card.id}-#{half.id}"}
-            name="kept"
-            value={half.id}
-            checked={@deciding.kept == half.id}
-            disabled={false}
-            label={half.name}
-            said={"As #{half.label} names it"}
-          />
-        </fieldset>
-
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <.button
-            type="submit"
-            id={"decide-#{@card.id}"}
-            disabled={is_nil(@deciding.level)}
-            aria-describedby={is_nil(@deciding.level) && "decide-why-#{@card.id}"}
-            variant="strong"
-            class="grow"
-          >
-            {decide_label(@deciding, @deciding.levels)}
-          </.button>
-          <.button
-            type="button"
-            id={"cancel-#{@card.id}"}
-            phx-click="cancel"
-            phx-value-id={@card.id}
-            variant="bare"
-            class="sm:w-28 sm:shrink-0"
-          >
-            Cancel
-          </.button>
-        </div>
-
-        <p
-          :if={is_nil(@deciding.level)}
-          id={"decide-why-#{@card.id}"}
-          class="text-body-sm text-on-surface-muted"
-        >
-          Choose what they are first.
-        </p>
-
-        <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} The recycle bin holds what a decision empties for {Pairs.window_days()} days.
-        </p>
-      </div>
-    </form>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :name, :string, required: true
-  attr :value, :any, required: true
-  attr :checked, :boolean, required: true
-  attr :disabled, :boolean, required: true
-  attr :label, :string, required: true
-  attr :said, :string, required: true
-
-  # A native radio carries its own state under forced colours; the engaged ground and the
-  # strong left edge are the chosen one's alone.
-  defp choice(assigns) do
-    ~H"""
-    <label
-      for={@id}
-      class={[
-        "flex min-h-14 items-start gap-2 rounded-md py-2 pr-3",
-        @checked &&
-          "bg-fill-subtle-strong pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
-        !@checked && "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]",
-        if(@disabled, do: "cursor-not-allowed", else: "cursor-pointer")
-      ]}
-    >
-      <input
-        type="radio"
-        id={@id}
-        name={@name}
-        value={@value}
-        checked={@checked}
-        disabled={@disabled}
-        aria-describedby={"#{@id}-said"}
-        class="mt-1 size-4 shrink-0 accent-[color:var(--sys-color-fill-solid)]"
-      />
-      <span class="flex grow flex-col gap-0.5">
-        <span class={[
-          "text-body-md",
-          if(@disabled, do: "text-on-surface-muted", else: "text-on-surface-strong")
-        ]}>
-          {@label}
-        </span>
-        <span id={"#{@id}-said"} class="text-body-sm text-on-surface-muted">{@said}</span>
-      </span>
-    </label>
-    """
-  end
-
-  defp decide_label(%{level: nil}, _levels), do: "Decide"
-  defp decide_label(%{level: :distinct}, _levels), do: "Decide: not the same"
-
-  defp decide_label(%{level: level}, levels) do
-    %{label: label} = Enum.find(levels, &(&1.level == level))
-
-    "Decide: " <> lowercased(label)
-  end
-
-  defp lowercased(<<first::utf8, rest::binary>>), do: String.downcase(<<first::utf8>>) <> rest
-
-  defp recorded_against(nil), do: "Recorded against a principal with no person of its own."
-  defp recorded_against(nomen), do: "Recorded against #{nomen.nomen_string}."
 
   # §5.2's eight states, with A.8.8's marker for each of the seven that has one. It is
   # here because this is the surface a person comes to when something is not as they
