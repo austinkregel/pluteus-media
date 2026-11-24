@@ -2,8 +2,8 @@ defmodule PluteusWeb.Interface do
   @moduledoc """
   What every rendered surface needs from the request it was reached by.
 
-  Two things, which are together here because both are per-request and neither belongs
-  to any one surface:
+  Three things, which are together here because each is per-request and none belongs to
+  any one surface:
 
   **The session a LiveView mounts from.** `session/1` is the shape every interface
   LiveView reads: the principal the request established, the resolution profile the
@@ -33,11 +33,19 @@ defmodule PluteusWeb.Interface do
   Without the forgery token the session holds nothing to verify the token in the page
   against, so a live socket's join is refused as misconfigured and the client recovers by
   reloading — which lands on the same page, and reloads again.
+
+  **The name the chrome states the principal by.** Every surface states it (§14.1), and
+  the chrome takes it as text, so it is resolved here once rather than by each surface in
+  a shape of its own.
   """
 
   import Phoenix.Controller, only: [fetch_flash: 2, protect_from_forgery: 2, put_root_layout: 2]
 
   alias Phoenix.LiveView.Router, as: LiveRouter
+  alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Resolution
+  alias Pluteus.Principals.Principal
+  alias Pluteus.Repo
   alias PluteusWeb.Contexts
   alias PluteusWeb.Native
 
@@ -73,6 +81,26 @@ defmodule PluteusWeb.Interface do
   @spec transport(%{String.t() => term()}) :: %{String.t() => term()}
   def transport(session) do
     Map.take(session, ~w(principal_id language assigner_id device_id device_revoked))
+  end
+
+  @doc """
+  The name the chrome states the principal by (§14.1): their person's, resolved like any
+  other res's under the profile, as text. A principal with no person of its own, or whose
+  person has no name this profile may see, has none, and the chrome says so rather than
+  being handed a stand-in.
+  """
+  @spec principal_name(Ecto.UUID.t(), Profile.t()) :: String.t() | nil
+  def principal_name(principal_id, %Profile{} = profile) do
+    case Repo.get!(Principal, principal_id) do
+      %Principal{person_id: nil} ->
+        nil
+
+      %Principal{person_id: person} ->
+        case Resolution.resolve_many([person], profile) do
+          %{^person => nomen} -> nomen.nomen_string
+          %{} -> nil
+        end
+    end
   end
 
   @doc """
