@@ -62,7 +62,8 @@ defmodule PluteusWeb.CoreComponents do
 
   A.9.3 makes a notice `role="status"` by default and reserves `role="alert"` for a
   playback failure, because an assertive live region interrupts a screen reader
-  mid-sentence and almost nothing earns that.
+  mid-sentence and almost nothing earns that. So an `:error` is drawn as one and said
+  politely, and only `:playback` interrupts.
 
   ## Examples
 
@@ -72,7 +73,11 @@ defmodule PluteusWeb.CoreComponents do
   attr :id, :string, doc: "the optional id of the notice container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
-  attr :kind, :atom, values: [:info, :error], doc: "which status role the notice carries"
+
+  attr :kind, :atom,
+    values: [:info, :error, :playback],
+    doc: "what the notice says: news, something that went wrong, or a playback failure"
+
   attr :rest, :global, doc: "the arbitrary HTML attributes to add to the notice container"
 
   slot :inner_block, doc: "the optional inner block that renders the notice's message"
@@ -85,7 +90,7 @@ defmodule PluteusWeb.CoreComponents do
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      role={if @kind == :error, do: "alert", else: "status"}
+      role={if @kind == :playback, do: "alert", else: "status"}
       class="fixed top-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] sm:w-96"
       {@rest}
     >
@@ -94,15 +99,15 @@ defmodule PluteusWeb.CoreComponents do
         "bg-surface-overlay text-on-surface-strong",
         edge(),
         @kind == :info && "border-border-strong",
-        @kind == :error && "border-status-error"
+        @kind in [:error, :playback] && "border-status-error"
       ]}>
         <.icon
           name={
-            if @kind == :error,
-              do: "hero-exclamation-circle-mini",
-              else: "hero-information-circle-mini"
+            if @kind == :info,
+              do: "hero-information-circle-mini",
+              else: "hero-exclamation-circle-mini"
           }
-          class={["shrink-0", @kind == :error && "text-status-error"]}
+          class={["shrink-0", @kind in [:error, :playback] && "text-status-error"]}
         />
         <div class="grow text-body-sm">
           <p :if={@title} class="font-medium">{@title}</p>
