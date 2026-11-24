@@ -18,6 +18,10 @@ defmodule Pluteus.Listening.Corrections do
   with no identifier is one the household names for the first time and is created by the
   rule placement creates one by: two credits of one name are one artist, and two
   publishers of one name one collective agent.
+
+  `:artist` and `:album_artist` are recorded the same way as `:author`, on the work, for
+  music, where who performs a recording or a release is who made it. Neither is among the
+  fields a reading's correction offers.
   """
 
   import Ecto.Query, only: [from: 2, subquery: 1]
@@ -42,11 +46,18 @@ defmodule Pluteus.Listening.Corrections do
   alias Pluteus.Repo
 
   @fields [:name, :author, :narrator, :issuer, :issued]
+  # Who performs it is said of music, by the selection a person names a maker for, and is
+  # recorded as the author is: on the work, beside what the tags credited.
+  @recorded @fields ++ [:artist, :album_artist]
+  # The roles a list of people is said in, and of them the ones that make the work's
+  # creators.
+  @people [:author, :narrator, :artist, :album_artist]
+  @makers [:author, :artist, :album_artist]
   @credited_kinds [:person, :collective_agent, :artist]
   @issuer_kinds [:collective_agent]
 
-  @typedoc "One of the five things a reading's correction may say."
-  @type field :: :name | :author | :narrator | :issuer | :issued
+  @typedoc "One of the five things a reading's correction may say, or who performs music."
+  @type field :: :name | :author | :narrator | :issuer | :issued | :artist | :album_artist
 
   @typedoc "An agent a correction names: one already known, or a name nobody is known by."
   @type agent :: %{id: Ecto.UUID.t() | nil, name: String.t()}
@@ -100,7 +111,7 @@ defmodule Pluteus.Listening.Corrections do
   def record(principal_id, work_id, borne, changes) do
     changes = Map.new(changes, fn {field, value} -> {field, said(field, value)} end)
 
-    fields = Enum.filter(@fields, &Map.has_key?(changes, &1))
+    fields = Enum.filter(@recorded, &Map.has_key?(changes, &1))
 
     case refusals(changes) do
       refused when refused != %{} ->
@@ -125,7 +136,7 @@ defmodule Pluteus.Listening.Corrections do
   Withdraws what the household said of one field, leaving what the tags say in force.
   """
   @spec put_back(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), field()) :: :ok
-  def put_back(principal_id, work_id, borne, field) when field in @fields do
+  def put_back(principal_id, work_id, borne, field) when field in @recorded do
     as_one_write(principal_id, fn ->
       :ok = withdraw(field, principal_id, work_id, borne)
       Credits.creators_in_force(work_id)
@@ -174,7 +185,7 @@ defmodule Pluteus.Listening.Corrections do
   defp said(:name, name), do: name |> String.trim() |> String.normalize(:nfc)
   defp said(:issued, date), do: String.trim(date)
 
-  defp said(field, agents) when field in [:author, :narrator, :issuer] do
+  defp said(field, agents) when field in [:issuer | @people] do
     for agent <- agents do
       %{id: agent.id, name: agent.name |> String.trim() |> String.normalize(:nfc)}
     end
@@ -196,7 +207,11 @@ defmodule Pluteus.Listening.Corrections do
   defp refusal(:author, []), do: "Name somebody who wrote it, or leave it as it is."
   defp refusal(:narrator, []), do: "Name somebody who read it, or leave it as it is."
   defp refusal(:issuer, []), do: "Name who published it, or leave it as it is."
-  defp refusal(field, [_ | _]) when field in [:author, :narrator, :issuer], do: nil
+
+  defp refusal(role, []) when role in [:artist, :album_artist],
+    do: "Name who performs it, or leave it as it is."
+
+  defp refusal(field, [_ | _]) when field in [:issuer | @people], do: nil
 
   defp refusal(:issued, date) do
     unless date?(date), do: "Write the date as a year, a month or a day, such as 1987-06-14."
@@ -212,7 +227,7 @@ defmodule Pluteus.Listening.Corrections do
     :ok
   end
 
-  defp write(role, agents, principal_id, work_id, borne) when role in [:author, :narrator] do
+  defp write(role, agents, principal_id, work_id, borne) when role in @people do
     withdraw(role, principal_id, work_id, borne)
     subject = credited(role, work_id, borne)
     agents = Enum.map(agents, &credited_agent!/1)
@@ -271,15 +286,15 @@ defmodule Pluteus.Listening.Corrections do
   defp withdraw(:name, principal_id, work_id, _borne),
     do: Catalog.withdraw_household_names(work_id, principal_id)
 
-  # A withdrawn author takes with it the creator relation its credit made, which
-  # `Credits.creators_in_force/1` makes again for any agent still credited.
-  defp withdraw(role, _principal_id, work_id, borne) when role in [:author, :narrator] do
+  # A withdrawn author or artist takes with it the creator relation its credit made,
+  # which `Credits.creators_in_force/1` makes again for any agent still credited.
+  defp withdraw(role, _principal_id, work_id, borne) when role in @people do
     subject = credited(role, work_id, borne)
     withdrawn = own_credits(subject, role)
     ids = Enum.map(withdrawn, & &1.id)
     {_count, _} = Repo.delete_all(from c in Credit, where: c.id in ^ids)
 
-    if role == :author do
+    if role in @makers do
       agents = Enum.map(withdrawn, & &1.agent_id)
 
       {_count, _} =
@@ -333,7 +348,7 @@ defmodule Pluteus.Listening.Corrections do
 
   # The author is credited on the work and the narrator on the reading of it (spec-04
   # §6.9), which is the expression the borne manifestation embodies as its content.
-  defp credited(:author, work_id, _borne), do: %{work_id: work_id}
+  defp credited(role, work_id, _borne) when role in @makers, do: %{work_id: work_id}
   defp credited(:narrator, work_id, borne), do: %{expression_id: expression_of(work_id, borne)}
 
   defp expression_of(work_id, borne) do
