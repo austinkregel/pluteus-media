@@ -21,7 +21,14 @@ config :pluteus, Pluteus.Repo,
   # rows uncommitted, so a second test writing the same key waits until the
   # first finishes; ingest tests run for many seconds, and the wait outlasts the
   # default statement timeout without anything being wrong.
-  timeout: 120_000
+  timeout: 120_000,
+  # A sandboxed test shares its one connection with every process it starts — a page and
+  # the player inside it among them — so each waits its turn. DBConnection drops a request
+  # once waits have stayed above `queue_target` for a whole `queue_interval`, which with
+  # thirty-two tests running is ordinary load rather than anything stuck. A request
+  # waiting on a held lock is the statement `timeout` above, not this.
+  queue_target: 5_000,
+  queue_interval: 10_000
 
 # The queue's own database, sandboxed like the catalogue's. A test that inserts or drains
 # a job holds a connection to this one as well as to that one, so both are checked out per
