@@ -21,9 +21,11 @@ defmodule PluteusWeb.BrowseLive do
 
   use PluteusWeb, :surface
 
+  alias Pluteus.Assets
   alias Pluteus.Browse
   alias Pluteus.Browse.Query
   alias Pluteus.Browse.Search
+  alias Pluteus.Bulk
   alias Pluteus.Catalog.Profile
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
@@ -34,11 +36,17 @@ defmodule PluteusWeb.BrowseLive do
   alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.Picture
+  alias PluteusWeb.SelectionBar
+  alias PluteusWeb.Standing
   alias PluteusWeb.TransportLive
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
+
+    # A check of a holding's bytes finishing changes what its row says, so the surface
+    # hears of each one.
+    if connected?(socket), do: :ok = Assets.subscribe_checked()
 
     {:ok,
      socket
@@ -48,12 +56,15 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
-     |> assign(:transport, Interface.transport(session))}
+     |> assign(:transport, Interface.transport(session))
+     |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil)}
   end
 
   # The query is read from the parameters on every navigation rather than held, because
   # The narrowing is part of the address: a surface that kept it in the socket could not
   # be linked to, reloaded or gone back to.
+  #
+  # A selection is of the rows shown, so what is no longer shown leaves it.
   @impl Phoenix.LiveView
   def handle_params(params, _uri, socket) do
     case parsed(socket.assigns.live_action, params) do
@@ -61,12 +72,69 @@ defmodule PluteusWeb.BrowseLive do
         surface =
           Browse.surface(query, socket.assigns.principal_id, socket.assigns.profile)
 
-        {:noreply, assign(socket, :surface, surface)}
+        {:noreply,
+         socket
+         |> assign(:surface, surface)
+         |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
+         |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))}
 
       {:error, refusal} ->
         {:noreply, socket |> put_flash(:error, refused(refusal)) |> assign(:surface, nil)}
     end
   end
+
+  # What each row says of its bytes, for the rows a selection is made from.
+  defp rows_standing(surface) do
+    if selectable?(surface), do: Bulk.standing(surface.entries), else: %{}
+  end
+
+  # The files those rows are held in, whose checks finishing are the ones that matter here.
+  defp shown_assets(surface) do
+    if selectable?(surface),
+      do: surface.entries |> Bulk.assets() |> Map.values() |> List.flatten() |> MapSet.new(),
+      else: MapSet.new()
+  end
+
+  # §15.2's field tier is applied to several at once from the rows of a narrowed list, as
+  # the Results boards draw it; a grid of pictures draws no selection.
+  defp selectable?(surface), do: listed?(surface) and not gridded?(surface)
+
+  # Every check finishing is announced to every surface, and only one of these rows' own
+  # changes what they say.
+  @impl Phoenix.LiveView
+  def handle_info({:checked, asset}, socket) do
+    if MapSet.member?(socket.assigns.shown_assets, asset),
+      do: {:noreply, assign(socket, :standing, rows_standing(socket.assigns.surface))},
+      else: {:noreply, socket}
+  end
+
+  def handle_info({:selection, {:done, said}}, socket) do
+    surface =
+      Browse.surface(
+        socket.assigns.surface.query,
+        socket.assigns.principal_id,
+        socket.assigns.profile
+      )
+
+    {:noreply,
+     socket
+     |> assign(
+       surface: surface,
+       standing: rows_standing(surface),
+       shown_assets: shown_assets(surface),
+       acted: said,
+       announcement: said
+     )
+     |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))}
+  end
+
+  def handle_info({:selection, {:refused, said}}, socket),
+    do: {:noreply, assign(socket, acted: said, announcement: said)}
+
+  # The pair is decided where pairs are, so the person is taken to its card with its levels
+  # open.
+  def handle_info({:selection, {:proposed, pair}}, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/findings?pair=#{pair}")}
 
   # Search reads a term and the mode it searches within; a mode reads its own name from
   # the route and never a term, so an address cannot make a browse surface a results page.
@@ -95,6 +163,31 @@ defmodule PluteusWeb.BrowseLive do
         {:noreply, put_flash(socket, :error, not_played(category))}
     end
   end
+
+  # A row is selected or not by its own box, and only a row shown may be.
+  def handle_event("select", %{"res" => res}, socket) do
+    unless res in socket.assigns.surface.entries,
+      do: raise(ArgumentError, "#{res} is not a row shown")
+
+    selected = socket.assigns.selected
+
+    selected =
+      if res in selected,
+        do: List.delete(selected, res),
+        else: Enum.filter(socket.assigns.surface.entries, &(&1 in [res | selected]))
+
+    {:noreply, assign(socket, selected: selected, acted: nil)}
+  end
+
+  def handle_event("select-all", _params, socket) do
+    entries = socket.assigns.surface.entries
+    selected = if socket.assigns.selected == entries, do: [], else: entries
+
+    {:noreply, assign(socket, selected: selected, acted: nil)}
+  end
+
+  def handle_event("clear", _params, socket),
+    do: {:noreply, assign(socket, selected: [], acted: nil)}
 
   defp unenrolled do
     "This browser holds no enrolment, so there is nowhere to record what it plays."
@@ -146,7 +239,16 @@ defmodule PluteusWeb.BrowseLive do
         <.doors :if={@surface && gateway?(@surface)} surface={@surface} />
         <.spine :if={@surface && spine?(@surface)} surface={@surface} />
         <.agents :if={@surface && agents?(@surface)} surface={@surface} />
-        <.rows :if={@surface && listed?(@surface)} surface={@surface} />
+        <.rows
+          :if={@surface && listed?(@surface)}
+          surface={@surface}
+          selected={@selected}
+          standing={@standing}
+          acted={@acted}
+          principal_id={@principal_id}
+          principal_name={@principal_name}
+          profile={@profile}
+        />
       </div>
     </Chrome.shell>
     """
@@ -388,6 +490,12 @@ defmodule PluteusWeb.BrowseLive do
   # The narrowed phase: the values recede, the rows take over, and the choices are chips
   # in the rail. Same surface, which is what lets a count mean the same thing on both.
   attr :surface, :map, required: true
+  attr :selected, :list, required: true
+  attr :standing, :map, required: true
+  attr :acted, :string, default: nil
+  attr :principal_id, :string, required: true
+  attr :principal_name, :string, default: nil
+  attr :profile, :any, required: true
 
   defp rows(assigns) do
     ~H"""
@@ -401,21 +509,69 @@ defmodule PluteusWeb.BrowseLive do
 
     <.grid :if={@surface.entries != [] and gridded?(@surface)} surface={@surface} />
 
-    <ol :if={@surface.entries != [] and not gridded?(@surface)} class="flex flex-col">
-      <li :for={id <- @surface.entries}>
-        <.row
-          res={id}
-          at={Members.path(%{work_id: id, category: @surface.categories[id]})}
-          name={Map.fetch!(@surface.names, id)}
-          category={@surface.categories[id]}
-          members={@surface.members[id]}
-          credited={@surface.credited[id] || []}
-          cover={@surface.covers[id]}
-          format={@surface.formats[id]}
-          alike={@surface.alike[id]}
-        />
-      </li>
-    </ol>
+    <%!-- What an action did is said even where it left nothing here to list: a set takes
+          the holdings put in it, and presents them from then on. --%>
+    <p
+      :if={@acted}
+      id="selection-notice"
+      class={[
+        "mb-3 flex items-start gap-3 rounded-md bg-surface-subtle px-4 py-3 text-body-md text-on-surface-strong",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}
+    >
+      <.icon name="hero-information-circle-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
+      {@acted}
+    </p>
+
+    <div :if={@surface.entries != [] and not gridded?(@surface)} class="flex flex-col gap-3">
+      <.live_component
+        :if={@selected != []}
+        module={SelectionBar}
+        id="selection"
+        selected={@selected}
+        names={@surface.names}
+        principal_id={@principal_id}
+        principal_name={@principal_name}
+        profile={@profile}
+      />
+
+      <div>
+        <label
+          for="select-all"
+          class="flex min-h-target-touch cursor-pointer items-center gap-2 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle pl-[var(--sys-border-width-component)] text-body-sm text-on-surface-muted"
+        >
+          <span class="flex size-12 shrink-0 items-center justify-center">
+            <input
+              type="checkbox"
+              id="select-all"
+              phx-click="select-all"
+              checked={@selected == @surface.entries}
+              class="size-6 accent-[color:var(--sys-color-border-strong)]"
+            />
+          </span>
+          {select_all(length(@surface.entries), @surface.total)}
+        </label>
+
+        <ol class="flex flex-col">
+          <li :for={id <- @surface.entries}>
+            <.row
+              res={id}
+              at={Members.path(%{work_id: id, category: @surface.categories[id]})}
+              name={Map.fetch!(@surface.names, id)}
+              category={@surface.categories[id]}
+              members={@surface.members[id]}
+              credited={@surface.credited[id] || []}
+              cover={@surface.covers[id]}
+              format={@surface.formats[id]}
+              alike={@surface.alike[id]}
+              selectable
+              selected={id in @selected}
+              standing={Map.get(@standing, id)}
+            />
+          </li>
+        </ol>
+      </div>
+    </div>
 
     <p :if={@surface.entries == []} class="text-body-md text-on-surface-muted">
       Nothing is held that is all of these at once. Removing one of them will widen it.
@@ -775,6 +931,12 @@ defmodule PluteusWeb.BrowseLive do
     default: nil,
     doc: "§6.2's matched nomen, where a search reached this through a name not shown"
 
+  attr :selectable, :boolean, default: false
+  attr :selected, :boolean, default: false
+  attr :standing, :any, default: nil, doc: "what is known of its bytes, where it is selectable"
+
+  # A selected row carries the engaged ground and the strong left edge, and the others are
+  # padded by the edge's width so nothing moves when one is chosen.
   defp row(assigns) do
     assigns =
       assigns
@@ -785,8 +947,27 @@ defmodule PluteusWeb.BrowseLive do
     <div class={[
       "flex items-center gap-2 pr-2",
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
-      "hover:bg-fill-subtle"
+      @selected &&
+        "bg-fill-subtle border-l-[length:var(--sys-border-width-component)] border-l-border-strong",
+      !@selected && @selectable && "pl-[var(--sys-border-width-component)] hover:bg-fill-subtle",
+      !@selectable && "hover:bg-fill-subtle"
     ]}>
+      <label
+        :if={@selectable}
+        for={"select-#{@res}"}
+        class="flex size-12 shrink-0 cursor-pointer items-center justify-center"
+      >
+        <input
+          type="checkbox"
+          id={"select-#{@res}"}
+          phx-click="select"
+          phx-value-res={@res}
+          checked={@selected}
+          class="size-6 accent-[color:var(--sys-color-border-strong)]"
+        />
+        <span class="sr-only">Select {@name}</span>
+      </label>
+
       <.link id={"row-#{@res}"} navigate={@at} class="flex min-w-0 grow items-center gap-4 px-2 py-3">
         <.cover at={@cover} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
@@ -801,6 +982,8 @@ defmodule PluteusWeb.BrowseLive do
           </span>
         </span>
       </.link>
+
+      <Standing.badge :if={@standing} id={"standing-#{@res}"} standing={@standing} />
 
       <button
         :if={@plays?}
@@ -819,6 +1002,11 @@ defmodule PluteusWeb.BrowseLive do
     </div>
     """
   end
+
+  # A selection is of the rows shown, so where the surface shows a page of more, the box
+  # says it takes the ones shown rather than all of them.
+  defp select_all(shown, shown), do: "Select all #{shown}"
+  defp select_all(shown, _total), do: "Select the #{shown} shown"
 
   # A kind nothing recorded, said in words where the kind would have gone (§5.3), with
   # A.8.8's marker where the glyph goes.
