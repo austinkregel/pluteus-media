@@ -689,9 +689,19 @@ defmodule Pluteus.Assets.ConformanceTest do
       {:ok, pair} =
         Dedup.propose(context.rescan.id, context.manifestation.id, context.principal.id)
 
-      assert_raise MatchError, fn ->
-        Dedup.decide(pair.id, :same_holding, context.principal.id, kept: context.manifestation.id)
-      end
+      assert Dedup.decide(pair.id, :same_holding, context.principal.id,
+               kept: context.manifestation.id
+             ) == {:error, :kept_is_no_holding}
+
+      {:ok, mixed} =
+        Dedup.propose(context.rescan_item.id, context.manifestation.id, context.principal.id)
+
+      assert Dedup.decide(mixed.id, :same_holding, context.principal.id,
+               kept: context.rescan_item.id
+             ) == {:error, :other_is_no_holding}
+
+      assert Repo.get!(Candidate, pair.id).decision == nil
+      assert Repo.get!(Candidate, mixed.id).decision == nil
     end
 
     test "same manifestation moves the exemplars, both kinds, and recycles what emptied",
