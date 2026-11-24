@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Music do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Native
+  alias PluteusWeb.Standing
   alias PluteusWeb.Surfaces.Medium
 
   attr :name, :string, required: true
@@ -252,49 +253,24 @@ defmodule PluteusWeb.Surfaces.Music do
     |> Enum.find_value(&Map.fetch!(release.queued_at, &1.id))
   end
 
-  # §16.3: not knowing is a third state and is never drawn as sound.
+  # §16.3: not knowing is a third state and is never drawn as sound. An intact release says
+  # how long ago the least recently checked of its files was found intact.
   attr :standing, :map, required: true
 
   defp standing(%{standing: %{state: :verified}} = assigns) do
     ~H"""
     <span id="release-standing" class="flex items-center gap-3">
-      <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm text-on-status-success forced-color-adjust-none">
-        <.icon name="hero-shield-check-micro" /> Verified
-      </span>
+      <Standing.badge id="release-standing-badge" standing={@standing} />
       <span class="text-body-sm text-on-surface-muted">{ago(@standing.at)}</span>
     </span>
     """
   end
 
-  defp standing(%{standing: %{state: :unverified}} = assigns) do
+  defp standing(assigns) do
     ~H"""
-    <span
-      id="release-standing"
-      class={[
-        "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm text-on-surface-strong",
-        "border-[length:var(--sys-border-width-hairline)] border-border-strong"
-      ]}
-    >
-      <.icon name="integrity-overdue-micro" /> Unverified
-    </span>
+    <Standing.badge id="release-standing" standing={@standing} />
     """
   end
-
-  defp standing(%{standing: %{state: state}} = assigns)
-       when state in [:mismatched, :unreadable] do
-    ~H"""
-    <.link
-      id="release-standing"
-      navigate={~p"/findings"}
-      class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
-    >
-      <.icon name="hero-exclamation-circle-micro" /> {damaged(@standing.state)}
-    </.link>
-    """
-  end
-
-  defp damaged(:mismatched), do: "Its bytes have changed"
-  defp damaged(:unreadable), do: "Its bytes could not be read"
 
   @doc """
   How long ago something happened, in the words a person says it in.
