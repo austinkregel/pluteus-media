@@ -104,7 +104,7 @@ defmodule PluteusWeb.Surfaces.Pages do
       alt={"Page #{@page + 1} of #{@name}"}
       style={@reserved && "aspect-ratio: #{@reserved}"}
       class={[
-        "h-auto w-full max-w-3xl rounded-md object-contain",
+        "h-auto w-full max-w-[48rem] rounded-md object-contain",
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "bg-surface-raised"
       ]}
@@ -120,7 +120,7 @@ defmodule PluteusWeb.Surfaces.Pages do
       id="page-absent"
       style={@reserved && "aspect-ratio: #{@reserved}"}
       class={[
-        "flex w-full max-w-3xl items-center justify-center rounded-md p-10",
+        "flex w-full max-w-[48rem] items-center justify-center rounded-md p-10",
         "border-[length:var(--sys-border-width-component)] border-border-strong",
         "bg-surface-raised"
       ]}
