@@ -1,0 +1,287 @@
+defmodule PluteusWeb.SelectionTest do
+  @moduledoc """
+  Several holdings selected from a narrowed list and acted on at once, as the Results
+  boards draw it ([spec-10] §15.2): the count, the five actions, who each correction is
+  recorded against, Clear, and each row saying what is known of its bytes.
+
+  The sandbox's actor is cleared before each page is opened, so a write the page does not
+  attribute itself is refused here as it is in a deployment.
+  """
+
+  use PluteusWeb.ConnCase, async: true
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
+
+  alias Pluteus.Bulk
+  alias Pluteus.Catalog
+  alias Pluteus.Catalog.Profile
+  alias Pluteus.Dedup.Candidate
+  alias Pluteus.Ingest.Place
+  alias Pluteus.Repo
+  alias Pluteus.Sets
+  alias Pluteus.StorageFixtures
+  alias Pluteus.Workers.VerifyAsset
+
+  setup %{conn: conn} do
+    letters =
+      for name <- ["Letter to Marie", "Letter in an unrecognised hand", "Ration book"],
+          do: letter!(name)
+
+    %{
+      conn:
+        conn
+        |> through_proxy(a_subject())
+        |> on_a_surface()
+        |> Plug.Conn.put_req_header("accept", "text/html"),
+      letters: letters
+    }
+  end
+
+  defp letter!(name) do
+    {:ok, %{work: work, manifestation: edition}} =
+      Catalog.create_work(%{nomen_string: name, provenance: :automatic})
+
+    {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), "scan", :automatic)
+    {:ok, %{digital_item: item}} = Catalog.create_digital_item(edition.id, name)
+
+    {:ok, %{asset: asset}} =
+      Catalog.create_asset(
+        item.id,
+        %{
+          location: StorageFixtures.stored!("#{name}.png", StorageFixtures.png(name)),
+          essence: :lossless,
+          verification_interval_seconds: 90 * 86_400,
+          roles: [%{role_class: :acquired, role: "original-scan"}]
+        },
+        "#{name}.png"
+      )
+
+    %{work: work.id, edition: edition.id, asset: asset.id}
+  end
+
+  defp opened(conn) do
+    :ok = Pluteus.Actor.set("")
+    {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+    live
+  end
+
+  defp select(live, %{work: work}), do: live |> element("#select-#{work}") |> render_click()
+
+  describe "§15.2. A selection is made from the rows, and the bar says what it holds" do
+    test "no bar until something is selected, then the count and Clear", %{
+      conn: conn,
+      letters: [one, two, _three]
+    } do
+      live = opened(conn)
+
+      refute has_element?(live, "#selection")
+      assert has_element?(live, "label[for=select-all]", "Select all 3")
+
+      select(live, one)
+      select(live, two)
+
+      assert has_element?(live, "#selection-count", "2 selected")
+      assert has_element?(live, "#select-#{one.work}[checked]")
+      assert has_element?(live, "#selection", "Each correction is recorded against")
+
+      live |> element("#selection-clear") |> render_click()
+
+      refute has_element?(live, "#selection")
+      refute has_element?(live, "#select-#{one.work}[checked]")
+    end
+
+    test "Select all takes every row shown, and again takes them off", %{conn: conn} do
+      live = opened(conn)
+
+      live |> element("#select-all") |> render_click()
+      assert has_element?(live, "#selection-count", "3 selected")
+
+      live |> element("#select-all") |> render_click()
+      refute has_element?(live, "#selection")
+    end
+
+    test "each row says what is known of its bytes", %{conn: conn, letters: [one | _]} do
+      live = opened(conn)
+
+      assert has_element?(live, "#standing-#{one.work}", "Unverified")
+    end
+  end
+
+  describe "The same thing… for exactly two" do
+    test "is offered for two and not for three", %{conn: conn, letters: [one, two, three]} do
+      live = opened(conn)
+      select(live, one)
+      refute has_element?(live, "#selection-same")
+
+      select(live, two)
+      assert has_element?(live, "#selection-same", "The same thing…")
+
+      select(live, three)
+      refute has_element?(live, "#selection-same")
+    end
+
+    test "raises the pair and opens its card on the findings surface with its levels",
+         %{conn: conn, letters: [one, two, _three]} do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+
+      live |> element("#selection-same") |> render_click()
+      {"/findings?pair=" <> pair, _flash} = assert_redirect(live)
+
+      assert %Candidate{signal: :member, decision: nil} = Repo.get!(Candidate, pair)
+
+      :ok = Pluteus.Actor.set("")
+      {:ok, findings, _html} = live(conn, ~p"/findings?pair=#{pair}")
+
+      assert has_element?(findings, "#deciding-#{pair}")
+
+      assert has_element?(
+               findings,
+               "label[for=level-#{pair}-same_work]",
+               "The same thing, scanned twice"
+             )
+    end
+  end
+
+  describe "Name the hand" do
+    test "is asked in the words of what they are, and names each", %{
+      conn: conn,
+      letters: [one, two, _]
+    } do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+
+      live |> element("#selection-maker") |> render_click()
+      assert has_element?(live, "#selection-maker[aria-expanded=true]", "Name the hand")
+      assert has_element?(live, "#selection-maker-heading", "Whose hand are these 2 in?")
+      assert has_element?(live, "#selection-maker-commit[disabled]", "Name the hand on 2")
+
+      live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor Kregel"})
+      live |> element("#selection-maker-offer-new-0") |> render_click()
+
+      assert has_element?(live, "#selection-maker-chosen", "Eleanor Kregel")
+
+      live |> element("#selection-maker-panel") |> render_submit(%{})
+
+      assert has_element?(live, "#selection-notice", "Eleanor Kregel is named on two.")
+
+      assert Bulk.named([one.work, two.work], :author, %Profile{}) == %{
+               one.work => ["Eleanor Kregel"],
+               two.work => ["Eleanor Kregel"]
+             }
+    end
+
+    test "is not offered for holdings of several kinds, and says why", %{
+      conn: conn,
+      letters: [one | _]
+    } do
+      {:ok, %{work: film}} =
+        Catalog.create_work(%{nomen_string: "The Dig", provenance: :automatic})
+
+      {:ok, _} = Catalog.categorize(film.id, Place.category_scheme(), "document", :automatic)
+
+      :ok = Pluteus.Actor.set("")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan,document")
+      live |> element("#select-#{one.work}") |> render_click()
+      live |> element("#select-#{film.id}") |> render_click()
+
+      assert has_element?(live, "#selection-maker[disabled]", "Name who made them")
+      assert has_element?(live, "#selection-maker-why", "more than one kind")
+    end
+  end
+
+  describe "Set a date" do
+    test "dates each, and a date in no form is refused in place", %{
+      conn: conn,
+      letters: [one, two, _]
+    } do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+      live |> element("#selection-date") |> render_click()
+
+      assert has_element?(live, "#selection-date-heading", "When were these 2 made?")
+
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "March 1943"})
+      assert has_element?(live, "#selection-date-refused", "a year, a month or a day")
+      assert Bulk.dates([one.work]) == %{}
+
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03"})
+
+      assert has_element?(live, "#selection-notice", "The date 1943-03 is set on two.")
+      assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1943-03"}
+    end
+  end
+
+  # A set presents what it gathers, so a holding put in one is listed through the set from
+  # then on rather than as an entry of its own (`Pluteus.Browse.Entries`).
+  describe "Add to a set" do
+    test "makes a set of them, then adds another at its end", %{
+      conn: conn,
+      letters: [one, two, three]
+    } do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+      live |> element("#selection-set") |> render_click()
+
+      live |> element("#selection-set-panel") |> render_change(%{"set" => "new"})
+
+      live
+      |> element("#selection-set-panel")
+      |> render_change(%{"set" => "new", "name" => "Eleanor's wartime letters"})
+
+      assert has_element?(live, "#selection-set-commit", "Make the set and add 2")
+
+      live |> element("#selection-set-panel") |> render_submit(%{})
+      assert has_element?(live, "#selection-notice", "Made the set Eleanor's wartime letters")
+
+      [%{id: set, members: [first, second]}] = Sets.all(%Profile{})
+      assert [first, second] == [one.work, two.work]
+      refute has_element?(live, "#select-#{one.work}")
+
+      select(live, three)
+      live |> element("#selection-set") |> render_click()
+      live |> element("#selection-set-panel") |> render_change(%{"set" => set})
+
+      assert has_element?(live, "#selection-set-#{set}-said", "2 in it now; these go at the end")
+      assert has_element?(live, "#selection-set-commit", "Add 1 to Eleanor's wartime letters")
+
+      live |> element("#selection-set-panel") |> render_submit(%{})
+
+      assert has_element?(live, "#selection-notice", "Added one to Eleanor's wartime letters.")
+      assert [%{members: members}] = Sets.all(%Profile{})
+      assert members == [one.work, two.work, three.work]
+    end
+  end
+
+  describe "Verify now" do
+    test "queues each file's check, and the rows say they are being checked", %{
+      conn: conn,
+      letters: [one, two, _]
+    } do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+
+      live |> element("#selection-verify") |> render_click()
+
+      assert_enqueued(worker: VerifyAsset, args: %{asset_id: one.asset})
+      assert has_element?(live, "#selection-notice", "Checking the files of two holdings")
+      assert has_element?(live, "#standing-#{one.work}", "Checking")
+      assert has_element?(live, "#standing-#{two.work}", "Checking")
+    end
+
+    test "a row says what its check found when it finishes", %{conn: conn, letters: [one | _]} do
+      live = opened(conn)
+      select(live, one)
+      live |> element("#selection-verify") |> render_click()
+
+      :ok = perform_job(VerifyAsset, %{asset_id: one.asset})
+      _ = :sys.get_state(live.pid)
+
+      assert has_element?(live, "#standing-#{one.work}", "Verified")
+    end
+  end
+end
