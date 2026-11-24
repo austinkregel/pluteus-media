@@ -335,6 +335,19 @@
     }
   },
 
+  "recording_kinds": {
+    "for": "What each value of musical's performance attribute (spec-01 §6.5, the work types registry's vocabulary) is called where a person reads or chooses it. The name labels the choice, the description says what choosing it claims, and the one is how a single recording of that kind is said in a sentence: a demo, said by Ada. Not said is the choice of none, which removes what was said.",
+    "of_value": {
+      "studio": { "name": "Studio", "described": "A finished recording made for release, the form the performer issued the song in", "one": "a studio recording" },
+      "live": { "name": "Live", "described": "Performed before an audience and recorded as it was performed", "one": "a live recording" },
+      "demo": { "name": "Demo", "described": "A preliminary recording made ahead of the finished one", "one": "a demo" },
+      "remix": { "name": "Remix", "described": "A finished recording reworked by changing its mix", "one": "a remix" },
+      "alternate": { "name": "Alternate", "described": "The same performer giving the song another arrangement or delivery", "one": "an alternate take" },
+      "cover": { "name": "Cover", "described": "Another artist's performance of the song", "one": "a cover" }
+    },
+    "unsaid": "Not said"
+  },
+
   "seek_granularities": {
     "for": "The small and large position steps §12.3's slider carries, in the unit the medium is measured along. Keyed by unit because a step is a quantity of the medium rather than of time: a reader steps by pages and a player by seconds. On a directional remote the small step is one key press, so it is the one a person repeats.",
     "of_unit": {
