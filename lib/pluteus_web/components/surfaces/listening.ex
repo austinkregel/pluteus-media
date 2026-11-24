@@ -145,20 +145,17 @@ defmodule PluteusWeb.Surfaces.Listening do
           {stated(@corrected, @reading)}
         </p>
 
-        <button
+        <.button
           :if={!@correcting}
           type="button"
           id="listening-not-right"
           phx-click="correct"
           aria-label="Not right? Correct the name, the credits, the publisher or the date"
-          class={[
-            "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "hover:bg-fill-subtle-strong"
-          ]}
+          variant="subtle"
+          class="shrink-0"
         >
           Not right?
-        </button>
+        </.button>
       </div>
 
       <.correcting
@@ -255,24 +252,12 @@ defmodule PluteusWeb.Surfaces.Listening do
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          id="listening-record"
-          class={[
-            "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
-          ]}
-        >
+        <.button type="submit" id="listening-record" variant="strong">
           Record these
-        </button>
-        <button
-          type="button"
-          id="listening-leave"
-          phx-click="leave-correction"
-          class="min-h-target-touch rounded-md px-4 text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        >
+        </.button>
+        <.button type="button" id="listening-leave" phx-click="leave-correction" variant="bare">
           Leave it as it is
-        </button>
+        </.button>
         <span class="text-body-sm text-on-surface-muted">
           What the {tags(@files)} say is kept beside whatever you record.
         </span>
@@ -339,9 +324,10 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-index={index}
             aria-label={"Take #{agent.name} off #{in_words(@field)}"}
             class={[
-              "flex min-h-target-touch items-center gap-2 rounded-sm bg-fill-subtle py-0 pl-4 pr-3",
-              "border-[length:var(--sys-border-width-component)] border-border-strong",
-              "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
+              "flex min-h-target-touch items-center gap-2 rounded-sm py-0 pl-4 pr-3",
+              "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
+              "border-[length:var(--sys-border-width-component)]",
+              "border-border-component hover:border-border-component-strong"
             ]}
           >
             <span>{agent.name}</span> <.icon name="hero-x-mark-micro" />
@@ -432,20 +418,16 @@ defmodule PluteusWeb.Surfaces.Listening do
         name="state-unknown-micro"
         class="order-first"
       />
-      <button
+      <.button
         :if={unchanged?(@field, @draft) and Map.has_key?(@corrected, @field)}
         type="button"
         id={"listening-put-back-#{@key}"}
         phx-click="put-back"
         phx-value-field={@key}
-        class={[
-          "min-h-target-touch rounded-md px-3 text-body-sm text-on-surface-strong",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "hover:bg-fill-subtle-strong"
-        ]}
+        variant="subtle"
       >
         Put back what the tags say
-      </button>
+      </.button>
     </span>
     """
   end
@@ -736,32 +718,19 @@ defmodule PluteusWeb.Surfaces.Listening do
           <.icon name="hero-play-mini" /> {if @reading.stopped, do: "Resume", else: "Play"}
         </button>
 
-        <button
+        <.button
           :if={@reading.stopped}
           type="button"
           id="listening-from-start"
           phx-click="from-start"
-          class={[
-            "inline-flex min-h-target-touch items-center rounded-md px-4",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-          ]}
+          variant="subtle"
         >
           From the beginning
-        </button>
+        </.button>
 
-        <button
-          type="button"
-          id="listening-queue"
-          phx-click="queue-release"
-          class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-md px-4",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-          ]}
-        >
+        <.button type="button" id="listening-queue" phx-click="queue-release" variant="subtle">
           <.icon name="hero-plus-mini" /> Queue
-        </button>
+        </.button>
 
         <span class="grow"></span>
 
