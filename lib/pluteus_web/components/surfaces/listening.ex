@@ -50,7 +50,7 @@ defmodule PluteusWeb.Surfaces.Listening do
 
     ~H"""
     <div class="flex w-full flex-1 flex-col">
-      <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 p-4 sm:p-6">
+      <div class="flex w-full flex-1 flex-col gap-8 p-4 sm:p-6">
         <div class={[
           "grid gap-x-8 gap-y-3",
           "[grid-template-areas:'identity'_'medium'_'action'_'facts']",
