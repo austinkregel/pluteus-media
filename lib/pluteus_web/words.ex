@@ -5,8 +5,7 @@ defmodule PluteusWeb.Words do
   where it stands.
 
   In one place because a page that says "Two pairs" and another that says "2 pairs" are a
-  household reading two interfaces, and each of these was being written again wherever a
-  sentence needed it.
+  household reading two interfaces.
   """
 
   @numbers ~w(one two three four five six seven eight nine ten eleven twelve)
