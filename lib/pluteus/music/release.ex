@@ -275,6 +275,19 @@ defmodule Pluteus.Music.Release do
     described([{Registry.format_name(original.format), audio_stream(probe), probe}])
   end
 
+  @doc """
+  What one song's bytes arrived as, in the words the release surface says a release's in
+  ("FLAC 16/44.1"), or nil where no file of its own is held — a track that is a region of
+  a file holding the whole release is held as that release.
+  """
+  @spec song_held_as(Song.t()) :: String.t() | nil
+  def song_held_as(%Song{original: nil}), do: nil
+
+  def song_held_as(%Song{original: original, probe: probe}) do
+    [said] = described([{Registry.format_name(original.format), audio_stream(probe), probe}])
+    said
+  end
+
   # Bytes nothing has read yet have no stream to describe. Bytes that were read and carry
   # no audio are not a track of a release, and that raises rather than being described
   # as a format with nothing more to say about it.
