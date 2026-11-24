@@ -489,6 +489,20 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
   end
 
+  describe "§14.1. The principal is stated by the person they are" do
+    test "a principal with a person of their own is named by that person" do
+      subject = a_subject()
+      {:ok, %{res: person}} = Catalog.create_named_res(:person, "Ada Lovelace")
+      {:ok, principal} = Principals.create_principal(%{role: "member", person_id: person.id})
+      {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
+
+      conn = build_conn() |> through_proxy(subject) |> on_a_surface()
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#identity-principal", "Ada Lovelace")
+    end
+  end
+
   defp holding(category), do: named("a #{category}", category)
 
   # Who raised the pair is immaterial to the door, which counts every pair still open,
