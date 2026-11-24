@@ -20,6 +20,7 @@ defmodule Pluteus.DedupTest do
   alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.Expression
   alias Pluteus.Catalog.Item
+  alias Pluteus.Catalog.Res
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Lifecycle
@@ -251,12 +252,52 @@ defmodule Pluteus.DedupTest do
               moved
           end
 
+        going =
+          for recycling <- decided.moved["recycled"],
+              res <- Lifecycle.contents(recycling),
+              do: %{"id" => res, "kind" => Repo.get!(Res, res).kind}
+
         assert plan == %{
                  "kept" => decided.moved["kept"],
                  "binned" => binned,
+                 "going" => Enum.sort_by(going, & &1["id"]),
                  "moved" => Map.delete(moved, "recycled")
                }
       end
+    end
+
+    test "what goes holds each root and everything that went with it", context do
+      {:ok, plan} =
+        Dedup.plan(context.pair.id, :same_holding, context.member, kept: context.live.holding)
+
+      going = Map.new(plan["going"], &{&1["id"], &1["kind"]})
+
+      assert going[context.studio.holding] == :digital_item
+      assert going[context.studio.manifestation] == :manifestation
+      assert going[context.studio.work] == :work
+      assert going[context.studio.expression] == :expression
+      assert context.studio.expression not in plan["binned"]
+    end
+
+    test "a decided pair is planned as changing its decision would change it", context do
+      {:ok, _} =
+        Dedup.decide(context.pair.id, :same_expression, context.member,
+          kept: context.studio.holding
+        )
+
+      before = catalog()
+
+      {:ok, plan} =
+        Dedup.plan(context.pair.id, :same_work, context.member, kept: context.studio.holding)
+
+      assert catalog() == before
+      assert Repo.get!(Candidate, context.pair.id).decision == :same_expression
+
+      {:ok, changed} =
+        Dedup.redecide(context.pair.id, :same_work, context.member, kept: context.studio.holding)
+
+      assert plan["kept"] == changed.moved["kept"]
+      assert plan["moved"]["expressions"] == changed.moved["expressions"]
     end
 
     test "a level the pair does not admit is refused with the reason deciding gives", context do
@@ -268,6 +309,18 @@ defmodule Pluteus.DedupTest do
       assert Dedup.plan(pair.id, :same_manifestation, context.member,
                kept: context.studio.holding
              ) == {:error, :already_one_manifestation}
+    end
+  end
+
+  describe "[spec-10] §16.1. The pairs nobody has decided" do
+    test "are listed and counted until one is decided", context do
+      assert Enum.map(Dedup.undecided(), & &1.id) == [context.pair.id]
+      assert Dedup.undecided_count() == 1
+
+      {:ok, _} = Dedup.decide(context.pair.id, :distinct, context.member)
+
+      assert Dedup.undecided() == []
+      assert Dedup.undecided_count() == 0
     end
   end
 end
