@@ -76,9 +76,11 @@ defmodule PluteusWeb.WriteController do
   def revise_attributes(conn, %{"id" => id, "attributes" => attributes})
       when is_map(attributes) do
     kind = conn.assigns.kind
+    principal_id = conn.assigns.principal.id
 
-    Native.write(conn, fn -> Representative.revise(kind, id, attributes) end, fn conn, res ->
-      json(conn, %{"id" => res.id, "attributes" => held(res)})
+    Native.write(conn, fn -> Representative.revise(kind, id, attributes, principal_id) end, fn
+      conn, res ->
+        json(conn, %{"id" => res.id, "attributes" => held(res)})
     end)
   end
 
