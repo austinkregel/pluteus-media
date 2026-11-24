@@ -229,34 +229,7 @@ defmodule Pluteus.Music do
     media = live_parts(album_ids)
     tracks = live_parts(Enum.map(media, &elem(&1, 1)))
     track_ids = Enum.map(tracks, &elem(&1, 1))
-
-    works = works_of(album_ids ++ track_ids)
-    performances = performances_of(track_ids)
-    credits = effective_credits(Map.values(works), Map.values(performances))
-    items = digital_items_of(album_ids ++ track_ids)
-    assets = assets_of(Map.values(items))
-    probes = probes_of(album_ids ++ track_ids, items, assets)
-    measurements = Annotations.current_by_tool(track_ids, "measurements")
-    agents = for {_key, list} <- credits, credit <- list, credit.agent_id, do: credit.agent_id
-    masters = for {{_item, :normalized}, asset} <- assets, do: asset.id
-    nomens = nomens(album_ids ++ track_ids ++ agents ++ masters, profile)
-    names = Map.new(nomens, fn {id, nomen} -> {id, nomen.nomen_string} end)
-    created = created(album_ids ++ track_ids)
-    extents = extents_of(track_ids)
-
-    found = %{
-      works: works,
-      performances: performances,
-      credits: credits,
-      items: items,
-      assets: assets,
-      probes: probes,
-      names: names,
-      nomens: nomens,
-      created: created,
-      extents: extents,
-      measurements: measurements
-    }
+    found = gathered(album_ids, track_ids, profile)
 
     medium_of =
       Map.new(media, fn {album_id, medium_id, disc} -> {medium_id, {album_id, disc}} end)
@@ -271,6 +244,54 @@ defmodule Pluteus.Music do
       |> Enum.group_by(& &1.album_id)
 
     Enum.map(album_ids, &album(&1, Map.get(songs_by_album, &1, []), found))
+  end
+
+  @doc """
+  One recording held as a track manifestation, as a song: with the release it is a track
+  of where it is one, and on its own, with no release, disc or position, where it is not.
+
+  What a page about one recording shows of it, whichever of the two it is, is the same
+  set of facts read the same way, so both come through the one gathering every album's
+  songs come through.
+  """
+  @spec recording(Ecto.UUID.t(), Profile.t()) :: Song.t()
+  def recording(track_id, profile) do
+    case song(track_id, profile) do
+      {song, _album} -> song
+      nil -> song(track_id, nil, nil, nil, gathered([], [track_id], profile))
+    end
+  end
+
+  # Everything a song or an album is drawn from, for the albums and tracks named, in a
+  # bounded number of queries however many there are.
+  defp gathered(album_ids, track_ids, profile) do
+    works = works_of(album_ids ++ track_ids)
+    performances = performances_of(track_ids)
+    credits = effective_credits(Map.values(works), Map.values(performances))
+    items = digital_items_of(album_ids ++ track_ids)
+    assets = assets_of(Map.values(items))
+    probes = probes_of(album_ids ++ track_ids, items, assets)
+    measurements = Annotations.current_by_tool(track_ids, "measurements")
+    agents = for {_key, list} <- credits, credit <- list, credit.agent_id, do: credit.agent_id
+    masters = for {{_item, :normalized}, asset} <- assets, do: asset.id
+    nomens = nomens(album_ids ++ track_ids ++ agents ++ masters, profile)
+    names = Map.new(nomens, fn {id, nomen} -> {id, nomen.nomen_string} end)
+    created = created(album_ids ++ track_ids)
+    extents = extents_of(track_ids)
+
+    %{
+      works: works,
+      performances: performances,
+      credits: credits,
+      items: items,
+      assets: assets,
+      probes: probes,
+      names: names,
+      nomens: nomens,
+      created: created,
+      extents: extents,
+      measurements: measurements
+    }
   end
 
   defp song(track_id, album_id, disc, position, found) do
