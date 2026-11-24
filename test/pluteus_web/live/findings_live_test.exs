@@ -36,7 +36,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, _live, html} = live(conn, ~p"/findings")
 
       assert html =~ "text_is_not_utf8"
-      assert html =~ "1 is uncleared"
+      assert html =~ "One finding."
     end
 
     test "nothing outstanding says so", %{conn: conn} do
