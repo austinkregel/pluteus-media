@@ -161,6 +161,60 @@ defmodule Pluteus.Surfaces.Registry do
   end
 
   @doc """
+  The words a pair of holdings is asked about in (spec-03 §8.3): what each level of
+  sameness is called, and the noun for each kind of res a decision can put in the bin.
+
+  Halves of one category take its words, and `nil` stands for halves of two categories
+  or of none, which take the unshared words. A category nothing draws raises, as
+  `category_icon/1` does.
+  """
+  @spec sameness(String.t() | nil) :: %{
+          levels: %{atom() => String.t()},
+          nouns: %{atom() => String.t()},
+          expressions: String.t()
+        }
+  def sameness(category) do
+    entry = fetch("sameness")
+    said = Map.fetch!(entry, "said")
+
+    words =
+      case category do
+        nil -> Map.fetch!(entry, "unshared")
+        category -> entry |> Map.fetch!("of_category") |> Map.fetch!(category)
+      end
+
+    %{
+      levels:
+        Map.new(~w(same_work same_expression same_manifestation same_holding)a, fn level ->
+          {level, Map.fetch!(words, Atom.to_string(level))}
+        end),
+      nouns: %{
+        work: Map.fetch!(words, "work"),
+        expression: Map.fetch!(words, "expression"),
+        manifestation: Map.fetch!(words, "manifestation"),
+        digital_item: Map.fetch!(said, "digital_item"),
+        item: Map.fetch!(said, "item")
+      },
+      expressions: Map.fetch!(words, "expressions")
+    }
+  end
+
+  @doc """
+  The sentences a level of sameness is described in, each with the placeholders the
+  `sameness` entry names. Keyed by the sentence's name in the registry.
+  """
+  @spec sameness_said() :: %{String.t() => String.t()}
+  def sameness_said,
+    do: fetch("sameness") |> Map.fetch!("said") |> Map.drop(~w(digital_item item))
+
+  @doc """
+  Every category whose pairs are asked about in its own words.
+  """
+  @spec sameness_categories() :: [String.t()]
+  def sameness_categories,
+    do: fetch("sameness") |> Map.fetch!("of_category") |> Map.keys() |> Enum.sort()
+
+  @doc """
   Every category something draws.
   """
   @spec drawn_categories() :: [String.t()]
