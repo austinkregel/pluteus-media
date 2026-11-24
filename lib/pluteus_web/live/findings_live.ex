@@ -262,34 +262,28 @@ defmodule PluteusWeb.FindingsLive do
         </span>
       </span>
 
-      <button
+      <.button
         :if={@finding.kind == "equated"}
         type="button"
         id={"undo-equation-#{@finding.id}"}
         phx-click="undo-equation"
         phx-value-id={@finding.id}
-        class={[
-          "min-h-target-touch shrink-0 rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
+        variant="subtle"
+        class="shrink-0"
       >
         Undo
-      </button>
+      </.button>
 
-      <button
+      <.button
         type="button"
         id={"clear-#{@finding.id}"}
         phx-click="clear"
         phx-value-id={@finding.id}
-        class={[
-          "min-h-target-touch shrink-0 rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
+        variant="subtle"
+        class="shrink-0"
       >
         Clear
-      </button>
+      </.button>
     </div>
     """
   end
