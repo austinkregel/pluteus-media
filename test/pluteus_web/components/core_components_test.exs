@@ -43,6 +43,22 @@ defmodule PluteusWeb.CoreComponentsTest do
     end
   end
 
+  describe "A.9.3. A notice is polite, and only a playback failure interrupts" do
+    test "news and an error are said politely, and a playback failure as an alert" do
+      assert notice(:info) =~ ~s|role="status"|
+      assert notice(:error) =~ ~s|role="status"|
+      assert notice(:playback) =~ ~s|role="alert"|
+    end
+
+    test "an error and a playback failure are both drawn as something gone wrong" do
+      for kind <- [:error, :playback] do
+        assert notice(kind) =~ "border-status-error"
+      end
+
+      refute notice(:info) =~ "border-status-error"
+    end
+  end
+
   describe "A.1.4. A template names a role and never a ramp step" do
     test "no component reaches past the semantic tier" do
       # The utilities for the primitives exist, because A.10.1's layer 1 generates them.
@@ -61,6 +77,15 @@ defmodule PluteusWeb.CoreComponentsTest do
 
     ~H"""
     <CoreComponents.button variant={@variant}>Go</CoreComponents.button>
+    """
+    |> rendered_to_string()
+  end
+
+  defp notice(kind) do
+    assigns = %{kind: kind, __changed__: nil}
+
+    ~H"""
+    <CoreComponents.flash kind={@kind} flash={%{}}>Something to say</CoreComponents.flash>
     """
     |> rendered_to_string()
   end
