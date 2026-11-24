@@ -15,6 +15,7 @@ defmodule PluteusWeb.Pairs do
   """
 
   import Ecto.Query, only: [from: 2]
+  import PluteusWeb.Words, only: [listed: 1]
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
@@ -53,10 +54,15 @@ defmodule PluteusWeb.Pairs do
   # comes to take that is neither raises instead of going unsaid.
   @carried_along [:nomen, :asset, :address, :annotation]
 
-  @typedoc "One half of a pair, as its card says it."
+  @typedoc """
+  One half of a pair, as its card says it. `work_id` is the work it is under now, which is
+  where it is linked; `own_work_id` is the work it is of in its own right, which is the one
+  that survives a decision keeping it.
+  """
   @type half :: %{
           id: Ecto.UUID.t(),
           work_id: Ecto.UUID.t() | nil,
+          own_work_id: Ecto.UUID.t() | nil,
           name: String.t(),
           label: String.t(),
           at: String.t(),
@@ -132,18 +138,41 @@ defmodule PluteusWeb.Pairs do
   # The pair is stored in identifier order, so the left half is the one minted first,
   # which is the one matching keeps and the one offered first.
   #
-  # A half is named by its work, which is the name that survives a decision. A half that
-  # is a version of nothing yet is named by its own edition.
-  defp halves(%Candidate{left_id: left, right_id: right}, profile) do
+  # A half is named by its own work, which is the name that survives a decision, and
+  # linked where it is now. A half that is a version of nothing yet is named by its own
+  # edition.
+  defp halves(%Candidate{left_id: left, right_id: right} = candidate, profile) do
     named =
-      Map.new([left, right], fn id -> {id, Catalog.work_of(id) || manifestation_of(id)} end)
+      Map.new([left, right], fn id -> {id, own_work(candidate, id) || manifestation_of(id)} end)
 
     names = names(named |> Map.values() |> Enum.uniq(), profile)
 
     for id <- [left, right] do
-      half(id, Catalog.work_of(id), Map.fetch!(names, Map.fetch!(named, id)), profile)
+      id
+      |> half(Catalog.work_of(id), Map.fetch!(names, Map.fetch!(named, id)), profile)
+      |> Map.put(:own_work_id, own_work(candidate, id))
     end
   end
+
+  # The work a half is of in its own right. A decision at a level of sameness moves one
+  # half under the other's work, so read now both would be one work and one name; the
+  # decision records the work each moved thing left, and that is the half's own.
+  defp own_work(%Candidate{decision: :same_work, moved: moved}, id) do
+    left =
+      for expression <- Catalog.expressions_in(manifestation_of(id)),
+          work = moved["expressions"][expression.id],
+          do: work
+
+    List.first(left) || Catalog.work_of(id)
+  end
+
+  defp own_work(%Candidate{decision: :same_expression, moved: moved}, id) do
+    if manifestation_of(id) == moved["manifestation"],
+      do: moved["from_work"],
+      else: Catalog.work_of(id)
+  end
+
+  defp own_work(%Candidate{}, id), do: Catalog.work_of(id)
 
   defp half(id, work_id, name, profile) do
     category = work_id && Catalog.category_of(work_id, Place.category_scheme())
@@ -244,6 +273,14 @@ defmodule PluteusWeb.Pairs do
 
     "#{left.label} and #{right.label} carry one #{noun}'s identifier, so they are now one " <>
       "#{noun}. What that emptied is in the recycle bin."
+  end
+
+  # A pair a person decided, opened where the decision is shown so it can be changed.
+  defp happened(%Candidate{decision: level}, [left, right], words) when level in @levels do
+    noun = Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))
+
+    "#{left.label} and #{right.label} were decided to be one #{noun}. What that emptied is " <>
+      "in the recycle bin."
   end
 
   defp happened(%Candidate{decision: :distinct, signal: :matching}, [left, right], _words),
@@ -348,9 +385,4 @@ defmodule PluteusWeb.Pairs do
       end
     end)
   end
-
-  defp listed([one]), do: one
-
-  defp listed(several),
-    do: Enum.join(Enum.drop(several, -1), ", ") <> " and " <> List.last(several)
 end
