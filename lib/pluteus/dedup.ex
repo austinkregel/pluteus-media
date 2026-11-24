@@ -24,6 +24,7 @@ defmodule Pluteus.Dedup do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Actor
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Aggregation
   alias Pluteus.Catalog.Asset
@@ -157,9 +158,10 @@ defmodule Pluteus.Dedup do
   which name that is belongs to whoever decides. Matching keeps the half whose
   identifier was minted first.
 
-  `:same_holding` names two digital items. The other one's assets are moved under
-  the kept one, and the holding they left is recycled, with its manifestation and
-  whatever is above it if they are then holding nothing. The bytes do not move.
+  `:same_holding` names two digital items, and a pair with a manifestation for either half
+  is refused saying which. The other one's assets are moved under the kept one, and the
+  holding they left is recycled, with its manifestation and whatever is above it if they
+  are then holding nothing. The bytes do not move.
 
   `:same_manifestation` is the level above it. The pair names two digital items or
   two manifestations, and the other one's manifestation gives up its digital items
@@ -232,12 +234,29 @@ defmodule Pluteus.Dedup do
   deciding does, and a level the pair does not admit is refused with the reason
   deciding would give. Nothing the rolled-back decision made is named by its
   identifier, since none of it exists.
+
+  A pair already decided is planned as `redecide/4` would change it: the first decision
+  is put back and the level taken anew, so a person saying a decision is not right is
+  told what each other answer would do before choosing one.
+
+  `going` is everything the bin would hold, each with its kind, where `binned` is only
+  the root of each recycling: a recycled work takes its expressions with it, and a
+  person is told about both.
+
+  The writes are attributed to the principal the plan is for, as deciding's would be
+  (spec-06 §6.2), inside the transaction that is rolled back, so the attribution goes
+  with everything else. A caller asking what a decision would do has therefore set no
+  actor of its own, and needs none.
   """
   @spec plan(Ecto.UUID.t(), level(), Ecto.UUID.t(), keyword()) ::
           {:ok, %{String.t() => term()}} | {:error, term()}
   def plan(candidate_id, level, principal_id, opts) when level in @levels do
+    taken = if Repo.get!(Candidate, candidate_id).decision, do: &redecide/4, else: &decide/4
+
     Repo.transaction(fn ->
-      case decide(candidate_id, level, principal_id, opts) do
+      :ok = Actor.set(principal_id)
+
+      case taken.(candidate_id, level, principal_id, opts) do
         {:ok, decided} -> Repo.rollback({:planned, planned(decided)})
         {:error, reason} -> Repo.rollback({:refused, reason})
       end
@@ -257,9 +276,18 @@ defmodule Pluteus.Dedup do
           select: r.root_id
       )
 
+    going = Enum.flat_map(moved["recycled"], &Lifecycle.contents/1)
+
     %{
       "kept" => moved["kept"],
       "binned" => binned,
+      "going" =>
+        Repo.all(
+          from r in Res,
+            where: r.id in ^going,
+            order_by: r.id,
+            select: %{"id" => r.id, "kind" => r.kind}
+        ),
       "moved" => moved |> Map.delete("recycled") |> carried_described()
     }
   end
@@ -484,18 +512,9 @@ defmodule Pluteus.Dedup do
   # level, what moved under it and from where, and the recyclings now holding whatever the
   # decision emptied.
   defp resolve(:same_holding, kept, other, principal_id, now) do
-    kept = holding_of!(kept)
-    losing = holding_of!(other)
-    manifestation_id = Repo.get!(DigitalItem, losing).manifestation_id
-    assets = losing |> Catalog.assets_of() |> Enum.map(& &1.id)
-
-    for asset <- assets, do: {:ok, _} = Catalog.hold(kept, asset)
-
-    with {:ok, holding} <- recycle_each([losing], principal_id, now),
-         {:ok, above} <-
-           recycle_emptied_manifestation(manifestation_id, [losing], principal_id, now) do
-      {:ok,
-       %{"kept" => kept, "holding" => losing, "assets" => assets, "recycled" => holding ++ above}}
+    with {:ok, kept} <- holding_of(kept, :kept),
+         {:ok, losing} <- holding_of(other, :other) do
+      held_as_one(kept, losing, principal_id, now)
     end
   end
 
@@ -553,6 +572,20 @@ defmodule Pluteus.Dedup do
 
       [_ | _] ->
         {:error, :kept_realizes_several_works}
+    end
+  end
+
+  defp held_as_one(kept, losing, principal_id, now) do
+    manifestation_id = Repo.get!(DigitalItem, losing).manifestation_id
+    assets = losing |> Catalog.assets_of() |> Enum.map(& &1.id)
+
+    for asset <- assets, do: {:ok, _} = Catalog.hold(kept, asset)
+
+    with {:ok, holding} <- recycle_each([losing], principal_id, now),
+         {:ok, above} <-
+           recycle_emptied_manifestation(manifestation_id, [losing], principal_id, now) do
+      {:ok,
+       %{"kept" => kept, "holding" => losing, "assets" => assets, "recycled" => holding ++ above}}
     end
   end
 
@@ -815,11 +848,15 @@ defmodule Pluteus.Dedup do
   end
 
   # *same holding* is about the digital item itself, so unlike `manifestation_of!`
-  # there is nothing to reach up to. A pair of manifestations decided one holding
-  # names a level it does not have, and raising is the answer.
-  defp holding_of!(res_id) do
-    %Res{kind: :digital_item} = Repo.get!(Res, res_id)
-    Repo.get!(DigitalItem, res_id).id
+  # there is nothing to reach up to. A half that is a manifestation names a level it does
+  # not have, which is refused saying which half, as every other level's refusal does: a
+  # surface asking what each level would do is told this one cannot be done.
+  defp holding_of(res_id, half) do
+    case {Repo.get!(Res, res_id), half} do
+      {%Res{kind: :digital_item}, _half} -> {:ok, res_id}
+      {%Res{}, :kept} -> {:error, :kept_is_no_holding}
+      {%Res{}, :other} -> {:error, :other_is_no_holding}
+    end
   end
 
   # Recycling does not delete rows, so a holding just recycled is still returned
@@ -862,6 +899,30 @@ defmodule Pluteus.Dedup do
   """
   @spec open() :: [Candidate.t()]
   def open, do: Repo.all(from c in Candidate, where: is_nil(c.decision))
+
+  @doc """
+  Every pair of holdings nobody has decided, oldest first: what [spec-10] §16.1 asks a
+  person to decide on the findings surface.
+
+  A place proposed for a work is not among them. It is decided where the work is shown
+  ([spec-10] §15.4), as taken there or not, and is not a question of whether two holdings
+  are one.
+  """
+  @spec undecided() :: [Candidate.t()]
+  def undecided, do: Repo.all(from c in undecided_pairs(), order_by: [c.detected_at, c.id])
+
+  @doc """
+  How many pairs of holdings nobody has decided, which the findings link counts with the
+  findings themselves.
+  """
+  @spec undecided_count() :: non_neg_integer()
+  def undecided_count, do: Repo.aggregate(undecided_pairs(), :count)
+
+  defp undecided_pairs do
+    from c in Candidate,
+      where: is_nil(c.decision),
+      where: is_nil(c.proposed) or c.proposed != ^:place_of_capture
+  end
 
   @spec involving(Ecto.UUID.t()) :: [Candidate.t()]
   def involving(res_id) do
