@@ -81,29 +81,85 @@ defmodule PluteusWeb.FindingsEquationTest do
     |> Catalog.expressions_in()
   end
 
-  test "the report says what was equated, and undoing it separates the two again", %{
-    conn: conn,
-    album: album,
-    compilation: compilation
-  } do
-    [compiled] = expressions(compilation)
-
+  defp equated! do
     Music.key_due()
     Music.resolve_due()
     Music.apply_due()
 
-    assert expressions(compilation) == expressions(album)
     [report] = Enum.filter(Ingest.open_findings(), &(&1.kind == "equated"))
 
-    {:ok, live, html} = live(conn, ~p"/findings")
-    assert html =~ "equated"
-    assert html =~ "stands until cleared"
+    # Matching attributed its own writes. A deployed page has no actor until it sets one,
+    # so the sandbox's member is cleared before the page is opened: a write the page does
+    # not attribute is then refused here as it is in a deployment.
+    :ok = Pluteus.Actor.set("")
 
-    html = live |> element("#undo-equation-#{report.id}") |> render_click()
+    report
+  end
+
+  test "the card says what matching joined, and against what", %{
+    conn: conn,
+    album: album,
+    compilation: compilation
+  } do
+    report = equated!()
+    pair = report.detail["candidate"]
+
+    assert expressions(compilation) == expressions(album)
+
+    {:ok, live, _html} = live(conn, ~p"/findings")
+
+    assert has_element?(live, "#pair-#{pair}", "Joined by matching")
+    assert has_element?(live, "#pair-#{pair}", "Matching against the MusicBrainz copy")
+    assert has_element?(live, "#pair-#{pair}", "Album, track 1")
+    assert has_element?(live, "#pair-#{pair}", "Compilation, track 1")
+    assert has_element?(live, "#pair-#{pair}", "so they are now one recording")
+    assert has_element?(live, "#rail-findings", "1 finding")
+  end
+
+  test "Seen clears the report and leaves the equation standing", %{
+    conn: conn,
+    album: album,
+    compilation: compilation
+  } do
+    report = equated!()
+
+    {:ok, live, _html} = live(conn, ~p"/findings")
+    html = live |> element("#seen-#{report.detail["candidate"]}") |> render_click()
+
+    assert expressions(compilation) == expressions(album)
+    assert Repo.get!(Ingest.Finding, report.id).cleared_at
+    assert html =~ "Nothing is outstanding."
+  end
+
+  test "Not right? opens on matching's level, and not the same separates the two again", %{
+    conn: conn,
+    compilation: compilation
+  } do
+    [compiled] = expressions(compilation)
+    report = equated!()
+    pair = report.detail["candidate"]
+
+    {:ok, live, _html} = live(conn, ~p"/findings")
+    live |> element("#not-right-#{pair}") |> render_click()
+
+    assert has_element?(live, "#level-#{pair}-same_expression[checked]")
+    assert has_element?(live, "#decide-#{pair}", "Decide: the same recording")
+
+    live
+    |> element("#deciding-#{pair}")
+    |> render_change(%{"pair" => pair, "level" => "distinct"})
+
+    refute has_element?(live, "#kept-#{pair}-#{Repo.get!(Candidate, pair).left_id}")
+
+    html =
+      live
+      |> element("#deciding-#{pair}")
+      |> render_submit(%{"pair" => pair, "level" => "distinct"})
 
     assert expressions(compilation) == [compiled]
     assert {:live, _} = Lifecycle.state(compiled.id)
-    assert Repo.get!(Candidate, report.detail["candidate"]).decision == :distinct
-    assert html =~ "Nothing is outstanding."
+    assert Repo.get!(Candidate, pair).decision == :distinct
+    assert Repo.get!(Ingest.Finding, report.id).cleared_at
+    assert html =~ "are not the same"
   end
 end
