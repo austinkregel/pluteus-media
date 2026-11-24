@@ -38,18 +38,15 @@ defmodule PluteusWeb.Surfaces.Medium do
       "flex shrink-0 flex-wrap items-end gap-4 px-4 py-4 sm:px-6",
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
-      <button
+      <.button
         type="button"
         id="surface-back"
         onclick="history.back()"
-        class={[
-          "min-h-target-touch shrink-0 rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
+        variant="subtle"
+        class="shrink-0"
       >
         Back
-      </button>
+      </.button>
 
       <div class="flex min-w-0 flex-col gap-1">
         <.kind category={@category} />
@@ -73,18 +70,15 @@ defmodule PluteusWeb.Surfaces.Medium do
         </span>
       </.link>
 
-      <.link
+      <.button
         :if={@alternatives}
         id="surface-alternatives"
         navigate={@alternatives.at}
-        class={[
-          "min-h-target-touch inline-flex shrink-0 items-center rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
+        variant="subtle"
+        class="shrink-0"
       >
         {versions(@alternatives.count)}
-      </.link>
+      </.button>
     </header>
     """
   end
@@ -154,7 +148,7 @@ defmodule PluteusWeb.Surfaces.Medium do
           {clock(0)}
         </span>
 
-        <div class="relative grow">
+        <div class="relative flex grow items-center">
           <label for="player-position" class="sr-only">Position</label>
           <input
             type="range"
@@ -164,13 +158,13 @@ defmodule PluteusWeb.Surfaces.Medium do
             value="0"
             disabled
             aria-valuetext={spoken(0, @extent)}
-            class="w-full accent-fill-solid"
+            class="min-h-target-touch w-full accent-fill-solid"
           />
 
           <span
             :for={at <- @marks}
             aria-hidden="true"
-            class="pointer-events-none absolute top-0 h-6 w-0.5 bg-border-strong"
+            class="pointer-events-none absolute top-1/2 h-6 w-0.5 -translate-y-1/2 bg-border-strong"
             style={"left: #{at}%"}
           >
           </span>
@@ -191,7 +185,7 @@ defmodule PluteusWeb.Surfaces.Medium do
             data-frame-width={@trickplay.frame_width}
             data-frame-height={@trickplay.frame_height}
             class={[
-              "pointer-events-none absolute bottom-8 overflow-hidden rounded-md",
+              "pointer-events-none absolute bottom-full overflow-hidden rounded-md",
               "border-[length:var(--sys-border-width-component)] border-border-strong",
               "bg-surface-base bg-no-repeat"
             ]}
@@ -256,9 +250,12 @@ defmodule PluteusWeb.Surfaces.Medium do
           data-act="mute"
           aria-label="Mute"
           aria-pressed="false"
-          class={control()}
+          class={["group", control()]}
         >
-          <.icon name="hero-speaker-wave-mini" />
+          <%!-- A.8.3's separate indicator, carried by the glyph because a pressed state
+                drawn in colour is the system's for both states under forced colours. --%>
+          <.icon name="hero-speaker-wave-mini" class="group-aria-pressed:hidden" />
+          <.icon name="hero-speaker-x-mark-mini" class="hidden group-aria-pressed:block" />
         </button>
 
         <label for="player-volume" class="sr-only">Volume</label>
@@ -271,7 +268,7 @@ defmodule PluteusWeb.Surfaces.Medium do
           value="100"
           disabled
           aria-valuetext="100 per cent"
-          class="w-24 accent-fill-solid"
+          class="min-h-target-touch w-24 accent-fill-solid"
         />
 
         <span class="grow"></span>
@@ -282,9 +279,10 @@ defmodule PluteusWeb.Surfaces.Medium do
           id="player-fullscreen"
           data-act="fullscreen"
           class={[
-            "min-h-target-touch shrink-0 rounded-md px-4",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong",
+            "min-h-target-touch shrink-0 rounded-md px-4 text-body-sm",
+            "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)]",
+            "border-border-component hover:border-border-component-strong",
             "disabled:text-on-surface-muted disabled:opacity-100"
           ]}
         >
