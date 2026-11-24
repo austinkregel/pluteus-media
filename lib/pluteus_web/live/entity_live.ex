@@ -613,48 +613,34 @@ defmodule PluteusWeb.EntityLive do
           <h2 id="entity-action-heading" class="sr-only">What you can do with this</h2>
 
           <div class="flex flex-wrap items-center gap-3">
-            <.link
+            <.button
               :if={@surface_at}
               id="entity-primary-action"
               navigate={surface_path(@res.id, @surface_at)}
-              class={[
-                "rounded-md px-4 min-h-target-touch inline-flex items-center",
-                "text-body-md text-on-surface-strong",
-                "bg-fill-subtle hover:bg-fill-subtle-strong",
-                "border-[length:var(--sys-border-width-component)] border-border-strong"
-              ]}
+              variant="strong"
             >
               {verb(@noun)}
-            </.link>
+            </.button>
 
-            <.link
+            <.button
               :if={!@surface_at and @carry_on}
               id="entity-primary-action"
               navigate={Members.path(@carry_on)}
-              class={[
-                "rounded-md px-4 min-h-target-touch inline-flex items-center",
-                "text-body-md text-on-surface-strong",
-                "bg-fill-subtle hover:bg-fill-subtle-strong",
-                "border-[length:var(--sys-border-width-component)] border-border-strong"
-              ]}
+              variant="strong"
             >
               {carried(@carry_on)}
-            </.link>
+            </.button>
 
-            <button
+            <.button
               :if={!@surface_at and !@carry_on}
               id="entity-primary-action"
               type="button"
               disabled
               aria-describedby="entity-action-why"
-              class={[
-                "rounded-md px-4 min-h-target-touch text-body-md",
-                "bg-fill-subtle text-on-surface-muted",
-                "border-[length:var(--sys-border-width-component)] border-border-component"
-              ]}
+              variant="strong"
             >
               {verb(@noun)}
-            </button>
+            </.button>
 
             <a
               :if={@action.alternatives > 0}
