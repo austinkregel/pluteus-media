@@ -32,7 +32,6 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.Selection
-  alias Pluteus.Ingest
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Playback
@@ -104,7 +103,7 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:principal_id, principal_id)
      |> assign(:principal_name, principal_name(principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
-     |> assign(:findings, Ingest.open_finding_count())
+     |> assign(:findings, Chrome.outstanding())
      |> assign(:transport, Interface.transport(session))
      |> assign(:device_id, session["device_id"])
      |> assign(:announcement, "")}
