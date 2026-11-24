@@ -73,6 +73,11 @@ defmodule PluteusWeb.TransportLive do
   def render(assigns) do
     ~H"""
     <div id="player">
+      <%!-- A LiveView of its own keeps its own flash, which the layout's notices, drawn from
+            the surface's, never see. --%>
+      <.flash id="transport-error" kind={:error} flash={@flash} />
+      <.flash id="transport-playback" kind={:playback} flash={@flash} />
+
       <.revoked :if={@device_revoked} device={@device_revoked} />
 
       <Transport.bar
@@ -175,7 +180,7 @@ defmodule PluteusWeb.TransportLive do
     {:noreply,
      socket
      |> assign(:playing?, false)
-     |> put_flash(:error, "This browser would not start playing: #{why}")}
+     |> put_flash(:playback, "This browser would not start playing: #{why}")}
   end
 
   @impl Phoenix.LiveView
