@@ -25,11 +25,8 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Browse.Query
   alias Pluteus.Browse.Search
   alias Pluteus.Catalog.Profile
-  alias Pluteus.Catalog.Resolution
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
-  alias Pluteus.Principals.Principal
-  alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
@@ -46,7 +43,7 @@ defmodule PluteusWeb.BrowseLive do
     {:ok,
      socket
      |> assign(:profile, profile)
-     |> assign(:principal_name, principal_name(socket.assigns.principal_id, profile))
+     |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
@@ -124,16 +121,6 @@ defmodule PluteusWeb.BrowseLive do
 
   defp refused({:inert_axis, axis}),
     do: "This cannot be gone through by #{axis}."
-
-  # The name a person recognises, and a principal's name is its person's,
-  # resolved like any other res's. A principal with no person of its own has none, and the
-  # chrome says so rather than being handed a stand-in.
-  defp principal_name(principal_id, profile) do
-    case Repo.get(Principal, principal_id) do
-      %Principal{person_id: nil} -> nil
-      %Principal{person_id: person_id} -> Resolution.resolve_many([person_id], profile)[person_id]
-    end
-  end
 
   @impl Phoenix.LiveView
   def render(assigns) do
