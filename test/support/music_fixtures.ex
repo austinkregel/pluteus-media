@@ -48,13 +48,19 @@ defmodule Pluteus.MusicFixtures do
     # the artist's name, which keys the artist every credit here names.
     release = Ecto.UUID.generate()
     artist = "Miles Davis #{System.unique_integer([:positive])}"
+    # And the date. Placement holds the row for the date a file states until its
+    # transaction ends, so two writers stating one date queue rather than make two spans
+    # of it — and a test's transaction lasts the whole test, so every library stating one
+    # date would queue behind whichever test placed it first. A day of its own within the
+    # year keeps the year every test reads and gives each library a row of its own.
+    issued = Date.add(~D[1959-01-01], rem(System.unique_integer([:positive]), 365))
 
     files = %{
       "#{album}/01 So What.flac" =>
         media!(:flac,
           art: true,
           tags:
-            kind_of_blue(release, artist, %{
+            kind_of_blue(release, artist, issued, %{
               "title" => "So What",
               "track" => "1",
               "genre" => "Modal"
@@ -63,7 +69,7 @@ defmodule Pluteus.MusicFixtures do
       "#{album}/02 Freddie.flac" =>
         media!(:flac,
           tags:
-            kind_of_blue(release, artist, %{
+            kind_of_blue(release, artist, issued, %{
               "title" => "Freddie Freeloader",
               "track" => "2",
               "genre" => "Jazz"
@@ -109,14 +115,14 @@ defmodule Pluteus.MusicFixtures do
     }
   end
 
-  defp kind_of_blue(release, artist, tags) do
+  defp kind_of_blue(release, artist, issued, tags) do
     Map.merge(
       %{
         "musicbrainz_albumid" => release,
         "album" => "Kind of Blue",
         "album_artist" => artist,
         "artist" => artist,
-        "date" => "1959"
+        "date" => Date.to_iso8601(issued)
       },
       tags
     )
