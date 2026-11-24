@@ -11,6 +11,9 @@ defmodule Pluteus.Workers.VerifyAsset do
   The check is the deployment's own work, and what it records against the asset
   is attributed to the System principal (spec-06 §6.2). Nothing sets an actor
   for a job the queue runs, so this sets its own.
+
+  Once the outcome is recorded the check is said to have finished, so a surface showing
+  the asset as being checked can show what was found.
   """
 
   use Oban.Worker,
@@ -31,6 +34,7 @@ defmodule Pluteus.Workers.VerifyAsset do
 
       _present ->
         {:ok, _changes} = Actor.as(Principals.system!().id, fn -> Assets.verify(asset_id) end)
+        :ok = Assets.broadcast_checked(asset_id)
         :ok
     end
   end
