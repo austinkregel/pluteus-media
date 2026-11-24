@@ -196,17 +196,18 @@ defmodule PluteusWeb.Surfaces.Reader do
       ]}
     >
       <div class="flex items-center gap-4">
-        <button
+        <.button
           type="button"
           id="reader-previous"
           phx-click="page"
           phx-value-to={@division - @steps["small"]}
           disabled={@division == 0}
-          class={step()}
+          variant="subtle"
+          class="shrink-0"
         >
           <.icon name="hero-chevron-left-mini" />
           <span>Previous page</span>
-        </button>
+        </.button>
 
         <label for="reader-at" class="sr-only">Position in the publication</label>
         <input
@@ -220,20 +221,21 @@ defmodule PluteusWeb.Surfaces.Reader do
           phx-change="page-to"
           phx-debounce="120"
           aria-valuetext={spoken(@reading, @division)}
-          class="grow accent-fill-solid"
+          class="min-h-target-touch grow accent-fill-solid"
         />
 
-        <button
+        <.button
           type="button"
           id="reader-next"
           phx-click="page"
           phx-value-to={@division + @steps["small"]}
           disabled={@division == @pages - 1}
-          class={step()}
+          variant="subtle"
+          class="shrink-0"
         >
           <span>Next page</span>
           <.icon name="hero-chevron-right-mini" />
-        </button>
+        </.button>
       </div>
 
       <span class="text-caption text-on-surface-muted">{spoken(@reading, @division)}</span>
@@ -319,15 +321,6 @@ defmodule PluteusWeb.Surfaces.Reader do
       "min-h-target-touch flex shrink-0 items-center gap-3 rounded-md px-3",
       "text-left text-body-md hover:bg-fill-subtle-strong",
       (current? && "bg-fill-subtle text-on-surface-strong") || "text-on-surface-muted"
-    ]
-  end
-
-  defp step do
-    [
-      "min-h-target-touch flex shrink-0 items-center gap-2 rounded-md px-4",
-      "border-[length:var(--sys-border-width-component)] border-border-strong",
-      "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong",
-      "disabled:text-on-surface-muted disabled:hover:bg-transparent"
     ]
   end
 end
