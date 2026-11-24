@@ -9,6 +9,9 @@ defmodule Pluteus.Catalog.Expression do
   `significant_attributes` holds §6.5's values for this expression, keyed by the
   attribute names its work's type names. The distance between these and the work's
   representative ones is what orders competing expressions (§8.6).
+
+  `attributes_said` holds who said each attribute a person recorded and when, keyed by
+  the same names ([spec-10] §15.3). An attribute with no entry was written by placement.
   """
 
   use Ecto.Schema
@@ -24,6 +27,7 @@ defmodule Pluteus.Catalog.Expression do
     belongs_to :work, Work, define_field: false
     field :work_id, UUIDv7
     field :significant_attributes, :map, default: %{}
+    field :attributes_said, :map, default: %{}
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -48,7 +52,7 @@ defmodule Pluteus.Catalog.Expression do
   @spec attributes_changeset(t(), map(), [String.t()]) :: Ecto.Changeset.t()
   def attributes_changeset(expression, attrs, permitted) do
     expression
-    |> cast(attrs, [:significant_attributes])
+    |> cast(attrs, [:significant_attributes, :attributes_said])
     |> Attributes.only(:significant_attributes, permitted)
   end
 end
