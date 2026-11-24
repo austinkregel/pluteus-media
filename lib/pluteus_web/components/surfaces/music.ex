@@ -125,20 +125,17 @@ defmodule PluteusWeb.Surfaces.Music do
           </span>
         </p>
 
-        <button
+        <.button
           :if={!@naming}
           type="button"
           id="release-not-right"
           phx-click="name-it"
           aria-label="Not right? Give this release the name it should have"
-          class={[
-            "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "hover:bg-fill-subtle-strong"
-          ]}
+          variant="subtle"
+          class="shrink-0"
         >
           Not right?
-        </button>
+        </.button>
       </div>
 
       <%!-- §15.3: where what the line says came from. spec-04 reads a release's date and
@@ -170,24 +167,12 @@ defmodule PluteusWeb.Surfaces.Music do
             ]}
           />
         </label>
-        <button
-          type="submit"
-          id="release-name-it"
-          class={[
-            "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
-          ]}
-        >
+        <.button type="submit" id="release-name-it" variant="strong">
           Name it
-        </button>
-        <button
-          type="button"
-          id="release-keep-name"
-          phx-click="leave-name"
-          class="min-h-target-touch rounded-md px-4 text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        >
+        </.button>
+        <.button type="button" id="release-keep-name" phx-click="leave-name" variant="bare">
           Keep the name it has
-        </button>
+        </.button>
       </.form>
 
       <p :if={@named} id="release-named" class="text-body-sm text-on-surface-muted">{@named}</p>
@@ -236,34 +221,21 @@ defmodule PluteusWeb.Surfaces.Music do
         <.icon name="hero-play-mini" /> Play
       </button>
 
-      <button
+      <.button
         :if={first_index(@release)}
         type="button"
         id="release-queue"
         phx-click="queue-release"
-        class={[
-          "inline-flex min-h-target-touch items-center gap-2 rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
+        variant="subtle"
       >
         <.icon name="hero-plus-mini" /> Queue
-      </button>
+      </.button>
 
-      <.link
-        :if={@alternatives}
-        id="release-copies"
-        navigate={@alternatives.at}
-        class={[
-          "inline-flex min-h-target-touch items-center rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
-      >
+      <.button :if={@alternatives} id="release-copies" navigate={@alternatives.at} variant="subtle">
         {if @alternatives.count == 1,
           do: "1 other version",
           else: "#{@alternatives.count} other versions"}
-      </.link>
+      </.button>
 
       <span class="grow"></span>
 
