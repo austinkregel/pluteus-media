@@ -450,8 +450,9 @@ defmodule PluteusWeb.Chrome do
         aria-label="Search every name a thing carries"
         class={[
           "min-h-target-touch min-w-target-touch flex items-center justify-center rounded-md",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "bg-surface-base text-on-surface-strong hover:bg-fill-subtle-strong"
+          "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
+          "border-[length:var(--sys-border-width-component)]",
+          "border-border-component hover:border-border-component-strong"
         ]}
       >
         <.icon name="hero-magnifying-glass-mini" />
@@ -480,7 +481,7 @@ defmodule PluteusWeb.Chrome do
           class={[
             "w-full min-h-target-touch rounded-md pl-10 pr-3 text-body-md",
             "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "bg-surface-base text-on-surface-strong placeholder:text-on-surface-muted"
+            "bg-fill-subtle text-on-surface-strong placeholder:text-on-surface-muted"
           ]}
         />
       </div>
