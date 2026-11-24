@@ -129,6 +129,33 @@ defmodule Pluteus.Design.TiersTest do
     end
   end
 
+  # The token layer clears Tailwind's own theme (`--*: initial`), so a named width it does
+  # not register generates no rule at all: the class reads as a limit and sets none. The
+  # registered one is A.3.4's measure; the rest are keywords Tailwind derives from no theme
+  # value, and an arbitrary value states its own.
+  describe "A.3.4. A maximum width is one the token layer registers" do
+    @max_width ~r/\bmax-w-([a-z0-9]+)\b/
+    @keywords ~w(measure none full min max fit px)
+
+    test "no template asks for a width the theme does not hold" do
+      for path <- sources(),
+          String.ends_with?(path, [".ex", ".heex"]),
+          [_class, name] <- Regex.scan(@max_width, File.read!(path)),
+          name not in @keywords do
+        flunk(
+          "#{Path.relative_to(path, File.cwd!())} asks for max-w-#{name}, which the theme " <>
+            "does not register, so it limits nothing"
+        )
+      end
+    end
+
+    test "the scan finds a named width and passes the registered one" do
+      assert [[_, "3xl"]] = Regex.scan(@max_width, ~s(class="mx-auto max-w-3xl"))
+      assert [[_, "measure"]] = Regex.scan(@max_width, ~s(class="max-w-measure"))
+      assert [] = Regex.scan(@max_width, ~s(class="max-w-[48rem]"))
+    end
+  end
+
   defp ranges do
     for path <- sources(),
         String.ends_with?(path, [".ex", ".heex"]),
