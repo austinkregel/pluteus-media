@@ -44,7 +44,6 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Presentation.Registry
   alias Pluteus.Principals
-  alias Pluteus.Principals.Principal
   alias Pluteus.Reading
   alias Pluteus.Repo
   alias Pluteus.Representation
@@ -71,7 +70,7 @@ defmodule PluteusWeb.SurfaceLive do
     {:ok,
      socket
      |> assign(:profile, profile)
-     |> assign(:principal_name, principal_name(socket.assigns.principal_id, profile))
+     |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
@@ -1086,13 +1085,6 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp named(work_id, profile) do
     Resolution.resolve_many([work_id], profile)[work_id].nomen_string
-  end
-
-  defp principal_name(principal_id, profile) do
-    case Repo.get(Principal, principal_id) do
-      %Principal{person_id: nil} -> nil
-      %Principal{person_id: person_id} -> Resolution.resolve_many([person_id], profile)[person_id]
-    end
   end
 
   @impl Phoenix.LiveView
