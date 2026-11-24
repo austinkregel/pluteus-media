@@ -335,6 +335,21 @@
     }
   },
 
+  "makers": {
+    "for": "Who made a holding, named for several at once from a selection (spec-10 §15.1, §15.2's field tier), in the role the category credits its maker in and in the household's words for it: a letter is in someone's hand, a photograph was taken by someone, a book was written by someone, and a recording is someone's. The role is a credit role (spec-04 §6.4), recorded on the work beside what the files' tags credited, which outranks them and leaves them in place. A category with no entry credits no maker a person names here — a film or a game is the work of many hands, and none of them is a credit role this deployment holds — so the action is not offered for it, and says why. {count} is how many are selected.",
+    "of_category": {
+      "scan": { "role": "author", "action": "Name the hand", "asked_one": "Whose hand is this in?", "asked_many": "Whose hand are these {count} in?", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
+      "document": { "role": "author", "action": "Name the hand", "asked_one": "Whose hand is this in?", "asked_many": "Whose hand are these {count} in?", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
+      "photograph": { "role": "author", "action": "Name who took it", "asked_one": "Who took this?", "asked_many": "Who took these {count}?", "commit": "Name who took {count}", "replaces": "Naming who took them replaces what was said of each." },
+      "ebook": { "role": "author", "action": "Name who wrote it", "asked_one": "Who wrote this?", "asked_many": "Who wrote these {count}?", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "audiobook": { "role": "author", "action": "Name who wrote it", "asked_one": "Who wrote this?", "asked_many": "Who wrote these {count}?", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "comic_issue": { "role": "author", "action": "Name who wrote it", "asked_one": "Who wrote this?", "asked_many": "Who wrote these {count}?", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "music_recording": { "role": "artist", "action": "Name the artist", "asked_one": "Whose recording is this?", "asked_many": "Whose are these {count} recordings?", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "album": { "role": "album_artist", "action": "Name the artist", "asked_one": "Whose release is this?", "asked_many": "Whose are these {count} releases?", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "podcast_episode": { "role": "artist", "action": "Name who made it", "asked_one": "Who made this episode?", "asked_many": "Who made these {count} episodes?", "commit": "Name who made {count}", "replaces": "Naming who made them replaces what was said of each." }
+    }
+  },
+
   "recording_kinds": {
     "for": "What each value of musical's performance attribute (spec-01 §6.5, the work types registry's vocabulary) is called where a person reads or chooses it. The name labels the choice, the description says what choosing it claims, and the one is how a single recording of that kind is said in a sentence: a demo, said by Ada. Not said is the choice of none, which removes what was said.",
     "of_value": {
