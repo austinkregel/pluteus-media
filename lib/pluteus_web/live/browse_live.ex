@@ -26,7 +26,6 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Browse.Search
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
-  alias Pluteus.Ingest
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Principals.Principal
@@ -49,7 +48,7 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:profile, profile)
      |> assign(:principal_name, principal_name(socket.assigns.principal_id, profile))
      |> assign(:contexts, session["contexts"] || %{})
-     |> assign(:findings, Ingest.open_finding_count())
+     |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
      |> assign(:transport, Interface.transport(session))}
