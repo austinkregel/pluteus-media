@@ -300,6 +300,41 @@
     }
   },
 
+  "sameness": {
+    "for": "How a pair of holdings that may be one thing is asked about (spec-03 §8.3, spec-10 §16.1). Each of the four levels a decision can name is said in the words of what the two are, because the model's own words are not a person's (spec-10 §8.5): two recordings of one song are the same song, and two scans of one letter are the same thing scanned. The words follow the category both halves are of. Halves of two categories, or of none, take the unshared words, which are the interface's own words for a version and an edition and say nothing a category would add.\n\nThe nouns name what a level would put in the recycle bin, one for each kind of thing a person holds: a decision that recycles a track, its recording and its song says so in those words. A file is a file and a physical copy is a copy whatever they hold. What goes with each of those — its names, its stored bytes, the addresses into it and what tools derived from it — is part of it and is not named apart.\n\nThe sentences are said of every category alike, with the halves named as a person reads them on the card: {kept} is the half whose name survives, {other} the half that becomes part of it. Grammatical number is the sentence's own, so each has a form for one and a form for several where a list goes into it.",
+    "said": {
+      "same_work": "Both {expressions} stay, as two {expressions} of one {work}.",
+      "same_expression": "{other} becomes another copy of {kept}, as one {expression}.",
+      "same_manifestation": "{other} is held as another copy of {kept}, as one {manifestation}.",
+      "same_holding": "The bytes of {other} are kept beside those of {kept}, as one holding.",
+      "going_one": "From {other}, its own {going} goes to the recycle bin.",
+      "going_many": "From {other}, its own {going} go to the recycle bin.",
+      "carried_one": "{credited} stays credited on {other}.",
+      "carried_many": "{credited} stay credited on {other}.",
+      "digital_item": "file",
+      "item": "copy"
+    },
+    "unshared": { "same_work": "The same thing", "same_expression": "The same version", "same_manifestation": "The same edition", "same_holding": "The same file, held twice", "work": "thing", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+    "of_category": {
+      "music_recording": { "same_work": "The same song", "same_expression": "The same recording", "same_manifestation": "The same track of the same release", "same_holding": "The same file, held twice", "work": "song", "expression": "recording", "expressions": "recordings", "manifestation": "track" },
+      "album": { "same_work": "The same album", "same_expression": "The same version of the album", "same_manifestation": "The same release", "same_holding": "The same file, held twice", "work": "album", "expression": "version", "expressions": "versions", "manifestation": "release" },
+      "audiobook": { "same_work": "The same book", "same_expression": "The same reading", "same_manifestation": "The same edition of the reading", "same_holding": "The same file, held twice", "work": "book", "expression": "reading", "expressions": "readings", "manifestation": "edition" },
+      "podcast_episode": { "same_work": "The same episode", "same_expression": "The same version of the episode", "same_manifestation": "The same release of the episode", "same_holding": "The same file, held twice", "work": "episode", "expression": "version", "expressions": "versions", "manifestation": "release" },
+      "podcast": { "same_work": "The same podcast", "same_expression": "The same version of the podcast", "same_manifestation": "The same edition of the podcast", "same_holding": "The same file, held twice", "work": "podcast", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "film": { "same_work": "The same film", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "film", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
+      "television_episode": { "same_work": "The same episode", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "episode", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
+      "television_series": { "same_work": "The same series", "same_expression": "The same version of the series", "same_manifestation": "The same edition of the series", "same_holding": "The same file, held twice", "work": "series", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "home_video": { "same_work": "The same video", "same_expression": "The same edit", "same_manifestation": "The same encoding of the edit", "same_holding": "The same file, held twice", "work": "video", "expression": "edit", "expressions": "edits", "manifestation": "encoding" },
+      "photograph": { "same_work": "The same photograph", "same_expression": "The same version of the photograph", "same_manifestation": "The same export", "same_holding": "The same file, held twice", "work": "photograph", "expression": "version", "expressions": "versions", "manifestation": "export" },
+      "scan": { "same_work": "The same thing, scanned twice", "same_expression": "The same scan", "same_manifestation": "The same image of the scan", "same_holding": "The same file, held twice", "work": "thing scanned", "expression": "scan", "expressions": "scans", "manifestation": "image" },
+      "document": { "same_work": "The same document", "same_expression": "The same version of the document", "same_manifestation": "The same edition of the document", "same_holding": "The same file, held twice", "work": "document", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "ebook": { "same_work": "The same book", "same_expression": "The same text", "same_manifestation": "The same edition of the text", "same_holding": "The same file, held twice", "work": "book", "expression": "text", "expressions": "texts", "manifestation": "edition" },
+      "comic_issue": { "same_work": "The same issue", "same_expression": "The same version of the issue", "same_manifestation": "The same printing", "same_holding": "The same file, held twice", "work": "issue", "expression": "version", "expressions": "versions", "manifestation": "printing" },
+      "comic_series": { "same_work": "The same series", "same_expression": "The same version of the series", "same_manifestation": "The same edition of the series", "same_holding": "The same file, held twice", "work": "series", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "video_game": { "same_work": "The same game", "same_expression": "The same version of the game", "same_manifestation": "The same release of the game", "same_holding": "The same file, held twice", "work": "game", "expression": "version", "expressions": "versions", "manifestation": "release" }
+    }
+  },
+
   "seek_granularities": {
     "for": "The small and large position steps §12.3's slider carries, in the unit the medium is measured along. Keyed by unit because a step is a quantity of the medium rather than of time: a reader steps by pages and a player by seconds. On a directional remote the small step is one key press, so it is the one a person repeats.",
     "of_unit": {
