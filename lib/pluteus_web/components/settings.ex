@@ -87,8 +87,10 @@ defmodule PluteusWeb.Settings do
           aria-pressed={to_string(@value == value)}
           class={[
             "group inline-flex items-center gap-1 min-h-target-touch rounded-md px-3 text-body-sm",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
+            "border-[length:var(--sys-border-width-component)]",
             "bg-fill-subtle text-on-surface-muted hover:bg-fill-subtle-strong",
+            "border-border-component hover:border-border-component-strong",
+            "aria-pressed:border-border-strong",
             "aria-pressed:bg-fill-subtle-strong aria-pressed:text-on-surface-strong"
           ]}
         >
@@ -120,7 +122,7 @@ defmodule PluteusWeb.Settings do
           value={@value}
           phx-debounce="200"
           aria-valuetext={quantity(@value, @domain["unit"])}
-          class="grow accent-fill-solid"
+          class="min-h-target-touch grow accent-fill-solid"
         />
         <span class="w-20 shrink-0 text-right font-mono text-caption text-on-surface-muted">
           {quantity(@value, @domain["unit"])}
