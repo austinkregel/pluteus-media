@@ -91,20 +91,17 @@ defmodule PluteusWeb.Surfaces.Agent do
             do: "The name the household gave",
             else: "Name as the files credit it"}
         </span>
-        <button
+        <.button
           :if={!@naming}
           type="button"
           id="agent-not-right"
           phx-click="name-it"
           aria-label={"Not right? Give #{@name} the name it should have"}
-          class={[
-            "min-h-target-touch shrink-0 rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "hover:bg-fill-subtle-strong"
-          ]}
+          variant="subtle"
+          class="shrink-0"
         >
           Not right?
-        </button>
+        </.button>
         <span :if={@page.narrowed_by} id="agent-narrowed" class="text-body-sm text-on-surface-muted">
           Narrowed to {String.downcase(kind_word(@page.kind))} by {@page.narrowed_by}
         </span>
@@ -132,24 +129,12 @@ defmodule PluteusWeb.Surfaces.Agent do
             ]}
           />
         </label>
-        <button
-          type="submit"
-          id="agent-name-it"
-          class={[
-            "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
-          ]}
-        >
+        <.button type="submit" id="agent-name-it" variant="strong">
           Name it
-        </button>
-        <button
-          type="button"
-          id="agent-keep-name"
-          phx-click="leave-name"
-          class="min-h-target-touch rounded-md px-4 text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        >
+        </.button>
+        <.button type="button" id="agent-keep-name" phx-click="leave-name" variant="bare">
           Keep the name it has
-        </button>
+        </.button>
       </.form>
 
       <p :if={@named} id="agent-named" class="text-body-sm text-on-surface-muted">{@named}</p>
@@ -183,18 +168,9 @@ defmodule PluteusWeb.Surfaces.Agent do
       >
         <.icon name="hero-play-mini" /> Play
       </button>
-      <button
-        type="button"
-        id="agent-shuffle"
-        phx-click="agent-shuffle"
-        class={[
-          "inline-flex min-h-target-touch items-center gap-2 rounded-md px-4",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-        ]}
-      >
+      <.button type="button" id="agent-shuffle" phx-click="agent-shuffle" variant="subtle">
         <.icon name="shuffle-mini" /> Shuffle
-      </button>
+      </.button>
     </div>
     """
   end
@@ -342,18 +318,9 @@ defmodule PluteusWeb.Surfaces.Agent do
           {length(@group.holdings)}, {if @order == :oldest, do: "oldest first", else: "newest first"}
         </span>
         <span class="grow"></span>
-        <button
-          type="button"
-          id={"#{@id}-order"}
-          phx-click="agent-order"
-          class={[
-            "min-h-target-touch rounded-md px-3 text-body-sm text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "hover:bg-fill-subtle-strong"
-          ]}
-        >
+        <.button type="button" id={"#{@id}-order"} phx-click="agent-order" variant="subtle">
           {if @order == :oldest, do: "Newest first", else: "Oldest first"}
-        </button>
+        </.button>
       </div>
 
       <ul class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
@@ -474,9 +441,10 @@ defmodule PluteusWeb.Surfaces.Agent do
           id={"agent-connection-#{connection.axis}"}
           navigate={Chrome.address(connection.query)}
           class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-sm bg-fill-subtle px-4",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "text-body-sm text-on-surface-strong hover:bg-fill-subtle-strong"
+            "inline-flex min-h-target-touch items-center gap-2 rounded-sm px-4",
+            "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)]",
+            "border-border-component hover:border-border-component-strong"
           ]}
         >
           <span class="text-on-surface-muted">{lead(connection.axis)}</span>
@@ -491,7 +459,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           aria-disabled="true"
           class={[
             "inline-flex min-h-target-touch items-center gap-2 rounded-sm px-4",
-            "border-[length:var(--sys-border-width-component)] border-dashed border-border-strong",
+            "border-[length:var(--sys-border-width-component)] border-dashed border-border-component",
             "text-body-sm text-on-surface-muted"
           ]}
         >
@@ -556,19 +524,16 @@ defmodule PluteusWeb.Surfaces.Agent do
             {Absence.words("not_yet_examined") |> String.capitalize()}
           </span>
         </div>
-        <button
+        <.button
           type="button"
           id="agent-write"
           phx-click="write-it"
           aria-label={"Write one — #{String.downcase(@subject)}"}
-          class={[
-            "min-h-target-touch shrink-0 rounded-md px-4 text-body-md text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong",
-            "hover:bg-fill-subtle-strong"
-          ]}
+          variant="strong"
+          class="shrink-0"
         >
           Write one
-        </button>
+        </.button>
       </div>
 
       <.form
@@ -593,24 +558,12 @@ defmodule PluteusWeb.Surfaces.Agent do
           ></textarea>
         </label>
         <div class="flex flex-wrap gap-3">
-          <button
-            type="submit"
-            id="agent-save-writing"
-            class={[
-              "min-h-target-touch rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-strong hover:bg-fill-subtle-strong"
-            ]}
-          >
+          <.button type="submit" id="agent-save-writing" variant="strong">
             Keep it
-          </button>
-          <button
-            type="button"
-            id="agent-leave-writing"
-            phx-click="leave-writing"
-            class="min-h-target-touch rounded-md px-4 text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-          >
+          </.button>
+          <.button type="button" id="agent-leave-writing" phx-click="leave-writing" variant="bare">
             Leave it unwritten
-          </button>
+          </.button>
         </div>
       </.form>
     </section>
