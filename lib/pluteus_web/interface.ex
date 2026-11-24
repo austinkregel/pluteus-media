@@ -35,8 +35,7 @@ defmodule PluteusWeb.Interface do
   reloading — which lands on the same page, and reloads again.
 
   **The name the chrome states the principal by.** Every surface states it (§14.1), and
-  the chrome takes it as text, so it is resolved here once rather than by each surface in
-  a shape of its own.
+  the chrome takes it as text, so every surface resolves it here.
   """
 
   import Phoenix.Controller, only: [fetch_flash: 2, protect_from_forgery: 2, put_root_layout: 2]
