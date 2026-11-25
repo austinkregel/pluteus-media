@@ -716,6 +716,9 @@ defmodule PluteusWeb.SelectionBar do
       {_held, 0} ->
         "#{now}, these among them"
 
+      {held, 1} ->
+        "#{now}, #{Words.number(held)} of these among them; the other one goes at the end"
+
       {held, going} ->
         "#{now}, #{Words.number(held)} of these among them; the other #{Words.number(going)} go at the end, in the order they are listed"
     end
