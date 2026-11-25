@@ -104,9 +104,22 @@ defmodule PluteusWeb.PageControllerTest do
 
     html = conn |> get(~p"/notices") |> html_response(200)
 
-    assert html =~ ~s(id="notices-corpus-IMDb-statement")
+    assert html =~ ~s(id="notices-corpus-imdb-statement")
     assert html =~ "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
-    refute html =~ ~s(id="notices-corpus-GeoNames-statement")
+    refute html =~ ~s(id="notices-corpus-geonames-statement")
+  end
+
+  test "GET /notices identifies each corpus by its key, which holds no space", %{conn: conn} do
+    # A publisher's name for its data may hold one, and an id holding a space is no id.
+    "open_library"
+    |> Pluteus.Corpus.begin(~D[2026-10-31])
+    |> Pluteus.Corpus.verified(%{})
+    |> Pluteus.Corpus.imported()
+
+    html = conn |> get(~p"/notices") |> html_response(200)
+
+    assert html =~ ~s(id="notices-corpus-open_library")
+    assert html =~ "Open Library"
   end
 
   test "GET /notices credits no corpus the household does not hold", %{conn: conn} do
