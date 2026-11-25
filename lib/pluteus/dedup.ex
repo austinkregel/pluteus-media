@@ -565,7 +565,12 @@ defmodule Pluteus.Dedup do
   defp resolve(:same_work, kept, other, principal_id, now) do
     case works_realized_by(manifestation_of!(kept)) do
       [work] ->
-        realize_under(work, Catalog.expressions_in(manifestation_of!(other)), principal_id, now)
+        realize_under(
+          work,
+          Catalog.content_expressions_in(manifestation_of!(other)),
+          principal_id,
+          now
+        )
 
       [] ->
         {:error, :kept_embodies_no_expression}
@@ -589,8 +594,10 @@ defmodule Pluteus.Dedup do
     end
   end
 
+  # What a pair's halves are is what each is a manifestation of: a commentary riding in
+  # one is a work of its own, and a decision about the two says nothing about it.
   defp one_expression(manifestation_id, half) do
-    case {Catalog.expressions_in(manifestation_id), half} do
+    case {Catalog.content_expressions_in(manifestation_id), half} do
       {[expression], _half} -> {:ok, expression}
       {[], :kept} -> {:error, :kept_embodies_no_expression}
       {[], :other} -> {:error, :other_embodies_no_expression}
@@ -601,7 +608,7 @@ defmodule Pluteus.Dedup do
 
   defp works_realized_by(manifestation_id) do
     manifestation_id
-    |> Catalog.expressions_in()
+    |> Catalog.content_expressions_in()
     |> Enum.map(& &1.work_id)
     |> Enum.uniq()
   end
