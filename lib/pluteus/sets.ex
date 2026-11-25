@@ -47,9 +47,6 @@ defmodule Pluteus.Sets do
   """
   @spec all(Profile.t()) :: [t()]
   def all(%Profile{} = profile) do
-    categorized =
-      from(c in Category, where: c.scheme == ^Place.category_scheme(), select: c.res_id)
-
     rows =
       Repo.all(
         from a in Aggregation,
@@ -57,7 +54,7 @@ defmodule Pluteus.Sets do
           on: gathering.id == a.aggregating_expression_id,
           join: gathered in Expression,
           on: gathered.id == a.aggregated_expression_id,
-          where: gathering.work_id not in subquery(categorized),
+          where: gathering.work_id not in subquery(categorized()),
           where: gathering.work_id not in subquery(recycled()),
           where: gathering.work_id not in subquery(purged()),
           where: gathered.work_id not in subquery(recycled()),
@@ -73,6 +70,15 @@ defmodule Pluteus.Sets do
     |> Enum.map(fn {id, works} -> %{id: id, name: Map.fetch!(names, id), members: works} end)
     |> Enum.sort_by(&{String.downcase(&1.name), &1.id})
   end
+
+  @doc """
+  The works carrying a category (spec-04 §6.3). Placement categorizes every grouping it
+  makes and a set the household makes carries none, so an aggregating work among these
+  is a release, a series or a podcast and one outside them is a set.
+  """
+  @spec categorized() :: Ecto.Query.t()
+  def categorized,
+    do: from(c in Category, where: c.scheme == ^Place.category_scheme(), select: c.res_id)
 
   @doc """
   Puts the works given at the end of a set, in the order given, attributed to the
