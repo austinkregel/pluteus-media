@@ -6,16 +6,21 @@ defmodule Pluteus.Corpus.Acquire do
   **The snapshot is dated before anything is fetched.** The publisher is asked what it
   announces for every file of the snapshot — a length and a last-modified time — and the
   date is the one the registry says states it: the time those files agree on, the name of
-  the directory the publisher's pointer file names, or the name of the file a fixed
-  address redirects to. Files whose times disagree are two snapshots, or one being
-  regenerated mid-fetch, and nothing is fetched until they agree.
+  the directory the publisher's pointer file names, the name of the file a fixed address
+  redirects to, or the date a header of the publisher's own states, which the files
+  agree on. Files whose dates disagree are two snapshots, or one being regenerated
+  mid-fetch, and nothing is fetched until they agree.
 
   **Each file is held to what was announced.** Where the publisher publishes checksums —
   a checksum file beside the archives, or the file list the Internet Archive keeps for an
   item — they are read before anything is fetched and each file's digest is compared with
-  its own. Where the registry says it publishes none, the size announced is the only
-  check there is. A file that disagrees refuses the snapshot, which records a finding and
-  leaves the snapshot in use in use.
+  its own. Where the file is served from Amazon S3, the entity tag announced for it is the
+  digest, computed from what arrived in the parts the registry says it was uploaded in; a
+  tag stating a number of parts other than that size gives the file stops the snapshot
+  before anything is fetched, since what arrived could never agree with it. Where the
+  registry says the publisher states nothing, the size announced is the only check there
+  is. A file that disagrees refuses the snapshot, which records a finding and leaves the
+  snapshot in use in use.
 
   **Each file's address is fixed when the snapshot begins**, and travels with what was
   announced for it, so a file fetched over several jobs is fetched from one place even
@@ -68,7 +73,7 @@ defmodule Pluteus.Corpus.Acquire do
   @typedoc """
   What a file of a snapshot is fetched against: where it is, the length and time its
   publisher announced, and the digests its publisher states, keyed by the algorithm's
-  name (`"sha256"`, `"sha1"`), which are none where it states none.
+  name (`"sha256"`, `"sha1"`, `"etag"`), which are none where it states none.
   """
   @type said :: %{
           url: String.t(),
@@ -86,9 +91,10 @@ defmodule Pluteus.Corpus.Acquire do
 
   Answers the snapshot — new, part fetched, or already verified, imported or refused —
   with the announcement its files are fetched against. Files dated differently, a pointer
-  that names no date, a redirect to anything but one of the snapshot's files, a checksum
-  file that names no line for one of them, or a question the publisher did not answer,
-  stop here and nothing is begun.
+  or a header that names no date, a redirect to anything but one of the snapshot's files,
+  a checksum file that names no line for one of them, an entity tag stating a number of
+  parts its file's length does not divide into, or a question the publisher did not
+  answer, stop here and nothing is begun.
 
   Options:
 
@@ -101,8 +107,10 @@ defmodule Pluteus.Corpus.Acquire do
           {:ok, Snapshot.t(), announcement()}
           | {:error, {:dates_disagree, %{String.t() => Date.t()}}}
           | {:error, {:pointer_names_no_date, String.t()}}
+          | {:error, {:header_names_no_date, %{String.t() => String.t()}}}
           | {:error, {:redirects_to_no_snapshot, String.t()}}
           | {:error, {:no_checksum, String.t()}}
+          | {:error, {:parts_disagree, map()}}
           | {:error, {String.t(), term()}}
   def begin(corpus, options \\ []) do
     %{files: files, verified_by: verified_by, stated_by: stated_by} = Registry.fetch!(corpus)
@@ -116,9 +124,49 @@ defmodule Pluteus.Corpus.Acquire do
     with {:ok, under, pointed} <- located(address(corpus, options), stated_by, files),
          files = Enum.map(files, &named(&1, pointed)),
          {:ok, digests} <- checksums(under, verified_by, files, pointed),
-         {:ok, announced} <- announce(under, files, digests),
+         {:ok, announced} <- announce(under, files, digests, asked(stated_by, verified_by)),
+         {:ok, announced} <- tagged(announced, verified_by),
          {:ok, stated_on} <- dated(stated_by, pointed, announced) do
-      {:ok, Corpus.begin(corpus, stated_on), announced}
+      said = Enum.map(announced, fn {file, said} -> {file, Map.delete(said, :headers)} end)
+      {:ok, Corpus.begin(corpus, stated_on), said}
+    end
+  end
+
+  # The headers of the publisher's own that date or verify a file, read with the rest of
+  # what it announces. Once they have, the date is the snapshot's and the tag is a digest.
+  defp asked(stated_by, verified_by), do: dating(stated_by) ++ verifying(verified_by)
+
+  defp dating({:header, name}), do: [name]
+  defp dating(_dated_otherwise), do: []
+
+  defp verifying({:etag, _part_size}), do: ["etag"]
+  defp verifying(_verified_otherwise), do: []
+
+  # An entity tag is the digest its file is held to. One stating a number of parts the
+  # file's length does not make at the registry's part size could never agree with what
+  # arrives, which says the part size is not the one the publisher uploads in.
+  defp tagged(announced, {:etag, part_size}) do
+    Enum.reduce_while(announced, {:ok, []}, fn {file, said}, {:ok, tagged} ->
+      tag = said.headers["etag"] |> String.trim("\"") |> String.downcase()
+
+      case parts(tag) do
+        stated when stated in [nil, div(said.length + part_size - 1, part_size)] ->
+          {:cont, {:ok, tagged ++ [{file, %{said | digests: %{"etag" => tag}}}]}}
+
+        stated ->
+          detail = %{"file" => file, "etag" => tag, "length" => said.length, "parts" => stated}
+          {:halt, {:error, {:parts_disagree, detail}}}
+      end
+    end)
+  end
+
+  defp tagged(announced, _verified_otherwise), do: {:ok, announced}
+
+  # The number of parts a tag states, or nil where it is an upload in one part.
+  defp parts(tag) do
+    case String.split(tag, "-") do
+      [_digest] -> nil
+      [_digest, parts] -> String.to_integer(parts)
     end
   end
 
@@ -154,10 +202,12 @@ defmodule Pluteus.Corpus.Acquire do
     snapshot = CorpusRepo.reload!(snapshot)
     directory = Corpus.snapshot_directory(snapshot.corpus, snapshot.stated_on)
 
+    verified_by = Registry.fetch!(snapshot.corpus).verified_by
+
     case snapshot.state do
       :fetching ->
-        case arrived(said, Path.join(directory, file), options[:until]) do
-          {:ok, arrived} -> held_to(snapshot, file, said, arrived)
+        case arrived(said, Path.join(directory, file), options[:until], verified_by) do
+          {:ok, arrived} -> held_to(snapshot, file, said, arrived, verified_by)
           {:paused, _held} -> :paused
           {:error, _stopped} = stopped -> stopped
         end
@@ -167,13 +217,13 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  defp held_to(snapshot, file, %{length: length} = said, %{size: size} = arrived) do
+  defp held_to(snapshot, file, %{length: length} = said, %{size: size} = arrived, verified_by) do
     cond do
       size != length ->
         detail = %{"file" => file, "announced" => length, "fetched" => size}
         {:refused, Corpus.refused(snapshot, "size_disagrees", detail)}
 
-      disagreeing = disagreeing(said.digests, arrived.digests) ->
+      disagreeing = disagreeing(said.digests, arrived.digests, verified_by) ->
         {algorithm, stated, fetched} = disagreeing
 
         detail = %{
@@ -190,18 +240,22 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  defp disagreeing(stated, arrived) do
+  defp disagreeing(stated, arrived, verified_by) do
     Enum.find_value(stated, fn {algorithm, digest} ->
-      case Map.fetch!(arrived, digest_algorithm(algorithm)) do
+      case Map.fetch!(arrived, digest_algorithm(algorithm, digest, verified_by)) do
         ^digest -> nil
         fetched -> {algorithm, digest, fetched}
       end
     end)
   end
 
-  # The algorithm a publisher names, as `:crypto` names it.
-  defp digest_algorithm("sha256"), do: :sha256
-  defp digest_algorithm("sha1"), do: :sha
+  # The algorithm a publisher names, as `Pluteus.Corpus.Fetch` names it. An entity tag
+  # stating no number of parts is an upload in one part, and is the whole file's MD5.
+  defp digest_algorithm("sha256", _digest, _verified_by), do: :sha256
+  defp digest_algorithm("sha1", _digest, _verified_by), do: :sha
+
+  defp digest_algorithm("etag", tag, {:etag, part_size}),
+    do: if(parts(tag), do: {:etag, part_size}, else: :md5)
 
   @doc """
   Fetches every outstanding file of the snapshot a corpus's publisher announces, one after
@@ -243,6 +297,7 @@ defmodule Pluteus.Corpus.Acquire do
   # fixed address redirects to; along with the date the name states. A name stating none
   # is no snapshot, and nothing under it is asked for.
   defp located(from, :last_modified, _files), do: {:ok, from, nil}
+  defp located(from, {:header, _name}, _files), do: {:ok, from, nil}
 
   defp located(from, {:redirect, latest}, files) do
     case Fetch.location(latest, user_agent: Corpus.user_agent()) do
@@ -305,8 +360,10 @@ defmodule Pluteus.Corpus.Acquire do
 
   # The digests the publisher states for each file, keyed by algorithm: read from its
   # checksum file, one `<digest> *<file>` or `<digest>  <file>` line per file, or from the
-  # `<sha1>` of each `<file>` in an item's file list.
+  # `<sha1>` of each `<file>` in an item's file list. An entity tag is announced with the
+  # file, and is read with it.
   defp checksums(_under, :size, _files, _stated_on), do: {:ok, %{}}
+  defp checksums(_under, {:etag, _part_size}, _files, _stated_on), do: {:ok, %{}}
 
   defp checksums(under, {:sha256, checksums}, files, stated_on) do
     checksums = named(checksums, stated_on)
@@ -374,11 +431,11 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  defp announce(under, files, digests) do
+  defp announce(under, files, digests, asked) do
     Enum.reduce_while(files, {:ok, []}, fn file, {:ok, announced} ->
       url = under <> file
 
-      case Fetch.head(url, user_agent: Corpus.user_agent()) do
+      case Fetch.head(url, user_agent: Corpus.user_agent(), headers: asked) do
         {:ok, said} ->
           said = Map.merge(said, %{url: url, digests: Map.get(digests, file, %{})})
           {:cont, {:ok, [{file, said} | announced]}}
@@ -406,11 +463,24 @@ defmodule Pluteus.Corpus.Acquire do
   defp dated({:pointer, _pointer}, %Date{} = stated_on, _announced), do: {:ok, stated_on}
   defp dated({:redirect, _latest}, %Date{} = stated_on, _announced), do: {:ok, stated_on}
 
+  defp dated({:header, name}, nil, announced) do
+    stated = Map.new(announced, fn {file, said} -> {file, Map.fetch!(said.headers, name)} end)
+
+    case stated |> Map.values() |> Enum.uniq() |> Enum.map(&Date.from_iso8601/1) do
+      [{:ok, stated_on}] -> {:ok, stated_on}
+      [{:error, _not_a_date}] -> {:error, {:header_names_no_date, stated}}
+      _several -> {:error, {:dates_disagree, stated}}
+    end
+  end
+
   # What is held of a file: one already whole at its destination is what arrived, and is
   # digested by each algorithm the publisher states a digest in; otherwise it is fetched,
   # resuming any partial download.
-  defp arrived(said, destination, deadline) do
-    algorithms = said.digests |> Map.keys() |> Enum.map(&digest_algorithm/1)
+  defp arrived(said, destination, deadline, verified_by) do
+    algorithms =
+      Enum.map(said.digests, fn {name, digest} ->
+        digest_algorithm(name, digest, verified_by)
+      end)
 
     case File.stat(destination) do
       {:ok, %File.Stat{size: size}} ->
