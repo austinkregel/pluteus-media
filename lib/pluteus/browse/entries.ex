@@ -3,9 +3,11 @@ defmodule Pluteus.Browse.Entries do
   What a browse surface is a list of.
 
   A res is a browse entry where no other res in the catalog presents it, and a res is
-  presented where an aggregating work selects its expression or its manifestation is a
-  part under a whole-part relation. So a release carries the entry and its tracks do not,
-  and a complete serial manifestation carries the entry and its episodes do not.
+  presented where an aggregating work placement made selects its expression or its
+  manifestation is a part under a whole-part relation. So a release carries the entry and
+  its tracks do not, and a complete serial manifestation carries the entry and its
+  episodes do not. A set the household made presents nothing: it is an entry, and so is
+  each thing in it ([spec-10] §8.1).
 
   ## The entry is the work
 
@@ -18,10 +20,11 @@ defmodule Pluteus.Browse.Entries do
   of queries, so a res reached from anywhere else can be brought back to its entry.
 
   Read through the chain, a work is an entry where no expression of it is aggregated by
-  another, and it embodies at least one manifestation that is no part of another. Both
-  halves are needed and neither alone is right: a release work embodies its media as
-  well as the release manifestation, and the media *are* parts, so asking that none of
-  its manifestations be a part would present a release by its own discs.
+  one of placement's groupings, and it embodies at least one manifestation that is no
+  part of another. Both halves are needed and neither alone is right: a release work
+  embodies its media as well as the release manifestation, and the media *are* parts, so
+  asking that none of its manifestations be a part would present a release by its own
+  discs.
 
   ## An augmentation is a track, not a holding
 
@@ -68,6 +71,7 @@ defmodule Pluteus.Browse.Entries do
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Repo
+  alias Pluteus.Sets
 
   @doc """
   Every work a browse surface may list, before any narrowing.
@@ -562,11 +566,15 @@ defmodule Pluteus.Browse.Entries do
   end
 
   # The first presenting relation, as an expression of this work being selected by an
-  # aggregating one.
+  # aggregating one placement made. A set the household made presents nothing (§8.1): each
+  # thing in it is still something held on its own.
   defp aggregated do
     from x in Expression,
       join: a in Aggregation,
       on: a.aggregated_expression_id == x.id,
+      join: gathering in Expression,
+      on: gathering.id == a.aggregating_expression_id,
+      where: gathering.work_id in subquery(Sets.categorized()),
       where: parent_as(:work).id == x.work_id,
       select: 1
   end
