@@ -1096,6 +1096,21 @@ defmodule Pluteus.Catalog do
     )
   end
 
+  @doc """
+  Every expression the given manifestation embodies as content: what it is a
+  manifestation of. A commentary riding in it is embodied as an augmentation, a work of
+  its own ([spec-04] §6.5), and is not among them.
+  """
+  @spec content_expressions_in(Ecto.UUID.t()) :: [Expression.t()]
+  def content_expressions_in(manifestation_id) do
+    Repo.all(
+      from x in Expression,
+        join: e in Embodiment,
+        on: e.expression_id == x.id,
+        where: e.manifestation_id == ^manifestation_id and not e.augmentation
+    )
+  end
+
   # LRM-R14's range is agent, and the database enforces it through the pair of
   # columns. The caller states the assigner; which kind of res that is, the res
   # already knows.
