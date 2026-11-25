@@ -153,6 +153,45 @@ defmodule Pluteus.DedupTest do
     end
   end
 
+  describe "§8.3. A commentary riding in a half is no part of what the pair is" do
+    # spec-04 §6.5: a commentary is a work of its own embodied in the film's manifestation
+    # as an augmentation. A decision reading every expression a half embodies would find
+    # two and refuse, or realize the commentary under the kept work.
+    setup context do
+      commentaries =
+        for half <- [context.studio, context.live] do
+          {:ok, %{work: commentary}} =
+            Catalog.create_work_embodied_in(half.manifestation, %{
+              nomen_string: "Commentary",
+              provenance: :automatic
+            })
+
+          commentary.id
+        end
+
+      %{commentaries: commentaries}
+    end
+
+    for level <- ~w(same_expression same_work)a do
+      test "#{level} is decided, and each commentary stays a work of its own", context do
+        before = catalog()
+
+        assert {:ok, _decided} =
+                 Dedup.decide(context.pair.id, unquote(level), context.member,
+                   kept: context.studio.holding
+                 )
+
+        for commentary <- context.commentaries do
+          assert [%Expression{work_id: ^commentary}] = Catalog.expressions_of(commentary)
+          assert Lifecycle.live_among([commentary]) == MapSet.new([commentary])
+        end
+
+        {:ok, _} = Dedup.redecide(context.pair.id, :distinct, context.member)
+        assert catalog() == before
+      end
+    end
+  end
+
   describe "§8.3. A member's same work keeps each performance's performer" do
     test "the work it leaves credited its performer, and the performance still does", context do
       {:ok, decided} =
