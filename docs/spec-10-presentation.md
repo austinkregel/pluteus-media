@@ -453,7 +453,8 @@ second.
 **A res is a browse entry where no other res in the catalog presents it.** A
 res is presented by another where:
 
-- an aggregating work selects its expression (spec-01 §5.3, LRM-R25), or
+- an aggregating work that placement made selects its expression (spec-01
+  §5.3, LRM-R25), or
 - its manifestation is a part under a whole-part relation (spec-01 §5.4,
   §12.1, LRM-R26), or
 - a manifestation carries its expression as an augmentation (spec-01 §5.3,
@@ -473,6 +474,15 @@ household holds.
 A work MUST therefore be read as embodying what it is the work *of*: an
 augmenting embodiment does not make its work an entry, because such a work has
 no manifestation of its own anywhere.
+
+A set the household made is an aggregating work too, and it presents nothing in
+this sense. A release, a series and a podcast are what their files say they
+are, and a track is a part of the one thing a person holds; a set a person
+assembles is a way of keeping things together, and each thing in it is still
+something the household holds on its own. So the set is an entry and so is
+every member, and a member's entry says which set it is in and where (§8.3).
+What tells the two apart is that placement categorizes every grouping it makes
+(spec-04 §6.3) and a set the household makes carries no category.
 
 **[I]** The primary action MUST resolve to a specific expression and digital
 item without asking. Choosing MUST NOT be a precondition of acting. The
@@ -1729,8 +1739,9 @@ An implementation conforms if it satisfies all of the following.
     disambiguator.
 15. No ordering is derived from a resolved nomen where an ordering nomen
     exists, and no transliteration is generated.
-16. A res presented by an aggregating work or by a whole-part relation is not a
-    browse entry; the res presenting it is.
+16. A res presented by an aggregating work placement made or by a whole-part
+    relation is not a browse entry; the res presenting it is. A member of a set
+    the household made is an entry, and says which set it is in.
 17. A serial manifestation is one browse entry, whatever its episode count.
 18. The primary action resolves without asking; where spec-01 §6.5's promotion
     does not apply, the ordering is distance from the category's significant
