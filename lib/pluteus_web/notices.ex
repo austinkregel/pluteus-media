@@ -103,14 +103,15 @@ defmodule PluteusWeb.Notices do
   A corpus is data the deployment fetched rather than material committed here, so it is
   listed once a snapshot of it is held and not before, with the date of the snapshot the
   household reads. One held whose registry entry states no attribution raises rather
-  than going uncredited.
+  than going uncredited. Each carries the registry's key for it, which is what an element
+  naming it is identified by: a publisher's name for its data may hold a space.
   """
   @spec corpora() :: [map()]
   def corpora do
     for corpus <- Registry.corpora(), snapshot = Corpus.current(corpus) do
       corpus
       |> Registry.attribution!()
-      |> Map.merge(%{name: Registry.name!(corpus), snapshot: snapshot.stated_on})
+      |> Map.merge(%{key: corpus, name: Registry.name!(corpus), snapshot: snapshot.stated_on})
     end
   end
 end
