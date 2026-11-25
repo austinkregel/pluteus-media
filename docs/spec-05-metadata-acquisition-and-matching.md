@@ -195,7 +195,7 @@ follows; the registry (§15) holds the rest.
 | TMDB movie | a film, all cuts | work |
 | TMDB / TheTVDB series | a series | serial work |
 | TMDB / TheTVDB episode | one episode | work |
-| IMDb title | a film or an episode | work |
+| IMDb title | a film or an episode; a series | work; serial work, read from the title's type |
 | IMDb name | one person | agent |
 | Open Library work | a work | work |
 | Open Library edition, OCLC number, LCCN | one edition | manifestation |
@@ -457,9 +457,13 @@ which:
 
 **A fetched file is verified before anything reads it.** Where the publisher
 publishes a checksum, the file's digest is compared with it, and a file that does
-not agree is a finding and is not imported. Where the publisher publishes none,
-the registry entry says so, and the file's size against the size the publisher
-announced is the only check there is. A fetch resumes rather than restarting, and
+not agree is a finding and is not imported. Where the file is served with a
+digest of its bytes in its own response — an object store's entity tag, computed
+in the parts the registry entry names — that digest is the checksum. Where the
+publisher publishes neither, the registry entry says so, and the file's size
+against the size the publisher announced is the only check there is. Where the
+files of one snapshot each state their own date, they are one snapshot only where
+they state one date. A fetch resumes rather than restarting, and
 the snapshot in use stays in use until its successor is verified and imported, so
 a failed fetch leaves the household with the corpus it had rather than with none.
 
@@ -917,6 +921,15 @@ long-running series into one entry per season where TVDB and TMDB keep it under
 one, and absolute numbering and season numbering describe the same episodes
 differently. Under spec-01 §5.4 this is a disagreement about manifestation-level
 arrangement, not about which episode a file holds.
+
+**A match file's identifier is the show's.** A `.plexmatch` at the top of a show
+states the show's identifier among its own fields, and which season and episode
+each file under it is. The show's identifier is of the serial work; the
+episode's own is the one the source numbers at that season and episode in that
+series, and it is written on the episode's work as a second source reached
+through the first. The level an IMDb title is at is read from the type its
+publisher gives it (§4.1), and a match file naming a title of another type than
+a series is a finding.
 
 **Matching MUST NOT renumber a household's arrangement to agree with a source.**
 Arrangement is a catalog fact of the holding (spec-01 §12.1), the household's
