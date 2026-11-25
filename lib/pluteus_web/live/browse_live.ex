@@ -509,8 +509,8 @@ defmodule PluteusWeb.BrowseLive do
 
     <.grid :if={@surface.entries != [] and gridded?(@surface)} surface={@surface} />
 
-    <%!-- What an action did is said even where it left nothing here to list: a set takes
-          the holdings put in it, and presents them from then on. --%>
+    <%!-- What an action did is said even where it left nothing here to list: a date set on
+          every row of a list narrowed to a year can move them all out of it. --%>
     <p
       :if={@acted}
       id="selection-notice"
@@ -564,6 +564,7 @@ defmodule PluteusWeb.BrowseLive do
               cover={@surface.covers[id]}
               format={@surface.formats[id]}
               alike={@surface.alike[id]}
+              in_sets={Map.get(@surface.in_sets, id, [])}
               selectable
               selected={id in @selected}
               standing={Map.get(@standing, id)}
@@ -630,6 +631,7 @@ defmodule PluteusWeb.BrowseLive do
           cover={@surface.covers[id]}
           format={@surface.formats[id]}
           alike={@surface.alike[id]}
+          in_sets={Map.get(@surface.in_sets, id, [])}
           matched={
             Search.matched_through(
               Map.get(@surface.matched, id, []),
@@ -922,6 +924,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :credited, :list, default: []
   attr :cover, :string, default: nil
   attr :format, :string, default: nil
+  attr :in_sets, :list, default: [], doc: "the household's sets it is kept in, and where"
 
   attr :alike, :string,
     default: nil,
@@ -975,7 +978,7 @@ defmodule PluteusWeb.BrowseLive do
             {@name}<span :if={@alike} class="font-normal text-on-surface-muted"> ({@alike})</span>
           </span>
           <span class="truncate text-body-sm text-on-surface-muted">
-            {said(@credited, @mark, @members, @format)}
+            {said(@in_sets, @credited, @mark, @members, @format)}
           </span>
           <span :if={@matched} class="truncate text-body-sm text-on-surface-muted">
             Matched “{@matched}”
@@ -1022,11 +1025,13 @@ defmodule PluteusWeb.BrowseLive do
   defp kind(:unkinded, _members), do: Absence.words("not_yet_examined")
   defp kind(mark, members), do: "#{mark.one}#{gathered(mark, members)}"
 
-  # Who it is by, then what it is, then what it is held as. The last is what tells two
-  # editions of one book apart: both are documents by nobody, and one is an EPUB and the
-  # other plain text. It is absent where the entry's assets agree on no one format.
-  defp said(credited, mark, members, format) do
-    [said(credited, mark, members), format]
+  # Which of the household's sets it is kept in and where, then who it is by, then what it
+  # is, then what it is held as. The last is what tells two editions of one book apart:
+  # both are documents by nobody, and one is an EPUB and the other plain text. It is absent
+  # where the entry's assets agree on no one format.
+  defp said(in_sets, credited, mark, members, format) do
+    (Enum.map(in_sets, &"#{&1.position} of #{&1.of} in #{&1.name}") ++
+       [said(credited, mark, members), format])
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
