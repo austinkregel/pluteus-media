@@ -207,7 +207,7 @@ defmodule Pluteus.Matching.RegistryTest do
     end
 
     test "a corpus whose entry names no address cannot be fetched" do
-      assert_raise KeyError, fn -> Registry.fetch!("discogs") end
+      assert_raise KeyError, fn -> Registry.fetch!("wikidata") end
     end
   end
 
