@@ -18,6 +18,7 @@ defmodule Pluteus.Workers.ImportCorpus do
     unique: [keys: [:snapshot_id], states: :incomplete, period: :infinity]
 
   alias Pluteus.Corpus.Geonames
+  alias Pluteus.Corpus.Imdb
   alias Pluteus.Corpus.MusicBrainz
   alias Pluteus.Corpus.OpenLibrary
   alias Pluteus.Corpus.Repo, as: CorpusRepo
@@ -50,6 +51,7 @@ defmodule Pluteus.Workers.ImportCorpus do
   end
 
   defp importer("geonames"), do: Geonames
+  defp importer("imdb"), do: Imdb
   defp importer("musicbrainz"), do: MusicBrainz
   defp importer("open_library"), do: OpenLibrary
 end
