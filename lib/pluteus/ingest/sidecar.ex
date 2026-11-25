@@ -63,6 +63,34 @@ defmodule Pluteus.Ingest.Sidecar do
     }
   end
 
+  @typedoc """
+  A match file naming a file: its own fields as it writes them, by lowercase name, and
+  the member that names the file.
+  """
+  @type naming :: %{fields: %{String.t() => String.t()}, member: map()}
+
+  @doc """
+  Every match file above a file in the inbox that names it, with the fields it states as
+  it writes them and the member naming the file (`Pluteus.Ingest.Plexmatch`), nearest
+  first.
+
+  What `evidence/2` merges under the registry's names is read here as the document says
+  it: a match file's fields are the show's, and a reader that needs to know a value is
+  the show's rather than the holding's own asks the document rather than the merge.
+  """
+  @spec match_files(Path.t(), String.t()) :: [naming()]
+  def match_files(inbox, relative) do
+    for {directory, name, at} <- inbox |> documents(relative) |> Enum.sort_by(&depth/1, :desc),
+        Registry.members_named_by(name) != nil,
+        read = Plexmatch.read(leading(at)),
+        member = Plexmatch.member_at(read, Path.relative_to(relative, directory)),
+        do: %{fields: read.fields, member: member}
+  end
+
+  # How far beneath the inbox a document's directory is.
+  defp depth({".", _name, _at}), do: 0
+  defp depth({directory, _name, _at}), do: length(Path.split(directory))
+
   # The nearer statement about a thing is the one to believe, so a document named after
   # the file is read before one that names the directory, and what the nearer one says is
   # what survives the merge.
