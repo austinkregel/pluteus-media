@@ -43,6 +43,7 @@ defmodule Pluteus.Browse do
   alias Pluteus.Ingest.Registry, as: IngestRegistry
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Repo
+  alias Pluteus.Sets
 
   @typedoc """
   A rendered surface's own facts: the query it is showing, the entries it holds, how many
@@ -59,6 +60,9 @@ defmodule Pluteus.Browse do
           formats: %{Ecto.UUID.t() => String.t()},
           dates: %{Ecto.UUID.t() => String.t()},
           members: %{Ecto.UUID.t() => non_neg_integer()},
+          in_sets: %{
+            Ecto.UUID.t() => [%{name: String.t(), position: pos_integer(), of: pos_integer()}]
+          },
           credited: %{Ecto.UUID.t() => [String.t()]},
           covers: %{Ecto.UUID.t() => Ecto.UUID.t()},
           ordering: Search.basis() | nil,
@@ -118,6 +122,7 @@ defmodule Pluteus.Browse do
       borne: borne,
       geometry: Geometry.for_res(Map.values(borne)),
       members: membered(entries),
+      in_sets: in_sets(entries, profile),
       covers: Cover.for_works(entries),
       total: figures.total,
       catalogue: figures.catalogue,
@@ -127,6 +132,22 @@ defmodule Pluteus.Browse do
       facets: facets,
       unfinished: Unfinished.for_principal(principal_id)
     })
+  end
+
+  # The household's own sets each entry is in, with its place in each and how many it
+  # holds (§8.1, §8.3): a member of a set the household made is still listed on its own,
+  # and its row says where it is kept.
+  defp in_sets(entries, profile) do
+    shown = MapSet.new(entries)
+
+    for set <- Sets.all(profile),
+        {work, position} <- Enum.with_index(set.members, 1),
+        MapSet.member?(shown, work),
+        reduce: %{} do
+      found ->
+        placed = %{name: set.name, position: position, of: length(set.members)}
+        Map.update(found, work, [placed], &(&1 ++ [placed]))
+    end
   end
 
   # A browse surface's rows come in its mode's order, which a query expresses. A search's
