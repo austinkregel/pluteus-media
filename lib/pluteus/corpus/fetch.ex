@@ -30,9 +30,15 @@ defmodule Pluteus.Corpus.Fetch do
   @redirects [301, 302, 303, 307, 308]
 
   @typedoc """
+  An algorithm a file is digested by: one `:crypto` names, or `{:etag, part_size}`, the
+  entity tag Amazon S3 gives an object uploaded in parts of `part_size` bytes.
+  """
+  @type algorithm :: atom() | {:etag, pos_integer()}
+
+  @typedoc """
   What arrived: its size, and a digest per algorithm the caller asked for.
   """
-  @type arrived :: %{size: non_neg_integer(), digests: %{atom() => String.t()}}
+  @type arrived :: %{size: non_neg_integer(), digests: %{algorithm() => String.t()}}
 
   @typedoc """
   Why a fetch stopped. What arrived before it stopped is kept, so the next attempt resumes.
@@ -51,7 +57,7 @@ defmodule Pluteus.Corpus.Fetch do
 
     * `:user_agent` — required; how the deployment names itself to the publisher.
     * `:digests` — the algorithms to digest the whole file with, such as `[:sha256]` or
-      `[:md5]`, whichever the publisher states its checksums in.
+      `[{:etag, 8_388_608}]`, whichever the publisher states its checksums in.
     * `:until` — a deadline on the monotonic clock in milliseconds. The fetch stops at the
       first chunk that arrives after it and answers `{:paused, held}`, keeping what has
       arrived so the next call resumes from there. A file can take longer to arrive than
@@ -87,10 +93,14 @@ defmodule Pluteus.Corpus.Fetch do
   end
 
   @typedoc """
-  What the publisher announces for a file before any of it is fetched: its length, and
-  when it last changed.
+  What the publisher announces for a file before any of it is fetched: its length, when
+  it last changed, and the further headers the caller asked for, by their lowercase names.
   """
-  @type announced :: %{length: non_neg_integer(), last_modified: DateTime.t()}
+  @type announced :: %{
+          length: non_neg_integer(),
+          last_modified: DateTime.t(),
+          headers: %{String.t() => String.t()}
+        }
 
   @doc """
   Asks what the publisher announces for `url` without fetching it.
@@ -99,7 +109,13 @@ defmodule Pluteus.Corpus.Fetch do
   publishes no checksum (spec-05 §5.7), and the last-modified time is the date it states
   for the data. An answer missing either is an error naming which, because a file whose
   size nobody announced cannot be verified and one with no date cannot be placed in a
-  snapshot.
+  snapshot. So is an answer missing a header the caller asked for: a publisher that
+  dates or verifies its files by a header of its own has said neither without it.
+
+  Options:
+
+    * `:user_agent` — required; how the deployment names itself to the publisher.
+    * `:headers` — the further headers to read from the answer, such as `["etag"]`.
   """
   @spec head(String.t(), keyword()) ::
           {:ok, announced()}
@@ -107,6 +123,7 @@ defmodule Pluteus.Corpus.Fetch do
              {:status, pos_integer()} | {:not_announced, String.t()} | {:transport, term()}}
   def head(url, options) do
     user_agent = Keyword.fetch!(options, :user_agent)
+    asked = Keyword.get(options, :headers, [])
     headers = [{~c"user-agent", String.to_charlist(user_agent)}]
 
     case :httpc.request(
@@ -115,7 +132,7 @@ defmodule Pluteus.Corpus.Fetch do
            [{:timeout, @timeout} | http_options(url)],
            []
          ) do
-      {:ok, {{_version, 200, _reason}, headers, _body}} -> announced(headers)
+      {:ok, {{_version, 200, _reason}, headers, _body}} -> announced(headers, asked)
       {:ok, {{_version, status, _reason}, _headers, _body}} -> {:error, {:status, status}}
       {:error, reason} -> {:error, {:transport, reason}}
     end
@@ -185,14 +202,24 @@ defmodule Pluteus.Corpus.Fetch do
   The digest of a whole file, as lowercase hexadecimal: what a file already fetched is
   verified by where nothing more of it is fetched.
   """
-  @spec digest(Path.t(), atom()) :: String.t()
+  @spec digest(Path.t(), algorithm()) :: String.t()
   def digest(path, algorithm), do: path |> digests([algorithm]) |> Map.fetch!(algorithm)
 
-  defp announced(headers) do
+  defp announced(headers, asked) do
     with {:ok, length} <- announced_length(header(headers, "content-length")),
-         {:ok, last_modified} <- announced_date(header(headers, "last-modified")) do
-      {:ok, %{length: length, last_modified: last_modified}}
+         {:ok, last_modified} <- announced_date(header(headers, "last-modified")),
+         {:ok, further} <- announced_headers(headers, asked) do
+      {:ok, %{length: length, last_modified: last_modified, headers: further}}
     end
+  end
+
+  defp announced_headers(headers, asked) do
+    Enum.reduce_while(asked, {:ok, %{}}, fn name, {:ok, read} ->
+      case header(headers, name) do
+        nil -> {:halt, {:error, {:not_announced, name}}}
+        value -> {:cont, {:ok, Map.put(read, name, value)}}
+      end
+    end)
   end
 
   defp announced_length(nil), do: {:error, {:not_announced, "content-length"}}
@@ -351,16 +378,46 @@ defmodule Pluteus.Corpus.Fetch do
   end
 
   defp digests(path, algorithms) do
-    states = Map.new(algorithms, &{&1, :crypto.hash_init(&1)})
+    states = Map.new(algorithms, &{&1, initial(&1)})
 
     path
     |> File.stream!(1_048_576)
     |> Enum.reduce(states, fn chunk, states ->
-      Map.new(states, fn {algorithm, state} -> {algorithm, :crypto.hash_update(state, chunk)} end)
+      Map.new(states, fn {algorithm, state} -> {algorithm, updated(state, chunk)} end)
     end)
-    |> Map.new(fn {algorithm, state} ->
-      {algorithm, state |> :crypto.hash_final() |> Base.encode16(case: :lower)}
-    end)
+    |> Map.new(fn {algorithm, state} -> {algorithm, final(state)} end)
+  end
+
+  # An entity tag is the MD5 of each part's MD5 joined, a hyphen, and the number of parts,
+  # so it is kept as the part being digested, how much of it has arrived, and the MD5s
+  # of the parts before it.
+  defp initial({:etag, part_size}),
+    do: {:etag, part_size, :crypto.hash_init(:md5), 0, []}
+
+  defp initial(algorithm), do: {:hash, :crypto.hash_init(algorithm)}
+
+  defp updated({:hash, state}, chunk), do: {:hash, :crypto.hash_update(state, chunk)}
+
+  defp updated({:etag, part_size, part, filled, parts}, chunk) do
+    room = part_size - filled
+
+    if byte_size(chunk) < room do
+      {:etag, part_size, :crypto.hash_update(part, chunk), filled + byte_size(chunk), parts}
+    else
+      ending = binary_part(chunk, 0, room)
+      rest = binary_part(chunk, room, byte_size(chunk) - room)
+      whole = part |> :crypto.hash_update(ending) |> :crypto.hash_final()
+      updated({:etag, part_size, :crypto.hash_init(:md5), 0, [whole | parts]}, rest)
+    end
+  end
+
+  defp final({:hash, state}), do: state |> :crypto.hash_final() |> Base.encode16(case: :lower)
+
+  defp final({:etag, _part_size, part, filled, parts}) do
+    parts = if filled > 0, do: [:crypto.hash_final(part) | parts], else: parts
+    joined = :crypto.hash(:md5, parts |> Enum.reverse() |> IO.iodata_to_binary())
+
+    Base.encode16(joined, case: :lower) <> "-" <> Integer.to_string(length(parts))
   end
 
   defp http_options("https" <> _rest) do
