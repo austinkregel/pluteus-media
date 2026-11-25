@@ -41,6 +41,17 @@ defmodule Pluteus.Matching.RegistryTest do
       assert_raise KeyError, fn -> Registry.syntax!("isbn") end
     end
 
+    test "an IMDb title is at the level its type says: a series' at the serial work" do
+      assert Registry.syntax!("imdb_title") == :tconst
+      assert Registry.level_of_type("imdb_title", "tvSeries") == "serial_work"
+      assert Registry.level_of_type("imdb_title", "tvMiniSeries") == "serial_work"
+      assert Registry.level_of_type("imdb_title", "tvEpisode") == "work"
+      assert Registry.level_of_type("imdb_title", "movie") == "work"
+
+      # A type the publisher added after the registry was written is not guessed at.
+      assert_raise KeyError, fn -> Registry.level_of_type("imdb_title", "podcastSeries") end
+    end
+
     test "a writer naming a scheme the registry does not hold raises" do
       assert Registry.scheme!("musicbrainz_artist") == "musicbrainz_artist"
       assert_raise KeyError, fn -> Registry.scheme!("musicbrainz") end
@@ -147,6 +158,25 @@ defmodule Pluteus.Matching.RegistryTest do
 
       assert Registry.attribution!("open_library").licence_link ==
                "https://openlibrary.org/developers/licensing"
+    end
+
+    test "IMDb is dated by the run its files state, and verified by their entity tags" do
+      # §5.7: the publisher states no checksum, and S3 serves each file under the tag of
+      # an upload in parts of this size.
+      assert %{
+               from: "https://datasets.imdbws.com/",
+               files: ["title.basics.tsv.gz", "title.episode.tsv.gz"],
+               verified_by: {:etag, 8_388_608},
+               stated_by: {:header, "x-amz-meta-run-date"},
+               every_months: 1
+             } = Registry.fetch!("imdb")
+
+      assert Registry.match_file_keys!("imdb") == %{series: "imdbid"}
+
+      assert Registry.attribution!("imdb").statement ==
+               "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
+
+      assert Registry.attribution!("open_library").statement == nil
     end
 
     test "a file named for its snapshot's date is named, and its name read back, by it" do
