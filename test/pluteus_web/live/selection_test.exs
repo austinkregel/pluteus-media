@@ -214,8 +214,8 @@ defmodule PluteusWeb.SelectionTest do
     end
   end
 
-  # A set presents what it gathers, so a holding put in one is listed through the set from
-  # then on rather than as an entry of its own (`Pluteus.Browse.Entries`).
+  # A set the household made keeps things together without presenting them, so a holding
+  # put in one goes on being listed and says where in the set it is ([spec-10] §8.1).
   describe "Add to a set" do
     test "makes a set of them, then adds another at its end", %{
       conn: conn,
@@ -239,21 +239,78 @@ defmodule PluteusWeb.SelectionTest do
 
       [%{id: set, members: [first, second]}] = Sets.all(%Profile{})
       assert [first, second] == [one.work, two.work]
-      refute has_element?(live, "#select-#{one.work}")
+      assert has_element?(live, "#row-#{one.work}", "1 of 2 in Eleanor's wartime letters")
+      assert has_element?(live, "#row-#{two.work}", "2 of 2 in Eleanor's wartime letters")
+      refute has_element?(live, "#row-#{three.work}", "Eleanor's wartime letters")
+      assert has_element?(live, "#selection-count", "2 selected")
 
       select(live, three)
       live |> element("#selection-set") |> render_click()
       live |> element("#selection-set-panel") |> render_change(%{"set" => set})
 
-      assert has_element?(live, "#selection-set-#{set}-said", "2 in it now; these go at the end")
+      assert has_element?(
+               live,
+               "#selection-set-#{set}-said",
+               "2 in it now, two of these among them; the other one goes at the end"
+             )
+
       assert has_element?(live, "#selection-set-commit", "Add 1 to Eleanor's wartime letters")
 
       live |> element("#selection-set-panel") |> render_submit(%{})
 
-      assert has_element?(live, "#selection-notice", "Added one to Eleanor's wartime letters.")
+      assert has_element?(
+               live,
+               "#selection-notice",
+               "Added one to Eleanor's wartime letters. Two were in it already and keep their places."
+             )
+
       assert [%{members: members}] = Sets.all(%Profile{})
       assert members == [one.work, two.work, three.work]
+      assert has_element?(live, "#row-#{one.work}", "1 of 3 in Eleanor's wartime letters")
+      assert has_element?(live, "#row-#{three.work}", "3 of 3 in Eleanor's wartime letters")
     end
+
+    test "adds several to a set's end in the order the rows are listed", %{
+      conn: conn,
+      letters: [one, two, three]
+    } do
+      live = opened(conn)
+      select(live, one)
+      live |> element("#selection-set") |> render_click()
+
+      live
+      |> element("#selection-set-panel")
+      |> render_change(%{"set" => "new", "name" => "Ration papers"})
+
+      live |> element("#selection-set-panel") |> render_submit(%{})
+      [%{id: set}] = Sets.all(%Profile{})
+
+      live |> element("#selection-clear") |> render_click()
+      select(live, three)
+      select(live, two)
+      live |> element("#selection-set") |> render_click()
+      live |> element("#selection-set-panel") |> render_change(%{"set" => set})
+
+      assert has_element?(
+               live,
+               "#selection-set-#{set}-said",
+               "1 in it now; these go at the end, in the order they are listed"
+             )
+
+      listed = live |> render() |> listed_order([two.work, three.work])
+      live |> element("#selection-set-panel") |> render_submit(%{})
+
+      assert [%{members: members}] = Sets.all(%Profile{})
+      assert members == [one.work | listed]
+    end
+  end
+
+  # The given rows in the order the page lists them.
+  defp listed_order(html, works) do
+    Enum.sort_by(works, fn work ->
+      {at, _length} = :binary.match(html, ~s(id="row-#{work}"))
+      at
+    end)
   end
 
   describe "Verify now" do
