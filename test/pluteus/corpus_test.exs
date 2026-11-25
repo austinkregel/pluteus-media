@@ -44,9 +44,9 @@ defmodule Pluteus.CorpusTest do
     end
 
     test "a corpus nothing has been imported for has no current snapshot" do
-      Corpus.begin("discogs", ~D[2026-10-01])
+      Corpus.begin("wikidata", ~D[2026-10-01])
 
-      assert Corpus.current("discogs") == nil
+      assert Corpus.current("wikidata") == nil
     end
   end
 
