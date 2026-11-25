@@ -97,6 +97,10 @@ config :pluteus, Oban,
       # Open Library dumps monthly; the October 2026 dump's files were last modified two
       # days after the date it is named for, and the worker asks nothing until one is due.
       {"0 9 * * *", Pluteus.Workers.AcquireCorpus, args: %{corpus: "open_library"}},
+      # IMDb regenerates its datasets daily, the November 2026 files last modified at
+      # about 00:30–00:50 UTC, and not together; a day the two state different runs is
+      # one the worker begins nothing on and tries again.
+      {"0 2 * * *", Pluteus.Workers.AcquireCorpus, args: %{corpus: "imdb"}},
       # spec-05 §7: matching runs on a schedule over the catalog, never because of a render
       # or a search (§14).
       {"*/5 * * * *", Pluteus.Workers.KeyPositions},
@@ -107,7 +111,10 @@ config :pluteus, Oban,
       {"*/5 * * * *", Pluteus.Workers.ApplyMusic},
       {"1-59/5 * * * *", Pluteus.Workers.KeyBooks},
       {"2-59/5 * * * *", Pluteus.Workers.ResolveBooks},
-      {"3-59/5 * * * *", Pluteus.Workers.ApplyBooks}
+      {"3-59/5 * * * *", Pluteus.Workers.ApplyBooks},
+      {"2-59/5 * * * *", Pluteus.Workers.KeyTelevision},
+      {"3-59/5 * * * *", Pluteus.Workers.ResolveTelevision},
+      {"4-59/5 * * * *", Pluteus.Workers.ApplyTelevision}
     ]
   ]
 
