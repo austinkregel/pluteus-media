@@ -52,7 +52,26 @@
       "for": "spec-05 §4.4: an ISBN-13 checks modulo 10 and an ISBN-10 modulo 11, the length deciding which."
     },
     "geonames": { "level": "place", "several": false },
-    "imdb_title": { "level": "work", "several": false },
+    "imdb_title": {
+      "level": "work",
+      "several": false,
+      "syntax": "tconst",
+      "for": "spec-05 §4.1: an IMDb title is a film, a series or an episode, and the title's own type says which. A series' identifier is of its serial work and every other title's is of a work, so the level an answer is at is read from the type the publisher gives the title, by `levels_by_title_type`; `level` is the level of every type but a series'. An identifier is `tt` and at least seven digits.",
+      "levels_by_title_type": {
+        "tvSeries": "serial_work",
+        "tvMiniSeries": "serial_work",
+        "tvEpisode": "work",
+        "tvPilot": "work",
+        "tvMovie": "work",
+        "tvSpecial": "work",
+        "tvShort": "work",
+        "movie": "work",
+        "short": "work",
+        "video": "work",
+        "videoGame": "work"
+      },
+      "levels_by_title_type_for": "Every type title.basics gives a title in November 2026. A type outside these is one the publisher has added since, and answering it raises rather than guessing what it is a title of."
+    },
     "imdb_name": { "level": "agent", "several": false },
     "gcd_series": { "level": "serial_work", "several": false },
     "gcd_issue": { "level": "manifestation", "several": false },
@@ -231,10 +250,36 @@
       }
     },
     "imdb": {
-      "answers": ["imdb_title", "imdb_name"],
-      "terms": "Personal and non-commercial use only.",
+      "name": "IMDb",
+      "answers": ["imdb_title"],
+      "terms": "Personal and non-commercial use only, and the source acknowledged with the statement the publisher gives.",
+      "attribution": {
+        "for": "The publisher allows limited personal and non-commercial use of the datasets on condition that the source is acknowledged by including the statement below, which is shown word for word.",
+        "what": "Which series and which episode a holding is, from the identifier its match file states, read from the household's own copy.",
+        "link": "https://www.imdb.com/",
+        "licence": "Personal and non-commercial use",
+        "licence_link": "https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX",
+        "statement": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
+      },
       "acquisition": "fetched",
-      "advances": true
+      "advances": true,
+      "fetch": {
+        "for": "The publisher's datasets, regenerated daily under fixed names. title.basics gives every title's type, which says whether an identifier is a series' or a work's; title.episode gives each episode's series and its season and episode numbers within it. The other datasets — alternative titles, crew, principals, ratings and people — are not held, since nothing reads them.",
+        "from": "https://datasets.imdbws.com/",
+        "files": ["title.basics.tsv.gz", "title.episode.tsv.gz"],
+        "verified_by": "etag",
+        "part_size": 8388608,
+        "verified_by_for": "The publisher states no checksum. Each file is served from Amazon S3 under the entity tag of a multipart upload: the MD5 of its parts' MD5s joined, a hyphen, and the number of parts. A file is verified by computing that from what arrived, in parts of the size the publisher uploads in — the size that gives each file the number of parts its tag states, 7 for title.episode's 55,636,025 bytes and 28 for title.basics' 230,969,188 in November 2026, and which reproduced title.episode's tag exactly when it was checked on 2026-11-25. A tag naming no number of parts is an upload in one part, whose tag is the MD5 of the whole file.",
+        "stated_by": "header",
+        "header": "x-amz-meta-run-date",
+        "stated_by_for": "Each file states the date of the run that produced it in this header. The files are not regenerated together, so one may state a later run than the other for a while; they are one snapshot only where they state one date.",
+        "every_months": 1,
+        "every_months_for": "The datasets change daily, but a newer snapshot makes every match drawn from the older one due again (spec-05 §8.7), and a title keeps its identifier. A snapshot is due once the one in use is a month old, or where none is."
+      },
+      "keys": {
+        "for": "Where a holding states an IMDb title (spec-05 §9.2): the match file a media manager writes at the top of a show states the show's identifier among its own fields, and which season and episode each file under it is. The show's identifier is the series'; an episode's own is the one the publisher numbers in that series at that season and episode.",
+        "match_file_series": "imdbid"
+      }
     },
     "grand_comics_database": {
       "answers": ["gcd_series", "gcd_issue"],
