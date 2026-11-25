@@ -80,7 +80,7 @@
   },
 
   "corpora": {
-    "for": "Per corpus, from spec-05 §5.5 and §5.7: the schemes it answers, its terms, how it is acquired, and whether its snapshot advances. AcousticBrainz is not held: it is derived data nothing here reads yet.",
+    "for": "Per corpus, from spec-05 §5.5 and §5.7: the schemes it answers, its terms, how it is acquired, and whether its snapshot advances. AcousticBrainz is not held: it is derived data nothing here reads yet. Nor is Discogs: nothing a holding here carries names a Discogs release, master or artist, and nothing reads the release facts it states; its schemes stay, since a member may write one.",
     "musicbrainz": {
       "name": "MusicBrainz",
       "answers": [
@@ -159,12 +159,6 @@
           "isrc"
         ]
       }
-    },
-    "discogs": {
-      "answers": ["discogs_master", "discogs_release", "discogs_artist"],
-      "terms": "CC0.",
-      "acquisition": "fetched",
-      "advances": true
     },
     "wikidata": {
       "answers": ["wikidata"],
