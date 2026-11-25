@@ -65,6 +65,14 @@ defmodule Pluteus.Corpus.FetchTest do
 
     defp serve(conn, "/missing", _from), do: send_resp(conn, 404, "")
 
+    # A file announcing a header of its publisher's own beside its length and date.
+    defp serve(conn, "/announced", _from) do
+      conn
+      |> put_resp_header("last-modified", "Tue, 24 Nov 2026 00:48:21 GMT")
+      |> put_resp_header("x-run", "2026-11-24")
+      |> send_resp(200, @body)
+    end
+
     # A fixed address naming the newest snapshot by redirecting to it.
     defp serve(conn, "/latest", _from) do
       conn
@@ -114,6 +122,53 @@ defmodule Pluteus.Corpus.FetchTest do
       assert sha256 == :sha256 |> :crypto.hash(@body) |> Base.encode16(case: :lower)
       assert md5 == :md5 |> :crypto.hash(@body) |> Base.encode16(case: :lower)
       refute File.exists?(path <> ".partial")
+    end
+  end
+
+  describe "§5.7. A file served from an object store is digested as its entity tag" do
+    # Amazon S3's tag for an object uploaded in parts: the MD5 of each part's MD5 joined,
+    # a hyphen, and the number of parts.
+    defp tag(body, part_size) do
+      count = div(byte_size(body) + part_size - 1, part_size)
+
+      parts =
+        for index <- 0..(count - 1) do
+          from = index * part_size
+          :crypto.hash(:md5, binary_part(body, from, min(part_size, byte_size(body) - from)))
+        end
+
+      Base.encode16(:crypto.hash(:md5, IO.iodata_to_binary(parts)), case: :lower) <>
+        "-#{count}"
+    end
+
+    test "in parts of the size given, the last one short", %{origin: origin, destination: path} do
+      assert {:ok, %{digests: %{{:etag, 30_000} => digest}}} =
+               Fetch.file("#{origin}/whole", path,
+                 user_agent: "pluteus-test",
+                 digests: [{:etag, 30_000}]
+               )
+
+      assert digest == tag(@body, 30_000)
+      assert String.ends_with?(digest, "-4")
+    end
+
+    test "in parts the file divides into exactly", %{origin: origin, destination: path} do
+      {:ok, _arrived} = Fetch.file("#{origin}/whole", path, user_agent: "pluteus-test")
+
+      assert Fetch.digest(path, {:etag, 25_000}) == tag(@body, 25_000)
+      assert String.ends_with?(Fetch.digest(path, {:etag, 25_000}), "-4")
+    end
+  end
+
+  describe "§5.7. What a publisher announces is read before anything is fetched" do
+    test "the headers asked for, by name", %{origin: origin} do
+      assert {:ok, %{length: 100_000, headers: %{"x-run" => "2026-11-24"}}} =
+               Fetch.head("#{origin}/announced", user_agent: "pluteus-test", headers: ["x-run"])
+    end
+
+    test "an answer missing one asked for says which", %{origin: origin} do
+      assert Fetch.head("#{origin}/announced", user_agent: "pluteus-test", headers: ["etag"]) ==
+               {:error, {:not_announced, "etag"}}
     end
   end
 
