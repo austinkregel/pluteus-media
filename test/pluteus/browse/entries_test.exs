@@ -17,6 +17,7 @@ defmodule Pluteus.Browse.EntriesTest do
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
+  alias Pluteus.Sets
 
   describe "§8.1. A res is a browse entry where no other res presents it" do
     test "a holding nothing presents is an entry", %{} do
@@ -62,6 +63,32 @@ defmodule Pluteus.Browse.EntriesTest do
       %{film: film} = film_with_commentary("Stalker")
 
       assert film in all()
+    end
+
+    test "a set the household made is an entry, and so is each thing in it" do
+      # A set aggregates its members exactly as a release aggregates its tracks. What
+      # separates them is that placement categorized the release and nobody categorizes a
+      # set, so reading the relation alone would hide every holding a person put in one.
+      first = standalone("Letter to Marie", "document")
+      second = standalone("Ration book", "document")
+      {:ok, set} = Sets.make(Actor.current(), "Eleanor's wartime letters", [first, second])
+
+      listed = all()
+
+      assert set in listed
+      assert first in listed
+      assert second in listed
+    end
+
+    test "a release's tracks stay out though a household set holds one of them too" do
+      %{release: release, tracks: [track]} = release_of("Kind of Blue", ["So What"])
+      {:ok, set} = Sets.make(Actor.current(), "Sunday mornings", [track])
+
+      listed = all()
+
+      assert release in listed
+      assert set in listed
+      refute track in listed, "a track was listed beside the release that aggregates it"
     end
 
     test "a serial carries the entry and its issues do not" do
