@@ -79,6 +79,7 @@ defmodule Pluteus.Backup do
     musicbrainz.work musicbrainz.work_gid_redirect
     musicbrainz.isrc
     open_library.edition_isbn open_library.edition_work open_library.redirect
+    imdb.title imdb.episode
   )
 
   @doc """
