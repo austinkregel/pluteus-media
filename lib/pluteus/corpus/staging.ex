@@ -44,6 +44,21 @@ defmodule Pluteus.Corpus.Staging do
   end
 
   @doc """
+  Whether staging `snapshot` beside `schema` has begun: a staging schema is there, and is
+  this snapshot's. One another snapshot's import left is not, and beginning replaces it.
+  """
+  @spec begun?(String.t(), Snapshot.t()) :: boolean()
+  def begun?(schema, %Snapshot{id: id}) do
+    case Repo.query!(
+           "SELECT obj_description(oid, 'pg_namespace') FROM pg_namespace WHERE nspname = $1",
+           [staging(schema)]
+         ) do
+      %{rows: []} -> false
+      %{rows: [[owner]]} -> owner == Integer.to_string(id)
+    end
+  end
+
+  @doc """
   The tables staged so far for `snapshot`, each of them whole. A staging schema belonging
   to another snapshot raises.
   """
