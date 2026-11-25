@@ -90,6 +90,25 @@ defmodule PluteusWeb.PageControllerTest do
     assert html =~ "2026-11-06"
   end
 
+  test "GET /notices shows the statement a corpus's terms require, word for word", %{
+    conn: conn
+  } do
+    # IMDb allows its datasets' non-commercial use on condition that this statement is
+    # included; GeoNames requires none, and shows none.
+    for corpus <- ["imdb", "geonames"] do
+      corpus
+      |> Pluteus.Corpus.begin(~D[2026-11-24])
+      |> Pluteus.Corpus.verified(%{})
+      |> Pluteus.Corpus.imported()
+    end
+
+    html = conn |> get(~p"/notices") |> html_response(200)
+
+    assert html =~ ~s(id="notices-corpus-IMDb-statement")
+    assert html =~ "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
+    refute html =~ ~s(id="notices-corpus-GeoNames-statement")
+  end
+
   test "GET /notices credits no corpus the household does not hold", %{conn: conn} do
     html = conn |> get(~p"/notices") |> html_response(200)
 
