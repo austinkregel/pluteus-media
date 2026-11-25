@@ -56,14 +56,25 @@ defmodule Pluteus.Matching.Registry do
   The form a scheme's identifiers take (§4.4), where the phase that reads the scheme has
   recorded it. A scheme no phase reads yet has none, and asking raises.
   """
-  @spec syntax!(String.t()) :: :uuid | :isrc | :discid
+  @spec syntax!(String.t()) :: :uuid | :isrc | :discid | :tconst
   def syntax!(scheme) do
     case scheme |> scheme() |> Map.fetch!("syntax") do
       "uuid" -> :uuid
       "isrc" -> :isrc
       "discid" -> :discid
+      "tconst" -> :tconst
     end
   end
+
+  @doc """
+  The level an identifier of a scheme is at, where the scheme's level depends on what its
+  publisher says the identified thing is: an IMDb title's type says whether it is a
+  series or a work (§4.1). A type the registry does not name raises, since it is one the
+  publisher added after the registry was written and nothing here knows what it is.
+  """
+  @spec level_of_type(String.t(), String.t()) :: String.t()
+  def level_of_type(scheme, type),
+    do: scheme |> scheme() |> Map.fetch!("levels_by_title_type") |> Map.fetch!(type)
 
   @doc """
   The levels a scheme may identify.
@@ -86,13 +97,16 @@ defmodule Pluteus.Matching.Registry do
 
   @doc """
   How a corpus is credited where its terms oblige it (§6.4): what the household uses it
-  for, a link to its publisher, and its licence with a link to the licence.
+  for, a link to its publisher, its licence with a link to the licence, and the statement
+  its publisher requires shown word for word, where its terms require one and nil where
+  they do not.
   """
   @spec attribution!(String.t()) :: %{
           what: String.t(),
           link: String.t(),
           licence: String.t(),
-          licence_link: String.t()
+          licence_link: String.t(),
+          statement: String.t() | nil
         }
   def attribution!(corpus) do
     entry = corpus |> corpus() |> Map.fetch!("attribution")
@@ -101,7 +115,8 @@ defmodule Pluteus.Matching.Registry do
       what: Map.fetch!(entry, "what"),
       link: Map.fetch!(entry, "link"),
       licence: Map.fetch!(entry, "licence"),
-      licence_link: Map.fetch!(entry, "licence_link")
+      licence_link: Map.fetch!(entry, "licence_link"),
+      statement: Map.get(entry, "statement")
     }
   end
 
@@ -140,11 +155,13 @@ defmodule Pluteus.Matching.Registry do
   states the snapshot's date (§5.7, §15).
 
   A file is verified by its size against the length announced for it, by its SHA-256
-  against the publisher's checksum file, or by its SHA-1 against the file list the
-  Internet Archive keeps for an item. The date is the last-modified time the files agree
-  on, the name of the directory a pointer file names, where the publisher keeps each
-  snapshot in a directory of its own, or the file a fixed address redirects to, where the
-  publisher names each snapshot's files for its date.
+  against the publisher's checksum file, by its SHA-1 against the file list the Internet
+  Archive keeps for an item, or by the entity tag Amazon S3 announces for it, computed in
+  parts of the size given. The date is the last-modified time the files agree on, the
+  name of the directory a pointer file names, where the publisher keeps each snapshot in
+  a directory of its own, the file a fixed address redirects to, where the publisher
+  names each snapshot's files for its date, or the date a response header states, which
+  the files agree on.
 
   A file named for its snapshot's date writes `{stated_on}` where the date goes, and
   `named/2` gives the name a snapshot's file has.
@@ -155,8 +172,13 @@ defmodule Pluteus.Matching.Registry do
   @spec fetch!(String.t()) :: %{
           from: String.t(),
           files: [String.t()],
-          verified_by: :size | {:sha256, String.t()} | {:files_xml, String.t()},
-          stated_by: :last_modified | {:pointer, String.t()} | {:redirect, String.t()},
+          verified_by:
+            :size | {:sha256, String.t()} | {:files_xml, String.t()} | {:etag, pos_integer()},
+          stated_by:
+            :last_modified
+            | {:pointer, String.t()}
+            | {:redirect, String.t()}
+            | {:header, String.t()},
           every_months: pos_integer()
         }
   def fetch!(corpus) do
@@ -230,6 +252,16 @@ defmodule Pluteus.Matching.Registry do
   end
 
   @doc """
+  Where a holding states a title a corpus answers through the match file a media manager
+  writes at the top of a show (§9.2): the match file's field naming the series.
+  """
+  @spec match_file_keys!(String.t()) :: %{series: String.t()}
+  def match_file_keys!(corpus) do
+    entry = corpus |> corpus() |> Map.fetch!("keys")
+    %{series: Map.fetch!(entry, "match_file_series")}
+  end
+
+  @doc """
   What is held of a corpus published as a database dump: the schema sequence the held
   tables are written for, and the tables, in the order they are loaded.
   """
@@ -271,10 +303,12 @@ defmodule Pluteus.Matching.Registry do
   defp verified_by("size", _entry), do: :size
   defp verified_by("sha256", entry), do: {:sha256, Map.fetch!(entry, "checksums")}
   defp verified_by("files_xml", entry), do: {:files_xml, Map.fetch!(entry, "checksums")}
+  defp verified_by("etag", entry), do: {:etag, Map.fetch!(entry, "part_size")}
 
   defp stated_by("last_modified", _entry), do: :last_modified
   defp stated_by("pointer", entry), do: {:pointer, Map.fetch!(entry, "pointer")}
   defp stated_by("redirect", entry), do: {:redirect, Map.fetch!(entry, "redirect")}
+  defp stated_by("header", entry), do: {:header, Map.fetch!(entry, "header")}
 
   @stated_on "{stated_on}"
 
