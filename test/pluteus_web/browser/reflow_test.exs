@@ -1,0 +1,114 @@
+defmodule PluteusWeb.Browser.ReflowTest do
+  @moduledoc """
+  The interface is complete at 320 CSS pixels ([spec-10] §4.2, through WCAG 2.2 §1.4.10).
+
+  The shell is `overflow-hidden`, so a control laid out past the viewport's edge is not
+  scrolled to: it is cut off, and nothing reaches it. The one exception is a container
+  that scrolls along that axis itself — the tab bar, which carries every mode and scrolls
+  rather than choosing four of them — where an element beyond the edge is one swipe away.
+
+  So what is measured is every element in the shell that ends past the edge with no
+  scrolling container between it and the shell, against a release actually playing, which
+  is when the transport draws all of its controls.
+  """
+
+  use PluteusWeb.BrowserCase
+
+  alias Pluteus.Catalog
+  alias Pluteus.Ingest
+  alias Pluteus.Ingest.Normalize
+  alias Pluteus.IngestFixtures
+
+  @cut_off """
+  const width = window.innerWidth;
+  const shell = document.querySelector("#shell");
+  const scrolls = (e) => {
+    for (let a = e.parentElement; a && a !== shell; a = a.parentElement) {
+      const x = getComputedStyle(a).overflowX;
+      if ((x === "auto" || x === "scroll") && a.scrollWidth > a.clientWidth) return true;
+    }
+    return false;
+  };
+  const named = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() +
+    (e.closest("[id]") ? " in #" + e.closest("[id]").id : "");
+  const drawn = [...shell.querySelectorAll("*")].filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+  });
+  return {
+    drawn: drawn.length,
+    cut: drawn
+      .filter((e) => e.getBoundingClientRect().right > width + 0.5 && !scrolls(e))
+      .map((e) => named(e) + " to " + Math.round(e.getBoundingClientRect().right))
+  };
+  """
+
+  describe "§4.2. Complete at 320 CSS pixels" do
+    test "nothing in the shell is cut off past the viewport's edge while music plays" do
+      release = a_release!()
+      browser = open!("/everything?category=album", width: 320, height: 640)
+
+      Browser.click(browser, "#play-#{release}")
+      begun!(browser)
+
+      assert_nothing_cut_off(browser)
+    end
+
+    test "nor while spoken word plays, which the transport gives a speed" do
+      # §12.3 gives a speed to the categories that carry spoken word and to nothing else,
+      # so a recording of music never draws the one control most likely to run wide.
+      book = a_reading!()
+      browser = open!("/works/#{book}/play", width: 320, height: 640)
+
+      Browser.click(browser, "#listening-start")
+      begun!(browser)
+
+      assert Browser.showing?(browser, "#transport-speed")
+      assert_nothing_cut_off(browser)
+    end
+
+    test "and the top bar's menu opens inside the edge, with the way to the notices in it" do
+      browser = open!("/everything", width: 320, height: 640)
+
+      Browser.click(browser, "#contexts-top-bar-summary")
+
+      # Drawn, and not merely present: the link is in the document with the menu closed.
+      %{"x" => x, "width" => width, "height" => height} = Browser.box(browser, "#top-bar-notices")
+
+      assert width > 0 and height >= 48, "the link is not drawn at a target's size"
+      assert x >= 0 and x + width <= 320, "the link runs past the edge, from #{x} for #{width}"
+      assert_nothing_cut_off(browser)
+    end
+  end
+
+  defp begun!(browser) do
+    Browser.await(browser, """
+    const m = document.querySelector("#transport-medium");
+    return !!m && !m.paused && m.currentTime > 0.3;
+    """)
+  end
+
+  defp assert_nothing_cut_off(browser) do
+    %{"drawn" => drawn, "cut" => cut} = Browser.evaluate(browser, @cut_off)
+
+    assert drawn > 0, "nothing was drawn, so this asserts nothing"
+    assert cut == [], "cut off past the 320px edge, where nothing reaches them: #{inspect(cut)}"
+  end
+
+  # A reading placed and normalized from the inbox, answered as its work.
+  defp a_reading! do
+    inbox = IngestFixtures.inbox!()
+
+    IngestFixtures.drop!(
+      inbox,
+      "#{IngestFixtures.unique_prefix()}/earthsea.m4b",
+      IngestFixtures.reading(tags: %{"artist" => "Ursula K. Le Guin"})
+    )
+
+    [id] = inbox |> IngestFixtures.acquire_settled!() |> IngestFixtures.acquired()
+    IngestFixtures.place_all!(inbox)
+    Normalize.normalize_due()
+
+    id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
+  end
+end
