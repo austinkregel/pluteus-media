@@ -92,6 +92,31 @@ defmodule PluteusWeb.Browser.FocusTest do
                Enum.map_join(found, "\n", &"  #{&1}")
     end
 
+    test "no two elements in the document share an id" do
+      # The chrome draws the modes twice, in the rail and in the tab bar, and the hook
+      # restores focus to whichever element `getElementById` answers first. An id two
+      # elements carry sends focus to the one the person was not on. A narrowed page with
+      # something playing and the queue open, so the chips and the transport's controls
+      # are in the document beside both sets of modes.
+      browser = playing!(a_release!())
+
+      Browser.click(browser, "#transport-queue-toggle")
+      Browser.await(browser, ~s|return !!document.querySelector("#transport-queue li button")|)
+
+      %{"ids" => ids, "shared" => shared} =
+        Browser.evaluate(browser, """
+        const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+        const seen = new Set();
+        const shared = new Set();
+        for (const id of ids) { if (seen.has(id)) shared.add(id); seen.add(id); }
+        return {ids: ids.length, shared: [...shared]};
+        """)
+
+      assert ids > 0, "the document carries no ids, so this asserts nothing"
+      assert Browser.showing?(browser, "#narrowed-category-album")
+      assert shared == [], "these ids are carried by more than one element: #{inspect(shared)}"
+    end
+
     test "an element that survives a patch keeps focus", %{principal: principal} do
       # Focus in the chrome, the patch in the surface: §17.7's walk has to cross between
       # them, which is why the hook is mounted on the shell that holds both.
