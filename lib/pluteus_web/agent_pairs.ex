@@ -1,0 +1,384 @@
+defmodule PluteusWeb.AgentPairs do
+  @moduledoc """
+  What a pair of agents is said to be, wherever it is shown (spec-03 §8.3's *same agent*):
+  on the findings surface, on the page of the agent kept, and in the finder an agent's
+  page raises a pair from.
+
+  Each half is named by the name it is shown under, counted by what it is credited on in
+  the word the registry counts that kind of thing by, and said to be named by whoever
+  named it — the source identifying it, the household, or the files' tags — since that
+  is what tells two records of one name apart.
+
+  The one level is said in the words of what the two are: an artist, or the person or
+  group one of them is known to be. What deciding it would do is read from
+  `Pluteus.Dedup.plan/4`, as every level of a holding is, and a refusal is said in words
+  that name the record to keep instead.
+  """
+
+  import Ecto.Query, only: [from: 2]
+  import PluteusWeb.Words, only: [listed: 1]
+
+  alias Pluteus.Catalog
+  alias Pluteus.Catalog.Credit
+  alias Pluteus.Catalog.Expression
+  alias Pluteus.Catalog.Nomen
+  alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Res
+  alias Pluteus.Catalog.Resolution
+  alias Pluteus.Dedup
+  alias Pluteus.Dedup.Agents
+  alias Pluteus.Dedup.Candidate
+  alias Pluteus.Ingest.Place
+  alias Pluteus.Lifecycle.RecycledRes
+  alias Pluteus.Lifecycle.Tombstone
+  alias Pluteus.Matching.Registry, as: Matching
+  alias Pluteus.Repo
+  alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.Native
+  alias PluteusWeb.Pairs
+  alias PluteusWeb.Surfaces.Agent
+
+  # As many as a finder offers before a person narrows what they typed.
+  @offered 8
+
+  @doc """
+  A pair of agents as its card says it.
+  """
+  @spec card(Candidate.t(), Profile.t()) :: map()
+  def card(%Candidate{} = candidate, %Profile{} = profile) do
+    halves = halves([candidate.left_id, candidate.right_id], profile)
+    noun = noun(halves)
+
+    %{
+      id: candidate.id,
+      candidate: candidate,
+      kind: :agents,
+      glyph: "hero-user",
+      halves: halves,
+      words: %{levels: %{same_agent: "The same #{noun}"}, noun: noun},
+      attempted: attempted(candidate, noun, profile),
+      happened: happened(candidate, halves, noun)
+    }
+  end
+
+  @doc """
+  What deciding the pair would do keeping the half named `kept`, as the one level a pair
+  of agents is decided at.
+  """
+  @spec levels(map(), Ecto.UUID.t(), Ecto.UUID.t()) :: [map()]
+  def levels(card, kept_id, principal_id) do
+    {kept, other} = kept_and_other(card.halves, kept_id)
+    label = card.words.levels.same_agent
+
+    case Dedup.plan(card.id, :same_agent, principal_id, kept: kept.id) do
+      {:ok, plan} ->
+        [%{level: :same_agent, label: label, said: described(plan, kept, other, card.words.noun)}]
+
+      {:error, reason} ->
+        [%{level: :same_agent, label: label, refused: refused(reason, kept, other)}]
+    end
+  end
+
+  @doc """
+  The agents a finder on an agent's page offers for what a person typed: every other live
+  agent carrying a name containing it, each said as a half of a pair is, with the reason
+  it could not be the same where one says so whichever were kept.
+  """
+  @spec offers(Ecto.UUID.t(), String.t(), Profile.t()) :: [map()]
+  def offers(agent_id, typed, %Profile{} = profile) do
+    case String.trim(typed) do
+      "" ->
+        []
+
+      typed ->
+        ids = named_like(typed, agent_id)
+
+        for half <- halves(ids, profile) do
+          Map.put(half, :refused, refused_either_way(agent_id, half))
+        end
+    end
+  end
+
+  @doc """
+  The half named, and the other one.
+  """
+  @spec kept_and_other([map()], Ecto.UUID.t()) :: {map(), map()}
+  def kept_and_other([%{id: id} = kept, other], id), do: {kept, other}
+  def kept_and_other([other, %{id: id} = kept], id), do: {kept, other}
+
+  @doc """
+  The pairs deciding an agent is the same as another that it is a half of, with what was
+  decided: what its page shows, and changes with "Not right?".
+  """
+  @spec decided_on(Ecto.UUID.t()) :: [Candidate.t()]
+  def decided_on(agent_id) do
+    agent_id
+    |> Dedup.involving()
+    |> Enum.filter(&(&1.decision == :same_agent))
+    |> Enum.sort_by(& &1.decided_at, DateTime)
+  end
+
+  @doc """
+  What an agent's page says of a decision that it and another are one: the other, who
+  decided it, and when.
+  """
+  @spec decision_said(map(), Ecto.UUID.t(), Profile.t()) :: String.t()
+  def decision_said(card, agent_id, profile) do
+    [other] = Enum.reject(card.halves, &(&1.id == agent_id))
+    by = Pairs.proposer(card.candidate.decided_by, profile)
+    on = Calendar.strftime(card.candidate.decided_at, "%-d %B %Y")
+
+    "One #{card.words.noun} with #{other.name}, decided by #{by} on #{on}"
+  end
+
+  defp named_like(typed, except) do
+    pattern = "%" <> String.replace(typed, ~w(\\ % _), &("\\" <> &1)) <> "%"
+    gone = from(r in RecycledRes, select: r.res_id)
+    purged = from(t in Tombstone, select: t.res_id)
+    agents = Agents.kinds()
+
+    Repo.all(
+      from n in Nomen,
+        join: r in Res,
+        on: r.id == n.res_id,
+        where: is_nil(n.scheme) and ilike(n.nomen_string, ^pattern),
+        where: r.kind in ^agents and r.id != ^except,
+        where: r.id not in subquery(gone) and r.id not in subquery(purged),
+        group_by: r.id,
+        order_by: [fragment("min(lower(?))", n.nomen_string), r.id],
+        limit: @offered,
+        select: r.id
+    )
+  end
+
+  defp halves(ids, profile) do
+    names = Resolution.resolve_many(ids, profile)
+    kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
+
+    for id <- ids do
+      kind = Map.fetch!(kinds, id)
+      nomen = Map.fetch!(names, id)
+      source = identified_by(id)
+      credited = credited_on(id)
+
+      %{
+        id: id,
+        kind: kind,
+        name: nomen.nomen_string,
+        credited: credited,
+        label: "#{nomen.nomen_string}, credited on #{credited}",
+        at: "/#{Map.fetch!(Native.paths(), kind)}/#{id}",
+        source: source,
+        named_by: named_by(nomen, source),
+        origin: origin(nomen, source)
+      }
+    end
+  end
+
+  # The source whose identifier the agent carries, where it carries one.
+  defp identified_by(agent_id) do
+    schemes = Agents.agent_schemes()
+
+    case Repo.one(
+           from n in Nomen,
+             where: n.res_id == ^agent_id and n.scheme in ^schemes,
+             order_by: n.scheme,
+             limit: 1,
+             select: n.scheme
+         ) do
+      nil -> nil
+      scheme -> Matching.issuer!(scheme)
+    end
+  end
+
+  defp origin(_nomen, source) when is_binary(source), do: "identified by #{source}"
+  defp origin(%Nomen{provenance: :local}, nil), do: "named by the household"
+  defp origin(%Nomen{}, nil), do: "named by the files' tags"
+
+  # Whoever named it: a name the household gave is the household's whatever identifies the
+  # record (spec-10 §15.3).
+  defp named_by(%Nomen{provenance: :local}, _source), do: "As the household names it"
+  defp named_by(%Nomen{}, source) when is_binary(source), do: "As #{source} names it"
+  defp named_by(%Nomen{}, nil), do: "As the files' tags name it"
+
+  # What the agent is credited on, counted by the word the registry counts that kind of
+  # thing by where all of it is one kind, and as holdings otherwise.
+  defp credited_on(agent_id) do
+    works =
+      Repo.all(
+        from c in Credit,
+          left_join: e in Expression,
+          on: e.id == c.expression_id,
+          where: c.agent_id == ^agent_id,
+          distinct: true,
+          select: coalesce(c.work_id, e.work_id)
+      )
+
+    categories =
+      works
+      |> Catalog.categories_of_many()
+      |> Enum.flat_map(fn {_work, categories} ->
+        for c <- categories, c.scheme == Place.category_scheme(), do: c.value
+      end)
+      |> Enum.uniq()
+
+    "#{length(works)} #{counted(categories, length(works))}"
+  end
+
+  defp counted([category], 1), do: String.downcase(Surfaces.category_icon(category).one)
+  defp counted([category], _many), do: Surfaces.category_icon(category).counted
+  defp counted(_several_or_none, 1), do: "holding"
+  defp counted(_several_or_none, _many), do: "holdings"
+
+  # An artist is not yet known to be a person or a group, so a pair one of whose halves is
+  # known to be one is a pair of that.
+  defp noun(halves) do
+    kinds = Enum.map(halves, & &1.kind)
+    narrowed = Enum.find(kinds, &(&1 != :artist))
+
+    (narrowed || :artist) |> Agent.kind_word() |> String.downcase()
+  end
+
+  defp nouns("person"), do: "people"
+  defp nouns(noun), do: noun <> "s"
+
+  defp article(<<first::utf8, _rest::binary>>) when first in ~c"aeiou", do: "an"
+  defp article(_noun), do: "a"
+
+  @doc """
+  What a finder says it found for what was typed, which is also what the page announces:
+  how many, or that nobody else carries a name holding it. Nothing typed says nothing.
+  """
+  @spec found_said(String.t(), [map()], atom()) :: String.t()
+  def found_said("", _offers, _kind), do: ""
+
+  def found_said(_found, [], kind),
+    do: "No other #{kind |> Agent.kind_word() |> String.downcase()} carries a name holding that."
+
+  def found_said(_found, [_one], kind),
+    do: "One #{kind |> Agent.kind_word() |> String.downcase()} known by that."
+
+  def found_said(_found, offers, kind),
+    do:
+      "#{length(offers)} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that."
+
+  defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, profile),
+    do: "Proposed by #{Pairs.proposer(principal, profile)}"
+
+  defp attempted(%Candidate{signal: :shared_name}, noun, _profile),
+    do: "Two #{nouns(noun)} of one name"
+
+  defp happened(%Candidate{decision: nil, signal: :shared_name}, halves, noun) do
+    case Enum.find_value(halves, & &1.source) do
+      nil ->
+        "Two #{nouns(noun)} carry the same name. A name shared is not proof they are one. " <>
+          "Nobody has decided."
+
+      source ->
+        "The #{noun} #{source} identifies and #{article(noun)} #{noun} the files' tags name " <>
+          "carry the same name. A name shared is not proof they are one. Nobody has decided."
+    end
+  end
+
+  defp happened(%Candidate{decision: nil}, _halves, noun),
+    do: "Two #{nouns(noun)} may be one. Nobody has decided."
+
+  defp happened(%Candidate{decision: :same_agent}, [left, right], noun),
+    do:
+      "#{left.name} and #{right.name} were decided to be one #{noun}. What that emptied is " <>
+        "in the recycle bin."
+
+  defp happened(%Candidate{decision: :distinct}, [left, right], _noun),
+    do: "#{left.name} and #{right.name} were decided not to be the same."
+
+  defp described(plan, kept, other, noun) do
+    moved = plan["moved"]
+    credits = length(moved["credits"])
+
+    rest =
+      Enum.sum(
+        for key <-
+              ~w(associations associations_dropped annotations_on annotations_for derivations stars stars_dropped ratings ratings_dropped),
+            do: length(moved[key])
+      )
+
+    names = other_names(other.id, kept.id)
+
+    [
+      credits > 0 &&
+        "Every credit naming #{other.name} moves to the one #{noun}: #{credits} in all.",
+      rest > 0 &&
+        "Everything else that names #{other.name} moves with them, anyone's stars among it.",
+      names != [] &&
+        "The name #{listed(names)} stays, as one the #{noun} is also known as, so a search " <>
+          "for it still finds them.",
+      "Files credited either way go on arriving under the one #{noun}.",
+      "#{other.name} goes to the recycle bin."
+    ]
+    |> Enum.filter(&is_binary/1)
+  end
+
+  # The names the other record carries that the kept one does not, which the decision
+  # copies across.
+  defp other_names(other, kept) do
+    gone = from(r in RecycledRes, select: r.res_id)
+
+    held =
+      from n in Nomen, where: n.res_id == ^kept and is_nil(n.scheme), select: n.nomen_string
+
+    Repo.all(
+      from n in Nomen,
+        where: n.res_id == ^other and is_nil(n.scheme) and n.id not in subquery(gone),
+        where: n.nomen_string not in subquery(held),
+        order_by: n.nomen_string,
+        distinct: true,
+        select: n.nomen_string
+    )
+  end
+
+  # A pair already decided not to be the same is not raised again, so it is offered as
+  # refused rather than refused once chosen.
+  defp refused_either_way(agent_id, half) do
+    [left, right] = Enum.sort([agent_id, half.id])
+
+    cond do
+      Repo.exists?(
+        from c in Candidate,
+          where: c.left_id == ^left and c.right_id == ^right and c.decision == :distinct
+      ) ->
+        "These two were decided not to be the same"
+
+      reason = Agents.refused_either_way(agent_id, half.id) ->
+        refused(reason, nil, half)
+
+      true ->
+        nil
+    end
+  end
+
+  # Each reason a decision about two agents gives, in words that say which record to keep
+  # instead where keeping the other would do. A reason with no clause raises.
+  defp refused({:identified_as_two, scheme}, _kept, _other) do
+    source = Matching.issuer!(scheme)
+    "Both carry a #{source} identifier, and #{source} names them as two"
+  end
+
+  defp refused(:kinds_differ, _kept, _other),
+    do: "One is known to be a person and the other a group, which no decision makes one"
+
+  defp refused(:kept_is_less_specific, kept, other) do
+    kind = Agent.kind_word(other.kind) |> String.downcase()
+
+    "#{kept.name} is known only as an artist and #{other.name} as a #{kind}, and a record " <>
+      "is narrowed but never widened, so keep #{other.name}'s record and the name it has"
+  end
+
+  defp refused(:other_is_a_principal, _kept, other),
+    do: "#{other.name} is the person a principal acts as, so keep its record and the name it has"
+
+  defp refused(:other_is_a_source, _kept, other),
+    do: "#{other.name} is a source matching reads, so keep its record and the name it has"
+
+  defp refused(:other_is_the_household, _kept, other),
+    do: "#{other.name} is the household itself, so keep its record and the name it has"
+end
