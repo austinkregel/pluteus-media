@@ -52,6 +52,16 @@ defmodule Pluteus.Matching.RegistryTest do
       assert_raise KeyError, fn -> Registry.level_of_type("imdb_title", "podcastSeries") end
     end
 
+    test "every scheme identifying an agent names who issues it" do
+      # spec-03 §8.3 refuses two agents their issuer identifies as two, and says so by name.
+      for scheme <- Registry.schemes(), Registry.level(scheme) == "agent" do
+        assert is_binary(Registry.issuer!(scheme)), "#{scheme} names no issuer"
+      end
+
+      assert Registry.issuer!("musicbrainz_artist") == "MusicBrainz"
+      assert_raise KeyError, fn -> Registry.issuer!("isbn") end
+    end
+
     test "a writer naming a scheme the registry does not hold raises" do
       assert Registry.scheme!("musicbrainz_artist") == "musicbrainz_artist"
       assert_raise KeyError, fn -> Registry.scheme!("musicbrainz") end
