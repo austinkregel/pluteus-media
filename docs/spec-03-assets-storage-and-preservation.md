@@ -318,6 +318,7 @@ A decision names the level at which the two are one:
 | *same manifestation* | one manifestation | move the digital items and items under one manifestation |
 | *same expression* | one expression | move the manifestations under one expression |
 | *same work* | one work | move the expressions under one work |
+| *same agent* | one agent | move every reference to the other agent onto the one kept |
 | *distinct* | not the same | recorded, and not asked again |
 
 A candidate matching raises from a resemblance MAY instead propose an association
@@ -360,6 +361,27 @@ Children are every res one level below, so a manifestation's are its digital
 items and its items alike. Moving one kind and not the other would leave the res
 that was decided away still holding something, and therefore still live — two
 rows surviving a decision that says they are one.
+
+A pair of two agents (spec-01 §3.1) is decided *same agent* or *distinct* and at
+no other level, and a pair of an agent and a holding is not a pair. An agent has
+no children; what it holds is the references naming it, and *same agent* moves
+every one of them onto the agent kept: the credits, the works it is a creator
+of, the keys placement finds it by (spec-04 §6.4) — so a file carrying either
+agent's key arrives under the one kept — the associations it is either side of,
+what is written about it, and the stars and ratings given to it. Where a
+reference would become one the kept agent already has, the kept agent's stands
+and the other's is recorded and removed. The other agent's names are copied onto
+the one kept, so a name the files gave it still finds the agent, and the kept
+agent is shown by the name it was shown by. The other agent, holding nothing, is
+recycled, and the decision is reversed as every other is.
+
+*same agent* is refused, before anything moves, for two agents each carrying an
+identifier in a scheme the matching registry gives an agent once whose values
+differ, since that source names them as two; for a person and a collective
+agent; for keeping an agent known only as an artist over one known to be a
+person or a collective agent, since a kind is narrowed and never widened; and
+for recycling an agent that is a principal's person, a matching source
+([spec-05] §3.1), or the household.
 
 This follows spec-01 §7.5's pattern, where an automatic match and a human
 correction are separate rows and the correction wins by preference rather than by
@@ -409,11 +431,15 @@ than building one per media type.
 12. Deduplication produces candidates and never merges automatically; a resolved
     decision survives a subsequent detection run.
 13. A decision names one of *same holding*, *same manifestation*, *same
-    expression*, *same work* or *distinct*, and resolving it moves children under
+    expression*, *same work*, *same agent* or *distinct*, and resolving it moves children under
     the surviving res, recycles only what is left holding nothing, purges
     nothing, and deletes no asset.
 14. A pair decided *distinct* is not raised again, by a detection run or by
     matching.
+15. A pair of agents decided *same agent* leaves no reference naming the other
+    agent, keeps a file carrying either agent's key arriving under the one kept,
+    and is reversed exactly; each of its refusals is refused before anything
+    moves.
 
 ---
 
