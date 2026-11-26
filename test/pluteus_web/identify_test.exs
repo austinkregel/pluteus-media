@@ -3,9 +3,8 @@ defmodule PluteusWeb.IdentifyTest do
   Who a rendered request is from, on a surface where refusing is not the only answer
   available.
 
-  spec-10 Annex A.8.1 requires the vendored glyph set's notices appear in the interface
-  and the design language is the household's, so those pages answer a request that
-  carries no identity at all. What must not follow from that is a forged or
+  The design language and §4.4's question are the household's, so those pages answer a
+  request that carries no identity at all. What must not follow from that is a forged or
   misconfigured proxy header being read as an absent one, which would hand an anonymous
   render to whoever guessed the header's name.
   """
