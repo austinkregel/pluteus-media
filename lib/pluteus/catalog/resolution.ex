@@ -270,8 +270,16 @@ defmodule Pluteus.Catalog.Resolution do
   # relation to the profile's language. As a tiebreak it would also contradict
   # Profile: under a profile naming no language it would score an untagged nomen
   # above a tagged one, preferring the names a nil language does not ask for.
+  #
+  # A name comes before an identifier. An external identifier is a nomen (§4.3), and an
+  # agent placed from a tagged file carries its MusicBrainz identifier beside the name it
+  # was credited by, both written by one placement and so of one layer and provenance:
+  # without this the identifier's own row id would decide whether the agent is shown as
+  # its name or as a code, which is §7.4's label fabricated from an identifier that was
+  # never a name. A res carrying only identifiers is still shown by one.
   defp rank(nomen) do
     {
+      if(is_nil(nomen.scheme), do: 0, else: 1),
       layer(nomen),
       Enum.find_index(Nomen.provenance_rank(), &(&1 == nomen.provenance)),
       nomen.id
