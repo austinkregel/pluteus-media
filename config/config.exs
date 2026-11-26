@@ -87,6 +87,9 @@ config :pluteus, Oban,
       {"20 * * * *", Pluteus.Workers.EvictPresentationAssets},
       # spec-01 §14.1: the recycle-bin window closes on its own.
       {"0 3 * * *", Pluteus.Workers.PurgeExpired},
+      # spec-03 §8.3: what may be held twice, and agents of one name, are raised as pairs
+      # for a person to decide.
+      {"40 * * * *", Pluteus.Workers.DetectDuplicates},
       # spec-05 §5.7: a fetched corpus is fetched on a schedule. Daily, after GeoNames
       # regenerates its dump at about 02:50 UTC; the worker asks the publisher nothing on
       # a day the corpus is not due.
