@@ -23,6 +23,7 @@ defmodule PluteusWeb.Pairs do
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
+  alias Pluteus.Dedup.Agents
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
@@ -32,6 +33,7 @@ defmodule PluteusWeb.Pairs do
   alias Pluteus.Repo
   alias Pluteus.Representation.ComposedName
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.AgentPairs
   alias PluteusWeb.Members
 
   @levels ~w(same_work same_expression same_manifestation same_holding)a
@@ -82,12 +84,20 @@ defmodule PluteusWeb.Pairs do
   """
   @spec card(Candidate.t(), Profile.t()) :: map()
   def card(%Candidate{} = candidate, %Profile{} = profile) do
+    if Agents.agent?(candidate.left_id),
+      do: AgentPairs.card(candidate, profile),
+      else: holdings_card(candidate, profile)
+  end
+
+  defp holdings_card(candidate, profile) do
     halves = halves(candidate, profile)
     words = Surfaces.sameness(shared_category(halves))
 
     %{
       id: candidate.id,
       candidate: candidate,
+      kind: :holdings,
+      glyph: "hero-square-2-stack",
       halves: halves,
       words: words,
       attempted: attempted(candidate, profile),
@@ -96,10 +106,20 @@ defmodule PluteusWeb.Pairs do
   end
 
   @doc """
+  The levels a card's pair may be decided at: a holding's four, or an agent's one.
+  """
+  @spec levels_of(map()) :: [Dedup.level()]
+  def levels_of(%{kind: :agents}), do: [:same_agent]
+  def levels_of(%{kind: :holdings}), do: @levels
+
+  @doc """
   What deciding the pair at each level would do, keeping the half named `kept`: each
   level's label, and either the sentences that describe it or the reason it is refused.
   """
   @spec levels(map(), Ecto.UUID.t(), Ecto.UUID.t()) :: [map()]
+  def levels(%{kind: :agents} = card, kept_id, principal_id),
+    do: AgentPairs.levels(card, kept_id, principal_id)
+
   def levels(card, kept_id, principal_id) do
     {kept, other} = kept_and_other(card.halves, kept_id)
 
@@ -120,12 +140,13 @@ defmodule PluteusWeb.Pairs do
   The noun a level makes the two one of: "song" for the same song.
   """
   @spec noun(map(), Dedup.level()) :: String.t()
+  def noun(%{kind: :agents} = card, :same_agent), do: card.words.noun
   def noun(card, level), do: Map.fetch!(card.words.nouns, Map.fetch!(@level_nouns, level))
 
   @doc """
   The half named, and the other one.
   """
-  @spec kept_and_other([half()], Ecto.UUID.t()) :: {half(), half()}
+  @spec kept_and_other([map()], Ecto.UUID.t()) :: {map(), map()}
   def kept_and_other([%{id: id} = kept, other], id), do: {kept, other}
   def kept_and_other([other, %{id: id} = kept], id), do: {kept, other}
 
@@ -246,7 +267,12 @@ defmodule PluteusWeb.Pairs do
   defp attempted(%Candidate{signal: :matching, source: source}, _profile),
     do: "Matching against the #{Matching.name!(source)} copy"
 
-  defp proposer(principal_id, profile) do
+  @doc """
+  The person who proposed a pair, by the name the profile shows them by, or what a
+  principal with no person of its own is said to be.
+  """
+  @spec proposer(Ecto.UUID.t(), Profile.t()) :: String.t()
+  def proposer(principal_id, profile) do
     case Repo.get!(Principal, principal_id) do
       %Principal{person_id: nil} ->
         "a principal with no person of its own"
