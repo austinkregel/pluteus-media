@@ -10,7 +10,8 @@ defmodule PluteusWeb.Chrome do
   §9.2 puts the modes and the facets in one place because they are one mechanism: a mode
   resolves to a faceted surface, and narrowing it is choosing a facet value. So the rail
   holds the modes, the search §9.5 makes a surface of its own, the findings link §16.1
-  requires on every surface, and the principal §14.1 requires every surface to state.
+  requires on every surface, the third-party notices Annex A.8.1 puts in the interface,
+  and the principal §14.1 requires every surface to state.
 
   The rail is a rail at 768px and above and a top bar with a tab bar below it under that,
   which is one responsive layout rather than two surfaces (§4.2). The transport is the
@@ -157,6 +158,24 @@ defmodule PluteusWeb.Chrome do
 
           <main id="surface" class="flex-1 min-w-0 overflow-y-auto">
             {render_slot(@inner_block)}
+
+            <%!-- Below the rail's breakpoint the notices are reached from the foot of the
+                  surface. The top bar has no width left for them: the principal's name is
+                  what a control added there takes its width from, and §14.1 requires that
+                  name be stated. --%>
+            <footer class={[
+              "md:hidden px-4 py-4",
+              "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
+            ]}>
+              <.link
+                id="surface-notices"
+                navigate={~p"/notices"}
+                class="min-h-target-touch inline-flex items-center gap-3 text-body-md text-on-surface-strong underline"
+              >
+                <.icon name="hero-information-circle-mini" />
+                <span>Notices</span>
+              </.link>
+            </footer>
           </main>
         </div>
       </div>
@@ -259,6 +278,7 @@ defmodule PluteusWeb.Chrome do
         if(@collapsed, do: "items-center px-2", else: "px-4")
       ]}>
         <.findings_link findings={@findings} collapsed={@collapsed} />
+        <.notices_link collapsed={@collapsed} />
         <.contexts :if={!@collapsed} contexts={@contexts} at="rail" />
         <.identity principal_name={@principal_name} collapsed={@collapsed} />
       </div>
@@ -633,6 +653,31 @@ defmodule PluteusWeb.Chrome do
 
   defp findings_said(1), do: "finding"
   defp findings_said(_many), do: "findings"
+
+  # Annex A.8.1 puts the glyph set's notice in the interface, and a corpus's terms may
+  # require its credit be shown where its data is used, so the notices are reached from
+  # every surface. A live navigation, like every other link here, so reaching them keeps
+  # what is playing.
+  attr :collapsed, :boolean, default: false
+
+  defp notices_link(assigns) do
+    ~H"""
+    <.link
+      id="rail-notices"
+      navigate={~p"/notices"}
+      title={@collapsed && "Notices"}
+      class={[
+        "min-h-target-touch flex items-center rounded-md",
+        "text-body-md text-on-surface-strong",
+        "hover:bg-fill-subtle-strong",
+        if(@collapsed, do: "min-w-target-touch justify-center", else: "gap-3 px-3")
+      ]}
+    >
+      <.icon name="hero-information-circle-mini" />
+      <span class={@collapsed && "sr-only"}>Notices</span>
+    </.link>
+    """
+  end
 
   # Below the rail's breakpoint the principal still has to be stated (§14.1), so the top
   # bar carries it and the tab bar carries the modes.
