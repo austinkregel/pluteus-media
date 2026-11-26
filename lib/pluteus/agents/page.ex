@@ -327,7 +327,8 @@ defmodule Pluteus.Agents.Page do
   defp not_known_intact?(%{standing: %{state: state}}), do: state != :verified
 
   # The name the page is headed by, every other name the agent carries, and whether the
-  # one it is headed by is the household's own.
+  # one it is headed by is the household's own. An identifier a source gives the agent is
+  # how that source points at it, not a name it is known by, so it is not among the others.
   defp names(agent_id, profile) do
     nomens = Map.get(Resolution.visible_many([agent_id], profile), agent_id, [])
     chosen = nomens != [] && Resolution.choose(nomens, profile)
@@ -335,6 +336,7 @@ defmodule Pluteus.Agents.Page do
     %{
       also:
         nomens
+        |> Enum.filter(&is_nil(&1.scheme))
         |> Enum.map(& &1.nomen_string)
         |> Enum.uniq()
         |> List.delete(chosen && chosen.nomen_string),
