@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
+  alias PluteusWeb.Deciding
   alias PluteusWeb.Members
   alias PluteusWeb.Picture
 
@@ -31,6 +32,19 @@ defmodule PluteusWeb.Surfaces.Agent do
   attr :named, :any, required: true
   attr :writing, :boolean, required: true
 
+  attr :same_agent, :map,
+    default: nil,
+    doc: "the finder raising a pair, with what was typed and what it offers, where it is open"
+
+  attr :decisions, :list,
+    default: [],
+    doc: "each decision that this agent and another are one, as its card says it"
+
+  attr :deciding, :map, default: %{}, doc: "the panels open on those decisions"
+  attr :cards, :map, default: %{}, doc: "the cards the open panels decide"
+  attr :decided, :map, default: nil, doc: "what a decision just made said"
+  attr :principal_name, :string, default: nil
+
   def page(assigns) do
     ~H"""
     <div id="agent" class="flex w-full flex-1 flex-col gap-8 px-4 py-6 sm:px-10 sm:py-8">
@@ -40,8 +54,18 @@ defmodule PluteusWeb.Surfaces.Agent do
         "sm:grid-cols-[10rem_minmax(0,1fr)]",
         "sm:[grid-template-areas:'medium_identity'_'medium_action'_'medium_facts']"
       ]}>
-        <.identity name={@name} page={@page} naming={@naming} named={@named} />
-        <.action page={@page} />
+        <.identity
+          name={@name}
+          page={@page}
+          naming={@naming}
+          named={@named}
+          decisions={@decisions}
+          deciding={@deciding}
+          cards={@cards}
+          decided={@decided}
+          principal_name={@principal_name}
+        />
+        <.action page={@page} name={@name} same_agent={@same_agent} />
         <.photograph />
         <.facts page={@page} />
       </div>
@@ -61,6 +85,11 @@ defmodule PluteusWeb.Surfaces.Agent do
   attr :page, :map, required: true
   attr :naming, :boolean, required: true
   attr :named, :any, required: true
+  attr :decisions, :list, required: true
+  attr :deciding, :map, required: true
+  attr :cards, :map, required: true
+  attr :decided, :map, default: nil
+  attr :principal_name, :string, default: nil
 
   defp identity(assigns) do
     ~H"""
@@ -138,39 +167,216 @@ defmodule PluteusWeb.Surfaces.Agent do
       </.form>
 
       <p :if={@named} id="agent-named" class="text-body-sm text-on-surface-muted">{@named}</p>
+
+      <%!-- spec-03 §8.3: a decision that two records are one agent is a fact about this
+            one, changed where it is shown ([spec-10] §15.4). --%>
+      <div
+        :for={card <- @decisions}
+        id={"agent-decided-#{card.id}"}
+        class="flex flex-col gap-2"
+      >
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span class="text-body-sm text-on-surface-muted">{card.said}</span>
+          <.button
+            type="button"
+            id={"decide-how-#{card.id}"}
+            phx-click="decide-how"
+            phx-value-id={card.id}
+            aria-expanded={to_string(Map.has_key?(@deciding, card.id))}
+            aria-controls={"deciding-#{card.id}"}
+            aria-label={"Not right? Change whether #{@name} is one with the other #{card.words.noun}"}
+            variant="subtle"
+            class="shrink-0"
+          >
+            Not right?
+          </.button>
+        </div>
+
+        <Deciding.panel
+          :if={@deciding[card.id]}
+          card={Map.fetch!(@cards, card.id)}
+          deciding={@deciding[card.id]}
+          principal_name={@principal_name}
+        />
+      </div>
+
+      <p :if={@decided} id="agent-decision-said" class="text-body-sm text-on-surface-muted">
+        {@decided.said}
+      </p>
     </div>
     """
   end
 
-  # A clause per agent kind spec-01 §3.1 names and no catch-all, so a kind the catalogue
-  # gains reaches a person in words rather than as the model's own atom.
-  defp kind_word(:artist), do: "Artist"
-  defp kind_word(:person), do: "Person"
-  defp kind_word(:collective_agent), do: "Group"
+  @doc """
+  The word an agent's kind is said by.
 
-  # §8.4's band 2: everything of theirs that plays, from the oldest, or all of it shuffled.
-  # Absent where nothing of theirs plays (§17.2).
+  A clause per agent kind spec-01 §3.1 names and no catch-all, so a kind the catalogue
+  gains reaches a person in words rather than as the model's own atom.
+  """
+  @spec kind_word(:artist | :person | :collective_agent) :: String.t()
+  def kind_word(:artist), do: "Artist"
+  def kind_word(:person), do: "Person"
+  def kind_word(:collective_agent), do: "Group"
+
+  # §8.4's band 2: everything of theirs that plays, from the oldest, or all of it shuffled,
+  # where anything of theirs plays (§17.2); and the way to say this record and another are
+  # one agent, which every agent has.
   attr :page, :map, required: true
+  attr :name, :string, required: true
+  attr :same_agent, :map, default: nil
 
   defp action(assigns) do
-    assigns = assign(assigns, :plays?, Page.playable(assigns.page) != [])
+    assigns =
+      assigns
+      |> assign(:plays?, Page.playable(assigns.page) != [])
+      |> assign(:noun, assigns.page.kind |> kind_word() |> String.downcase())
 
     ~H"""
-    <div :if={@plays?} class="flex flex-wrap items-center gap-3 [grid-area:action]">
-      <button
-        type="button"
-        id="agent-play"
-        phx-click="agent-play"
+    <div class="flex min-w-0 flex-col gap-3 [grid-area:action]">
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          :if={@plays?}
+          type="button"
+          id="agent-play"
+          phx-click="agent-play"
+          class={[
+            "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
+            "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
+          ]}
+        >
+          <.icon name="hero-play-mini" /> Play
+        </button>
+        <.button
+          :if={@plays?}
+          type="button"
+          id="agent-shuffle"
+          phx-click="agent-shuffle"
+          variant="subtle"
+        >
+          <.icon name="shuffle-mini" /> Shuffle
+        </.button>
+        <.button
+          type="button"
+          id="agent-same"
+          phx-click="same-agent"
+          aria-expanded={to_string(@same_agent != nil)}
+          aria-controls="same-agent"
+          variant="subtle"
+        >
+          <.icon name="hero-square-2-stack-mini" /> Same {@noun} as…
+        </.button>
+      </div>
+
+      <.same_agent :if={@same_agent} same_agent={@same_agent} name={@name} noun={@noun} />
+    </div>
+    """
+  end
+
+  # The finder: each offer raises the pair and opens its card on the findings surface,
+  # where which name the one agent keeps is decided. Nothing is joined from here.
+  attr :same_agent, :map, required: true
+  attr :name, :string, required: true
+  attr :noun, :string, required: true
+
+  defp same_agent(assigns) do
+    ~H"""
+    <%!-- The house `Finder`: the arrows move between the field and what it found, Escape
+          goes back to the field, and while the field holds text the offers were not found
+          for, they are inert and the line beneath says it is looking. --%>
+    <div
+      id="same-agent"
+      phx-hook="Finder"
+      class={[
+        "flex min-w-0 max-w-measure flex-col gap-3 rounded-md bg-surface-raised p-4",
+        "border-[length:var(--sys-border-width-component)] border-border-strong"
+      ]}
+    >
+      <.form
+        for={%{}}
+        as={:finding}
+        id="same-agent-form"
+        phx-change="same-agent-find"
+        phx-submit="same-agent-find"
+        class="flex flex-col gap-2"
+      >
+        <label for="same-agent-find" class="text-body-md font-medium text-on-surface-strong">
+          Which {@noun} is the same as <bdi>{@name}</bdi>?
+        </label>
+        <input
+          id="same-agent-find"
+          type="search"
+          name="typed"
+          value={@same_agent.typed}
+          data-found={@same_agent.found}
+          aria-describedby="same-agent-found"
+          autocomplete="off"
+          phx-debounce="200"
+          phx-mounted={JS.focus()}
+          class={[
+            "min-h-target-touch w-full rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong"
+          ]}
+        />
+        <span id="same-agent-found" class="text-body-sm text-on-surface-muted">
+          <span data-found-words>{@same_agent.said}</span>
+          <span data-looking hidden>Looking for who is known by that…</span>
+        </span>
+      </.form>
+
+      <ul
+        :if={@same_agent.offers != []}
+        id="same-agent-offers"
+        data-offers
+        aria-label="Who is known by that"
         class={[
-          "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
-          "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
+          "flex flex-col gap-0.5 rounded-lg bg-surface-overlay p-1",
+          "border-[length:var(--sys-border-width-component)] border-border-strong",
+          "aria-busy:opacity-60"
         ]}
       >
-        <.icon name="hero-play-mini" /> Play
-      </button>
-      <.button type="button" id="agent-shuffle" phx-click="agent-shuffle" variant="subtle">
-        <.icon name="shuffle-mini" /> Shuffle
-      </.button>
+        <li :for={offer <- @same_agent.offers}>
+          <button
+            type="button"
+            id={"same-agent-offer-#{offer.id}"}
+            data-offer
+            phx-click="same-agent-raise"
+            phx-value-id={offer.id}
+            disabled={offer.refused != nil}
+            aria-describedby={"same-agent-offer-#{offer.id}-said"}
+            class={[
+              "flex min-h-target-touch w-full min-w-0 flex-col gap-0.5 rounded-md px-3 py-2 text-start",
+              "hover:bg-fill-subtle-strong disabled:pointer-events-none"
+            ]}
+          >
+            <bdi class={[
+              "break-words text-body-md",
+              if(offer.refused, do: "text-on-surface-muted", else: "text-on-surface-strong")
+            ]}>
+              {offer.name}
+            </bdi>
+            <span
+              id={"same-agent-offer-#{offer.id}-said"}
+              class="break-words text-body-sm text-on-surface-muted"
+            >
+              {offer.refused || "Credited on #{offer.credited} · #{offer.origin}"}
+            </span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <p class="grow text-body-sm text-on-surface-muted">
+          Choosing one raises the pair on Findings, where you decide which name the one {@noun} keeps. Nothing is joined from here.
+        </p>
+        <.button
+          type="button"
+          id="same-agent-cancel"
+          phx-click={JS.push("same-agent") |> JS.focus(to: "#agent-same")}
+          variant="bare"
+        >
+          Cancel
+        </.button>
+      </div>
     </div>
     """
   end
