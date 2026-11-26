@@ -55,6 +55,11 @@ defmodule Pluteus.Browser do
   `width` and `height` are the viewport, because what a surface does at 390px is a
   different answer from what it does at 1280 and §9.3's rail becomes a tab bar between
   them.
+
+  The viewport is set through the DevTools protocol rather than left to the window, since
+  Chromium will not draw a window narrower than 500px and says nothing when it widens one.
+  The width §4.2 holds the interface complete at is 320, so a viewport the browser did not
+  draw raises rather than being measured as though it had.
   """
   @spec open(String.t(), keyword()) :: t()
   def open(url, options \\ []) do
@@ -64,6 +69,7 @@ defmodule Pluteus.Browser do
     surface = Keyword.get(options, :surface, "near")
 
     browser = start(width, height)
+    viewport(browser, width, height)
     %URI{} = uri = URI.parse(url)
 
     # The origin first: a cookie belongs to a domain, and a browser showing `about:blank`
@@ -75,8 +81,32 @@ defmodule Pluteus.Browser do
     if subject, do: cookie(browser, "pluteus_dev_subject", subject)
 
     go(browser, url)
+    drawn!(browser, width, height)
 
     browser
+  end
+
+  # The override holds for the session, across every document it loads. Not a mobile
+  # emulation: a narrow window is what §4.2's reflow is measured in, and a mobile one would
+  # also change how the page's viewport declaration is read.
+  defp viewport(%{session: session}, width, height) do
+    request(:post, "/session/#{session}/goog/cdp/execute", %{
+      cmd: "Emulation.setDeviceMetricsOverride",
+      params: %{width: width, height: height, deviceScaleFactor: 1, mobile: false}
+    })
+  end
+
+  defp drawn!(browser, width, height) do
+    case evaluate(browser, "return [window.innerWidth, window.innerHeight]") do
+      [^width, ^height] ->
+        :ok
+
+      [drawn_width, drawn_height] ->
+        close(browser)
+
+        raise "a #{width}×#{height} viewport was asked for and the browser drew " <>
+                "#{drawn_width}×#{drawn_height}"
+    end
   end
 
   @doc """
