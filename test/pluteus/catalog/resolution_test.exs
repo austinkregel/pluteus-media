@@ -187,6 +187,32 @@ defmodule Pluteus.Catalog.ResolutionTest do
     end
   end
 
+  describe "§7.4. A name is chosen over an identifier" do
+    test "however the two rows were ordered when they were minted" do
+      # One placement writes an artist's name and its MusicBrainz identifier, so the two
+      # share a layer and a provenance, and the identifier may be the older row.
+      identifier = %{
+        nomen("ae1b47d5-5128-431c-9d30-e08fd90e0767", provenance: :automatic)
+        | scheme: "musicbrainz_artist",
+          id: "01a00000-0000-7000-8000-000000000001"
+      }
+
+      name = %{
+        nomen("Coheed and Cambria", provenance: :automatic)
+        | id: "01a00000-0000-7000-8000-000000000002"
+      }
+
+      assert Resolution.choose([identifier, name], %Profile{}).nomen_string ==
+               "Coheed and Cambria"
+    end
+
+    test "a res carrying only identifiers is shown by one" do
+      identifier = %{nomen("9780141439518", provenance: :automatic) | scheme: "isbn"}
+
+      assert Resolution.choose([identifier], %Profile{}).nomen_string == "9780141439518"
+    end
+  end
+
   describe "§7.3. A source's name is everyone's, and the household's refines it" do
     test "the household's name is chosen over a source's" do
       source = nomen("Michigan", provenance: :automatic, assigner_id: UUIDv7.generate())
