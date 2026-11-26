@@ -302,6 +302,14 @@ defmodule Pluteus.Ingest.Registry do
     do: Map.fetch!(registry()["categories"]["companion"], companion_kind)
 
   @doc """
+  Every category a companion is placed as (spec-04 §4.6). A companion is a holding of its
+  own, so these are categories a holding is of beside the ones a surface draws.
+  """
+  @spec companion_categories() :: [String.t()]
+  def companion_categories,
+    do: registry()["categories"]["companion"] |> Map.values() |> Enum.uniq() |> Enum.sort()
+
+  @doc """
   The category a release takes (spec-04 §6.4).
 
   A release is not a holding and has no bytes of its own: it is the work the tracks were
