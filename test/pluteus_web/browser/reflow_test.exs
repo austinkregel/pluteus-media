@@ -67,6 +67,20 @@ defmodule PluteusWeb.Browser.ReflowTest do
       assert_nothing_cut_off(browser)
     end
 
+    test "the top bar gives the principal's name the width its controls leave" do
+      # §14.1: the statement is the name, and a few letters and an ellipsis are not one. The
+      # words before it stand above it, so the name has the column to itself: 320 less the
+      # bar's padding and three 48px controls with their gaps, which is 108.
+      browser = open!("/everything", width: 320, height: 640)
+
+      %{"width" => width} = Browser.box(browser, "#top-bar-principal")
+      %{"x" => x, "width" => column} = Browser.box(browser, "#top-bar-identity")
+
+      assert width >= 100, "the principal's name has #{width}px at 320"
+      assert x >= 0 and x + column <= 320
+      assert_nothing_cut_off(browser)
+    end
+
     test "and the top bar's menu opens inside the edge, with the way to the notices in it" do
       browser = open!("/everything", width: 320, height: 640)
 
