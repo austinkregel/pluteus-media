@@ -67,8 +67,9 @@ defmodule Pluteus.Browser do
     %URI{} = uri = URI.parse(url)
 
     # The origin first: a cookie belongs to a domain, and a browser showing `about:blank`
-    # is on no domain to set one for.
-    go(browser, "#{uri.scheme}://#{uri.host}#{port_of(uri)}/notices")
+    # is on no domain to set one for. §4.4's question is the page loaded, because it
+    # renders with neither cookie set.
+    go(browser, "#{uri.scheme}://#{uri.host}#{port_of(uri)}/surface")
 
     if surface, do: cookie(browser, "pluteus_surface", surface)
     if subject, do: cookie(browser, "pluteus_dev_subject", subject)
