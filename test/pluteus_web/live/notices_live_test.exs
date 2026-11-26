@@ -94,10 +94,10 @@ defmodule PluteusWeb.NoticesLiveTest do
   describe "The notices are reached from every surface, and keep what is playing" do
     # The player is a sticky child of the chrome, which survives a live navigation and
     # nothing else, so whether reaching the notices stops it is a property of the link.
-    test "the rail and the surface's foot each reach them by live navigation", %{conn: conn} do
+    test "the rail and the top bar's menu each reach them by live navigation", %{conn: conn} do
       # A navigation followed leaves the page it was followed from, so each link is
       # followed from a page of its own.
-      for link <- ["#rail-notices", "#surface-notices"] do
+      for link <- ["#rail-notices", "#top-bar-notices"] do
         {:ok, live, _html} = live(conn, ~p"/everything")
 
         assert {:error, {:live_redirect, %{to: "/notices"}}} =
