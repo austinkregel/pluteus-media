@@ -34,6 +34,7 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.Selection
   alias Pluteus.Catalog.WorkTypes
+  alias Pluteus.Dedup
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Music.SongPage
@@ -47,6 +48,7 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Serials
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
+  alias PluteusWeb.AgentPairs
   alias PluteusWeb.BadRequestError
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
@@ -152,6 +154,8 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:addresses, addresses(representation, profile))
      |> assign(:medium, medium(res))
      |> assign(:agent_page, agent_page(res, socket.assigns.principal_id, profile))
+     |> assign(:agent_decisions, agent_decisions(res, profile))
+     |> assign(:same_agent, nil)
      |> assign(:song_page, song_page(res, socket.assigns.principal_id, profile))
      |> assign(versions_open: false, kinds_open: false, tie_dismissed: false)
      |> assign(deciding: %{}, cards: %{}, decided: nil)
@@ -189,6 +193,40 @@ defmodule PluteusWeb.EntityLive do
     do: AgentPage.of(res, principal_id, profile)
 
   defp agent_page(_another_kind, _principal_id, _profile), do: nil
+
+  # spec-03 §8.3's *same agent*: each decision that this agent and another are one, as the
+  # card the findings surface drew it with, said where the agent is shown so it can be
+  # changed there ([spec-10] §15.4).
+  defp agent_decisions(%Res{kind: kind, id: id}, profile) when kind in @agents do
+    for candidate <- AgentPairs.decided_on(id) do
+      card = Pairs.card(candidate, profile)
+      Map.put(card, :said, AgentPairs.decision_said(card, id, profile))
+    end
+  end
+
+  defp agent_decisions(_another_kind, _profile), do: []
+
+  # What the page is drawn from, read again once something on it has changed.
+  defp shown(%{assigns: %{song_page: page}} = socket) when not is_nil(page),
+    do: song_shown(socket)
+
+  defp shown(socket) do
+    %{res: res, principal_id: principal, profile: profile} = socket.assigns
+
+    socket
+    |> assign(:agent_page, agent_page(res, principal, profile))
+    |> assign(:agent_decisions, agent_decisions(res, profile))
+  end
+
+  # A pair this page shows a decision about: one of a song's, or one of an agent's.
+  defp shown_pair!(socket, id) do
+    %{song_page: page, agent_decisions: decisions} = socket.assigns
+    also = if page, do: Enum.map(page.also, & &1.candidate), else: []
+    decided = Enum.map(decisions, & &1.candidate)
+
+    Enum.find(also ++ decided, &(&1.id == id)) ||
+      raise ArgumentError, "#{id} is not a decision this page shows"
+  end
 
   # A song draws its own bands too: which of its recordings plays for this person is the
   # page's substance (§8.1), and the rest is about that one recording.
@@ -282,11 +320,8 @@ defmodule PluteusWeb.EntityLive do
   # §15.4: "Not right?" beside a decision that two recordings are one song opens the same
   # panel the findings surface decides pairs in, on that decision.
   def handle_event("decide-how", %{"id" => id}, socket) do
-    %{song_page: page, principal_id: principal, profile: profile} = socket.assigns
-
-    %{candidate: candidate} =
-      Enum.find(page.also, &(&1.candidate.id == id)) ||
-        raise ArgumentError, "#{id} is not a decision this page shows"
+    %{principal_id: principal, profile: profile} = socket.assigns
+    candidate = shown_pair!(socket, id)
 
     if Map.has_key?(socket.assigns.deciding, id) do
       {:noreply, update(socket, :deciding, &Map.delete(&1, id))}
@@ -323,8 +358,56 @@ defmodule PluteusWeb.EntityLive do
       {:error, :decided_meanwhile} ->
         {:noreply,
          socket
-         |> song_shown()
+         |> shown()
          |> put_flash(:error, "Someone decided these while this page was open.")}
+    end
+  end
+
+  # spec-03 §8.3: a person who knows two records are one agent raises the pair here, and
+  # decides it on the findings surface, where every pair is decided. The finder offers
+  # every other agent carrying a name holding what was typed.
+  def handle_event("same-agent", _params, socket) do
+    same =
+      if socket.assigns.same_agent,
+        do: nil,
+        else: %{typed: "", found: "", offers: [], said: ""}
+
+    {:noreply, assign(socket, :same_agent, same)}
+  end
+
+  # What was found is said beside the field and announced (§17.7), so a person typing is
+  # told without leaving the field.
+  def handle_event("same-agent-find", %{"typed" => typed}, socket) do
+    %{res: res, profile: profile} = socket.assigns
+    found = String.trim(typed)
+    offers = AgentPairs.offers(res.id, found, profile)
+    said = AgentPairs.found_said(found, offers, res.kind)
+
+    {:noreply,
+     socket
+     |> assign(:same_agent, %{typed: typed, found: found, offers: offers, said: said})
+     |> assign(:announcement, said)}
+  end
+
+  def handle_event("same-agent-raise", %{"id" => id}, socket) do
+    %{res: res, principal_id: principal, same_agent: %{offers: offers}} = socket.assigns
+
+    case Enum.find(offers, &(&1.id == id)) do
+      %{refused: nil} -> :ok
+      _refused_or_never_offered -> raise ArgumentError, "#{id} is not an agent this page offered"
+    end
+
+    case Dedup.propose(res.id, id, principal) do
+      {:ok, pair} ->
+        {:noreply, push_navigate(socket, to: ~p"/findings?#{[pair: pair.id]}")}
+
+      {:error, {:already_decided, :distinct}} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "These two were decided not to be the same, so they are not raised again."
+         )}
     end
   end
 
@@ -401,7 +484,7 @@ defmodule PluteusWeb.EntityLive do
   defp after_deciding(socket, notice) do
     case Lifecycle.state(socket.assigns.res.id) do
       {:live, _res} ->
-        {:noreply, socket |> song_shown() |> assign(decided: notice, announcement: notice.said)}
+        {:noreply, socket |> shown() |> assign(decided: notice, announcement: notice.said)}
 
       {:recycled, _res, _recycling} ->
         %{at: at} = notice
@@ -750,6 +833,12 @@ defmodule PluteusWeb.EntityLive do
         naming={@naming}
         named={@named}
         writing={@writing}
+        same_agent={@same_agent}
+        decisions={@agent_decisions}
+        deciding={@deciding}
+        cards={@cards}
+        decided={@decided}
+        principal_name={@principal_name}
       />
 
       <Layouts.flash_group :if={@song_page} flash={@flash} />
