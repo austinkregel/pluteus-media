@@ -52,7 +52,7 @@ defmodule PluteusWeb.BrowseLive do
      socket
      |> assign(:profile, profile)
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
-     |> assign(:contexts, session["contexts"] || %{})
+     |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
