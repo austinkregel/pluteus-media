@@ -20,6 +20,11 @@ defmodule Pluteus.Dedup do
   one; the signal is accepted so that candidates from it can be recorded once
   something does. A member may propose a pair no signal found, as two scans of
   one letter, which differ in every byte, require.
+
+  Two records of agents are a pair too, decided as *same agent* (`Pluteus.Dedup.Agents`).
+  A member raises one from an agent's page, and detection raises an agent a source
+  identifies beside an agent known only by the name the files gave it where the two carry
+  exactly the same name ([spec-05] §10).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -37,6 +42,7 @@ defmodule Pluteus.Dedup do
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
+  alias Pluteus.Dedup.Agents
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Lifecycle
   alias Pluteus.Lifecycle.Recycling
@@ -76,8 +82,9 @@ defmodule Pluteus.Dedup do
   # order the database happens to resolve a conflict in, and digest comes first
   # because bytes are the stronger evidence.
   defp found_pairs do
-    Enum.uniq_by(digest_pairs() ++ identifier_pairs(), fn {left_id, right_id, _signal} ->
-      {left_id, right_id}
+    Enum.uniq_by(digest_pairs() ++ identifier_pairs() ++ Agents.shared_name_pairs(), fn
+      {left_id, right_id, _signal} ->
+        {left_id, right_id}
     end)
   end
 
@@ -91,15 +98,17 @@ defmodule Pluteus.Dedup do
   something people turn off ([spec-05] §8.5). A pair a signal has already raised
   and nobody has decided answers with that row: it is the one place the pair
   appears, and a member pointing at it has not failed at anything.
+
+  The pair is two holdings or two agents. Two agents that could not be one whichever
+  were kept are refused with the reason (`Pluteus.Dedup.Agents.refused_either_way/2`),
+  since a pair raised that no decision but *distinct* could answer asks nothing.
   """
   @spec propose(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
-          {:ok, Candidate.t()}
-          | {:error,
-             Ecto.Changeset.t() | {:already_decided, atom()} | {:not_a_holding, Ecto.UUID.t()}}
+          {:ok, Candidate.t()} | {:error, term()}
   def propose(one_id, other_id, principal_id, now \\ DateTime.utc_now()) do
     [left_id, right_id] = Enum.sort([one_id, other_id])
 
-    with :ok <- a_holding(left_id), :ok <- a_holding(right_id) do
+    with :ok <- decidable(left_id, right_id) do
       case raised(left_id, right_id) do
         nil -> record_proposal(left_id, right_id, principal_id, now)
         %Candidate{decision: nil} = open -> {:ok, open}
@@ -108,10 +117,29 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # A pair names two holdings, digital items or manifestations, and every level a
-  # decision can name is reached from them. A pair of works, or of anything else, could
-  # never be decided, so it is refused here rather than accepted and left to raise when
-  # someone tries.
+  # A pair names two holdings, digital items or manifestations, from which every level of a
+  # holding is reached, or two agents. A pair of works, of a holding and an agent, or of
+  # anything else, could never be decided, so it is refused here rather than accepted and
+  # left to raise when someone tries.
+  defp decidable(left_id, right_id) do
+    case {Agents.agent?(left_id), Agents.agent?(right_id)} do
+      {true, true} ->
+        case Agents.refused_either_way(left_id, right_id) do
+          nil -> :ok
+          reason -> {:error, reason}
+        end
+
+      {false, false} ->
+        with :ok <- a_holding(left_id), do: a_holding(right_id)
+
+      {true, false} ->
+        {:error, {:not_an_agent, right_id}}
+
+      {false, true} ->
+        {:error, {:not_an_agent, left_id}}
+    end
+  end
+
   defp a_holding(res_id) do
     case Repo.get!(Res, res_id) do
       %Res{kind: kind} when kind in [:digital_item, :manifestation] -> :ok
@@ -135,10 +163,14 @@ defmodule Pluteus.Dedup do
     |> Repo.insert()
   end
 
+  # The levels of a holding, and the one level of an agent: every one of them moves
+  # something, records what it moved, and is reversed by putting that back.
   @levels ~w(same_holding same_manifestation same_expression same_work)a
+  @sameness @levels ++ [:same_agent]
 
   @typedoc "A level at which a pair is one."
-  @type level :: :same_holding | :same_manifestation | :same_expression | :same_work
+  @type level ::
+          :same_holding | :same_manifestation | :same_expression | :same_work | :same_agent
 
   @typedoc "What a pair may be decided."
   @type decision :: level() | :place_of_capture | :distinct
@@ -182,6 +214,10 @@ defmodule Pluteus.Dedup do
   realization, and two dumps of one game stand in the same relation (spec-04
   §6.9). A pair that is also one expression is decided `:same_expression`; there
   is no decision that splits an expression back apart.
+
+  `:same_agent` names two records of agents, and is the one level a pair of agents is
+  decided at: every reference to the other record moves to the kept one, and the other
+  is recycled (`Pluteus.Dedup.Agents.merge/4`, which says what it refuses).
 
   `:distinct` carries nothing out. The row is the whole of it, and it is what
   keeps the pair from being raised again (§8.3, [spec-05] §8.5).
@@ -250,7 +286,7 @@ defmodule Pluteus.Dedup do
   """
   @spec plan(Ecto.UUID.t(), level(), Ecto.UUID.t(), keyword()) ::
           {:ok, %{String.t() => term()}} | {:error, term()}
-  def plan(candidate_id, level, principal_id, opts) when level in @levels do
+  def plan(candidate_id, level, principal_id, opts) when level in @sameness do
     taken = if Repo.get!(Candidate, candidate_id).decision, do: &redecide/4, else: &decide/4
 
     Repo.transaction(fn ->
@@ -315,7 +351,7 @@ defmodule Pluteus.Dedup do
   # does not admit while nothing has; what it moved is written once it has moved.
   defp decided!(%Candidate{decision: nil} = candidate, decision, principal_id, opts) do
     now = Keyword.get(opts, :now, DateTime.utc_now())
-    pending = if decision in @levels, do: %{}, else: nil
+    pending = if decision in @sameness, do: %{}, else: nil
 
     decided =
       record!(candidate, %{
@@ -344,7 +380,7 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  defp carry_out(level, candidate, opts, principal_id, now) when level in @levels do
+  defp carry_out(level, candidate, opts, principal_id, now) when level in @sameness do
     with {:ok, kept} <- Keyword.fetch(opts, :kept),
          {:ok, {kept, other}} <- halves(candidate, kept),
          {:ok, moved} <- resolve(level, kept, other, principal_id, now) do
@@ -393,7 +429,7 @@ defmodule Pluteus.Dedup do
 
   defp undone!(%Candidate{decision: :distinct} = candidate), do: reopened!(candidate)
 
-  defp undone!(%Candidate{decision: level, moved: moved} = candidate) when level in @levels do
+  defp undone!(%Candidate{decision: level, moved: moved} = candidate) when level in @sameness do
     for recycling <- moved["recycled"], do: {:ok, _restored} = Lifecycle.restore(recycling)
     put_back(level, moved)
     reopened!(candidate)
@@ -561,6 +597,9 @@ defmodule Pluteus.Dedup do
       end
     end
   end
+
+  defp resolve(:same_agent, kept, other, principal_id, now),
+    do: Agents.merge(kept, other, principal_id, now)
 
   defp resolve(:same_work, kept, other, principal_id, now) do
     case works_realized_by(manifestation_of!(kept)) do
@@ -759,6 +798,8 @@ defmodule Pluteus.Dedup do
 
   # What each level moved returns to where it was. The recyclings are restored first, so
   # everything put back is put back under a live res.
+  defp put_back(:same_agent, moved), do: Agents.put_back(moved)
+
   defp put_back(:same_holding, %{"holding" => holding, "assets" => assets}) do
     for asset <- assets, do: {:ok, _} = Catalog.hold(holding, asset)
   end
@@ -908,19 +949,19 @@ defmodule Pluteus.Dedup do
   def open, do: Repo.all(from c in Candidate, where: is_nil(c.decision))
 
   @doc """
-  Every pair of holdings nobody has decided, oldest first: what [spec-10] §16.1 asks a
-  person to decide on the findings surface.
+  Every pair of holdings or of agents nobody has decided, oldest first: what [spec-10]
+  §16.1 asks a person to decide on the findings surface.
 
   A place proposed for a work is not among them. It is decided where the work is shown
-  ([spec-10] §15.4), as taken there or not, and is not a question of whether two holdings
+  ([spec-10] §15.4), as taken there or not, and is not a question of whether two things
   are one.
   """
   @spec undecided() :: [Candidate.t()]
   def undecided, do: Repo.all(from c in undecided_pairs(), order_by: [c.detected_at, c.id])
 
   @doc """
-  How many pairs of holdings nobody has decided, which the findings link counts with the
-  findings themselves.
+  How many pairs nobody has decided, which the findings link counts with the findings
+  themselves.
   """
   @spec undecided_count() :: non_neg_integer()
   def undecided_count, do: Repo.aggregate(undecided_pairs(), :count)
