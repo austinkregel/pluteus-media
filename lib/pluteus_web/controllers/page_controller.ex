@@ -4,7 +4,6 @@ defmodule PluteusWeb.PageController do
   alias Pluteus.Design.Build
   alias Pluteus.Design.Glyphs
   alias Pluteus.Design.Tokens
-  alias PluteusWeb.Notices
 
   @doc """
   The design language, rendered.
@@ -35,20 +34,6 @@ defmodule PluteusWeb.PageController do
     for {state, contour, field, mark} <- Glyphs.markers() do
       {state, "state-#{state}-micro", contour, field, mark}
     end
-  end
-
-  @doc """
-  The third-party notices.
-
-  A.8.1 puts half of the glyph set's licence obligation beside the vendored files and
-  the other half here, so this is a surface the licence requires rather than a courtesy.
-  """
-  def notices(conn, _params) do
-    render(conn, :notices,
-      page_title: "Third-party notices",
-      notices: Notices.all(),
-      corpora: Notices.corpora()
-    )
   end
 
   # Each drawn glyph beside the base-set glyph A.8.6 says it is hardest to tell from, at
