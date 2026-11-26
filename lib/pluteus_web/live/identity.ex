@@ -21,7 +21,7 @@ defmodule PluteusWeb.Live.Identity do
 
   A session carrying no principal raises rather than mounting anonymously. Every
   surface spec-10 §9 names is the requesting principal's, and the two household-public
-  pages — the licence notices and §4.4's question — are rendered by a controller and
+  pages — the design language and §4.4's question — are rendered by a controller and
   mount nothing.
   """
 
