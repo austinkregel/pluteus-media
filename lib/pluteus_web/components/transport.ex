@@ -8,8 +8,8 @@ defmodule PluteusWeb.Transport do
 
   Volume and mute are the client's own and reach no server.
 
-  Playback speed is not here: §12.3 scopes it to the categories that carry spoken word,
-  and §20 holds no table naming them.
+  Playback speed is drawn for the categories that carry spoken word and for nothing else
+  (§12.3), which the surfaces registry's `spoken_word` table names.
   """
   use PluteusWeb, :html
 
@@ -129,7 +129,9 @@ defmodule PluteusWeb.Transport do
 
     ~H"""
     <form id="transport-speed" phx-change="transport-speed">
-      <fieldset class="flex items-center gap-1">
+      <%!-- Wraps, so at 320px the choices go to a second line rather than past an edge
+            the shell clips and nothing scrolls to. --%>
+      <fieldset class="flex flex-wrap items-center gap-1">
         <legend class="sr-only">Playback speed</legend>
         <span aria-hidden="true" class="mr-1 text-body-sm text-on-surface-muted">Speed</span>
         <label
