@@ -31,8 +31,8 @@ defmodule Pluteus.Dedup.Candidate do
 
   import Ecto.Changeset
 
-  @signals ~w(digest perceptual external_identifier member matching)a
-  @decisions ~w(same_holding same_manifestation same_expression same_work place_of_capture distinct)a
+  @signals ~w(digest perceptual external_identifier member matching shared_name)a
+  @decisions ~w(same_holding same_manifestation same_expression same_work same_agent place_of_capture distinct)a
   @proposals ~w(place_of_capture same_expression same_work)a
 
   @primary_key {:id, UUIDv7, autogenerate: true}
