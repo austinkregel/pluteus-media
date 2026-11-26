@@ -770,12 +770,13 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert Repo.aggregate(Asset, :count) == assets_before
     end
 
-    test "the vocabulary is exactly the five levels and the one association §8.3 names" do
+    test "the vocabulary is exactly the six levels and the one association §8.3 names" do
       assert Ecto.Enum.values(Candidate, :decision) == [
                :same_holding,
                :same_manifestation,
                :same_expression,
                :same_work,
+               :same_agent,
                :place_of_capture,
                :distinct
              ]
