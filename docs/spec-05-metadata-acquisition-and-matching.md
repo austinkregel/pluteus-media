@@ -1217,6 +1217,12 @@ resemblance, and produces candidates: two credits sharing a name are not thereby
 one agent, and spec-04 §6.4's rule that two untagged credits of one name *are*
 one artist is a placement rule matching does not extend and does not undo.
 
+So an agent a source identifies and an agent known only by the name the files
+gave it, carrying exactly the same name, are raised as a pair for a member to
+decide *same agent* or *distinct* (spec-03 §8.3), and nothing joins them before
+a member does. Two identified agents of one name are not raised: their
+identifiers already say whether they are one.
+
 **A member's correction MUST NOT be propagated to other holdings as an
 assertion.** One correction becoming twenty silent edits is the failure this
 prevents. The member corrected one thing; making them audit twenty to undo it
