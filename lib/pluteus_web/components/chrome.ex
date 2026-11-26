@@ -676,9 +676,13 @@ defmodule PluteusWeb.Chrome do
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
       "bg-surface-raised"
     ]}>
-      <span class="shrink-0 text-body-sm text-on-surface-muted">Acting as</span>
-      <span class="truncate text-body-sm text-on-surface-strong">
-        {who(@principal_name)}
+      <%!-- Stacked, so the name takes the width the words before it would, which at 320px
+            is the difference between a name and a few letters of one. --%>
+      <span id="top-bar-identity" class="flex min-w-0 grow flex-col">
+        <span class="text-body-sm text-on-surface-muted">Acting as</span>
+        <span id="top-bar-principal" class="truncate text-body-sm text-on-surface-strong">
+          {who(@principal_name)}
+        </span>
       </span>
       <%!-- §9.5 makes search reachable from every mode, which below the rail's
             breakpoint means from here: the rail's field is not drawn at this width. --%>
