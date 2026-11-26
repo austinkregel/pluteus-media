@@ -158,24 +158,6 @@ defmodule PluteusWeb.Chrome do
 
           <main id="surface" class="flex-1 min-w-0 overflow-y-auto">
             {render_slot(@inner_block)}
-
-            <%!-- Below the rail's breakpoint the notices are reached from the foot of the
-                  surface. The top bar has no width left for them: the principal's name is
-                  what a control added there takes its width from, and §14.1 requires that
-                  name be stated. --%>
-            <footer class={[
-              "md:hidden px-4 py-4",
-              "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
-            ]}>
-              <.link
-                id="surface-notices"
-                navigate={~p"/notices"}
-                class="min-h-target-touch inline-flex items-center gap-3 text-body-md text-on-surface-strong underline"
-              >
-                <.icon name="hero-information-circle-mini" />
-                <span>Notices</span>
-              </.link>
-            </footer>
           </main>
         </div>
       </div>
@@ -727,6 +709,11 @@ defmodule PluteusWeb.Chrome do
   # A disclosure rather than a button and a state: the press that chooses a context is
   # handled on the document, so a second copy of the group needs nothing of its own to
   # work. Collapsed, each place spends one row on it rather than the whole vocabulary.
+  #
+  # The top bar's also holds the way to the notices, which the rail carries beside the
+  # findings. The top bar has no width for a control of their own: the principal's name is
+  # what one added there takes its width from, and §14.1 requires that name be stated. And
+  # it is drawn on every surface, the player included, where the tab bar is not.
   attr :contexts, :map, required: true
   attr :at, :string, required: true, values: ~w(rail top-bar)
 
@@ -735,11 +722,25 @@ defmodule PluteusWeb.Chrome do
     <details id={"contexts-#{@at}"} class={@at == "top-bar" && "relative shrink-0"}>
       <summary id={"contexts-#{@at}-summary"} class={summary_face(@at)}>
         <.icon name="hero-bars-3-mini" />
-        <span class={@at == "top-bar" && "sr-only"}>Presentation</span>
+        <span :if={@at == "rail"}>Presentation</span>
+        <span :if={@at == "top-bar"} class="sr-only">Presentation and notices</span>
       </summary>
 
       <div class={panel_face(@at)}>
         <Layouts.context_controls contexts={@contexts} at={@at} />
+
+        <.link
+          :if={@at == "top-bar"}
+          id="top-bar-notices"
+          navigate={~p"/notices"}
+          class={[
+            "mt-3 min-h-target-touch flex items-center gap-3 rounded-md px-3 -mx-3",
+            "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
+          ]}
+        >
+          <.icon name="hero-information-circle-mini" />
+          <span>Notices</span>
+        </.link>
       </div>
     </details>
     """
@@ -767,7 +768,7 @@ defmodule PluteusWeb.Chrome do
 
   defp panel_face("top-bar") do
     [
-      "absolute right-0 z-10 mt-1 w-72 rounded-md p-4",
+      "absolute right-0 z-10 mt-1 w-72 rounded-lg p-4",
       "border-[length:var(--sys-border-width-component)] border-border-strong",
       "bg-surface-overlay"
     ]
