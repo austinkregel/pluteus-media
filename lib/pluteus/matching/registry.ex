@@ -41,6 +41,13 @@ defmodule Pluteus.Matching.Registry do
   def level(scheme), do: scheme |> scheme() |> Map.fetch!("level")
 
   @doc """
+  Who issues a scheme identifying an agent, by the name a person knows them by. A scheme
+  that names no issuer raises.
+  """
+  @spec issuer!(String.t()) :: String.t()
+  def issuer!(scheme), do: scheme |> scheme() |> Map.fetch!("issued_by")
+
+  @doc """
   Whether one res may carry several identifiers of a scheme at one level (§5.4).
   """
   @spec several?(String.t()) :: boolean()
