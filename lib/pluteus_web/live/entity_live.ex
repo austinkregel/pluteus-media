@@ -108,7 +108,7 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:profile, profile)
      |> assign(:principal_id, principal_id)
      |> assign(:principal_name, Interface.principal_name(principal_id, profile))
-     |> assign(:contexts, session["contexts"] || %{})
+     |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
      |> assign(:transport, Interface.transport(session))
      |> assign(:device_id, session["device_id"])
@@ -867,7 +867,7 @@ defmodule PluteusWeb.EntityLive do
               width={List.last(@medium.picture).width}
               height={List.last(@medium.picture).height}
               alt=""
-              class="w-full rounded-lg bg-surface-raised"
+              class="w-full rounded-md bg-surface-raised"
             />
             <div
               :if={@mark[:box]}
@@ -887,7 +887,7 @@ defmodule PluteusWeb.EntityLive do
             data-from={@mark[:span] && @mark[:span].from}
             data-to={@mark[:span] && @mark[:span].to}
             height="96"
-            class="mt-4 w-full rounded-lg bg-surface-raised text-on-surface-strong"
+            class="mt-4 w-full rounded-md bg-surface-raised text-on-surface-strong"
             aria-label="The loudness of this recording over its length"
           >
           </canvas>
@@ -897,7 +897,7 @@ defmodule PluteusWeb.EntityLive do
           :if={@address}
           id="entity-region"
           aria-labelledby="entity-region-heading"
-          class="mb-10 rounded-lg border-[length:var(--sys-border-width-component)] border-border-strong bg-surface-raised p-4"
+          class="mb-10 rounded-md border-[length:var(--sys-border-width-component)] border-border-strong bg-surface-raised p-4"
         >
           <h2
             id="entity-region-heading"
