@@ -9,8 +9,8 @@ defmodule PluteusWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
 
-    # A rendered surface may answer with no principal — the design language and the
-    # licence notices are the household's — so identity is attached where the proxy
+    # A rendered surface may answer with no principal — the design language and §4.4's
+    # question are the household's — so identity is attached where the proxy
     # named one rather than required of every request. Contexts follows it, because
     # spec-10 §14.5's preferences are read per principal or not at all.
     plug PluteusWeb.Identify
@@ -34,8 +34,8 @@ defmodule PluteusWeb.Router do
   # required here rather than attached where the proxy happened to name one: §9.2's
   # Continue is a principal's resume list and §14.1 makes every surface state who it is
   # acting as. `ForwardAuth` refuses a request carrying no principal, which `Identify`
-  # on the `:browser` pipeline deliberately does not, because the design language and the
-  # licence notices are the household's.
+  # on the `:browser` pipeline deliberately does not, because the design language and
+  # §4.4's question are the household's.
   #
   # Unlike `:api` this answers only HTML: a browse mode is not a res and has no
   # representation to negotiate for.
@@ -97,11 +97,6 @@ defmodule PluteusWeb.Router do
     # opening the deployment is looking for.
     get "/design", PageController, :home
 
-    # spec-10 Annex A.8.1 puts half of the vendored glyph set's licence obligation
-    # beside the files and the other half in the interface, so this route is what the
-    # licence requires rather than a courtesy.
-    get "/notices", PageController, :notices
-
     # [spec-10] §4.4's declaration. A surface is not a res, so §10.1 gives it a path of
     # its own rather than this being a second address for something that has one.
     get "/surface", SurfaceController, :ask
@@ -140,6 +135,13 @@ defmodule PluteusWeb.Router do
       # §9.5's search, a surface of its own over the same selection. In this live session
       # so that reaching it from a mode is a navigation that keeps what is playing.
       live "/search", BrowseLive, :search
+
+      # spec-10 Annex A.8.1 puts half of the vendored glyph set's licence obligation
+      # beside the files and the other half in the interface, and a corpus's terms may
+      # require its credit be shown where its data is used (spec-05 §6.4). So the notices
+      # are a surface the chrome reaches from every other, and in this live session so
+      # that reaching them keeps what is playing.
+      live "/notices", NoticesLive, :index
 
       # §12.1's primary surfaces, addressed beneath the work whose category names them
       # (§10.1). Under the work because a category is the work's.
