@@ -14,10 +14,15 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
   use PluteusWeb.BrowserCase
 
+  import Ecto.Query, only: [from: 2]
+
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Credit
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Normalize
   alias Pluteus.IngestFixtures
+  alias Pluteus.Repo
 
   @cut_off """
   const width = window.innerWidth;
@@ -91,6 +96,31 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert width > 0 and height >= 48, "the link is not drawn at a target's size"
       assert x >= 0 and x + width <= 320, "the link runs past the edge, from #{x} for #{width}"
+      assert_nothing_cut_off(browser)
+    end
+
+    test "and an agent's finder opens inside the edge, with what it offers", %{
+      principal: principal
+    } do
+      book = a_reading!()
+
+      agent =
+        Repo.one!(from c in Credit, where: c.work_id == ^book, select: c.agent_id, limit: 1)
+
+      other = holding!(principal.id, "The Left Hand of Darkness", "ebook")
+
+      :ok =
+        Pluteus.Actor.as(principal.id, fn ->
+          Credits.record({:work, other}, :author, [{"Ursula Le Guin", nil}])
+        end)
+
+      browser = open!("/artists/#{agent}", width: 320, height: 640)
+
+      Browser.click(browser, "#agent-same")
+      Browser.await_element(browser, "#same-agent-find")
+      Browser.type(browser, "#same-agent-find", "Guin")
+      Browser.await(browser, ~s|return !!document.querySelector("#same-agent-offers li button")|)
+
       assert_nothing_cut_off(browser)
     end
   end
