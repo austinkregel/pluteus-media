@@ -30,6 +30,19 @@ defmodule PluteusWeb.Browser.ReachingASurfaceTest do
       assert Browser.transport(browser) == "WebSocket"
     end
 
+    test "the viewport is the one asked for, down to the 320px §4.2 holds it complete at" do
+      # Chromium will not draw a window narrower than 500px, and a narrower one asked for
+      # arrives at 500 without a word, so a page measured at 320 would be measured at 500.
+      for {width, height} <- [{320, 640}, {390, 844}, {1280, 900}] do
+        browser = open!("/everything", width: width, height: height)
+
+        assert Browser.evaluate(browser, "return [window.innerWidth, window.innerHeight]") ==
+                 [width, height]
+
+        Browser.close(browser)
+      end
+    end
+
     test "a surface not declared is asked for rather than guessed" do
       # §4.4 forbids inferring a surface, so a browser that has not declared one is asked
       # before anything renders. The principal is asserted either way, which is what makes
