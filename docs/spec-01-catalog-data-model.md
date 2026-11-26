@@ -665,6 +665,11 @@ resolution is called on to carry at least one nomen, and a res exempt from that
 rule is not resolvable: resolution of one MUST fail rather than fabricate a
 label from an identifier that was never a name.
 
+For the same reason a nomen in an external identifier scheme (§4.3) is chosen
+only where the res carries no nomen outside one. An identifier is how a source
+points at a thing, and a res carrying a name and an identifier written by one
+process would otherwise be shown by whichever row was minted first.
+
 Resolution applies to output only. It MUST NOT be assumed to constrain query
 paths; how search treats the set of nomens is an application decision made per
 query.
