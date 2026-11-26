@@ -337,7 +337,7 @@ defmodule PluteusWeb.FindingsLive do
         <div class="grid grow gap-4 lg:grid-cols-[1fr_1.4fr_1fr] lg:gap-6">
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center gap-3">
-              <.icon :if={!@equation?} name="hero-square-2-stack" class="shrink-0" />
+              <.icon :if={!@equation?} name={@card.glyph} class="shrink-0" />
               <.icon :if={@equation?} name="hero-link" class="shrink-0" />
               <span
                 :if={!@equation?}
