@@ -166,8 +166,8 @@ defmodule Pluteus.Surfaces.Registry do
   sameness is called, and the noun for each kind of res a decision can put in the bin.
 
   Halves of one category take its words, and `nil` stands for halves of two categories
-  or of none, which take the unshared words. A category nothing draws raises, as
-  `category_icon/1` does.
+  or of none, which take the unshared words. Every category a holding is placed as has
+  words, a companion's among them; any other raises.
   """
   @spec sameness(String.t() | nil) :: %{
           levels: %{atom() => String.t()},
