@@ -72,7 +72,9 @@ defmodule PluteusWeb.Transport do
         <.standing_for showing={@showing} />
 
         <span class="flex w-56 min-w-0 shrink-0 flex-col">
-          <span class="truncate text-body-md text-on-surface-strong">{@showing.name}</span>
+          <span dir="auto" class="truncate text-body-md text-on-surface-strong">
+            {@showing.name}
+          </span>
           <span
             :if={@refusal || @showing.chapters == []}
             class="truncate text-body-sm text-on-surface-muted"
@@ -134,7 +136,7 @@ defmodule PluteusWeb.Transport do
             the shell clips and nothing scrolls to. --%>
       <fieldset class="flex flex-wrap items-center gap-1">
         <legend class="sr-only">Playback speed</legend>
-        <span aria-hidden="true" class="mr-1 text-body-sm text-on-surface-muted">Speed</span>
+        <span aria-hidden="true" class="me-1 text-body-sm text-on-surface-muted">Speed</span>
         <label
           :for={speed <- @speeds}
           class={[
@@ -369,10 +371,13 @@ defmodule PluteusWeb.Transport do
 
   defp position(assigns) do
     ~H"""
-    <div class="flex min-w-0 grow basis-64 items-center gap-2">
+    <%!-- A timeline runs as time does, from the start at the left, whatever the direction
+          of the words around it ([spec-10] §7): the clocks, the slider and its marks
+          are one figure and stay in that order. --%>
+    <div dir="ltr" class="flex min-w-0 grow basis-64 items-center gap-2">
       <span
         id="transport-elapsed"
-        class="w-12 shrink-0 text-right font-mono text-caption text-on-surface-muted"
+        class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted"
       >
         {clock(@showing.position_ms)}
       </span>
@@ -474,7 +479,9 @@ defmodule PluteusWeb.Transport do
       ]}
     >
       <span class="grow truncate text-body-sm text-on-surface-strong">
-        Next: {@next.name}, in {@seconds} {if @seconds == 1, do: "second", else: "seconds"}
+        Next: <bdi>{@next.name}</bdi>, in {@seconds} {if @seconds == 1,
+          do: "second",
+          else: "seconds"}
       </span>
 
       <.button
@@ -516,7 +523,7 @@ defmodule PluteusWeb.Transport do
             phx-value-index={index}
             aria-current={index == @showing.index && "true"}
             class={[
-              "min-h-target-touch flex w-full items-center gap-3 px-2 text-left",
+              "min-h-target-touch flex w-full items-center gap-3 px-2 text-start",
               "hover:bg-fill-subtle-strong",
               index == @showing.index && "bg-fill-subtle"
             ]}
@@ -524,7 +531,9 @@ defmodule PluteusWeb.Transport do
             <span class="w-6 shrink-0 font-mono text-caption text-on-surface-muted">
               {index + 1}
             </span>
-            <span class="truncate text-body-sm text-on-surface-strong">{entry.name}</span>
+            <span dir="auto" class="truncate text-body-sm text-on-surface-strong">
+              {entry.name}
+            </span>
           </button>
         </li>
       </ol>
