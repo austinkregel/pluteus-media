@@ -91,7 +91,7 @@ defmodule PluteusWeb.CoreComponents do
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       role={if @kind == :playback, do: "alert", else: "status"}
-      class="fixed top-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] sm:w-96"
+      class="fixed top-4 end-4 z-50 w-80 max-w-[calc(100vw-2rem)] sm:w-96"
       {@rest}
     >
       <div class={[
@@ -117,7 +117,7 @@ defmodule PluteusWeb.CoreComponents do
           type="button"
           id={"#{@id}-close"}
           class={[
-            "-my-3 -mr-3 flex min-h-target-touch min-w-target-touch shrink-0 items-center",
+            "-my-3 -me-3 flex min-h-target-touch min-w-target-touch shrink-0 items-center",
             "justify-center rounded-md text-on-surface-muted hover:text-on-surface-strong"
           ]}
           aria-label="close"
@@ -471,10 +471,10 @@ defmodule PluteusWeb.CoreComponents do
       end
 
     ~H"""
-    <table class="w-full text-left text-body-sm text-on-surface-strong">
+    <table class="w-full text-start text-body-sm text-on-surface-strong">
       <thead class="text-on-surface-muted">
         <tr class="border-b border-border-subtle">
-          <th :for={col <- @col} class="py-2 pr-4 font-medium">{col[:label]}</th>
+          <th :for={col <- @col} class="py-2 pe-4 font-medium">{col[:label]}</th>
           <th :if={@action != []} class="py-2">
             <span class="sr-only">Actions</span>
           </th>
@@ -489,7 +489,7 @@ defmodule PluteusWeb.CoreComponents do
           <td
             :for={col <- @col}
             phx-click={@row_click && @row_click.(row)}
-            class={["py-2 pr-4", @row_click && "cursor-pointer"]}
+            class={["py-2 pe-4", @row_click && "cursor-pointer"]}
           >
             {render_slot(col, @row_item.(row))}
           </td>
