@@ -112,7 +112,7 @@ defmodule Pluteus.Browse do
     }
 
     Map.merge(facts, %{
-      labels: labelled(facets, profile),
+      labels: labelled(facets, query, profile),
       agents: kinded(facets),
       query: query,
       entries: entries,
@@ -221,21 +221,22 @@ defmodule Pluteus.Browse do
         do: {id, nomen.nomen_string}
   end
 
-  # A facet value that is an identifier reaches a person as the name it is known by. The
-  # names come through resolution under the requesting principal's own profile, for the
-  # same reason a row's does.
-  defp labelled(facets, profile) do
-    case facets["person"] do
-      {:available, [_one | _more] = values} ->
-        ids = Enum.map(values, &elem(&1, 0))
+  # A facet value that is an identifier reaches a person as the name it is known by: each
+  # agent the axis offers, and each the query is narrowed by, since the chip that removes a
+  # narrowing names it whether or not the axis still offers it. The names come through
+  # resolution under the requesting principal's own profile, for the same reason a row's do.
+  defp labelled(facets, query, profile) do
+    offered =
+      case facets["person"] do
+        {:available, values} -> Enum.map(values, &elem(&1, 0))
+        _nothing_identified -> []
+      end
 
-        for {id, nomen} <- Resolution.resolve_many(ids, profile),
-            into: %{},
-            do: {id, nomen.nomen_string}
+    narrowed = Map.get(query.facets, "person", [])
 
-      _nothing_identified ->
-        %{}
-    end
+    for {id, nomen} <- Resolution.resolve_many(Enum.uniq(offered ++ narrowed), profile),
+        into: %{},
+        do: {id, nomen.nomen_string}
   end
 
   # Which of spec-01 §3.1's three agent kinds each credited agent is, which is what its
