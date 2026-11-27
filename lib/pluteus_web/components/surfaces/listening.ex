@@ -29,6 +29,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   alias PluteusWeb.Native
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Surfaces.Music
+  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -322,7 +323,7 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-click="draft-remove"
             phx-value-field={@key}
             phx-value-index={index}
-            aria-label={"Take #{agent.name} off #{in_words(@field)}"}
+            aria-label={"Take #{Words.isolated(agent.name)} off #{in_words(@field)}"}
             class={[
               "flex min-h-target-touch items-center gap-2 rounded-sm py-0 pl-4 pr-3",
               "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
@@ -520,8 +521,11 @@ defmodule PluteusWeb.Surfaces.Listening do
     now = Enum.map(draft.values[field], & &1.name)
 
     [
-      (was -- now) |> in_list() |> then(&(&1 && "#{&1} taken off")),
-      (now -- was) |> in_list() |> then(&(&1 && "#{&1} added"))
+      (was -- now)
+      |> Enum.map(&Words.isolated/1)
+      |> in_list()
+      |> then(&(&1 && "#{&1} taken off")),
+      (now -- was) |> Enum.map(&Words.isolated/1) |> in_list() |> then(&(&1 && "#{&1} added"))
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join("; ")
@@ -611,8 +615,10 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp adding(:narrator), do: "Add someone who read it"
   defp adding(:issuer), do: "Add who published it"
 
-  defp new(:issuer, name), do: "Add “#{name}” as a publisher of its own"
-  defp new(role, name) when role in [:author, :narrator], do: "Add “#{name}” as someone new"
+  defp new(:issuer, name), do: "Add “#{Words.isolated(name)}” as a publisher of its own"
+
+  defp new(role, name) when role in [:author, :narrator],
+    do: "Add “#{Words.isolated(name)}” as someone new"
 
   defp holdings(:issuer, 1), do: "Published 1 holding here"
   defp holdings(:issuer, count), do: "Published #{count} holdings here"
@@ -669,7 +675,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     # comma after it is a space a person reads. A link is known by its role as well as its
     # agent, because one person may be credited in two (§17.7).
     ~H"""
-    <span :for={{credit, index} <- Enum.with_index(@said)} phx-no-format><span :if={index > 0}> · </span>{credit.words <> " "}<span :for={{agent, at} <- Enum.with_index(credit.agents)}>{joined(at, length(credit.agents))}<.link id={"listening-credit-#{credit.role}-#{agent.id}"} navigate={"/#{Native.paths()[agent.kind]}/#{agent.id}"} class="text-on-surface-strong underline decoration-border-strong underline-offset-4">{agent.name}</.link></span></span>
+    <span :for={{credit, index} <- Enum.with_index(@said)} phx-no-format><span :if={index > 0}> · </span>{credit.words <> " "}<span :for={{agent, at} <- Enum.with_index(credit.agents)}>{joined(at, length(credit.agents))}<.link id={"listening-credit-#{credit.role}-#{agent.id}"} navigate={"/#{Native.paths()[agent.kind]}/#{agent.id}"} class="text-on-surface-strong underline decoration-border-strong underline-offset-4"><bdi>{agent.name}</bdi></.link></span></span>
     """
   end
 
@@ -753,7 +759,9 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp resume_label(%{position_ms: at}), do: "Resume from #{spoken(at)}"
 
   defp in_chapter(_chapters, nil), do: ""
-  defp in_chapter(chapters, at), do: ", in chapter #{Enum.at(chapters, at).name}"
+
+  defp in_chapter(chapters, at),
+    do: ", in chapter #{Words.isolated(Enum.at(chapters, at).name)}"
 
   defp on(:this), do: "on this browser"
   defp on(label), do: "on #{label}"
@@ -833,7 +841,7 @@ defmodule PluteusWeb.Surfaces.Listening do
       <img
         id="listening-cover"
         src={@cover.at}
-        alt={"The cover of #{@name}, from the picture embedded in #{embedded_in(@files)}"}
+        alt={"The cover of #{Words.isolated(@name)}, from the picture embedded in #{embedded_in(@files)}"}
         style={"aspect-ratio: #{@reserved}"}
         class={[
           "w-48 rounded-md object-cover",
@@ -852,7 +860,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <img
       id="listening-cover"
       src={@cover.at}
-      alt={"The cover of #{@name}"}
+      alt={"The cover of #{Words.isolated(@name)}"}
       style={"aspect-ratio: #{@reserved}"}
       class={[
         "w-48 rounded-md object-cover [grid-area:medium]",
