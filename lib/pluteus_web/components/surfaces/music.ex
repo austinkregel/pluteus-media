@@ -23,6 +23,7 @@ defmodule PluteusWeb.Surfaces.Music do
   alias PluteusWeb.Native
   alias PluteusWeb.Standing
   alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -318,7 +319,7 @@ defmodule PluteusWeb.Surfaces.Music do
     <img
       id="release-cover"
       src={~p"/manifestations/#{@release.cover}/presentation/image-640"}
-      alt={"The cover of #{@name}"}
+      alt={"The cover of #{Words.isolated(@name)}"}
       class={[
         "aspect-square w-48 rounded-md object-cover [grid-area:medium]",
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle bg-surface-raised"
@@ -571,9 +572,9 @@ defmodule PluteusWeb.Surfaces.Music do
     >
       <span class="w-8 shrink-0 font-mono text-caption text-on-surface-muted">{@song.track}</span>
       <span class="grow truncate text-body-md text-on-surface-strong">
-        {@title}
+        <bdi>{@title}</bdi>
         <span :if={@named_by} class="text-body-sm font-normal text-on-surface-muted">
-          — named by {@named_by}
+          — named by <bdi>{@named_by}</bdi>
         </span>
       </span>
       <.runs song={@song} />
