@@ -1,14 +1,35 @@
 defmodule PluteusWeb.Words do
   @moduledoc """
   The small grammar every sentence a surface composes needs: a count said in words, a list
-  joined as a person says one, and a sentence's first letter raised or lowered to suit
-  where it stands.
+  joined as a person says one, a sentence's first letter raised or lowered to suit where
+  it stands, and a name set apart from the words around it.
 
   In one place because a page that says "Two pairs" and another that says "2 pairs" are a
   household reading two interfaces.
   """
 
   @numbers ~w(one two three four five six seven eight nine ten eleven twelve)
+
+  # FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE ([UAX9] §2.4).
+  @first_strong_isolate <<0x2068::utf8>>
+  @pop_directional_isolate <<0x2069::utf8>>
+
+  @doc """
+  A name as a composed sentence carries it: isolated, so its direction is set by its own
+  first strong character rather than by the sentence's language ([spec-10] §7). A passage
+  quoted from a work is set among the interface's words the same way, and is isolated
+  alike.
+
+  A name in a right-to-left script ending in punctuation is otherwise read into the words
+  that follow it, and "שלום!, credited on 1 release" shows its exclamation mark on the
+  wrong side. The isolate is the one form that holds wherever a sentence goes — text,
+  an attribute, an announcement — so a name entering a sentence composed in code is
+  isolated here, and a name a template places in its own prose is wrapped in `<bdi>`,
+  which is the same isolate as markup.
+  """
+  @spec isolated(String.t()) :: String.t()
+  def isolated(name) when is_binary(name),
+    do: @first_strong_isolate <> name <> @pop_directional_isolate
 
   @doc """
   A count as it is said: in words up to twelve, where a person reads a number as a word,
