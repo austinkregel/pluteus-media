@@ -4,7 +4,7 @@ defmodule PluteusWeb.Choice do
   and, beneath it, what picking it says or does.
 
   A native radio carries its own state under forced colours, which is what A.2.7 asks of a
-  chosen state. The engaged ground and the strong left edge are the chosen row's alone, so
+  chosen state. The engaged ground and the strong starting edge are the chosen row's alone, so
   the row reads as chosen at a glance as well, and the rows beside it keep their text where
   it would be with the edge, so nothing moves when another is picked.
   """
