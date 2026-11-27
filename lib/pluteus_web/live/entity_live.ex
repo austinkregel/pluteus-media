@@ -61,6 +61,7 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Surfaces.Agent
   alias PluteusWeb.Surfaces.Song
   alias PluteusWeb.TransportLive
+  alias PluteusWeb.Words
 
   # §5.2's seven absences, each in words. A state with none raises rather than rendering
   # §8.4's band 5 is structure and band 6 is connections. §8.5 forbids the model's own
@@ -440,9 +441,11 @@ defmodule PluteusWeb.EntityLive do
         {:ok, _nomen} =
           Actor.as(principal, fn -> Catalog.name_for_household(res.id, name, principal) end)
 
+        said = "Named #{Words.isolated(name)}."
+
         {:noreply,
          socket
-         |> assign(naming: false, named: "Named #{name}.", announcement: "Named #{name}.")
+         |> assign(naming: false, named: said, announcement: said)
          |> assign(:representation, Representation.of(res, profile))
          |> assign(:agent_page, agent_page(res, principal, profile))}
     end
@@ -569,8 +572,8 @@ defmodule PluteusWeb.EntityLive do
     Enum.find(held, &(&1.resumed_ms != nil)) || List.first(held)
   end
 
-  defp carried(%{resumed_ms: nil, name: name}), do: "Start with #{name}"
-  defp carried(%{name: name}), do: "Carry on with #{name}"
+  defp carried(%{resumed_ms: nil, name: name}), do: "Start with #{Words.isolated(name)}"
+  defp carried(%{name: name}), do: "Carry on with #{Words.isolated(name)}"
 
   defp selected!(kind, params) do
     case DeepLink.read(kind, params) do
@@ -1183,7 +1186,7 @@ defmodule PluteusWeb.EntityLive do
   # they have not. §17.3 forbids asserting what has not been established, and a name is not
   # the deployment's to supply.
   defp attribution(nil), do: "by a principal with no person of its own"
-  defp attribution(nomen), do: "by #{nomen.nomen_string}"
+  defp attribution(nomen), do: "by #{Words.isolated(nomen.nomen_string)}"
 
   # §17.3: a control for an affordance that does not exist is rendered disabled and carries a
   # description saying why. Said only where there is no surface to reach: a holding whose
@@ -1238,7 +1241,7 @@ defmodule PluteusWeb.EntityLive do
     do: "#{address["text_unit"]}s #{address["start_offset"]} to #{address["end_offset"]}"
 
   def said_region(%{"type" => "text_quote"} = address),
-    do: "the passage beginning “#{address["quote_exact"]}”"
+    do: "the passage beginning “#{Words.isolated(address["quote_exact"])}”"
 
   def said_region(%{"type" => "track"} = address),
     do: "the #{address["stream_language"]} #{address["stream_kind"]} track"
