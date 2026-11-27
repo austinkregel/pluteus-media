@@ -62,6 +62,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias PluteusWeb.Surfaces.Reader
   alias PluteusWeb.Surfaces.Viewer
   alias PluteusWeb.TransportLive
+  alias PluteusWeb.Words
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -183,9 +184,11 @@ defmodule PluteusWeb.SurfaceLive do
       {:ok, _nomen} =
         Actor.as(principal, fn -> Catalog.name_for_household(work.id, name, principal) end)
 
+      said = "Named #{Words.isolated(name)}."
+
       {:noreply,
        socket
-       |> assign(naming: false, named: "Named #{name}.", announcement: "Named #{name}.")
+       |> assign(naming: false, named: said, announcement: said)
        |> assign(:name, named(work.id, profile))
        |> assign(:release, released(socket.assigns.surface, work.id, principal, profile))}
     end
