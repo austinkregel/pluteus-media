@@ -26,6 +26,10 @@ defmodule PluteusWeb.Words do
   an attribute, an announcement — so a name entering a sentence composed in code is
   isolated here, and a name a template places in its own prose is wrapped in `<bdi>`,
   which is the same isolate as markup.
+
+  A name standing alone in an element is not isolated. The element takes its direction
+  from the name, with `dir="auto"`, and that reads the first letter outside any isolate:
+  a name already isolated would leave it nothing to read.
   """
   @spec isolated(String.t()) :: String.t()
   def isolated(name) when is_binary(name),
