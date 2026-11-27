@@ -100,12 +100,15 @@ defmodule PluteusWeb.Surfaces.Agent do
         {kind_word(@page.kind)}
       </span>
 
-      <h1 id="agent-name" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
+      <h1 id="agent-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+        {@name}
+      </h1>
 
       <div :if={@page.names.also != []} id="agent-also" class="flex flex-wrap items-center gap-2">
         <span class="text-body-sm text-on-surface-muted">Also known as</span>
         <span
           :for={also <- @page.names.also}
+          dir="auto"
           class={[
             "rounded-sm bg-surface-raised px-2 py-1 font-mono text-caption text-on-surface-strong",
             "border-[length:var(--sys-border-width-hairline)] border-border-strong"
@@ -153,6 +156,7 @@ defmodule PluteusWeb.Surfaces.Agent do
             value={@name}
             required
             phx-mounted={JS.focus()}
+            dir="auto"
             class={[
               "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)] border-border-strong"
@@ -315,6 +319,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           autocomplete="off"
           phx-debounce="200"
           phx-mounted={JS.focus()}
+          dir="auto"
           class={[
             "min-h-target-touch w-full rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)] border-border-strong"
@@ -576,7 +581,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         <.standing_badge :if={@holding.standing} standing={@holding.standing} />
       </span>
 
-      <span class="text-body-sm text-on-surface-strong">
+      <span dir="auto" class="text-body-sm text-on-surface-strong">
         {@holding.name}
       </span>
       <span
@@ -602,7 +607,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp standing_badge(%{standing: %{state: :unverified}} = assigns) do
     ~H"""
     <span class={[
-      "absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-base px-2 text-caption text-on-surface-strong",
+      "absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-base px-2 text-caption text-on-surface-strong",
       "border-[length:var(--sys-border-width-hairline)] border-border-strong"
     ]}>
       <.icon name="integrity-overdue-micro" /> Unverified
@@ -613,7 +618,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp standing_badge(%{standing: %{state: state}} = assigns)
        when state in [:mismatched, :unreadable] do
     ~H"""
-    <span class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-status-error px-2 text-caption text-on-status-error forced-color-adjust-none">
+    <span class="absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-status-error px-2 text-caption text-on-status-error forced-color-adjust-none">
       <.icon name="hero-exclamation-circle-micro" /> Damaged
     </span>
     """
@@ -711,12 +716,14 @@ defmodule PluteusWeb.Surfaces.Agent do
         ]}
       >
         <p class="text-body-sm text-on-surface-muted">
-          <span class="text-on-surface-strong">
+          <span dir="auto" class="text-on-surface-strong">
             {note.by || "Someone with no name of their own"}
           </span>
           · {Calendar.strftime(note.at, "%-d %B %Y")} · written by a person
         </p>
-        <p class="whitespace-pre-line text-body-md text-on-surface-strong">{said(note.body)}</p>
+        <p dir="auto" class="whitespace-pre-line text-body-md text-on-surface-strong">
+          {said(note.body)}
+        </p>
       </article>
 
       <div
@@ -760,6 +767,7 @@ defmodule PluteusWeb.Surfaces.Agent do
             rows="5"
             required
             phx-mounted={JS.focus()}
+            dir="auto"
             class={[
               "rounded-md bg-fill-subtle px-3 py-2 text-body-md text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)] border-border-strong"
