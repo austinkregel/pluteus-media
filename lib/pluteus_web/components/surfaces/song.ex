@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Song do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Deciding
+  alias PluteusWeb.Finder
   alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.Surfaces.Medium
@@ -34,6 +35,7 @@ defmodule PluteusWeb.Surfaces.Song do
   attr :cards, :map, required: true
   attr :decided, :map, default: nil
   attr :principal_name, :string, default: nil
+  attr :same_track, :map, default: nil
 
   def page(assigns) do
     assigns =
@@ -95,7 +97,21 @@ defmodule PluteusWeb.Surfaces.Song do
             {versions_door(@page.selection.alternatives)}
           </.button>
         </div>
+
+        <.button
+          :if={@page.playing && @page.playing.places != []}
+          type="button"
+          id="song-same"
+          phx-click="same-track"
+          aria-expanded={to_string(@same_track != nil)}
+          aria-controls="same-track"
+          variant="subtle"
+        >
+          <.icon name="hero-square-2-stack-mini" /> Same as another…
+        </.button>
       </div>
+
+      <.same_track :if={@same_track} same_track={@same_track} name={@page.name} />
 
       <.tie
         :if={@page.selection.by == :tied and not @tie_dismissed}
@@ -143,6 +159,60 @@ defmodule PluteusWeb.Surfaces.Song do
         </div>
       </div>
     </div>
+    """
+  end
+
+  # The finder: each offer raises the pair with a track of the recording that plays and
+  # opens its card on the findings surface, where the level they are the same at is
+  # decided. Nothing is joined from here. A recording held as several tracks asks which of
+  # them first, and offers nothing it could raise until it is answered.
+  attr :same_track, :map, required: true
+  attr :name, :string, required: true
+
+  defp same_track(assigns) do
+    ~H"""
+    <Finder.finder
+      id="same-track"
+      state={@same_track}
+      change="same-track-find"
+      choose="same-track-raise"
+      cancel={JS.push("same-track") |> JS.focus(to: "#song-same")}
+      looking="Looking for the tracks known by that…"
+      offered="Tracks known by that"
+      explained="Choosing one raises the pair on Findings, where you decide what the two are. Nothing is joined from here."
+      unready={
+        if @same_track.this, do: nil, else: "Choose which of this recording's tracks it is first."
+      }
+    >
+      <form
+        :if={length(@same_track.own) > 1}
+        id="same-track-own-form"
+        phx-change="same-track-this"
+      >
+        <fieldset
+          id="same-track-own"
+          aria-labelledby="same-track-own-heading"
+          class="flex min-w-0 flex-col gap-1"
+        >
+          <h3
+            id="same-track-own-heading"
+            class="mb-1 text-body-md font-medium text-on-surface-strong"
+          >
+            This recording is held more than once. Which of them is it?
+          </h3>
+          <.choice
+            :for={own <- @same_track.own}
+            id={"same-track-own-#{own.id}"}
+            name="this"
+            value={own.id}
+            checked={@same_track.this == own.id}
+            label={own.said}
+          />
+        </fieldset>
+      </form>
+
+      <:question>Which is the same as <bdi>{@name}</bdi>?</:question>
+    </Finder.finder>
     """
   end
 
