@@ -385,7 +385,7 @@ defmodule PluteusWeb.BrowseLive do
         >
           <.icon name="hero-user-mini" class="shrink-0 text-on-surface-muted" />
           <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
-            {@surface.labels[id] || id}
+            {Map.fetch!(@surface.labels, id)}
           </span>
           <span class="shrink-0 font-mono text-caption text-on-surface-muted">{count}</span>
         </.link>
@@ -1106,7 +1106,7 @@ defmodule PluteusWeb.BrowseLive do
         <li :for={{value, count} <- @values}>
           <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={chip()}>
             <.icon name="hero-user-mini" class="text-on-surface-muted" />
-            <span dir="auto" class="text-on-surface-strong">{@labels[value] || value}</span>
+            <span dir="auto" class="text-on-surface-strong">{Map.fetch!(@labels, value)}</span>
             <span class="font-mono text-caption text-on-surface-muted">{count}</span>
           </.link>
         </li>
