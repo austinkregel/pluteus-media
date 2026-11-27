@@ -21,6 +21,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Normalize
+  alias Pluteus.Ingest.Place
   alias Pluteus.IngestFixtures
   alias Pluteus.Repo
 
@@ -123,6 +124,35 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert_nothing_cut_off(browser)
     end
+
+    test "and a song's finder opens inside the edge, with what it offers", %{
+      principal: principal
+    } do
+      song = song!(principal.id, "Iron Fist")
+      _other = song!(principal.id, "Iron Fist (live at the Hammersmith Odeon, 1981)")
+
+      browser = open!("/works/#{song}", width: 320, height: 640)
+
+      Browser.click(browser, "#song-same")
+      Browser.await_element(browser, "#same-track-find")
+      Browser.type(browser, "#same-track-find", "Iron")
+      Browser.await(browser, ~s|return !!document.querySelector("#same-track-offers li button")|)
+
+      assert_nothing_cut_off(browser)
+    end
+  end
+
+  # A song held as one file on its own, answered as its work.
+  defp song!(principal_id, name) do
+    Pluteus.Actor.as(principal_id, fn ->
+      {:ok, %{work: work, manifestation: held}} = Catalog.create_work(name)
+
+      {:ok, _} =
+        Catalog.categorize(work.id, Place.category_scheme(), "music_recording", :automatic)
+
+      {:ok, _} = Catalog.create_digital_item(held.id, name)
+      work.id
+    end)
   end
 
   defp begun!(browser) do
