@@ -106,7 +106,7 @@ defmodule PluteusWeb.FindingsPairsTest do
                live,
                "#level-#{pair.id}-same_work-said",
                "Both recordings stay, as two recordings of one song. " <>
-                 "From #{other_name}, its own song goes to the recycle bin."
+                 "From #{isolated(other_name)}, its own song goes to the recycle bin."
              )
 
       assert has_element?(live, "#kept-#{pair.id}-#{kept.holding}[checked]")
@@ -163,7 +163,12 @@ defmodule PluteusWeb.FindingsPairsTest do
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
       assert has_element?(live, "#identity-principal", "Ada Lovelace")
-      assert has_element?(live, "#deciding-#{pair.id}", "Recorded against Ada Lovelace.")
+
+      assert has_element?(
+               live,
+               "#deciding-#{pair.id}",
+               "Recorded against #{isolated("Ada Lovelace")}."
+             )
     end
   end
 
