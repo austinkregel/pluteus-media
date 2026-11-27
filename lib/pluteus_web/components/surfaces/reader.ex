@@ -76,7 +76,7 @@ defmodule PluteusWeb.Surfaces.Reader do
     <aside class={[
       "flex shrink-0 flex-col lg:w-64 lg:min-h-0",
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
-      "lg:border-b-0 lg:border-r-[length:var(--sys-border-width-hairline)]",
+      "lg:border-b-0 lg:border-e-[length:var(--sys-border-width-hairline)]",
       "bg-surface-raised"
     ]}>
       <section class={[
@@ -84,7 +84,7 @@ defmodule PluteusWeb.Surfaces.Reader do
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
         <Medium.kind category={@category} />
-        <h1 class="text-title-sm font-medium text-on-surface-strong">{@name}</h1>
+        <h1 dir="auto" class="text-title-sm font-medium text-on-surface-strong">{@name}</h1>
         <span :if={@credited != [] or @stated} class="text-body-sm text-on-surface-muted">
           {said(@credited, @stated)}
         </span>
@@ -255,7 +255,7 @@ defmodule PluteusWeb.Surfaces.Reader do
       class={[
         "flex shrink-0 flex-col gap-4 px-4 py-4 lg:w-80 lg:overflow-y-auto",
         "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
-        "lg:border-t-0 lg:border-l-[length:var(--sys-border-width-hairline)]"
+        "lg:border-t-0 lg:border-s-[length:var(--sys-border-width-hairline)]"
       ]}
     >
       <div class="flex flex-wrap items-baseline gap-2">
@@ -324,7 +324,7 @@ defmodule PluteusWeb.Surfaces.Reader do
   defp entry(current?) do
     [
       "min-h-target-touch flex shrink-0 items-center gap-3 rounded-md px-3",
-      "text-left text-body-md hover:bg-fill-subtle-strong",
+      "text-start text-body-md hover:bg-fill-subtle-strong",
       (current? && "bg-fill-subtle text-on-surface-strong") || "text-on-surface-muted"
     ]
   end
