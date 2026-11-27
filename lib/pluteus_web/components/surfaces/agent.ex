@@ -24,6 +24,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   alias PluteusWeb.Deciding
   alias PluteusWeb.Members
   alias PluteusWeb.Picture
+  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :page, :map, required: true
@@ -125,7 +126,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           type="button"
           id="agent-not-right"
           phx-click="name-it"
-          aria-label={"Not right? Give #{@name} the name it should have"}
+          aria-label={"Not right? Give #{Words.isolated(@name)} the name it should have"}
           variant="subtle"
           class="shrink-0"
         >
@@ -184,7 +185,9 @@ defmodule PluteusWeb.Surfaces.Agent do
             phx-value-id={card.id}
             aria-expanded={to_string(Map.has_key?(@deciding, card.id))}
             aria-controls={"deciding-#{card.id}"}
-            aria-label={"Not right? Change whether #{@name} is one with the other #{card.words.noun}"}
+            aria-label={
+              "Not right? Change whether #{Words.isolated(@name)} is one with the other #{card.words.noun}"
+            }
             variant="subtle"
             class="shrink-0"
           >
