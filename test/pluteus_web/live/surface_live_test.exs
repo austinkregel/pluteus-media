@@ -862,7 +862,11 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       player = find_live_child(live, "transport-live")
 
-      assert has_element?(player, "#transport-chapter", "Chapter The Shadow, 1 of 2")
+      assert has_element?(
+               player,
+               "#transport-chapter",
+               "Chapter #{isolated("The Shadow")}, 1 of 2"
+             )
 
       assert has_element?(
                player,
@@ -877,12 +881,17 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(
                player,
-               ~s|#transport-position[aria-valuetext$=", in chapter The Shadow"]|
+               ~s|#transport-position[aria-valuetext$=", in chapter #{isolated("The Shadow")}"]|
              )
 
       live |> element(~s|#listening-chapters button[phx-value-index="1"]|) |> render_click()
 
-      assert has_element?(player, "#transport-chapter", "Chapter The Loosing, 2 of 2")
+      assert has_element?(
+               player,
+               "#transport-chapter",
+               "Chapter #{isolated("The Loosing")}, 2 of 2"
+             )
+
       assert has_element?(player, "#transport-next[disabled]")
       refute has_element?(player, "#transport-previous[disabled]")
     end
@@ -1000,7 +1009,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#listening-start", "Resume")
       assert has_element?(live, ~s|#listening-start[aria-label="Resume from 4 seconds"]|)
       assert has_element?(live, "#listening-from-start", "From the beginning")
-      assert has_element?(live, "#listening-stopped", "in chapter The Loosing")
+      assert has_element?(live, "#listening-stopped", "in chapter #{isolated("The Loosing")}")
       assert has_element?(live, "#listening-stopped", "on this browser")
 
       assert has_element?(
@@ -1045,7 +1054,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(
                live,
-               ~s|#listening-cover[alt="The cover of A Wizard of Earthsea, from the picture embedded in the file"]|
+               ~s|#listening-cover[alt="The cover of #{isolated("A Wizard of Earthsea")}, from the picture embedded in the file"]|
              )
 
       assert has_element?(live, "#listening-cover-from", "Cover from the file's own picture")
@@ -1150,8 +1159,17 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#listening-not-right") |> render_click()
 
       assert has_element?(live, ~s|#listening-correct-name[value="A Wizard of Earthsea"]|)
-      assert has_element?(live, ~s|button[aria-label="Take Ursula K. Le Guin off who wrote it"]|)
-      assert has_element?(live, ~s|button[aria-label="Take Rob Inglis off who read it"]|)
+
+      assert has_element?(
+               live,
+               ~s|button[aria-label="Take #{isolated("Ursula K. Le Guin")} off who wrote it"]|
+             )
+
+      assert has_element?(
+               live,
+               ~s|button[aria-label="Take #{isolated("Rob Inglis")} off who read it"]|
+             )
+
       assert has_element?(live, "#listening-correct-author-from", "As the file's tags state them")
       assert has_element?(live, "#listening-correct-issuer-from", "The file's tags name nobody")
       assert has_element?(live, "#listening-correct-issued-from", "The file's tags state none")
@@ -1164,7 +1182,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#listening-not-right") |> render_click()
 
       live
-      |> element(~s|button[aria-label="Take Ursula K. Le Guin off who wrote it"]|)
+      |> element(~s|button[aria-label="Take #{isolated("Ursula K. Le Guin")} off who wrote it"]|)
       |> render_click()
 
       live
@@ -1174,7 +1192,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-correct-author-from",
-               "Changed here: Ursula K. Le Guin taken off. The file's tags name one."
+               "Changed here: #{isolated("Ursula K. Le Guin")} taken off. The file's tags name one."
              )
 
       assert has_element?(
@@ -1186,7 +1204,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live
       |> element(
         "#listening-offer-author-new-ursula-le-guin",
-        "Add “Ursula Le Guin” as someone new"
+        "Add “#{isolated("Ursula Le Guin")}” as someone new"
       )
       |> render_click()
 
@@ -1460,7 +1478,12 @@ defmodule PluteusWeb.SurfaceLiveTest do
       |> render_submit()
 
       assert has_element?(live, "#release-name", "Kind of Blue (Legacy Edition)")
-      assert has_element?(live, "#release-named", "Named Kind of Blue (Legacy Edition).")
+
+      assert has_element?(
+               live,
+               "#release-named",
+               "Named #{isolated("Kind of Blue (Legacy Edition)")}."
+             )
 
       {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
 
