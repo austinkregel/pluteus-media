@@ -59,7 +59,8 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
      |> assign(:transport, Interface.transport(session))
-     |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil, undo: nil)}
+     |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil, undo: nil)
+     |> assign(:changed, [])}
   end
 
   # The query is read from the parameters on every navigation rather than held, because
@@ -78,7 +79,8 @@ defmodule PluteusWeb.BrowseLive do
          socket
          |> assign(:surface, surface)
          |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
-         |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))}
+         |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))
+         |> assign(:changed, changed(surface, socket.assigns))}
 
       {:error, refusal} ->
         {:noreply, socket |> put_flash(:error, refused(refusal)) |> assign(:surface, nil)}
@@ -101,6 +103,30 @@ defmodule PluteusWeb.BrowseLive do
   # rows of a list or the tiles of a grid of pictures alike.
   defp selectable?(surface), do: listed?(surface)
 
+  # The changes made to several at once from this surface and not undone, the newest few,
+  # each with who made it: the viewer's own are said as theirs.
+  @changes_in_view 5
+
+  defp changed(surface, %{principal_id: viewer, profile: profile}) do
+    if selectable?(surface) do
+      surface.query
+      |> Chrome.address()
+      |> Bulk.made_at(@changes_in_view)
+      |> Enum.map(&Map.put(&1, :by, made_by(&1.made_by, viewer, profile)))
+    else
+      []
+    end
+  end
+
+  defp made_by(viewer, viewer, _profile), do: "you"
+
+  defp made_by(principal, _viewer, profile) do
+    case Interface.principal_name(principal, profile) do
+      nil -> "a principal with no person of its own"
+      name -> Words.isolated(name)
+    end
+  end
+
   # Every check finishing is announced to every surface, and only one of these rows' own
   # changes what they say.
   @impl Phoenix.LiveView
@@ -110,8 +136,9 @@ defmodule PluteusWeb.BrowseLive do
       else: {:noreply, socket}
   end
 
-  def handle_info({:selection, {:done, said, undo}}, socket),
-    do: {:noreply, socket |> drawn_again() |> assign(acted: said, announcement: said, undo: undo)}
+  def handle_info({:selection, {:done, said, change}}, socket),
+    do:
+      {:noreply, socket |> drawn_again() |> assign(acted: said, announcement: said, undo: change)}
 
   def handle_info({:selection, {:refused, said}}, socket),
     do: {:noreply, assign(socket, acted: said, announcement: said, undo: nil)}
@@ -175,24 +202,41 @@ defmodule PluteusWeb.BrowseLive do
     do: {:noreply, assign(socket, selected: [], acted: nil, undo: nil)}
 
   # The notice beside a maker named or a date set offers to put back what each said
-  # before, for as long as the notice stands.
+  # before, for as long as the notice stands, and the changes made here before it are
+  # offered beneath the heading after it has gone.
   def handle_event("undo-selection", _params, %{assigns: %{undo: nil}}),
     do: raise(ArgumentError, "nothing done here is offered to be undone")
 
-  def handle_event("undo-selection", _params, socket) do
-    %{undo: undo, principal_id: principal} = socket.assigns
+  def handle_event("undo-selection", _params, socket),
+    do: {:noreply, undone(socket, socket.assigns.undo)}
 
+  def handle_event("undo-change", %{"change" => id}, socket) do
+    unless Enum.any?(socket.assigns.changed, &(&1.id == id and &1.standing == :undoable)),
+      do: raise(ArgumentError, "#{id} is not a change this surface offers to undo")
+
+    {:noreply, undone(socket, id)}
+  end
+
+  # Another member may have changed one of them, or undone it, while this page was open,
+  # and either is said in place of what was put back.
+  defp undone(socket, change) do
     said =
-      case Bulk.undo(principal, undo) do
-        :ok ->
-          "Put back what was said of #{Words.number(length(Enum.uniq_by(undo, & &1.work)))} " <>
-            "before."
+      case Bulk.undo(socket.assigns.principal_id, change) do
+        {:ok, works} ->
+          "Put back what was said of #{Words.number(length(works))} before."
 
         {:error, {:changed_since, work}} ->
-          "#{Words.isolated(name_of(socket, work))} was changed since, so nothing was put back."
+          "#{Words.isolated(name_of(socket.assigns, work))} was changed since, so nothing was put back."
+
+        {:error, {:gone, _work}} ->
+          "One of them has since been removed or made one with another, so nothing was " <>
+            "put back."
+
+        {:error, :undone} ->
+          "Someone undid this while the page was open."
       end
 
-    {:noreply, socket |> drawn_again() |> assign(acted: said, announcement: said, undo: nil)}
+    socket |> drawn_again() |> assign(acted: said, announcement: said, undo: nil)
   end
 
   # The surface read again after something here changed what it shows, and the selection
@@ -205,25 +249,44 @@ defmodule PluteusWeb.BrowseLive do
     |> assign(
       surface: surface,
       standing: rows_standing(surface),
-      shown_assets: shown_assets(surface)
+      shown_assets: shown_assets(surface),
+      changed: changed(surface, socket.assigns)
     )
     |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
   end
 
   # A holding the surface may no longer show, by the name it is known by.
-  defp name_of(socket, work) do
-    case socket.assigns.surface.names do
+  defp name_of(%{surface: surface, profile: profile}, work) do
+    case surface.names do
       %{^work => name} ->
         name
 
       %{} ->
         work
         |> List.wrap()
-        |> Resolution.resolve_many(socket.assigns.profile)
+        |> Resolution.resolve_many(profile)
         |> Map.fetch!(work)
         |> Map.fetch!(:nomen_string)
     end
   end
+
+  # A change kept from before, said as what was done to how many.
+  defp change_said(%{said: %{field: :issued, value: date}, works: works}),
+    do: "Set the date #{date} on #{Words.number(length(works))}"
+
+  defp change_said(%{said: %{value: name}, works: works}),
+    do: "Named #{Words.isolated(name)} on #{Words.number(length(works))}"
+
+  defp change_day(%{made_at: at}), do: Calendar.strftime(at, "%-d %B")
+
+  defp change_stopped({:changed_since, work}, surface, profile),
+    do:
+      "#{Words.isolated(name_of(%{surface: surface, profile: profile}, work))} was changed " <>
+        "since, so this can no longer be undone."
+
+  defp change_stopped({:gone, _work}, _surface, _profile),
+    do:
+      "One of them has since been removed or made one with another, so this can no longer be undone."
 
   defp unenrolled do
     "This browser holds no enrolment, so there is nowhere to record what it plays."
@@ -283,6 +346,7 @@ defmodule PluteusWeb.BrowseLive do
           standing={@standing}
           acted={@acted}
           undo={@undo}
+          changed={Enum.reject(@changed, &(&1.id == @undo))}
           principal_id={@principal_id}
           principal_name={@principal_name}
           profile={@profile}
@@ -531,7 +595,8 @@ defmodule PluteusWeb.BrowseLive do
   attr :selected, :list, required: true
   attr :standing, :map, required: true
   attr :acted, :string, default: nil
-  attr :undo, :any, default: nil, doc: "what undoing what was just done takes, where it can be"
+  attr :undo, :any, default: nil, doc: "the change just made, where it can be undone"
+  attr :changed, :list, default: [], doc: "the changes made here before it, not undone"
   attr :principal_id, :string, required: true
   attr :principal_name, :string, default: nil
   attr :profile, :any, required: true
@@ -571,6 +636,55 @@ defmodule PluteusWeb.BrowseLive do
       </.button>
     </div>
 
+    <%!-- Each Undo is named by the change it undoes as well as by its own word, so a list of
+          them is not a list of buttons all called Undo. --%>
+    <section
+      :if={@changed != []}
+      id="changed-together"
+      aria-labelledby="changed-together-heading"
+      class="mb-3 flex flex-col"
+    >
+      <h2
+        id="changed-together-heading"
+        class="text-body-sm font-medium text-on-surface-muted"
+      >
+        Changed together here
+      </h2>
+      <ul class="flex flex-col">
+        <li
+          :for={change <- @changed}
+          id={"changed-#{change.id}"}
+          class={[
+            "flex min-h-target-touch flex-wrap items-center gap-x-3 gap-y-1 py-1",
+            "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+          ]}
+        >
+          <p id={"changed-#{change.id}-said"} class="min-w-0 grow text-body-sm">
+            <span class="text-on-surface-strong">{change_said(change)}</span>
+            <span class="text-on-surface-muted">· by {change.by}, {change_day(change)}</span>
+          </p>
+          <.button
+            :if={change.standing == :undoable}
+            type="button"
+            id={"changed-#{change.id}-undo"}
+            phx-click="undo-change"
+            phx-value-change={change.id}
+            aria-labelledby={"changed-#{change.id}-undo changed-#{change.id}-said"}
+            variant="subtle"
+          >
+            Undo
+          </.button>
+          <p
+            :if={change.standing != :undoable}
+            id={"changed-#{change.id}-why"}
+            class="text-body-sm text-on-surface-muted"
+          >
+            {change_stopped(change.standing, @surface, @profile)}
+          </p>
+        </li>
+      </ul>
+    </section>
+
     <div :if={@surface.entries != []} class="flex flex-col gap-3">
       <.live_component
         :if={@selected != []}
@@ -578,6 +692,7 @@ defmodule PluteusWeb.BrowseLive do
         id="selection"
         selected={@selected}
         names={@surface.names}
+        address={Chrome.address(@surface.query)}
         principal_id={@principal_id}
         principal_name={@principal_name}
         profile={@profile}
