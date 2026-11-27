@@ -866,7 +866,7 @@ defmodule PluteusWeb.EntityLive do
 
         <header class="mb-10">
           <p class="text-body-sm text-on-surface-muted">{@noun}</p>
-          <h1 id="entity-name" class="text-title-lg font-medium text-on-surface-strong">
+          <h1 id="entity-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
             {name(@representation)}
           </h1>
           <p :if={composed?(@representation)} class="mt-1 text-body-sm text-on-surface-muted">
@@ -1055,7 +1055,7 @@ defmodule PluteusWeb.EntityLive do
 
           <ul class="divide-y divide-border-subtle">
             <li :for={%{annotation: annotation, by: by} <- @annotations.authored} class="py-3">
-              <p class="text-body-sm text-on-surface-strong">{said(annotation.body)}</p>
+              <p dir="auto" class="text-body-sm text-on-surface-strong">{said(annotation.body)}</p>
               <p class="text-caption text-on-surface-muted">
                 {annotation.body_type} · {attribution(by)}
               </p>
@@ -1140,7 +1140,7 @@ defmodule PluteusWeb.EntityLive do
 
   defp related(%{address: %{page?: true}} = assigns) do
     ~H"""
-    <.link id={"entity-link-#{@id}"} navigate={@address.at} class="underline">
+    <.link id={"entity-link-#{@id}"} navigate={@address.at} dir="auto" class="underline">
       {@address.name}
     </.link>
     """
@@ -1148,7 +1148,9 @@ defmodule PluteusWeb.EntityLive do
 
   defp related(assigns) do
     ~H"""
-    <a id={"entity-link-#{@id}"} href={@address.at} class="underline">{@address.name}</a>
+    <a id={"entity-link-#{@id}"} href={@address.at} dir="auto" class="underline">
+      {@address.name}
+    </a>
     """
   end
 
