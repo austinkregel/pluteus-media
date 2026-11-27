@@ -21,6 +21,7 @@ defmodule PluteusWeb.Transport do
   alias PluteusWeb.Absence
   alias PluteusWeb.Picture
   alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
 
   @doc """
   The bar, from what the transport is showing.
@@ -163,7 +164,7 @@ defmodule PluteusWeb.Transport do
   defp by(%{credited: [], category: category}), do: kind_of(category)
 
   defp by(%{credited: credited, category: category}),
-    do: "#{Enum.join(credited, ", ")} · #{kind_of(category)}"
+    do: "#{Enum.map_join(credited, ", ", &Words.isolated/1)} · #{kind_of(category)}"
 
   defp kind_of(nil), do: Absence.words("not_yet_examined")
   defp kind_of(category), do: Surfaces.category_icon(category).one
@@ -583,7 +584,7 @@ defmodule PluteusWeb.Transport do
   defp in_chapter(chapters, position_ms, extent) do
     at = chapter_at(chapters, position_ms)
     chapter = Enum.at(chapters, at)
-    where = "Chapter #{chapter.name}, #{at + 1} of #{length(chapters)}"
+    where = "Chapter #{Words.isolated(chapter.name)}, #{at + 1} of #{length(chapters)}"
 
     case extent do
       nil -> "#{where} · #{clock(position_ms)}"
@@ -605,7 +606,8 @@ defmodule PluteusWeb.Transport do
         whole
 
       chapters ->
-        "#{whole}, in chapter #{Enum.at(chapters, chapter_at(chapters, position_ms)).name}"
+        "#{whole}, in chapter " <>
+          Words.isolated(Enum.at(chapters, chapter_at(chapters, position_ms)).name)
     end
   end
 
