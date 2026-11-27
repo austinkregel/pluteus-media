@@ -22,6 +22,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
+  alias PluteusWeb.Finder
   alias PluteusWeb.Members
   alias PluteusWeb.Picture
   alias PluteusWeb.Words
@@ -287,105 +288,18 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   defp same_agent(assigns) do
     ~H"""
-    <%!-- The house `Finder`: the arrows move between the field and what it found, Escape
-          goes back to the field, and while the field holds text the offers were not found
-          for, they are inert and the line beneath says it is looking. --%>
-    <div
+    <Finder.finder
       id="same-agent"
-      phx-hook="Finder"
-      class={[
-        "flex min-w-0 max-w-measure flex-col gap-3 rounded-md bg-surface-raised p-4",
-        "border-[length:var(--sys-border-width-component)] border-border-strong"
-      ]}
+      state={@same_agent}
+      change="same-agent-find"
+      choose="same-agent-raise"
+      cancel={JS.push("same-agent") |> JS.focus(to: "#agent-same")}
+      looking="Looking for who is known by that…"
+      offered="Who is known by that"
+      explained={"Choosing one raises the pair on Findings, where you decide which name the one #{@noun} keeps. Nothing is joined from here."}
     >
-      <.form
-        for={%{}}
-        as={:finding}
-        id="same-agent-form"
-        phx-change="same-agent-find"
-        phx-submit="same-agent-find"
-        class="flex flex-col gap-2"
-      >
-        <label for="same-agent-find" class="text-body-md font-medium text-on-surface-strong">
-          Which {@noun} is the same as <bdi>{@name}</bdi>?
-        </label>
-        <input
-          id="same-agent-find"
-          type="search"
-          name="typed"
-          value={@same_agent.typed}
-          data-found={@same_agent.found}
-          aria-describedby="same-agent-found"
-          autocomplete="off"
-          phx-debounce="200"
-          phx-mounted={JS.focus()}
-          dir="auto"
-          class={[
-            "min-h-target-touch w-full rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
-            "border-[length:var(--sys-border-width-component)] border-border-strong"
-          ]}
-        />
-        <span id="same-agent-found" class="text-body-sm text-on-surface-muted">
-          <span data-found-words>{@same_agent.said}</span>
-          <span data-looking hidden>Looking for who is known by that…</span>
-        </span>
-      </.form>
-
-      <ul
-        :if={@same_agent.offers != []}
-        id="same-agent-offers"
-        data-offers
-        aria-label="Who is known by that"
-        class={[
-          "flex flex-col gap-0.5 rounded-lg bg-surface-overlay p-1",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "aria-busy:opacity-60"
-        ]}
-      >
-        <li :for={offer <- @same_agent.offers}>
-          <button
-            type="button"
-            id={"same-agent-offer-#{offer.id}"}
-            data-offer
-            phx-click="same-agent-raise"
-            phx-value-id={offer.id}
-            disabled={offer.refused != nil}
-            aria-describedby={"same-agent-offer-#{offer.id}-said"}
-            class={[
-              "flex min-h-target-touch w-full min-w-0 flex-col gap-0.5 rounded-md px-3 py-2 text-start",
-              "hover:bg-fill-subtle-strong disabled:pointer-events-none"
-            ]}
-          >
-            <bdi class={[
-              "break-words text-body-md",
-              if(offer.refused, do: "text-on-surface-muted", else: "text-on-surface-strong")
-            ]}>
-              {offer.name}
-            </bdi>
-            <span
-              id={"same-agent-offer-#{offer.id}-said"}
-              class="break-words text-body-sm text-on-surface-muted"
-            >
-              {offer.refused || "Credited on #{offer.credited} · #{offer.origin}"}
-            </span>
-          </button>
-        </li>
-      </ul>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <p class="grow text-body-sm text-on-surface-muted">
-          Choosing one raises the pair on Findings, where you decide which name the one {@noun} keeps. Nothing is joined from here.
-        </p>
-        <.button
-          type="button"
-          id="same-agent-cancel"
-          phx-click={JS.push("same-agent") |> JS.focus(to: "#agent-same")}
-          variant="bare"
-        >
-          Cancel
-        </.button>
-      </div>
-    </div>
+      <:question>Which {@noun} is the same as <bdi>{@name}</bdi>?</:question>
+    </Finder.finder>
     """
   end
 
