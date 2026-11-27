@@ -180,16 +180,32 @@ defmodule Pluteus.Bulk do
     end)
   end
 
+  @typedoc """
+  What undoing a change made to several at once takes: for each correction it recorded,
+  what the household said of that field before and what the change left it saying.
+  """
+  @type undo :: [
+          %{
+            work: Ecto.UUID.t(),
+            edition: Ecto.UUID.t() | nil,
+            field: Corrections.field(),
+            before: term() | nil,
+            after: term() | nil
+          }
+        ]
+
   @doc """
   Names who made each of the works given, in the role their category credits a maker in,
   replacing what the household said of each before. An agent with no identifier is one
   the household names for the first time, made by placement's own rule.
+
+  Answers what undoing it takes (`undo/2`).
   """
   @spec name_maker(Ecto.UUID.t(), [Ecto.UUID.t(), ...], %{
           id: Ecto.UUID.t() | nil,
           name: String.t()
         }) ::
-          :ok | {:error, term()}
+          {:ok, undo()} | {:error, term()}
   def name_maker(principal_id, work_ids, agent) do
     {:ok, %{role: role}} = maker(work_ids)
     held = held(work_ids)
@@ -203,11 +219,47 @@ defmodule Pluteus.Bulk do
   end
 
   @doc """
+  Puts back what a change to several at once replaced, as the household said it before:
+  each field recorded again, or withdrawn where the household said nothing of it and the
+  tags' value was in force.
+
+  All of it or none of it. A field that says something other than what the change left
+  it saying was changed since, by someone, and undoing over that would discard their
+  change unseen, so the undo is refused naming the work, and nothing is put back.
+  """
+  @spec undo(Ecto.UUID.t(), undo()) :: :ok | {:error, {:changed_since, Ecto.UUID.t()}}
+  def undo(principal_id, undo) do
+    Actor.as(principal_id, fn ->
+      Repo.transaction(fn -> Enum.each(undo, &undone!(principal_id, &1)) end)
+    end)
+    |> case do
+      {:ok, :ok} -> :ok
+      {:error, refused} -> {:error, refused}
+    end
+  end
+
+  defp undone!(principal_id, %{work: work, edition: edition, field: field} = change) do
+    unless Corrections.household_said(field, work, edition) == change.after,
+      do: Repo.rollback({:changed_since, work})
+
+    case change.before do
+      nil ->
+        :ok = Corrections.put_back(principal_id, work, edition, field)
+
+      before ->
+        {:ok, _fields} = Corrections.record(principal_id, work, edition, %{field => before})
+    end
+  end
+
+  @doc """
   Dates each edition the works given are held as, replacing what the household said of
   each before. A date in no form a date is stated in is refused before anything is
   written.
+
+  Answers what undoing it takes (`undo/2`).
   """
-  @spec set_date(Ecto.UUID.t(), [Ecto.UUID.t(), ...], String.t()) :: :ok | {:error, term()}
+  @spec set_date(Ecto.UUID.t(), [Ecto.UUID.t(), ...], String.t()) ::
+          {:ok, undo()} | {:error, term()}
   def set_date(principal_id, work_ids, date) do
     date = String.trim(date)
     held = held(work_ids)
@@ -232,23 +284,35 @@ defmodule Pluteus.Bulk do
   end
 
   # Each correction is its own transaction inside this one, so the first refusal rolls the
-  # whole selection back and none of it is written.
+  # whole selection back and none of it is written. What each field said before and after
+  # is read inside the same transaction, so it is what this change replaced and left.
   defp all_or_nothing(principal_id, corrections) do
     Actor.as(principal_id, fn ->
-      Repo.transaction(fn -> Enum.each(corrections, &corrected!(principal_id, &1)) end)
+      Repo.transaction(fn -> Enum.flat_map(corrections, &corrected!(principal_id, &1)) end)
     end)
-    |> case do
-      {:ok, :ok} -> :ok
-      {:error, refused} -> {:error, refused}
-    end
   end
 
   defp corrected!(principal_id, {work, edition, changes}) do
+    before = for {field, _value} <- changes, do: {field, said(field, work, edition)}
+
     case Corrections.record(principal_id, work, edition, changes) do
-      {:ok, _fields} -> :ok
-      {:error, refused} -> Repo.rollback(refused)
+      {:ok, _fields} ->
+        for {field, was} <- before do
+          %{
+            work: work,
+            edition: edition,
+            field: field,
+            before: was,
+            after: said(field, work, edition)
+          }
+        end
+
+      {:error, refused} ->
+        Repo.rollback(refused)
     end
   end
+
+  defp said(field, work, edition), do: Corrections.household_said(field, work, edition)
 
   @doc """
   Puts the works given in a set, or in a new one named as given.
