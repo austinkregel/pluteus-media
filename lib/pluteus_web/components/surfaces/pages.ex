@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Pages do
 
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -101,7 +102,7 @@ defmodule PluteusWeb.Surfaces.Pages do
       src={~p"/manifestations/#{@borne}/presentation/#{@widest.profile}/#{@page}"}
       srcset={srcset(@borne, @page, @shown)}
       sizes="(min-width: 48rem) 48rem, 100vw"
-      alt={"Page #{@page + 1} of #{@name}"}
+      alt={"Page #{@page + 1} of #{Words.isolated(@name)}"}
       style={@reserved && "aspect-ratio: #{@reserved}"}
       class={[
         "h-auto w-full max-w-[48rem] rounded-md object-contain",
