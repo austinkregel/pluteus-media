@@ -41,6 +41,7 @@ defmodule Pluteus.Listening.Corrections do
   alias Pluteus.Catalog.WorkCreator
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Place
+  alias Pluteus.Ingest.TimeSpanKey
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Repo
@@ -130,6 +131,31 @@ defmodule Pluteus.Listening.Corrections do
     for field <- fields, do: write(field, changes[field], principal_id, work_id, borne)
 
     Credits.creators_in_force(work_id)
+  end
+
+  @doc """
+  What the household says of one field, in the form `record/4` takes it, or nil where it
+  says nothing and the tags' value is in force: a date as stated, or the agents in the
+  order they are credited, each by the name the household credited it under.
+
+  What a change that replaces it would put back, so undoing one is recording this again,
+  or withdrawing where it is nil.
+  """
+  @spec household_said(field(), Ecto.UUID.t(), Ecto.UUID.t() | nil) :: term() | nil
+  def household_said(:issued, _work_id, borne) do
+    spans = for a <- own_associations(borne, dated()), do: a.object_id
+
+    case Repo.all(from k in TimeSpanKey, where: k.time_span_id in ^spans, select: k.key) do
+      [] -> nil
+      [date] -> date
+    end
+  end
+
+  def household_said(role, work_id, borne) when role in @people do
+    case role |> credited(work_id, borne) |> own_credits(role) |> Enum.sort_by(& &1.position) do
+      [] -> nil
+      credits -> for c <- credits, do: %{id: c.agent_id, name: c.name}
+    end
   end
 
   @doc """
