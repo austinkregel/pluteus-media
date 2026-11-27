@@ -15,7 +15,7 @@ defmodule PluteusWeb.Pairs do
   """
 
   import Ecto.Query, only: [from: 2]
-  import PluteusWeb.Words, only: [listed: 1]
+  import PluteusWeb.Words, only: [isolated: 1, listed: 1]
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
@@ -59,7 +59,9 @@ defmodule PluteusWeb.Pairs do
   @typedoc """
   One half of a pair, as its card says it. `work_id` is the work it is under now, which is
   where it is linked; `own_work_id` is the work it is of in its own right, which is the one
-  that survives a decision keeping it.
+  that survives a decision keeping it. `label` is the half as a sentence carries it, its
+  names isolated (`PluteusWeb.Words.isolated/1`); `name` is the bare name a control is
+  labelled with.
   """
   @type half :: %{
           id: Ecto.UUID.t(),
@@ -204,7 +206,7 @@ defmodule PluteusWeb.Pairs do
           id: id,
           work_id: work_id,
           name: name,
-          label: "#{album.name}, track #{song.track}",
+          label: "#{isolated(album.name)}, track #{song.track}",
           at: Members.path(%{work_id: album.work_id, category: "album"}),
           category: category
         }
@@ -214,7 +216,7 @@ defmodule PluteusWeb.Pairs do
           id: id,
           work_id: work_id,
           name: name,
-          label: name,
+          label: isolated(name),
           at: at(id, work_id, category),
           category: category
         }
@@ -268,8 +270,8 @@ defmodule PluteusWeb.Pairs do
     do: "Matching against the #{Matching.name!(source)} copy"
 
   @doc """
-  The person who proposed a pair, by the name the profile shows them by, or what a
-  principal with no person of its own is said to be.
+  The person who proposed a pair, by the name the profile shows them by, isolated for the
+  sentence it is said in, or what a principal with no person of its own is said to be.
   """
   @spec proposer(Ecto.UUID.t(), Profile.t()) :: String.t()
   def proposer(principal_id, profile) do
@@ -281,6 +283,7 @@ defmodule PluteusWeb.Pairs do
         Resolution.resolve_many([person], profile)
         |> Map.fetch!(person)
         |> Map.fetch!(:nomen_string)
+        |> isolated()
     end
   end
 
@@ -366,7 +369,7 @@ defmodule PluteusWeb.Pairs do
   defp carried([], _other, _said), do: nil
 
   defp carried(credits, other, said) do
-    names = credits |> Enum.map(& &1["name"]) |> Enum.uniq()
+    names = credits |> Enum.map(& &1["name"]) |> Enum.uniq() |> Enum.map(&isolated/1)
     sentence = if match?([_one], names), do: said["carried_one"], else: said["carried_many"]
 
     fill(sentence, %{"credited" => listed(names), "other" => other.label})
