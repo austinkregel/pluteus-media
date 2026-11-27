@@ -349,10 +349,9 @@ defmodule PluteusWeb.SelectionBar do
           </.button>
         </div>
 
-        <div class="flex items-center gap-3 md:ml-auto">
+        <div class="flex items-center gap-3 md:ms-auto">
           <span class="text-body-sm text-on-surface-muted md:max-w-[14rem]">
-            Each correction is recorded against {@principal_name ||
-              "a principal with no person of its own"}
+            Each correction is recorded against {recorded(@principal_name)}
           </span>
           <.button
             type="button"
@@ -466,13 +465,13 @@ defmodule PluteusWeb.SelectionBar do
         phx-target={@myself}
         aria-label={"Take #{Words.isolated(@chosen.name)} off"}
         class={[
-          "flex min-h-target-touch items-center gap-2 self-start rounded-sm py-0 pl-4 pr-3",
+          "flex min-h-target-touch items-center gap-2 self-start rounded-sm py-0 ps-4 pe-3",
           "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
           "border-[length:var(--sys-border-width-component)]",
           "border-border-component hover:border-border-component-strong"
         ]}
       >
-        <span>{@chosen.name}</span> <.icon name="hero-x-mark-micro" />
+        <span dir="auto">{@chosen.name}</span> <.icon name="hero-x-mark-micro" />
       </button>
 
       <div
@@ -490,6 +489,7 @@ defmodule PluteusWeb.SelectionBar do
           aria-describedby="selection-maker-found"
           autocomplete="off"
           phx-debounce="200"
+          dir="auto"
           class={[
             "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)] border-border-strong"
@@ -518,9 +518,9 @@ defmodule PluteusWeb.SelectionBar do
               phx-target={@myself}
               phx-value-id={offer.id || ""}
               phx-value-name={offer.name}
-              class="flex min-h-target-touch w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1 text-left hover:bg-fill-subtle-strong"
+              class="flex min-h-target-touch w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1 text-start hover:bg-fill-subtle-strong"
             >
-              <span class="text-body-md text-on-surface-strong">
+              <span dir="auto" class="text-body-md text-on-surface-strong">
                 {if offer.id,
                   do: offer.name,
                   else: "Add ‘#{Words.isolated(offer.name)}’ as someone new"}
@@ -672,7 +672,7 @@ defmodule PluteusWeb.SelectionBar do
           checked={@set == "new"}
           label="A new set"
         />
-        <div :if={@set == "new"} class="flex max-w-[30rem] flex-col gap-1 pl-9">
+        <div :if={@set == "new"} class="flex max-w-[30rem] flex-col gap-1 ps-9">
           <label for="selection-set-name" class="text-body-sm text-on-surface-muted">Its name</label>
           <input
             id="selection-set-name"
@@ -680,6 +680,7 @@ defmodule PluteusWeb.SelectionBar do
             name="name"
             value={@set_name}
             autocomplete="off"
+            dir="auto"
             class={[
               "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)] border-border-strong"
