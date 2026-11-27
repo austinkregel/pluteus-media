@@ -27,6 +27,7 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Browse.Search
   alias Pluteus.Bulk
   alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Resolution
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Surfaces.Registry, as: Surfaces
@@ -58,7 +59,7 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
      |> assign(:transport, Interface.transport(session))
-     |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil)}
+     |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil, undo: nil)}
   end
 
   # The query is read from the parameters on every navigation rather than held, because
@@ -96,9 +97,9 @@ defmodule PluteusWeb.BrowseLive do
       else: MapSet.new()
   end
 
-  # §15.2's field tier is applied to several at once from the rows of a narrowed list, as
-  # the Results boards draw it; a grid of pictures draws no selection.
-  defp selectable?(surface), do: listed?(surface) and not gridded?(surface)
+  # §15.2's field tier is applied to several at once from what a narrowed list shows, the
+  # rows of a list or the tiles of a grid of pictures alike.
+  defp selectable?(surface), do: listed?(surface)
 
   # Every check finishing is announced to every surface, and only one of these rows' own
   # changes what they say.
@@ -109,28 +110,11 @@ defmodule PluteusWeb.BrowseLive do
       else: {:noreply, socket}
   end
 
-  def handle_info({:selection, {:done, said}}, socket) do
-    surface =
-      Browse.surface(
-        socket.assigns.surface.query,
-        socket.assigns.principal_id,
-        socket.assigns.profile
-      )
-
-    {:noreply,
-     socket
-     |> assign(
-       surface: surface,
-       standing: rows_standing(surface),
-       shown_assets: shown_assets(surface),
-       acted: said,
-       announcement: said
-     )
-     |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))}
-  end
+  def handle_info({:selection, {:done, said, undo}}, socket),
+    do: {:noreply, socket |> drawn_again() |> assign(acted: said, announcement: said, undo: undo)}
 
   def handle_info({:selection, {:refused, said}}, socket),
-    do: {:noreply, assign(socket, acted: said, announcement: said)}
+    do: {:noreply, assign(socket, acted: said, announcement: said, undo: nil)}
 
   # The pair is decided where pairs are, so the person is taken to its card with its levels
   # open.
@@ -177,18 +161,69 @@ defmodule PluteusWeb.BrowseLive do
         do: List.delete(selected, res),
         else: Enum.filter(socket.assigns.surface.entries, &(&1 in [res | selected]))
 
-    {:noreply, assign(socket, selected: selected, acted: nil)}
+    {:noreply, assign(socket, selected: selected, acted: nil, undo: nil)}
   end
 
   def handle_event("select-all", _params, socket) do
     entries = socket.assigns.surface.entries
     selected = if socket.assigns.selected == entries, do: [], else: entries
 
-    {:noreply, assign(socket, selected: selected, acted: nil)}
+    {:noreply, assign(socket, selected: selected, acted: nil, undo: nil)}
   end
 
   def handle_event("clear", _params, socket),
-    do: {:noreply, assign(socket, selected: [], acted: nil)}
+    do: {:noreply, assign(socket, selected: [], acted: nil, undo: nil)}
+
+  # The notice beside a maker named or a date set offers to put back what each said
+  # before, for as long as the notice stands.
+  def handle_event("undo-selection", _params, %{assigns: %{undo: nil}}),
+    do: raise(ArgumentError, "nothing done here is offered to be undone")
+
+  def handle_event("undo-selection", _params, socket) do
+    %{undo: undo, principal_id: principal} = socket.assigns
+
+    said =
+      case Bulk.undo(principal, undo) do
+        :ok ->
+          "Put back what was said of #{Words.number(length(Enum.uniq_by(undo, & &1.work)))} " <>
+            "before."
+
+        {:error, {:changed_since, work}} ->
+          "#{Words.isolated(name_of(socket, work))} was changed since, so nothing was put back."
+      end
+
+    {:noreply, socket |> drawn_again() |> assign(acted: said, announcement: said, undo: nil)}
+  end
+
+  # The surface read again after something here changed what it shows, and the selection
+  # kept to what it still shows.
+  defp drawn_again(socket) do
+    %{surface: %{query: query}, principal_id: principal, profile: profile} = socket.assigns
+    surface = Browse.surface(query, principal, profile)
+
+    socket
+    |> assign(
+      surface: surface,
+      standing: rows_standing(surface),
+      shown_assets: shown_assets(surface)
+    )
+    |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
+  end
+
+  # A holding the surface may no longer show, by the name it is known by.
+  defp name_of(socket, work) do
+    case socket.assigns.surface.names do
+      %{^work => name} ->
+        name
+
+      %{} ->
+        work
+        |> List.wrap()
+        |> Resolution.resolve_many(socket.assigns.profile)
+        |> Map.fetch!(work)
+        |> Map.fetch!(:nomen_string)
+    end
+  end
 
   defp unenrolled do
     "This browser holds no enrolment, so there is nowhere to record what it plays."
@@ -247,6 +282,7 @@ defmodule PluteusWeb.BrowseLive do
           selected={@selected}
           standing={@standing}
           acted={@acted}
+          undo={@undo}
           principal_id={@principal_id}
           principal_name={@principal_name}
           profile={@profile}
@@ -495,6 +531,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :selected, :list, required: true
   attr :standing, :map, required: true
   attr :acted, :string, default: nil
+  attr :undo, :any, default: nil, doc: "what undoing what was just done takes, where it can be"
   attr :principal_id, :string, required: true
   attr :principal_name, :string, default: nil
   attr :profile, :any, required: true
@@ -509,23 +546,32 @@ defmodule PluteusWeb.BrowseLive do
       </p>
     </header>
 
-    <.grid :if={@surface.entries != [] and gridded?(@surface)} surface={@surface} />
-
     <%!-- What an action did is said even where it left nothing here to list: a date set on
           every row of a list narrowed to a year can move them all out of it. --%>
-    <p
+    <div
       :if={@acted}
       id="selection-notice"
       class={[
-        "mb-3 flex items-start gap-3 rounded-md bg-surface-subtle px-4 py-3 text-body-md text-on-surface-strong",
+        "mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-surface-subtle px-4 py-3",
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}
     >
-      <.icon name="hero-information-circle-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
-      {@acted}
-    </p>
+      <p class="flex min-w-0 grow items-start gap-3 text-body-md text-on-surface-strong">
+        <.icon name="hero-information-circle-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
+        <span class="min-w-0">{@acted}</span>
+      </p>
+      <.button
+        :if={@undo}
+        type="button"
+        id="selection-undo"
+        phx-click="undo-selection"
+        variant="subtle"
+      >
+        Undo
+      </.button>
+    </div>
 
-    <div :if={@surface.entries != [] and not gridded?(@surface)} class="flex flex-col gap-3">
+    <div :if={@surface.entries != []} class="flex flex-col gap-3">
       <.live_component
         :if={@selected != []}
         module={SelectionBar}
@@ -554,7 +600,11 @@ defmodule PluteusWeb.BrowseLive do
           {select_all(length(@surface.entries), @surface.total)}
         </label>
 
-        <ol class="flex flex-col">
+        <div :if={gridded?(@surface)} class="pt-3">
+          <.grid surface={@surface} selected={@selected} standing={@standing} />
+        </div>
+
+        <ol :if={not gridded?(@surface)} class="flex flex-col">
           <li :for={id <- @surface.entries}>
             <.row
               res={id}
@@ -825,6 +875,8 @@ defmodule PluteusWeb.BrowseLive do
   @row 3.6
 
   attr :surface, :map, required: true
+  attr :selected, :list, required: true
+  attr :standing, :map, required: true
 
   defp grid(assigns) do
     assigns = assign(assigns, :full, @row)
@@ -844,6 +896,8 @@ defmodule PluteusWeb.BrowseLive do
             mark={mark(@surface.categories[id])}
             borne={@surface.borne[id]}
             reserved={shape}
+            selected={id in @selected}
+            standing={Map.get(@standing, id)}
           />
         </div>
 
@@ -889,28 +943,64 @@ defmodule PluteusWeb.BrowseLive do
   attr :mark, :any, required: true
   attr :borne, :string, default: nil
   attr :reserved, :any, default: nil
+  attr :selected, :boolean, required: true
+  attr :standing, :any, default: nil, doc: "what is known of its bytes"
 
+  # A tile is selected by its own box, as a row is: a native checkbox beside the link
+  # rather than inside it, since a control within a link is reachable by neither keyboard
+  # path, and before it, so a person meets it first as they do on a row. It sits over the
+  # picture's starting corner on a ground of its own, so it reads over a light picture and
+  # a dark one alike.
+  #
+  # A selected tile's picture takes the strong outline as well as the box being checked:
+  # an outline takes no room, so nothing in the row moves when one is chosen, and it is
+  # drawn under forced colours, where a ground would not be (A.2.7).
   defp tile(assigns) do
     ~H"""
-    <.link id={"tile-#{@res}"} navigate={@at} class="group flex flex-col gap-2">
-      <span
-        class={[
-          "flex items-center justify-center overflow-hidden rounded-md",
-          "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
-          "bg-surface-raised group-hover:border-border-strong"
-        ]}
-        style={@reserved && "aspect-ratio: #{@reserved}"}
+    <div class="relative flex flex-col gap-2">
+      <label
+        for={"select-#{@res}"}
+        class="absolute start-0 top-0 z-10 flex size-12 cursor-pointer items-center justify-center"
       >
-        <Picture.picture src={@borne && ~p"/manifestations/#{@borne}/presentation/image-640"}>
-          <.icon name={glyph(@mark)} class={ink(@mark)} />
-        </Picture.picture>
-      </span>
+        <span class="flex size-8 items-center justify-center rounded-sm bg-surface-base">
+          <input
+            type="checkbox"
+            id={"select-#{@res}"}
+            phx-click="select"
+            phx-value-res={@res}
+            checked={@selected}
+            class="size-6 accent-[color:var(--sys-color-border-strong)]"
+          />
+        </span>
+        <span class="sr-only">Select <bdi>{@name}</bdi></span>
+      </label>
 
-      <span class="flex items-center gap-2">
-        <.icon name={glyph(@mark)} class={["shrink-0", ink(@mark)]} />
-        <span dir="auto" class="truncate text-body-sm text-on-surface-strong">{@name}</span>
-      </span>
-    </.link>
+      <.link id={"tile-#{@res}"} navigate={@at} class="group flex flex-col gap-2">
+        <span
+          class={[
+            "flex items-center justify-center overflow-hidden rounded-md",
+            "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+            "bg-surface-raised group-hover:border-border-strong",
+            @selected &&
+              "outline-[length:var(--sys-border-width-component)] outline-offset-2 outline-border-strong"
+          ]}
+          style={@reserved && "aspect-ratio: #{@reserved}"}
+        >
+          <Picture.picture src={@borne && ~p"/manifestations/#{@borne}/presentation/image-640"}>
+            <.icon name={glyph(@mark)} class={ink(@mark)} />
+          </Picture.picture>
+        </span>
+
+        <span class="flex items-center gap-2">
+          <.icon name={glyph(@mark)} class={["shrink-0", ink(@mark)]} />
+          <span dir="auto" class="truncate text-body-sm text-on-surface-strong">{@name}</span>
+        </span>
+      </.link>
+
+      <div :if={@standing} class="flex">
+        <Standing.badge id={"standing-#{@res}"} standing={@standing} />
+      </div>
+    </div>
     """
   end
 
@@ -940,7 +1030,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :selected, :boolean, default: false
   attr :standing, :any, default: nil, doc: "what is known of its bytes, where it is selectable"
 
-  # A selected row carries the engaged ground and the strong left edge, and the others are
+  # A selected row carries the engaged ground and the strong starting edge, and the others are
   # padded by the edge's width so nothing moves when one is chosen.
   defp row(assigns) do
     assigns =
