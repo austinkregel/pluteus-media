@@ -110,8 +110,8 @@ defmodule PluteusWeb.FindingsEquationTest do
 
     assert has_element?(live, "#pair-#{pair}", "Joined by matching")
     assert has_element?(live, "#pair-#{pair}", "Matching against the MusicBrainz copy")
-    assert has_element?(live, "#pair-#{pair}", "Album, track 1")
-    assert has_element?(live, "#pair-#{pair}", "Compilation, track 1")
+    assert has_element?(live, "#pair-#{pair}", "#{isolated("Album")}, track 1")
+    assert has_element?(live, "#pair-#{pair}", "#{isolated("Compilation")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "so they are now one recording")
     assert has_element?(live, "#rail-findings", "1 finding")
   end
