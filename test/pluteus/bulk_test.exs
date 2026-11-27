@@ -10,17 +10,20 @@ defmodule Pluteus.BulkTest do
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   alias Pluteus.Bulk
+  alias Pluteus.Bulk.Change
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.Profile
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Ingest.Place
+  alias Pluteus.Lifecycle
   alias Pluteus.Listening.Corrections
   alias Pluteus.Sets
   alias Pluteus.StorageFixtures
   alias Pluteus.Workers.VerifyAsset
 
   @profile %Profile{}
+  @here "/everything?category=scan"
 
   defp holding!(name, category) do
     {:ok, %{work: work, manifestation: edition}} = Catalog.create_work(name)
@@ -103,15 +106,16 @@ defmodule Pluteus.BulkTest do
       one = holding!("Letter one", "scan")
       two = holding!("Letter two", "scan")
 
-      {:ok, _undo} =
-        Bulk.name_maker(actor.id, [one.work, two.work], %{id: nil, name: "Eleanor Kregel"})
+      {:ok, _change} =
+        Bulk.name_maker(actor.id, [one.work, two.work], %{id: nil, name: "Eleanor Kregel"}, @here)
 
       assert Bulk.named([one.work, two.work], :author, @profile) == %{
                one.work => ["Eleanor Kregel"],
                two.work => ["Eleanor Kregel"]
              }
 
-      {:ok, _undo} = Bulk.name_maker(actor.id, [one.work], %{id: nil, name: "Thomas Kregel"})
+      {:ok, _change} =
+        Bulk.name_maker(actor.id, [one.work], %{id: nil, name: "Thomas Kregel"}, @here)
 
       assert Bulk.named([one.work], :author, @profile) == %{one.work => ["Thomas Kregel"]}
 
@@ -122,7 +126,8 @@ defmodule Pluteus.BulkTest do
     test "names music's maker as its artist", %{actor: actor} do
       song = holding!("Iron Fist", "music_recording")
 
-      {:ok, _undo} = Bulk.name_maker(actor.id, [song.work], %{id: nil, name: "Motörhead"})
+      {:ok, _change} =
+        Bulk.name_maker(actor.id, [song.work], %{id: nil, name: "Motörhead"}, @here)
 
       assert Bulk.named([song.work], :artist, @profile) == %{song.work => ["Motörhead"]}
     end
@@ -133,7 +138,7 @@ defmodule Pluteus.BulkTest do
       one = holding!("Letter one", "scan")
       two = holding!("Letter two", "scan")
 
-      {:ok, _undo} = Bulk.set_date(actor.id, [one.work, two.work], " 1943-03 ")
+      {:ok, _change} = Bulk.set_date(actor.id, [one.work, two.work], " 1943-03 ", @here)
 
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1943-03"}
     end
@@ -141,15 +146,16 @@ defmodule Pluteus.BulkTest do
     test "a date in no form a date is stated in writes nothing", %{actor: actor} do
       one = holding!("Letter one", "scan")
 
-      assert Bulk.set_date(actor.id, [one.work], "March 1943") == {:error, :not_a_date}
+      assert Bulk.set_date(actor.id, [one.work], "March 1943", @here) == {:error, :not_a_date}
       assert Bulk.dates([one.work]) == %{}
+      assert Bulk.made_at(@here, 5) == []
     end
 
     test "a work held as no edition is refused before anything is written", %{actor: actor} do
       one = holding!("Letter one", "scan")
       {:ok, %{work: described}} = Catalog.create_work("A letter nobody holds")
 
-      assert Bulk.set_date(actor.id, [one.work, described.id], "1943") ==
+      assert Bulk.set_date(actor.id, [one.work, described.id], "1943", @here) ==
                {:error, {:holds_nothing, described.id}}
 
       assert Corrections.date(one.work) == nil
@@ -161,12 +167,12 @@ defmodule Pluteus.BulkTest do
          %{actor: actor} do
       one = holding!("Letter one", "scan")
       two = holding!("Letter two", "scan")
-      {:ok, _undo} = Bulk.set_date(actor.id, [one.work], "1941")
+      {:ok, _change} = Bulk.set_date(actor.id, [one.work], "1941", @here)
 
-      {:ok, undo} = Bulk.set_date(actor.id, [one.work, two.work], "1943-03")
+      {:ok, change} = Bulk.set_date(actor.id, [one.work, two.work], "1943-03", @here)
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1943-03"}
 
-      assert :ok = Bulk.undo(actor.id, undo)
+      assert Bulk.undo(actor.id, change) == {:ok, [one.work, two.work]}
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1941"}
     end
 
@@ -175,12 +181,13 @@ defmodule Pluteus.BulkTest do
       one = holding!("Letter one", "scan")
       two = holding!("Letter two", "scan")
 
-      {:ok, _undo} =
-        Bulk.name_maker(actor.id, [one.work], %{id: nil, name: "Eleanor Kregel"})
+      {:ok, _change} =
+        Bulk.name_maker(actor.id, [one.work], %{id: nil, name: "Eleanor Kregel"}, @here)
 
-      {:ok, undo} = Bulk.name_maker(actor.id, [one.work, two.work], %{id: nil, name: "Thomas"})
+      {:ok, change} =
+        Bulk.name_maker(actor.id, [one.work, two.work], %{id: nil, name: "Thomas"}, @here)
 
-      assert :ok = Bulk.undo(actor.id, undo)
+      assert {:ok, _works} = Bulk.undo(actor.id, change)
 
       assert Bulk.named([one.work, two.work], :author, @profile) == %{
                one.work => ["Eleanor Kregel"]
@@ -193,11 +200,86 @@ defmodule Pluteus.BulkTest do
       one = holding!("Letter one", "scan")
       two = holding!("Letter two", "scan")
 
-      {:ok, undo} = Bulk.set_date(actor.id, [one.work, two.work], "1943-03")
-      {:ok, _undo} = Bulk.set_date(actor.id, [two.work], "1950")
+      {:ok, change} = Bulk.set_date(actor.id, [one.work, two.work], "1943-03", @here)
+      {:ok, _change} = Bulk.set_date(actor.id, [two.work], "1950", @here)
 
-      assert Bulk.undo(actor.id, undo) == {:error, {:changed_since, two.work}}
+      assert Bulk.undo(actor.id, change) == {:error, {:changed_since, two.work}}
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1950"}
+    end
+
+    test "is refused where one was recycled since", %{actor: actor} do
+      one = holding!("Letter one", "scan")
+      two = holding!("Letter two", "scan")
+
+      {:ok, change} = Bulk.set_date(actor.id, [one.work, two.work], "1943-03", @here)
+      {:ok, _recycling} = Lifecycle.recycle(two.work, actor.id)
+
+      assert Bulk.undo(actor.id, change) == {:error, {:gone, two.work}}
+      assert Bulk.dates([one.work]) == %{one.work => "1943-03"}
+    end
+
+    test "is done once, and who undid it is kept", %{actor: actor} do
+      one = holding!("Letter one", "scan")
+
+      {:ok, change} = Bulk.set_date(actor.id, [one.work], "1943-03", @here)
+
+      assert {:ok, [_one]} = Bulk.undo(actor.id, change)
+      assert Bulk.undo(actor.id, change) == {:error, :undone}
+
+      assert %Change{undone_by: undone_by, undone_at: %DateTime{}} = Repo.get!(Change, change)
+      assert undone_by == actor.id
+    end
+  end
+
+  describe "§15.4. What was changed together is kept against the surface it was made from" do
+    test "newest first, saying what was said, to which, and whether it can be undone",
+         %{actor: actor} do
+      one = holding!("Letter one", "scan")
+      two = holding!("Letter two", "scan")
+
+      {:ok, dated} = Bulk.set_date(actor.id, [one.work, two.work], "1943-03", @here)
+
+      {:ok, named} =
+        Bulk.name_maker(actor.id, [two.work], %{id: nil, name: " Eleanor Kregel "}, @here)
+
+      {:ok, _elsewhere} = Bulk.set_date(actor.id, [one.work], "1950", "/everything")
+
+      assert [
+               %{
+                 id: ^named,
+                 made_by: made_by,
+                 made_at: %DateTime{},
+                 said: %{field: :author, value: "Eleanor Kregel"},
+                 works: [two_named],
+                 standing: :undoable
+               },
+               %{
+                 id: ^dated,
+                 said: %{field: :issued, value: "1943-03"},
+                 works: [one_dated, two_dated],
+                 standing: {:changed_since, one_changed}
+               }
+             ] = Bulk.made_at(@here, 5)
+
+      assert made_by == actor.id
+      assert two_named == two.work
+      assert [one_dated, two_dated] == [one.work, two.work]
+      assert one_changed == one.work
+    end
+
+    test "an undone change is no longer offered, and only as many as asked are",
+         %{actor: actor} do
+      one = holding!("Letter one", "scan")
+
+      {:ok, first} = Bulk.set_date(actor.id, [one.work], "1941", @here)
+      {:ok, second} = Bulk.set_date(actor.id, [one.work], "1942", @here)
+      {:ok, third} = Bulk.set_date(actor.id, [one.work], "1943", @here)
+
+      assert [%{id: ^third}, %{id: ^second}] = Bulk.made_at(@here, 2)
+
+      {:ok, _works} = Bulk.undo(actor.id, third)
+
+      assert [%{id: ^second, standing: :undoable}, %{id: ^first}] = Bulk.made_at(@here, 5)
     end
   end
 
