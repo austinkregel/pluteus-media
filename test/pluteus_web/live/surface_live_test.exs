@@ -969,7 +969,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
-      assert credit_line(live) =~ "Read by Rob Inglis · Recorded Books"
+      assert credit_line(live) =~ "Read by Rob Inglis · #{isolated("Recorded Books")}"
     end
 
     # Resume is the primary action once there is somewhere to resume from, and its name
