@@ -439,7 +439,7 @@ defmodule PluteusWeb.NegotiationTest do
         |> html_response(200)
 
       assert html =~ "The 1959 pressing runs slow."
-      assert html =~ "by Ada Lovelace"
+      assert html =~ "by #{isolated("Ada Lovelace")}"
     end
 
     test "a derived annotation is labelled with the tool and version that made it", %{
