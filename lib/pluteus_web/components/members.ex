@@ -73,7 +73,9 @@ defmodule PluteusWeb.Members do
       ]}
     >
       <.ordinal position={@member.position} />
-      <span class="grow truncate text-body-md text-on-surface-muted">{@member.name}</span>
+      <span dir="auto" class="grow truncate text-body-md text-on-surface-muted">
+        {@member.name}
+      </span>
       <span class="shrink-0 text-body-sm text-on-surface-muted">Not held</span>
     </div>
     """
@@ -100,7 +102,9 @@ defmodule PluteusWeb.Members do
       />
 
       <span class="flex min-w-0 grow flex-col">
-        <span class="truncate text-body-md text-on-surface-strong">{@member.name}</span>
+        <span dir="auto" class="truncate text-body-md text-on-surface-strong">
+          {@member.name}
+        </span>
         <span class="truncate text-body-sm text-on-surface-muted">{beneath(@member)}</span>
       </span>
 
@@ -146,7 +150,7 @@ defmodule PluteusWeb.Members do
   # arrangement, and one invented here would be this deployment numbering what it holds.
   defp ordinal(assigns) do
     ~H"""
-    <span class="w-8 shrink-0 text-right font-mono text-caption text-on-surface-muted">
+    <span class="w-8 shrink-0 text-end font-mono text-caption text-on-surface-muted">
       {@position}
     </span>
     """
