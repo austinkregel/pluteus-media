@@ -26,6 +26,11 @@ defmodule PluteusWeb.Icon do
   from what `mix icons.vendor` wrote. So the set that exists is the set a template may
   name, which closes A.9.5 twice: a literal name outside it fails to compile, and a
   name arriving as a value raises at the call site.
+
+  ## A glyph that points along the line turns with it
+
+  A.8.9's glyphs are drawn mirrored in a right-to-left document, by the name alone, so a
+  template cannot reach for a traversal chevron and forget that it points.
   """
   use Phoenix.Component
 
@@ -78,6 +83,13 @@ defmodule PluteusWeb.Icon do
 
   @names @glyphs |> Map.keys() |> Enum.sort()
 
+  # A.8.9: a glyph pointing along the line of text turns round with it, in every band.
+  @mirrored MapSet.new(
+              for glyph <- Icons.mirrored(),
+                  {suffix, _band} <- Icons.bands(),
+                  do: "hero-" <> glyph <> suffix
+            )
+
   @doc """
   Every glyph name a template may write.
   """
@@ -105,9 +117,11 @@ defmodule PluteusWeb.Icon do
         dimension: dimension(assigns.name, assigns.size)
       )
 
+    assigns = assign(assigns, :mirrored?, MapSet.member?(@mirrored, assigns.name))
+
     ~H"""
     <svg
-      class={[@dimension, @class]}
+      class={[@dimension, @mirrored? && "rtl:-scale-x-100", @class]}
       viewBox={@glyph.view_box}
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
