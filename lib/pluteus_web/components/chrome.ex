@@ -106,6 +106,10 @@ defmodule PluteusWeb.Chrome do
     default: nil,
     doc: "the browse query this surface is showing, where it is a browse surface"
 
+  attr :labels, :map,
+    default: %{},
+    doc: "the name each identifier the query narrows by is known by, where it narrows by one"
+
   attr :socket, :map,
     required: true,
     doc: "the surface's socket, which the player is rendered into as a sticky child"
@@ -142,6 +146,7 @@ defmodule PluteusWeb.Chrome do
           principal_name={@principal_name}
           mode={@mode}
           query={@query}
+          labels={@labels}
           contexts={@contexts}
           findings={@findings}
           collapsed={@rail_collapsed}
@@ -183,6 +188,7 @@ defmodule PluteusWeb.Chrome do
   attr :principal_name, :string, default: nil
   attr :mode, :string, default: nil
   attr :query, :any, default: nil
+  attr :labels, :map, default: %{}
   attr :contexts, :map, required: true
   attr :findings, :integer, required: true
 
@@ -202,7 +208,7 @@ defmodule PluteusWeb.Chrome do
       class={[
         "hidden md:flex shrink-0 flex-col overflow-y-auto",
         if(@collapsed, do: "w-16", else: "w-60"),
-        "border-r-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "border-e-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "bg-surface-raised"
       ]}
     >
@@ -251,7 +257,7 @@ defmodule PluteusWeb.Chrome do
         />
       </div>
 
-      <.narrowed_by :if={!@collapsed} query={@query} />
+      <.narrowed_by :if={!@collapsed} query={@query} labels={@labels} />
 
       <div class="grow"></div>
 
@@ -276,6 +282,7 @@ defmodule PluteusWeb.Chrome do
   # query without that one value — not without its axis, which would drop a second decade
   # a person meant to keep.
   attr :query, :any, default: nil
+  attr :labels, :map, default: %{}
 
   defp narrowed_by(%{query: nil} = assigns), do: ~H""
 
@@ -294,7 +301,7 @@ defmodule PluteusWeb.Chrome do
         patch={address(Query.search(@query, nil))}
         aria-label={"Remove the search for #{PluteusWeb.Words.isolated(@query.term)}"}
         class={[
-          "min-h-target-touch flex items-center gap-2 rounded-full pl-4 pr-3",
+          "min-h-target-touch flex items-center gap-2 rounded-full ps-4 pe-3",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
           "bg-surface-overlay text-body-md text-on-surface-strong"
         ]}
@@ -308,14 +315,14 @@ defmodule PluteusWeb.Chrome do
         :for={{axis, value} <- @narrowings}
         id={"narrowed-#{axis}-#{value}"}
         patch={without(@query, axis, value)}
-        aria-label={"Remove the facet #{label(axis, value)}"}
+        aria-label={"Remove the facet #{said_label(axis, value, @labels)}"}
         class={[
-          "min-h-target-touch flex items-center gap-2 rounded-full pl-4 pr-3",
+          "min-h-target-touch flex items-center gap-2 rounded-full ps-4 pe-3",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
           "bg-surface-overlay text-body-md text-on-surface-strong"
         ]}
       >
-        <span class="grow">{label(axis, value)}</span>
+        <span class="grow" dir={axis == "person" && "auto"}>{label(axis, value, @labels)}</span>
         <.icon name="hero-x-mark-micro" />
       </.link>
     </div>
@@ -356,18 +363,29 @@ defmodule PluteusWeb.Chrome do
   # A category reaches a person as the noun they would use, never as the model's own
   # spelling of it. Only the first character is raised, so a value carrying a proper noun
   # survives.
-  defp label("category", value) do
+  defp label("category", value, _labels) do
     <<first::utf8, rest::binary>> = String.replace(value, "_", " ")
 
     String.upcase(<<first::utf8>>) <> rest
   end
 
   # A day is carried as the address spells it and read as a person writes it.
-  defp label("arrived", value) do
+  defp label("arrived", value, _labels) do
     "Arrived " <> Calendar.strftime(Date.from_iso8601!(value), "%-d %B %Y")
   end
 
-  defp label(_axis, value), do: value
+  # An agent is carried as its identifier and reaches a person as the name it is known by,
+  # which the surface resolved for every agent its query narrows by.
+  defp label("person", value, labels), do: Map.fetch!(labels, value)
+
+  defp label(_axis, value, _labels), do: value
+
+  # The label as a sentence carries it: a person's name isolated from the words around it
+  # ([spec-10] §7), and a category, a year or a day as it is.
+  defp said_label("person", value, labels),
+    do: PluteusWeb.Words.isolated(label("person", value, labels))
+
+  defp said_label(axis, value, labels), do: label(axis, value, labels)
 
   # §14.1: every surface states which principal it is acting as, continuously and
   # without being asked. The name is text rather than an initial, because a letter in a
@@ -381,7 +399,7 @@ defmodule PluteusWeb.Chrome do
       type="button"
       disabled
       id="identity-switch"
-      aria-label={"Acting as #{who(@principal_name)}. Switch principal."}
+      aria-label={"Acting as #{said_who(@principal_name)}. Switch principal."}
       aria-describedby="identity-switch-why"
       class={[
         "min-h-target-touch min-w-target-touch flex items-center justify-center rounded-md",
@@ -389,7 +407,7 @@ defmodule PluteusWeb.Chrome do
         "disabled:opacity-100"
       ]}
     >
-      <span :if={@principal_name} class="truncate" id="identity-principal">
+      <span :if={@principal_name} class="truncate" id="identity-principal" dir="auto">
         {@principal_name}
       </span>
       <.icon :if={!@principal_name} name="hero-user-mini" />
@@ -407,13 +425,14 @@ defmodule PluteusWeb.Chrome do
       "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
       <span id="identity-principal" class="grow truncate text-body-md text-on-surface-strong">
-        Acting as {who(@principal_name)}
+        Acting as <bdi :if={@principal_name}>{@principal_name}</bdi>{if !@principal_name,
+          do: who(nil)}
       </span>
       <button
         type="button"
         disabled
         id="identity-switch"
-        aria-label={"Acting as #{who(@principal_name)}. Switch principal."}
+        aria-label={"Acting as #{said_who(@principal_name)}. Switch principal."}
         aria-describedby="identity-switch-why"
         class={[
           "shrink-0 min-h-target-touch min-w-target-touch flex items-center justify-center",
@@ -433,7 +452,14 @@ defmodule PluteusWeb.Chrome do
   # with no person of its own has no name to resolve, and saying so is the statement §14.1
   # asks for; an empty one would read as a name that failed to load.
   defp who(nil), do: "a principal with no person of its own"
-  defp who(principal_name), do: PluteusWeb.Words.isolated(principal_name)
+  defp who(principal_name), do: principal_name
+
+  # The same, as a sentence composed in code carries it: the name isolated ([spec-10] §7).
+  # A template places the name inside `<bdi>`, or alone in an element whose direction is
+  # its own, since a name already isolated offers that element no letter to take a
+  # direction from.
+  defp said_who(nil), do: who(nil)
+  defp said_who(principal_name), do: PluteusWeb.Words.isolated(principal_name)
 
   # §9.5 makes search its own surface, and none exists, so the field is disabled and says
   # so rather than reaching a browse results page, which criterion 52 forbids it sharing.
@@ -473,7 +499,7 @@ defmodule PluteusWeb.Chrome do
     <form id="rail-search-form" role="search" phx-submit="search" class="px-4 pb-4">
       <label for="rail-search" class="sr-only">Search every name a thing carries</label>
       <div class="relative">
-        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted">
+        <span class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-muted">
           <.icon name="hero-magnifying-glass-mini" />
         </span>
         <input
@@ -482,8 +508,9 @@ defmodule PluteusWeb.Chrome do
           name="q"
           value={@query && @query.term}
           placeholder="Search"
+          dir="auto"
           class={[
-            "w-full min-h-target-touch rounded-md pl-10 pr-3 text-body-md",
+            "w-full min-h-target-touch rounded-md ps-10 pe-3 text-body-md",
             "border-[length:var(--sys-border-width-component)] border-border-strong",
             "bg-fill-subtle text-on-surface-strong placeholder:text-on-surface-muted"
           ]}
@@ -515,7 +542,7 @@ defmodule PluteusWeb.Chrome do
       id={"mode-#{@slug}"}
       aria-current={@current && "page"}
       aria-describedby={"mode-#{@slug}-why"}
-      class={["w-full text-left", mode_face(@current, @collapsed), "disabled:opacity-100"]}
+      class={["w-full text-start", mode_face(@current, @collapsed), "disabled:opacity-100"]}
     >
       <.icon name={@glyph} />
       <span class={@collapsed && "sr-only"}>{@noun}</span>
@@ -556,7 +583,7 @@ defmodule PluteusWeb.Chrome do
   end
 
   # Collapsed, the word goes to the accessible name and the glyph carries the face. The
-  # current mode's left edge becomes an edge all round, since one component-width edge
+  # current mode's starting edge becomes an edge all round, since one component-width edge
   # on a 64px square is a mark nobody finds; the box is sized with its border, so the
   # glyph does not move.
   #
@@ -570,7 +597,7 @@ defmodule PluteusWeb.Chrome do
       "min-h-target-touch flex items-center rounded-md",
       "text-body-md text-on-surface-muted",
       collapsed && "w-16 justify-center",
-      !collapsed && "gap-3 pr-3",
+      !collapsed && "gap-3 pe-3",
       current && collapsed &&
         [
           "border-[length:var(--sys-border-width-component)] border-border-strong",
@@ -578,10 +605,10 @@ defmodule PluteusWeb.Chrome do
         ],
       current && !collapsed &&
         [
-          "pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
+          "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong",
           "bg-fill-subtle-strong text-on-surface-strong"
         ],
-      !current && !collapsed && "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
+      !current && !collapsed && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
     ]
   end
 
@@ -621,7 +648,7 @@ defmodule PluteusWeb.Chrome do
         :if={@collapsed && @findings > 0}
         aria-hidden="true"
         class={[
-          "absolute right-0 top-0 min-w-6 rounded-full px-1 text-center",
+          "absolute end-0 top-0 min-w-6 rounded-full px-1 text-center",
           "bg-status-warning text-caption text-on-status-warning forced-color-adjust-none"
         ]}
       >
@@ -680,7 +707,11 @@ defmodule PluteusWeb.Chrome do
             is the difference between a name and a few letters of one. --%>
       <span id="top-bar-identity" class="flex min-w-0 grow flex-col">
         <span class="text-body-sm text-on-surface-muted">Acting as</span>
-        <span id="top-bar-principal" class="truncate text-body-sm text-on-surface-strong">
+        <span
+          id="top-bar-principal"
+          dir="auto"
+          class="truncate text-body-sm text-on-surface-strong"
+        >
           {who(@principal_name)}
         </span>
       </span>
@@ -690,7 +721,7 @@ defmodule PluteusWeb.Chrome do
         id="top-bar-search"
         navigate={searched_at(@query && Query.search(@query, nil))}
         aria-label="Search every name a thing carries"
-        class="ml-auto min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center rounded-md text-on-surface-strong"
+        class="ms-auto min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center rounded-md text-on-surface-strong"
       >
         <.icon name="hero-magnifying-glass-mini" />
       </.link>
@@ -772,7 +803,7 @@ defmodule PluteusWeb.Chrome do
 
   defp panel_face("top-bar") do
     [
-      "absolute right-0 z-10 mt-1 w-72 rounded-lg p-4",
+      "absolute end-0 z-10 mt-1 w-72 rounded-lg p-4",
       "border-[length:var(--sys-border-width-component)] border-border-strong",
       "bg-surface-overlay"
     ]
