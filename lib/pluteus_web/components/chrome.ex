@@ -292,7 +292,7 @@ defmodule PluteusWeb.Chrome do
         :if={@query.term}
         id="narrowed-term"
         patch={address(Query.search(@query, nil))}
-        aria-label={"Remove the search for #{@query.term}"}
+        aria-label={"Remove the search for #{PluteusWeb.Words.isolated(@query.term)}"}
         class={[
           "min-h-target-touch flex items-center gap-2 rounded-full pl-4 pr-3",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
@@ -300,7 +300,7 @@ defmodule PluteusWeb.Chrome do
         ]}
       >
         <.icon name="hero-magnifying-glass-micro" />
-        <span class="grow truncate">“{@query.term}”</span>
+        <span class="grow truncate">“<bdi>{@query.term}</bdi>”</span>
         <.icon name="hero-x-mark-micro" />
       </.link>
 
@@ -433,7 +433,7 @@ defmodule PluteusWeb.Chrome do
   # with no person of its own has no name to resolve, and saying so is the statement §14.1
   # asks for; an empty one would read as a name that failed to load.
   defp who(nil), do: "a principal with no person of its own"
-  defp who(principal_name), do: principal_name
+  defp who(principal_name), do: PluteusWeb.Words.isolated(principal_name)
 
   # §9.5 makes search its own surface, and none exists, so the field is disabled and says
   # so rather than reaching a browse results page, which criterion 52 forbids it sharing.
