@@ -24,6 +24,7 @@ defmodule PluteusWeb.Surfaces.Reader do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Surfaces.Reading, as: Settings
+  alias PluteusWeb.Words
 
   attr :work, :map, required: true
   attr :name, :string, required: true
@@ -115,9 +116,11 @@ defmodule PluteusWeb.Surfaces.Reader do
   # Who it credits and when it was issued, in one line under the name. Each part is
   # there where the catalog holds it: a publication nobody is credited on says the year
   # alone rather than an empty space before it.
-  defp said(credited, nil), do: Enum.join(credited, ", ")
+  defp said(credited, nil), do: Enum.map_join(credited, ", ", &Words.isolated/1)
   defp said([], stated), do: stated
-  defp said(credited, stated), do: "#{Enum.join(credited, ", ")} · #{stated}"
+
+  defp said(credited, stated),
+    do: "#{Enum.map_join(credited, ", ", &Words.isolated/1)} · #{stated}"
 
   attr :reading, :any, required: true
   attr :division, :integer, required: true
@@ -291,7 +294,9 @@ defmodule PluteusWeb.Surfaces.Reader do
   # household's and one nobody can attribute is a passage anyone might have to answer
   # for. A principal with no person recorded is still the one who marked it.
   defp marked_by(%{by: nil, marked_at: at}), do: "Marked #{said_date(at)}"
-  defp marked_by(%{by: name, marked_at: at}), do: "#{name} · #{said_date(at)}"
+
+  defp marked_by(%{by: name, marked_at: at}),
+    do: "#{Words.isolated(name)} · #{said_date(at)}"
 
   defp said_date(%DateTime{} = at), do: Calendar.strftime(at, "%-d %B %Y")
 
