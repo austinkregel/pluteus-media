@@ -233,10 +233,20 @@ defmodule Pluteus.Browse do
       end
 
     narrowed = Map.get(query.facets, "person", [])
+    ids = Enum.uniq(offered ++ narrowed)
+    resolved = Resolution.resolve_many(ids, profile)
 
-    for {id, nomen} <- Resolution.resolve_many(Enum.uniq(offered ++ narrowed), profile),
-        into: %{},
-        do: {id, nomen.nomen_string}
+    # An agent is named when it is minted, so one with no name the profile sees is the
+    # broken invariant `Resolution.resolve/2` raises on, not a value to stand an
+    # identifier in for.
+    case ids -- Map.keys(resolved) do
+      [] ->
+        Map.new(resolved, fn {id, nomen} -> {id, nomen.nomen_string} end)
+
+      unnamed ->
+        raise Resolution.NoNomenError,
+          message: "the agents #{Enum.join(unnamed, ", ")} carry no nomen visible to this profile"
+    end
   end
 
   # Which of spec-01 §3.1's three agent kinds each credited agent is, which is what its
