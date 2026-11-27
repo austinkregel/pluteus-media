@@ -130,6 +130,19 @@ defmodule Pluteus.Design.Icons do
            shield-check check-circle chevron-left chevron-right)
 
   @doc """
+  The glyphs drawn mirrored in a right-to-left document (A.8.9): those that point along
+  the line of text, which is the direction that turns round.
+
+  §17.6's traversal pair steps through pages and divisions in reading order, so it points
+  the way the words run. The transport's glyphs do not appear here: previous and next,
+  the seek pair and play point along time, which [spec-10] §7 keeps running from the left
+  whatever the words do. A glyph that turns in a circle or points up or down has no side
+  to change.
+  """
+  @spec mirrored() :: [String.t()]
+  def mirrored, do: ~w(chevron-left chevron-right)
+
+  @doc """
   Every vendored name, and the drawing each one resolves to.
   """
   @spec drawings() :: [{String.t(), Path.t(), String.t()}]
