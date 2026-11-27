@@ -239,6 +239,10 @@ const clock = (milliseconds) => {
   return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
 }
 
+// A name set among the interface's words, isolated as PluteusWeb.Words.isolated/1 isolates
+// it, so its direction is its own script's (spec-10 §7) and a patch reads as the render.
+const isolated = (name) => String.fromCodePoint(0x2068) + name + String.fromCodePoint(0x2069)
+
 // §12.3's controls for a surface holding its own medium. On the transport rather than
 // the element, because the controls act on the element and the transport holds both.
 const Player = {
@@ -796,7 +800,7 @@ const MediaSession = {
     const chaptered = this.chaptered(elapsed)
 
     slider.value = Math.floor(elapsed)
-    slider.setAttribute("aria-valuetext", chaptered ? `${through}, in chapter ${chaptered.chapter.name}` : through)
+    slider.setAttribute("aria-valuetext", chaptered ? `${through}, in chapter ${isolated(chaptered.chapter.name)}` : through)
 
     if (elapsedAt) elapsedAt.textContent = clock(elapsed)
 
@@ -804,7 +808,7 @@ const MediaSession = {
     const line = this.el.querySelector("#transport-chapter")
     if (line && chaptered) {
       const said = whole > 0 ? `${clock(elapsed)} of ${clock(whole)}` : clock(elapsed)
-      line.textContent = `Chapter ${chaptered.chapter.name}, ${chaptered.at + 1} of ${chaptered.of} · ${said}`
+      line.textContent = `Chapter ${isolated(chaptered.chapter.name)}, ${chaptered.at + 1} of ${chaptered.of} · ${said}`
     }
   },
 
