@@ -445,7 +445,17 @@ nothing in it is resolved against the words on either side. Without the
 isolate, a right-to-left name ending in punctuation lends that punctuation to
 the sentence, and it is drawn on the wrong side of the name. The isolate is
 U+2068 and U+2069 where the sentence is plain text — an attribute, an
-announcement — and `<bdi>` where it is markup.
+announcement — and `<bdi>` where it is markup. A nomen standing alone in an
+element, a heading or a link or a field a person types one into, sets that
+element's direction from its own first strong character (`dir="auto"`); it is
+not also isolated, since an isolated name leaves that element no character
+outside the isolate to take a direction from.
+
+Two things a surface draws are not layout and keep their sides. A timeline —
+a seek slider, the clocks either side of it, the marks along it, a chapter's
+progress — runs from its start at the left whatever the direction of the
+words around it, because it is a figure of time rather than of reading order.
+A region of a picture is where it is in the picture.
 
 ---
 
