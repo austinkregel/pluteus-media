@@ -84,6 +84,15 @@ defmodule PluteusWeb.ConnCase do
   end
 
   @doc """
+  A name as a page sets it among its own words: between FIRST STRONG ISOLATE and POP
+  DIRECTIONAL ISOLATE, so its direction is its own script's ([spec-10] §7).
+
+  Spelled out here rather than read from `PluteusWeb.Words`, so a test asserting a name is
+  isolated says what isolated is instead of agreeing with whatever the page does.
+  """
+  def isolated(name), do: <<0x2068::utf8>> <> name <> <<0x2069::utf8>>
+
+  @doc """
   The issuer the proxy's identities come from, as configured.
   """
   def issuer,
