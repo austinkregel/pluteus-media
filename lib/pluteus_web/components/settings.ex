@@ -124,7 +124,7 @@ defmodule PluteusWeb.Settings do
           aria-valuetext={quantity(@value, @domain["unit"])}
           class="min-h-target-touch grow accent-fill-solid"
         />
-        <span class="w-20 shrink-0 text-right font-mono text-caption text-on-surface-muted">
+        <span class="w-20 shrink-0 text-end font-mono text-caption text-on-surface-muted">
           {quantity(@value, @domain["unit"])}
         </span>
       </form>
