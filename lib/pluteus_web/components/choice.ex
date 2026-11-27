@@ -24,11 +24,11 @@ defmodule PluteusWeb.Choice do
     <label
       for={@id}
       class={[
-        "flex min-h-target-touch items-start gap-2 rounded-md py-2 pr-3",
+        "flex min-h-target-touch items-start gap-2 rounded-md py-2 pe-3",
         @said && "min-h-14",
         @checked &&
-          "bg-fill-subtle-strong pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
-        !@checked && "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]",
+          "bg-fill-subtle-strong ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong",
+        !@checked && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]",
         if(@disabled, do: "cursor-not-allowed", else: "cursor-pointer")
       ]}
     >
@@ -43,10 +43,15 @@ defmodule PluteusWeb.Choice do
         class="mt-1 size-4 shrink-0 accent-[color:var(--sys-color-fill-solid)]"
       />
       <span class="flex grow flex-col gap-0.5">
-        <span class={[
-          "text-body-md",
-          if(@disabled, do: "text-on-surface-muted", else: "text-on-surface-strong")
-        ]}>
+        <%!-- A label is often a name — a set's, or one a pair may keep — so it takes its
+              direction from what it says ([spec-10] §7). --%>
+        <span
+          dir="auto"
+          class={[
+            "text-body-md",
+            if(@disabled, do: "text-on-surface-muted", else: "text-on-surface-strong")
+          ]}
+        >
           {@label}
         </span>
         <span :if={@said} id={"#{@id}-said"} class="text-body-sm text-on-surface-muted">
