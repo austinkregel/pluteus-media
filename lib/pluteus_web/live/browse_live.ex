@@ -39,6 +39,7 @@ defmodule PluteusWeb.BrowseLive do
   alias PluteusWeb.SelectionBar
   alias PluteusWeb.Standing
   alias PluteusWeb.TransportLive
+  alias PluteusWeb.Words
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -968,20 +969,20 @@ defmodule PluteusWeb.BrowseLive do
           checked={@selected}
           class="size-6 accent-[color:var(--sys-color-border-strong)]"
         />
-        <span class="sr-only">Select {@name}</span>
+        <span class="sr-only">Select <bdi>{@name}</bdi></span>
       </label>
 
       <.link id={"row-#{@res}"} navigate={@at} class="flex min-w-0 grow items-center gap-4 px-2 py-3">
         <.cover at={@cover} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
           <span class="truncate text-body-md text-on-surface-strong">
-            {@name}<span :if={@alike} class="font-normal text-on-surface-muted"> ({@alike})</span>
+            <bdi>{@name}</bdi><span :if={@alike} class="font-normal text-on-surface-muted"> (<bdi>{@alike}</bdi>)</span>
           </span>
           <span class="truncate text-body-sm text-on-surface-muted">
             {said(@in_sets, @credited, @mark, @members, @format)}
           </span>
           <span :if={@matched} class="truncate text-body-sm text-on-surface-muted">
-            Matched “{@matched}”
+            Matched “<bdi>{@matched}</bdi>”
           </span>
         </span>
       </.link>
@@ -994,7 +995,7 @@ defmodule PluteusWeb.BrowseLive do
         id={"play-#{@res}"}
         phx-click="play"
         phx-value-res={@res}
-        aria-label={"Play #{@name}"}
+        aria-label={"Play #{Words.isolated(@name)}"}
         class={[
           "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
           "rounded-md text-on-surface-strong hover:bg-fill-subtle-strong"
@@ -1030,14 +1031,16 @@ defmodule PluteusWeb.BrowseLive do
   # both are documents by nobody, and one is an EPUB and the other plain text. It is absent
   # where the entry's assets agree on no one format.
   defp said(in_sets, credited, mark, members, format) do
-    (Enum.map(in_sets, &"#{&1.position} of #{&1.of} in #{&1.name}") ++
+    (Enum.map(in_sets, &"#{&1.position} of #{&1.of} in #{Words.isolated(&1.name)}") ++
        [said(credited, mark, members), format])
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
 
   defp said([], mark, members), do: kind(mark, members)
-  defp said(credited, mark, members), do: "#{Enum.join(credited, ", ")} · #{kind(mark, members)}"
+
+  defp said(credited, mark, members),
+    do: "#{Enum.map_join(credited, ", ", &Words.isolated/1)} · #{kind(mark, members)}"
 
   # Asked for at the size the row draws, with the glyph beneath it for as long as no cover
   # arrives.
