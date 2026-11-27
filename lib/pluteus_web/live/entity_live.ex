@@ -60,6 +60,7 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Agent
   alias PluteusWeb.Surfaces.Song
+  alias PluteusWeb.TrackPairs
   alias PluteusWeb.TransportLive
   alias PluteusWeb.Words
 
@@ -157,6 +158,7 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:agent_page, agent_page(res, socket.assigns.principal_id, profile))
      |> assign(:agent_decisions, agent_decisions(res, profile))
      |> assign(:same_agent, nil)
+     |> assign(:same_track, nil)
      |> assign(:song_page, song_page(res, socket.assigns.principal_id, profile))
      |> assign(versions_open: false, kinds_open: false, tie_dismissed: false)
      |> assign(deciding: %{}, cards: %{}, decided: nil)
@@ -412,6 +414,66 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
+  # The same for a song: a person who knows a track of this song and another are the same
+  # raises the pair here, and decides on the findings surface at which level they are.
+  # Where the recording that plays is held as one track, that track is this side of the
+  # pair; where it is held as several, the person says which first.
+  def handle_event("same-track", _params, socket) do
+    same =
+      if socket.assigns.same_track do
+        nil
+      else
+        own = TrackPairs.own(socket.assigns.song_page)
+
+        this =
+          case own do
+            [%{id: id}] -> id
+            _several -> nil
+          end
+
+        %{typed: "", found: "", offers: [], said: "", total: 0, own: own, this: this}
+      end
+
+    {:noreply, assign(socket, :same_track, same)}
+  end
+
+  def handle_event("same-track-this", %{"this" => this}, socket) do
+    same = socket.assigns.same_track
+
+    unless Enum.any?(same.own, &(&1.id == this)) do
+      raise ArgumentError, "#{this} is not a track of this recording the page offered"
+    end
+
+    {:noreply, socket |> assign(:same_track, %{same | this: this}) |> found_tracks(same.typed)}
+  end
+
+  def handle_event("same-track-find", %{"typed" => typed}, socket),
+    do: {:noreply, found_tracks(socket, typed)}
+
+  def handle_event("same-track-raise", %{"id" => id}, socket) do
+    %{principal_id: principal, same_track: %{offers: offers, this: this}} = socket.assigns
+
+    case {this, Enum.find(offers, &(&1.id == id))} do
+      {this, %{refused: nil}} when is_binary(this) ->
+        :ok
+
+      _unready_refused_or_never_offered ->
+        raise ArgumentError, "#{id} is not a track this page offered"
+    end
+
+    case Actor.as(principal, fn -> Dedup.propose(this, id, principal) end) do
+      {:ok, pair} ->
+        {:noreply, push_navigate(socket, to: ~p"/findings?#{[pair: pair.id]}")}
+
+      # Decided by someone else while the finder was open.
+      {:error, {:already_decided, _decision}} ->
+        {:noreply,
+         socket
+         |> found_tracks(socket.assigns.same_track.typed)
+         |> put_flash(:error, "Someone decided these two while this page was open.")}
+    end
+  end
+
   def handle_event("agent-play", _params, socket), do: play_all(socket, :in_order)
   def handle_event("agent-shuffle", _params, socket), do: play_all(socket, :shuffled)
 
@@ -479,6 +541,25 @@ defmodule PluteusWeb.EntityLive do
          |> assign(writing: false, announcement: "Kept what you wrote.")
          |> assign(:agent_page, agent_page(res, principal, profile))}
     end
+  end
+
+  # What the track finder offers for what was typed, said beside it and announced.
+  defp found_tracks(socket, typed) do
+    %{same_track: same, profile: profile} = socket.assigns
+    found = String.trim(typed)
+    {offers, total} = TrackPairs.offers(same.this, Enum.map(same.own, & &1.id), found, profile)
+    said = TrackPairs.found_said(found, offers, total)
+
+    socket
+    |> assign(:same_track, %{
+      same
+      | typed: typed,
+        found: found,
+        offers: offers,
+        said: said,
+        total: total
+    })
+    |> assign(:announcement, said)
   end
 
   # A decision keeping the other song's name puts this one in the recycle bin, so there is
@@ -855,6 +936,7 @@ defmodule PluteusWeb.EntityLive do
         cards={@cards}
         decided={@decided}
         principal_name={@principal_name}
+        same_track={@same_track}
       />
 
       <div
