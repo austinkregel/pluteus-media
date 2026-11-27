@@ -13,6 +13,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
   alias Pluteus.Catalog
   alias Pluteus.Dedup
+  alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Place
   alias Pluteus.MusicFixtures
   alias Pluteus.Principals
@@ -270,6 +271,23 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert html =~ "Narrowed by"
       assert html =~ "Remove the facet Document"
+    end
+
+    test "a narrowing by someone is a chip naming them, not their identifier", %{conn: conn} do
+      work = holding("album")
+      :ok = Credits.record({:work, work}, :artist, [{"Miles Davis", nil}])
+      artist = Credits.artist_for("Miles Davis", nil).id
+
+      {:ok, live, _html} = live(conn, ~p"/everything?#{[person: artist]}")
+
+      assert has_element?(live, "#narrowed-person-#{artist} span[dir=auto]", "Miles Davis")
+
+      assert has_element?(
+               live,
+               ~s|#narrowed-person-#{artist}[aria-label="Remove the facet #{isolated("Miles Davis")}"]|
+             )
+
+      refute has_element?(live, "#narrowed-person-#{artist}", artist)
     end
 
     test "a chip removes its own value and leaves the others", %{conn: conn} do
