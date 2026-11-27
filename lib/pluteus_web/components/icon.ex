@@ -90,7 +90,7 @@ defmodule PluteusWeb.Icon do
   ## Examples
 
       <.icon name="hero-x-mark-mini" />
-      <.icon name="hero-arrow-path-micro" class="ml-1 motion-safe:animate-spin" />
+      <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
       <.icon name="hero-play" size={96} />
   """
   attr :name, :string, required: true, values: @names
