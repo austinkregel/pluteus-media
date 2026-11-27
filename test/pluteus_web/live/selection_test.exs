@@ -292,9 +292,57 @@ defmodule PluteusWeb.SelectionTest do
       live |> element("#selection-date") |> render_click()
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943"})
       assert has_element?(live, "#selection-undo")
+      refute has_element?(live, "#changed-together")
 
       select(live, two)
       refute has_element?(live, "#selection-undo")
+      assert has_element?(live, "#changed-together li", "Set the date 1943 on one")
+    end
+
+    test "what was changed together here is offered to be undone when the page is opened again",
+         %{conn: conn, letters: [one, two, _]} do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03"})
+
+      [%{id: change}] = Bulk.made_at("/everything?category=scan", 5)
+      again = opened(conn)
+
+      assert has_element?(again, "#changed-#{change}", "Set the date 1943-03 on two")
+      assert has_element?(again, "#changed-#{change}", "by you,")
+
+      again |> element("#changed-#{change}-undo") |> render_click()
+
+      assert has_element?(again, "#selection-notice", "Put back what was said of two before.")
+      refute has_element?(again, "#changed-together")
+      assert Bulk.dates([one.work, two.work]) == %{}
+    end
+
+    test "one changed since is said by name, and is not offered to be undone", %{
+      conn: conn,
+      letters: [one, two, _]
+    } do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03"})
+      [%{id: change}] = Bulk.made_at("/everything?category=scan", 5)
+
+      live |> element("#selection-clear") |> render_click()
+      select(live, two)
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1950"})
+
+      assert has_element?(
+               live,
+               "#changed-#{change}-why",
+               "#{isolated("Letter in an unrecognised hand")} was changed since"
+             )
+
+      refute has_element?(live, "#changed-#{change}-undo")
     end
   end
 
