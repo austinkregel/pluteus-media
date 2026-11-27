@@ -50,7 +50,7 @@ defmodule PluteusWeb.Surfaces.Song do
             {Words.capitalized(@words.nouns.work)} · {counted(@page.versions, @icon)}
           </span>
         </p>
-        <h1 id="song-name" class="text-title-lg font-medium text-on-surface-strong">
+        <h1 id="song-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
           {@page.name}
         </h1>
         <p id="song-byline" class="text-body-md text-on-surface-muted">
@@ -158,6 +158,7 @@ defmodule PluteusWeb.Surfaces.Song do
       <.link
         id={"song-artist-#{artist.id}"}
         navigate={"/#{Native.paths()[artist.kind]}/#{artist.id}"}
+        dir="auto"
         class="inline-flex text-on-surface-strong underline decoration-border-strong underline-offset-4"
       >
         {artist.name}
@@ -168,6 +169,7 @@ defmodule PluteusWeb.Surfaces.Song do
       on <.link
         id="song-release"
         navigate={Members.path(%{work_id: @place.album.work_id, category: "album"})}
+        dir="auto"
         class="inline-flex text-on-surface-strong underline decoration-border-strong underline-offset-4"
       >
         {@place.album.name}
@@ -343,6 +345,7 @@ defmodule PluteusWeb.Surfaces.Song do
         <.link
           id={"song-also-link-#{row.expression_id}"}
           navigate={"/expressions/#{row.expression_id}"}
+          dir="auto"
           class="inline-flex min-h-target-touch items-center self-start text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
         >
           {row.name}
@@ -386,6 +389,7 @@ defmodule PluteusWeb.Surfaces.Song do
         :for={artist <- @page.artists}
         id={"song-performer-#{artist.id}"}
         navigate={"/#{Native.paths()[artist.kind]}/#{artist.id}"}
+        dir="auto"
         class="inline-flex min-h-target-touch items-center self-start text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
       >
         {artist.name}
