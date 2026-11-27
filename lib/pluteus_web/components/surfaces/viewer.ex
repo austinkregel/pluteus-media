@@ -16,6 +16,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
   alias Pluteus.Presentation.Registry, as: Presentation
   alias PluteusWeb.Absence
   alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -159,7 +160,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
       <section
         :for={proposed <- @place.proposed}
         id={"viewer-proposed-place-#{proposed.candidate_id}"}
-        aria-label={"Possibly taken in #{Enum.join(proposed.said, ", ")}"}
+        aria-label={"Possibly taken in #{Enum.map_join(proposed.said, ", ", &Words.isolated/1)}"}
         class="flex flex-col gap-2"
       >
         <p class="text-body-sm text-on-surface-strong">
@@ -193,7 +194,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
       <section
         :for={declined <- @place.declined}
         id={"viewer-declined-place-#{declined.candidate_id}"}
-        aria-label={"Not taken in #{Enum.join(declined.said, ", ")}"}
+        aria-label={"Not taken in #{Enum.map_join(declined.said, ", ", &Words.isolated/1)}"}
         class="flex flex-col gap-1"
       >
         <p class="text-body-sm text-on-surface-strong">
