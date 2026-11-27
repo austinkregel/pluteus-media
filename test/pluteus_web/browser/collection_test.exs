@@ -88,6 +88,52 @@ defmodule PluteusWeb.Browser.CollectionTest do
     end
   end
 
+  describe "§15.2. A tile is selected by its own box" do
+    test "choosing one outlines its picture, moves nothing, and the outline is drawn under " <>
+           "forced colours",
+         %{photographs: [chosen | _rest] = photographs} do
+      browser = open!("/everything?category=photograph", height: 1600)
+
+      Browser.await(browser, """
+      const images = [...document.querySelectorAll("[id^='tile-'] img")];
+      return images.length === #{length(photographs)} &&
+        images.every((i) => i.complete && i.naturalWidth > 0);
+      """)
+
+      before = Browser.evaluate(browser, @measured)
+      Browser.click(browser, "#select-#{chosen}")
+      Browser.await_element(browser, "#selection-count")
+      after_choosing = Browser.evaluate(browser, @measured)
+
+      box = ~w(x width height)
+
+      moved =
+        for {first, last} <- Enum.zip(before, after_choosing),
+            Enum.any?(box, &(abs(first[&1] - last[&1]) > 0.5)),
+            do: first["id"]
+
+      # The bar arriving above the grid moves every tile down together, and nothing else
+      # may move: across a row, and in size, every tile stands as it did.
+      assert moved == [], "tiles moved when one was chosen: #{inspect(moved)}"
+
+      Browser.emulate_media(browser, %{"forced-colors" => "active"})
+
+      outline =
+        Browser.evaluate(
+          browser,
+          """
+          const picture = document.querySelector(arguments[0]).firstElementChild;
+          const style = getComputedStyle(picture);
+          return {style: style.outlineStyle, width: parseFloat(style.outlineWidth)};
+          """,
+          ["#tile-#{chosen}"]
+        )
+
+      assert outline["style"] != "none" and outline["width"] > 0,
+             "the chosen tile's outline is not drawn under forced colours: #{inspect(outline)}"
+    end
+  end
+
   describe "A tile with no image shows what it is rather than nothing" do
     test "the glyph is what is seen until the image arrives, and the image after",
          %{photographs: [shown | _rest]} do
