@@ -11,12 +11,17 @@ defmodule PluteusWeb.BrowseLiveTest do
 
   use PluteusWeb.ConnCase, async: true
 
+  import Ecto.Query, only: [from: 2]
+
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Nomen
+  alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Place
   alias Pluteus.MusicFixtures
   alias Pluteus.Principals
+  alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Chrome
 
@@ -288,6 +293,24 @@ defmodule PluteusWeb.BrowseLiveTest do
              )
 
       refute has_element?(live, "#narrowed-person-#{artist}", artist)
+    end
+
+    test "someone credited whose every name is another's own is refused, not shown by " <>
+           "their identifier",
+         %{conn: conn} do
+      work = holding("album")
+      :ok = Credits.record({:work, work}, :artist, [{"Miles Davis", nil}])
+      artist = Credits.artist_for("Miles Davis", nil).id
+      {:ok, %{res: someone}} = Catalog.create_named_res(:person, "Someone else")
+
+      Repo.update_all(
+        from(n in Nomen, where: n.res_id == ^artist),
+        set: [assigner_id: someone.id, assigner_kind: :person]
+      )
+
+      assert_raise Resolution.NoNomenError, ~r/#{artist}/, fn ->
+        live(conn, ~p"/everything?#{[person: artist]}")
+      end
     end
 
     test "a chip removes its own value and leaves the others", %{conn: conn} do
