@@ -216,7 +216,7 @@ defmodule PluteusWeb.EntityLiveTest do
       live |> form("#agent-naming", %{"name" => "The Miles Davis Sextet"}) |> render_submit()
 
       assert has_element?(live, "#agent-name", "The Miles Davis Sextet")
-      assert has_element?(live, "#agent-named", "Named The Miles Davis Sextet.")
+      assert has_element?(live, "#agent-named", "Named #{isolated("The Miles Davis Sextet")}.")
       assert has_element?(live, "#agent-name-from", "The name the household gave")
       assert has_element?(live, "#agent-also", library.artist)
     end
@@ -344,7 +344,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       body = conn |> as_a_person(~p"/works/#{series}") |> html_response(200)
 
-      assert body =~ "Start with 101 - Pilot"
+      assert body =~ "Start with #{isolated("101 - Pilot (rus)")}"
       assert body =~ ~s|id="entity-primary-action"|
       refute body =~ ~s|id="entity-action-why"|
     end
