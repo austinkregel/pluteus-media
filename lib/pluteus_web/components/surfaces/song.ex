@@ -289,7 +289,7 @@ defmodule PluteusWeb.Surfaces.Song do
         {Words.capitalized(Absence.words("not_yet_examined"))}
       </span>
       <span :if={@playing.said} class="text-caption text-on-surface-muted">
-        Said by {@playing.said.by} on {day(@playing.said.at)}
+        Said by <bdi>{@playing.said.by}</bdi> on {day(@playing.said.at)}
       </span>
 
       <.button
@@ -348,7 +348,7 @@ defmodule PluteusWeb.Surfaces.Song do
           {row.name}
         </.link>
         <span class="text-caption text-on-surface-muted">
-          Another performance of this {@work}, said by {row.said_by} on {day(row.said_at)}
+          Another performance of this {@work}, said by <bdi>{row.said_by}</bdi> on {day(row.said_at)}
         </span>
         <.button
           type="button"
@@ -357,7 +357,9 @@ defmodule PluteusWeb.Surfaces.Song do
           phx-value-id={row.candidate.id}
           aria-expanded={to_string(Map.has_key?(@deciding, row.candidate.id))}
           aria-controls={"deciding-#{row.candidate.id}"}
-          aria-label={"Not right? Change what #{row.said_by} said about #{row.name}"}
+          aria-label={
+            "Not right? Change what #{Words.isolated(row.said_by)} said about #{Words.isolated(row.name)}"
+          }
           variant="subtle"
           class="mt-1 self-stretch sm:self-start"
         >
@@ -458,8 +460,8 @@ defmodule PluteusWeb.Surfaces.Song do
     |> Words.capitalized()
   end
 
-  defp on_release(%{album: album, year: nil}), do: album.name
-  defp on_release(%{album: album, year: year}), do: "#{album.name}, #{year}"
+  defp on_release(%{album: album, year: nil}), do: Words.isolated(album.name)
+  defp on_release(%{album: album, year: year}), do: "#{Words.isolated(album.name)}, #{year}"
 
   defp version_said(version, selection) do
     kind =
@@ -471,7 +473,8 @@ defmodule PluteusWeb.Surfaces.Song do
           Words.capitalized(Surfaces.recording_kind(kind).one)
 
         %{kind: kind, said: said} ->
-          "#{Words.capitalized(Surfaces.recording_kind(kind).one)}, said by #{said.by}"
+          "#{Words.capitalized(Surfaces.recording_kind(kind).one)}, said by " <>
+            Words.isolated(said.by)
       end
 
     if version.expression_id == selection.expression.id,
@@ -488,7 +491,9 @@ defmodule PluteusWeb.Surfaces.Song do
   defp plays(:only), do: "the only one"
 
   defp where(%{places: [%{album: nil} | _rest]}), do: "the file on its own"
-  defp where(%{places: [%{album: album} | _rest]}), do: "the one on #{album.name}"
+
+  defp where(%{places: [%{album: album} | _rest]}),
+    do: "the one on #{Words.isolated(album.name)}"
 
   defp performed_as(:automatic), do: "From the file's tags"
   defp performed_as(:local), do: "As the household corrected it"
