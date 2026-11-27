@@ -37,7 +37,7 @@ defmodule PluteusWeb.Layouts do
         hidden
       >
         Attempting to reconnect
-        <.icon name="hero-arrow-path-micro" class="ml-1 motion-safe:animate-spin" />
+        <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
       </.flash>
 
       <.flash
@@ -49,7 +49,7 @@ defmodule PluteusWeb.Layouts do
         hidden
       >
         Attempting to reconnect
-        <.icon name="hero-arrow-path-micro" class="ml-1 motion-safe:animate-spin" />
+        <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
       </.flash>
     </div>
     """
