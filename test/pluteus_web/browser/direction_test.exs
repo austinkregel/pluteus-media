@@ -163,5 +163,30 @@ defmodule PluteusWeb.Browser.DirectionTest do
       assert ltr["elapsed"] < ltr["slider"]
       assert rtl["elapsed"] < rtl["slider"], "the timeline was turned round with the words"
     end
+
+    test "A.8.9. a glyph that points along the line is drawn turned round, and the " <>
+           "transport's are not",
+         %{release: release} do
+      browser = playing!(release)
+      Browser.evaluate(browser, ~s|document.documentElement.dir = "rtl"; return true;|)
+
+      # The stylesheet's mirroring, on the class `PluteusWeb.Icon` gives a traversal
+      # chevron, beside a transport glyph the page drew itself.
+      %{"pointing" => pointing, "next" => next} =
+        Browser.evaluate(browser, """
+        const glyph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        glyph.setAttribute("class", "rtl:-scale-x-100 size-5");
+        document.querySelector("#surface").append(glyph);
+        const next = document.querySelector("#transport-next svg");
+
+        return {
+          pointing: getComputedStyle(glyph).transform + " " + getComputedStyle(glyph).scale,
+          next: getComputedStyle(next).transform + " " + getComputedStyle(next).scale
+        };
+        """)
+
+      assert pointing =~ "-1", "the chevron's class drew nothing turned round: #{pointing}"
+      refute next =~ "-1", "the transport's next glyph turned round: #{next}"
+    end
   end
 end
