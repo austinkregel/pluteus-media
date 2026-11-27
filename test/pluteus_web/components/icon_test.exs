@@ -157,6 +157,27 @@ defmodule PluteusWeb.IconTest do
     end
   end
 
+  describe "A.8.9. A glyph that points along the line turns with it" do
+    test "the traversal pair is drawn mirrored in a right-to-left document, in every band" do
+      for glyph <- ~w(chevron-left chevron-right), suffix <- Map.keys(Icons.bands()) do
+        assert render("hero-#{glyph}#{suffix}") =~ "rtl:-scale-x-100"
+      end
+    end
+
+    test "a glyph pointing along time, in a circle or up and down is not" do
+      for name <- ~w(next-mini previous-mini forward-30-mini back-10-mini hero-play-mini
+                     hero-arrow-path-mini hero-bars-arrow-down-mini hero-chevron-up-down-mini) do
+        refute render(name) =~ "rtl:", "#{name} turned round with the words"
+      end
+    end
+
+    test "every glyph declared as mirrored is one the set carries" do
+      for glyph <- Icons.mirrored() do
+        assert glyph in Icons.inventory(), "#{glyph} is mirrored and not vendored"
+      end
+    end
+  end
+
   defp render(name, size \\ nil) do
     %{name: name, size: size, class: nil, __changed__: nil}
     |> Icon.icon()
