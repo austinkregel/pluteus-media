@@ -953,6 +953,22 @@ may never be left unset. It is an invariant, not a convention.
 On the television, render the state at 32 px or more, or as prose on the focused
 row, and prefer the prose.
 
+### A.8.9 Glyphs that point along the line
+
+A glyph pointing along the line of text is drawn mirrored in a right-to-left
+document, because the line turns round and what points along it has to turn
+with it. Of the inventory that is §17.6's traversal pair, `chevron-left` and
+`chevron-right`, which step through pages and divisions in reading order.
+
+The transport's glyphs are not mirrored. *previous*, *next*, the seek pair and
+*play* point along time, which [spec-10] §7 keeps running from the left
+whatever the direction of the words. A glyph that turns in a circle, such as
+`arrow-path`, or points up or down, such as `bars-arrow-down` and
+`chevron-up-down`, has no side to change.
+
+The mirroring belongs to the glyph's name rather than to the template placing
+it, so a traversal chevron cannot be placed without it.
+
 ## A.9 Components
 
 ### A.9.1 What a component is
