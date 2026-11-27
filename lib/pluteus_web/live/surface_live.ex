@@ -1283,7 +1283,7 @@ defmodule PluteusWeb.SurfaceLive do
   defp bare(assigns) do
     ~H"""
     <div class="mx-auto max-w-measure px-4 py-10 sm:px-6">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
+      <h1 dir="auto" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
     </div>
     """
   end
