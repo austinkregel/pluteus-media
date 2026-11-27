@@ -164,7 +164,11 @@ defmodule PluteusWeb.SelectionTest do
 
       live |> element("#selection-maker-panel") |> render_submit(%{})
 
-      assert has_element?(live, "#selection-notice", "Eleanor Kregel is named on two.")
+      assert has_element?(
+               live,
+               "#selection-notice",
+               "#{isolated("Eleanor Kregel")} is named on two."
+             )
 
       assert Bulk.named([one.work, two.work], :author, %Profile{}) == %{
                one.work => ["Eleanor Kregel"],
@@ -235,12 +239,18 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(live, "#selection-set-commit", "Make the set and add 2")
 
       live |> element("#selection-set-panel") |> render_submit(%{})
-      assert has_element?(live, "#selection-notice", "Made the set Eleanor's wartime letters")
+
+      assert has_element?(
+               live,
+               "#selection-notice",
+               "Made the set #{isolated("Eleanor's wartime letters")}"
+             )
 
       [%{id: set, members: [first, second]}] = Sets.all(%Profile{})
       assert [first, second] == [one.work, two.work]
-      assert has_element?(live, "#row-#{one.work}", "1 of 2 in Eleanor's wartime letters")
-      assert has_element?(live, "#row-#{two.work}", "2 of 2 in Eleanor's wartime letters")
+      set_name = isolated("Eleanor's wartime letters")
+      assert has_element?(live, "#row-#{one.work}", "1 of 2 in #{set_name}")
+      assert has_element?(live, "#row-#{two.work}", "2 of 2 in #{set_name}")
       refute has_element?(live, "#row-#{three.work}", "Eleanor's wartime letters")
       assert has_element?(live, "#selection-count", "2 selected")
 
@@ -254,20 +264,20 @@ defmodule PluteusWeb.SelectionTest do
                "2 in it now, two of these among them; the other one goes at the end"
              )
 
-      assert has_element?(live, "#selection-set-commit", "Add 1 to Eleanor's wartime letters")
+      assert has_element?(live, "#selection-set-commit", "Add 1 to #{set_name}")
 
       live |> element("#selection-set-panel") |> render_submit(%{})
 
       assert has_element?(
                live,
                "#selection-notice",
-               "Added one to Eleanor's wartime letters. Two were in it already and keep their places."
+               "Added one to #{set_name}. Two were in it already and keep their places."
              )
 
       assert [%{members: members}] = Sets.all(%Profile{})
       assert members == [one.work, two.work, three.work]
-      assert has_element?(live, "#row-#{one.work}", "1 of 3 in Eleanor's wartime letters")
-      assert has_element?(live, "#row-#{three.work}", "3 of 3 in Eleanor's wartime letters")
+      assert has_element?(live, "#row-#{one.work}", "1 of 3 in #{set_name}")
+      assert has_element?(live, "#row-#{three.work}", "3 of 3 in #{set_name}")
     end
 
     test "adds several to a set's end in the order the rows are listed", %{
