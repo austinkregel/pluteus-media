@@ -159,7 +159,8 @@ defmodule PluteusWeb.Deciding do
 
     %{
       said:
-        "You decided #{left.name} and #{right.name} are not the same. " <>
+        "You decided #{Words.isolated(left.name)} and #{Words.isolated(right.name)} are not " <>
+          "the same. " <>
           "Nothing will join them again unless someone decides otherwise.",
       at: nil,
       opened: nil
@@ -170,7 +171,9 @@ defmodule PluteusWeb.Deciding do
     noun = card.words.noun
 
     %{
-      said: "You decided #{other.name} is the same #{noun} as #{kept.name}.",
+      said:
+        "You decided #{Words.isolated(other.name)} is the same #{noun} as " <>
+          "#{Words.isolated(kept.name)}.",
       at: kept.at,
       opened: "Open the #{noun}"
     }
@@ -471,5 +474,7 @@ defmodule PluteusWeb.Deciding do
   end
 
   defp recorded_against(nil), do: "Recorded against a principal with no person of its own."
-  defp recorded_against(name) when is_binary(name), do: "Recorded against #{name}."
+
+  defp recorded_against(name) when is_binary(name),
+    do: "Recorded against #{Words.isolated(name)}."
 end
