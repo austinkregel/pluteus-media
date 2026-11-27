@@ -438,6 +438,15 @@ displayed. A surface MUST therefore set the direction of a rendered nomen from
 the nomen's own script rather than from the surface's language, and MUST use
 direction-relative rather than side-absolute layout.
 
+A nomen set among the interface's own words, as a name is in "You decided it
+is the same artist as Shalom.", is isolated from them as [UAX9] §2.4's first
+strong isolate: its direction is that of its own first strong character, and
+nothing in it is resolved against the words on either side. Without the
+isolate, a right-to-left name ending in punctuation lends that punctuation to
+the sentence, and it is drawn on the wrong side of the name. The isolate is
+U+2068 and U+2069 where the sentence is plain text — an attribute, an
+announcement — and `<bdi>` where it is markup.
+
 ---
 
 ## 8. What the interface shows a thing as
@@ -1863,6 +1872,9 @@ An implementation conforms if it satisfies all of the following.
 - **[MEDIA-FRAGS]** W3C, *Media Fragments URI 1.0*, as adopted by spec-01 §9.1.
 - **[RFC4647]** Phillips, A., Davis, M., *Matching of Language Tags*, BCP 47.
   §3.3.1 basic filtering is the matching §6.1's clause 2 applies.
+- **[UAX9]** Unicode Consortium, *Unicode Standard Annex #9: Unicode
+  Bidirectional Algorithm*. §2.4's explicit directional isolates are how §7
+  sets a nomen's direction from its own script.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
 
 ### 23.2 Informative
