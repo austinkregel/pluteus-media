@@ -34,7 +34,7 @@ defmodule Pluteus.Backup do
     aggregations digital_items extents associations principals
     principal_identities principal_preferences principal_expression_choices
     events platform_events resume_positions recyclings recycled_res
-    tombstones reconstructions duplicate_candidates schema_migrations
+    tombstones reconstructions duplicate_candidates bulk_changes schema_migrations
     trust_boundary devices device_credentials audit_records catalog_writes work_creators
     acquisitions ingest_findings categories release_keys artist_keys serial_keys
     narration_keys time_span_keys issuer_keys
