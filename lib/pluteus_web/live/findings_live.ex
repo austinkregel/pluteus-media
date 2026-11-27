@@ -429,7 +429,7 @@ defmodule PluteusWeb.FindingsLive do
             phx-value-id={@card.id}
             aria-expanded={to_string(!!@deciding)}
             aria-controls={"deciding-#{@card.id}"}
-            aria-label={"Not right? Change what matching decided about #{List.first(@card.halves).name}"}
+            aria-label={"Not right? Change what matching decided about #{Words.isolated(List.first(@card.halves).name)}"}
             variant="subtle"
             class="grow lg:w-34 lg:grow-0"
           >
