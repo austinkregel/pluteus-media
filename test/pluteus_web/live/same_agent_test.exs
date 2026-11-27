@@ -147,7 +147,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#pair-#{pair.id}-half-#{named}",
-               "Coheed & Cambria, credited on 1 release"
+               "#{isolated("Coheed & Cambria")}, credited on 1 release"
              )
 
       assert has_element?(live, "#what-#{pair.id}", "The same artist")
@@ -155,11 +155,21 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#moves-#{pair.id}",
-               "Every credit naming Coheed & Cambria moves to the one artist: 1 in all."
+               "Every credit naming #{isolated("Coheed & Cambria")} moves to the one artist: " <>
+                 "1 in all."
              )
 
-      assert has_element?(live, "#moves-#{pair.id}", "The name Coheed & Cambria stays")
-      assert has_element?(live, "#moves-#{pair.id}", "Coheed & Cambria goes to the recycle bin.")
+      assert has_element?(
+               live,
+               "#moves-#{pair.id}",
+               "The name #{isolated("Coheed & Cambria")} stays"
+             )
+
+      assert has_element?(
+               live,
+               "#moves-#{pair.id}",
+               "#{isolated("Coheed & Cambria")} goes to the recycle bin."
+             )
 
       assert has_element?(
                live,
@@ -185,7 +195,8 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#findings-decided",
-               "You decided Coheed & Cambria is the same artist as Coheed and Cambria."
+               "You decided #{isolated("Coheed & Cambria")} is the same artist as " <>
+                 "#{isolated("Coheed and Cambria")}."
              )
 
       assert Repo.get!(Candidate, pair.id).decision == :same_agent
@@ -213,7 +224,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#refused-#{pair.id}",
-               "keep Coheed and Cambria's record and the name it has"
+               "keep #{isolated("Coheed and Cambria")}'s record and the name it has"
              )
     end
   end
@@ -277,7 +288,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#agent-decided-#{pair.id}",
-               "One artist with Coheed & Cambria, decided by"
+               "One artist with #{isolated("Coheed & Cambria")}, decided by"
              )
 
       live |> element("#decide-how-#{pair.id}") |> render_click()
