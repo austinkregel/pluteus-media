@@ -16,7 +16,7 @@ defmodule PluteusWeb.AgentPairs do
   """
 
   import Ecto.Query, only: [from: 2]
-  import PluteusWeb.Words, only: [listed: 1]
+  import PluteusWeb.Words, only: [isolated: 1, listed: 1]
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Credit
@@ -128,7 +128,7 @@ defmodule PluteusWeb.AgentPairs do
     by = Pairs.proposer(card.candidate.decided_by, profile)
     on = Calendar.strftime(card.candidate.decided_at, "%-d %B %Y")
 
-    "One #{card.words.noun} with #{other.name}, decided by #{by} on #{on}"
+    "One #{card.words.noun} with #{isolated(other.name)}, decided by #{by} on #{on}"
   end
 
   defp named_like(typed, except) do
@@ -166,7 +166,7 @@ defmodule PluteusWeb.AgentPairs do
         kind: kind,
         name: nomen.nomen_string,
         credited: credited,
-        label: "#{nomen.nomen_string}, credited on #{credited}",
+        label: "#{isolated(nomen.nomen_string)}, credited on #{credited}",
         at: "/#{Map.fetch!(Native.paths(), kind)}/#{id}",
         source: source,
         named_by: named_by(nomen, source),
@@ -285,11 +285,11 @@ defmodule PluteusWeb.AgentPairs do
 
   defp happened(%Candidate{decision: :same_agent}, [left, right], noun),
     do:
-      "#{left.name} and #{right.name} were decided to be one #{noun}. What that emptied is " <>
-        "in the recycle bin."
+      "#{isolated(left.name)} and #{isolated(right.name)} were decided to be one #{noun}. " <>
+        "What that emptied is in the recycle bin."
 
   defp happened(%Candidate{decision: :distinct}, [left, right], _noun),
-    do: "#{left.name} and #{right.name} were decided not to be the same."
+    do: "#{isolated(left.name)} and #{isolated(right.name)} were decided not to be the same."
 
   defp described(plan, kept, other, noun) do
     moved = plan["moved"]
@@ -302,18 +302,19 @@ defmodule PluteusWeb.AgentPairs do
             do: length(moved[key])
       )
 
-    names = other_names(other.id, kept.id)
+    names = other.id |> other_names(kept.id) |> Enum.map(&isolated/1)
+    name = isolated(other.name)
 
     [
       credits > 0 &&
-        "Every credit naming #{other.name} moves to the one #{noun}: #{credits} in all.",
+        "Every credit naming #{name} moves to the one #{noun}: #{credits} in all.",
       rest > 0 &&
-        "Everything else that names #{other.name} moves with them, anyone's stars among it.",
+        "Everything else that names #{name} moves with them, anyone's stars among it.",
       names != [] &&
         "The name #{listed(names)} stays, as one the #{noun} is also known as, so a search " <>
           "for it still finds them.",
       "Files credited either way go on arriving under the one #{noun}.",
-      "#{other.name} goes to the recycle bin."
+      "#{name} goes to the recycle bin."
     ]
     |> Enum.filter(&is_binary/1)
   end
@@ -368,17 +369,24 @@ defmodule PluteusWeb.AgentPairs do
 
   defp refused(:kept_is_less_specific, kept, other) do
     kind = Agent.kind_word(other.kind) |> String.downcase()
+    other = isolated(other.name)
 
-    "#{kept.name} is known only as an artist and #{other.name} as a #{kind}, and a record " <>
-      "is narrowed but never widened, so keep #{other.name}'s record and the name it has"
+    "#{isolated(kept.name)} is known only as an artist and #{other} as a #{kind}, and a " <>
+      "record is narrowed but never widened, so keep #{other}'s record and the name it has"
   end
 
   defp refused(:other_is_a_principal, _kept, other),
-    do: "#{other.name} is the person a principal acts as, so keep its record and the name it has"
+    do:
+      "#{isolated(other.name)} is the person a principal acts as, so keep its record and " <>
+        "the name it has"
 
   defp refused(:other_is_a_source, _kept, other),
-    do: "#{other.name} is a source matching reads, so keep its record and the name it has"
+    do:
+      "#{isolated(other.name)} is a source matching reads, so keep its record and the name " <>
+        "it has"
 
   defp refused(:other_is_the_household, _kept, other),
-    do: "#{other.name} is the household itself, so keep its record and the name it has"
+    do:
+      "#{isolated(other.name)} is the household itself, so keep its record and the name " <>
+        "it has"
 end
