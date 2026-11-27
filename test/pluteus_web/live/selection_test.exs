@@ -36,11 +36,11 @@ defmodule PluteusWeb.SelectionTest do
     }
   end
 
-  defp letter!(name) do
+  defp letter!(name, category \\ "scan") do
     {:ok, %{work: work, manifestation: edition}} =
       Catalog.create_work(%{nomen_string: name, provenance: :automatic})
 
-    {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), "scan", :automatic)
+    {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), category, :automatic)
     {:ok, %{digital_item: item}} = Catalog.create_digital_item(edition.id, name)
 
     {:ok, %{asset: asset}} =
@@ -103,6 +103,52 @@ defmodule PluteusWeb.SelectionTest do
       live = opened(conn)
 
       assert has_element?(live, "#standing-#{one.work}", "Unverified")
+    end
+  end
+
+  describe "§15.2. A grid of pictures is selected from as a list is" do
+    setup do
+      %{photographs: for(name <- ["The pier", "The lighthouse"], do: letter!(name, "photograph"))}
+    end
+
+    test "each tile has its own box, beside its link, and the bar counts what is chosen", %{
+      conn: conn,
+      photographs: [pier, lighthouse]
+    } do
+      :ok = Pluteus.Actor.set("")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+
+      assert has_element?(live, "#tile-#{pier.work}")
+      assert has_element?(live, "label[for=select-#{pier.work}]", "Select The pier")
+      refute has_element?(live, "#tile-#{pier.work} input")
+      assert has_element?(live, "label[for=select-all]", "Select all 2")
+
+      select(live, pier)
+
+      assert has_element?(live, "#selection-count", "1 selected")
+      assert has_element?(live, "#select-#{pier.work}[checked]")
+      assert has_element?(live, "#tile-#{pier.work} span.outline-border-strong")
+      refute has_element?(live, "#tile-#{lighthouse.work} span.outline-border-strong")
+      assert has_element?(live, "#standing-#{pier.work}", "Unverified")
+    end
+
+    test "an action taken from the grid acts on the pictures chosen", %{
+      conn: conn,
+      photographs: [pier, lighthouse]
+    } do
+      :ok = Pluteus.Actor.set("")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+
+      live |> element("#select-all") |> render_click()
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1962-08"})
+
+      assert has_element?(live, "#selection-notice", "The date 1962-08 is set on two.")
+
+      assert Bulk.dates([pier.work, lighthouse.work]) == %{
+               pier.work => "1962-08",
+               lighthouse.work => "1962-08"
+             }
     end
   end
 
@@ -215,6 +261,40 @@ defmodule PluteusWeb.SelectionTest do
 
       assert has_element?(live, "#selection-notice", "The date 1943-03 is set on two.")
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1943-03"}
+    end
+
+    test "Undo beside what was done puts back what each said before", %{
+      conn: conn,
+      letters: [one, two, _]
+    } do
+      live = opened(conn)
+      select(live, one)
+      select(live, two)
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03"})
+
+      live |> element("#selection-undo") |> render_click()
+
+      assert has_element?(live, "#selection-notice", "Put back what was said of two before.")
+      refute has_element?(live, "#selection-undo")
+      assert Bulk.dates([one.work, two.work]) == %{}
+    end
+
+    test "Undo is not offered for what cannot be undone, nor once something else is chosen",
+         %{conn: conn, letters: [one, two, _]} do
+      live = opened(conn)
+      select(live, one)
+      live |> element("#selection-verify") |> render_click()
+
+      assert has_element?(live, "#selection-notice", "Checking the files")
+      refute has_element?(live, "#selection-undo")
+
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943"})
+      assert has_element?(live, "#selection-undo")
+
+      select(live, two)
+      refute has_element?(live, "#selection-undo")
     end
   end
 
