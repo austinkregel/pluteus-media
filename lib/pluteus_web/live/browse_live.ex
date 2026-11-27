@@ -226,6 +226,7 @@ defmodule PluteusWeb.BrowseLive do
       mode={mode_of(@live_action, @surface)}
       announcement={@announcement}
       query={@surface && @surface.query}
+      labels={if @surface, do: @surface.labels, else: %{}}
       socket={@socket}
       transport={@transport}
     >
@@ -383,7 +384,7 @@ defmodule PluteusWeb.BrowseLive do
           class="flex min-h-target-touch items-center gap-3 py-3 hover:bg-fill-subtle-strong"
         >
           <.icon name="hero-user-mini" class="shrink-0 text-on-surface-muted" />
-          <span class="grow truncate text-body-md text-on-surface-strong">
+          <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
             {@surface.labels[id] || id}
           </span>
           <span class="shrink-0 font-mono text-caption text-on-surface-muted">{count}</span>
@@ -462,8 +463,8 @@ defmodule PluteusWeb.BrowseLive do
         <li
           :if={@undated > 0}
           class={[
-            "flex w-20 shrink-0 flex-col gap-2 pl-3",
-            "border-l-[length:var(--sys-border-width-hairline)] border-border-subtle"
+            "flex w-20 shrink-0 flex-col gap-2 ps-3",
+            "border-s-[length:var(--sys-border-width-hairline)] border-border-subtle"
           ]}
         >
           <span class="flex h-24 items-end" aria-hidden="true">
@@ -539,7 +540,7 @@ defmodule PluteusWeb.BrowseLive do
       <div>
         <label
           for="select-all"
-          class="flex min-h-target-touch cursor-pointer items-center gap-2 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle pl-[var(--sys-border-width-component)] text-body-sm text-on-surface-muted"
+          class="flex min-h-target-touch cursor-pointer items-center gap-2 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle ps-[var(--sys-border-width-component)] text-body-sm text-on-surface-muted"
         >
           <span class="flex size-12 shrink-0 items-center justify-center">
             <input
@@ -907,7 +908,7 @@ defmodule PluteusWeb.BrowseLive do
 
       <span class="flex items-center gap-2">
         <.icon name={glyph(@mark)} class={["shrink-0", ink(@mark)]} />
-        <span class="truncate text-body-sm text-on-surface-strong">{@name}</span>
+        <span dir="auto" class="truncate text-body-sm text-on-surface-strong">{@name}</span>
       </span>
     </.link>
     """
@@ -949,11 +950,11 @@ defmodule PluteusWeb.BrowseLive do
 
     ~H"""
     <div class={[
-      "flex items-center gap-2 pr-2",
+      "flex items-center gap-2 pe-2",
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
       @selected &&
-        "bg-fill-subtle border-l-[length:var(--sys-border-width-component)] border-l-border-strong",
-      !@selected && @selectable && "pl-[var(--sys-border-width-component)] hover:bg-fill-subtle",
+        "bg-fill-subtle border-s-[length:var(--sys-border-width-component)] border-s-border-strong",
+      !@selected && @selectable && "ps-[var(--sys-border-width-component)] hover:bg-fill-subtle",
       !@selectable && "hover:bg-fill-subtle"
     ]}>
       <label
@@ -1105,7 +1106,7 @@ defmodule PluteusWeb.BrowseLive do
         <li :for={{value, count} <- @values}>
           <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={chip()}>
             <.icon name="hero-user-mini" class="text-on-surface-muted" />
-            <span class="text-on-surface-strong">{@labels[value] || value}</span>
+            <span dir="auto" class="text-on-surface-strong">{@labels[value] || value}</span>
             <span class="font-mono text-caption text-on-surface-muted">{count}</span>
           </.link>
         </li>
@@ -1246,7 +1247,7 @@ defmodule PluteusWeb.BrowseLive do
       disabled
       id={"door-#{slug(@label)}"}
       aria-describedby={"door-#{slug(@label)}-why"}
-      class={[door_face(), "w-full text-left disabled:opacity-100"]}
+      class={[door_face(), "w-full text-start disabled:opacity-100"]}
     >
       <span class="grow text-on-surface-muted">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-muted">{@count}</span>
@@ -1262,7 +1263,7 @@ defmodule PluteusWeb.BrowseLive do
       disabled
       id={"door-#{slug(@label)}"}
       aria-describedby={"door-#{slug(@label)}-why"}
-      class={[door_face(), "w-full text-left disabled:opacity-100"]}
+      class={[door_face(), "w-full text-start disabled:opacity-100"]}
     >
       <span class="grow text-on-surface-strong">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-strong">{@count}</span>
