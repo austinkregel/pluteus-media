@@ -143,11 +143,12 @@ defmodule PluteusWeb.TransportTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      assert render(live) =~ "Miles Davis · Release"
+      assert render(live) =~ "#{isolated("Miles Davis")} · Release"
 
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
-      assert live |> player() |> element("#transport") |> render() =~ "Miles Davis · "
+      assert live |> player() |> element("#transport") |> render() =~
+               "#{isolated("Miles Davis")} · "
     end
 
     test "a holding crediting nobody says what it is and no more", %{conn: conn} do
