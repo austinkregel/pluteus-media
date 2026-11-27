@@ -50,7 +50,9 @@ defmodule PluteusWeb.Surfaces.Medium do
 
       <div class="flex min-w-0 flex-col gap-1">
         <.kind category={@category} />
-        <h1 class="truncate text-title-lg font-medium text-on-surface-strong">{@name}</h1>
+        <h1 dir="auto" class="truncate text-title-lg font-medium text-on-surface-strong">
+          {@name}
+        </h1>
         <p :if={@said != []} id="surface-said" class="text-body-sm text-on-surface-muted">
           {Enum.join(@said, " · ")}
         </p>
@@ -140,10 +142,12 @@ defmodule PluteusWeb.Surfaces.Medium do
       data-large={@steps["large"]}
       class="flex shrink-0 flex-col gap-3"
     >
-      <div class="flex items-center gap-3">
+      <%!-- A timeline runs as time does, from the start at the left, whatever the
+            direction of the words around it ([spec-10] §7). --%>
+      <div dir="ltr" class="flex items-center gap-3">
         <span
           id="player-elapsed"
-          class="w-12 shrink-0 text-right font-mono text-caption text-on-surface-muted"
+          class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted"
         >
           {clock(0)}
         </span>
