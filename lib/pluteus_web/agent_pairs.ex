@@ -81,8 +81,9 @@ defmodule PluteusWeb.AgentPairs do
 
   @doc """
   The agents a finder on an agent's page offers for what a person typed: every other live
-  agent carrying a name containing it, each said as a half of a pair is, with the reason
-  it could not be the same where one says so whichever were kept.
+  agent carrying a name containing it, each said as a half of a pair is and by what it is
+  credited on and who named it, with the reason it could not be the same where one says so
+  whichever were kept (`PluteusWeb.Finder`'s offers).
   """
   @spec offers(Ecto.UUID.t(), String.t(), Profile.t()) :: [map()]
   def offers(agent_id, typed, %Profile{} = profile) do
@@ -94,7 +95,10 @@ defmodule PluteusWeb.AgentPairs do
         ids = named_like(typed, agent_id)
 
         for half <- halves(ids, profile) do
-          Map.put(half, :refused, refused_either_way(agent_id, half))
+          Map.merge(half, %{
+            refused: refused_either_way(agent_id, half),
+            said: "Credited on #{half.credited} · #{half.origin}"
+          })
         end
     end
   end
