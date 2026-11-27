@@ -11,7 +11,8 @@ defmodule PluteusWeb.SelectionBar do
 
   The bar keeps what a panel holds — what was typed, who was chosen, which set — and the
   surface keeps what is selected. When an action is done the bar tells the surface what
-  to say, and the surface draws its rows again.
+  to say, and the surface draws its rows again. A maker named or a date set is kept against
+  the surface's `address`, which the surface gives the bar, so it can be undone from there.
 
   Naming who made them is said in the words of the kind of thing they are, and is not
   offered where they are of several kinds, of none, or of a kind that credits no maker:
@@ -121,14 +122,15 @@ defmodule PluteusWeb.SelectionBar do
     do: {:noreply, assign(socket, refused: "Choose who first.")}
 
   def handle_event("maker-name", _params, socket) do
-    %{selected: selected, principal_id: principal, chosen: chosen} = socket.assigns
+    %{selected: selected, principal_id: principal, chosen: chosen, address: address} =
+      socket.assigns
 
-    case Bulk.name_maker(principal, selected, chosen) do
-      {:ok, undo} ->
+    case Bulk.name_maker(principal, selected, chosen, address) do
+      {:ok, change} ->
         done(
           socket,
           "#{Words.isolated(chosen.name)} is named on #{Words.number(length(selected))}.",
-          undo
+          change
         )
 
       {:error, refused} ->
@@ -140,14 +142,14 @@ defmodule PluteusWeb.SelectionBar do
     do: {:noreply, assign(socket, date: date, refused: nil)}
 
   def handle_event("date-set", %{"date" => date}, socket) do
-    %{selected: selected, principal_id: principal} = socket.assigns
+    %{selected: selected, principal_id: principal, address: address} = socket.assigns
 
-    case Bulk.set_date(principal, selected, date) do
-      {:ok, undo} ->
+    case Bulk.set_date(principal, selected, date, address) do
+      {:ok, change} ->
         done(
           socket,
           "The date #{String.trim(date)} is set on #{Words.number(length(selected))}.",
-          undo
+          change
         )
 
       {:error, :not_a_date} ->
@@ -203,11 +205,11 @@ defmodule PluteusWeb.SelectionBar do
     )
   end
 
-  # What was done, said to the surface with what undoing it takes, where it can be undone:
-  # naming a maker and setting a date replace what the household said before, and the
-  # surface offers to put that back.
-  defp done(socket, said, undo \\ nil) do
-    send(self(), {:selection, {:done, said, undo}})
+  # What was done, said to the surface with the change kept, where it can be undone: naming
+  # a maker and setting a date replace what the household said before, and the surface
+  # offers to put that back.
+  defp done(socket, said, change \\ nil) do
+    send(self(), {:selection, {:done, said, change}})
     {:noreply, assign(socket, acting: nil, refused: nil, chosen: nil, find: "", found: [])}
   end
 
