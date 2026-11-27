@@ -104,7 +104,9 @@ defmodule PluteusWeb.Surfaces.Music do
         {@mark.one} · {@tracks} {if @tracks == 1, do: "track", else: "tracks"}
       </span>
 
-      <h1 id="release-name" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
+      <h1 id="release-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+        {@name}
+      </h1>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p
@@ -117,6 +119,7 @@ defmodule PluteusWeb.Surfaces.Music do
             <.link
               id={"release-artist-#{artist.id}"}
               navigate={"/#{Native.paths()[artist.kind]}/#{artist.id}"}
+              dir="auto"
               class="text-on-surface-strong underline decoration-border-strong underline-offset-4"
             >
               {artist.name}
@@ -163,6 +166,7 @@ defmodule PluteusWeb.Surfaces.Music do
             value={@name}
             required
             phx-mounted={JS.focus()}
+            dir="auto"
             class={[
               "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)] border-border-strong"
@@ -185,7 +189,8 @@ defmodule PluteusWeb.Surfaces.Music do
   # When it was issued, who issued it, and how long it runs where every track's length is
   # known.
   defp line(release) do
-    labels = if release.issuers != [], do: Enum.join(release.issuers, " / ")
+    labels =
+      if release.issuers != [], do: Enum.map_join(release.issuers, " / ", &Words.isolated/1)
 
     Enum.reject(
       [release.issued, labels, release.length_ms && Medium.clock(release.length_ms)],
@@ -543,7 +548,7 @@ defmodule PluteusWeb.Surfaces.Music do
     >
       <span class="w-8 shrink-0 font-mono text-caption text-on-surface-muted">{@song.track}</span>
       <span class="flex min-w-0 grow flex-col">
-        <span class="truncate text-body-md text-on-surface-strong">{@title}</span>
+        <span dir="auto" class="truncate text-body-md text-on-surface-strong">{@title}</span>
         <span class="text-body-sm text-on-surface-muted">{Playback.why(@refused)}</span>
       </span>
     </div>
@@ -559,14 +564,14 @@ defmodule PluteusWeb.Surfaces.Music do
       phx-value-index={@index}
       aria-current={@playing && "true"}
       class={[
-        "flex min-h-target-touch w-full items-center gap-3 rounded-sm pr-3 text-left",
+        "flex min-h-target-touch w-full items-center gap-3 rounded-sm pe-3 text-start",
         "hover:bg-fill-subtle-strong",
         if(@playing,
           do: [
-            "pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
+            "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong",
             "bg-fill-subtle"
           ],
-          else: "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
+          else: "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
         )
       ]}
     >
@@ -626,14 +631,14 @@ defmodule PluteusWeb.Surfaces.Music do
           >
             {initial(by)}
           </span>
-          <span class="text-on-surface-strong">
+          <span dir="auto" class="text-on-surface-strong">
             {by || "Someone with no name of their own here"}
           </span>
           <span class="text-on-surface-muted">
             · {Calendar.strftime(annotation.inserted_at, "%-d %B %Y")} · written by a person
           </span>
         </p>
-        <p class="text-body-md text-on-surface-strong">{said(annotation.body)}</p>
+        <p dir="auto" class="text-body-md text-on-surface-strong">{said(annotation.body)}</p>
       </article>
 
       <article
@@ -645,7 +650,7 @@ defmodule PluteusWeb.Surfaces.Music do
         ]}
       >
         <h2 class="text-body-sm font-medium text-on-surface-muted">Computed, not asserted</h2>
-        <p class="text-body-sm text-on-surface-strong">Of {@measured_title}</p>
+        <p class="text-body-sm text-on-surface-strong">Of <bdi>{@measured_title}</bdi></p>
         <dl class="flex flex-col gap-1 text-body-sm">
           <div :if={@measured.tempo_bpm} class="flex justify-between gap-3">
             <dt class="text-on-surface-muted">Beats per minute</dt>
@@ -665,7 +670,7 @@ defmodule PluteusWeb.Surfaces.Music do
           </div>
           <div class="flex justify-between gap-3">
             <dt class="text-on-surface-muted">Produced by</dt>
-            <dd class="text-right text-on-surface-muted">{Enum.join(@measured.by, ", ")}</dd>
+            <dd class="text-end text-on-surface-muted">{Enum.join(@measured.by, ", ")}</dd>
           </div>
         </dl>
       </article>
@@ -717,7 +722,7 @@ defmodule PluteusWeb.Surfaces.Music do
     ]}>
       <span class="w-6 shrink-0 font-mono text-caption text-on-surface-muted">{@index + 1}</span>
       <span class="flex min-w-0 grow flex-col">
-        <span class="truncate text-body-sm text-on-surface-muted">{@entry.name}</span>
+        <span dir="auto" class="truncate text-body-sm text-on-surface-muted">{@entry.name}</span>
         <span class="truncate text-caption text-on-surface-muted">
           {Playback.why(elem(@entry.playable, 1))}
         </span>
@@ -734,14 +739,16 @@ defmodule PluteusWeb.Surfaces.Music do
       phx-value-index={@index}
       aria-current={@playing && "true"}
       class={[
-        "flex min-h-target-touch w-full items-center gap-3 px-2 text-left",
+        "flex min-h-target-touch w-full items-center gap-3 px-2 text-start",
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "hover:bg-fill-subtle-strong",
         @playing && "bg-fill-subtle"
       ]}
     >
       <span class="w-6 shrink-0 font-mono text-caption text-on-surface-muted">{@index + 1}</span>
-      <span class="grow truncate text-body-sm text-on-surface-strong">{@entry.name}</span>
+      <span dir="auto" class="grow truncate text-body-sm text-on-surface-strong">
+        {@entry.name}
+      </span>
       <span class="shrink-0 font-mono text-caption text-on-surface-muted">
         {Medium.clock(extent(@entry.playable))}
       </span>
