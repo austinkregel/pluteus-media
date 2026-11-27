@@ -264,7 +264,7 @@ defmodule PluteusWeb.Surfaces.Player do
             phx-value-kind={@kind}
             phx-value-index={track.index}
             class={[
-              "flex min-h-target-touch w-full items-center gap-2 rounded-md px-3 py-1 text-left",
+              "flex min-h-target-touch w-full items-center gap-2 rounded-md px-3 py-1 text-start",
               "hover:bg-fill-subtle-strong",
               track.index == @chosen && "bg-fill-subtle"
             ]}
