@@ -112,7 +112,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
       aria-label="What is recorded about this"
       class={[
         "flex w-full shrink-0 flex-col gap-4 p-4 lg:w-88",
-        "border-l-[length:var(--sys-border-width-hairline)] border-border-subtle"
+        "border-s-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}
     >
       <dl class="flex flex-col gap-4">
