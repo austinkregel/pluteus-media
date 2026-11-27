@@ -126,7 +126,9 @@ defmodule PluteusWeb.Surfaces.Listening do
         {@mark.one}{counted(@chapters)}
       </span>
 
-      <h1 id="listening-name" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
+      <h1 id="listening-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+        {@name}
+      </h1>
 
       <%!-- §5.3: what the line does not hold is said in its place, so a line naming no
             publisher reads as a source that stated none rather than as one that failed
@@ -215,6 +217,7 @@ defmodule PluteusWeb.Surfaces.Listening do
           aria-describedby={described(:name, @draft, ["listening-correct-name-from"])}
           aria-invalid={Map.has_key?(@draft.refused, :name) && "true"}
           phx-mounted={JS.focus()}
+          dir="auto"
           class={field_class(:name, @draft)}
         />
         <.from field={:name} draft={@draft} corrected={@corrected} files={@files} />
@@ -325,13 +328,13 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-index={index}
             aria-label={"Take #{Words.isolated(agent.name)} off #{in_words(@field)}"}
             class={[
-              "flex min-h-target-touch items-center gap-2 rounded-sm py-0 pl-4 pr-3",
+              "flex min-h-target-touch items-center gap-2 rounded-sm py-0 ps-4 pe-3",
               "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)]",
               "border-border-component hover:border-border-component-strong"
             ]}
           >
-            <span>{agent.name}</span> <.icon name="hero-x-mark-micro" />
+            <span dir="auto">{agent.name}</span> <.icon name="hero-x-mark-micro" />
           </button>
         </li>
       </ul>
@@ -348,6 +351,7 @@ defmodule PluteusWeb.Surfaces.Listening do
         aria-describedby={"listening-found-#{@key}"}
         autocomplete="off"
         phx-debounce="200"
+        dir="auto"
         class={field_class(@field, @draft)}
       />
       <span id={"listening-found-#{@key}"} class="text-caption text-on-surface-muted">
@@ -380,10 +384,10 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-name={!offer.id && offer.name}
             class={[
               "flex min-h-target-touch w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1",
-              "text-left hover:bg-fill-subtle-strong"
+              "text-start hover:bg-fill-subtle-strong"
             ]}
           >
-            <span class="text-body-md text-on-surface-strong">
+            <span dir="auto" class="text-body-md text-on-surface-strong">
               {if offer.id, do: offer.name, else: new(@field, offer.name)}
             </span>
             <span class="text-caption text-on-surface-muted">{offer.said}</span>
@@ -978,29 +982,32 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-index={index}
             aria-current={index == @at && "true"}
             class={[
-              "flex min-h-target-touch w-full flex-col justify-center gap-1.5 rounded-sm pr-3 text-left",
+              "flex min-h-target-touch w-full flex-col justify-center gap-1.5 rounded-sm pe-3 text-start",
               "hover:bg-fill-subtle-strong",
               if(index == @at,
                 do: [
-                  "pl-3 border-l-[length:var(--sys-border-width-component)] border-border-strong",
+                  "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong",
                   "bg-fill-subtle"
                 ],
-                else: "pl-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
+                else: "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
               )
             ]}
           >
             <span class="flex w-full items-center gap-3">
-              <span class="grow truncate text-body-md text-on-surface-strong">{chapter.name}</span>
+              <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
+                {chapter.name}
+              </span>
               <span class="w-44 shrink-0 font-mono text-caption text-on-surface-muted">
                 {Medium.clock(chapter.start_ms)} – {Medium.clock(chapter.end_ms)}
               </span>
-              <span class="w-16 shrink-0 text-right font-mono text-caption text-on-surface-muted">
+              <span class="w-16 shrink-0 text-end font-mono text-caption text-on-surface-muted">
                 {Medium.clock(chapter.end_ms - chapter.start_ms)}
               </span>
             </span>
             <span
               :if={index == @at}
               aria-hidden="true"
+              dir="ltr"
               class="block h-0.5 w-full rounded-full bg-border-subtle"
             >
               <span
@@ -1042,7 +1049,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     [
       case reading.issuers do
         [] -> {:absent, :issuer, "Publisher", "unknown"}
-        issuers -> {:held, :issuer, Enum.map_join(issuers, " / ", & &1.name)}
+        issuers -> {:held, :issuer, Enum.map_join(issuers, " / ", &Words.isolated(&1.name))}
       end,
       case reading.issued do
         nil -> {:absent, :issued, "Date", Atom.to_string(reading.absent.issued)}
