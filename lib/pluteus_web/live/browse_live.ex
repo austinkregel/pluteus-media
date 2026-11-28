@@ -277,7 +277,7 @@ defmodule PluteusWeb.BrowseLive do
   defp change_said(%{said: %{value: name}, works: works}),
     do: "Named #{Words.isolated(name)} on #{Words.number(length(works))}"
 
-  defp change_day(%{made_at: at}), do: Calendar.strftime(at, "%-d %B")
+  defp change_day(%{made_at: at}), do: Calendar.strftime(at, "%-d %B %Y")
 
   defp change_stopped({:changed_since, work}, surface, profile),
     do:
