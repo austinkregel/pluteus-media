@@ -311,13 +311,49 @@ defmodule PluteusWeb.SelectionTest do
       again = opened(conn)
 
       assert has_element?(again, "#changed-#{change}", "Set the date 1943-03 on two")
-      assert has_element?(again, "#changed-#{change}", "by you,")
+
+      assert has_element?(
+               again,
+               "#changed-#{change}",
+               "by you, #{Calendar.strftime(DateTime.utc_now(), "%-d %B %Y")}"
+             )
 
       again |> element("#changed-#{change}-undo") |> render_click()
 
       assert has_element?(again, "#selection-notice", "Put back what was said of two before.")
       refute has_element?(again, "#changed-together")
       assert Bulk.dates([one.work, two.work]) == %{}
+    end
+
+    test "a change that took them off a narrowed list is offered on that list, and Undo brings them back",
+         %{conn: conn, letters: [one, two, three]} do
+      live = opened(conn)
+      live |> element("#select-all") |> render_click()
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943"})
+
+      :ok = Pluteus.Actor.set("")
+      {:ok, narrowed, _html} = live(conn, ~p"/everything?category=scan&year=1943")
+      select(narrowed, one)
+      select(narrowed, two)
+      narrowed |> element("#selection-date") |> render_click()
+      narrowed |> element("#selection-date-panel") |> render_submit(%{"date" => "1950"})
+
+      :ok = Pluteus.Actor.set("")
+      {:ok, again, _html} = live(conn, ~p"/everything?category=scan&year=1943")
+
+      refute has_element?(again, "#row-#{one.work}")
+      refute has_element?(again, "#row-#{two.work}")
+      assert has_element?(again, "#row-#{three.work}")
+      assert has_element?(again, "#changed-together li", "Set the date 1950 on two")
+      refute has_element?(again, "#changed-together li", "Set the date 1943")
+
+      again |> element("#changed-together button") |> render_click()
+
+      assert has_element?(again, "#selection-notice", "Put back what was said of two before.")
+      assert has_element?(again, "#row-#{one.work}")
+      assert has_element?(again, "#row-#{two.work}")
+      assert Bulk.dates([one.work, two.work]) == %{one.work => "1943", two.work => "1943"}
     end
 
     test "one changed since is said by name, and is not offered to be undone", %{
