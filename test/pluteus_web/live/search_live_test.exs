@@ -63,10 +63,18 @@ defmodule PluteusWeb.SearchLiveTest do
          %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/search?#{[q: "blue", in: "sets", category: "album"]}")
 
-      assert has_element?(live, "#narrowed-term", "blue")
-      assert has_element?(live, ~s(#narrowed-term[href="/sets?category=album"]))
-      # A facet removed from a search stays on the search, keeping the term and the mode.
-      assert has_element?(live, ~s(#narrowed-category-album[href="/search?in=sets&q=blue"]))
+      assert has_element?(live, "button#narrowed-term", "blue")
+
+      live |> element("#narrowed-term") |> render_click()
+      assert_patch(live, "/sets?category=album")
+    end
+
+    test "a facet removed from a search stays on the search, keeping the term and the mode",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/search?#{[q: "blue", in: "sets", category: "album"]}")
+
+      live |> element("#narrowed-category-album") |> render_click()
+      assert_patch(live, "/search?in=sets&q=blue")
     end
 
     test "the field shows the term searched for", %{conn: conn} do
