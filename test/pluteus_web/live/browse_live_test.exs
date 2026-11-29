@@ -272,10 +272,18 @@ defmodule PluteusWeb.BrowseLiveTest do
     test "each narrowing is a chip in the rail", %{conn: conn} do
       holding("document")
 
-      {:ok, _live, html} = live(conn, ~p"/everything?category=document")
+      {:ok, live, html} = live(conn, ~p"/everything?category=document")
 
       assert html =~ "Narrowed by"
-      assert html =~ "Remove the facet Document"
+
+      # A.9.3: a facet chip is a button, named as the kind's tile is and carrying its glyph.
+      assert has_element?(
+               live,
+               ~s|button#narrowed-category-document[aria-label="Remove the facet Documents"]|,
+               "Documents"
+             )
+
+      assert has_element?(live, "#narrowed-category-document svg")
     end
 
     test "a narrowing by someone is a chip naming them, not their identifier", %{conn: conn} do
@@ -317,19 +325,34 @@ defmodule PluteusWeb.BrowseLiveTest do
       holding("document")
       holding("photograph")
 
-      {:ok, _live, html} = live(conn, ~p"/everything?category=document,photograph")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document,photograph")
 
       # Removing one value must leave the other narrowing in place, not drop the axis.
-      assert html =~ "/everything?category=photograph"
-      assert html =~ "/everything?category=document"
+      live |> element("#narrowed-category-document") |> render_click()
+      assert_patch(live, "/everything?category=photograph")
     end
 
     test "removing the last narrowing leads back to the unnarrowed mode", %{conn: conn} do
       holding("document")
 
-      {:ok, _live, html} = live(conn, ~p"/everything?category=document")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document")
 
-      assert html =~ ~s|href="/everything"|
+      live |> element("#narrowed-category-document") |> render_click()
+      assert_patch(live, "/everything")
+    end
+
+    test "a chip the rail did not draw cannot be removed", %{conn: conn} do
+      holding("document")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document")
+      Process.flag(:trap_exit, true)
+
+      assert {{%ArgumentError{message: message}, _stack}, _call} =
+               catch_exit(
+                 render_click(live, "remove-facet", %{"axis" => "category", "choice" => "scan"})
+               )
+
+      assert message =~ "not something this surface is narrowed by"
     end
 
     test "a narrowing holding nothing says so and says how to widen it", %{conn: conn} do
@@ -441,7 +464,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert {{%ArgumentError{message: message}, _stack}, _call} =
                catch_exit(
-                 render_click(live, "toggle-facet", %{"axis" => "category", "value" => "album"})
+                 render_click(live, "toggle-facet", %{"axis" => "category", "choice" => "album"})
                )
 
       assert message =~ "not a value this surface offers"
