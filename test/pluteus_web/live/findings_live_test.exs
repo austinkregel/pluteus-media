@@ -33,10 +33,70 @@ defmodule PluteusWeb.FindingsLiveTest do
     test "a finding is listed, grouped by what went wrong", %{conn: conn} do
       recorded("text_is_not_utf8")
 
-      {:ok, _live, html} = live(conn, ~p"/findings")
+      {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "text_is_not_utf8"
       assert html =~ "One finding."
+
+      assert has_element?(
+               live,
+               "#group-normalize-text_is_not_utf8 h3",
+               "characters could not be read"
+             )
+    end
+
+    test "a finding says what was attempted, what happened, what it affects and what may be done",
+         %{conn: conn} do
+      recorded("text_is_not_utf8")
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      card = "#group-normalize-text_is_not_utf8"
+
+      for term <- ["Attempted", "What happened", "Affects", "What may be done"] do
+        assert has_element?(live, "#{card} dt", term)
+      end
+
+      assert has_element?(live, "#{card} dd", "Extracting the text of a document")
+      assert has_element?(live, "#{card} dd", "only its text could not be read")
+      assert has_element?(live, "#{card} dd", "in storage")
+      assert has_element?(live, "#{card} dd", "tried again whenever it is next asked for")
+
+      # The raw kind is never what a person reads.
+      refute has_element?(live, card, "text_is_not_utf8")
+    end
+
+    test "what a finding affects is a link to the holding it is about", %{conn: conn} do
+      {:ok, %{work: work, manifestation: manifestation}} =
+        Pluteus.Catalog.create_work(%{nomen_string: "A letter home", provenance: :automatic})
+
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "text_is_not_utf8",
+        permanent: false,
+        detail: %{},
+        input_id: manifestation.id
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(
+               live,
+               ~s|#group-normalize-text_is_not_utf8 dd a[href="/works/#{work.id}"]|,
+               "A letter home"
+             )
+    end
+
+    test "a group's findings are cleared together", %{conn: conn} do
+      recorded("text_is_not_utf8")
+      recorded("text_is_not_utf8")
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      live
+      |> element("#clear-group-normalize-text_is_not_utf8", "Clear all two")
+      |> render_click()
+
+      refute has_element?(live, "#group-normalize-text_is_not_utf8")
+      assert Ingest.open_findings() == []
     end
 
     test "nothing outstanding says so", %{conn: conn} do
