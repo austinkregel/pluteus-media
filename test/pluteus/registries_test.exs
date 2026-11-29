@@ -202,6 +202,11 @@ defmodule Pluteus.RegistriesTest do
       end
     end
 
+    # A.8.7 draws the pair's glyphs with the intervals on them, ten back and thirty forward.
+    test "the seek pair moves back ten seconds and forward thirty" do
+      assert Surfaces.seek_intervals() == %{back: 10_000, forward: 30_000}
+    end
+
     test "a text track's classifications are §17.4's, and unknown is one of them" do
       assert Surfaces.text_track_classifications() ==
                ~w(captions subtitles sdh forced commentary unknown)
