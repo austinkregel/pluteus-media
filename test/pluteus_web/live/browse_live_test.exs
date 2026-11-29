@@ -393,12 +393,41 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, ~s|a[href="/findings"]|, "Needs a decision")
     end
 
-    test "one with something behind it and nowhere to go says that instead", %{conn: conn} do
+    test "an axis's absence opens the holdings recording nothing on it", %{conn: conn} do
+      undated = holding("photograph")
+      dated(holding("document"), "1943")
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, ~s|a[href="/everything?decade=none"]|, "No date recorded")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?decade=none")
+
+      assert has_element?(live, "#select-#{undated}")
+      refute has_element?(live, "a", "a document")
+      assert has_element?(live, "#narrowed-decade-none", "Undated")
+    end
+
+    test "No kind recorded opens the holdings no kind is recorded for", %{conn: conn} do
+      unkinded = named("A commentary", nil)
+      holding("document")
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+      assert has_element?(live, ~s|a[href="/everything?category=none"]|, "No kind recorded")
+
+      {:ok, live, html} = live(conn, ~p"/everything?category=none")
+
+      assert has_element?(live, "#row-#{unkinded}")
+      refute html =~ "a document"
+    end
+
+    test "each door carries the glyph of what kind of unfinished it is", %{conn: conn} do
       holding("photograph")
 
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "No date recorded has no surface to open onto."
+      [door] = Regex.run(~r|<a[^>]*id="door-no-date-recorded".*?</a>|s, html)
+      assert door =~ "<svg"
     end
 
     test "each shut door states the absence its own figure measures", %{conn: conn} do
@@ -416,7 +445,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     test "each inert axis is named with its own reason", %{conn: conn} do
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "None of these say where they were made."
       assert html =~ "None of these say what language they are in."
       assert html =~ "Languages"
     end
@@ -428,12 +456,66 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "By who and where"
     end
 
-    test "the place that cannot be answered is said beside the people that can",
-         %{conn: conn} do
+    test "where nothing records a place, the band says so of what is held", %{conn: conn} do
+      holding("photograph")
+      holding("document")
+
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "Places"
-      assert html =~ "None of these say where they were made."
+      assert html =~ "No place is recorded for any of these 2 holdings."
+    end
+
+    test "a place recorded is offered with every place containing it", %{conn: conn} do
+      photo = holding("photograph")
+      holding("document")
+      {grand_rapids, michigan} = placed!(photo)
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#places-band-#{grand_rapids}", "Grand Rapids")
+      assert has_element?(live, "#places-band-#{michigan}", "Michigan")
+      assert has_element?(live, "#places-band-none", "No place recorded")
+
+      # Narrowing by the containing place holds what was made anywhere in it.
+      {:ok, live, _html} = live(conn, ~p"/everything?#{[place: michigan]}")
+
+      assert has_element?(live, "#select-#{photo}")
+      refute has_element?(live, "a", "a document")
+      assert has_element?(live, "#narrowed-place-#{michigan}", "Michigan")
+    end
+
+    test "the holdings crediting nobody are a narrowing like any person", %{conn: conn} do
+      uncredited = holding("photograph")
+      credited = holding("album")
+      :ok = Credits.record({:work, credited}, :artist, [{"Miles Davis", nil}])
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+      assert has_element?(live, ~s|a#people-band-none[href="/everything?person=none"]|)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?person=none")
+
+      assert has_element?(live, "#select-#{uncredited}")
+      refute has_element?(live, "#select-#{credited}")
+      assert has_element?(live, "#narrowed-person-none", "Nobody named yet")
+    end
+
+    test "the people the band leaves out are a link to People", %{conn: conn} do
+      for name <- ~w(Ann Ben Cy Dee Eve) do
+        work = holding("album")
+        :ok = Credits.record({:work, work}, :artist, [{name, nil}])
+      end
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, ~s|a#people-band-more[href="/people"]|, "1 more")
+    end
+
+    test "the kinds band says what order it is in", %{conn: conn} do
+      holding("photograph")
+
+      {:ok, _live, html} = live(conn, ~p"/everything")
+
+      assert html =~ "Most held first."
     end
 
     test "the place axis does not claim the household holds nothing", %{conn: conn} do
@@ -589,6 +671,22 @@ defmodule PluteusWeb.BrowseLiveTest do
       do: {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), category, :automatic)
 
     work.id
+  end
+
+  # A work made in Grand Rapids, which is within Michigan.
+  defp placed!(work_id) do
+    Pluteus.Actor.as(Principals.system!().id, fn ->
+      {:ok, %{res: michigan}} =
+        Catalog.create_named_res(:place, %{nomen_string: "Michigan", provenance: :automatic})
+
+      {:ok, %{res: grand_rapids}} =
+        Catalog.create_named_res(:place, %{nomen_string: "Grand Rapids", provenance: :automatic})
+
+      {:ok, _} = Catalog.associate(grand_rapids.id, michigan.id, "place-within-place", :automatic)
+      {:ok, _} = Catalog.associate(work_id, grand_rapids.id, "place-of-capture", :automatic)
+
+      {grand_rapids.id, michigan.id}
+    end)
   end
 
   defp dated(work_id, date) do
