@@ -47,19 +47,58 @@ defmodule PluteusWeb.FindingsLiveTest do
   end
 
   describe "§5.2. Eight states, and no surface renders two of them alike" do
-    test "every state is in the vocabulary, with the words it is said in", %{conn: conn} do
-      {:ok, _live, html} = live(conn, ~p"/findings")
+    test "every state is in the vocabulary, named and defined as §5.2 states it",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/findings")
 
-      assert html =~ ~s|id="findings-vocabulary"|
+      named = Absence.established() ++ Absence.asserted()
+      assert [_, _, _, _, _, _, _, _] = named
 
-      for state <- Absence.states() do
-        assert html =~ Absence.words(state),
-               "#{state} is a state a surface may report and the vocabulary omits it"
+      for {_state, name, means} <- named do
+        assert has_element?(live, "#findings-vocabulary dt", name)
+        assert has_element?(live, "#findings-vocabulary dd", means)
+
+        # A definition is what the state means, not its name said again.
+        refute String.downcase(means) == String.downcase(name)
       end
 
-      # The eighth is the value being there, which A.8.8 gives no marker precisely so
-      # that nothing stands for it.
-      assert html =~ "held"
+      # Every state a surface may report is among them.
+      for state <- Absence.states() do
+        assert Enum.any?(named, &(elem(&1, 0) == state)), "#{state} is not in the vocabulary"
+      end
+    end
+
+    test "the states are in §5.2's two groups, the catalogue's and a person's",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(
+               live,
+               "#findings-vocabulary h3",
+               "Established by the catalogue and the derivation record"
+             )
+
+      assert has_element?(live, "#findings-vocabulary h3", "Asserted by a person")
+      assert has_element?(live, "#findings-vocabulary dt", "Attempted, failed")
+      assert has_element?(live, "#findings-vocabulary dt", "Sought, not found")
+    end
+
+    test "Held carries no marker, and every other state carries its own", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(live, "#vocabulary-held", "Held")
+      refute has_element?(live, "#vocabulary-held svg")
+
+      for {state, _name, _means} <- tl(Absence.established()) ++ Absence.asserted() do
+        assert has_element?(live, "#vocabulary-#{state} svg")
+      end
+    end
+
+    test "the rail says this is the findings surface", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(live, ~s|#rail-findings[aria-current="page"]|)
+      assert has_element?(live, ~s|#top-bar-findings[aria-current="page"]|)
     end
   end
 
