@@ -179,7 +179,10 @@ defmodule PluteusWeb.BrowseLive do
 
   # A facet value is a toggle: pressing it adds it to the query, and pressing it again takes
   # it off, leaving the rest. Only a value the surface offered may be pressed.
-  def handle_event("toggle-facet", %{"axis" => axis, "value" => value}, socket) do
+  #
+  # The value travels as `choice`: a button's own `value` attribute is sent under `value`
+  # and would stand in place of the facet's.
+  def handle_event("toggle-facet", %{"axis" => axis, "choice" => value}, socket) do
     query = socket.assigns.surface.query
 
     unless {axis, value} in offered_toggles(socket.assigns.surface),
@@ -191,6 +194,27 @@ defmodule PluteusWeb.BrowseLive do
         else: Query.narrow(query, axis, value)
 
     {:noreply, push_patch(socket, to: Chrome.address(toggled))}
+  end
+
+  # The rail's chips: each takes its own value off and leaves the rest, and the term's
+  # leaves the facets on. A narrowing is a narrowing of a mode or of a search, and removing
+  # one leaves neither. Only a chip the rail drew may be removed.
+  def handle_event("remove-facet", %{"axis" => axis, "choice" => value}, socket) do
+    query = socket.assigns.surface.query
+
+    unless {axis, value} in Query.narrowings(query),
+      do: raise(ArgumentError, "#{value} on #{axis} is not something this surface is narrowed by")
+
+    {:noreply, push_patch(socket, to: Chrome.address(Query.widen(query, axis, value)))}
+  end
+
+  def handle_event("remove-term", _params, %{assigns: %{surface: %{query: %{term: nil}}}}),
+    do: raise(ArgumentError, "this surface searches for nothing, so there is no term to remove")
+
+  def handle_event("remove-term", _params, socket) do
+    query = socket.assigns.surface.query
+
+    {:noreply, push_patch(socket, to: Chrome.address(Query.search(query, nil)))}
   end
 
   # A row is selected or not by its own box, and only a row shown may be.
@@ -838,7 +862,7 @@ defmodule PluteusWeb.BrowseLive do
                 id={"facet-#{axis}-#{value}"}
                 phx-click="toggle-facet"
                 phx-value-axis={axis}
-                phx-value-value={value}
+                phx-value-choice={value}
                 aria-pressed={to_string(value in Query.on(@surface.query, axis))}
                 class={toggle_face(value in Query.on(@surface.query, axis))}
               >
