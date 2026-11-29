@@ -109,8 +109,7 @@ defmodule Pluteus.Browse.Counts do
   #
   # The subject is the holdings. Not the facet, not the catalogue, not this deployment:
   # what a person wants to know is why there is nothing to go by, and the answer is that
-  # the things themselves do not say. Both are true of everything the household holds
-  # today, and both have to be read again when something starts saying either.
-  defp inert("place"), do: "None of these say where they were made."
+  # the things themselves do not say. It has to be read again when something starts
+  # saying it.
   defp inert("language"), do: "None of these say what language they are in."
 end
