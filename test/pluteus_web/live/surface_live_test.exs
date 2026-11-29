@@ -830,6 +830,20 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ ~s|id="listening-chapters"|
     end
 
+    test "a reading in several files says how many, in words", %{conn: conn, inbox: inbox} do
+      book = a_reading_in_files(inbox, 2)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+
+      assert has_element?(live, "#listening-held-in", "Two files, played as one")
+
+      assert has_element?(
+               live,
+               "#listening-chapters-absent",
+               "The two files are where the bytes are"
+             )
+    end
+
     # Pressing a chapter is asking to be taken there, which the player does by being told
     # where to be rather than by a report of having reached it: §13.2's thresholds would
     # discard a position at the beginning of the first chapter.
@@ -970,6 +984,35 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
       assert credit_line(live) =~ "Read by Rob Inglis · #{isolated("Recorded Books")}"
+
+      # §15.3: the line says where each thing it shows came from, the publisher among them.
+      assert has_element?(
+               live,
+               "#listening-stated",
+               "The name, who wrote it, who read it and who published it as the file's tags state them"
+             )
+    end
+
+    # §12.3: a control states the action it will perform, so while the reading plays its
+    # primary action is to pause it, and pausing it from the page pauses the player.
+    test "while the reading plays its primary action pauses it", %{conn: conn, inbox: inbox} do
+      book = a_reading(inbox, chapters: nil)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
+      live |> element("#listening-start") |> render_click()
+      player = find_live_child(live, "transport-live")
+
+      # The player takes the queue moving and then says what it is sounding, so it is
+      # rendered first: its messages are handled in the order they arrived.
+      _ = render(player)
+
+      assert has_element?(live, ~s|#listening-start[aria-label="Pause"]|, "Pause")
+
+      live |> element("#listening-start") |> render_click()
+      _ = render(player)
+
+      assert has_element?(player, ~s|button[aria-label="Play"][phx-click="transport-play"]|)
+      assert has_element?(live, ~s|#listening-start[phx-click="play-entry"]|, "Play")
     end
 
     # Resume is the primary action once there is somewhere to resume from, and its name
@@ -987,6 +1030,12 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#listening-from-start")
 
       live |> element("#listening-start") |> render_click()
+
+      # Paused, since a reading that is playing is paused from here rather than resumed.
+      live
+      |> find_live_child("transport-live")
+      |> element(~s|#transport-play[aria-label="Pause"]|)
+      |> render_click()
 
       # §13.2's thresholds keep a reading this short from being resumable at all, so the
       # position its listener holds is written as a report would have left it.
@@ -1011,6 +1060,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#listening-from-start", "From the beginning")
       assert has_element?(live, "#listening-stopped", "in chapter #{isolated("The Loosing")}")
       assert has_element?(live, "#listening-stopped", "on this browser")
+
+      # A day is said with its year, as every other day on a surface is.
+      assert has_element?(
+               live,
+               "#listening-stopped",
+               "on #{Calendar.strftime(Date.utc_today(), "%-d %B %Y")}"
+             )
 
       assert has_element?(
                live,
@@ -1108,7 +1164,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       %{book: a_reading(inbox, chapters: nil)}
     end
 
-    defp corrected_today, do: Calendar.strftime(Date.utc_today(), "%-d %B")
+    defp corrected_today, do: Calendar.strftime(Date.utc_today(), "%-d %B %Y")
 
     # §5.3: the line says in words what it does not hold, in the place it would have gone,
     # so a publisher the tags never named is not a gap that reads as a failure to render.
@@ -1288,7 +1344,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-stated",
-               "Names and credits as the file's tags state them"
+               "The name, who wrote it and who read it as the file's tags state them"
              )
     end
 
@@ -1814,6 +1870,34 @@ defmodule PluteusWeb.SurfaceLiveTest do
     )
 
     [id] = inbox |> acquire_settled!(@t0) |> acquired()
+    place_all!(inbox)
+    Normalize.normalize_due(fn _class -> nil end)
+
+    id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
+  end
+
+  # A reading carried by several files, each a numbered part of the one book.
+  defp a_reading_in_files(inbox, count) do
+    prefix = unique_prefix()
+
+    for number <- 1..count do
+      drop!(
+        inbox,
+        "#{prefix}/#{number}.flac",
+        media!(:flac,
+          duration: 2,
+          tags: %{
+            "genre" => "Audiobook",
+            "album" => "A Wizard of Earthsea",
+            "artist" => "Ursula K. Le Guin",
+            "title" => "Part #{number}",
+            "track" => "#{number}/#{count}"
+          }
+        )
+      )
+    end
+
+    [id | _rest] = inbox |> acquire_settled!(@t0) |> acquired()
     place_all!(inbox)
     Normalize.normalize_due(fn _class -> nil end)
 
