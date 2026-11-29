@@ -375,6 +375,7 @@ defmodule PluteusWeb.Chrome do
   @none Pluteus.Browse.Entries.none()
 
   defp label(axis, @none, _labels), do: absent(axis)
+  defp label("looked", "no", _labels), do: "Not looked at by you"
 
   # A category reaches a person as the noun they would use, never as the model's own
   # spelling of it. Only the first character is raised, so a value carrying a proper noun
