@@ -523,7 +523,14 @@ defmodule PluteusWeb.EntityLiveTest do
   defp ingest!(inbox, files) do
     for {path, bytes} <- files, do: drop!(inbox, path, bytes)
 
-    ids = inbox |> acquire_settled!() |> acquired()
+    report = acquire_settled!(inbox)
+    ids = acquired(report)
+
+    # A file dropped and not acquired is a setup that half failed, and the test would go
+    # on to fail somewhere that cannot say why: the report is what says.
+    unless length(ids) == map_size(files) do
+      flunk("#{map_size(files)} dropped, #{length(ids)} acquired: #{inspect(report.files)}")
+    end
 
     place_all!(inbox)
     Normalize.normalize_due()
