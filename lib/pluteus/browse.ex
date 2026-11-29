@@ -301,16 +301,7 @@ defmodule Pluteus.Browse do
   end
 
   # The effective category, through the subquery a narrowing and a count also read.
-  defp categorised([]), do: %{}
-
-  defp categorised(entries) do
-    Repo.all(
-      from c in subquery(Entries.effective_categories()),
-        where: c.res_id in ^entries,
-        select: {c.res_id, c.value}
-    )
-    |> Map.new()
-  end
+  defp categorised(entries), do: Entries.categories_of(entries)
 
   # The manifestation an entry is carried by, which is what an image profile is asked
   # for against. A photograph wears no cover: the photograph is the picture, so a grid
