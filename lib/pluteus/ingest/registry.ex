@@ -563,6 +563,18 @@ defmodule Pluteus.Ingest.Registry do
   end
 
   @doc """
+  How far apart a serial of this category arranges its seasons, which is the figure an
+  issue's season is multiplied by before its number within the season is added; nil
+  where the serial's issues are numbered without seasons (spec-04 §6.9).
+  """
+  @spec season_stride(String.t() | nil) :: pos_integer() | nil
+  def season_stride(serial_category) do
+    Enum.find_value(registry()["serials"]["of_category"], fn {_issue, rule} ->
+      rule["category"] == serial_category and rule["episodes_per_season"]
+    end)
+  end
+
+  @doc """
   What a metadata document with this root element is about, or nil where the registry
   names no such root (spec-04 §6.3).
 
