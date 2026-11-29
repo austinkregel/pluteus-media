@@ -130,6 +130,64 @@ defmodule Pluteus.Browse.CountsTest do
     end
   end
 
+  describe "23. An axis's absence is one of its values" do
+    setup do
+      issued(work("photograph"), "1959")
+
+      :ok
+    end
+
+    test "every holding is some decade or Undated, and the counts say what each leaves" do
+      counted = decades(%{})
+
+      # Seven holdings, one dated: the rest are the absence, not missing from the axis.
+      assert counted["1950s"] == 1
+      assert counted["none"] == 6
+
+      assert_counts_hold("decade", %{})
+      assert_counts_hold("decade", %{"decade" => "none"})
+      assert_counts_hold("decade", %{"decade" => "1950s,none"})
+    end
+
+    test "a holding no kind is recorded for is the category axis's absence" do
+      {:ok, %{work: _unkinded}} =
+        Catalog.create_work(%{nomen_string: "a commentary", provenance: :automatic})
+
+      assert counts_for(%{})["none"] == 1
+      assert_counts_hold(%{"category" => "none"})
+    end
+  end
+
+  describe "23. The places a holding was made in count the same way" do
+    setup do
+      photo = work("photograph")
+
+      Pluteus.Actor.as(Pluteus.Principals.system!().id, fn ->
+        michigan = a_place("Michigan")
+        grand_rapids = a_place("Grand Rapids")
+        {:ok, _} = Catalog.associate(grand_rapids, michigan, "place-within-place", :automatic)
+        {:ok, _} = Catalog.associate(photo, grand_rapids, "place-of-capture", :automatic)
+
+        %{michigan: michigan, grand_rapids: grand_rapids}
+      end)
+    end
+
+    test "a holding is offered under the place recorded and every place containing it",
+         %{michigan: michigan, grand_rapids: grand_rapids} do
+      {:available, counts} = facet("place", %{})
+      counted = Map.new(counts)
+
+      assert counted[grand_rapids] == 1
+      assert counted[michigan] == 1
+      assert counted["none"] == 6
+    end
+
+    test "each count is what selecting that place leaves held", %{michigan: michigan} do
+      assert_counts_hold("place", %{})
+      assert_counts_hold("place", %{"place" => michigan})
+    end
+  end
+
   describe "23. A count is of the current query, not of the catalog" do
     test "a count drops when something else narrows the surface away" do
       before = counts_for(%{})
@@ -253,6 +311,13 @@ defmodule Pluteus.Browse.CountsTest do
   end
 
   defp parse(params), do: Query.parse("everything", params)
+
+  defp a_place(name) do
+    {:ok, %{res: place}} =
+      Catalog.create_named_res(:place, %{nomen_string: name, provenance: :automatic})
+
+    place.id
+  end
 
   defp ids(category) do
     {:ok, query} = Query.parse("everything", %{"category" => category})
