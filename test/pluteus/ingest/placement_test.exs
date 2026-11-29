@@ -1478,6 +1478,27 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Ingest.get_acquisition!(picture.id).companion_kind == nil
     end
 
+    # A purged holding's bytes are gone with it, so nothing reads them to ask what it is.
+    test "a purged holding is counted as purged without its bytes being read",
+         %{inbox: inbox} do
+      [picture] = ingest!(inbox, %{"#{filed("photos")}/IMG_0003.png" => media!(:png)})
+
+      {:ok, recycling} = Lifecycle.recycle(picture.digital_item_id, Principals.system!().id)
+      {:ok, _purged} = Lifecycle.purge(recycling, DateTime.utc_now())
+
+      refute File.exists?(Pluteus.Storage.path(picture.location))
+
+      # A name only a file's own first bytes can say is a companion or not, which is what
+      # would otherwise reach for bytes that are no longer held.
+      purged =
+        picture.id
+        |> Ingest.get_acquisition!()
+        |> Ecto.Changeset.change(inbox_path: "#{Path.dirname(picture.inbox_path)}/episode.nfo")
+        |> Repo.update!()
+
+      assert Place.recognize_companion(purged) == :purged
+    end
+
     test "lyrics link to the track sharing their base name", %{inbox: inbox} do
       placed =
         ingest!(inbox, %{
