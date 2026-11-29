@@ -7,18 +7,23 @@ defmodule PluteusWeb.Members do
   source that numbers them differently records its own identifier and renumbers nothing
   (spec-01 §5.4).
 
+  A serial numbered within seasons is listed season by season (§8.3), each under its own
+  heading, and each member by its number within its season.
+
   Three things a row may say that a list of links cannot. A member the household does not
-  hold is drawn as not held, because the gap in a run of episodes is the thing a person is
-  looking for and a list that left it out would show a run with no gap in it. A member
-  resolution answers no name for carries §6.3's composed name with the absence of its own
-  name stated beside it, never a number standing in for one. And what this principal has
-  watched is said on the row, for that principal alone (§14.3).
+  hold is drawn as not held, with A.8.8's marker, because the gap in a run of episodes is
+  the thing a person is looking for and a list that left it out would show a run with no
+  gap in it; a run of them is one row saying how many, since a gap twenty-seven rows long
+  is one gap. A member resolution answers no name for carries §6.3's composed name, said
+  to be one, never a number standing in for one. And
+  what this principal has watched is said on the row, for that principal alone (§14.3).
   """
 
   use PluteusWeb, :html
 
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
 
   attr :members, :list, required: true
   attr :word, :string, required: true
@@ -31,6 +36,7 @@ defmodule PluteusWeb.Members do
       assigns
       |> assign(:held, Enum.count(assigns.members, & &1.held?))
       |> assign(:watched, Enum.count(assigns.members, & &1.watched?))
+      |> assign(:seasons, seasons(assigns.members))
 
     ~H"""
     <section id="entity-members" aria-labelledby="entity-members-heading" class="mb-10">
@@ -51,13 +57,85 @@ defmodule PluteusWeb.Members do
         </span>
       </div>
 
-      <ol class="flex flex-col gap-1">
-        <li :for={member <- @members}>
-          <.member member={member} />
-        </li>
-      </ol>
+      <div :for={{season, rows} <- @seasons} class="mb-4 flex flex-col gap-1">
+        <h3
+          :if={season}
+          id={"entity-season-#{season}"}
+          class="mb-1 text-title-sm font-medium text-on-surface-strong"
+        >
+          {seasoned(season)}
+        </h3>
+
+        <ol
+          class="flex flex-col gap-1"
+          aria-labelledby={season && "entity-season-#{season}"}
+        >
+          <li :for={row <- rows}>
+            <.member :if={elem(row, 0) == :one} member={elem(row, 1)} />
+            <.not_held :if={elem(row, 0) == :run} run={elem(row, 1)} word={@word} />
+          </li>
+        </ol>
+      </div>
     </section>
     """
+  end
+
+  # The members in their seasons, in the arrangement's order: a season is the run of
+  # members the arrangement puts in it. Where some are in seasons, those in none are under
+  # a heading saying so, since beneath the last season they would read as its own; where
+  # none is, there is nothing to set them apart from and no heading.
+  defp seasons(members) do
+    chunks = Enum.chunk_by(members, & &1.season)
+    seasoned? = Enum.any?(members, & &1.season)
+
+    Enum.map(chunks, fn [first | _rest] = in_it ->
+      {first.season || (seasoned? && "none"), rows(in_it)}
+    end)
+  end
+
+  defp seasoned("none"), do: "In no season"
+  defp seasoned(season), do: "Season #{season}"
+
+  # Each held member a row of its own, and each run of two or more not held one row.
+  defp rows(members) do
+    members
+    |> Enum.chunk_by(& &1.held?)
+    |> Enum.flat_map(fn
+      [%{held?: false}, _second | _rest] = run -> [{:run, run}]
+      one_or_held -> Enum.map(one_or_held, &{:one, &1})
+    end)
+  end
+
+  attr :run, :list, required: true
+  attr :word, :string, required: true
+
+  defp not_held(assigns) do
+    assigns = assign(assigns, :count, length(assigns.run))
+
+    ~H"""
+    <div
+      id={"member-run-#{hd(@run).manifestation_id}"}
+      class={[
+        "flex min-h-target-touch items-center gap-4 rounded-md px-3 py-2",
+        "border-[length:var(--sys-border-width-component)] border-dashed border-border-strong",
+        "bg-surface-raised"
+      ]}
+    >
+      <.ordinal number={span(@run)} />
+      <.icon name="state-not-held-mini" class="shrink-0 text-on-surface-muted" />
+      <span class="grow text-body-md text-on-surface-muted">
+        {Words.capitalized(Words.number(@count))} {@word} are not held.
+      </span>
+    </div>
+    """
+  end
+
+  # The numbers a run spans, where the arrangement numbers both its ends.
+  defp span(run) do
+    case {hd(run).number, List.last(run).number} do
+      {first, last} when is_integer(first) and is_integer(last) -> "#{first}–#{last}"
+      _unnumbered -> nil
+    end
   end
 
   attr :member, :map, required: true
@@ -72,11 +150,18 @@ defmodule PluteusWeb.Members do
         "bg-surface-raised"
       ]}
     >
-      <.ordinal position={@member.position} />
-      <span dir="auto" class="grow truncate text-body-md text-on-surface-muted">
-        {@member.name}
+      <.ordinal number={@member.number} />
+      <span class="flex min-w-0 grow flex-col">
+        <span dir="auto" class="truncate text-body-md text-on-surface-muted">
+          {@member.name}
+        </span>
+        <span :if={!@member.named?} class="truncate text-body-sm text-on-surface-muted">
+          {composed()}
+        </span>
       </span>
-      <span class="shrink-0 text-body-sm text-on-surface-muted">Not held</span>
+      <span class="inline-flex shrink-0 items-center gap-1 text-body-sm text-on-surface-muted">
+        <.icon name="state-not-held-micro" class="shrink-0" /> Not held
+      </span>
     </div>
     """
   end
@@ -92,7 +177,7 @@ defmodule PluteusWeb.Members do
         @member.resumed_ms && "bg-fill-subtle"
       ]}
     >
-      <.ordinal position={@member.position} />
+      <.ordinal number={@member.number} />
 
       <img
         :if={@member.poster?}
@@ -106,6 +191,13 @@ defmodule PluteusWeb.Members do
           {@member.name}
         </span>
         <span class="truncate text-body-sm text-on-surface-muted">{beneath(@member)}</span>
+        <%!-- §5.3 renders a name nothing can show by §6.3's composed one, so what the row
+              says is what that name is. No §5.2 state is said: a res arrives here either
+              named only by its identifier or by names this profile excludes, and nothing
+              records which. --%>
+        <span :if={!@member.named?} class="truncate text-body-sm text-on-surface-muted">
+          {composed()}
+        </span>
       </span>
 
       <span :if={@member.resumed_ms} class="shrink-0 text-body-sm text-on-surface-strong">
@@ -144,30 +236,32 @@ defmodule PluteusWeb.Members do
   defp surface_path(id, "read"), do: ~p"/works/#{id}/read"
   defp surface_path(id, "view"), do: ~p"/works/#{id}/view"
 
-  attr :position, :any, required: true
+  attr :number, :any, required: true
 
   # A member the serial does not number carries no number: §5.4 makes the figure an
   # arrangement, and one invented here would be this deployment numbering what it holds.
   defp ordinal(assigns) do
     ~H"""
-    <span class="w-8 shrink-0 text-end font-mono text-caption text-on-surface-muted">
-      {@position}
+    <span class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted">
+      {@number}
     </span>
     """
   end
 
   # What is known about the member beside its name: when it was issued, how long it is,
-  # how far into it this principal is, and whether it has a name of its own. Each is left
-  # out where nothing recorded it rather than drawn as a dash.
+  # and how far into it this principal is. Each is left out where nothing recorded it
+  # rather than drawn as a dash.
   defp beneath(member) do
-    [
-      member.issued,
-      reached(member),
-      if(member.named?, do: nil, else: "No name of its own")
-    ]
+    [member.issued, reached(member)]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
+
+  @doc """
+  What a name composed under §6.3 is said to be, wherever one stands in a name's place.
+  """
+  @spec composed() :: String.t()
+  def composed, do: "A name composed from what it is related to"
 
   defp reached(%{resumed_ms: nil, extent_ms: nil}), do: nil
   defp reached(%{resumed_ms: nil, extent_ms: extent}), do: Medium.clock(extent)
