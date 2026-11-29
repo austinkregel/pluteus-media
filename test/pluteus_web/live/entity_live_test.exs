@@ -19,7 +19,10 @@ defmodule PluteusWeb.EntityLiveTest do
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Res
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Normalize
+  alias Pluteus.Ingest.Place
+  alias Pluteus.Ingest.SerialKey
   alias Pluteus.MusicFixtures
   alias Pluteus.Repo
   alias PluteusWeb.Native
@@ -491,10 +494,30 @@ defmodule PluteusWeb.EntityLiveTest do
           do: {"#{prefix}/TV/Pinwheel/Season 01/#{name}", media!(:film)}
 
     [episode | _rest] = ingest!(inbox, files)
+    work = work_of(manifestation_of(episode))
 
-    [%{inspiration_id: series}] = Catalog.inspirations_of(work_of(manifestation_of(episode)))
+    case Catalog.inspirations_of(work) do
+      [%{inspiration_id: series}] ->
+        series
 
-    series
+      joined ->
+        findings =
+          Repo.all(
+            from f in Finding,
+              where: f.acquisition_id == ^episode.id,
+              select: {f.stage, f.kind, f.detail}
+          )
+
+        keys = Repo.all(from k in SerialKey, select: {k.key, k.serial_work_id})
+
+        flunk("""
+        the episode joined #{inspect(joined)} rather than one series
+          category: #{inspect(Catalog.category_of(work, Place.category_scheme()))}
+          acquisition: #{inspect(Map.take(episode, [:state, :category, :media_class, :inbox_path]))}
+          findings: #{inspect(findings)}
+          serial keys: #{inspect(keys)}
+        """)
+    end
   end
 
   # What spec-05's matching will record and nothing yet does: a member of the series the
