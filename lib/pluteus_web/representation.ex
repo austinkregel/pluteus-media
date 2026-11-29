@@ -11,9 +11,11 @@ defmodule PluteusWeb.Representation do
   holding without the page being torn down and rebuilt around them.
 
   A path naming a kind and an identifier is forked on, and so is the findings surface,
-  which spec-07 §4.1 makes a resource and §16.1 a surface on every page. A mode is not a
-  res, and a surface beneath a res answers no representation at all (§10.1), so neither
-  is touched.
+  which spec-07 §4.1 makes a resource and §16.1 a surface on every page. So is a kind's
+  collection where a mode is addressed at it — §9.2's Places is at `/places`, which is
+  every place as spec-07 §4.1 lists them — since one address answers both. A mode is not
+  a res, and a surface beneath a res answers no representation at all (§10.1), so
+  neither is otherwise touched.
   """
 
   import Plug.Conn
@@ -28,6 +30,14 @@ defmodule PluteusWeb.Representation do
     if conn.assigns[:interface?],
       do: conn,
       else: conn |> FindingController.index(conn.path_params) |> halt()
+  end
+
+  def call(%Plug.Conn{path_info: [_collection]} = conn, _opts) do
+    kind = Native.collection_at(conn.path_info)
+
+    if kind == nil or conn.assigns[:interface?],
+      do: conn,
+      else: conn |> assign(:kind, kind) |> EntityController.index(conn.params) |> halt()
   end
 
   def call(conn, _opts) do
