@@ -139,6 +139,15 @@ defmodule Pluteus.Reading do
   end
 
   @doc """
+  The year a stated date falls in. A date is stated as written, year first, so one stated
+  to the day and one stated to the year are the same year; one stated to neither is said
+  as it was stated.
+  """
+  @spec year(String.t()) :: String.t()
+  def year(<<year::binary-size(4), _rest::binary>>), do: year
+  def year(stated) when is_binary(stated), do: stated
+
+  @doc """
   One holding's text, or the state of its absence.
   """
   @spec read(Ecto.UUID.t()) :: {:read, reading()} | {:absent, String.t()}
