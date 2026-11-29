@@ -639,6 +639,25 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, ~s|a#people-band-more[href="/people"]|, "1 more")
     end
 
+    test "below the rail's breakpoint four kinds stand for the band and the rest are one press on",
+         %{conn: conn} do
+      for kind <- ~w(photograph scan document album film) do
+        holding(kind)
+      end
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      # Every kind is in the document; the fifth is not drawn at phone width until asked for.
+      assert has_element?(live, "#kinds li", "Films")
+      assert has_element?(live, ~s|#kinds li.max-md\\:hidden|)
+      assert has_element?(live, ~s|button#every-kind[aria-controls="kinds"]|, "Every kind")
+
+      live |> element("#every-kind") |> render_click()
+
+      refute has_element?(live, ~s|#kinds li.max-md\\:hidden|)
+      refute has_element?(live, "#every-kind")
+    end
+
     test "the kinds band says what order it is in", %{conn: conn} do
       holding("photograph")
 
@@ -675,14 +694,24 @@ defmodule PluteusWeb.BrowseLiveTest do
       # across a phone and there are seven modes, so this is what stops a mode gaining a
       # surface and quietly becoming unreachable below the rail's breakpoint.
       with_a_surface = for {slug, _n, _g, _w, at} <- Chrome.modes(), at, do: slug
-      in_the_tab_bar = for {slug, _n, _g, _w, _at} <- Chrome.tabs(), do: slug
+      {across, more} = Chrome.tabs()
+
+      assert [_, _, _, _] = across
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
 
       for slug <- with_a_surface do
-        assert slug in in_the_tab_bar,
+        assert slug in Enum.map(across ++ more, &elem(&1, 0)),
                "#{slug} has a surface but no tab, so it cannot be reached on a phone"
+
+        assert has_element?(live, ~s|nav[aria-label="Modes"] a#tab-#{slug}|)
       end
 
-      assert {:ok, _live, _html} = live(conn, ~p"/everything")
+      # The rest are behind More, which marks itself current where the mode is one of them.
+      assert has_element?(live, "#tab-more summary", "More")
+
+      {:ok, live, _html} = live(conn, ~p"/sets")
+      assert has_element?(live, ~s|#tab-more a#tab-sets[aria-current="page"]|)
     end
 
     # §9.2 makes a mode a way of looking rather than a filter, so Sets shows what gathers
