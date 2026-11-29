@@ -100,6 +100,21 @@ defmodule PluteusWeb.Browser.ReflowTest do
       assert_nothing_cut_off(browser)
     end
 
+    test "and the tab bar's More opens inside the edge, with every mode the four leave out" do
+      browser = open!("/everything", width: 320, height: 640)
+
+      Browser.click(browser, "#tab-more-summary")
+
+      for mode <- ~w(recently_added sets) do
+        %{"x" => x, "width" => width, "height" => height} = Browser.box(browser, "#tab-#{mode}")
+
+        assert width > 0 and height >= 48, "#{mode} is not drawn at a target's size"
+        assert x >= 0 and x + width <= 320, "#{mode} runs past the edge, from #{x} for #{width}"
+      end
+
+      assert_nothing_cut_off(browser)
+    end
+
     test "and an agent's finder opens inside the edge, with what it offers", %{
       principal: principal
     } do
