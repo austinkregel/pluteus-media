@@ -440,7 +440,12 @@ defmodule PluteusWeb.BrowseLive do
     </header>
 
     <div class="flex flex-col gap-10">
-      <.kinds facet={@surface.facets["category"]} query={@surface.query} every={@every_kind} />
+      <.kinds
+        facet={@surface.facets["category"]}
+        query={@surface.query}
+        whole={@surface.catalogue}
+        every={@every_kind}
+      />
       <.decades facet={@surface.facets["decade"]} />
       <.people
         facet={@surface.facets["person"]}
@@ -1023,7 +1028,11 @@ defmodule PluteusWeb.BrowseLive do
       <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
         Narrow this further
       </h2>
-      <.kinds facet={@surface.facets["category"]} query={@surface.query} />
+      <.kinds
+        facet={@surface.facets["category"]}
+        query={@surface.query}
+        whole={@surface.catalogue}
+      />
     </section>
     """
   end
@@ -1118,17 +1127,21 @@ defmodule PluteusWeb.BrowseLive do
   defp in_words(several),
     do: Enum.join(Enum.drop(several, -1), ", ") <> " and " <> List.last(several)
 
+  # As many kinds as a phone shows before Every kind: two rows of the band's two columns.
+  @on_a_phone 4
+
   # The kinds band: every category the catalogue holds, with what selecting it would
   # leave. Ordered by count descending, which the header states.
   #
   # Each value narrows the query the surface is showing rather than starting a new one,
   # because its count is what it would leave of *this* query: a link that dropped the mode
   # or the other facets would follow somewhere its own count does not describe.
-  # As many kinds as a phone shows before Every kind: two rows of the band's two columns.
-  @on_a_phone 4
-
   attr :facet, :any, required: true
   attr :query, Query, required: true
+
+  attr :whole, :integer,
+    required: true,
+    doc: "how many the mode holds unnarrowed, which each kind's bar is a share of"
 
   attr :every, :boolean,
     default: true,
@@ -1138,12 +1151,10 @@ defmodule PluteusWeb.BrowseLive do
   # door is where it is counted and opened, so the tiles are the kinds alone.
   defp kinds(assigns) do
     values = Enum.sort_by(recorded(assigns.facet), &(-elem(&1, 1)))
-    most = values |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
 
     assigns =
       assigns
       |> assign(:values, values)
-      |> assign(:most, most)
       |> assign(:unkinded, recording_none(assigns.facet))
       |> assign(:on_a_phone, @on_a_phone)
 
@@ -1181,7 +1192,7 @@ defmodule PluteusWeb.BrowseLive do
           <.kind
             value={value}
             count={count}
-            share={share(count, @most)}
+            share={share(count, @whole)}
             at={Chrome.address(Query.narrow(@query, "category", value))}
           />
         </li>
@@ -1204,7 +1215,8 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   # The glyph identifies the category; the colour groups it by broad class. The bar is
-  # the count as a share of the largest.
+  # the count as a share of everything the mode holds, so it says how much of the
+  # catalogue the kind is.
   attr :value, :string, required: true
   attr :count, :integer, required: true
   attr :share, :integer, required: true
