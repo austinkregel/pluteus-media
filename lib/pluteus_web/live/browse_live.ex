@@ -23,6 +23,7 @@ defmodule PluteusWeb.BrowseLive do
 
   alias Pluteus.Assets
   alias Pluteus.Browse
+  alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
   alias Pluteus.Browse.Search
   alias Pluteus.Bulk
@@ -392,18 +393,29 @@ defmodule PluteusWeb.BrowseLive do
 
     <div class="flex flex-col gap-10">
       <.kinds facet={@surface.facets["category"]} query={@surface.query} />
-      <.decades facet={@surface.facets["decade"]} undated={undated(@surface.unfinished)} />
+      <.decades facet={@surface.facets["decade"]} />
       <.people
         facet={@surface.facets["person"]}
         labels={@surface.labels}
-        uncredited={@surface.uncredited}
         places={@surface.facets["place"]}
+        total={@surface.total}
       />
       <.unfinished doors={@surface.unfinished} />
       <.inert_axes facets={@surface.facets} />
     </div>
     """
   end
+
+  # An axis's values split from what it holds for the works recording nothing on it: the
+  # values are what a band draws, and the absence is said beside them in words.
+  defp recorded({:available, values}), do: Enum.reject(values, &(elem(&1, 0) == Entries.none()))
+  defp recorded({:inert, _why}), do: []
+
+  defp recording_none({:available, values}) do
+    Enum.find_value(values, 0, fn {value, count} -> value == Entries.none() && count end)
+  end
+
+  defp recording_none({:inert, _why}), do: 0
 
   # What the catalogue stands at: how much is held, how much room it takes, and how far
   # back it goes. An empty catalogue has no size worth stating and was never acquired,
@@ -430,12 +442,6 @@ defmodule PluteusWeb.BrowseLive do
   defp room(size, [unit | _larger]) when size < 1000, do: "#{Float.round(size, 1)} #{unit}"
   defp room(size, [_unit | larger]), do: room(size / 1000, larger)
 
-  # The holdings whose date nothing recorded, which the spine cannot place and the band
-  # would otherwise leave out of its own total.
-  defp undated(doors) do
-    Enum.find_value(doors, 0, &(&1.bucket == "no_date_recorded" && &1.count))
-  end
-
   # §9.2's Time: the spine is the mode rather than a band inside another one, so a decade
   # leads further into Time rather than out of it.
   attr :surface, :map, required: true
@@ -450,11 +456,7 @@ defmodule PluteusWeb.BrowseLive do
       </p>
     </header>
 
-    <.decades
-      facet={@surface.facets["decade"]}
-      undated={undated(@surface.unfinished)}
-      at={~p"/time"}
-    />
+    <.decades facet={@surface.facets["decade"]} at={~p"/time"} />
     """
   end
 
@@ -509,12 +511,26 @@ defmodule PluteusWeb.BrowseLive do
   # the catalogue's answer rather than this surface's to assume.
   defp at(kind, id), do: "/#{Map.fetch!(Native.paths(), kind)}/#{id}"
 
-  # Oldest first, because a decade spine read in any other order is not a spine.
+  # Oldest first, because a decade spine read in any other order is not a spine. The
+  # undated are the axis's own absence, counted and opened like any decade, and set apart
+  # at the end because they are not a place on the spine.
   attr :facet, :any, required: true
-  attr :undated, :integer, default: 0
   attr :at, :string, default: "/everything"
 
-  defp decades(%{facet: {:available, []}} = assigns) do
+  defp decades(assigns) do
+    values = Enum.sort(recorded(assigns.facet))
+    most = values |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+
+    assigns =
+      assigns
+      |> assign(:values, values)
+      |> assign(:most, most)
+      |> assign(:undated, recording_none(assigns.facet))
+
+    decade_band(assigns)
+  end
+
+  defp decade_band(%{values: []} = assigns) do
     ~H"""
     <section aria-labelledby="decades-heading">
       <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
@@ -523,16 +539,20 @@ defmodule PluteusWeb.BrowseLive do
       <p class="mt-3 text-body-md text-on-surface-muted">
         Nothing here states when it was made.
       </p>
+      <.link
+        :if={@undated > 0}
+        id="decade-none"
+        patch={"#{@at}?#{URI.encode_query(decade: Entries.none())}"}
+        class={["mt-3 inline-flex", chip()]}
+      >
+        <span class="text-on-surface-muted">{Chrome.absent("decade")}</span>
+        <span class="font-mono text-caption text-on-surface-muted">{@undated}</span>
+      </.link>
     </section>
     """
   end
 
-  defp decades(assigns) do
-    values = Enum.sort(elem(assigns.facet, 1))
-    most = values |> Enum.map(&elem(&1, 1)) |> Enum.max()
-
-    assigns = assigns |> assign(:values, values) |> assign(:most, most)
-
+  defp decade_band(assigns) do
     ~H"""
     <section aria-labelledby="decades-heading">
       <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
@@ -563,19 +583,25 @@ defmodule PluteusWeb.BrowseLive do
         <li
           :if={@undated > 0}
           class={[
-            "flex w-20 shrink-0 flex-col gap-2 ps-3",
+            "flex w-20 shrink-0 flex-col ps-3",
             "border-s-[length:var(--sys-border-width-hairline)] border-border-subtle"
           ]}
         >
-          <span class="flex h-24 items-end" aria-hidden="true">
-            <span
-              class="block w-full rounded-sm bg-fill-subtle"
-              style={"height: #{height(@undated, @most)}%"}
-            >
+          <.link
+            id="decade-none"
+            patch={"#{@at}?#{URI.encode_query(decade: Entries.none())}"}
+            class="group flex flex-col gap-2"
+          >
+            <span class="flex h-24 items-end" aria-hidden="true">
+              <span
+                class="block w-full rounded-sm bg-fill-subtle group-hover:bg-fill-subtle-strong"
+                style={"height: #{height(@undated, @most)}%"}
+              >
+              </span>
             </span>
-          </span>
-          <span class="truncate text-body-sm text-on-surface-muted">Undated</span>
-          <span class="font-mono text-caption text-on-surface-muted">{@undated}</span>
+            <span class="truncate text-body-sm text-on-surface-muted">{Chrome.absent("decade")}</span>
+            <span class="font-mono text-caption text-on-surface-muted">{@undated}</span>
+          </.link>
         </li>
       </ul>
     </section>
@@ -857,8 +883,14 @@ defmodule PluteusWeb.BrowseLive do
   defp showing(surface) do
     case Map.get(surface.query.facets, "category", []) do
       [] -> mode_noun(surface.query.mode)
-      kinds -> kinds |> Enum.map(&Surfaces.category_icon(&1).name) |> Enum.sort() |> in_words()
+      kinds -> kinds |> Enum.map(&kind_named/1) |> Enum.sort() |> in_words()
     end
+  end
+
+  defp kind_named(value) do
+    if value == Entries.none(),
+      do: Chrome.absent("category"),
+      else: Surfaces.category_icon(value).name
   end
 
   defp mode_noun(mode) do
@@ -881,28 +913,44 @@ defmodule PluteusWeb.BrowseLive do
   attr :facet, :any, required: true
   attr :query, Query, required: true
 
-  defp kinds(%{facet: {:available, []}} = assigns) do
+  # A holding no kind is recorded for is in the total and in no tile: the Unfinished band's
+  # door is where it is counted and opened, so the tiles are the kinds alone.
+  defp kinds(assigns) do
+    values = Enum.sort_by(recorded(assigns.facet), &(-elem(&1, 1)))
+    most = values |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+
+    assigns =
+      assigns
+      |> assign(:values, values)
+      |> assign(:most, most)
+      |> assign(:unkinded, recording_none(assigns.facet))
+
+    kind_band(assigns)
+  end
+
+  defp kind_band(%{values: []} = assigns) do
     ~H"""
     <section aria-labelledby="kinds-heading">
       <h2 id="kinds-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
-        Kinds
+        By kind
       </h2>
-      <p class="text-body-md text-on-surface-muted">
+      <p :if={@unkinded == 0} class="text-body-md text-on-surface-muted">
         Nothing is held, so there are no kinds to go by.
+      </p>
+      <p :if={@unkinded > 0} class="text-body-md text-on-surface-muted">
+        Nothing held here says what kind it is.
       </p>
     </section>
     """
   end
 
-  defp kinds(%{facet: {:available, _values}} = assigns) do
-    values = Enum.sort_by(elem(assigns.facet, 1), &(-elem(&1, 1)))
-    most = values |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
-
-    assigns = assigns |> assign(:values, values) |> assign(:most, most)
-
+  defp kind_band(assigns) do
     ~H"""
     <section aria-labelledby="kinds-heading">
-      <h2 id="kinds-heading" class="text-title-md font-medium text-on-surface-strong">By kind</h2>
+      <div class="flex flex-wrap items-baseline gap-x-3">
+        <h2 id="kinds-heading" class="text-title-md font-medium text-on-surface-strong">By kind</h2>
+        <p class="text-body-sm text-on-surface-muted">Most held first.</p>
+      </div>
       <ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <li :for={{value, count} <- @values}>
           <.kind
@@ -1283,16 +1331,19 @@ defmodule PluteusWeb.BrowseLive do
   defp bar("software"), do: "bg-class-software forced-color-adjust-none"
   defp bar("package"), do: "bg-class-package forced-color-adjust-none"
 
-  # Who and where sit together because they are the same question asked of a holding, and
-  # where cannot be answered, so the band says so beside the people it can name.
-  # As many as the band shows before the rest become one control. The People mode is
+  # Who and where sit together because they are the same question asked of a holding.
+  # As many people as the band shows before the rest become one link. The People mode is
   # where they all are, so this is a door's share and not a limit on who is reachable.
+  #
+  # Every place is shown: there is no surface listing places on their own, so a share of
+  # them here would leave the rest reachable only by knowing they were there. The places
+  # containing others hold the most, so the widest come first.
   @named 4
 
   attr :facet, :any, required: true
   attr :labels, :map, required: true
-  attr :uncredited, :integer, required: true
   attr :places, :any, required: true
+  attr :total, :integer, required: true
 
   defp people(assigns) do
     values = offered(assigns.facet)
@@ -1301,13 +1352,19 @@ defmodule PluteusWeb.BrowseLive do
       assigns
       |> assign(:values, Enum.take(values, @named))
       |> assign(:rest, max(length(values) - @named, 0))
+      |> assign(:uncredited, recording_none(assigns.facet))
+      |> assign(:places_offered, offered(assigns.places))
+      |> assign(:unplaced, recording_none(assigns.places))
 
     ~H"""
     <section aria-labelledby="people-heading">
       <h2 id="people-heading" class="text-title-md font-medium text-on-surface-strong">
         By who and where
       </h2>
-      <ul :if={@values != []} class="mt-3 flex flex-wrap gap-2">
+      <ul
+        :if={@values != [] or @uncredited > 0 or @places_offered != []}
+        class="mt-3 flex flex-wrap gap-2"
+      >
         <li :for={{value, count} <- @values}>
           <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={chip()}>
             <.icon name="hero-user-mini" class="text-on-surface-muted" />
@@ -1317,37 +1374,54 @@ defmodule PluteusWeb.BrowseLive do
         </li>
 
         <li :if={@uncredited > 0}>
-          <%!-- A count, not a value to narrow by: nothing narrows to "nobody", so it takes
-                the chip's size and none of a control's ground or edge. --%>
-          <span class="min-h-target-touch flex items-center gap-2 px-4 text-body-sm">
-            <span class="text-on-surface-muted">Nobody named yet</span>
+          <.link
+            id="people-band-none"
+            patch={~p"/everything?#{[person: Entries.none()]}"}
+            class={chip()}
+          >
+            <span class="text-on-surface-muted">{Chrome.absent("person")}</span>
             <span class="font-mono text-caption text-on-surface-muted">{@uncredited}</span>
-          </span>
+          </.link>
         </li>
 
         <li :if={@rest > 0}>
-          <button type="button" disabled class={chip()} aria-describedby="people-rest">
+          <.link id="people-band-more" navigate={~p"/people"} class={chip()}>
             <span class="text-on-surface-muted">{@rest} more</span>
-          </button>
-          <span id="people-rest" class="sr-only">
-            The rest are reached from People, which has no surface yet.
-          </span>
+          </.link>
+        </li>
+
+        <li :for={{value, count} <- @places_offered}>
+          <.link id={"places-band-#{value}"} patch={~p"/everything?#{[place: value]}"} class={chip()}>
+            <.icon name="hero-map-pin-mini" class="text-on-surface-muted" />
+            <span dir="auto" class="text-on-surface-strong">{Map.fetch!(@labels, value)}</span>
+            <span class="font-mono text-caption text-on-surface-muted">{count}</span>
+          </.link>
+        </li>
+
+        <li :if={@places_offered != [] and @unplaced > 0}>
+          <.link
+            id="places-band-none"
+            patch={~p"/everything?#{[place: Entries.none()]}"}
+            class={chip()}
+          >
+            <span class="text-on-surface-muted">{Chrome.absent("place")}</span>
+            <span class="font-mono text-caption text-on-surface-muted">{@unplaced}</span>
+          </.link>
         </li>
       </ul>
 
-      <p :if={@values == []} class="text-body-md text-on-surface-muted">
+      <p :if={@values == [] and @uncredited == 0} class="mt-3 text-body-md text-on-surface-muted">
         Nothing here credits anybody.
       </p>
 
-      <p :if={match?({:inert, _why}, @places)} class="mt-3 text-body-sm text-on-surface-muted">
-        Places: {elem(@places, 1)}.
+      <p :if={@places_offered == [] and @total > 0} class="mt-3 text-body-sm text-on-surface-muted">
+        No place is recorded for any of these {@total} {holdings(@total)}.
       </p>
     </section>
     """
   end
 
-  defp offered({:available, values}), do: Enum.sort_by(values, &(-elem(&1, 1)))
-  defp offered({:inert, _why}), do: []
+  defp offered(facet), do: facet |> recorded() |> Enum.sort_by(&(-elem(&1, 1)))
 
   # One door reports no figure. That is deliberate rather than an omission: a count of
   # what one person has looked at is the first thing on a surface another could hold
@@ -1367,6 +1441,7 @@ defmodule PluteusWeb.BrowseLive do
             label={door_label(door.bucket)}
             count={door.count}
             open={door.any?}
+            glyph={glyph_of(door.bucket)}
             why={door_shut(door.bucket)}
           />
         </li>
@@ -1381,11 +1456,22 @@ defmodule PluteusWeb.BrowseLive do
   defp door_label("no_kind_recorded"), do: "No kind recorded"
   defp door_label("needs_a_decision"), do: "Needs a decision"
 
-  # Two of the four are about what a tool found rather than about the catalogue's shape,
-  # and findings have their own surface, so those two lead there.
+  # Two are about what a tool found rather than about the catalogue's shape, and findings
+  # have their own surface, so those two lead there. Two are an axis's absence, and open
+  # the holdings recording nothing on it.
   defp door_at("unverified"), do: ~p"/findings"
   defp door_at("needs_a_decision"), do: ~p"/findings"
-  defp door_at(_a_narrowing_with_no_surface_yet), do: nil
+  defp door_at("no_date_recorded"), do: ~p"/everything?#{[decade: Entries.none()]}"
+  defp door_at("no_kind_recorded"), do: ~p"/everything?#{[category: Entries.none()]}"
+  defp door_at("nothing_you_have_looked_at"), do: nil
+
+  # Each door's glyph says what kind of unfinished it is. The person's own looking has
+  # none: it is not a state of the holdings.
+  defp glyph_of("unverified"), do: {"integrity-overdue-mini", "text-status-warning"}
+  defp glyph_of("needs_a_decision"), do: {"hero-exclamation-triangle-mini", "text-status-error"}
+  defp glyph_of("no_date_recorded"), do: {"hero-clock-mini", "text-on-surface-muted"}
+  defp glyph_of("no_kind_recorded"), do: {"state-not-yet-examined-mini", "text-on-surface-muted"}
+  defp glyph_of("nothing_you_have_looked_at"), do: nil
 
   # What a shut door says. Each states the absence its own figure measures, because the
   # four are shut for four different reasons and the one a person is owed is theirs.
@@ -1424,11 +1510,7 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # Every inert axis except the one a band of its own already answers for. Where a
-  # holding was made is the second half of "By who and where", and that band states it
-  # beside the people it can name, so repeating it here would have the surface report
-  # one absence twice.
-  defp elsewhere(facets), do: facets |> Map.drop(["place"]) |> Enum.sort()
+  defp elsewhere(facets), do: Enum.sort(facets)
 
   defp axis_noun("person"), do: "People"
   defp axis_noun("place"), do: "Places"
@@ -1441,6 +1523,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :label, :string, required: true
   attr :count, :any, default: nil
   attr :open, :boolean, default: true
+  attr :glyph, :any, default: nil, doc: "the glyph and its ink, where the door has one"
   attr :why, :string, required: true
 
   # Nothing behind it and nowhere to go are different, and a door says which. Both are
@@ -1454,6 +1537,7 @@ defmodule PluteusWeb.BrowseLive do
       aria-describedby={"door-#{slug(@label)}-why"}
       class={[door_face(), "w-full text-start disabled:opacity-100"]}
     >
+      <.door_glyph glyph={@glyph} />
       <span class="grow text-on-surface-muted">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-muted">{@count}</span>
     </button>
@@ -1470,6 +1554,7 @@ defmodule PluteusWeb.BrowseLive do
       aria-describedby={"door-#{slug(@label)}-why"}
       class={[door_face(), "w-full text-start disabled:opacity-100"]}
     >
+      <.door_glyph glyph={@glyph} />
       <span class="grow text-on-surface-strong">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-strong">{@count}</span>
     </button>
@@ -1482,9 +1567,22 @@ defmodule PluteusWeb.BrowseLive do
   defp door(assigns) do
     ~H"""
     <.link id={"door-#{slug(@label)}"} navigate={@at} class={door_face()}>
+      <.door_glyph glyph={@glyph} />
       <span class="grow text-on-surface-strong">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-strong">{@count}</span>
     </.link>
+    """
+  end
+
+  attr :glyph, :any, required: true
+
+  defp door_glyph(%{glyph: nil} = assigns), do: ~H""
+
+  defp door_glyph(assigns) do
+    assigns = assign(assigns, name: elem(assigns.glyph, 0), ink: elem(assigns.glyph, 1))
+
+    ~H"""
+    <.icon name={@name} class={["shrink-0", @ink]} />
     """
   end
 
