@@ -79,7 +79,12 @@ defmodule Pluteus.Browse.Query do
   # The axes a query may narrow on. Declared here rather than where the narrowing is
   # implemented, because what a query can express is what an address can ask for: a
   # request naming any other axis is refused before anything tries to answer it.
-  @narrowable ~w(category decade year arrived person)
+  @narrowable ~w(category decade year arrived person place)
+
+  # What a work recording nothing on an axis carries there, as `Pluteus.Browse.Entries`
+  # counts and narrows it. Stated here as well because a category is refused against a
+  # closed vocabulary, and the absence is the one value outside it that names something.
+  @none "none"
 
   @doc """
   The axes a query may narrow on. The rest are named and inert.
@@ -256,7 +261,7 @@ defmodule Pluteus.Browse.Query do
   # identifiers, which no registry bounds: one naming nothing selects nothing, which is
   # an empty surface rather than a bad request.
   defp admissible(values, "category") do
-    case Enum.reject(values, &(&1 in Registry.recordable_categories())) do
+    case Enum.reject(values, &(&1 == @none or &1 in Registry.recordable_categories())) do
       [] -> {:ok, values}
       [unknown | _rest] -> {:error, {:unknown_category, unknown}}
     end
