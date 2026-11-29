@@ -22,6 +22,7 @@ defmodule PluteusWeb.Surfaces.Music do
   alias PluteusWeb.Absence
   alias PluteusWeb.Native
   alias PluteusWeb.Standing
+  alias PluteusWeb.Surfaces.Correction
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
 
@@ -32,8 +33,9 @@ defmodule PluteusWeb.Surfaces.Music do
   attr :release, :map, default: nil
   attr :alternatives, :map, default: nil
   attr :measured, :map, default: nil
-  attr :naming, :boolean, default: false
-  attr :named, :any, default: nil
+  attr :correcting, :any, default: nil, doc: "the correction being drafted, or nil"
+  attr :recorded, :any, default: nil, doc: "what the last correction recorded, or nil"
+  attr :corrected, :map, default: %{}, doc: "each field the household corrected, and when"
 
   def surface(%{release: nil} = assigns) do
     ~H"""
@@ -60,8 +62,9 @@ defmodule PluteusWeb.Surfaces.Music do
           name={@name}
           category={@category}
           release={@release}
-          naming={@naming}
-          named={@named}
+          correcting={@correcting}
+          recorded={@recorded}
+          corrected={@corrected}
         />
         <.action release={@release} alternatives={@alternatives} />
         <.cover release={@release} name={@name} category={@category} />
@@ -81,12 +84,14 @@ defmodule PluteusWeb.Surfaces.Music do
   end
 
   # §8.4's band 1: the kind and how many tracks, the name, and the line of who made it,
-  # when, under what label and for how long — each part present only where recorded.
+  # when, under what label and for how long — each part present only where recorded, and
+  # the name, the label and the date correctable where they are shown (§15.1).
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :release, :map, required: true
-  attr :naming, :boolean, required: true
-  attr :named, :any, required: true
+  attr :correcting, :any, required: true
+  attr :recorded, :any, required: true
+  attr :corrected, :map, required: true
 
   defp identity(assigns) do
     assigns =
@@ -94,7 +99,7 @@ defmodule PluteusWeb.Surfaces.Music do
         mark: Surfaces.category_icon(assigns.category),
         tracks: assigns.release.tracks,
         line: line(assigns.release),
-        stated: stated(assigns.release)
+        stated: stated(assigns.corrected, assigns.release)
       )
 
     ~H"""
@@ -131,11 +136,11 @@ defmodule PluteusWeb.Surfaces.Music do
         </p>
 
         <.button
-          :if={!@naming}
+          :if={!@correcting}
           type="button"
           id="release-not-right"
-          phx-click="name-it"
-          aria-label="Not right? Give this release the name it should have"
+          phx-click="correct"
+          aria-label="Not right? Correct the name, the label or the date"
           variant="subtle"
           class="shrink-0"
         >
@@ -145,43 +150,27 @@ defmodule PluteusWeb.Surfaces.Music do
 
       <%!-- §15.3: where what the line says came from. spec-04 reads a release's date and
             label from its files' tags and from nothing else, so that is said where either
-            is shown. --%>
+            is shown, and what the household corrected is said as theirs. --%>
       <p :if={@stated} id="release-stated" class="text-body-sm text-on-surface-muted">
         {@stated}
       </p>
 
-      <.form
-        :if={@naming}
-        for={%{}}
-        as={:naming}
-        id="release-naming"
-        phx-submit="rename"
-        class="flex flex-wrap items-end gap-3"
-      >
-        <label class="flex min-w-0 grow flex-col gap-1 text-body-sm text-on-surface-muted">
-          The name this release should have
-          <input
-            type="text"
-            name="name"
-            value={@name}
-            required
-            phx-mounted={JS.focus()}
-            dir="auto"
-            class={[
-              "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-strong"
-            ]}
-          />
-        </label>
-        <.button type="submit" id="release-name-it" variant="strong">
-          Name it
-        </.button>
-        <.button type="button" id="release-keep-name" phx-click="leave-name" variant="bare">
-          Keep the name it has
-        </.button>
-      </.form>
+      <Correction.correcting
+        :if={@correcting}
+        kind={:release}
+        id="release"
+        draft={@correcting}
+        corrected={@corrected}
+        files={@release.files}
+      />
 
-      <p :if={@named} id="release-named" class="text-body-sm text-on-surface-muted">{@named}</p>
+      <p
+        :if={@recorded}
+        id="release-recorded"
+        class="flex items-center gap-2 text-body-sm text-on-surface-strong"
+      >
+        <.icon name="hero-check-circle-micro" class="shrink-0" /> {@recorded}
+      </p>
     </div>
     """
   end
@@ -190,7 +179,8 @@ defmodule PluteusWeb.Surfaces.Music do
   # is known.
   defp line(release) do
     labels =
-      if release.issuers != [], do: Enum.map_join(release.issuers, " / ", &Words.isolated/1)
+      if release.issuers != [],
+        do: Enum.map_join(release.issuers, " / ", &Words.isolated(&1.name))
 
     Enum.reject(
       [release.issued, labels, release.length_ms && Medium.clock(release.length_ms)],
@@ -198,10 +188,17 @@ defmodule PluteusWeb.Surfaces.Music do
     )
   end
 
-  defp stated(%{issued: nil, issuers: []}), do: nil
-  defp stated(%{issued: nil}), do: "Label as the files' tags state it"
-  defp stated(%{issuers: []}), do: "Date as the files' tags state it"
-  defp stated(_both), do: "Date and label as the files' tags state them"
+  # The label and the date the line shows as the tags gave them; a name is matching's as
+  # often as the tags', so it is said only once the household has corrected it.
+  defp stated(corrected, release) do
+    shown =
+      Enum.filter([:issuer, :issued], fn
+        :issuer -> release.issuers != []
+        :issued -> release.issued != nil
+      end)
+
+    Correction.stated(:release, corrected, shown, release.files)
+  end
 
   # §8.4's band 2: the primary action, putting it in the queue instead, the door to the
   # other versions with their count (§8.1), and what the household knows of the bytes
