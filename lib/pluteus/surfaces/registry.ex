@@ -309,6 +309,17 @@ defmodule Pluteus.Surfaces.Registry do
     do: fetch("seek_granularities") |> Map.fetch!("of_unit") |> Map.fetch!(to_string(unit))
 
   @doc """
+  How far one press of a player's back and forward controls moves its position, in
+  milliseconds (A.8.7).
+  """
+  @spec seek_intervals() :: %{back: pos_integer(), forward: pos_integer()}
+  def seek_intervals do
+    %{"back" => back, "forward" => forward} = fetch("seek_intervals")
+
+    %{back: back, forward: forward}
+  end
+
+  @doc """
   What a person calls the codec an audio stream is encoded in (§8.5). A codec the registry
   names in neither table raises, rather than reaching a surface as the probe's identifier.
   """
