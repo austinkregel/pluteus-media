@@ -186,8 +186,8 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # When it was issued, who issued it, and how long it runs where every track's length is
-  # known.
+  # The year it was issued, who issued it, and how long it runs where every track's length
+  # is known.
   defp line(release) do
     labels =
       if release.issuers != [], do: Enum.map_join(release.issuers, " / ", &Words.isolated/1)
