@@ -336,6 +336,85 @@ defmodule PluteusWeb.EntityLiveTest do
       assert body =~ "Square Peg"
     end
 
+    # §8.4's band 1: what it is, by its category's glyph and word, and how many of what it
+    # gathers are held.
+    test "a series says it is a series and how many of its episodes are held",
+         %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      _absent = recorded_not_held(series, 1002, "Square Peg")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-kind", "Series")
+      assert has_element?(live, "#entity-kind", "1 of 2 episodes held")
+      assert has_element?(live, "#entity-kind svg")
+    end
+
+    # §8.3 names a serial's seasons and episodes, and placement arranges an episode by its
+    # season times the serial's stride and its number within the season.
+    test "a series numbered within seasons is listed season by season, each episode by its number",
+         %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      first = recorded_not_held(series, 1001, "Pilot")
+      second = recorded_not_held(series, 2003, "Homecoming")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-season-1", "Season 1")
+      assert has_element?(live, "#entity-season-2", "Season 2")
+      assert has_element?(live, ~s|[aria-labelledby="entity-season-1"] #member-#{first}|)
+      assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
+      refute has_element?(live, "#entity-members", "2003")
+
+      # The held episode states no season, so it is set apart from the last season rather
+      # than read as one of its episodes.
+      assert has_element?(live, "#entity-season-none", "In no season")
+      assert has_element?(live, ~s|[aria-labelledby="entity-season-none"]|, "101 - Pilot")
+    end
+
+    # A gap twenty-seven rows long is one gap: a run not held is one row saying how many,
+    # with A.8.8's marker, and a single one keeps its own row and name.
+    test "a run of episodes not held is one row saying how many, with the not-held marker",
+         %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      [first | _rest] = for n <- 2..5, do: recorded_not_held(series, 1000 + n, "Episode #{n}")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#member-run-#{first}", "Four episodes are not held.")
+      assert has_element?(live, "#member-run-#{first}", "2–5")
+      assert has_element?(live, "#member-run-#{first} svg")
+      refute has_element?(live, "#entity-members", "Episode 3")
+    end
+
+    # §5.3 names a res nothing can show a name for by §6.3's composed name, and the row
+    # says that is what it is rather than presenting it as the episode's name.
+    test "an episode with no name this profile may see carries a composed one, said to be one",
+         %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      {:ok, someone_else} = Catalog.create_res(%{kind: :person})
+
+      {:ok, %{manifestation: episode}} =
+        Catalog.create_work(%{
+          nomen_string: "Dad's favourite",
+          provenance: :local,
+          assigner_id: someone_else.id,
+          assigner_kind: :person
+        })
+
+      {:ok, _part} = Catalog.add_manifestation_part(gathering(series), episode.id, 1002)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(
+               live,
+               "#member-#{episode.id}",
+               "A name composed from what it is related to"
+             )
+
+      refute has_element?(live, "#member-#{episode.id}", "Dad's favourite")
+    end
+
     # §8.1 resolves the action over the thing itself, and a series is not a thing anybody
     # plays: what there is to do with it is to carry on with a member.
     test "a series' action reaches a member rather than being disabled",
