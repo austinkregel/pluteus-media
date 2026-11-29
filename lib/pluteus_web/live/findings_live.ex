@@ -25,17 +25,22 @@ defmodule PluteusWeb.FindingsLive do
 
   use PluteusWeb, :surface
 
+  alias Pluteus.Browse.Entries
   alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Design.Glyphs
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.Affects
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Repo
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
   alias PluteusWeb.Interface
+  alias PluteusWeb.Members
   alias PluteusWeb.Pairs
   alias PluteusWeb.Words
 
@@ -102,6 +107,29 @@ defmodule PluteusWeb.FindingsLive do
       {:error, reason} ->
         {:noreply, put_flash(socket, :error, "That was not cleared: #{inspect(reason)}")}
     end
+  end
+
+  # Every finding of one kind at one stage, cleared together: what clearing does is the
+  # same for each, so a person who has understood one has understood them all. All of them
+  # or none, so a failure part way does not leave the card saying fewer than it held.
+  def handle_event("clear-group", %{"key" => key}, socket) do
+    group =
+      Enum.find(socket.assigns.groups, &(&1.key == key)) ||
+        raise ArgumentError, "#{key} is not a group of findings this surface shows"
+
+    principal = socket.assigns.principal_id
+
+    {:ok, _cleared} =
+      Repo.transaction(fn ->
+        for finding <- group.findings do
+          {:ok, cleared} = Ingest.clear_finding(finding.id, principal)
+          cleared
+        end
+      end)
+
+    said = "Cleared #{Words.number(group.count)}."
+
+    {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
 
   # An equation's report seen: the equation stands, and nothing more is asked about it.
@@ -196,29 +224,56 @@ defmodule PluteusWeb.FindingsLive do
         %{finding: finding, card: Pairs.card(Repo.get!(Candidate, candidate), profile)}
       end
 
+    affects = Affects.of(findings)
+
     socket
     |> assign(:findings, findings)
-    |> assign(:groups, grouped(findings))
+    |> assign(:groups, grouped(findings, affects))
+    |> assign(:holdings, holdings(affects, profile))
     |> assign(:pairs, pairs)
     |> assign(:equations, equations)
     |> assign(:outstanding, length(findings) + length(equated) + length(pairs))
   end
 
   # Newest first within a group, and the fullest group first: what a person is being
-  # asked to look at is whatever there is most of.
-  defp grouped(findings) do
+  # asked to look at is whatever there is most of. A group is one kind at one stage, which
+  # is what decides the words it is said in and what clearing it does.
+  defp grouped(findings, affects) do
     findings
     |> Enum.group_by(&{&1.stage, &1.kind})
     |> Enum.map(fn {{stage, kind}, held} ->
+      held = Enum.sort_by(held, & &1.recorded_at, {:desc, DateTime})
+
       %{
+        key: "#{stage}-#{kind}",
         stage: stage,
         kind: kind,
-        permanent?: Enum.all?(held, & &1.permanent),
-        findings: Enum.sort_by(held, & &1.recorded_at, {:desc, DateTime}),
+        words: FindingWords.of(hd(held)),
+        findings: held,
+        affects: held |> Enum.flat_map(&Map.fetch!(affects, &1.id)) |> Enum.uniq(),
+        each: Map.new(held, &{&1.id, Map.fetch!(affects, &1.id)}),
         count: length(held)
       }
     end)
     |> Enum.sort_by(& &1.count, :desc)
+  end
+
+  # Every holding a finding affects, by the name it is known by and the address it opens
+  # at, resolved for the page rather than per finding.
+  defp holdings(affects, profile) do
+    works =
+      for {_finding, affected} <- affects, {:holding, work} <- affected, uniq: true, do: work
+
+    names = Resolution.resolve_many(works, profile)
+    categories = Entries.categories_of(works)
+
+    Map.new(works, fn work ->
+      {work,
+       %{
+         name: Map.fetch!(names, work).nomen_string,
+         at: Members.path(%{work_id: work, category: categories[work]})
+       }}
+    end)
   end
 
   @impl Phoenix.LiveView
@@ -288,7 +343,7 @@ defmodule PluteusWeb.FindingsLive do
 
         <ul class="flex flex-col gap-3">
           <li :for={group <- @groups}>
-            <.group group={group} />
+            <.group group={group} holdings={@holdings} />
           </li>
         </ul>
 
@@ -516,49 +571,185 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
+  # As many of what a group affects as its card names before the rest are one press on.
+  @named 5
+
+  # A.9.3's finding: what was attempted, what happened, what it affects and what may be
+  # done. One card per kind at a stage, because a pass that could not do one thing to two
+  # hundred files is one thing to understand; each finding stays reachable beneath it, with
+  # what was recorded, since that is the part a person reporting it needs.
   attr :group, :map, required: true
+  attr :holdings, :map, required: true
 
   defp group(assigns) do
+    assigns =
+      assigns
+      |> assign(:shown, Enum.take(assigns.group.affects, @named))
+      |> assign(:rest, Enum.drop(assigns.group.affects, @named))
+
     ~H"""
-    <details
-      id={"group-#{@group.kind}"}
+    <article
+      id={"group-#{@group.key}"}
+      aria-labelledby={"group-#{@group.key}-title"}
       class={[
-        "rounded-md",
-        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "flex flex-col gap-4 rounded-md p-4",
+        "border-[length:var(--sys-border-width-component)] border-border-subtle",
         "bg-surface-raised"
       ]}
     >
-      <summary
-        id={"group-#{@group.kind}-summary"}
-        class="flex min-h-target-touch cursor-pointer list-none items-center gap-3 px-4 py-3"
-      >
-        <.icon name="hero-exclamation-triangle-mini" class="shrink-0 text-status-warning" />
-
-        <span class="flex min-w-0 grow flex-col">
-          <span class="truncate text-body-md text-on-surface-strong">{@group.kind}</span>
-          <span class="text-caption text-on-surface-muted">
-            {@group.stage} · {recurs(@group.permanent?)}
-          </span>
+      <header class="flex items-start gap-3">
+        <.icon name="hero-exclamation-triangle-mini" class="mt-0.5 shrink-0 text-status-warning" />
+        <h3
+          id={"group-#{@group.key}-title"}
+          class="min-w-0 grow text-body-md font-medium text-on-surface-strong"
+        >
+          {@group.words.title}
+        </h3>
+        <span class="shrink-0 font-mono text-caption text-on-surface-muted">
+          {@group.count}<span class="sr-only"> {times(@group.count)}</span>
         </span>
+      </header>
 
-        <span class="shrink-0 font-mono text-caption text-on-surface-muted">{@group.count}</span>
-      </summary>
+      <dl class="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <dt class="text-caption text-on-surface-muted">Attempted</dt>
+        <dd class="text-body-md text-on-surface-strong">{@group.words.attempted}</dd>
 
-      <ul class="flex flex-col">
-        <li :for={finding <- @group.findings}>
-          <.finding finding={finding} />
-        </li>
-      </ul>
-    </details>
+        <dt class="text-caption text-on-surface-muted">What happened</dt>
+        <dd class="text-body-md text-on-surface-strong">{@group.words.happened}</dd>
+
+        <dt class="text-caption text-on-surface-muted">Affects</dt>
+        <dd>
+          <ul class="flex flex-col gap-1">
+            <li :for={affected <- @shown}>
+              <.affected affected={affected} holdings={@holdings} />
+            </li>
+          </ul>
+          <details :if={@rest != []} id={"group-#{@group.key}-rest"} class="mt-1">
+            <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
+              And {length(@rest)} more
+            </summary>
+            <ul class="flex flex-col gap-1">
+              <li :for={affected <- @rest}>
+                <.affected affected={affected} holdings={@holdings} />
+              </li>
+            </ul>
+          </details>
+        </dd>
+
+        <dt class="text-caption text-on-surface-muted">What may be done</dt>
+        <dd class="text-body-md text-on-surface-strong">{@group.words.remedy}</dd>
+      </dl>
+
+      <div class="flex flex-wrap gap-3">
+        <.button
+          type="button"
+          id={"clear-group-#{@group.key}"}
+          phx-click="clear-group"
+          phx-value-key={@group.key}
+          variant="strong"
+        >
+          {clear_all(@group.count)}
+        </.button>
+      </div>
+
+      <details id={"records-#{@group.key}"}>
+        <summary
+          id={"records-#{@group.key}-summary"}
+          class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong"
+        >
+          What was recorded, one by one
+        </summary>
+        <ul class="flex flex-col">
+          <li :for={finding <- @group.findings}>
+            <.finding
+              finding={finding}
+              affects={Map.fetch!(@group.each, finding.id)}
+              holdings={@holdings}
+            />
+          </li>
+        </ul>
+      </details>
+    </article>
+    """
+  end
+
+  defp times(1), do: "finding"
+  defp times(_many), do: "findings"
+
+  defp clear_all(1), do: "Clear"
+  defp clear_all(count), do: "Clear all #{Words.number(count)}"
+
+  # What a finding is about, said as the thing a person recognises: a holding by its name,
+  # leading to it, and anything nothing holds said as what it is.
+  attr :affected, :any, required: true
+  attr :holdings, :map, required: true
+
+  defp affected(%{affected: {:holding, work}} = assigns) do
+    assigns = assign(assigns, :holding, Map.fetch!(assigns.holdings, work))
+
+    ~H"""
+    <.link
+      navigate={@holding.at}
+      dir="auto"
+      class="text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
+    >
+      {@holding.name}
+    </.link>
+    """
+  end
+
+  defp affected(%{affected: {:arrived, path}} = assigns) do
+    assigns = assign(assigns, :path, path)
+
+    ~H"""
+    <span class="text-body-md text-on-surface-strong">
+      <bdi class="font-mono text-body-sm">{@path}</bdi>, as it arrived in the inbox
+    </span>
+    """
+  end
+
+  defp affected(%{affected: {:bytes, location}} = assigns) do
+    assigns = assign(assigns, :location, location)
+
+    ~H"""
+    <span class="text-body-md text-on-surface-strong">
+      The file at <span class="font-mono text-body-sm">{@location}</span> in storage
+    </span>
+    """
+  end
+
+  defp affected(%{affected: {:corpus, name}} = assigns) do
+    assigns = assign(assigns, :name, name)
+
+    ~H"""
+    <span class="text-body-md text-on-surface-strong">The {@name} reference database</span>
+    """
+  end
+
+  defp affected(%{affected: {:artist, id}} = assigns) do
+    assigns = assign(assigns, :id, id)
+
+    ~H"""
+    <span class="text-body-md text-on-surface-strong">
+      The MusicBrainz artist <span class="font-mono text-body-sm">{@id}</span>
+    </span>
+    """
+  end
+
+  defp affected(%{affected: {:gone, _res}} = assigns) do
+    ~H"""
+    <span class="text-body-md text-on-surface-muted">Something the library no longer holds</span>
     """
   end
 
   attr :finding, :map, required: true
+  attr :affects, :list, required: true
+  attr :holdings, :map, required: true
 
   defp finding(assigns) do
     ~H"""
     <div class={[
-      "flex flex-wrap items-start gap-3 px-4 py-3",
+      "flex flex-wrap items-start gap-3 py-3",
       "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
       <span class="flex min-w-0 grow flex-col gap-1">
@@ -566,20 +757,18 @@ defmodule PluteusWeb.FindingsLive do
           {Calendar.strftime(@finding.recorded_at, "%-d %B %Y, %H:%M")}
         </span>
 
+        <span :for={affected <- @affects}>
+          <.affected affected={affected} holdings={@holdings} />
+        </span>
+
         <dl :if={@finding.detail != %{}} class="flex flex-col gap-0.5">
           <div :for={{key, value} <- Enum.sort(@finding.detail)} class="flex gap-2">
             <dt class="shrink-0 text-caption text-on-surface-muted">{key}</dt>
-            <dd class="min-w-0 truncate text-caption text-on-surface-strong">{said(value)}</dd>
+            <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
+              {said(value)}
+            </dd>
           </div>
         </dl>
-
-        <span :if={@finding.location} class="truncate text-caption text-on-surface-muted">
-          {@finding.location}
-        </span>
-
-        <span :if={@finding.corpus} class="truncate text-caption text-on-surface-muted">
-          The {@finding.corpus} corpus
-        </span>
       </span>
 
       <.button
@@ -595,11 +784,6 @@ defmodule PluteusWeb.FindingsLive do
     </div>
     """
   end
-
-  # A finding that will be recorded again by the next pass is a different thing to attend
-  # to from one that stands until a person says otherwise.
-  defp recurs(true), do: "stands until cleared"
-  defp recurs(false), do: "recorded again by the next pass"
 
   defp said(value) when is_list(value), do: Enum.map_join(value, ", ", &said/1)
   defp said(value) when is_binary(value), do: value
