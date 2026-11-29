@@ -45,6 +45,8 @@ defmodule Pluteus.Serials do
           manifestation_id: Ecto.UUID.t(),
           category: String.t() | nil,
           position: pos_integer() | nil,
+          season: pos_integer() | nil,
+          number: non_neg_integer() | nil,
           name: String.t(),
           named?: boolean(),
           held?: boolean(),
@@ -67,7 +69,9 @@ defmodule Pluteus.Serials do
   def members(work_id, principal_id, %Profile{} = profile) do
     with true <- serial?(work_id),
          manifestation when is_binary(manifestation) <- gathering(work_id) do
-      gathered(manifestation, principal_id, profile)
+      stride = Formats.season_stride(Catalog.category_of(work_id, Place.category_scheme()))
+
+      gathered(manifestation, stride, principal_id, profile)
     else
       _not_a_serial_or_nothing_embodies_it -> []
     end
@@ -94,7 +98,7 @@ defmodule Pluteus.Serials do
     end
   end
 
-  defp gathered(manifestation_id, principal_id, profile) do
+  defp gathered(manifestation_id, stride, principal_id, profile) do
     parts = Catalog.parts_of(manifestation_id)
     ids = Enum.map(parts, & &1.part_id)
 
@@ -110,12 +114,15 @@ defmodule Pluteus.Serials do
 
     for part <- parts do
       id = part.part_id
+      {season, number} = seasoned(part.position, stride)
 
       %{
         work_id: works[id],
         manifestation_id: id,
         category: categories[works[id]],
         position: part.position,
+        season: season,
+        number: number,
         name: Map.fetch!(names, id).said,
         named?: Map.fetch!(names, id).named?,
         held?: MapSet.member?(held, id),
@@ -127,6 +134,16 @@ defmodule Pluteus.Serials do
       }
     end
   end
+
+  # The season a member is in and its number within it, from the one integer placement
+  # arranges it by: the season times the serial's stride, and the episode added. A figure
+  # below the stride is a number placement stored with no season beside it, so it is no
+  # season's — and season nought, where a source states one, is not told apart from it,
+  # since the arrangement is the same integer either way.
+  defp seasoned(nil, _stride), do: {nil, nil}
+  defp seasoned(position, nil), do: {nil, position}
+  defp seasoned(position, stride) when position < stride, do: {nil, position}
+  defp seasoned(position, stride), do: {div(position, stride), rem(position, stride)}
 
   # What each member is, so a surface listing them can send a person where that kind of
   # holding is presented. One query for the whole list, since a category is recorded on
