@@ -631,7 +631,8 @@ defmodule Pluteus.Playback do
           language: String.t() | nil,
           channels: pos_integer() | nil,
           channel_layout: String.t() | nil,
-          default?: boolean()
+          default?: boolean(),
+          disposition: [String.t()]
         }
 
   @doc """
@@ -676,7 +677,8 @@ defmodule Pluteus.Playback do
       language: stream["language"],
       channels: stream["channels"],
       channel_layout: stream["channel_layout"],
-      default?: "default" in (stream["disposition"] || [])
+      default?: "default" in Map.fetch!(stream, "disposition"),
+      disposition: Map.fetch!(stream, "disposition")
     }
   end
 
