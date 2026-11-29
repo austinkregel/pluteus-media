@@ -68,9 +68,15 @@ defmodule PluteusWeb.SurfaceLive do
   def mount(_params, session, socket) do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
 
+    if connected?(socket) do
+      Phoenix.PubSub.subscribe(Pluteus.PubSub, TransportLive.tab(socket.transport_pid))
+      :ok = TransportLive.ask(socket.transport_pid)
+    end
+
     {:ok,
      socket
      |> assign(:profile, profile)
+     |> assign(:sounding, nil)
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
@@ -141,6 +147,12 @@ defmodule PluteusWeb.SurfaceLive do
       {:error, :current_outside_queue} ->
         {:noreply, put_flash(socket, :error, "That is no longer an entry of the queue.")}
     end
+  end
+
+  def handle_event("pause", _params, socket) do
+    :ok = TransportLive.pause(socket.transport_pid)
+
+    {:noreply, socket}
   end
 
   def handle_event("queue-release", _params, %{assigns: %{device_id: nil}} = socket) do
@@ -472,6 +484,13 @@ defmodule PluteusWeb.SurfaceLive do
 
   def handle_info(:page_again, socket) do
     {:noreply, socket |> assign(:looking, false) |> opened()}
+  end
+
+  # What the player in this tab is playing now, or nothing while it is paused, so a
+  # reading's primary action pauses the reading that is playing rather than starting it
+  # again.
+  def handle_info({:sounding, res_id}, socket) do
+    {:noreply, assign(socket, :sounding, res_id)}
   end
 
   # Clamped on the way in, so a copy of two pages is never open at the three hundredth
@@ -1139,6 +1158,7 @@ defmodule PluteusWeb.SurfaceLive do
           correcting={@correcting}
           recorded={@recorded}
           corrected={@corrected}
+          sounding={@sounding}
         />
       </div>
     </Chrome.shell>
@@ -1180,6 +1200,7 @@ defmodule PluteusWeb.SurfaceLive do
   attr :correcting, :any, required: true
   attr :recorded, :any, required: true
   attr :corrected, :map, required: true
+  attr :sounding, :any, required: true
 
   defp presented(%{surface: "player"} = assigns) do
     ~H"""
@@ -1228,6 +1249,7 @@ defmodule PluteusWeb.SurfaceLive do
       correcting={@correcting}
       recorded={@recorded}
       corrected={@corrected}
+      sounding?={@sounding != nil and @sounding == @borne}
     />
     """
   end
