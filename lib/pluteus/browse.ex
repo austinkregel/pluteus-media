@@ -43,6 +43,7 @@ defmodule Pluteus.Browse do
   alias Pluteus.Ingest.Registry, as: IngestRegistry
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Repo
+  alias Pluteus.Representation.Absence
   alias Pluteus.Sets
 
   @typedoc """
@@ -57,6 +58,7 @@ defmodule Pluteus.Browse do
           categories: %{Ecto.UUID.t() => String.t()},
           borne: %{Ecto.UUID.t() => Ecto.UUID.t()},
           geometry: %{Ecto.UUID.t() => Geometry.t()},
+          evidence: %{Ecto.UUID.t() => Absence.t()},
           formats: %{Ecto.UUID.t() => String.t()},
           dates: %{Ecto.UUID.t() => String.t()},
           members: %{Ecto.UUID.t() => non_neg_integer()},
@@ -121,6 +123,7 @@ defmodule Pluteus.Browse do
       alike: Alike.among(entries, facts),
       borne: borne,
       geometry: Geometry.for_res(Map.values(borne)),
+      evidence: Absence.for_res(entries),
       members: membered(entries),
       in_sets: in_sets(entries, profile),
       covers: Cover.for_works(entries),
