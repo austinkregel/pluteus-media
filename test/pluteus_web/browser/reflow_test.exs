@@ -58,6 +58,13 @@ defmodule PluteusWeb.Browser.ReflowTest do
       begun!(browser)
 
       assert_nothing_cut_off(browser)
+
+      # §12.3 asks for volume on the transport, and a phone is where it is most needed.
+      %{"x" => x, "width" => width, "height" => height} =
+        Browser.box(browser, "#transport-volume")
+
+      assert width > 0 and height >= 48, "the volume is not drawn at a target's size"
+      assert x >= 0 and x + width <= 320, "the volume runs past the edge"
     end
 
     test "nor while spoken word plays, which the transport gives a speed" do
