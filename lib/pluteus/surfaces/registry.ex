@@ -359,6 +359,61 @@ defmodule Pluteus.Surfaces.Registry do
   def unknown_classification, do: Map.fetch!(fetch("text_track_classifications"), "default")
 
   @doc """
+  The classifications a text track's container flags establish, in the order §17.4 lists
+  them, or the unknown one alone where no flag it carries establishes any.
+  """
+  @spec classifications_of([String.t()]) :: [String.t()]
+  def classifications_of(dispositions) do
+    of_disposition = Map.fetch!(fetch("text_track_classifications"), "of_disposition")
+    flagged = for flag <- dispositions, classified = of_disposition[flag], do: classified
+
+    case Enum.filter(text_track_classifications(), &(&1 in flagged)) do
+      [] -> [unknown_classification()]
+      established -> established
+    end
+  end
+
+  @doc """
+  What a classification is called in a track picker.
+  """
+  @spec classification_name(String.t()) :: String.t()
+  def classification_name(classification),
+    do: fetch("text_track_classifications") |> Map.fetch!("named") |> Map.fetch!(classification)
+
+  @doc """
+  What an audio track's container flags say it is, in a track picker's words, in the
+  order the registry lists them.
+  """
+  @spec audio_kinds_of([String.t()]) :: [String.t()]
+  def audio_kinds_of(dispositions) do
+    fetch("audio_track_kinds")
+    |> Map.fetch!("of_disposition")
+    |> Enum.sort()
+    |> Enum.filter(fn {flag, _said} -> flag in dispositions end)
+    |> Enum.map(fn {_flag, said} -> said end)
+  end
+
+  @doc """
+  Whether a subtitle codec carries pictures of text rather than the text. A codec the
+  registry lists as neither raises: nothing here has met it.
+  """
+  @spec image_subtitle?(String.t()) :: boolean()
+  def image_subtitle?(codec) do
+    %{"image" => image, "text" => text} = fetch("subtitle_codecs")
+
+    cond do
+      codec in image ->
+        true
+
+      codec in text ->
+        false
+
+      true ->
+        raise ArgumentError, "#{inspect(codec)} is a subtitle codec the registry lists as neither"
+    end
+  end
+
+  @doc """
   The accessibility affordances a res may be recorded as carrying (§17.3).
   """
   @spec affordances() :: [String.t()]
