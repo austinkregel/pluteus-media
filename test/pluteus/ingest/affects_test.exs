@@ -62,6 +62,23 @@ defmodule Pluteus.Ingest.AffectsTest do
     assert item == placed.digital_item_id
   end
 
+  test "the releases a finding's detail names are what it affects as well", %{inbox: inbox} do
+    [one, other] = ingest!(inbox, %{"x/a.flac" => media!(:flac), "y/b.flac" => media!(:flac)})
+
+    finding =
+      about(%{
+        acquisition_id: one.id,
+        stage: :place,
+        kind: "companion_describes_several_releases",
+        detail: %{"releases" => [manifestation_of(one), manifestation_of(other)]}
+      })
+
+    affected = Affects.of([finding])[finding.id]
+
+    assert {:holding, work_of(one)} in affected
+    assert {:holding, work_of(other)} in affected
+  end
+
   test "bytes no record accounts for, a corpus and an artist are said as themselves" do
     bytes = about(%{location: "a6/89/#{Ecto.UUID.generate()}", stage: :acquire})
     corpus = about(%{corpus: "musicbrainz", stage: :corpus})
