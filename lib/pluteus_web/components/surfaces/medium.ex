@@ -130,7 +130,7 @@ defmodule PluteusWeb.Surfaces.Medium do
   attr :trickplay, :any, default: nil
 
   def controls(assigns) do
-    assigns = assign(assigns, :steps, Surfaces.seek_granularity("millisecond"))
+    assigns = assign(assigns, :seek, Surfaces.seek_intervals())
 
     ~H"""
     <div
@@ -138,8 +138,8 @@ defmodule PluteusWeb.Surfaces.Medium do
       phx-hook="Player"
       phx-update="ignore"
       data-medium={@medium}
-      data-small={@steps["small"]}
-      data-large={@steps["large"]}
+      data-back={@seek.back}
+      data-forward={@seek.forward}
       class="flex shrink-0 flex-col gap-3"
     >
       <%!-- A timeline runs as time does, from the start at the left, whatever the
@@ -217,7 +217,7 @@ defmodule PluteusWeb.Surfaces.Medium do
             disabled
             id="player-back"
             data-act="back"
-            aria-label={"Back #{seconds(@steps["small"])} seconds"}
+            aria-label={"Back #{seconds(@seek.back)} seconds"}
             class={control()}
           >
             <.icon name="back-10-mini" />
@@ -240,7 +240,7 @@ defmodule PluteusWeb.Surfaces.Medium do
             disabled
             id="player-forward"
             data-act="forward"
-            aria-label={"Forward #{seconds(@steps["large"])} seconds"}
+            aria-label={"Forward #{seconds(@seek.forward)} seconds"}
             class={control()}
           >
             <.icon name="forward-30-mini" />
@@ -336,11 +336,34 @@ defmodule PluteusWeb.Surfaces.Medium do
 
   defp pad(figure), do: figure |> to_string() |> String.pad_leading(2, "0")
 
-  defp seconds(nil), do: 0
+  @doc """
+  A length said in words, for where it is heard rather than read: "1 hour 12 minutes 40
+  seconds". A clock's figures are announced as figures, and "1:12:40" heard is not a time.
+  Said the way the client says it, so a render and a patch agree.
+  """
+  @spec in_words(non_neg_integer()) :: String.t()
+  def in_words(milliseconds) do
+    total = div(milliseconds, 1000)
+    {hours, minutes, seconds} = {div(total, 3600), div(rem(total, 3600), 60), rem(total, 60)}
+
+    [{hours, "hour"}, {minutes, "minute"}, {seconds, "second"}]
+    |> Enum.reject(fn {figure, _unit} -> figure == 0 end)
+    |> case do
+      [] ->
+        "0 seconds"
+
+      parts ->
+        Enum.map_join(parts, " ", fn {figure, unit} -> "#{figure} #{plural(figure, unit)}" end)
+    end
+  end
+
+  defp plural(1, unit), do: unit
+  defp plural(_many, unit), do: unit <> "s"
+
   defp seconds(milliseconds), do: div(milliseconds, 1000)
 
-  defp spoken(position, nil), do: "#{clock(position)}, of a length not recorded"
-  defp spoken(position, extent), do: "#{clock(position)} of #{clock(extent)}"
+  defp spoken(position, nil), do: "#{in_words(position)}, of a length not recorded"
+  defp spoken(position, extent), do: "#{in_words(position)} of #{in_words(extent)}"
 
   defp control do
     [
