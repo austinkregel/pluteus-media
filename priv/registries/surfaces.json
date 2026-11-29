@@ -74,6 +74,12 @@
         "arrived",
         "language"
       ]
+    },
+    "own_narrowings": {
+      "for": "Narrowings taken over the requesting principal's own consumption, which §14.3 keeps theirs. Each narrows the surface like a facet and carries no count, because a figure about what one person has done is the first thing on a surface another could hold against them, and a facet's whole claim is its count. `looked` is whether the person asking has looked at a holding; `no` holds the ones they have not.",
+      "known": [
+        "looked"
+      ]
     }
   },
 
