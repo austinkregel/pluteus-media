@@ -239,6 +239,30 @@ const clock = (milliseconds) => {
   return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
 }
 
+// A length in words, for where it is heard rather than read, as
+// PluteusWeb.Surfaces.Medium.in_words/1 says it: "1 hour 12 minutes 40 seconds".
+const spoken = (milliseconds) => {
+  const total = Math.floor(milliseconds / 1000)
+  const parts = [
+    [Math.floor(total / 3600), "hour"],
+    [Math.floor(total / 60) % 60, "minute"],
+    [total % 60, "second"]
+  ].filter(([figure]) => figure !== 0)
+
+  if (!parts.length) return "0 seconds"
+
+  return parts.map(([figure, unit]) => `${figure} ${figure === 1 ? unit : unit + "s"}`).join(" ")
+}
+
+// A figure the server renders onto an element. One missing is a render that left it off,
+// and is said rather than replaced by a figure nothing here chose.
+const figure = (element, name) => {
+  const value = element.dataset[name]
+  if (value === undefined || value === "") throw new Error(`#${element.id} carries no data-${name}`)
+
+  return Number(value)
+}
+
 // A name set among the interface's words, isolated as PluteusWeb.Words.isolated/1 isolates
 // it, so its direction is its own script's (spec-10 §7) and a patch reads as the render.
 const isolated = (name) => String.fromCodePoint(0x2068) + name + String.fromCodePoint(0x2069)
@@ -250,8 +274,8 @@ const Player = {
     this.medium = document.getElementById(this.el.dataset.medium)
     if (!this.medium) return
 
-    this.small = Number(this.el.dataset.small || 10000)
-    this.large = Number(this.el.dataset.large || 30000)
+    this.back = figure(this.el, "back")
+    this.forward = figure(this.el, "forward")
 
     this.position = this.el.querySelector("#player-position")
     this.elapsed = this.el.querySelector("#player-elapsed")
@@ -297,8 +321,8 @@ const Player = {
 
     const acts = {
       play: () => (this.medium.paused ? this.medium.play() : this.medium.pause()),
-      back: () => this.seek(this.medium.currentTime - this.small / 1000),
-      forward: () => this.seek(this.medium.currentTime + this.large / 1000),
+      back: () => this.seek(this.medium.currentTime - this.back / 1000),
+      forward: () => this.seek(this.medium.currentTime + this.forward / 1000),
       mute: () => (this.medium.muted = !this.medium.muted),
       fullscreen: () => this.fullscreen()
     }
@@ -394,7 +418,7 @@ const Player = {
     this.position.value = at
     this.position.setAttribute(
       "aria-valuetext",
-      extent ? `${clock(at)} of ${clock(extent)}` : `${clock(at)}, of a length not recorded`
+      extent ? `${spoken(at)} of ${spoken(extent)}` : `${spoken(at)}, of a length not recorded`
     )
     this.elapsed.textContent = clock(at)
   },
@@ -469,8 +493,8 @@ const MediaSession = {
     this.bound = true
 
     this.on("#transport-position", "input", (control) => this.seek(parseInt(control.value, 10)))
-    this.on("#transport-back", "click", () => this.nudge(-this.step()))
-    this.on("#transport-forward", "click", () => this.nudge(this.step()))
+    this.on("#transport-back", "click", () => this.nudge(-figure(this.el, "back")))
+    this.on("#transport-forward", "click", () => this.nudge(figure(this.el, "forward")))
     this.on("#transport-volume", "input", (control) => this.setVolume(control))
     this.on("#transport-mute", "click", (control) => this.toggleMute(control))
 
@@ -529,10 +553,6 @@ const MediaSession = {
   on(selector, event, handle) {
     const control = this.el.querySelector(selector)
     if (control) control.addEventListener(event, () => handle(control))
-  },
-
-  step() {
-    return parseInt(this.el.dataset.step, 10)
   },
 
   measured() {
@@ -642,6 +662,8 @@ const MediaSession = {
 
     this.medium().volume = per_cent / 100
     control.setAttribute("aria-valuetext", `${per_cent} per cent`)
+
+    this.el.querySelector("#transport-volume-level").textContent = `${per_cent}%`
 
     const mute = this.el.querySelector("#transport-mute")
     if (mute) mute.setAttribute("aria-pressed", per_cent === 0 ? "true" : "false")
@@ -796,7 +818,7 @@ const MediaSession = {
     if (!slider) return
 
     const whole = parseInt(slider.max, 10)
-    const through = whole > 0 ? `${clock(elapsed)} of ${clock(whole)}` : `${clock(elapsed)}, of a length not recorded`
+    const through = whole > 0 ? `${spoken(elapsed)} of ${spoken(whole)}` : `${spoken(elapsed)}, of a length not recorded`
     const chaptered = this.chaptered(elapsed)
 
     slider.value = Math.floor(elapsed)
