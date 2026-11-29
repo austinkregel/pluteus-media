@@ -931,6 +931,87 @@ defmodule Pluteus.Ingest.Place do
   end
 
   @doc """
+  Places as a companion a holding placed before the registry named files of its name as
+  companions (§4.6), as placement would place it now: its acquisition says what kind of
+  companion it is, its work is of that kind's category, and it is linked to what it
+  describes in its directory.
+
+  A holding whose category a person corrected is left as they said it is, because a
+  correction outranks what placement decides (spec-01 §7.5). One already a companion, and
+  one whose name the registry names as no companion, are left as they are.
+  """
+  @spec recognize_companion(Acquisition.t()) ::
+          :recognized | :already | :not_a_companion | :corrected | :purged
+  def recognize_companion(%Acquisition{state: :placed} = acquisition) do
+    kind =
+      Registry.companion_kind(
+        Path.basename(acquisition.inbox_path),
+        fn -> Storage.leading_file(Storage.path(acquisition.location), 4096) end
+      )
+
+    cond do
+      acquisition.companion_kind != nil -> :already
+      kind == nil -> :not_a_companion
+      true -> recognized(acquisition, kind)
+    end
+  end
+
+  defp recognized(acquisition, kind) do
+    case Lifecycle.state(acquisition.digital_item_id) do
+      {:purged, _res, _tombstone} ->
+        :purged
+
+      _live_or_recycled ->
+        unless_corrected(acquisition, Catalog.work_of(acquisition.digital_item_id), kind)
+    end
+  end
+
+  defp unless_corrected(acquisition, work, kind) do
+    corrected? =
+      Repo.exists?(
+        from c in Pluteus.Catalog.Category,
+          where: c.res_id == ^work and c.scheme == @category_scheme,
+          where: c.provenance == :local
+      )
+
+    if corrected? do
+      :corrected
+    else
+      :ok = Actor.as(Principals.system!().id, fn -> as_companion(acquisition, work, kind) end)
+      link_companions(acquisition.inbox_directory)
+      :recognized
+    end
+  end
+
+  defp as_companion(acquisition, work, kind) do
+    category = Registry.companion_category(kind)
+
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        acquisition
+        |> Ecto.Changeset.change(
+          companion_kind: kind,
+          media_class: :companion,
+          category: category
+        )
+        |> Repo.update!()
+
+        {1, _} =
+          Repo.update_all(
+            from(c in Pluteus.Catalog.Category,
+              where: c.res_id == ^work and c.scheme == @category_scheme,
+              where: c.provenance == :automatic
+            ),
+            set: [value: category, updated_at: DateTime.utc_now()]
+          )
+
+        :ok
+      end)
+
+    :ok
+  end
+
+  @doc """
   Records the label and the carrier a placed track's container states, or the publisher a
   placed reading's does, for a holding placed before placement read them.
 
