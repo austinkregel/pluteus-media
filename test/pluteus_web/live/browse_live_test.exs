@@ -724,11 +724,15 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§9.2. A mode with no surface cannot be followed, and one with a surface can" do
-    test "the mode with a surface is a link and the rest are disabled", %{conn: conn} do
-      {:ok, _live, html} = live(conn, ~p"/everything")
+    test "every mode the chrome names has a surface, and is a link to it", %{conn: conn} do
+      {:ok, live, html} = live(conn, ~p"/everything")
 
-      assert html =~ ~s|href="/everything"|
-      assert html =~ "This deployment serves no surface for it."
+      for {slug, _noun, _glyph, _what, at} <- Chrome.modes() do
+        assert at, "#{slug} has no surface"
+        assert has_element?(live, ~s|a#mode-#{slug}[href="#{at}"]|)
+      end
+
+      refute html =~ "This deployment serves no surface for it."
     end
 
     # The chrome names a mode and the surface parses that name against §20's own list, so
@@ -789,6 +793,80 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert html =~ "Miles Davis"
       assert html =~ ~s|href="/artists/|
+    end
+
+    # §9.2: Places is places "as a list and as a map". The list is every place something
+    # was made in or within; the map draws the places of capture where the gazetteer the
+    # household holds puts them, and says how many it could not.
+    test "Places lists every place, and maps the places of capture the gazetteer positions",
+         %{conn: conn} do
+      {grand_rapids, michigan} = placed!(named("A photograph", "photograph"))
+      positioned!(grand_rapids, 4_994_358, {42.96336, -85.66809})
+
+      garden =
+        Pluteus.Actor.as(Principals.system!().id, fn ->
+          {:ok, %{res: garden}} =
+            Catalog.create_named_res(:place, %{
+              nomen_string: "The back garden",
+              provenance: :local
+            })
+
+          {:ok, _} =
+            Catalog.associate(
+              named("Another", "photograph"),
+              garden.id,
+              "place-of-capture",
+              :local
+            )
+
+          garden.id
+        end)
+
+      _nowhere = named("A third", "photograph")
+
+      # The address is a collection's too, so the page is what a request for HTML reaches.
+      {:ok, live, _html} =
+        conn |> Plug.Conn.put_req_header("accept", "text/html") |> live(~p"/places")
+
+      assert has_element?(live, "#places-said", "3 places, where 2 of 3 holdings were made")
+
+      for place <- [grand_rapids, michigan, garden] do
+        assert has_element?(live, ~s|#places-list-#{place}[href="/places?place=#{place}"]|)
+      end
+
+      assert has_element?(live, ~s|#places-map-#{grand_rapids}[cx="-85.66809"][cy="-42.96336"]|)
+      refute has_element?(live, "#places-map-#{michigan}")
+      refute has_element?(live, "#places-map-#{garden}")
+
+      assert has_element?(
+               live,
+               "#places-map-caption",
+               "Where one of the two places of capture is. One is not drawn: nothing held here says where."
+             )
+
+      assert has_element?(live, "#places-none", "1 holding")
+      assert render(live) =~ "has no place recorded."
+
+      # A place pressed is the holdings made there.
+      live |> element("#places-list-#{grand_rapids}") |> render_click()
+
+      assert render(live) =~ "A photograph"
+      refute render(live) =~ "A third"
+    end
+
+    # spec-07 §4.1: the address answers every place as the representation where the
+    # interface is not asked for, and the mode where it is.
+    test "the Places address answers the places themselves where no page is asked for",
+         %{conn: conn} do
+      {grand_rapids, _michigan} = placed!(named("A photograph", "photograph"))
+
+      page =
+        conn
+        |> Plug.Conn.put_req_header("accept", "application/json")
+        |> get("/places")
+        |> json_response(200)
+
+      assert grand_rapids in Enum.map(page["items"], & &1["id"])
     end
 
     test "Recently added puts what arrived last first", %{conn: conn} do
@@ -879,6 +957,21 @@ defmodule PluteusWeb.BrowseLiveTest do
       do: {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), category, :automatic)
 
     work.id
+  end
+
+  # Where the gazetteer the household holds says a place is, and the key placing one of
+  # the catalogue's places there.
+  defp positioned!(place_id, geonameid, {latitude, longitude}) do
+    Pluteus.Corpus.Repo.query!(
+      """
+      INSERT INTO geonames.places
+        (geonameid, name, latitude, longitude, feature_class, feature_code, country_code)
+      VALUES ($1, 'A place', $2, $3, 'P', 'PPL', 'US')
+      """,
+      [geonameid, latitude, longitude]
+    )
+
+    Repo.insert!(%Pluteus.Matching.PlaceKey{geonameid: geonameid, place_id: place_id})
   end
 
   # A work made in Grand Rapids, which is within Michigan.
