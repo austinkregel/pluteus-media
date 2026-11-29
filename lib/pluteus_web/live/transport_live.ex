@@ -47,12 +47,43 @@ defmodule PluteusWeb.TransportLive do
     Phoenix.PubSub.broadcast(Pluteus.PubSub, topic(principal_id), {:seek, position_ms})
   end
 
+  @doc """
+  The topic this player and the surface beside it in one browser tab speak on.
+
+  A tab's LiveViews share its one connection, and the connection is what tells this tab's
+  player from another's: a principal's topic reaches every device they play on, and a
+  device's would reach every tab open on it. A surface subscribed here hears
+  `{:sounding, res_id | nil}` — what this tab's player is playing now, or nothing while
+  it is paused or carrying nothing — each time that changes.
+  """
+  @spec tab(pid()) :: String.t()
+  def tab(connection), do: "transport-tab:#{inspect(connection)}"
+
+  @doc """
+  Asks the player in this tab to say what it is sounding, which a surface opened after
+  it started does not otherwise hear until it next changes.
+  """
+  @spec ask(pid()) :: :ok
+  def ask(connection) do
+    Phoenix.PubSub.broadcast_from(Pluteus.PubSub, self(), tab(connection), :sounding?)
+  end
+
+  @doc """
+  Pauses the player in this tab.
+  """
+  @spec pause(pid()) :: :ok
+  def pause(connection) do
+    Phoenix.PubSub.broadcast_from(Pluteus.PubSub, self(), tab(connection), :pause)
+  end
+
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
 
-    if connected?(socket),
-      do: Phoenix.PubSub.subscribe(Pluteus.PubSub, topic(session["principal_id"]))
+    if connected?(socket) do
+      Phoenix.PubSub.subscribe(Pluteus.PubSub, topic(session["principal_id"]))
+      Phoenix.PubSub.subscribe(Pluteus.PubSub, tab(socket.transport_pid))
+    end
 
     {:ok,
      socket
@@ -66,6 +97,7 @@ defmodule PluteusWeb.TransportLive do
      |> assign(:offer_seconds, 0)
      |> assign(:moved, 0)
      |> assign(:speed, Preferences.held(session["principal_id"], "playback_speed"))
+     |> attach_hook(:sounding, :after_render, &told/1)
      |> showing(), layout: false}
   end
 
@@ -201,6 +233,14 @@ defmodule PluteusWeb.TransportLive do
      |> moved()}
   end
 
+  def handle_info(:sounding?, socket) do
+    {:noreply, tell(socket, sounding(socket.assigns))}
+  end
+
+  def handle_info(:pause, socket) do
+    {:noreply, assign(socket, :playing?, false)}
+  end
+
   def handle_info(:offer_tick, %{assigns: %{offering: nil}} = socket), do: {:noreply, socket}
 
   def handle_info(:offer_tick, %{assigns: %{offer_seconds: 1}} = socket) do
@@ -210,6 +250,31 @@ defmodule PluteusWeb.TransportLive do
   def handle_info(:offer_tick, socket) do
     {:noreply, socket |> assign(:offer_seconds, socket.assigns.offer_seconds - 1) |> tick_offer()}
   end
+
+  # After every render, so every path that starts, pauses, moves or empties the player is
+  # told by the one place that draws it, and only when what it is sounding has changed.
+  defp told(socket) do
+    now = sounding(socket.assigns)
+
+    if connected?(socket) and Map.get(socket.private, :told, :untold) != now,
+      do: tell(socket, now),
+      else: socket
+  end
+
+  defp tell(socket, now) do
+    Phoenix.PubSub.broadcast_from(
+      Pluteus.PubSub,
+      self(),
+      tab(socket.transport_pid),
+      {:sounding, now}
+    )
+
+    put_private(socket, :told, now)
+  end
+
+  defp sounding(%{playing?: false}), do: nil
+  defp sounding(%{playing?: true, showing: nil}), do: nil
+  defp sounding(%{playing?: true, showing: %{res_id: res_id}}), do: res_id
 
   defp showing(socket) do
     socket
