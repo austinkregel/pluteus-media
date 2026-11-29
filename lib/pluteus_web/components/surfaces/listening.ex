@@ -42,6 +42,10 @@ defmodule PluteusWeb.Surfaces.Listening do
   attr :recorded, :any, required: true, doc: "what the last correction recorded, or nil"
   attr :corrected, :map, required: true, doc: "each field the household corrected, and when"
 
+  attr :sounding?, :boolean,
+    required: true,
+    doc: "whether the transport beside this page is playing this reading now"
+
   def surface(assigns) do
     assigns =
       assigns
@@ -75,6 +79,7 @@ defmodule PluteusWeb.Surfaces.Listening do
             chapters={@chapters}
             at={@at}
             length_ms={@length_ms}
+            sounding?={@sounding?}
           />
           <.cover
             cover={@cover}
@@ -489,7 +494,7 @@ defmodule PluteusWeb.Surfaces.Listening do
         changed(field, draft, corrected, files)
 
       Map.has_key?(corrected, field) ->
-        "Corrected on #{Calendar.strftime(corrected[field], "%-d %B")}"
+        "Corrected on #{Calendar.strftime(corrected[field], "%-d %B %Y")}"
 
       unstated?(field, draft, corrected) ->
         unstated(field, files)
@@ -554,13 +559,9 @@ defmodule PluteusWeb.Surfaces.Listening do
     |> Enum.map_join(fn {name, at} -> joined(at, length(names)) <> name end)
   end
 
-  # A count a person reads in a sentence, in words up to twelve.
+  # A count of people a person reads in a sentence.
   defp in_figures(0), do: "nobody"
-
-  defp in_figures(count) when count in 1..12,
-    do: Enum.at(~w(one two three four five six seven eight nine ten eleven twelve), count - 1)
-
-  defp in_figures(count), do: Integer.to_string(count)
+  defp in_figures(count), do: Words.number(count)
 
   defp legend(:author), do: "Written by"
   defp legend(:narrator), do: "Read by"
@@ -693,12 +694,14 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp joined(_at, _count), do: ", "
 
   # §8.4's band 2: Resume from where the principal stopped, the beginning, the queue, and
-  # what the household knows of the bytes (§16.2).
+  # what the household knows of the bytes (§16.2). While the reading plays the primary
+  # action is to pause it, since a control states the action it will perform (§12.3).
   attr :playable, :any, required: true
   attr :reading, :map, required: true
   attr :chapters, :list, required: true
   attr :at, :any, required: true
   attr :length_ms, :any, required: true
+  attr :sounding?, :boolean, required: true
 
   defp action(%{playable: {:error, refusal}} = assigns) do
     assigns = assign(assigns, :why, Playback.why(refusal))
@@ -715,15 +718,24 @@ defmodule PluteusWeb.Surfaces.Listening do
     <div class="flex flex-col gap-2 [grid-area:action]">
       <div class="flex flex-wrap items-center gap-3">
         <button
+          :if={@sounding?}
+          type="button"
+          id="listening-start"
+          phx-click="pause"
+          aria-label="Pause"
+          class={primary()}
+        >
+          <.icon name="hero-pause-mini" /> Pause
+        </button>
+
+        <button
+          :if={!@sounding?}
           type="button"
           id="listening-start"
           phx-click="play-entry"
           phx-value-index="0"
           aria-label={resume_label(@reading.stopped)}
-          class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
-            "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
-          ]}
+          class={primary()}
         >
           <.icon name="hero-play-mini" /> {if @reading.stopped, do: "Resume", else: "Play"}
         </button>
@@ -754,13 +766,20 @@ defmodule PluteusWeb.Surfaces.Listening do
         id="listening-stopped"
         class="text-body-sm text-on-surface-muted"
         phx-no-format
-      >You stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@reading.stopped.position_ms)}</span>{in_chapter(@chapters, @at)}, on {Calendar.strftime(@reading.stopped.at, "%-d %B")} {on(@reading.stopped.on)}<span :if={@length_ms}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@length_ms - @reading.stopped.position_ms, 0))}</span> left</span></p>
+      >You stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@reading.stopped.position_ms)}</span>{in_chapter(@chapters, @at)}, on {Calendar.strftime(@reading.stopped.at, "%-d %B %Y")} {on(@reading.stopped.on)}<span :if={@length_ms}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@length_ms - @reading.stopped.position_ms, 0))}</span> left</span></p>
     </div>
     """
   end
 
+  defp primary do
+    [
+      "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
+      "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
+    ]
+  end
+
   defp resume_label(nil), do: "Play from the beginning"
-  defp resume_label(%{position_ms: at}), do: "Resume from #{spoken(at)}"
+  defp resume_label(%{position_ms: at}), do: "Resume from #{Medium.in_words(at)}"
 
   defp in_chapter(_chapters, nil), do: ""
 
@@ -878,7 +897,8 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp embedded_in(_several), do: "its files"
 
   # §8.4's band 4: what the bytes are held as, what they are held in, and where the
-  # chapters come from — each a recorded fact or its state in words.
+  # chapters come from — each a recorded fact or its state in words. A.6: its edge is
+  # what says where the box ends, so it is the strong border at a boundary's width.
   attr :reading, :map, required: true
   attr :chapters, :list, required: true
 
@@ -888,7 +908,7 @@ defmodule PluteusWeb.Surfaces.Listening do
       id="listening-facts"
       class={[
         "grid grid-cols-1 gap-px overflow-hidden rounded-md bg-border-subtle sm:grid-cols-3 [grid-area:facts]",
-        "border-[length:var(--sys-border-width-hairline)] border-border-strong"
+        "border-[length:var(--sys-border-width-component)] border-border-strong"
       ]}
     >
       <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
@@ -937,7 +957,9 @@ defmodule PluteusWeb.Surfaces.Listening do
 
   defp held_in(%{files: 0}), do: "No file"
   defp held_in(%{files: 1, format: format}), do: "One #{format} file"
-  defp held_in(%{files: files}), do: "#{files} files, played as one"
+
+  defp held_in(%{files: files}),
+    do: "#{Words.capitalized(Words.number(files))} files, played as one"
 
   # §8.4's band 5: the chapters, each a range of the one reading — from where it starts to
   # where the next begins — pressable to be taken there. The one the principal stopped in
@@ -952,7 +974,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <p id="listening-chapters-absent" class="max-w-measure text-body-md text-on-surface-muted">
       {if @files > 1, do: "Its files state no chapters", else: "It states no chapters"}, so none are listed.
       <span :if={@files > 1}>
-        The {@files} files are where the bytes are, not divisions anybody made: the position
+        The {Words.number(@files)} files are where the bytes are, not divisions anybody made: the position
         runs over the whole of it.
       </span>
     </p>
@@ -1114,16 +1136,9 @@ defmodule PluteusWeb.Surfaces.Listening do
   # The household's fields first, then the tags', each naming only what the line shows: a
   # credit or a date the tags state none of is not said to be as the tags state it.
   defp stated(corrected, reading) when corrected == %{} do
-    said =
-      [
-        "names",
-        Enum.any?(reading.credits) && "credits",
-        reading.issued != nil && "date"
-      ]
-      |> Enum.filter(& &1)
-      |> in_list()
+    shown = Enum.filter(Corrections.fields(), &shown?(&1, reading))
 
-    capitalized("#{said} as the #{tags(reading.held_in.files)} state them")
+    capitalized("#{fields_in_words(shown)} as the #{tags(reading.held_in.files)} state them")
   end
 
   defp stated(corrected, reading) do
@@ -1154,7 +1169,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   # The day the household corrected them, where it was one day.
   defp when_corrected(corrected) do
     case corrected |> Map.values() |> Enum.map(&DateTime.to_date/1) |> Enum.uniq() do
-      [day] -> " on #{Calendar.strftime(day, "%-d %B")}"
+      [day] -> " on #{Calendar.strftime(day, "%-d %B %Y")}"
       _several -> ""
     end
   end
@@ -1188,22 +1203,4 @@ defmodule PluteusWeb.Surfaces.Listening do
 
     if Enum.any?(durations, &is_nil/1), do: nil, else: Enum.sum(durations)
   end
-
-  defp spoken(milliseconds) do
-    total = div(milliseconds, 1000)
-    {hours, minutes, seconds} = {div(total, 3600), div(rem(total, 3600), 60), rem(total, 60)}
-
-    [{hours, "hour"}, {minutes, "minute"}, {seconds, "second"}]
-    |> Enum.reject(fn {figure, _unit} -> figure == 0 end)
-    |> case do
-      [] ->
-        "0 seconds"
-
-      parts ->
-        Enum.map_join(parts, " ", fn {figure, unit} -> "#{figure} #{plural(figure, unit)}" end)
-    end
-  end
-
-  defp plural(1, unit), do: unit
-  defp plural(_many, unit), do: unit <> "s"
 end
