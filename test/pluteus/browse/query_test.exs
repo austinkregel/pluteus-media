@@ -93,9 +93,13 @@ defmodule Pluteus.Browse.QueryTest do
       # an address can ask for.
       assert {:error, {:inert_axis, "language"}} =
                Query.parse("everything", %{"language" => "en"})
+    end
 
-      assert {:error, {:inert_axis, "place"}} =
-               Query.parse("everything", %{"place" => "somewhere"})
+    test "an axis's absence is a value of it, a category's among them" do
+      # A category is refused against its closed vocabulary, and the absence is the one
+      # value outside it that names something: the holdings no kind is recorded for.
+      assert {:ok, %{facets: %{"category" => ["none"], "place" => ["none"]}}} =
+               Query.parse("everything", %{"category" => "none", "place" => "none"})
     end
 
     test "a year is four digits and a day is a calendar date, spelled one way" do
