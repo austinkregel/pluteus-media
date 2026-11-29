@@ -75,16 +75,24 @@ defmodule PluteusWeb.Chrome do
   @spec addressed() :: [{String.t(), String.t()}]
   def addressed, do: for({mode, _noun, _glyph, _what, at} <- @modes, at != nil, do: {mode, at})
 
+  # The four the tab bar carries across a phone, in the order it carries them.
+  @across ~w(continue people everything time)
+
   @doc """
-  The modes the tab bar carries below the rail's breakpoint, in the order it carries them.
+  The modes the tab bar carries below the rail's breakpoint: the four it carries across,
+  in order, and the rest, which it carries behind More.
 
   Every one of them. §9.2 forbids anything being reachable in the rail and not here, and
-  four of the seven fit across a phone — so the bar scrolls rather than choosing four,
-  because choosing would make the three it left out reachable on a laptop and nowhere
-  else the moment they gained a surface.
+  four of the seven fit across a phone at a width a thumb can take. The rest are one press
+  away behind More rather than scrolled past the edge, where a mode is reachable only by
+  knowing to look for it.
   """
-  @spec tabs() :: [{String.t(), String.t(), String.t(), String.t(), String.t() | nil}]
-  def tabs, do: @modes
+  @spec tabs() :: {[tuple()], [tuple()]}
+  def tabs do
+    across = Enum.map(@across, fn slug -> Enum.find(@modes, &(elem(&1, 0) == slug)) end)
+
+    {across, @modes -- across}
+  end
 
   @doc """
   Wraps a surface in the chrome.
@@ -855,17 +863,24 @@ defmodule PluteusWeb.Chrome do
   attr :mode, :string, default: nil
 
   defp tab_bar(assigns) do
+    {across, more} = tabs()
+
+    assigns =
+      assigns
+      |> assign(across: across, more: more)
+      |> assign(:in_more?, Enum.any?(more, &(elem(&1, 0) == assigns.mode)))
+
     ~H"""
     <nav
       aria-label="Modes"
       class={[
-        "md:hidden flex items-stretch overflow-x-auto",
+        "md:hidden relative flex items-stretch",
         "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "bg-surface-raised"
       ]}
     >
       <.tab
-        :for={{slug, noun, glyph, what, at} <- tabs()}
+        :for={{slug, noun, glyph, what, at} <- @across}
         slug={slug}
         noun={noun}
         glyph={glyph}
@@ -873,8 +888,94 @@ defmodule PluteusWeb.Chrome do
         at={at}
         current={@mode == slug}
       />
+
+      <%!-- The rest, one press away. A disclosure, so it opens without a round trip and
+            closes as any disclosure does; the current mode, where it is one of these, marks
+            More as current as well as itself, so the bar says where the person is. --%>
+      <details id="tab-more" class="group grow basis-0">
+        <summary
+          id="tab-more-summary"
+          class={[tab_face(@in_more?), "w-full list-none [&::-webkit-details-marker]:hidden"]}
+        >
+          <.icon name="hero-bars-3-mini" />
+          <span>More</span>
+        </summary>
+        <%!-- Out of the layout until opened: a closed disclosure's content is still laid
+              out in some engines, and a menu laid out over the surface is in its way. --%>
+        <ul class={[
+          "absolute inset-x-0 bottom-full hidden flex-col p-2 group-open:flex",
+          "border-t-[length:var(--sys-border-width-component)] border-border-strong",
+          "bg-surface-overlay"
+        ]}>
+          <li :for={{slug, noun, glyph, what, at} <- @more}>
+            <.more_tab
+              slug={slug}
+              noun={noun}
+              glyph={glyph}
+              what={what}
+              at={at}
+              current={@mode == slug}
+            />
+          </li>
+        </ul>
+      </details>
     </nav>
     """
+  end
+
+  attr :slug, :string, required: true
+  attr :noun, :string, required: true
+  attr :glyph, :string, required: true
+  attr :what, :string, required: true
+  attr :at, :string, default: nil
+  attr :current, :boolean, required: true
+
+  defp more_tab(%{at: nil} = assigns) do
+    ~H"""
+    <button
+      type="button"
+      disabled
+      id={"tab-#{@slug}"}
+      aria-describedby={"tab-#{@slug}-why"}
+      class={[more_face(false), "w-full disabled:opacity-100 text-on-surface-muted"]}
+    >
+      <.icon name={@glyph} />
+      <span>{@noun}</span>
+    </button>
+    <p id={"tab-#{@slug}-why"} class="sr-only">
+      {@noun} shows {@what}. This deployment serves no surface for it.
+    </p>
+    """
+  end
+
+  defp more_tab(assigns) do
+    ~H"""
+    <.link
+      id={"tab-#{@slug}"}
+      navigate={@at}
+      aria-current={@current && "page"}
+      class={more_face(@current)}
+    >
+      <.icon name={@glyph} />
+      <span>{@noun}</span>
+    </.link>
+    """
+  end
+
+  # A row of the menu, the current one marked by A.8.3's separate indicator on its
+  # starting edge as the rail's is, and the others padded by its width.
+  defp more_face(current) do
+    [
+      "min-h-target-touch flex items-center gap-3 rounded-md pe-3 text-body-md",
+      if(current,
+        do: [
+          "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong",
+          "bg-fill-subtle text-on-surface-strong"
+        ],
+        else:
+          "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))] text-on-surface-strong"
+      )
+    ]
   end
 
   attr :slug, :string, required: true
@@ -921,15 +1022,14 @@ defmodule PluteusWeb.Chrome do
     """
   end
 
-  # Each tab takes the width its own name needs and the bar scrolls past the edge, rather
-  # than every tab taking a seventh of a phone and every name being cut in half.
+  # The five share the bar's width equally.
   #
   # The current tab is marked by a bar along its top edge (A.8.3's separate indicator),
   # which only it carries — an ink step is colour, and under forced colours every tab's ink
   # is the system's. The others take the bar's width as padding, so nothing moves.
   defp tab_face(current) do
     [
-      "shrink-0 min-h-target-touch min-w-20 flex flex-col items-center justify-center gap-1",
+      "grow basis-0 min-w-0 min-h-target-touch flex flex-col items-center justify-center gap-1",
       "px-3 pb-2 text-caption",
       if(current,
         do: [
