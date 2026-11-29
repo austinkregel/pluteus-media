@@ -471,6 +471,82 @@ defmodule Pluteus.Browse.Entries do
   def credited_works, do: from(c in subquery(creditors()), select: c.res_id)
 
   @doc """
+  The works some date is recorded for, by `dates/0`. What the decade axis's `"none"` and
+  the No date recorded door both count the rest of, so the two cannot disagree.
+  """
+  @spec dated_works() :: Ecto.Query.t()
+  def dated_works, do: from(d in subquery(dates()), select: d.res_id)
+
+  @doc """
+  Every place each work was made in, and every place containing one of those, outward.
+
+  A place of capture is recorded as finely as the evidence went, and a person narrowing
+  by a country means everything made anywhere in it: a photograph recorded at a street
+  corner is one of the household's pictures from that city and from that country too. So
+  a work carries the place recorded and each place containing it, and selecting any of
+  them holds it.
+
+  A place recorded as within one it contains would recurse without end; the union keeps
+  each pair once, so the walk stops where it has been rather than going round.
+  """
+  @spec places() :: Ecto.Query.t()
+  def places do
+    capture = Refinements.name!("place-of-capture")
+    within = Refinements.name!("place-within-place")
+
+    captured =
+      from a in subquery(Association.in_force()),
+        where: a.refinement == ^capture,
+        select: %{work_id: a.subject_id, place_id: a.object_id}
+
+    outward =
+      from a in subquery(Association.in_force()),
+        join: p in "placed",
+        on: p.place_id == a.subject_id,
+        where: a.refinement == ^within,
+        select: %{work_id: p.work_id, place_id: a.object_id}
+
+    from(p in "placed",
+      select: %{
+        res_id: type(p.work_id, Ecto.UUID),
+        value: type(p.place_id, :string)
+      }
+    )
+    |> recursive_ctes(true)
+    |> with_cte("placed", as: ^union(captured, ^outward))
+  end
+
+  @doc """
+  The works some place of capture is recorded for.
+  """
+  @spec placed_works() :: Ecto.Query.t()
+  def placed_works do
+    capture = Refinements.name!("place-of-capture")
+
+    from a in subquery(Association.in_force()),
+      where: a.refinement == ^capture,
+      select: a.subject_id
+  end
+
+  @doc """
+  The value an axis carries for a work that records nothing on it.
+
+  An absence is a value of its own axis rather than a filter beside them, because that is
+  what a person reading the axis is asking: the decades and Undated are the answers to
+  when something was made, and a narrowing to the 1940s or Undated is both at once. The
+  token is one no axis's own vocabulary admits — a decade ends in `s`, a person and a
+  place are identifiers, and no category is called this.
+  """
+  @spec none() :: String.t()
+  def none, do: "none"
+
+  @doc """
+  The axes on which a work can record nothing, and so carry `none/0`.
+  """
+  @spec absent_on() :: [String.t()]
+  def absent_on, do: ~w(category decade person place)
+
+  @doc """
   The axes this release can narrow on. The rest are named and inert.
   """
   @spec narrowable_axes() :: [String.t()]
@@ -543,16 +619,39 @@ defmodule Pluteus.Browse.Entries do
     end
   end
 
-  defp values_of("category"), do: effective_categories()
-  defp values_of("decade"), do: decades()
+  defp values_of("category"), do: or_none(effective_categories(), "category")
+  defp values_of("decade"), do: or_none(decades(), "decade")
   defp values_of("year"), do: years()
   defp values_of("arrived"), do: arrival_days()
-  defp values_of("person"), do: creditors()
+  defp values_of("person"), do: or_none(creditors(), "person")
+  defp values_of("place"), do: or_none(places(), "place")
+
+  # An axis's values and its absence, as one relation. The values are read through a
+  # subquery first, because a union takes the ordering of its left side as its own, and a
+  # category's effective row is chosen by an ordering that names that side's table.
+  defp or_none(values, axis) do
+    from(v in subquery(values), select: %{res_id: v.res_id, value: v.value})
+    |> union(^recording_none(axis))
+  end
+
+  # The works an axis records nothing for, carrying the axis's absence as their value. Each
+  # is the complement of the relation the axis's values are read from, so a work is either
+  # some value of the axis or this one and never both or neither.
+  defp recording_none(axis) do
+    from w in Work,
+      where: w.id not in subquery(recorded_on(axis)),
+      select: %{res_id: w.id, value: type(^none(), :string)}
+  end
+
+  defp recorded_on("category"), do: from(c in subquery(effective_categories()), select: c.res_id)
+  defp recorded_on("decade"), do: dated_works()
+  defp recorded_on("person"), do: credited_works()
+  defp recorded_on("place"), do: placed_works()
 
   # Disjunctive within the axis: a work carrying any of the values is held. Matched
   # through a subquery rather than a join, so a work carrying two of them is held once.
   defp on({axis, values}, query)
-       when axis in ["category", "decade", "year", "arrived", "person"] do
+       when axis in ["category", "decade", "year", "arrived", "person", "place"] do
     carrying =
       from v in subquery(values_of(axis)), where: v.value in ^values, select: v.res_id
 
