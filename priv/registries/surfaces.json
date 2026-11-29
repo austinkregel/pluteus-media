@@ -389,6 +389,12 @@
     }
   },
 
+  "seek_intervals": {
+    "for": "How far one press of the seek pair moves a player's position, in milliseconds: back ten seconds and forward thirty, the intervals A.8.7 names the pair's glyphs for and draws on them at 24 px. Apart from the slider's steps, which are §12.3's granularities and are the same in either direction.",
+    "back": 10000,
+    "forward": 30000
+  },
+
   "audio_codec_names": {
     "for": "What a person calls the codec an audio stream is encoded in, keyed by the name the probe reports. A surface saying what a holding is held as says it in these words (§8.5): the probe's own identifier is the model's vocabulary. Keyed codecs are the audio ones the ingest registry classifies; a prefix names a family the probe reports one identifier per sample layout for. A codec named in neither is one nothing here has met, and a surface raises rather than printing the identifier.",
     "of_codec": {
