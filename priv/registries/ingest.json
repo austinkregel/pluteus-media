@@ -51,7 +51,10 @@
         "discart",
         "cdart",
         "logo",
+        "clearlogo",
         "clearart",
+        "keyart",
+        "characterart",
         "landscape",
         "series",
         "default"
