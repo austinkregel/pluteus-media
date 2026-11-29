@@ -274,7 +274,8 @@ defmodule PluteusWeb.TransportTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      assert has_element?(live, ~s|a[data-phx-link="patch"][aria-label^="Remove the facet"]|)
+      live |> element(~s|button[aria-label^="Remove the facet"]|) |> render_click()
+      assert_patch(live, "/everything")
     end
 
     # The entity URI still answers both representations, but the fork is a plug now, so
