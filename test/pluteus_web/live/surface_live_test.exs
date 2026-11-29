@@ -9,13 +9,16 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
   use PluteusWeb.ConnCase, async: true
 
+  import Ecto.Query, only: [from: 2]
   import Pluteus.IngestFixtures
 
   alias Pluteus.Annotations
   alias Pluteus.Annotations.Annotation
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
+  alias Pluteus.Catalog.Refinements
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Normalize
@@ -1469,7 +1472,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
       assert has_element?(live, "#release-said", "Columbia")
-      assert has_element?(live, "#release-stated", "label as the files' tags state")
+
+      assert has_element?(
+               live,
+               "#release-stated",
+               "The label and the date as the files' tags state them"
+             )
+
       assert has_element?(live, "#release-facts", "Ripped from")
       assert has_element?(live, "#release-facts", "CD")
     end
@@ -1536,19 +1545,17 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
-      live |> element("#release-not-right") |> render_click()
-
-      live
-      |> form("#release-naming", %{"name" => "Kind of Blue (Legacy Edition)"})
-      |> render_submit()
+      corrected(live, %{"name" => "Kind of Blue (Legacy Edition)"})
 
       assert has_element?(live, "#release-name", "Kind of Blue (Legacy Edition)")
 
       assert has_element?(
                live,
-               "#release-named",
-               "Named #{isolated("Kind of Blue (Legacy Edition)")}."
+               "#release-recorded",
+               "Recorded the name. The files' tags are kept as they were."
              )
+
+      assert has_element?(live, "#release-stated", "The name as corrected here on ")
 
       {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1561,8 +1568,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
       for name <- ["Kind of Blue (Legacy Edition)", "Kind of Blue"] do
-        live |> element("#release-not-right") |> render_click()
-        live |> form("#release-naming", %{"name" => name}) |> render_submit()
+        corrected(live, %{"name" => name})
       end
 
       {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
@@ -1570,6 +1576,81 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(again, "#release-name", "Kind of Blue")
       refute has_element?(again, "#release-name", "Legacy Edition")
     end
+
+    test "the date is corrected where it is shown, and put back to what the tags say",
+         %{conn: conn, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      corrected(live, %{"issued" => "1997-03-04"})
+
+      assert has_element?(live, "#release-said", "1997")
+      refute has_element?(live, "#release-said", "1959")
+      assert has_element?(live, "#release-stated", "The date as corrected here on ")
+
+      live |> element("#release-not-right") |> render_click()
+      live |> element("#release-put-back-issued") |> render_click()
+
+      assert has_element?(live, "#release-said", "1959")
+      assert has_element?(live, "#release-recorded", "Put back what the tags say of the date.")
+    end
+
+    # The label is found among the labels known here, or named as one of its own, as a
+    # reading's publisher is.
+    test "the label is corrected by finding one known here or naming a new one",
+         %{conn: conn, release: release} do
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      live |> element("#release-not-right") |> render_click()
+
+      assert has_element?(live, "#release-correct-issuer legend", "Label")
+
+      live
+      |> form("#release-correcting", %{"find" => %{"issuer" => "Blue Note"}})
+      |> render_change(%{"_target" => ["find", "issuer"]})
+
+      assert has_element?(
+               live,
+               "#release-found-issuer",
+               "No label here is known by that name."
+             )
+
+      live |> element("#release-offer-issuer-new-blue-note") |> render_click()
+      live |> form("#release-correcting") |> render_submit()
+
+      assert has_element?(live, "#release-said", isolated("Blue Note"))
+      assert has_element?(live, "#release-recorded", "Recorded the label.")
+    end
+
+    # A release held as a file per track carries its date on each track, and tracks that
+    # state different dates leave no one date for the field to begin from.
+    test "tracks stating different dates are said beneath the date, and none is chosen",
+         %{conn: conn, library: library, release: release} do
+      freddie = library.songs["02 Freddie.flac"]
+      dated = Refinements.name!("time-of-publication-or-manufacture")
+
+      Pluteus.Actor.as(Principals.system!().id, fn ->
+        {_count, _} =
+          Repo.delete_all(
+            from a in Association,
+              where: a.subject_id == ^freddie and a.refinement == ^dated
+          )
+
+        {:ok, _} =
+          Catalog.associate(freddie, Place.time_span_for("1958-11-30"), dated, :automatic)
+      end)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+      live |> element("#release-not-right") |> render_click()
+
+      assert has_element?(live, ~s|#release-correct-issued[value=""]|)
+      assert has_element?(live, "#release-correct-issued-from", "The files' tags state two: ")
+    end
+  end
+
+  # Opens a release's correction, changes what is given, and records it.
+  defp corrected(live, changes) do
+    live |> element("#release-not-right") |> render_click()
+    live |> form("#release-correcting", changes) |> render_submit()
   end
 
   describe "§12.1, §12.3. A container of pages is read one page at a time" do
