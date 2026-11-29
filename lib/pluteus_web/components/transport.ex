@@ -346,9 +346,12 @@ defmodule PluteusWeb.Transport do
 
   # A native range with a step: §17.5 forbids requiring a drag, and A.2.7 assigns
   # semantic colour from element semantics, which a div with a role does not receive.
+  #
+  # At every width: §12.3 asks for volume on the transport, and a phone is where a person
+  # most often has no other control of it to hand. Narrower there, beside mute.
   defp volume(assigns) do
     ~H"""
-    <div class="hidden items-center gap-2 sm:flex">
+    <div class="flex items-center gap-2">
       <label for="transport-volume" class="sr-only">Volume</label>
       <input
         type="range"
@@ -358,7 +361,7 @@ defmodule PluteusWeb.Transport do
         step="5"
         value="100"
         aria-valuetext="100 per cent"
-        class="min-h-target-touch w-24 accent-fill-solid"
+        class="min-h-target-touch w-16 sm:w-24 accent-fill-solid"
       />
     </div>
     """
