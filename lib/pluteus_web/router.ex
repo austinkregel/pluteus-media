@@ -110,9 +110,9 @@ defmodule PluteusWeb.Router do
   end
 
   # §9.2's modes. One LiveView answers every mode with the mode as its `live_action`, so a
-  # mode gaining a surface is a route rather than another page. Only the one that has a
-  # surface has a route: a route to an unbuilt one would answer nothing, and the chrome
-  # renders the other six disabled carrying the reason instead (§17.3).
+  # mode gaining a surface is a route rather than another page. Only a mode with an
+  # address has a route: a route to an unbuilt one would answer nothing, so the chrome
+  # renders a mode with none disabled, carrying the reason instead (§17.3).
   #
   # The live session carries only the session shape `PluteusWeb.Interface` owns. The
   # identity hook is declared by `PluteusWeb.surface/0` rather than here, so it holds
