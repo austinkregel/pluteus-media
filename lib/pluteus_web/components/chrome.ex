@@ -322,7 +322,9 @@ defmodule PluteusWeb.Chrome do
           "bg-surface-overlay text-body-md text-on-surface-strong"
         ]}
       >
-        <span class="grow" dir={axis == "person" && "auto"}>{label(axis, value, @labels)}</span>
+        <span class="grow" dir={identified?(axis, value) && "auto"}>
+          {label(axis, value, @labels)}
+        </span>
         <.icon name="hero-x-mark-micro" />
       </.link>
     </div>
@@ -360,6 +362,20 @@ defmodule PluteusWeb.Chrome do
   # mode*, or of a search, and removing one leaves neither.
   defp without(query, axis, value), do: address(Query.widen(query, axis, value))
 
+  @doc """
+  What a narrowing to an axis's absence is called: the holdings recording nothing on it.
+  The one wording of each, so a rail chip, a band and a heading say the same thing.
+  """
+  @spec absent(String.t()) :: String.t()
+  def absent("category"), do: "No kind recorded"
+  def absent("decade"), do: "Undated"
+  def absent("person"), do: "Nobody named yet"
+  def absent("place"), do: "No place recorded"
+
+  @none Pluteus.Browse.Entries.none()
+
+  defp label(axis, @none, _labels), do: absent(axis)
+
   # A category reaches a person as the noun they would use, never as the model's own
   # spelling of it. Only the first character is raised, so a value carrying a proper noun
   # survives.
@@ -377,13 +393,21 @@ defmodule PluteusWeb.Chrome do
   # An agent is carried as its identifier and reaches a person as the name it is known by,
   # which the surface resolved for every agent its query narrows by.
   defp label("person", value, labels), do: Map.fetch!(labels, value)
+  defp label("place", value, labels), do: Map.fetch!(labels, value)
 
   defp label(_axis, value, _labels), do: value
 
-  # The label as a sentence carries it: a person's name isolated from the words around it
-  # ([spec-10] §7), and a category, a year or a day as it is.
-  defp said_label("person", value, labels),
-    do: PluteusWeb.Words.isolated(label("person", value, labels))
+  # A name the household gave, which may run in either direction, rather than words this
+  # interface says.
+  defp identified?(_axis, @none), do: false
+  defp identified?(axis, _value), do: axis in ["person", "place"]
+
+  # The label as a sentence carries it: a person's or a place's name isolated from the
+  # words around it ([spec-10] §7), and a category, a year or a day as it is.
+  defp said_label(axis, @none, _labels), do: absent(axis)
+
+  defp said_label(axis, value, labels) when axis in ["person", "place"],
+    do: PluteusWeb.Words.isolated(label(axis, value, labels))
 
   defp said_label(axis, value, labels), do: label(axis, value, labels)
 
