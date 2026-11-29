@@ -371,6 +371,18 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert html =~ "Nothing you have looked at"
     end
+
+    test "it opens onto what the person asking has not looked at", %{conn: conn} do
+      photo = holding("photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+      assert has_element?(live, ~s|a[href="/everything?looked=no"]|, "Nothing you have looked at")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?looked=no")
+
+      assert has_element?(live, "#select-#{photo}")
+      assert has_element?(live, "#narrowed-looked-no", "Not looked at by you")
+    end
   end
 
   describe "§17.3. A door renders as whatever is actually behind it" do
