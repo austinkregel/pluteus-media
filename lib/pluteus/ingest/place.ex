@@ -942,7 +942,15 @@ defmodule Pluteus.Ingest.Place do
   """
   @spec recognize_companion(Acquisition.t()) ::
           :recognized | :already | :not_a_companion | :corrected | :purged
+  # A purged holding's bytes are gone with it, so it is answered before they are read.
   def recognize_companion(%Acquisition{state: :placed} = acquisition) do
+    case Lifecycle.state(acquisition.digital_item_id) do
+      {:purged, _res, _tombstone} -> :purged
+      _live_or_recycled -> recognized(acquisition)
+    end
+  end
+
+  defp recognized(acquisition) do
     kind =
       Registry.companion_kind(
         Path.basename(acquisition.inbox_path),
@@ -952,17 +960,7 @@ defmodule Pluteus.Ingest.Place do
     cond do
       acquisition.companion_kind != nil -> :already
       kind == nil -> :not_a_companion
-      true -> recognized(acquisition, kind)
-    end
-  end
-
-  defp recognized(acquisition, kind) do
-    case Lifecycle.state(acquisition.digital_item_id) do
-      {:purged, _res, _tombstone} ->
-        :purged
-
-      _live_or_recycled ->
-        unless_corrected(acquisition, Catalog.work_of(acquisition.digital_item_id), kind)
+      true -> unless_corrected(acquisition, Catalog.work_of(acquisition.digital_item_id), kind)
     end
   end
 
