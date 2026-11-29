@@ -89,6 +89,24 @@ defmodule Pluteus.Corpus.Gazetteer do
     one("SELECT geonameid, name FROM geonames.countries WHERE iso = $1", [country_code])
   end
 
+  @doc """
+  Where each of many places the gazetteer holds is, by its identifier: its latitude and
+  longitude as the publisher states them. A place the snapshot does not hold is absent
+  from the answer rather than placed anywhere.
+  """
+  @spec positions([pos_integer()]) :: %{pos_integer() => {float(), float()}}
+  def positions([]), do: %{}
+
+  def positions(geonameids) do
+    %{rows: rows} =
+      Repo.query!(
+        "SELECT geonameid, latitude, longitude FROM geonames.places WHERE geonameid = ANY($1)",
+        [geonameids]
+      )
+
+    Map.new(rows, fn [geonameid, latitude, longitude] -> {geonameid, {latitude, longitude}} end)
+  end
+
   defp one(sql, parameters) do
     case Repo.query!(sql, parameters).rows do
       [] -> nil
