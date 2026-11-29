@@ -21,6 +21,7 @@ defmodule Pluteus.AnalysisTest do
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.Jobs
+  alias Pluteus.Lifecycle
   alias Pluteus.Principals
   alias Pluteus.Representation.Absence
   alias Pluteus.StorageFixtures
@@ -128,6 +129,20 @@ defmodule Pluteus.AnalysisTest do
 
       assert [%{input_id: input_id, stream: nil}] = Analysis.inputs()
       assert input_id == manifestation_of(track)
+    end
+
+    test "a purged holding is no longer an input, though its acquisition stays placed",
+         %{inbox: inbox} do
+      [gone, kept] =
+        ingest!(inbox, %{"a.flac" => media!(:flac), "b.flac" => media!(:flac, frequency: 600)})
+
+      {:ok, recycling} = Lifecycle.recycle(gone.digital_item_id, Principals.system!().id)
+      {:ok, _purged} = Lifecycle.purge(recycling, DateTime.utc_now())
+
+      assert %{state: :placed} = Ingest.get_acquisition!(gone.id)
+      assert [%{input_id: input_id}] = Analysis.inputs()
+      assert input_id == manifestation_of(kept)
+      assert :ok = perform_job(ScheduleAnalysis, %{})
     end
 
     test "a container is analysed per audio stream, never as a whole", %{inbox: inbox} do
