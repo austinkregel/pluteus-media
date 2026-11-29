@@ -221,23 +221,25 @@ defmodule Pluteus.Browse do
         do: {id, nomen.nomen_string}
   end
 
-  # A facet value that is an identifier reaches a person as the name it is known by: each
-  # agent the axis offers, and each the query is narrowed by, since the chip that removes a
-  # narrowing names it whether or not the axis still offers it. The names come through
-  # resolution under the requesting principal's own profile, for the same reason a row's do.
-  defp labelled(facets, query, profile) do
-    offered =
-      case facets["person"] do
-        {:available, values} -> Enum.map(values, &elem(&1, 0))
-        _nothing_identified -> []
-      end
+  # The axes whose values are identifiers: an agent and a place.
+  @identified ~w(person place)
 
-    narrowed = Map.get(query.facets, "person", [])
-    ids = Enum.uniq(offered ++ narrowed)
+  # A facet value that is an identifier reaches a person as the name it is known by: each
+  # agent or place the axis offers, and each the query is narrowed by, since the chip that
+  # removes a narrowing names it whether or not the axis still offers it. The names come
+  # through resolution under the requesting principal's own profile, for the same reason a
+  # row's do. The absence is not an identifier, and the surface says it in words.
+  defp labelled(facets, query, profile) do
+    ids =
+      @identified
+      |> Enum.flat_map(fn axis -> offered_on(facets[axis]) ++ Map.get(query.facets, axis, []) end)
+      |> Enum.uniq()
+      |> List.delete(Entries.none())
+
     resolved = Resolution.resolve_many(ids, profile)
 
-    # An agent is named when it is minted, so one with no name the profile sees is the
-    # broken invariant `Resolution.resolve/2` raises on, not a value to stand an
+    # An agent or a place is named when it is minted, so one with no name the profile sees
+    # is the broken invariant `Resolution.resolve/2` raises on, not a value to stand an
     # identifier in for.
     case ids -- Map.keys(resolved) do
       [] ->
@@ -245,9 +247,12 @@ defmodule Pluteus.Browse do
 
       unnamed ->
         raise Resolution.NoNomenError,
-          message: "the agents #{Enum.join(unnamed, ", ")} carry no nomen visible to this profile"
+          message: "#{Enum.join(unnamed, ", ")} carry no nomen visible to this profile"
     end
   end
+
+  defp offered_on({:available, values}), do: Enum.map(values, &elem(&1, 0))
+  defp offered_on(_nothing_identified), do: []
 
   # Which of spec-01 §3.1's three agent kinds each credited agent is, which is what its
   # address is built from: an artist, a person and a collective agent are three paths.
@@ -255,7 +260,7 @@ defmodule Pluteus.Browse do
   defp kinded(facets) do
     case facets["person"] do
       {:available, [_one | _more] = values} ->
-        ids = Enum.map(values, &elem(&1, 0))
+        ids = values |> Enum.map(&elem(&1, 0)) |> List.delete(Entries.none())
 
         Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
 
