@@ -50,7 +50,7 @@ defmodule PluteusWeb.Chrome do
     {"recently_added", "Recently added", "hero-plus-mini", "what arrived most recently",
      "/recently-added"},
     {"people", "People", "hero-user-mini", "who made or appears in what you hold", "/people"},
-    {"places", "Places", "hero-map-pin-mini", "where a holding was made", nil},
+    {"places", "Places", "hero-map-pin-mini", "where a holding was made", "/places"},
     {"time", "Time", "hero-clock-mini", "when a holding was made", "/time"},
     {"sets", "Sets", "hero-rectangle-stack-mini", "the groupings a holding belongs to", "/sets"},
     {"everything", "Everything", "hero-squares-2x2-mini", "the whole catalogue", "/everything"}
