@@ -323,6 +323,22 @@ defmodule Pluteus.Browse.Entries do
   end
 
   @doc """
+  The effective category of each of many works, keyed by work. A work no category is
+  recorded for is absent.
+  """
+  @spec categories_of([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => String.t()}
+  def categories_of([]), do: %{}
+
+  def categories_of(work_ids) do
+    Repo.all(
+      from c in subquery(effective_categories()),
+        where: c.res_id in ^work_ids,
+        select: {c.res_id, c.value}
+    )
+    |> Map.new()
+  end
+
+  @doc """
   The same selection with each work's effective category beside it, bound as `:category`.
 
   Both a narrowing and a count read the category through this, so neither is free to
