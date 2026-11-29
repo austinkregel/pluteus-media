@@ -52,11 +52,9 @@ defmodule Pluteus.Browse.Unfinished do
 
   alias Pluteus.Assets
   alias Pluteus.Browse.Entries
-  alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.Expression
-  alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Work
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Events.Event
@@ -78,7 +76,7 @@ defmodule Pluteus.Browse.Unfinished do
         from [work: w] in Entries.base(),
           select: %{
             unverified: subquery(unverified()),
-            undated: filter(count(w.id), not exists(embodies_one_of(dated()))),
+            undated: filter(count(w.id), w.id not in subquery(Entries.dated_works())),
             unkinded: filter(count(w.id), not exists(Entries.records_a_kind())),
             unexamined: filter(count(w.id), w.id not in subquery(looked_at(principal_id))),
             undecided: subquery(undecided())
@@ -151,23 +149,6 @@ defmodule Pluteus.Browse.Unfinished do
     from i in DigitalItem,
       where: i.id in subquery(overdue),
       select: count(i.id, :distinct)
-  end
-
-  # A date is recorded against the manifestation that was issued, so a holding is undated
-  # where nothing it embodies carries the relation.
-  defp dated do
-    refinement = Refinements.name!("time-of-publication-or-manufacture")
-
-    from a in Association, where: a.refinement == ^refinement, select: a.subject_id
-  end
-
-  defp embodies_one_of(manifestations) do
-    from x in Expression,
-      join: e in Embodiment,
-      on: e.expression_id == x.id,
-      where: parent_as(:work).id == x.work_id,
-      where: e.manifestation_id in subquery(manifestations),
-      select: 1
   end
 
   defp undecided do
