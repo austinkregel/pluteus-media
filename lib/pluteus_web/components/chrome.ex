@@ -33,6 +33,10 @@ defmodule PluteusWeb.Chrome do
   alias Pluteus.Browse.Query
   alias Pluteus.Dedup
   alias Pluteus.Ingest
+  alias Pluteus.Surfaces.Registry, as: Surfaces
+
+  # What a narrowing to an axis's absence carries, which the rail says in words.
+  @none Pluteus.Browse.Entries.none()
 
   # Each glyph is the whole name of the drawing at the band the chrome renders it in.
   # A.9.5 admits no name assembled at a call site, because a class or a name built at run
@@ -295,41 +299,66 @@ defmodule PluteusWeb.Chrome do
 
       <%!-- §9.5: the term is one more narrowing, carried here with the rest. Removing it
             leaves the search for the mode it was searching, with the facets still on. --%>
-      <.link
+      <button
         :if={@query.term}
+        type="button"
         id="narrowed-term"
-        patch={address(Query.search(@query, nil))}
+        phx-click="remove-term"
         aria-label={"Remove the search for #{PluteusWeb.Words.isolated(@query.term)}"}
-        class={[
-          "min-h-target-touch flex items-center gap-2 rounded-full ps-4 pe-3",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "bg-surface-overlay text-body-md text-on-surface-strong"
-        ]}
+        class={applied_chip()}
       >
         <.icon name="hero-magnifying-glass-micro" />
-        <span class="grow truncate">“<bdi>{@query.term}</bdi>”</span>
+        <span class="grow truncate text-start">“<bdi>{@query.term}</bdi>”</span>
         <.icon name="hero-x-mark-micro" />
-      </.link>
+      </button>
 
-      <.link
+      <%!-- A.9.3: a facet chip is a button, one per active facet, each removable alone. --%>
+      <button
         :for={{axis, value} <- @narrowings}
+        type="button"
         id={"narrowed-#{axis}-#{value}"}
-        patch={without(@query, axis, value)}
+        phx-click="remove-facet"
+        phx-value-axis={axis}
+        phx-value-choice={value}
         aria-label={"Remove the facet #{said_label(axis, value, @labels)}"}
-        class={[
-          "min-h-target-touch flex items-center gap-2 rounded-full ps-4 pe-3",
-          "border-[length:var(--sys-border-width-component)] border-border-strong",
-          "bg-surface-overlay text-body-md text-on-surface-strong"
-        ]}
+        class={applied_chip()}
       >
-        <span class="grow" dir={identified?(axis, value) && "auto"}>
+        <.chip_glyph axis={axis} value={value} />
+        <span class="grow text-start" dir={identified?(axis, value) && "auto"}>
           {label(axis, value, @labels)}
         </span>
         <.icon name="hero-x-mark-micro" />
-      </.link>
+      </button>
     </div>
     """
   end
+
+  # A.4.3's pill: a facet already applied, at the full radius and the strong edge.
+  defp applied_chip do
+    [
+      "min-h-target-touch flex items-center gap-2 rounded-full ps-4 pe-3",
+      "border-[length:var(--sys-border-width-component)] border-border-strong",
+      "bg-surface-overlay text-body-md text-on-surface-strong"
+    ]
+  end
+
+  # A kind carries its category's glyph in its class hue, as its tile does, so the chip is
+  # recognised as the same thing that was chosen.
+  attr :axis, :string, required: true
+  attr :value, :string, required: true
+
+  defp chip_glyph(%{axis: "category"} = assigns) when assigns.value != @none do
+    assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.value))
+
+    ~H"""
+    <.icon name={micro(@mark.glyph)} class={["shrink-0", PluteusWeb.Picture.hue(@mark.class)]} />
+    """
+  end
+
+  defp chip_glyph(assigns), do: ~H""
+
+  # The registry names a kind's glyph at the 24 grid; a chip draws the 16.
+  defp micro(glyph), do: glyph <> "-micro"
 
   @doc """
   The address a query is shown at: its mode's own, carrying the facets, or the search
@@ -358,10 +387,6 @@ defmodule PluteusWeb.Chrome do
   defp with_params(at, params) when params == %{}, do: at
   defp with_params(at, params), do: at <> "?" <> URI.encode_query(params)
 
-  # The address of the same query with one value gone. A narrowing is a narrowing *of a
-  # mode*, or of a search, and removing one leaves neither.
-  defp without(query, axis, value), do: address(Query.widen(query, axis, value))
-
   @doc """
   What a narrowing to an axis's absence is called: the holdings recording nothing on it.
   The one wording of each, so a rail chip, a band and a heading say the same thing.
@@ -372,19 +397,12 @@ defmodule PluteusWeb.Chrome do
   def absent("person"), do: "Nobody named yet"
   def absent("place"), do: "No place recorded"
 
-  @none Pluteus.Browse.Entries.none()
-
   defp label(axis, @none, _labels), do: absent(axis)
   defp label("looked", "no", _labels), do: "Not looked at by you"
 
-  # A category reaches a person as the noun they would use, never as the model's own
-  # spelling of it. Only the first character is raised, so a value carrying a proper noun
-  # survives.
-  defp label("category", value, _labels) do
-    <<first::utf8, rest::binary>> = String.replace(value, "_", " ")
-
-    String.upcase(<<first::utf8>>) <> rest
-  end
+  # A category reaches a person as the noun they would use for the things it holds, the
+  # one its tile is named by, never as the model's own spelling of it.
+  defp label("category", value, _labels), do: Surfaces.category_icon(value).name
 
   # A day is carried as the address spells it and read as a person writes it.
   defp label("arrived", value, _labels) do
