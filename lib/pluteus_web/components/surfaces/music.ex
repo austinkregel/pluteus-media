@@ -417,10 +417,7 @@ defmodule PluteusWeb.Surfaces.Music do
 
   defp state(assigns) do
     ~H"""
-    <span class="inline-flex items-center gap-2 text-on-surface-muted">
-      <.icon name={"state-" <> String.replace(@state, "_", "-") <> "-micro"} />
-      {Absence.words(@state)}
-    </span>
+    <Absence.statement state={@state} />
     """
   end
 
