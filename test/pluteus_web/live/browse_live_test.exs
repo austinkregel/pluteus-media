@@ -353,6 +353,34 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "not yet examined"
     end
 
+    test "the heading says what is shown and when it was made", %{conn: conn} do
+      dated(holding("scan"), "1943")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan&decade=1940s")
+      assert has_element?(live, "h1", "Scans from the 1940s")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?decade=1940s,none")
+      assert has_element?(live, "h1", "Everything from the 1940s or undated")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?decade=none")
+      assert has_element?(live, "h1", "Everything with no date recorded")
+    end
+
+    test "the standing says how many credit nobody and the order they are in",
+         %{conn: conn} do
+      holding("scan")
+      credited = holding("scan")
+      :ok = Credits.record({:work, credited}, :artist, [{"Eleanor", nil}])
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+
+      assert has_element?(live, "#rows-standing", "1 credits nobody yet")
+      assert has_element?(live, "#rows-standing", "in the order they were catalogued")
+
+      {:ok, live, _html} = live(conn, ~p"/recently-added")
+      assert has_element?(live, "#rows-standing", "most recently arrived first")
+    end
+
     test "the unnarrowed surface carries no chips", %{conn: conn} do
       holding("document")
 
