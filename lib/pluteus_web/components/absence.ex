@@ -78,17 +78,32 @@ defmodule PluteusWeb.Absence do
   def states, do: @words |> Map.keys() |> Enum.sort()
 
   @doc """
-  An absence, in words, in the place the value would have gone.
+  The name of A.8.8's marker for a state, at the size the words beside it are set in.
+  """
+  @spec glyph(String.t()) :: String.t()
+  def glyph(state) do
+    _worded = words(state)
+
+    "state-" <> String.replace(state, "_", "-") <> "-micro"
+  end
+
+  @doc """
+  An absence, in words, in the place the value would have gone, under A.8.8's marker for
+  its state.
 
   Muted rather than hidden: it is the value's own place and it reaches assistive
-  technology as content, which §5.3 requires of it.
+  technology as content, which §5.3 requires of it. The marker goes with the words
+  wherever they go, because A.8.8 makes every state but *held* marked — and *not yet
+  examined* above all, which would otherwise read as a value never computed.
   """
   attr :state, :string, required: true
   attr :class, :any, default: nil
 
   def statement(assigns) do
     ~H"""
-    <span class={["text-on-surface-muted", @class]}>{words(@state)}</span>
+    <span class={["inline-flex items-center gap-1 text-on-surface-muted", @class]}>
+      <.icon name={glyph(@state)} class="shrink-0" />{words(@state)}
+    </span>
     """
   end
 
