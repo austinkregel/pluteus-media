@@ -65,6 +65,7 @@ defmodule Pluteus.Browse.Entries do
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Work
   alias Pluteus.Events
+  alias Pluteus.Events.Event
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.Registry
@@ -106,11 +107,10 @@ defmodule Pluteus.Browse.Entries do
   """
   @spec narrow(Ecto.Query.t(), Query.t()) :: Ecto.Query.t()
   def narrow(query, %Query{} = browse) do
-    Enum.reduce(
-      Query.narrowings(browse) |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)),
-      query,
-      &on/2
-    )
+    browse
+    |> Query.narrowings()
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.reduce(query, &on(&1, &2, browse))
   end
 
   @doc """
@@ -529,6 +529,55 @@ defmodule Pluteus.Browse.Entries do
   end
 
   @doc """
+  The works a principal has looked at.
+
+  An event names the res a person acted on — a digital item, a track — and a browse
+  entry is a work, so what they have looked at is the works their own events reach:
+  directly, through an expression, through a manifestation embodying one, or through a
+  digital item carrying that manifestation. Those are `Pluteus.Catalog.works_of_many/1`'s
+  four hops, said as a set rather than as a map — which is the difference that tells
+  where a manifestation embodies expressions of two works. A map answers with one of
+  them because a map holds one value per key; here both were looked at, since the person
+  played the bytes and both works answer for them.
+
+  Over this principal's history alone, which is what keeps the question theirs (§14.3).
+  """
+  @spec looked_at(Ecto.UUID.t()) :: Ecto.Query.t()
+  def looked_at(principal_id) do
+    events = from e in Event, where: e.principal_id == ^principal_id
+
+    directly = from e in events, join: w in Work, on: w.id == e.res_id, select: %{id: w.id}
+
+    through_expressions =
+      from e in events, join: x in Expression, on: x.id == e.res_id, select: %{id: x.work_id}
+
+    through_manifestations =
+      from e in events,
+        join: m in Embodiment,
+        on: m.manifestation_id == e.res_id,
+        join: x in Expression,
+        on: x.id == m.expression_id,
+        select: %{id: x.work_id}
+
+    through_carriers =
+      from e in events,
+        join: d in DigitalItem,
+        on: d.id == e.res_id,
+        join: m in Embodiment,
+        on: m.manifestation_id == d.manifestation_id,
+        join: x in Expression,
+        on: x.id == m.expression_id,
+        select: %{id: x.work_id}
+
+    directly
+    |> union(^through_expressions)
+    |> union(^through_manifestations)
+    |> union(^through_carriers)
+    |> subquery()
+    |> select([reached], reached.id)
+  end
+
+  @doc """
   The value an axis carries for a work that records nothing on it.
 
   An absence is a value of its own axis rather than a filter beside them, because that is
@@ -650,7 +699,7 @@ defmodule Pluteus.Browse.Entries do
 
   # Disjunctive within the axis: a work carrying any of the values is held. Matched
   # through a subquery rather than a join, so a work carrying two of them is held once.
-  defp on({axis, values}, query)
+  defp on({axis, values}, query, _browse)
        when axis in ["category", "decade", "year", "arrived", "person", "place"] do
     carrying =
       from v in subquery(values_of(axis)), where: v.value in ^values, select: v.res_id
@@ -658,7 +707,17 @@ defmodule Pluteus.Browse.Entries do
     from [work: w] in query, where: w.id in subquery(carrying)
   end
 
-  defp on({axis, _values}, _query) do
+  # §14.3: one principal's own looking, never composed with another's. A query naming no
+  # principal raises, for the reason Continue does.
+  defp on({"looked", ["no"]}, _query, %Query{principal_id: nil}) do
+    raise ArgumentError, "what a person has looked at is theirs, and this query names nobody"
+  end
+
+  defp on({"looked", ["no"]}, query, %Query{principal_id: principal_id}) do
+    from [work: w] in query, where: w.id not in subquery(looked_at(principal_id))
+  end
+
+  defp on({axis, _values}, _query, _browse) do
     raise ArgumentError,
           "#{inspect(axis)} is not a facet axis this release narrows on. " <>
             "The axes it narrows on are: #{Enum.join(narrowable_axes(), ", ")}."
