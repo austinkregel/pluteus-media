@@ -59,6 +59,7 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.NotFoundError
   alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Agent
+  alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Surfaces.Song
   alias PluteusWeb.TrackPairs
   alias PluteusWeb.TransportLive
@@ -153,6 +154,7 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:action, action(res, socket.assigns.principal_id, profile))
      |> assign(:surface_at, surface_at(res))
      |> assign(:noun, ComposedName.noun(res.kind))
+     |> assign(:category, category(res))
      |> assign(:addresses, addresses(representation, profile))
      |> assign(:medium, medium(res))
      |> assign(:agent_page, agent_page(res, socket.assigns.principal_id, profile))
@@ -629,14 +631,20 @@ defmodule PluteusWeb.EntityLive do
 
   defp members(_another_kind, _principal_id, _profile), do: []
 
-  defp members_word(%Res{kind: :work} = res) do
-    case Catalog.category_of(res.id, Place.category_scheme()) do
+  defp members_word(res) do
+    case category(res) do
       nil -> nil
       category -> Surfaces.category_icon(category).members
     end
   end
 
-  defp members_word(_another_kind), do: nil
+  # What a work is, which only a work is categorized as.
+  defp category(%Res{kind: :work} = res), do: Catalog.category_of(res.id, Place.category_scheme())
+  defp category(_another_kind), do: nil
+
+  # How many of the members the household holds, of how many the serial arranges.
+  defp held_of(members, word),
+    do: "#{Enum.count(members, & &1.held?)} of #{length(members)} #{word} held"
 
   # §8.4's band 2 for a work that gathers others. §8.1 resolves the action over the thing
   # itself, and a series is not a thing anybody plays — what there is to do with it is to
@@ -946,13 +954,27 @@ defmodule PluteusWeb.EntityLive do
       >
         <Layouts.flash_group flash={@flash} />
 
+        <%!-- §8.4's band 1: what it is — its category's glyph and word where it has one,
+              and for a work that gathers others how many of them are held. --%>
         <header class="mb-10">
-          <p class="text-body-sm text-on-surface-muted">{@noun}</p>
+          <p :if={!@category} class="text-body-sm text-on-surface-muted">{@noun}</p>
+          <p
+            :if={@category}
+            id="entity-kind"
+            class="flex flex-wrap items-center gap-x-1 text-body-sm text-on-surface-muted"
+          >
+            <Medium.kind category={@category} />
+            <span :if={@members != []}>· {held_of(@members, @members_word)}</span>
+          </p>
           <h1 id="entity-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
             {name(@representation)}
           </h1>
-          <p :if={composed?(@representation)} class="mt-1 text-body-sm text-on-surface-muted">
-            No name of its own
+          <p
+            :if={composed?(@representation)}
+            id="entity-name-composed"
+            class="mt-1 text-body-sm text-on-surface-muted"
+          >
+            {Members.composed()}
           </p>
         </header>
 
