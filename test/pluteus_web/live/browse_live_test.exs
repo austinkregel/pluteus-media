@@ -381,6 +381,72 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#rows-standing", "most recently arrived first")
     end
 
+    test "the facets beside the results are toggles, pressed where the query carries them",
+         %{conn: conn} do
+      dated(holding("scan"), "1943")
+      holding("photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+
+      for axis <- ~w(category decade person place) do
+        assert has_element?(live, ~s|#facet-#{axis}[role="group"]|)
+      end
+
+      assert has_element?(live, ~s|button#facet-category-scan[aria-pressed="true"]|, "Scans")
+
+      assert has_element?(
+               live,
+               ~s|button#facet-category-photograph[aria-pressed="false"]|,
+               "Photographs"
+             )
+
+      # A pressed value's count is what the surface holds now, which pressing it gave.
+      assert has_element?(live, "#facet-category-scan", "1")
+
+      # What was chosen leads its group, though every other value's count is larger.
+      [[first] | _rest] =
+        Regex.scan(~r/<button[^>]*id="facet-category-([a-z_]+)"/, render(live),
+          capture: :all_but_first
+        )
+
+      assert first == "scan"
+      assert has_element?(live, "#facet-decade-1940s", "1940s")
+
+      assert has_element?(
+               live,
+               "#facet-place",
+               "No place is recorded for any of these 1 holding."
+             )
+    end
+
+    test "pressing a toggle adds its value, and pressing it again takes it off",
+         %{conn: conn} do
+      holding("scan")
+      holding("photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+
+      live |> element("#facet-category-photograph") |> render_click()
+      assert_patch(live, "/everything?category=photograph%2Cscan")
+
+      live |> element("#facet-category-scan") |> render_click()
+      assert_patch(live, "/everything?category=photograph")
+    end
+
+    test "a value the surface did not offer cannot be pressed", %{conn: conn} do
+      holding("scan")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+      Process.flag(:trap_exit, true)
+
+      assert {{%ArgumentError{message: message}, _stack}, _call} =
+               catch_exit(
+                 render_click(live, "toggle-facet", %{"axis" => "category", "value" => "album"})
+               )
+
+      assert message =~ "not a value this surface offers"
+    end
+
     test "the unnarrowed surface carries no chips", %{conn: conn} do
       holding("document")
 
