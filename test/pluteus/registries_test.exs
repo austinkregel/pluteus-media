@@ -202,6 +202,24 @@ defmodule Pluteus.RegistriesTest do
       end
     end
 
+    # §17.4: a classification is what a container flag establishes, every one that does,
+    # and unknown where none does; nothing is read as `subtitles`.
+    test "a text track's classifications are its container flags', or unknown" do
+      assert Surfaces.classifications_of(["default", "hearing_impaired"]) == ["sdh"]
+      assert Surfaces.classifications_of(["forced", "captions"]) == ["captions", "forced"]
+      assert Surfaces.classifications_of(["default"]) == ["unknown"]
+
+      for classification <- Surfaces.text_track_classifications() do
+        assert is_binary(Surfaces.classification_name(classification))
+      end
+    end
+
+    test "a subtitle codec is pictures or text, and one the registry lists as neither raises" do
+      assert Surfaces.image_subtitle?("hdmv_pgs_subtitle")
+      refute Surfaces.image_subtitle?("subrip")
+      assert_raise ArgumentError, fn -> Surfaces.image_subtitle?("not_a_codec") end
+    end
+
     # A.8.7 draws the pair's glyphs with the intervals on them, ten back and thirty forward.
     test "the seek pair moves back ten seconds and forward thirty" do
       assert Surfaces.seek_intervals() == %{back: 10_000, forward: 30_000}
