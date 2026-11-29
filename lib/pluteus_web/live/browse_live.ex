@@ -29,6 +29,8 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Bulk
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Design.World
+  alias Pluteus.Places
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Representation.Absence, as: Evidence
@@ -81,6 +83,7 @@ defmodule PluteusWeb.BrowseLive do
         {:noreply,
          socket
          |> assign(:surface, surface)
+         |> assign(:mapped, mapped(surface))
          |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
          |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))
          |> assign(:changed, changed(surface, socket.assigns))}
@@ -88,6 +91,14 @@ defmodule PluteusWeb.BrowseLive do
       {:error, refusal} ->
         {:noreply, socket |> put_flash(:error, refused(refusal)) |> assign(:surface, nil)}
     end
+  end
+
+  # Where the places the Places index lists are, which only that index draws: reading the
+  # gazetteer for a surface that shows no map would be a query asked for nothing.
+  defp mapped(surface) do
+    if places?(surface),
+      do: surface.facets["place"] |> offered() |> Enum.map(&elem(&1, 0)) |> Places.mapped(),
+      else: nil
   end
 
   # What each row says of its bytes, for the rows a selection is made from.
@@ -388,6 +399,7 @@ defmodule PluteusWeb.BrowseLive do
         <.doors :if={@surface && gateway?(@surface)} surface={@surface} every_kind={@every_kind} />
         <.spine :if={@surface && spine?(@surface)} surface={@surface} />
         <.agents :if={@surface && agents?(@surface)} surface={@surface} />
+        <.atlas :if={@surface && places?(@surface)} surface={@surface} mapped={@mapped} />
         <.rows
           :if={@surface && listed?(@surface)}
           surface={@surface}
@@ -420,9 +432,11 @@ defmodule PluteusWeb.BrowseLive do
   defp gateway?(surface), do: surface.query.mode == "everything" and not narrowed?(surface)
   defp spine?(surface), do: surface.query.mode == "time" and not narrowed?(surface)
   defp agents?(surface), do: surface.query.mode == "people" and not narrowed?(surface)
+  defp places?(surface), do: surface.query.mode == "places" and not narrowed?(surface)
 
   defp listed?(surface) do
-    not gateway?(surface) and not spine?(surface) and not agents?(surface)
+    not gateway?(surface) and not spine?(surface) and not agents?(surface) and
+      not places?(surface)
   end
 
   defp narrowed?(surface), do: Query.narrowed?(surface.query)
@@ -560,6 +574,164 @@ defmodule PluteusWeb.BrowseLive do
 
   defp agents_said(1), do: "person"
   defp agents_said(_many), do: "people"
+
+  # §9.2's Places, "as a list and as a map". The list is every place a holding was made
+  # in or within, each leading to the holdings made there; the map draws the places of
+  # capture over the land, in a frame that holds them all. Places containing others are
+  # listed and not drawn, because a country's gazetteer point is the middle of it and
+  # would stand for everything inside.
+  #
+  # The map is a picture of the list rather than a second way through it, so it is one
+  # image named for what it shows and the list is where a person goes from: one path a
+  # keyboard and a screen reader walk, not two.
+  attr :surface, :map, required: true
+  attr :mapped, :map, required: true
+
+  defp atlas(assigns) do
+    facet = assigns.surface.facets["place"]
+
+    assigns =
+      assign(assigns,
+        values: offered(facet),
+        unplaced: recording_none(facet),
+        made: assigns.surface.catalogue - recording_none(facet),
+        frame: frame(assigns.mapped.placed)
+      )
+
+    ~H"""
+    <header class="mb-8">
+      <h1 class="text-title-lg font-medium text-on-surface-strong">{showing(@surface)}</h1>
+      <p id="places-said" class="mt-1 text-body-sm text-on-surface-muted">
+        <span class="text-on-surface-strong">{length(@values)}</span>
+        {places_said(length(@values))}, where {@made} of {@surface.catalogue}
+        {holdings(@surface.catalogue)} {were(@made)} made
+      </p>
+    </header>
+
+    <figure :if={@mapped.placed != []} id="places-map" class="mb-8 flex flex-col gap-2">
+      <svg
+        viewBox={@frame}
+        role="img"
+        aria-labelledby="places-map-caption"
+        preserveAspectRatio="xMidYMid meet"
+        class={[
+          "aspect-[2/1] w-full rounded-md bg-surface-base",
+          "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
+        ]}
+      >
+        <path
+          d={World.land()}
+          vector-effect="non-scaling-stroke"
+          class="fill-fill-subtle-strong stroke-border-strong"
+          stroke-width="1"
+        />
+        <path
+          d={World.lakes()}
+          vector-effect="non-scaling-stroke"
+          class="fill-surface-base stroke-border-strong"
+          stroke-width="1"
+        />
+        <circle
+          :for={place <- @mapped.placed}
+          id={"places-map-#{place.place_id}"}
+          cx={place.longitude}
+          cy={-place.latitude}
+          r={marker(@frame)}
+          vector-effect="non-scaling-stroke"
+          class="fill-class-image stroke-surface-base"
+          stroke-width="2"
+        />
+      </svg>
+      <figcaption id="places-map-caption" class="text-body-sm text-on-surface-muted">
+        {drawn_said(@mapped)}
+      </figcaption>
+    </figure>
+
+    <ul :if={@values != []} id="places-list" class="flex flex-col divide-y divide-border-subtle">
+      <li :for={{id, count} <- @values}>
+        <.link
+          id={"places-list-#{id}"}
+          patch={~p"/places?#{%{place: id}}"}
+          class="flex min-h-target-touch items-center gap-3 py-3 hover:bg-fill-subtle-strong"
+        >
+          <.icon name="hero-map-pin-mini" class="shrink-0 text-on-surface-muted" />
+          <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
+            {Map.fetch!(@surface.labels, id)}
+          </span>
+          <span class="shrink-0 font-mono text-caption text-on-surface-muted">{count}</span>
+        </.link>
+      </li>
+    </ul>
+
+    <p :if={@values == []} class="text-body-md text-on-surface-muted">
+      No place is recorded for anything held.
+    </p>
+
+    <p :if={@unplaced > 0} class="mt-6 text-body-sm text-on-surface-muted">
+      <.link
+        id="places-none"
+        patch={~p"/places?#{%{place: Entries.none()}}"}
+        class="underline decoration-border-strong underline-offset-4"
+      >
+        {@unplaced} {holdings(@unplaced)}
+      </.link>
+      {have(@unplaced)} no place recorded.
+    </p>
+    """
+  end
+
+  defp places_said(1), do: "place"
+  defp places_said(_many), do: "places"
+
+  defp drawn_said(%{placed: [_one], unplaced: []}), do: "Where the one place of capture is."
+
+  defp drawn_said(%{placed: placed, unplaced: []}),
+    do: "Where the #{Words.number(length(placed))} places of capture are."
+
+  defp drawn_said(%{placed: placed, unplaced: unplaced}) do
+    "Where #{Words.number(length(placed))} of the " <>
+      "#{Words.number(length(placed) + length(unplaced))} " <>
+      "places of capture #{are(length(placed))}. " <>
+      "#{Words.capitalized(Words.number(length(unplaced)))} #{are(length(unplaced))} " <>
+      "not drawn: nothing held here says where."
+  end
+
+  defp are(1), do: "is"
+  defp are(_many), do: "are"
+
+  defp have(1), do: "has"
+  defp have(_many), do: "have"
+
+  defp were(1), do: "was"
+  defp were(_many), do: "were"
+
+  # The frame the map is drawn in, in degrees: the places with room around them, at the
+  # map's own two-to-one, and never less than a region's width, so one place is seen
+  # with the land around it rather than as a dot filling the frame. Kept within the world.
+  @least_span 24.0
+
+  defp frame([]), do: "-180 -90 360 180"
+
+  defp frame(placed) do
+    {west, east} = placed |> Enum.map(& &1.longitude) |> Enum.min_max()
+    {south, north} = placed |> Enum.map(& &1.latitude) |> Enum.min_max()
+
+    wide = max(max(east - west, @least_span) * 1.4, 2 * max(north - south, @least_span / 2) * 1.4)
+    width = min(wide, 360.0)
+    height = width / 2
+
+    x = ((west + east) / 2 - width / 2) |> max(-180.0) |> min(180.0 - width)
+    y = (-(south + north) / 2 - height / 2) |> max(-90.0) |> min(90.0 - height)
+
+    Enum.map_join([x, y, width, height], " ", &Float.round(&1 / 1, 3))
+  end
+
+  # A marker as large on the page whatever the frame: a fixed share of its width.
+  defp marker(frame) do
+    [_x, _y, width, _height] = frame |> String.split(" ") |> Enum.map(&String.to_float/1)
+
+    Float.round(width / 120, 3)
+  end
 
   # spec-01 §3.1's three agent kinds are three addresses, and which one an agent has is
   # the catalogue's answer rather than this surface's to assume.
