@@ -658,6 +658,16 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, "#every-kind")
     end
 
+    test "a kind's bar is its share of everything held", %{conn: conn} do
+      for _each <- 1..3, do: holding("photograph")
+      holding("document")
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, ~s|#kind-photograph span[style="width: 75%"]|)
+      assert has_element?(live, ~s|#kind-document span[style="width: 25%"]|)
+    end
+
     test "the kinds band says what order it is in", %{conn: conn} do
       holding("photograph")
 
