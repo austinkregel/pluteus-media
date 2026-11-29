@@ -42,16 +42,20 @@ defmodule PluteusWeb.Transport do
     assigns =
       assigns
       |> assign(:steps, Surfaces.seek_granularity("millisecond"))
+      |> assign(:seek, Surfaces.seek_intervals())
       |> assign(:extent, extent(assigns.showing))
       |> assign(:refusal, refusal(assigns.showing))
 
     ~H"""
+    <%!-- Two rows: the position over the whole width, so the slider is as long as the bar
+          allows, and beneath it what is playing and the controls acting on it. --%>
     <div
       id="transport"
       phx-hook="MediaSession"
-      data-step={@steps["large"]}
+      data-back={@seek.back}
+      data-forward={@seek.forward}
       class={[
-        "flex flex-col gap-2 px-4 py-2",
+        "flex flex-col gap-3 px-4 pt-3 pb-4 sm:px-6",
         "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "bg-surface-raised"
       ]}
@@ -68,16 +72,23 @@ defmodule PluteusWeb.Transport do
 
       <.queue :if={@queue_open?} showing={@showing} />
 
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <.position
+        showing={@showing}
+        extent={@extent}
+        steps={@steps}
+        disabled?={@extent == nil or @refusal != nil}
+      />
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <.standing_for showing={@showing} />
 
-        <span class="flex w-56 min-w-0 shrink-0 flex-col">
-          <span dir="auto" class="truncate text-body-md text-on-surface-strong">
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-70 sm:flex-none">
+          <span dir="auto" class="truncate text-body-sm text-on-surface-strong">
             {@showing.name}
           </span>
           <span
             :if={@refusal || @showing.chapters == []}
-            class="truncate text-body-sm text-on-surface-muted"
+            class="truncate text-caption text-on-surface-muted"
           >
             {@refusal || by(@showing)}
           </span>
@@ -86,7 +97,7 @@ defmodule PluteusWeb.Transport do
           <span
             :if={!@refusal && @showing.chapters != []}
             id="transport-chapter"
-            class="truncate text-body-sm text-on-surface-muted"
+            class="truncate text-caption text-on-surface-muted"
           >
             {in_chapter(@showing.chapters, @showing.position_ms, @extent)}
           </span>
@@ -97,16 +108,13 @@ defmodule PluteusWeb.Transport do
           playing?={@playing?}
           refused?={@refusal != nil}
           queue_open?={@queue_open?}
-        />
-
-        <.position
-          showing={@showing}
-          extent={@extent}
-          steps={@steps}
-          disabled?={@extent == nil or @refusal != nil}
+          seek={@seek}
+          unseekable?={@extent == nil or @refusal != nil}
         />
 
         <.speed :if={Surfaces.spoken_word?(@showing.category)} speed={@speed} />
+
+        <span class="hidden grow sm:block"></span>
 
         <.volume />
       </div>
@@ -180,7 +188,7 @@ defmodule PluteusWeb.Transport do
 
     ~H"""
     <span class={[
-      "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md",
+      "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md",
       "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
       "bg-surface-base"
     ]}>
@@ -195,12 +203,15 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # A.9.3's toolbar: one tab stop, arrow keys within it. Both sliders stay outside, per
-  # A.9.4 — a slider consumes the keys a toolbar navigates with.
+  # A.9.3's toolbar: one tab stop, arrow keys within it, the seek pair among its buttons.
+  # Both sliders stay outside, per A.9.4 — a slider consumes the keys a toolbar navigates
+  # with.
   attr :showing, :map, required: true
   attr :playing?, :boolean, required: true
   attr :refused?, :boolean, required: true
   attr :queue_open?, :boolean, required: true
+  attr :seek, :map, required: true
+  attr :unseekable?, :boolean, required: true
 
   defp controls(%{showing: %{chapters: [_one | _more]}} = assigns) do
     first? = assigns.showing.index == 0
@@ -219,7 +230,7 @@ defmodule PluteusWeb.Transport do
           before or after begins, and past the first or the last to the entry beside it.
           The hook does the stepping, since it is the one that knows which chapter is
           playing now, and keeps each control's state as the chapter changes. --%>
-    <div id="transport-controls" role="toolbar" aria-label="Transport" class="flex items-center gap-1">
+    <div id="transport-controls" role="toolbar" aria-label="Transport" class={toolbar()}>
       <button
         type="button"
         id="transport-previous"
@@ -232,7 +243,9 @@ defmodule PluteusWeb.Transport do
         <.icon name="previous-mini" />
       </button>
 
+      <.back seek={@seek} disabled?={@unseekable?} />
       <.play_control playing?={@playing?} refused?={@refused?} />
+      <.forward seek={@seek} disabled?={@unseekable?} />
 
       <button
         type="button"
@@ -259,7 +272,7 @@ defmodule PluteusWeb.Transport do
       |> assign(:last?, Playback.next_after(assigns.showing) == nil)
 
     ~H"""
-    <div id="transport-controls" role="toolbar" aria-label="Transport" class="flex items-center gap-1">
+    <div id="transport-controls" role="toolbar" aria-label="Transport" class={toolbar()}>
       <button
         type="button"
         id="transport-previous"
@@ -271,7 +284,9 @@ defmodule PluteusWeb.Transport do
         <.icon name="previous-mini" />
       </button>
 
+      <.back seek={@seek} disabled?={@unseekable?} />
       <.play_control playing?={@playing?} refused?={@refused?} />
+      <.forward seek={@seek} disabled?={@unseekable?} />
 
       <button
         type="button"
@@ -287,6 +302,41 @@ defmodule PluteusWeb.Transport do
       <.mute_control />
       <.queue_control showing={@showing} queue_open?={@queue_open?} />
     </div>
+    """
+  end
+
+  # A.8.5: at this size the glyph draws no numeral, so the interval is in the name.
+  attr :seek, :map, required: true
+  attr :disabled?, :boolean, required: true
+
+  defp back(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="transport-back"
+      disabled={@disabled?}
+      aria-label={"Back #{seconds(@seek.back)} seconds"}
+      class={control()}
+    >
+      <.icon name="back-10-mini" />
+    </button>
+    """
+  end
+
+  attr :seek, :map, required: true
+  attr :disabled?, :boolean, required: true
+
+  defp forward(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="transport-forward"
+      disabled={@disabled?}
+      aria-label={"Forward #{seconds(@seek.forward)} seconds"}
+      class={control()}
+    >
+      <.icon name="forward-30-mini" />
+    </button>
     """
   end
 
@@ -348,10 +398,13 @@ defmodule PluteusWeb.Transport do
   # semantic colour from element semantics, which a div with a role does not receive.
   #
   # At every width: §12.3 asks for volume on the transport, and a phone is where a person
-  # most often has no other control of it to hand. Narrower there, beside mute.
+  # most often has no other control of it to hand. Narrower there.
+  #
+  # The level is written beside it in figures, out of the accessible tree, since the
+  # slider's own value already says it to anyone hearing the page.
   defp volume(assigns) do
     ~H"""
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-3">
       <label for="transport-volume" class="sr-only">Volume</label>
       <input
         type="range"
@@ -361,8 +414,15 @@ defmodule PluteusWeb.Transport do
         step="5"
         value="100"
         aria-valuetext="100 per cent"
-        class="min-h-target-touch w-16 sm:w-24 accent-fill-solid"
+        class="min-h-target-touch w-16 sm:w-32 accent-fill-solid"
       />
+      <span
+        id="transport-volume-level"
+        aria-hidden="true"
+        class="w-10 font-mono text-caption text-on-surface-muted"
+      >
+        100%
+      </span>
     </div>
     """
   end
@@ -377,26 +437,16 @@ defmodule PluteusWeb.Transport do
     <%!-- A timeline runs as time does, from the start at the left, whatever the direction
           of the words around it ([spec-10] §7): the clocks, the slider and its marks
           are one figure and stay in that order. --%>
-    <div dir="ltr" class="flex min-w-0 grow basis-64 items-center gap-2">
+    <div dir="ltr" class="flex min-w-0 items-center gap-3">
       <span
         id="transport-elapsed"
-        class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted"
+        class="w-16 shrink-0 font-mono text-caption text-on-surface-muted"
       >
         {clock(@showing.position_ms)}
       </span>
 
-      <button
-        type="button"
-        id="transport-back"
-        disabled={@disabled?}
-        aria-label={"Back #{seconds(@steps["large"])} seconds"}
-        class={control()}
-      >
-        <.icon name="back-10-mini" />
-      </button>
-
       <div class="relative flex grow items-center">
-        <label for="transport-position" class="sr-only">Position</label>
+        <label for="transport-position" class="sr-only">{position_named(@showing)}</label>
         <input
           type="range"
           id="transport-position"
@@ -422,22 +472,18 @@ defmodule PluteusWeb.Transport do
         </span>
       </div>
 
-      <button
-        type="button"
-        id="transport-forward"
-        disabled={@disabled?}
-        aria-label={"Forward #{seconds(@steps["large"])} seconds"}
-        class={control()}
-      >
-        <.icon name="forward-30-mini" />
-      </button>
-
-      <span class="w-12 shrink-0 font-mono text-caption text-on-surface-muted">
+      <span class="w-16 shrink-0 text-end font-mono text-caption text-on-surface-muted">
         {clock(@extent)}
       </span>
     </div>
     """
   end
+
+  # Named for what it runs over, so the slider says whose position it is.
+  defp position_named(%{category: nil}), do: "Position"
+
+  defp position_named(%{category: category}),
+    do: "Position in this #{Words.lowercased(Surfaces.category_icon(category).one)}"
 
   # The parts travel as data because a holding in several files is one sequence: a
   # position is against the whole, which no single source can express.
@@ -605,12 +651,12 @@ defmodule PluteusWeb.Transport do
   end
 
   # A place in the whole, since a bare figure says nothing about how far through, and in a
-  # reading which chapter that place is in.
+  # reading which chapter that place is in. In words, because it is heard.
   defp spoken(%{position_ms: position_ms, chapters: chapters}, extent) do
     whole =
       case extent do
-        nil -> "#{clock(position_ms)}, of a length not recorded"
-        extent -> "#{clock(position_ms)} of #{clock(extent)}"
+        nil -> "#{Medium.in_words(position_ms)}, of a length not recorded"
+        extent -> "#{Medium.in_words(position_ms)} of #{Medium.in_words(extent)}"
       end
 
     case chapters do
@@ -628,6 +674,10 @@ defmodule PluteusWeb.Transport do
   defp clock(milliseconds), do: Medium.clock(milliseconds)
 
   defp seconds(milliseconds), do: div(milliseconds, 1000)
+
+  # Wraps, so at 320px its buttons go to a second line rather than past an edge the shell
+  # clips and nothing scrolls to.
+  defp toolbar, do: "flex flex-wrap items-center gap-1"
 
   # The touch floor: A.4.2 sizes for the coarsest pointer present, and §4.2 puts a phone
   # in scope. The engaged rung is the strong one because the bar is a raised surface, and
