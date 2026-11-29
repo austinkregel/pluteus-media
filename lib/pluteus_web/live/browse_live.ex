@@ -31,6 +31,7 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
+  alias Pluteus.Representation.Absence, as: Evidence
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
@@ -1264,18 +1265,10 @@ defmodule PluteusWeb.BrowseLive do
 
   # §12.1 puts a photograph on a grid rather than in a list, and §12.2 keeps a cover out
   # of one: the photograph is the picture, so a tile asks the holding itself. Where every
-  # entry on the surface belongs to a grid, the rows become one — a day a household
-  # browses is photographs and home video together, told apart by glyph and class colour
-  # rather than by being on two surfaces.
+  # entry on the surface is a category the registry tiles, the rows become one grid.
   defp gridded?(surface) do
     surface.entries != [] and
-      Enum.all?(surface.entries, fn id ->
-        category = surface.categories[id]
-
-        category != nil and
-          Surfaces.category_presentation(category)["primary_surface"] ==
-            "viewer in a justified grid"
-      end)
+      Enum.all?(surface.entries, &Surfaces.gridded?(surface.categories[&1]))
   end
 
   # §12.1's justified grid: a tile is as wide as its own shape, so a row fills the width
@@ -1292,7 +1285,12 @@ defmodule PluteusWeb.BrowseLive do
   attr :standing, :map, required: true
 
   defp grid(assigns) do
-    assigns = assign(assigns, :full, @row)
+    assigns =
+      assign(assigns,
+        full: @row,
+        at: Map.new(Enum.with_index(assigns.surface.entries, 1)),
+        shown: length(assigns.surface.entries)
+      )
 
     ~H"""
     <ul class="flex flex-col gap-3">
@@ -1311,6 +1309,8 @@ defmodule PluteusWeb.BrowseLive do
             reserved={shape}
             selected={id in @selected}
             standing={Map.get(@standing, id)}
+            position={"#{@at[id]} of #{@shown} shown, of #{@surface.total} #{holdings(@surface.total)}"}
+            absent={absent_on_tile(@surface, id)}
           />
         </div>
 
@@ -1321,6 +1321,27 @@ defmodule PluteusWeb.BrowseLive do
       </li>
     </ul>
     """
+  end
+
+  # What a tile does not hold that it would otherwise show, each in its §5.2 state: a date
+  # nothing records, which the derivation record or a person's assertion may say more of,
+  # and a shape no probe has measured, which leaves the tile at the ratio §20 assumes and
+  # is said rather than drawn as though it were the picture's own.
+  defp absent_on_tile(surface, id) do
+    date =
+      if surface.dates[id] == nil,
+        do: [
+          {"Date",
+           Atom.to_string(Evidence.state(surface.evidence[id], "time_span", :not_yet_examined))}
+        ],
+        else: []
+
+    shape =
+      if surface.geometry[surface.borne[id]] == nil,
+        do: [{"Shape", "not_yet_examined"}],
+        else: []
+
+    date ++ shape
   end
 
   defp justified(surface) do
@@ -1358,7 +1379,13 @@ defmodule PluteusWeb.BrowseLive do
   attr :reserved, :any, default: nil
   attr :selected, :boolean, required: true
   attr :standing, :any, default: nil, doc: "what is known of its bytes"
+  attr :position, :string, required: true, doc: "where it is in the window, and of how many"
+  attr :absent, :list, default: [], doc: "what it does not hold, each with its state"
 
+  # §17.6: each tile carries its place in the rendered window and the size of the set, as
+  # the description of its link, so it is read with the name rather than as a stop of
+  # its own.
+  #
   # A tile is selected by its own box, as a row is: a native checkbox beside the link
   # rather than inside it, since a control within a link is reachable by neither keyboard
   # path, and before it, so a person meets it first as they do on a row. It sits over the
@@ -1388,7 +1415,12 @@ defmodule PluteusWeb.BrowseLive do
         <span class="sr-only">Select <bdi>{@name}</bdi></span>
       </label>
 
-      <.link id={"tile-#{@res}"} navigate={@at} class="group flex flex-col gap-2">
+      <.link
+        id={"tile-#{@res}"}
+        navigate={@at}
+        aria-describedby={"position-of-#{@res}"}
+        class="group flex flex-col gap-2"
+      >
         <span
           class={[
             "flex items-center justify-center overflow-hidden rounded-md",
@@ -1409,6 +1441,14 @@ defmodule PluteusWeb.BrowseLive do
           <span dir="auto" class="truncate text-body-sm text-on-surface-strong">{@name}</span>
         </span>
       </.link>
+
+      <span id={"position-of-#{@res}"} class="sr-only">{@position}</span>
+
+      <ul :if={@absent != []} id={"absent-on-#{@res}"} class="flex flex-col gap-0.5">
+        <li :for={{label, state} <- @absent} class="text-caption text-on-surface-muted">
+          {label}: <Absence.statement state={state} />
+        </li>
+      </ul>
 
       <div :if={@standing} class="flex">
         <Standing.badge id={"standing-#{@res}"} standing={@standing} />
