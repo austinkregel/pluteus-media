@@ -17,6 +17,7 @@ defmodule PluteusWeb.Surfaces.Player do
   alias Pluteus.Ingest.Registry
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
+  alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Settings
   alias PluteusWeb.Surfaces.Medium
 
@@ -148,9 +149,10 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp stopped(assigns) do
     ~H"""
+    <%!-- A.9.3 reserves an alert for playback failing, and this is that. --%>
     <div
       id="player-stopped"
-      role="status"
+      role="alert"
       class={[
         "flex flex-col gap-1 rounded-md px-4 py-3",
         "border-[length:var(--sys-border-width-component)] border-border-strong",
@@ -245,7 +247,13 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :tracks, :list, required: true
   attr :chosen, :any, required: true
 
+  # A.8.3: a state that exists is marked. Until a person chooses, the track in use is the
+  # one the container marks default, so that one is drawn as chosen; where none is marked,
+  # nothing is.
   defp choice(assigns) do
+    assigns =
+      assign(assigns, :chosen, assigns.chosen || default_index(assigns.tracks))
+
     ~H"""
     <section id={@id} aria-labelledby={"#{@id}-heading"}>
       <h2 id={"#{@id}-heading"} class="text-caption uppercase tracking-wide text-on-surface-muted">
@@ -270,7 +278,7 @@ defmodule PluteusWeb.Surfaces.Player do
             ]}
           >
             <span class="flex min-w-0 grow flex-col">
-              <span class="truncate text-body-sm text-on-surface-strong">{spoken(track)}</span>
+              <span class="truncate text-body-sm text-on-surface-strong">{named(track)}</span>
               <span class="truncate text-caption text-on-surface-muted">{described(track)}</span>
             </span>
             <.icon
@@ -285,13 +293,55 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
+  defp default_index(tracks) do
+    case Enum.find(tracks, & &1.default?) do
+      nil -> nil
+      track -> track.index
+    end
+  end
+
+  # §17.4: the language, and beside it what kind of track it is — the classification a
+  # subtitle track's flags establish, and what an audio track's flags say it is — since
+  # one language label covers different products.
+  defp named(%{kind: "subtitle"} = track) do
+    Enum.join(
+      [
+        spoken(track)
+        | Enum.map(
+            Surfaces.classifications_of(track.disposition),
+            &Surfaces.classification_name/1
+          )
+      ],
+      " · "
+    )
+  end
+
+  defp named(%{kind: "audio"} = track),
+    do: Enum.join([spoken(track) | Surfaces.audio_kinds_of(track.disposition)], " · ")
+
   # A language nothing recorded is said as that rather than guessed from the file's
   # order: spec-01 §7.2 forbids inferring one.
   defp spoken(%{language: nil}), do: "A language nothing recorded"
   defp spoken(%{language: language}), do: language
 
-  defp described(track) do
-    [track.codec, track.channel_layout, track.default? && "the default track"]
+  # A subtitle track of pictures cannot be searched or restyled, which is the thing a
+  # person choosing it needs to know of its codec; an audio track's codec is said in the
+  # household's words for it (§8.5).
+  defp described(%{kind: "subtitle"} = track) do
+    [
+      Surfaces.image_subtitle?(track.codec) && "Image-based — cannot be searched",
+      track.default? && "the default track"
+    ]
+    |> Enum.reject(&(&1 in [nil, false]))
+    |> Enum.join(" · ")
+  end
+
+  defp described(%{kind: "audio"} = track) do
+    [
+      Surfaces.audio_codec_name(track.codec),
+      track.channel_layout,
+      track.default? && "the default track"
+    ]
     |> Enum.reject(&(&1 in [nil, false]))
     |> Enum.join(" · ")
   end
