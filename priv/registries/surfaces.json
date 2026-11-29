@@ -389,6 +389,14 @@
     }
   },
 
+  "justified_grid": {
+    "for": "The categories browsed as tiles in §12.1's justified grid rather than as rows: each is a picture with a shape of its own, so a tile is as wide as that shape. A day a household browses is photographs and home video together, told apart by glyph and class colour rather than by being on two surfaces, so a surface every entry of which is one of these is one grid. Where each is opened is the category's primary surface, which this does not change: a home video tiled here still opens in the player.",
+    "categories": [
+      "photograph",
+      "home_video"
+    ]
+  },
+
   "seek_intervals": {
     "for": "How far one press of the seek pair moves a player's position, in milliseconds: back ten seconds and forward thirty, the intervals A.8.7 names the pair's glyphs for and draws on them at 24 px. Apart from the slider's steps, which are §12.3's granularities and are the same in either direction.",
     "back": 10000,
