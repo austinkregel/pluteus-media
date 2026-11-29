@@ -177,6 +177,22 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
+  # A facet value is a toggle: pressing it adds it to the query, and pressing it again takes
+  # it off, leaving the rest. Only a value the surface offered may be pressed.
+  def handle_event("toggle-facet", %{"axis" => axis, "value" => value}, socket) do
+    query = socket.assigns.surface.query
+
+    unless {axis, value} in offered_toggles(socket.assigns.surface),
+      do: raise(ArgumentError, "#{value} is not a value this surface offers on #{axis}")
+
+    toggled =
+      if value in Query.on(query, axis),
+        do: Query.widen(query, axis, value),
+        else: Query.narrow(query, axis, value)
+
+    {:noreply, push_patch(socket, to: Chrome.address(toggled))}
+  end
+
   # A row is selected or not by its own box, and only a row shown may be.
   def handle_event("select", %{"res" => res}, socket) do
     unless res in socket.assigns.surface.entries,
@@ -780,17 +796,138 @@ defmodule PluteusWeb.BrowseLive do
       Nothing is held that is all of these at once. Removing one of them will widen it.
     </p>
 
+    <.facet_groups surface={@surface} />
+    """
+  end
+
+  # §9.3's facet groups beside the results. A.9.3 makes a facet value a toggle button, so
+  # each says whether it is on rather than leading somewhere: pressed where the query
+  # carries it, with what the surface would hold with it pressed. An axis's absence is a
+  # value of it like any other, and comes last.
+  @grouped [
+    {"category", "Kind"},
+    {"decade", "When it was made"},
+    {"person", "Who it credits"},
+    {"place", "Where it was made"}
+  ]
+
+  attr :surface, :map, required: true
+
+  defp facet_groups(assigns) do
+    assigns = assign(assigns, :grouped, @grouped)
+
+    ~H"""
     <section class="mt-10" aria-labelledby="further-heading">
       <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
         Narrow this further
       </h2>
-      <.kinds facet={@surface.facets["category"]} query={@surface.query} />
+      <div class="flex flex-col gap-6">
+        <div
+          :for={{axis, heading} <- @grouped}
+          id={"facet-#{axis}"}
+          role="group"
+          aria-labelledby={"facet-#{axis}-heading"}
+        >
+          <h3 id={"facet-#{axis}-heading"} class="text-body-md font-medium text-on-surface-strong">
+            {heading}
+          </h3>
+          <ul :if={recorded(@surface.facets[axis]) != []} class="mt-2 flex flex-wrap gap-2">
+            <li :for={{value, count} <- toggles(axis, @surface.facets[axis], @surface.query)}>
+              <button
+                type="button"
+                id={"facet-#{axis}-#{value}"}
+                phx-click="toggle-facet"
+                phx-value-axis={axis}
+                phx-value-value={value}
+                aria-pressed={to_string(value in Query.on(@surface.query, axis))}
+                class={toggle_face(value in Query.on(@surface.query, axis))}
+              >
+                <.icon
+                  :if={value in Query.on(@surface.query, axis)}
+                  name="hero-check-circle-micro"
+                />
+                <span
+                  dir={(axis in ["person", "place"] and value != Entries.none()) && "auto"}
+                  class={[value == Entries.none() && "text-on-surface-muted"]}
+                >
+                  {toggle_label(axis, value, @surface.labels)}
+                </span>
+                <span class="font-mono text-caption text-on-surface-muted">{count}</span>
+              </button>
+            </li>
+          </ul>
+          <p
+            :if={recorded(@surface.facets[axis]) == []}
+            class="mt-2 text-body-sm text-on-surface-muted"
+          >
+            {nothing_on(axis, @surface.total)}
+          </p>
+        </div>
+      </div>
       <div class="mt-6">
         <.inert_axes facets={@surface.facets} />
       </div>
     </section>
     """
   end
+
+  # The values in the order a person reads each axis in: the decades along time, the rest
+  # with what is pressed first and then most held, and the absence after them all. A
+  # pressed value's count is what the surface holds now, which every other value's adds
+  # to, so by count alone what was chosen would always come last.
+  defp toggles(axis, facet, query) do
+    values = recorded(facet)
+    none = recording_none(facet)
+    pressed = Query.on(query, axis)
+
+    ordered =
+      if axis == "decade",
+        do: Enum.sort(values),
+        else: Enum.sort_by(values, fn {value, count} -> {value not in pressed, -count} end)
+
+    if none > 0, do: ordered ++ [{Entries.none(), none}], else: ordered
+  end
+
+  defp offered_toggles(surface) do
+    for {axis, _heading} <- @grouped,
+        {value, _count} <- toggles(axis, surface.facets[axis], surface.query),
+        do: {axis, value}
+  end
+
+  defp toggle_label(axis, value, labels) do
+    cond do
+      value == Entries.none() -> Chrome.absent(axis)
+      axis == "category" -> Surfaces.category_icon(value).name
+      axis in ["person", "place"] -> Map.fetch!(labels, value)
+      true -> value
+    end
+  end
+
+  # What an axis says where none of what is shown records anything on it, with the
+  # holdings as its subject: the household may well hold such things elsewhere.
+  defp nothing_on("category", total),
+    do: "No kind is recorded for any of these #{total} #{holdings(total)}."
+
+  defp nothing_on("decade", total),
+    do: "No date is recorded for any of these #{total} #{holdings(total)}."
+
+  defp nothing_on("person", total),
+    do: "None of these #{total} #{holdings(total)} credits anybody."
+
+  defp nothing_on("place", total),
+    do: "No place is recorded for any of these #{total} #{holdings(total)}."
+
+  # A.4.3's chip at the small radius; pressed, it takes the engaged ground and the strong
+  # edge, and the check says so in shape as well as in colour.
+  defp toggle_face(true) do
+    [
+      "min-h-target-touch flex items-center gap-2 rounded-sm px-4 text-body-sm",
+      "bg-fill-subtle-strong text-on-surface-strong",
+      "border-[length:var(--sys-border-width-component)] border-border-strong"
+    ]
+  end
+
+  defp toggle_face(false), do: [chip(), "text-on-surface-strong"]
 
   # §9.5's results: dense and scannable rather than image-led, because a person searching
   # has said what they want and is looking for it in a list. Each row carries §6.2's three
