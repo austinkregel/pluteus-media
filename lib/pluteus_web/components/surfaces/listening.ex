@@ -633,28 +633,20 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # An absence in the line: the marker A.8.8 draws for its state, what is absent, and
-  # the state in §5.2's words.
+  # An absence in the line: what is absent, and the state in §5.2's words under the
+  # marker A.8.8 draws for it.
   attr :id, :string, required: true
   attr :part, :any, required: true
 
   defp absent(%{part: {:absent, _field, label, state}} = assigns) do
-    assigns = assign(assigns, label: label, state: state, glyph: absence_glyph(state))
+    assigns = assign(assigns, label: label, state: state)
 
     ~H"""
     <span id={@id} class="inline-flex items-center gap-1">
-      <.icon name={@glyph} class="shrink-0" />{@label}: <Absence.statement state={@state} />
+      {@label}: <Absence.statement state={@state} />
     </span>
     """
   end
-
-  defp absence_glyph("not_held"), do: "state-not-held-micro"
-  defp absence_glyph("not_yet_examined"), do: "state-not-yet-examined-micro"
-  defp absence_glyph("attempted_failed"), do: "state-attempted-failed-micro"
-  defp absence_glyph("unknown"), do: "state-unknown-micro"
-  defp absence_glyph("sought_not_found"), do: "state-sought-not-found-micro"
-  defp absence_glyph("known_unknowable"), do: "state-known-unknowable-micro"
-  defp absence_glyph("known_absent"), do: "state-known-absent-micro"
 
   # Why a reading has no length to state, one clause per refusal `Playback` gives: no file
   # is *not held*; bytes not yet normalized, or a part no probe has measured, are *not yet
