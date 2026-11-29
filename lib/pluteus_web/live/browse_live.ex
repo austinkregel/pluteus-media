@@ -315,6 +315,9 @@ defmodule PluteusWeb.BrowseLive do
   defp refused({:inert_axis, axis}),
     do: "This cannot be gone through by #{axis}."
 
+  defp refused({:not_looked, value}),
+    do: "#{value} is not something this can say about what you have looked at."
+
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
@@ -1458,12 +1461,12 @@ defmodule PluteusWeb.BrowseLive do
 
   # Two are about what a tool found rather than about the catalogue's shape, and findings
   # have their own surface, so those two lead there. Two are an axis's absence, and open
-  # the holdings recording nothing on it.
+  # the holdings recording nothing on it. The last is the person's own looking.
   defp door_at("unverified"), do: ~p"/findings"
   defp door_at("needs_a_decision"), do: ~p"/findings"
   defp door_at("no_date_recorded"), do: ~p"/everything?#{[decade: Entries.none()]}"
   defp door_at("no_kind_recorded"), do: ~p"/everything?#{[category: Entries.none()]}"
-  defp door_at("nothing_you_have_looked_at"), do: nil
+  defp door_at("nothing_you_have_looked_at"), do: ~p"/everything?#{[looked: "no"]}"
 
   # Each door's glyph says what kind of unfinished it is. The person's own looking has
   # none: it is not a state of the holdings.
