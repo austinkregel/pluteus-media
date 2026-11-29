@@ -134,6 +134,10 @@ defmodule PluteusWeb.Chrome do
     default: false,
     doc: "whether the surface holds a medium of its own, which the queue's player defers to"
 
+  attr :page, :string,
+    default: nil,
+    doc: "the page the chrome links to that this surface is, other than a mode: \"findings\""
+
   attr :rail_collapsed, :boolean,
     default: false,
     doc:
@@ -163,6 +167,7 @@ defmodule PluteusWeb.Chrome do
           findings={@findings}
           collapsed={@rail_collapsed}
           collapsible={@carries_medium}
+          page={@page}
         />
 
         <div class="flex flex-1 min-w-0 flex-col">
@@ -171,6 +176,7 @@ defmodule PluteusWeb.Chrome do
             contexts={@contexts}
             findings={@findings}
             query={@query}
+            page={@page}
           />
 
           <main id="surface" class="flex-1 min-w-0 overflow-y-auto">
@@ -211,6 +217,8 @@ defmodule PluteusWeb.Chrome do
   attr :collapsible, :boolean,
     default: false,
     doc: "whether this surface offers the choice at all"
+
+  attr :page, :string, default: nil
 
   defp rail(assigns) do
     ~H"""
@@ -277,7 +285,7 @@ defmodule PluteusWeb.Chrome do
         "flex flex-col gap-3 pb-4",
         if(@collapsed, do: "items-center px-2", else: "px-4")
       ]}>
-        <.findings_link findings={@findings} collapsed={@collapsed} />
+        <.findings_link findings={@findings} collapsed={@collapsed} current={@page == "findings"} />
         <.notices_link collapsed={@collapsed} />
         <.contexts :if={!@collapsed} contexts={@contexts} at="rail" />
         <.identity principal_name={@principal_name} collapsed={@collapsed} />
@@ -676,18 +684,28 @@ defmodule PluteusWeb.Chrome do
   # the household's rather than a principal's, so the figure is nobody's consumption.
   attr :findings, :integer, required: true
   attr :collapsed, :boolean, default: false
+  attr :current, :boolean, default: false
 
+  # Marked current on the findings surface as a mode is on its own: the edge and
+  # `aria-current`, which say where the person is to a reader that cannot see the page.
   defp findings_link(assigns) do
     ~H"""
     <.link
       id="rail-findings"
       navigate={~p"/findings"}
+      aria-current={@current && "page"}
       title={@collapsed && "#{@findings} #{findings_said(@findings)}"}
       class={[
         "relative min-h-target-touch flex items-center rounded-md",
         "text-body-md text-on-surface-strong",
         "hover:bg-fill-subtle-strong",
-        if(@collapsed, do: "min-w-target-touch justify-center", else: "gap-3 px-3")
+        @collapsed && "min-w-target-touch justify-center",
+        @current && @collapsed &&
+          "border-[length:var(--sys-border-width-component)] border-border-strong bg-fill-subtle-strong",
+        !@collapsed && "gap-3 pe-3",
+        @current && !@collapsed &&
+          "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong bg-fill-subtle-strong",
+        !@current && !@collapsed && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
       ]}
     >
       <.icon name="hero-exclamation-triangle-mini" class="text-status-warning" />
@@ -745,6 +763,7 @@ defmodule PluteusWeb.Chrome do
   attr :contexts, :map, required: true
   attr :findings, :integer, required: true
   attr :query, :any, default: nil
+  attr :page, :string, default: nil
 
   defp top_bar(assigns) do
     ~H"""
@@ -779,6 +798,7 @@ defmodule PluteusWeb.Chrome do
       <.link
         id="top-bar-findings"
         navigate={~p"/findings"}
+        aria-current={@page == "findings" && "page"}
         class="min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center rounded-md text-on-surface-strong"
       >
         <.icon name="hero-exclamation-triangle-mini" class="text-status-warning" />
