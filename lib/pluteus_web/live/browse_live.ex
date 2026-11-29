@@ -633,10 +633,16 @@ defmodule PluteusWeb.BrowseLive do
   defp rows(assigns) do
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">{showing(@surface)}</h1>
-      <p class="mt-1 text-body-sm text-on-surface-muted">
+      <h1 class="text-title-lg font-medium text-on-surface-strong">
+        {showing(@surface)}{made_when(@surface.query)}
+      </h1>
+      <p id="rows-standing" class="mt-1 text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{@surface.total}</span>
         of {@surface.catalogue} {holdings(@surface.catalogue)}
+        <span :if={uncredited_said?(@surface)}>
+          · {@surface.uncredited} {credit_nobody(@surface.uncredited)}
+        </span>
+        · {in_order(@surface.query.mode)}
       </p>
     </header>
 
@@ -881,14 +887,53 @@ defmodule PluteusWeb.BrowseLive do
   # What the surface is showing, in the household's own words for it. The kinds it has
   # been narrowed to, where it has been: a page headed with the mode's name while the
   # rail says Photographs makes a person read the chips to know what they are looking at.
-  # Other axes stay in the rail, because a decade is a narrowing of a kind rather than a
-  # thing with a name of its own.
+  # When they were made follows it in `made_when/1`. The other axes stay in the rail.
   defp showing(surface) do
     case Map.get(surface.query.facets, "category", []) do
       [] -> mode_noun(surface.query.mode)
       kinds -> kinds |> Enum.map(&kind_named/1) |> Enum.sort() |> in_words()
     end
   end
+
+  # When what is shown was made, where the surface is narrowed by it: "Scans from the
+  # 1940s". The decade and the year are two axes and both narrow, so each is its own phrase.
+  defp made_when(query) do
+    {undated, decades} = query |> Query.on("decade") |> Enum.split_with(&(&1 == Entries.none()))
+    phrases = [decades_said(decades, undated != []), years_said(Query.on(query, "year"))]
+
+    case Enum.reject(phrases, &is_nil/1) do
+      [] -> ""
+      said -> " " <> Enum.join(said, ", ")
+    end
+  end
+
+  defp decades_said([], false), do: nil
+  defp decades_said([], true), do: "with no date recorded"
+
+  defp decades_said(decades, undated?) do
+    from = "from " <> in_words(Enum.map(decades, &"the #{&1}"))
+
+    if undated?, do: from <> " or undated", else: from
+  end
+
+  defp years_said([]), do: nil
+  defp years_said(years), do: "in " <> in_words(years)
+
+  # How many of what is shown credit nobody, which the rows cannot say for themselves: a
+  # row crediting nobody says only what it is. Not where the surface is narrowed to them,
+  # where it would be the total said twice.
+  defp uncredited_said?(surface) do
+    surface.uncredited > 0 and Entries.none() not in Query.on(surface.query, "person")
+  end
+
+  defp credit_nobody(1), do: "credits nobody yet"
+  defp credit_nobody(_many), do: "credit nobody yet"
+
+  # The order the rows are in, as `Pluteus.Browse.Entries` lists them: an unexplained order
+  # reads as a ranking nobody can check.
+  defp in_order("recently_added"), do: "most recently arrived first"
+  defp in_order("continue"), do: "most recently left off first"
+  defp in_order(_by_identifier), do: "in the order they were catalogued"
 
   defp kind_named(value) do
     if value == Entries.none(),
