@@ -100,7 +100,13 @@ defmodule Pluteus.Ingest.Affects do
     input =
       if finding.input_id, do: [Map.get(carried, finding.input_id, finding.input_id)], else: []
 
-    placed ++ named ++ input
+    placed ++ named ++ input ++ named_in(finding.detail)
+  end
+
+  # What a finding's detail names as well as its subject: the releases a companion's
+  # folder produced, which it could describe any of, and the series a place was taken in.
+  defp named_in(detail) do
+    List.wrap(detail["releases"]) ++ List.wrap(detail["serial_manifestation_id"])
   end
 
   # A file that never became a holding, or whose holding is gone, is said as it arrived:
