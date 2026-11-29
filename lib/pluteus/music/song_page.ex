@@ -118,12 +118,11 @@ defmodule Pluteus.Music.SongPage do
   end
 
   # The year a release says it was issued in, from the track's own date where it states
-  # one and the release's otherwise. A date is stated as written, year first.
+  # one and the release's otherwise.
   defp year(track_id, album_id) do
     case Reading.stated(track_id) || Reading.stated(album_id) do
       nil -> nil
-      <<year::binary-size(4), _rest::binary>> -> year
-      year -> year
+      stated -> Reading.year(stated)
     end
   end
 
