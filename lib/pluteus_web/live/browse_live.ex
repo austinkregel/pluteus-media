@@ -61,7 +61,8 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:device_id, session["device_id"])
      |> assign(:transport, Interface.transport(session))
      |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil, undo: nil)
-     |> assign(:changed, [])}
+     |> assign(:changed, [])
+     |> assign(:every_kind, false)}
   end
 
   # The query is read from the parameters on every navigation rather than held, because
@@ -216,6 +217,9 @@ defmodule PluteusWeb.BrowseLive do
 
     {:noreply, push_patch(socket, to: Chrome.address(Query.search(query, nil)))}
   end
+
+  def handle_event("every-kind", _params, socket),
+    do: {:noreply, assign(socket, :every_kind, true)}
 
   # A row is selected or not by its own box, and only a row shown may be.
   def handle_event("select", %{"res" => res}, socket) do
@@ -380,7 +384,7 @@ defmodule PluteusWeb.BrowseLive do
       <div :if={@live_action != :search} id="browse" class="mx-auto w-full px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
 
-        <.doors :if={@surface && gateway?(@surface)} surface={@surface} />
+        <.doors :if={@surface && gateway?(@surface)} surface={@surface} every_kind={@every_kind} />
         <.spine :if={@surface && spine?(@surface)} surface={@surface} />
         <.agents :if={@surface && agents?(@surface)} surface={@surface} />
         <.rows
@@ -424,6 +428,7 @@ defmodule PluteusWeb.BrowseLive do
 
   # The unnarrowed phase: the facet values are the content, and every tile is a door.
   attr :surface, :map, required: true
+  attr :every_kind, :boolean, required: true
 
   defp doors(assigns) do
     ~H"""
@@ -435,7 +440,7 @@ defmodule PluteusWeb.BrowseLive do
     </header>
 
     <div class="flex flex-col gap-10">
-      <.kinds facet={@surface.facets["category"]} query={@surface.query} />
+      <.kinds facet={@surface.facets["category"]} query={@surface.query} every={@every_kind} />
       <.decades facet={@surface.facets["decade"]} />
       <.people
         facet={@surface.facets["person"]}
@@ -1119,8 +1124,15 @@ defmodule PluteusWeb.BrowseLive do
   # Each value narrows the query the surface is showing rather than starting a new one,
   # because its count is what it would leave of *this* query: a link that dropped the mode
   # or the other facets would follow somewhere its own count does not describe.
+  # As many kinds as a phone shows before Every kind: two rows of the band's two columns.
+  @on_a_phone 4
+
   attr :facet, :any, required: true
   attr :query, Query, required: true
+
+  attr :every, :boolean,
+    default: true,
+    doc: "whether every kind is drawn below the rail's breakpoint, or the first few and a way on"
 
   # A holding no kind is recorded for is in the total and in no tile: the Unfinished band's
   # door is where it is counted and opened, so the tiles are the kinds alone.
@@ -1133,6 +1145,7 @@ defmodule PluteusWeb.BrowseLive do
       |> assign(:values, values)
       |> assign(:most, most)
       |> assign(:unkinded, recording_none(assigns.facet))
+      |> assign(:on_a_phone, @on_a_phone)
 
     kind_band(assigns)
   end
@@ -1160,8 +1173,11 @@ defmodule PluteusWeb.BrowseLive do
         <h2 id="kinds-heading" class="text-title-md font-medium text-on-surface-strong">By kind</h2>
         <p class="text-body-sm text-on-surface-muted">Most held first.</p>
       </div>
-      <ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <li :for={{value, count} <- @values}>
+      <ul id="kinds" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <li
+          :for={{{value, count}, at} <- Enum.with_index(@values)}
+          class={(!@every and at >= @on_a_phone) && "max-md:hidden"}
+        >
           <.kind
             value={value}
             count={count}
@@ -1170,6 +1186,19 @@ defmodule PluteusWeb.BrowseLive do
           />
         </li>
       </ul>
+      <%!-- Below the rail's breakpoint the first few kinds stand for the band and the rest
+            are one press on, so the doors beneath are not a screen away. --%>
+      <button
+        :if={!@every and length(@values) > @on_a_phone}
+        type="button"
+        id="every-kind"
+        phx-click="every-kind"
+        aria-controls="kinds"
+        aria-expanded="false"
+        class={["md:hidden mt-3 w-full justify-center", chip()]}
+      >
+        Every kind
+      </button>
     </section>
     """
   end
