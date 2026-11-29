@@ -93,18 +93,25 @@ defmodule Pluteus.Music.Release do
         do: {song.id, refusal}
   end
 
-  # When the release was issued. spec-04 records the date a container states on the
-  # manifestation the container carries, which for a release held as a file per track is
-  # each track, so the release's own date is the one its tracks state. Tracks that state
-  # different dates are each said, rather than one chosen for the rest.
+  # The year the release was issued, as its songs' pages and its tile say it. spec-04
+  # records the date a container states on the manifestation the container carries, which
+  # for a release held as a file per track is each track, so the release's own year is the
+  # one its tracks state. Tracks that state different years are each said, rather than one
+  # chosen for the rest.
   defp issued(%Album{id: id, songs: songs}) do
     case Reading.stated(id) do
       nil ->
-        dates = songs |> Enum.map(&Reading.stated(&1.id)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
-        if dates != [], do: Enum.join(Enum.sort(dates), " and ")
+        years =
+          songs
+          |> Enum.map(&Reading.stated(&1.id))
+          |> Enum.reject(&is_nil/1)
+          |> Enum.map(&Reading.year/1)
+          |> Enum.uniq()
+
+        if years != [], do: Enum.join(Enum.sort(years), " and ")
 
       stated ->
-        stated
+        Reading.year(stated)
     end
   end
 
