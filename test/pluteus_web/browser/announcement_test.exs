@@ -45,10 +45,15 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
          %{findings: [one, two]} do
       browser = open!("/findings")
 
-      # A group is collapsed until someone opens it, and a closed `details` is laid out but
-      # not hit-testable, so the control inside it is reached the way a person reaches it.
-      Browser.click(browser, "#group-text_is_not_utf8-summary")
-      Browser.await(browser, ~s|return document.querySelector("#group-text_is_not_utf8").open|)
+      # A group's records are collapsed until someone opens them, and a closed `details` is
+      # laid out but not hit-testable, so the control inside is reached the way a person
+      # reaches it.
+      Browser.click(browser, "#records-normalize-#{@kind}-summary")
+
+      Browser.await(
+        browser,
+        ~s|return document.querySelector("#records-normalize-#{@kind}").open|
+      )
 
       watch(browser)
 
@@ -59,7 +64,7 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
 
       # Clearing one re-renders its group, which closes again, so it is opened as before.
       # Nothing here touches the region being watched.
-      Browser.click(browser, "#group-text_is_not_utf8-summary")
+      Browser.click(browser, "#records-normalize-#{@kind}-summary")
       Browser.await(browser, ~s|return document.querySelector("#clear-#{two.id}")|)
 
       # The same words again. §17.7 asks that this reach the document as nothing at all,
