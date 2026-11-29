@@ -1418,6 +1418,15 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#release-facts", "CD")
     end
 
+    test "the year it was issued is said, as its songs and its tile say it",
+         %{conn: conn, release: release} do
+      # The fixture's tracks state the day they were issued.
+      {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
+
+      assert has_element?(live, "#release-said", "1959")
+      refute has_element?(live, "#release-said", ~r/1959-\d/)
+    end
+
     # §16.3: bytes nobody has checked are not drawn as sound.
     test "bytes nobody has checked are unverified, and checked ones say when",
          %{conn: conn, library: library, release: release} do
