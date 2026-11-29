@@ -12,12 +12,14 @@ defmodule Pluteus.Places do
   person put it there ([spec-10] §15.3).
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, subquery: 1]
 
   alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
+  alias Pluteus.Corpus.Gazetteer
   alias Pluteus.Dedup.Candidate
+  alias Pluteus.Matching.PlaceKey
   alias Pluteus.Repo
 
   @typedoc "A place a work was made in: the place, the places containing it, and its layer."
@@ -46,6 +48,51 @@ defmodule Pluteus.Places do
     |> Enum.map(fn {place, provenance} ->
       %{place_id: place, within: within(place, [place]), provenance: provenance}
     end)
+  end
+
+  @typedoc "Where a place of capture is on the map, as the gazetteer states it."
+  @type positioned :: %{place_id: Ecto.UUID.t(), latitude: float(), longitude: float()}
+
+  @doc """
+  Of the given places, those some work is recorded as made in, and where each is: placed
+  where the gazetteer the household holds states it is, and otherwise listed as not
+  placed. A place a person named is one no gazetteer identifies, and a place the snapshot
+  does not hold has no position to read; neither is put anywhere.
+
+  A place only containing others is none of these: drawn at its gazetteer point it would
+  stand for everything in it, a country as a dot in its middle.
+  """
+  @spec mapped([Ecto.UUID.t()]) :: %{placed: [positioned()], unplaced: [Ecto.UUID.t()]}
+  def mapped(place_ids) do
+    refinement = Refinements.name!("place-of-capture")
+
+    captured =
+      Repo.all(
+        from a in subquery(Association.in_force()),
+          where: a.refinement == ^refinement and a.object_id in ^place_ids,
+          distinct: true,
+          select: a.object_id
+      )
+
+    keys =
+      Repo.all(
+        from k in PlaceKey, where: k.place_id in ^captured, select: {k.place_id, k.geonameid}
+      )
+      |> Map.new()
+
+    positions = keys |> Map.values() |> Gazetteer.positions()
+
+    {placed, unplaced} =
+      Enum.split_with(captured, &Map.has_key?(positions, Map.get(keys, &1)))
+
+    %{
+      placed:
+        Enum.map(placed, fn id ->
+          {latitude, longitude} = Map.fetch!(positions, Map.fetch!(keys, id))
+          %{place_id: id, latitude: latitude, longitude: longitude}
+        end),
+      unplaced: unplaced
+    }
   end
 
   @doc """
