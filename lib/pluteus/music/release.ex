@@ -53,7 +53,9 @@ defmodule Pluteus.Music.Release do
       queued_at: queued_at(album.work_id, principal_id, profile),
       artists: artists(album.artists),
       issued: issued(album),
+      dated: dated(album),
       issuers: issuers(album.id, profile),
+      files: length(originals),
       carriers: carriers(album.id),
       length_ms: length_ms(album.songs),
       cover: Cover.for_manifestation(album.id, album.work_id),
@@ -115,13 +117,30 @@ defmodule Pluteus.Music.Release do
     end
   end
 
+  # The date the release is dated by, as stated, which is what correcting it starts from:
+  # its own, or the one its tracks all state. Tracks that state different dates are each
+  # said, since no one of them is the release's.
+  defp dated(%Album{id: id, songs: songs}) do
+    case Reading.stated(id) do
+      nil ->
+        case songs |> Enum.map(&Reading.stated(&1.id)) |> Enum.reject(&is_nil/1) |> Enum.uniq() do
+          [] -> nil
+          [one] -> {:one, one}
+          several -> {:several, Enum.sort(several)}
+        end
+
+      stated ->
+        {:one, stated}
+    end
+  end
+
   # The labels that issued it (LRM-R7), by the names they are known by, a label a member
   # named outranking the one its tags named.
   defp issuers(release_id, profile) do
     agents = Catalog.in_force(release_id, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
 
-    for agent <- agents, names[agent], do: names[agent].nomen_string
+    for agent <- agents, names[agent], do: %{id: agent, name: names[agent].nomen_string}
   end
 
   # What each medium was issued on, as its tracks stated it, once each.
