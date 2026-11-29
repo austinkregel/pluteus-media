@@ -75,6 +75,7 @@ defmodule Pluteus.Browse.Query do
           | {:not_a_year, String.t()}
           | {:not_a_day, String.t()}
           | {:inert_axis, String.t()}
+          | {:not_looked, String.t()}
 
   # The axes a query may narrow on. Declared here rather than where the narrowing is
   # implemented, because what a query can express is what an address can ask for: a
@@ -235,7 +236,9 @@ defmodule Pluteus.Browse.Query do
   end
 
   defp facets(params) do
-    Enum.reduce_while(Surfaces.facets(), {:ok, %{}}, fn axis, {:ok, taken} ->
+    axes = Surfaces.facets() ++ Surfaces.own_narrowings()
+
+    Enum.reduce_while(axes, {:ok, %{}}, fn axis, {:ok, taken} ->
       case values(axis, params[axis]) do
         {:ok, []} -> {:cont, {:ok, taken}}
         {:ok, values} -> {:cont, {:ok, Map.put(taken, axis, values)}}
@@ -280,6 +283,15 @@ defmodule Pluteus.Browse.Query do
     case Enum.reject(values, &day?/1) do
       [] -> {:ok, values}
       [malformed | _rest] -> {:error, {:not_a_day, malformed}}
+    end
+  end
+
+  # Whether the person asking has looked at a holding has one answer worth narrowing to:
+  # the ones they have not. The rest is everything else on the surface.
+  defp admissible(values, "looked") do
+    case Enum.reject(values, &(&1 == "no")) do
+      [] -> {:ok, values}
+      [stated | _rest] -> {:error, {:not_looked, stated}}
     end
   end
 
