@@ -9,6 +9,8 @@ defmodule Pluteus.Browse.UnfinishedTest do
 
   use Pluteus.DataCase, async: true
 
+  alias Pluteus.Browse.Entries
+  alias Pluteus.Browse.Query
   alias Pluteus.Browse.Unfinished
   alias Pluteus.Catalog
   alias Pluteus.Consumption
@@ -54,6 +56,33 @@ defmodule Pluteus.Browse.UnfinishedTest do
 
       assert %{any?: false} = door(ada, "nothing_you_have_looked_at")
       assert %{any?: true} = door(bob, "nothing_you_have_looked_at")
+    end
+  end
+
+  describe "§14.3. The door about looking opens onto this principal's own" do
+    test "it holds what this principal has not looked at, whatever another has",
+         %{ada: ada, bob: bob} do
+      seen = looked_at(ada, work())
+      unseen = work()
+      looked_at(bob, unseen)
+
+      held = Entries.held(not_looked(ada.id))
+
+      assert unseen in held
+      refute seen in held
+    end
+
+    test "a query naming nobody is refused rather than answered for the household" do
+      work()
+
+      assert_raise ArgumentError, ~r/names nobody/, fn -> Entries.held(not_looked(nil)) end
+    end
+
+    test "an address may ask only for the ones not looked at" do
+      assert {:ok, %{facets: %{"looked" => ["no"]}}} =
+               Query.parse("everything", %{"looked" => "no"})
+
+      assert {:error, {:not_looked, "yes"}} = Query.parse("everything", %{"looked" => "no,yes"})
     end
   end
 
@@ -112,6 +141,12 @@ defmodule Pluteus.Browse.UnfinishedTest do
           else: assert(is_integer(door.count))
       end
     end
+  end
+
+  defp not_looked(principal_id) do
+    {:ok, query} = Query.parse("everything", %{"looked" => "no"})
+
+    %{query | principal_id: principal_id}
   end
 
   defp door(principal, bucket) do
