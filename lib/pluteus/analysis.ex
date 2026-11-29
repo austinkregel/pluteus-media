@@ -92,18 +92,31 @@ defmodule Pluteus.Analysis do
     # six queries each — three for whether it is live, one for whether it has a master, and
     # two more for what is addressed on it — which on a settled library is some thousands a
     # run to arrive at the set that was analysed last time.
-    originals = originals_of(for {acquisition, _manifestation} <- placed, do: acquisition.id)
-    live = Lifecycle.live_among(for {_acquisition, manifestation} <- placed, do: manifestation)
+    # An acquisition stays placed after the holding it was placed into is purged: it is the
+    # record of what arrived. So the holding and its manifestation are asked whether they
+    # are live before the asset is looked for, since a purged holding's asset is gone.
+    live =
+      Lifecycle.live_among(
+        Enum.flat_map(placed, fn {acquisition, manifestation_id} ->
+          [acquisition.digital_item_id, manifestation_id]
+        end)
+      )
+
+    held =
+      Enum.filter(placed, fn {acquisition, manifestation_id} ->
+        MapSet.member?(live, acquisition.digital_item_id) and
+          MapSet.member?(live, manifestation_id)
+      end)
+
+    originals = originals_of(for {acquisition, _manifestation} <- held, do: acquisition.id)
 
     masters =
-      Normalize.masters_of(for {acquisition, _m} <- placed, do: acquisition.digital_item_id)
+      Normalize.masters_of(for {acquisition, _m} <- held, do: acquisition.digital_item_id)
 
     analysable =
-      Enum.filter(placed, fn {acquisition, manifestation_id} ->
+      Enum.filter(held, fn {acquisition, _manifestation_id} ->
         original = Map.fetch!(originals, acquisition.id)
-
-        MapSet.member?(live, manifestation_id) and
-          Map.has_key?(masters, {acquisition.digital_item_id, original.part_sequence})
+        Map.has_key?(masters, {acquisition.digital_item_id, original.part_sequence})
       end)
 
     manifestations = for {_acquisition, manifestation} <- analysable, do: manifestation
@@ -123,8 +136,8 @@ defmodule Pluteus.Analysis do
 
   # The asset a placed acquisition became, which carries which part of its holding the
   # bytes are. Fetched for the whole pass, and by key rather than by join: a placed
-  # acquisition that became no asset is a broken invariant, and `Map.fetch!` says so
-  # where an inner join would drop it in silence.
+  # acquisition of a live holding that became no asset is a broken invariant, and
+  # `Map.fetch!` says so where an inner join would drop it in silence.
   defp originals_of(acquisition_ids) do
     Map.new(Repo.all(from a in Asset, where: a.id in ^acquisition_ids), &{&1.id, &1})
   end
