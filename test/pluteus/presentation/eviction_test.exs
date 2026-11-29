@@ -14,6 +14,7 @@ defmodule Pluteus.Presentation.EvictionTest do
   alias Pluteus.Principals
   alias Pluteus.Storage
   alias Pluteus.StorageFixtures
+  alias Pluteus.Workers.EvictPresentationAssets
 
   @now ~U[2026-09-25 12:00:00.000000Z]
 
@@ -137,6 +138,31 @@ defmodule Pluteus.Presentation.EvictionTest do
                Ingest.open_findings(),
                &(&1.kind == "presentation_eviction_overdue")
              )
+    end
+
+    test "a pass overdue again while its finding is open adds nothing" do
+      {:ok, _} =
+        Repo.insert(EvictionRun.started_changeset(%{started_at: DateTime.add(@now, -100_000)}))
+
+      :ok = Eviction.report_if_overdue(@now)
+      :ok = Eviction.report_if_overdue(DateTime.add(@now, 3_600))
+
+      assert [_one] =
+               Enum.filter(
+                 Ingest.open_findings(),
+                 &(&1.kind == "presentation_eviction_overdue")
+               )
+    end
+
+    test "the scheduled pass runs while an overdue finding is open, and is no longer overdue" do
+      long_ago = DateTime.add(DateTime.utc_now(), -100_000)
+      {:ok, _} = Repo.insert(EvictionRun.started_changeset(%{started_at: long_ago}))
+      :ok = Eviction.report_if_overdue()
+
+      assert :ok = EvictPresentationAssets.perform(%Oban.Job{})
+
+      assert Enum.any?(Repo.all(EvictionRun), &(&1.finished_at != nil))
+      refute Eviction.overdue?()
     end
   end
 
