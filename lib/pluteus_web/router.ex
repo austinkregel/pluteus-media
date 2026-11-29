@@ -128,7 +128,8 @@ defmodule PluteusWeb.Router do
       # §9.2's modes. One LiveView for all of them, because a mode differs in what it
       # selects rather than in what it is, and the segment is the registry's name for it
       # so a mode gaining a surface is a route and a selection.
-      for {mode, at} <- PluteusWeb.Chrome.addressed() do
+      for {mode, at} <- PluteusWeb.Chrome.addressed(),
+          PluteusWeb.Native.collection_at(String.split(at, "/", trim: true)) == nil do
         live at, BrowseLive, :"#{mode}"
       end
 
@@ -167,6 +168,14 @@ defmodule PluteusWeb.Router do
       # page being torn down. spec-07 §4.1 makes it a resource too, which the pipeline
       # answers before this route is reached.
       live "/findings", FindingsLive, :index
+
+      # A mode addressed where a kind's collection is: §9.2's Places at `/places`, every
+      # place as spec-07 §4.1 lists them. The pipeline answers the collection, and the
+      # mode is what a request for the interface reaches.
+      for {mode, at} <- PluteusWeb.Chrome.addressed(),
+          PluteusWeb.Native.collection_at(String.split(at, "/", trim: true)) != nil do
+        live at, BrowseLive, :"#{mode}"
+      end
     end
   end
 
@@ -176,7 +185,11 @@ defmodule PluteusWeb.Router do
     pipe_through :api
 
     for {kind, path} <- PluteusWeb.Native.paths() do
-      get "/#{path}", EntityController, :index, assigns: %{kind: kind}
+      # A collection a mode shares its address with is answered by the entity pipeline,
+      # ahead of the mode's own route.
+      unless "/#{path}" in Enum.map(PluteusWeb.Chrome.addressed(), &elem(&1, 1)) do
+        get "/#{path}", EntityController, :index, assigns: %{kind: kind}
+      end
 
       # A kind §9.1 names has its one address above, where the representation is
       # answered by the pipeline and the page by the route. A kind that answers no
