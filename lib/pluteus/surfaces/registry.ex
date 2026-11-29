@@ -309,6 +309,12 @@ defmodule Pluteus.Surfaces.Registry do
     do: fetch("seek_granularities") |> Map.fetch!("of_unit") |> Map.fetch!(to_string(unit))
 
   @doc """
+  Whether a category is browsed as a tile in §12.1's justified grid.
+  """
+  @spec gridded?(String.t() | nil) :: boolean()
+  def gridded?(category), do: category in Map.fetch!(fetch("justified_grid"), "categories")
+
+  @doc """
   How far one press of a player's back and forward controls moves its position, in
   milliseconds (A.8.7).
   """
