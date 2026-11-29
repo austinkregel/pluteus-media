@@ -338,9 +338,19 @@ defmodule PluteusWeb.TransportTest do
       assert slider =~ ~s|step="10000"|
 
       # The readable value is in aria-valuetext rather than the name, so it is announced
-      # on every change rather than once when the control is reached.
+      # on every change rather than once when the control is reached. In words, because a
+      # clock's figures heard are not a time.
       assert slider =~ "aria-valuetext"
-      assert slider =~ "0:00 of"
+      assert slider =~ ~s|aria-valuetext="0 seconds of |
+    end
+
+    test "the slider is named for what it runs over", %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      assert has_element?(player(live), ~s|label[for="transport-position"]|, "Position in this ")
     end
 
     test "a holding carried by its own file states its recorded length", %{conn: conn} do
@@ -356,7 +366,7 @@ defmodule PluteusWeb.TransportTest do
 
       refute slider =~ "disabled"
       assert slider =~ ~s|max="2000"|
-      assert slider =~ "0:00 of 0:02"
+      assert slider =~ "0 seconds of 2 seconds"
     end
 
     test "§17.3. Every control that acts on the element is bound to it", %{conn: conn} do
@@ -375,20 +385,35 @@ defmodule PluteusWeb.TransportTest do
       end
 
       assert bar =~ ~s|phx-hook="MediaSession"|
-      assert bar =~ ~s|data-step="60000"|
+      assert bar =~ ~s|data-back="10000"|
+      assert bar =~ ~s|data-forward="30000"|
     end
 
-    test "the large step is a control of its own in each direction, naming its interval",
+    test "seeking back and forward are controls of their own, each naming its interval",
          %{conn: conn} do
       # §17.5 forbids a function that requires dragging, and §12.3 forbids the slider
-      # being the only way to seek.
+      # being the only way to seek. A.8.7 draws the pair for ten seconds back and thirty
+      # forward.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
-      assert has_element?(player(live), ~s|button[aria-label="Back 60 seconds"]|)
-      assert has_element?(player(live), ~s|button[aria-label="Forward 60 seconds"]|)
+      assert has_element?(player(live), ~s|button[aria-label="Back 10 seconds"]|)
+      assert has_element?(player(live), ~s|button[aria-label="Forward 30 seconds"]|)
+    end
+
+    # A.9.3: the toolbar is one tab stop with the arrow keys moving within it, and the seek
+    # pair are buttons like the rest. Only the sliders stay outside it (A.9.4).
+    test "the seek pair are in the toolbar and the sliders are not", %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      assert has_element?(player(live), ~s|[role="toolbar"] #transport-back|)
+      assert has_element?(player(live), ~s|[role="toolbar"] #transport-forward|)
+      refute has_element?(player(live), ~s|[role="toolbar"] input[type="range"]|)
     end
 
     test "the slider is not inside the live region", %{conn: conn} do
