@@ -13,11 +13,16 @@ defmodule Pluteus.Ingest.Finding do
   An uncleared finding keeps its subject out of the stage's due work. Clearing
   one is a person asking for it to be tried again, and the finding stays on
   record with who cleared it.
+
+  A kind is one the findings registry says, so every finding recorded is one a person
+  can read: a stage recording a kind nobody has worded is refused where it records it.
   """
 
   use Ecto.Schema
 
   import Ecto.Changeset
+
+  alias Pluteus.Ingest.FindingWords
 
   @stages ~w(acquire examine identify place normalize analyse purge credit corpus match)a
 
@@ -63,6 +68,9 @@ defmodule Pluteus.Ingest.Finding do
       :recorded_at
     ])
     |> validate_required([:stage, :kind, :permanent, :recorded_at])
+    |> validate_inclusion(:kind, FindingWords.kinds(),
+      message: "is a kind of finding the findings registry does not say"
+    )
     |> check_constraint(:stage, name: :a_finding_has_a_subject)
     |> check_constraint(:tool_version_id, name: :an_analysis_finding_names_its_tool)
     |> unique_constraint(:location, name: :ingest_findings_one_open_per_location_index)
