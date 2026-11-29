@@ -68,6 +68,17 @@ defmodule PluteusWeb.Native do
   def kind_at(_not_an_entity_uri), do: nil
 
   @doc """
+  The kind whose collection a path names — `/places` is every place — or nil where it
+  names none.
+  """
+  @spec collection_at([String.t()]) :: atom() | nil
+  def collection_at([path]) do
+    Enum.find_value(@paths, fn {kind, segment} -> segment == path and kind end)
+  end
+
+  def collection_at(_not_a_collection), do: nil
+
+  @doc """
   The path segments §12.1's primary surfaces are addressed at, beneath a work.
 
   Delegated so the router builds its routes from the registry that decides which
