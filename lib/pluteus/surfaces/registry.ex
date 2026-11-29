@@ -57,6 +57,14 @@ defmodule Pluteus.Surfaces.Registry do
   def facets, do: fetch("browse_modes") |> Map.fetch!("facets") |> Map.fetch!("known")
 
   @doc """
+  The narrowings taken over the requesting principal's own consumption (§14.3): carried
+  by an address like a facet, and never counted.
+  """
+  @spec own_narrowings() :: [String.t()]
+  def own_narrowings,
+    do: fetch("browse_modes") |> Map.fetch!("own_narrowings") |> Map.fetch!("known")
+
+  @doc """
   How a category is presented: the primary surface, the selectors it honours, and the
   presentation assets it requires (§12.1).
 
