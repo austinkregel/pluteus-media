@@ -68,22 +68,30 @@ defmodule PluteusWeb.FindingsLive do
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
-  # §5.2's states with A.8.8's marker for each, assembled here because A.9.5 admits no
-  # glyph name built in a template: a name assembled at render time is invisible to the
-  # stylesheet's build and yields an element with no rule at all.
+  # §5.2's states in its two groups, each with A.8.8's marker, assembled here because A.9.5
+  # admits no glyph name built in a template: a name assembled at render time is invisible
+  # to the stylesheet's build and yields an element with no rule at all.
   #
-  # *Held* leads, because the other seven are each a way of not being it.
+  # *Held* leads, because the other seven are each a way of not being it, and carries no
+  # marker (A.8.8).
   defp vocabulary do
     markers =
       Map.new(Glyphs.markers(), fn {state, _contour, _field, _mark} ->
         {String.replace(state, "-", "_"), "state-#{state}-mini"}
       end)
 
-    [{"held", nil, "the value is there"}] ++
-      for state <- Absence.states() do
-        {String.replace(state, "_", " "), Map.fetch!(markers, state), Absence.words(state)}
-      end
+    marked = fn states ->
+      for {state, name, means} <- states, do: {state, name, marker(markers, state), means}
+    end
+
+    [
+      {"Established by the catalogue and the derivation record", marked.(Absence.established())},
+      {"Asserted by a person", marked.(Absence.asserted())}
+    ]
   end
+
+  defp marker(_markers, "held"), do: nil
+  defp marker(markers, state), do: Map.fetch!(markers, state)
 
   @impl Phoenix.LiveView
   def handle_event("clear", %{"id" => id}, socket) do
@@ -223,6 +231,7 @@ defmodule PluteusWeb.FindingsLive do
       announcement={@announcement}
       socket={@socket}
       transport={@transport}
+      page="findings"
     >
       <div id="findings" class="w-full px-4 py-8 sm:px-6 lg:px-10">
         <Layouts.flash_group flash={@flash} />
@@ -465,36 +474,44 @@ defmodule PluteusWeb.FindingsLive do
   # expected, and the difference between *nobody looked* and *a tool tried and could
   # not* is the difference between waiting and acting.
   #
-  # *Held* carries no marker, which A.8.8 makes an invariant rather than a convention: a
-  # reader cannot tell it from a state nobody computed, so the one that stands for
-  # nobody having looked has a mark of its own.
+  # *Held* carries no marker, which A.8.8 makes an invariant rather than a convention: the
+  # value being there is what every other state is measured against. Its row keeps the
+  # marker's width empty, so the names stand in one column.
   attr :states, :list, required: true
 
   defp vocabulary(assigns) do
     ~H"""
     <section id="findings-vocabulary" aria-labelledby="vocabulary-heading" class="mt-10">
       <h2 id="vocabulary-heading" class="mb-1 text-title-md font-medium text-on-surface-strong">
-        What a surface can say about a value
+        The eight states a value can be in
       </h2>
       <p class="mb-3 text-body-sm text-on-surface-muted">
-        Eight states, and no surface may render two of them alike.
+        No surface may render two of them alike.
       </p>
 
-      <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-        <div :for={{state, glyph, words} <- @states} class="flex items-center gap-3 py-1">
-          <dt class="flex w-40 shrink-0 items-center gap-2">
-            <.icon :if={glyph} name={glyph} class="shrink-0 text-on-surface-muted" />
-            <span
-              :if={!glyph}
-              aria-hidden="true"
-              class="size-5 shrink-0 rounded-full bg-fill-subtle"
-            >
-            </span>
-            <span class="truncate text-body-sm text-on-surface-strong">{state}</span>
-          </dt>
-          <dd class="text-body-sm text-on-surface-muted">{words}</dd>
-        </div>
-      </dl>
+      <div class="grid gap-6 sm:grid-cols-2">
+        <section
+          :for={{{heading, states}, at} <- Enum.with_index(@states)}
+          aria-labelledby={"vocabulary-group-#{at}"}
+        >
+          <h3
+            id={"vocabulary-group-#{at}"}
+            class="mb-2 text-body-md font-medium text-on-surface-strong"
+          >
+            {heading}
+          </h3>
+          <dl class="flex flex-col gap-2">
+            <div :for={{state, name, glyph, means} <- states} class="flex items-start gap-3 py-1">
+              <dt id={"vocabulary-#{state}"} class="flex w-44 shrink-0 items-center gap-2">
+                <.icon :if={glyph} name={glyph} class="shrink-0 text-on-surface-muted" />
+                <span :if={!glyph} aria-hidden="true" class="size-5 shrink-0"></span>
+                <span class="text-body-sm text-on-surface-strong">{name}</span>
+              </dt>
+              <dd class="text-body-sm text-on-surface-muted">{means}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
     </section>
     """
   end
