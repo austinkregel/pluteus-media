@@ -433,7 +433,7 @@
   },
 
   "text_track_classifications": {
-    "for": "The classifications of §17.4. These are different products under one language label: a person who cannot hear, offered English and given a plain subtitle track, loses every cue the plot turns on. A track whose classification no container flag establishes is `unknown`, which the picker shows as unknown rather than guessing.",
+    "for": "The classifications of §17.4. These are different products under one language label: a person who cannot hear, offered English and given a plain subtitle track, loses every cue the plot turns on. A track whose classification no container flag establishes is `unknown`, which the picker shows as unknown rather than guessing. `of_disposition` is the flags that establish one, keyed by the probe's own disposition name, and every one a stream carries is said. No flag establishes `subtitles`, translation rather than transcription, so it is never read from bytes. `named` is what the picker calls each.",
     "known": [
       "captions",
       "subtitles",
@@ -442,7 +442,63 @@
       "commentary",
       "unknown"
     ],
-    "default": "unknown"
+    "default": "unknown",
+    "of_disposition": {
+      "captions": "captions",
+      "hearing_impaired": "sdh",
+      "forced": "forced",
+      "comment": "commentary"
+    },
+    "named": {
+      "captions": "Captions",
+      "subtitles": "Subtitles",
+      "sdh": "SDH",
+      "forced": "Forced",
+      "commentary": "Commentary",
+      "unknown": "Kind unknown"
+    }
+  },
+
+  "audio_track_kinds": {
+    "for": "What the container flags on an audio stream say it is, in the words a track picker says them, keyed by the probe's disposition name. A flag not listed says nothing a person chooses a track by.",
+    "of_disposition": {
+      "comment": "Commentary",
+      "visual_impaired": "Described audio"
+    }
+  },
+
+  "subtitle_codecs": {
+    "for": "Which subtitle codecs carry pictures of text and which carry the text itself, keyed by the name the probe reports. A track of pictures cannot be searched or restyled, which §17.4 has the picker say beside it. A codec in neither list is one nothing here has met, and the picker raises rather than guessing which it is.",
+    "image": [
+      "dvb_subtitle",
+      "dvd_subtitle",
+      "hdmv_pgs_subtitle",
+      "xsub"
+    ],
+    "text": [
+      "arib_caption",
+      "ass",
+      "dvb_teletext",
+      "eia_608",
+      "hdmv_text_subtitle",
+      "jacosub",
+      "microdvd",
+      "mov_text",
+      "mpl2",
+      "pjs",
+      "realtext",
+      "sami",
+      "srt",
+      "ssa",
+      "stl",
+      "subrip",
+      "subviewer",
+      "subviewer1",
+      "text",
+      "ttml",
+      "vplayer",
+      "webvtt"
+    ]
   },
 
   "accessibility": {
