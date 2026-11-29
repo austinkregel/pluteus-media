@@ -69,17 +69,19 @@ defmodule Pluteus.Ingest.Affects do
   end
 
   defp affected(finding, acquisitions, carried, works, live) do
-    held =
-      for res <- reached(finding, acquisitions, carried) do
-        case Map.fetch(works, res) do
-          {:ok, work} -> if MapSet.member?(live, work), do: {:holding, work}, else: {:gone, res}
-          :error -> {:gone, res}
-        end
-      end
+    held = for res <- reached(finding, acquisitions, carried), do: held(res, works, live)
 
     arrived(finding, acquisitions, held) ++
       held ++
       bytes(finding) ++ corpus(finding) ++ artist(finding)
+  end
+
+  # A res brought back to the holding it belongs to, where the catalogue still holds one.
+  defp held(res, works, live) do
+    case Map.fetch(works, res) do
+      {:ok, work} -> if MapSet.member?(live, work), do: {:holding, work}, else: {:gone, res}
+      :error -> {:gone, res}
+    end
   end
 
   # The res a finding's own columns reach, before they are brought back to a work: the
@@ -94,7 +96,9 @@ defmodule Pluteus.Ingest.Affects do
       end
 
     named = if finding.digital_item_id, do: [finding.digital_item_id], else: []
-    input = if finding.input_id, do: [Map.get(carried, finding.input_id, finding.input_id)], else: []
+
+    input =
+      if finding.input_id, do: [Map.get(carried, finding.input_id, finding.input_id)], else: []
 
     placed ++ named ++ input
   end
