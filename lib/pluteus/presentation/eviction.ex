@@ -20,7 +20,7 @@ defmodule Pluteus.Presentation.Eviction do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Pluteus.Ingest
+  alias Pluteus.Ingest.Finding
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Asset
   alias Pluteus.Presentation.EvictionRun
@@ -78,17 +78,34 @@ defmodule Pluteus.Presentation.Eviction do
 
   @doc """
   Records a finding where a pass is overdue, so that a stopped timer reaches a person.
+
+  One open finding per location: a pass overdue again while the last report is still
+  open adds nothing a person does not already have to act on. The pass that reports
+  runs either way, which is what ends the overdue state.
   """
   @spec report_if_overdue(DateTime.t()) :: :ok
   def report_if_overdue(now \\ DateTime.utc_now()) do
     if overdue?(now) do
-      Ingest.record_finding(%{
-        stage: :normalize,
-        kind: "presentation_eviction_overdue",
-        permanent: false,
-        detail: %{window_seconds: 2 * period_seconds()},
-        location: "presentation/"
-      })
+      {_inserted, nil} =
+        Repo.insert_all(
+          Finding,
+          [
+            %{
+              id: UUIDv7.generate(),
+              stage: :normalize,
+              kind: "presentation_eviction_overdue",
+              permanent: false,
+              detail: %{window_seconds: 2 * period_seconds()},
+              location: "presentation/",
+              recorded_at: now,
+              inserted_at: now,
+              updated_at: now
+            }
+          ],
+          on_conflict: :nothing,
+          conflict_target:
+            {:unsafe_fragment, "(location) WHERE location IS NOT NULL AND cleared_at IS NULL"}
+        )
     end
 
     :ok
