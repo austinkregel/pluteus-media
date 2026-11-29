@@ -220,6 +220,46 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "aspect-ratio: 1.5"
     end
 
+    # A day a household browses is photographs and home video together: one grid, told
+    # apart by glyph, each still opened where its own category is presented.
+    test "photographs and home video are one grid, each tile opening where its kind is presented",
+         %{conn: conn} do
+      photo = named("A photograph", "photograph")
+      video = named("A birthday", "home_video")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=home_video,photograph")
+
+      assert has_element?(live, ~s|#tile-#{photo}[href="/works/#{photo}/view"]|)
+      assert has_element?(live, ~s|#tile-#{video}[href="/works/#{video}/play"]|)
+      refute has_element?(live, "#row-#{video}")
+    end
+
+    # §17.6: each entry carries its place in the rendered window and the size of the set.
+    test "each tile carries its position in what is shown and of how many there are",
+         %{conn: conn} do
+      [first, second] = for name <- ["A", "B"], do: named("#{name} photograph", "photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+
+      for {id, at} <- [{first, 1}, {second, 2}] do
+        assert has_element?(live, ~s|#tile-#{id}[aria-describedby="position-of-#{id}"]|)
+        assert has_element?(live, "#position-of-#{id}", "#{at} of 2 shown, of 2 holdings")
+      end
+    end
+
+    # A.9.3: a tile carries its absence state. A date nothing records and a shape nothing
+    # measured are each said, under A.8.8's marker, rather than left for the reserved box
+    # to pass off as the picture's own.
+    test "a tile says what it does not hold, under the marker for its state", %{conn: conn} do
+      photo = named("A photograph", "photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+
+      assert has_element?(live, "#absent-on-#{photo}", "Date: not yet examined")
+      assert has_element?(live, "#absent-on-#{photo}", "Shape: not yet examined")
+      assert has_element?(live, "#absent-on-#{photo} svg")
+    end
+
     # A surface headed with the mode's name while the rail says Photographs makes a
     # person read the chips to learn what they are looking at.
     test "the surface is headed by what it is showing", %{conn: conn} do
