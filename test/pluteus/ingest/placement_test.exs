@@ -1431,6 +1431,53 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Catalog.category_of(work_of(cover), Place.category_scheme()) == "cover_art"
     end
 
+    # A file of a name the registry came to name as a companion only after it was placed
+    # was placed as a holding of its own; placed again as what it is, it is a companion,
+    # linked to the release beside it, and no photograph.
+    test "a holding placed before its name was a companion's is placed as one",
+         %{inbox: inbox} do
+      directory = filed("photos")
+
+      placed =
+        ingest!(inbox, %{
+          "#{directory}/IMG_0001.png" => media!(:png),
+          "#{directory}/01 So What.flac" => media!(:flac, tags: album("Kind of Blue", 1))
+        })
+
+      picture = Enum.find(placed, &(&1.media_class == :image))
+      track = Enum.find(placed, &(&1.media_class == :audio))
+
+      assert Catalog.category_of(work_of(picture), Place.category_scheme()) == "photograph"
+
+      # The name it would carry had the registry named it a companion when it arrived.
+      picture =
+        picture |> Ecto.Changeset.change(inbox_path: "#{directory}/discart.png") |> Repo.update!()
+
+      assert Place.recognize_companion(picture) == :recognized
+
+      picture = Ingest.get_acquisition!(picture.id)
+
+      assert picture.companion_kind == "cover_art"
+      assert Catalog.category_of(work_of(picture), Place.category_scheme()) == "cover_art"
+      assert [release_of(track)] == Catalog.associated(manifestation_of(picture), "cover-art-of")
+
+      # Again, nothing changes.
+      assert Place.recognize_companion(picture) == :already
+    end
+
+    test "a person's own word on what a holding is outranks the registry's name for it",
+         %{inbox: inbox} do
+      directory = filed("photos")
+      [picture] = ingest!(inbox, %{"#{directory}/IMG_0002.png" => media!(:png)})
+      {:ok, _} = Catalog.correct_category(work_of(picture), Place.category_scheme(), "photograph")
+
+      picture =
+        picture |> Ecto.Changeset.change(inbox_path: "#{directory}/fanart.png") |> Repo.update!()
+
+      assert Place.recognize_companion(picture) == :corrected
+      assert Ingest.get_acquisition!(picture.id).companion_kind == nil
+    end
+
     test "lyrics link to the track sharing their base name", %{inbox: inbox} do
       placed =
         ingest!(inbox, %{
