@@ -53,11 +53,7 @@ defmodule Pluteus.Browse.Unfinished do
   alias Pluteus.Assets
   alias Pluteus.Browse.Entries
   alias Pluteus.Catalog.DigitalItem
-  alias Pluteus.Catalog.Embodiment
-  alias Pluteus.Catalog.Expression
-  alias Pluteus.Catalog.Work
   alias Pluteus.Dedup.Candidate
-  alias Pluteus.Events.Event
   alias Pluteus.Repo
 
   @typedoc """
@@ -78,7 +74,8 @@ defmodule Pluteus.Browse.Unfinished do
             unverified: subquery(unverified()),
             undated: filter(count(w.id), w.id not in subquery(Entries.dated_works())),
             unkinded: filter(count(w.id), not exists(Entries.records_a_kind())),
-            unexamined: filter(count(w.id), w.id not in subquery(looked_at(principal_id))),
+            unexamined:
+              filter(count(w.id), w.id not in subquery(Entries.looked_at(principal_id))),
             undecided: subquery(undecided())
           }
       )
@@ -93,52 +90,6 @@ defmodule Pluteus.Browse.Unfinished do
   end
 
   defp counted(bucket, count), do: %{bucket: bucket, count: count, any?: count > 0}
-
-  # The works this principal has looked at.
-  #
-  # An event names the res a person acted on — a digital item, a track — and a browse
-  # entry is a work, so what they have looked at is the works their own events reach:
-  # directly, through an expression, through a manifestation embodying one, or through a
-  # digital item carrying that manifestation. Those are `Pluteus.Catalog.works_of_many/1`'s
-  # four hops, said as a set rather than as a map — which is the difference that tells
-  # where a manifestation embodies expressions of two works. A map answers with one of
-  # them because a map holds one value per key; here both were looked at, since the person
-  # played the bytes and both works answer for them.
-  #
-  # Over this principal's history alone, which is what keeps the question theirs.
-  defp looked_at(principal_id) do
-    events = from e in Event, where: e.principal_id == ^principal_id
-
-    directly = from e in events, join: w in Work, on: w.id == e.res_id, select: %{id: w.id}
-
-    through_expressions =
-      from e in events, join: x in Expression, on: x.id == e.res_id, select: %{id: x.work_id}
-
-    through_manifestations =
-      from e in events,
-        join: m in Embodiment,
-        on: m.manifestation_id == e.res_id,
-        join: x in Expression,
-        on: x.id == m.expression_id,
-        select: %{id: x.work_id}
-
-    through_carriers =
-      from e in events,
-        join: d in DigitalItem,
-        on: d.id == e.res_id,
-        join: m in Embodiment,
-        on: m.manifestation_id == d.manifestation_id,
-        join: x in Expression,
-        on: x.id == m.expression_id,
-        select: %{id: x.work_id}
-
-    directly
-    |> union(^through_expressions)
-    |> union(^through_manifestations)
-    |> union(^through_carriers)
-    |> subquery()
-    |> select([reached], reached.id)
-  end
 
   # The integrity obligation, over the holdings it falls due on rather than over the
   # assets: a holding realized by six parts is one thing to attend to, and a band whose
