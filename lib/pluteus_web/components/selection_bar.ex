@@ -148,7 +148,7 @@ defmodule PluteusWeb.SelectionBar do
       {:ok, change} ->
         done(
           socket,
-          "The date #{String.trim(date)} is set on #{Words.number(length(selected))}.",
+          "The date #{date |> String.trim() |> Words.date()} is set on #{Words.number(length(selected))}.",
           change
         )
 
@@ -198,11 +198,15 @@ defmodule PluteusWeb.SelectionBar do
     count = length(socket.assigns.selected)
     _files = Bulk.verify(socket.assigns.selected)
 
-    done(
-      socket,
-      "Checking the files of #{Words.number(count)} #{holdings(count)} against what was " <>
-        "recorded when they arrived. Each row's state changes when its check finishes."
+    send(
+      self(),
+      {:selection,
+       {:checking,
+        "Checking the files of #{Words.number(count)} #{holdings(count)} against what was " <>
+          "recorded when they arrived. Each row's state changes when its check finishes."}}
     )
+
+    {:noreply, closed(socket)}
   end
 
   # What was done, said to the surface with the change kept, where it can be undone: naming
@@ -210,8 +214,11 @@ defmodule PluteusWeb.SelectionBar do
   # offers to put that back.
   defp done(socket, said, change \\ nil) do
     send(self(), {:selection, {:done, said, change}})
-    {:noreply, assign(socket, acting: nil, refused: nil, chosen: nil, find: "", found: [])}
+    {:noreply, closed(socket)}
   end
+
+  defp closed(socket),
+    do: assign(socket, acting: nil, refused: nil, chosen: nil, find: "", found: [])
 
   defp panel!("maker"), do: :maker
   defp panel!("date"), do: :date
@@ -496,7 +503,13 @@ defmodule PluteusWeb.SelectionBar do
           name="find"
           value={@find}
           data-found={@term}
-          aria-describedby="selection-maker-found"
+          aria-describedby={
+            Enum.join(
+              ["selection-maker-found"] ++
+                if(@already != [], do: ["selection-maker-already"], else: []),
+              " "
+            )
+          }
           autocomplete="off"
           phx-debounce="200"
           dir="auto"
@@ -506,7 +519,7 @@ defmodule PluteusWeb.SelectionBar do
           ]}
         />
         <span id="selection-maker-found" class="text-caption text-on-surface-muted">
-          <span data-found-words>{found_words(@term, @offers)}</span>
+          <span data-found-words>{found_words(@term, @found, @offers)}</span>
           <span data-looking hidden>Looking for who is known by that…</span>
         </span>
         <ul
@@ -570,13 +583,21 @@ defmodule PluteusWeb.SelectionBar do
   defp holdings_said(1), do: "1 holding"
   defp holdings_said(count), do: "#{count} holdings"
 
-  defp found_words("", _offers), do: "Type a name to find who is known by it."
+  # A count of the people found, which the offer to add someone new is not one of: it is
+  # said after them, as the last thing the down arrow reaches.
+  defp found_words("", _found, _offers), do: "Type a name to find who is known by it."
 
-  defp found_words(_term, [_new]),
+  defp found_words(_term, [], [_new]),
     do: "Nobody here is known by that name. The down arrow reaches adding them as someone new."
 
-  defp found_words(_term, offers),
-    do: "#{Words.capitalized(Words.number(length(offers)))} found. The down arrow reaches them."
+  defp found_words(_term, found, offers) when length(offers) > length(found),
+    do:
+      "#{found_count(found)} The down arrow reaches them, and then adding the name as someone new."
+
+  defp found_words(_term, found, offers) when length(offers) == length(found),
+    do: "#{found_count(found)} The down arrow reaches them."
+
+  defp found_count(found), do: "#{Words.capitalized(Words.number(length(found)))} found."
 
   defp names_said(names), do: names |> Enum.map(&Words.isolated/1) |> Words.listed()
 
@@ -584,7 +605,13 @@ defmodule PluteusWeb.SelectionBar do
   defp recorded(name), do: Words.isolated(name)
 
   defp date_panel(assigns) do
-    assigns = assign(assigns, :dated, assigns.dates |> Map.values() |> Enum.uniq())
+    # A date is stated year first, so the stated forms sort into the order they fall in.
+    assigns =
+      assign(
+        assigns,
+        :dated,
+        assigns.dates |> Map.values() |> Enum.uniq() |> Enum.sort() |> Enum.map(&Words.date/1)
+      )
 
     ~H"""
     <form
@@ -607,7 +634,13 @@ defmodule PluteusWeb.SelectionBar do
           name="date"
           value={@date}
           autocomplete="off"
-          aria-describedby="selection-date-form"
+          aria-describedby={
+            Enum.join(
+              ["selection-date-form"] ++
+                if(@dates != %{}, do: ["selection-date-already"], else: []),
+              " "
+            )
+          }
           class={[
             "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)]",
@@ -673,7 +706,7 @@ defmodule PluteusWeb.SelectionBar do
           value={set.id}
           checked={@set == set.id}
           label={set.name}
-          said={in_set(set, @selected)}
+          said={in_set(set, @selected, @names)}
         />
         <.choice
           id="selection-set-new"
@@ -681,22 +714,25 @@ defmodule PluteusWeb.SelectionBar do
           value="new"
           checked={@set == "new"}
           label="A new set"
-        />
-        <div :if={@set == "new"} class="flex max-w-[30rem] flex-col gap-1 ps-9">
-          <label for="selection-set-name" class="text-body-sm text-on-surface-muted">Its name</label>
-          <input
-            id="selection-set-name"
-            type="text"
-            name="name"
-            value={@set_name}
-            autocomplete="off"
-            dir="auto"
-            class={[
-              "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-strong"
-            ]}
-          />
-        </div>
+        >
+          <div class="flex max-w-[30rem] flex-col gap-1">
+            <label for="selection-set-name" class="text-body-sm text-on-surface-muted">
+              Its name
+            </label>
+            <input
+              id="selection-set-name"
+              type="text"
+              name="name"
+              value={@set_name}
+              autocomplete="off"
+              dir="auto"
+              class={[
+                "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+                "border-[length:var(--sys-border-width-component)] border-border-strong"
+              ]}
+            />
+          </div>
+        </.choice>
       </fieldset>
 
       <p
@@ -722,25 +758,30 @@ defmodule PluteusWeb.SelectionBar do
   end
 
   # How many are in the set now, and what happens to the selection in it: one already in it
-  # keeps its place, and the rest go at the end in the order they are listed.
-  defp in_set(set, selected) do
-    held = Enum.count(selected, &(&1 in set.members))
+  # keeps its place, and the rest go at the end in the order they are listed. Where only
+  # some of the selection is in it, those are named, in the order the set keeps them,
+  # since "some of these" leaves a person to find out which.
+  defp in_set(set, selected, names) do
+    held = Enum.filter(set.members, &(&1 in selected))
     now = "#{length(set.members)} in it now"
 
-    case {held, length(selected) - held} do
-      {0, _going} ->
+    case {held, length(selected) - length(held)} do
+      {[], _going} ->
         "#{now}; these go at the end, in the order they are listed"
 
       {_held, 0} ->
         "#{now}, these among them"
 
       {held, 1} ->
-        "#{now}, #{Words.number(held)} of these among them; the other one goes at the end"
+        "#{now}, #{named(held, names)} among them; the other one goes at the end"
 
       {held, going} ->
-        "#{now}, #{Words.number(held)} of these among them; the other #{Words.number(going)} go at the end, in the order they are listed"
+        "#{now}, #{named(held, names)} among them; the other #{Words.number(going)} go at the end, in the order they are listed"
     end
   end
+
+  defp named(works, names),
+    do: works |> Enum.map(&Words.isolated(Map.fetch!(names, &1))) |> Words.listed()
 
   defp set_commit(nil, _sets, selected), do: "Add #{length(selected)} to a set"
   defp set_commit("new", _sets, selected), do: "Make the set and add #{length(selected)}"
