@@ -123,11 +123,12 @@ defmodule Pluteus.Design.Icons do
 
   # What a control on a surface needs: a notice's two marks, a retry, a dismissal, the
   # sort and density controls of a narrowed surface, the verified state §16.2 renders
-  # distinctly from unverified, the one state §5.2 leaves unmarked, and the pair §17.6's
-  # traversal is carried by, which must be a control rather than a scroll position.
+  # distinctly from unverified, the one state §5.2 leaves unmarked, the pair §17.6's
+  # traversal is carried by, which must be a control rather than a scroll position, and
+  # the step down a quantity takes beside its slider (§17.5), whose step up is `plus`.
   defp controls,
     do: ~w(arrow-path exclamation-circle information-circle x-mark bars-3 bars-arrow-down
-           shield-check check-circle chevron-left chevron-right)
+           shield-check check-circle chevron-left chevron-right minus)
 
   @doc """
   The glyphs drawn mirrored in a right-to-left document (A.8.9): those that point along
