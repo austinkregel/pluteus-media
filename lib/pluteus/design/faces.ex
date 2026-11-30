@@ -136,6 +136,25 @@ defmodule Pluteus.Design.Faces do
   end
 
   @doc """
+  About how many characters of prose a measure of `ch` holds in a reading face, as A.3.4
+  counts it: the zero's advance against the mean advance of the prose sample the vendor
+  task measured. In the monospaced face every character is the zero's width, so the
+  count is the measure itself.
+  """
+  @spec prose_characters(number(), String.t()) :: pos_integer()
+  def prose_characters(measure, "mono"), do: round(measure)
+
+  def prose_characters(measure, role) when role in ["sans", "serif"] do
+    %{"zero" => zero, "sample_advance" => advance, "sample_characters" => characters} =
+      manifest()
+      |> Map.fetch!("faces")
+      |> Enum.find(&(&1["role"] == role))
+      |> Map.fetch!("advances")
+
+    round(measure * zero / (advance / characters))
+  end
+
+  @doc """
   The vendored licence file for a face, relative to `root/0`.
 
   A.8.1 requires the notice travel with the copies, so each face's own licence is
