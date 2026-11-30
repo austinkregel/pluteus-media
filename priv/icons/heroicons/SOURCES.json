@@ -92,6 +92,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/microphone.svg"
     },
     {
+      "path": "16/solid/minus.svg",
+      "sha256": "ba07c12207c1a0f47ba871b7209ee8126b6aa4ed013890cb28e1fb297d205885",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/minus.svg"
+    },
+    {
       "path": "16/solid/pause.svg",
       "sha256": "7e5aa3f69e14a88ccdcb32c32d862a2aba1dbf051fcbf3c313a4a591ea783c22",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/pause.svg"
@@ -260,6 +265,11 @@
       "path": "20/solid/microphone.svg",
       "sha256": "60aef7ffe36fb1db441b0a4725d7c4094a05d54015d00fd2106d91eb6abe0101",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/microphone.svg"
+    },
+    {
+      "path": "20/solid/minus.svg",
+      "sha256": "1d206d25c95290126479c28ea38f68a8b29f2d341adba4a8b8066f60b86cfb44",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/minus.svg"
     },
     {
       "path": "20/solid/pause.svg",
@@ -432,6 +442,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/microphone.svg"
     },
     {
+      "path": "24/outline/minus.svg",
+      "sha256": "d43ac758080df7e19855e135edb168d178818ad0ec3f6f397102a72fded7f47d",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/minus.svg"
+    },
+    {
       "path": "24/outline/pause.svg",
       "sha256": "51d46111a245a9add33367dc8c9ff87724f7b68bec1a52d218b79b0a96fc5985",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/pause.svg"
@@ -554,6 +569,7 @@
     "check-circle",
     "chevron-left",
     "chevron-right",
+    "minus",
     "square-2-stack",
     "link",
     "question-mark-circle"
