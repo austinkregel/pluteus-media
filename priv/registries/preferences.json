@@ -127,10 +127,10 @@
       "default": "1.55"
     },
     "reading_measure": {
-      "requires": "[ANNEX-A] A.3.6",
-      "description": "How far a line of long-form text runs, counted in characters of the face it is set in. A.3.6 asks for a short measure and states no figure, so the range and the default are this deployment's.",
-      "domain": { "kind": "number", "unit": "characters", "minimum": 45, "maximum": 90, "step": 1 },
-      "default": "66"
+      "requires": "[ANNEX-A] A.3.4",
+      "description": "How far a line of long-form text runs, in `ch`: the advance of the face's zero, which A.3.4 fixes the measure in and sets at 55. A `ch` is wider than the average character of prose in a proportional face, so a measure carries more characters than its figure, and the surface says how many in the face chosen. The range either side of A.3.4's figure is this deployment's.",
+      "domain": { "kind": "number", "unit": "ch", "minimum": 45, "maximum": 90, "step": 1 },
+      "default": "55"
     },
     "reading_letter_spacing": {
       "requires": "[ANNEX-A] A.3.6",
