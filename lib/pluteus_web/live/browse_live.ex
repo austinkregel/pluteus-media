@@ -152,10 +152,16 @@ defmodule PluteusWeb.BrowseLive do
 
   def handle_info({:selection, {:done, said, change}}, socket),
     do:
-      {:noreply, socket |> drawn_again() |> assign(acted: said, announcement: said, undo: change)}
+      {:noreply,
+       socket |> drawn_again() |> assign(acted: {:done, said}, announcement: said, undo: change)}
+
+  def handle_info({:selection, {:checking, said}}, socket),
+    do:
+      {:noreply,
+       socket |> drawn_again() |> assign(acted: {:checking, said}, announcement: said, undo: nil)}
 
   def handle_info({:selection, {:refused, said}}, socket),
-    do: {:noreply, assign(socket, acted: said, announcement: said, undo: nil)}
+    do: {:noreply, assign(socket, acted: {:done, said}, announcement: said, undo: nil)}
 
   # The pair is decided where pairs are, so the person is taken to its card with its levels
   # open.
@@ -293,7 +299,7 @@ defmodule PluteusWeb.BrowseLive do
           "Someone undid this while the page was open."
       end
 
-    socket |> drawn_again() |> assign(acted: said, announcement: said, undo: nil)
+    socket |> drawn_again() |> assign(acted: {:done, said}, announcement: said, undo: nil)
   end
 
   # The surface read again after something here changed what it shows, and the selection
@@ -327,9 +333,14 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
+  # A check begun is marked as each row being checked is, so the notice and the rows it
+  # speaks of read as one thing under way; anything else done is a notice of it.
+  defp acted_glyph({:checking, _said}), do: "hero-arrow-path-mini"
+  defp acted_glyph({:done, _said}), do: "hero-information-circle-mini"
+
   # A change kept from before, said as what was done to how many.
   defp change_said(%{said: %{field: :issued, value: date}, works: works}),
-    do: "Set the date #{date} on #{Words.number(length(works))}"
+    do: "Set the date #{Words.date(date)} on #{Words.number(length(works))}"
 
   defp change_said(%{said: %{value: name}, works: works}),
     do: "Named #{Words.isolated(name)} on #{Words.number(length(works))}"
@@ -846,7 +857,11 @@ defmodule PluteusWeb.BrowseLive do
   attr :surface, :map, required: true
   attr :selected, :list, required: true
   attr :standing, :map, required: true
-  attr :acted, :string, default: nil
+
+  attr :acted, :any,
+    default: nil,
+    doc: "what the selection's last action did: `{:done, said}`, or `{:checking, said}`"
+
   attr :undo, :any, default: nil, doc: "the change just made, where it can be undone"
   attr :changed, :list, default: [], doc: "the changes made here before it, not undone"
   attr :principal_id, :string, required: true
@@ -880,8 +895,8 @@ defmodule PluteusWeb.BrowseLive do
       ]}
     >
       <p class="flex min-w-0 grow items-start gap-3 text-body-md text-on-surface-strong">
-        <.icon name="hero-information-circle-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
-        <span class="min-w-0">{@acted}</span>
+        <.icon name={acted_glyph(@acted)} class="mt-0.5 shrink-0 text-on-surface-muted" />
+        <span class="min-w-0">{elem(@acted, 1)}</span>
       </p>
       <.button
         :if={@undo}
