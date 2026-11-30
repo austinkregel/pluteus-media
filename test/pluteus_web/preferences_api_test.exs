@@ -85,7 +85,7 @@ defmodule PluteusWeb.PreferencesApiTest do
         |> json_response(422)
 
       assert body["preference"] == "reading_measure"
-      assert body["admits"]["unit"] == "characters"
+      assert body["admits"]["unit"] == "ch"
       assert body["admits"]["maximum"] == 90
     end
   end
