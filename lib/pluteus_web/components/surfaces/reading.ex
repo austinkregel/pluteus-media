@@ -114,7 +114,13 @@ defmodule PluteusWeb.Surfaces.Reading do
       </summary>
 
       <div class="grid gap-4 px-4 pb-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
-        <Settings.control :for={key <- @keys} key={key} value={@held[key]} prefix={@prefix} />
+        <Settings.control
+          :for={key <- @keys}
+          key={key}
+          value={@held[key]}
+          prefix={@prefix}
+          face={@held["reading_face"]}
+        />
       </div>
     </details>
     """
