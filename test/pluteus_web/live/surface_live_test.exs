@@ -374,7 +374,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(
                live,
-               ~s|button[phx-value-value="foreign_audio"][aria-pressed="true"]|
+               ~s|button[value="foreign_audio"][aria-pressed="true"]|
              )
 
       # Choosing it says nothing about which track is chosen, which §12.2 forbids
@@ -1890,6 +1890,47 @@ defmodule PluteusWeb.SurfaceLiveTest do
                  has_element?(live, ~s|#preference-#{key}|),
                "#{key} is a reading preference and nothing offers it"
       end
+    end
+
+    # A.3.4 sets the measure at 55ch, and a ch is not a character: the measure is said as
+    # what it is and as the prose it holds in the face chosen.
+    test "the measure is 55 ch, said with the characters of prose it holds in the face",
+         %{conn: conn, inbox: inbox} do
+      book = a_book(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
+
+      said = "55 ch, about 62 characters of prose"
+      assert has_element?(live, ~s|#preference-reading_measure[aria-valuetext="#{said}"]|)
+      assert has_element?(live, "#preference-reading_measure-said", said)
+
+      live |> element("#preference-reading_face-sans") |> render_click()
+
+      assert has_element?(
+               live,
+               "#preference-reading_measure-said",
+               "55 ch, about 71 characters of prose"
+             )
+    end
+
+    # §17.5: a range has a path that is not dragging. Each step is the registry's, counted
+    # so a step of 0.05 from 1.55 lands on 1.6, and a step past a bound is unavailable.
+    test "each quantity steps either way by the registry's step, to its bounds",
+         %{conn: conn, inbox: inbox} do
+      book = a_book(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
+
+      assert has_element?(live, ~s|#preference-reading_line_height-less[value="1.5"]|)
+      assert has_element?(live, ~s|#preference-reading_line_height-more[value="1.6"]|)
+
+      live |> element("#preference-reading_measure-more") |> render_click()
+      assert has_element?(live, ~s|#preference-reading_measure[value="56"]|)
+
+      render_click(live, "prefer", %{"key" => "reading_measure", "value" => "90"})
+
+      assert has_element?(live, "#preference-reading_measure-more[disabled]")
+      assert has_element?(live, ~s|#preference-reading_measure-less[value="89"]|)
     end
   end
 
