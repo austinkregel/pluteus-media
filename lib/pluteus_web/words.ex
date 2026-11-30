@@ -53,6 +53,28 @@ defmodule PluteusWeb.Words do
     do: Enum.join(Enum.drop(several, -1), ", ") <> " and " <> List.last(several)
 
   @doc """
+  A date as it is stated, said in words at the precision it was stated at: `1943` is a
+  year, `1943-03` is March 1943 and `1943-03-14` is 14 March 1943.
+
+  Those are the three forms a date is recorded in, from a file's tags or a member's
+  correction, so anything else raises rather than being shown as it came.
+  """
+  @spec date(String.t()) :: String.t()
+  def date(<<year::binary-size(4)>> = stated) do
+    if stated =~ ~r/\A\d{4}\z/, do: year, else: raise(ArgumentError, "#{stated} is not a date")
+  end
+
+  def date(<<year::binary-size(4), "-", _month::binary-size(2)>> = stated) do
+    first = Date.from_iso8601!(stated <> "-01")
+    "#{Calendar.strftime(first, "%B")} #{year}"
+  end
+
+  def date(<<year::binary-size(4), "-", _::binary-size(5)>> = stated) do
+    day = Date.from_iso8601!(stated)
+    "#{day.day} #{Calendar.strftime(day, "%B")} #{year}"
+  end
+
+  @doc """
   The sentence with its first letter raised, for where it begins one.
   """
   @spec capitalized(String.t()) :: String.t()
