@@ -143,7 +143,7 @@ defmodule PluteusWeb.SelectionTest do
       live |> element("#selection-date") |> render_click()
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "1962-08"})
 
-      assert has_element?(live, "#selection-notice", "The date 1962-08 is set on two.")
+      assert has_element?(live, "#selection-notice", "The date August 1962 is set on two.")
 
       assert Bulk.dates([pier.work, lighthouse.work]) == %{
                pier.work => "1962-08",
@@ -222,6 +222,44 @@ defmodule PluteusWeb.SelectionTest do
              }
     end
 
+    test "counts the people found and not the offer to add someone new, and the field is described by who is named already",
+         %{conn: conn, letters: [one, two, _]} do
+      live = opened(conn)
+      select(live, one)
+      live |> element("#selection-maker") |> render_click()
+      live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor Kregel"})
+      live |> element("#selection-maker-offer-new-0") |> render_click()
+      live |> element("#selection-maker-panel") |> render_submit(%{})
+
+      select(live, two)
+      live |> element("#selection-maker") |> render_click()
+
+      assert has_element?(live, "#selection-maker-already", "Already named on 1 of them")
+
+      assert has_element?(
+               live,
+               "#selection-maker-find[aria-describedby='selection-maker-found selection-maker-already']"
+             )
+
+      live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor"})
+
+      assert has_element?(
+               live,
+               "#selection-maker-found",
+               "One found. The down arrow reaches them, and then adding the name as someone new."
+             )
+
+      live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor Kregel"})
+
+      assert has_element?(
+               live,
+               "#selection-maker-found",
+               "One found. The down arrow reaches them."
+             )
+
+      refute has_element?(live, "#selection-maker-found", "someone new")
+    end
+
     test "is not offered for holdings of several kinds, and says why", %{
       conn: conn,
       letters: [one | _]
@@ -259,8 +297,40 @@ defmodule PluteusWeb.SelectionTest do
 
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03"})
 
-      assert has_element?(live, "#selection-notice", "The date 1943-03 is set on two.")
+      assert has_element?(live, "#selection-notice", "The date March 1943 is set on two.")
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1943-03"}
+    end
+
+    test "the dates already held are said in words, and describe the field", %{
+      conn: conn,
+      letters: [one, two, three]
+    } do
+      live = opened(conn)
+      select(live, one)
+      live |> element("#selection-date") |> render_click()
+
+      assert has_element?(live, "#selection-date-field[aria-describedby=selection-date-form]")
+
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03-14"})
+      live |> element("#selection-clear") |> render_click()
+      select(live, two)
+      live |> element("#selection-date") |> render_click()
+      live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943"})
+
+      select(live, one)
+      select(live, three)
+      live |> element("#selection-date") |> render_click()
+
+      assert has_element?(
+               live,
+               "#selection-date-already",
+               "Two of them have a date already: 1943 and 14 March 1943."
+             )
+
+      assert has_element?(
+               live,
+               "#selection-date-field[aria-describedby='selection-date-form selection-date-already']"
+             )
     end
 
     test "Undo beside what was done puts back what each said before", %{
@@ -310,7 +380,7 @@ defmodule PluteusWeb.SelectionTest do
       [%{id: change}] = Bulk.made_at("/everything?category=scan", 5)
       again = opened(conn)
 
-      assert has_element?(again, "#changed-#{change}", "Set the date 1943-03 on two")
+      assert has_element?(again, "#changed-#{change}", "Set the date March 1943 on two")
 
       assert has_element?(
                again,
@@ -396,6 +466,8 @@ defmodule PluteusWeb.SelectionTest do
 
       live |> element("#selection-set-panel") |> render_change(%{"set" => "new"})
 
+      assert has_element?(live, "#selection-set-new-row #selection-set-name")
+
       live
       |> element("#selection-set-panel")
       |> render_change(%{"set" => "new", "name" => "Eleanor's wartime letters"})
@@ -425,7 +497,9 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-set-#{set}-said",
-               "2 in it now, two of these among them; the other one goes at the end"
+               "2 in it now, #{isolated("Letter to Marie")} and " <>
+                 "#{isolated("Letter in an unrecognised hand")} among them; " <>
+                 "the other one goes at the end"
              )
 
       assert has_element?(live, "#selection-set-commit", "Add 1 to #{set_name}")
@@ -479,6 +553,14 @@ defmodule PluteusWeb.SelectionTest do
     end
   end
 
+  # A glyph's first path, which is what tells one drawing from another in rendered markup.
+  defp drawing(name) do
+    rendered = render_component(&PluteusWeb.Icon.icon/1, name: name)
+    [_whole, path] = Regex.run(~r/ d="([^"]+)"/, rendered)
+
+    path
+  end
+
   # The given rows in the order the page lists them.
   defp listed_order(html, works) do
     Enum.sort_by(works, fn work ->
@@ -502,6 +584,11 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(live, "#selection-notice", "Checking the files of two holdings")
       assert has_element?(live, "#standing-#{one.work}", "Checking")
       assert has_element?(live, "#standing-#{two.work}", "Checking")
+
+      # Marked as each row being checked is, rather than as a notice of something done.
+      notice = live |> element("#selection-notice") |> render()
+      assert notice =~ drawing("hero-arrow-path-mini")
+      refute notice =~ drawing("hero-information-circle-mini")
     end
 
     test "a row says what its check found when it finishes", %{conn: conn, letters: [one | _]} do
