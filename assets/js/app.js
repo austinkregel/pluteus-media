@@ -181,6 +181,59 @@ const Finder = {
   }
 }
 
+// A listbox, whose options are values (Annex A A.9.3). It is one tab stop, which the
+// server puts on the chosen option or else the first, and which follows focus here. The up
+// and down arrows, Home and End move among the options; Enter or Space chooses the one
+// focused, as a click does. Moving does not choose, since choosing a track changes what
+// plays. A remote has no Tab, so the down arrow past the last option and the up arrow
+// before the first leave the list for the control beside it in the document's order
+// (spec-10 §17.5).
+const Listbox = {
+  mounted() {
+    this.el.addEventListener("focusin", (event) => this.rove(event.target))
+    this.el.addEventListener("keydown", (event) => this.key(event))
+  },
+
+  options() { return [...this.el.querySelectorAll("[role=option]")] },
+
+  rove(option) {
+    if (option.getAttribute("role") !== "option") return
+    this.options().forEach((each) => { each.tabIndex = each === option ? 0 : -1 })
+  },
+
+  // The control before or after an option in the document's order. A patch can return the
+  // stop to the chosen option while focus is on another, so the focused one is made the
+  // stop first, or it would not be among the focusable controls counted from.
+  beside(option, by) {
+    this.rove(option)
+    const all = [...document.querySelectorAll(focusable)].filter(reachable)
+    return all[all.indexOf(option) + by]
+  },
+
+  key(event) {
+    const options = this.options()
+    const at = options.indexOf(event.target)
+    if (at < 0) return
+
+    const last = options.length - 1
+    const to = {
+      ArrowDown: () => (at < last ? options[at + 1] : this.beside(options[at], 1)),
+      ArrowUp: () => (at > 0 ? options[at - 1] : this.beside(options[at], -1)),
+      Home: () => options[0],
+      End: () => options[last]
+    }
+
+    if (event.key in to) {
+      event.preventDefault()
+      const next = to[event.key]()
+      if (next) next.focus()
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      options[at].click()
+    }
+  }
+}
+
 // A waveform artefact is a peak array rather than a picture, so band 3 draws it. The ink
 // comes from the computed colour, which follows the theme and survives forced colours.
 const Waveform = {
@@ -844,7 +897,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, Finder, Focus, MediaSession, Player, Waveform},
+  hooks: {...colocatedHooks, Finder, Focus, Listbox, MediaSession, Player, Waveform},
 })
 
 // Show progress bar on live navigation and form submits.
