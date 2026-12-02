@@ -241,8 +241,39 @@ defmodule PluteusWeb.SurfaceLiveTest do
       # track is beside its language (§17.4): the English one is marked as commentary.
       assert has_element?(live, "#player-audio", "FLAC")
       assert has_element?(live, "#player-audio", "AAC")
-      assert has_element?(live, ~s|#player-audio button[phx-value-index="2"]|, "eng · Commentary")
+      assert has_element?(live, ~s|#player-audio-2|, "eng · Commentary")
       refute has_element?(live, "#player-audio", "flac")
+    end
+
+    # A.9.3: a track is a value, not an action, so the picker is a listbox. The heading
+    # names it; there is one tab stop, on the chosen option or else the first; and an
+    # option holds nothing a person can press, since a listbox may not.
+    test "each picker is a listbox of options, named by its heading, with one tab stop",
+         %{conn: conn, inbox: inbox} do
+      film = a_film(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      assert has_element?(
+               live,
+               ~s|#player-audio ul[role="listbox"][aria-labelledby="player-audio-heading"][phx-hook="Listbox"]|
+             )
+
+      refute has_element?(live, "#player-audio button")
+      refute has_element?(live, "#player-audio [aria-pressed]")
+      refute has_element?(live, "#player-audio[aria-labelledby]")
+
+      assert has_element?(live, ~s|#player-audio-1[role="option"][aria-selected="false"]|)
+      assert has_element?(live, ~s|#player-audio-2[role="option"][aria-selected="false"]|)
+
+      # Nothing is marked default in the fixture, so the stop is on the first option.
+      assert has_element?(live, ~s|#player-audio-1[tabindex="0"]|)
+      assert has_element?(live, ~s|#player-audio-2[tabindex="-1"]|)
+
+      live |> element("#player-audio-2") |> render_click()
+
+      assert has_element?(live, ~s|#player-audio-1[tabindex="-1"]|)
+      assert has_element?(live, ~s|#player-audio-2[tabindex="0"][aria-selected="true"]|)
     end
 
     test "a medium carrying no subtitles says so rather than offering none",
@@ -379,7 +410,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       # Choosing it says nothing about which track is chosen, which §12.2 forbids
       # collapsing into one setting.
-      refute has_element?(live, ~s|#player-subtitles [aria-pressed="true"]|)
+      refute has_element?(live, ~s|#player-subtitles [aria-selected="true"]|)
     end
 
     # §17.4 requires a caption's presentation be adjustable and persisted per principal,
@@ -406,19 +437,14 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
       # The fixture's container marks no track default, so nothing is in use to mark.
-      refute has_element?(live, ~s|#player-audio [aria-pressed="true"]|)
+      refute has_element?(live, ~s|#player-audio [aria-selected="true"]|)
 
-      live
-      |> element(~s|#player-audio button[phx-value-index="2"]|)
-      |> render_click()
+      live |> element("#player-audio-2") |> render_click()
 
-      assert has_element?(
-               live,
-               ~s|#player-audio button[phx-value-index="2"][aria-pressed="true"]|
-             )
+      assert has_element?(live, ~s|#player-audio-2[aria-selected="true"]|)
 
       # §12.2 keeps the two apart: choosing audio says nothing about subtitles.
-      refute has_element?(live, ~s|#player-subtitles [aria-pressed="true"]|)
+      refute has_element?(live, ~s|#player-subtitles [aria-selected="true"]|)
     end
 
     # A.8.3: a state that exists is marked. Until a person chooses, the track in use is the
@@ -431,16 +457,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(
                live,
-               ~s|#player-audio button[phx-value-index="1"][aria-pressed="true"]|,
+               ~s|#player-audio-1[aria-selected="true"][tabindex="0"]|,
                "the default track"
              )
 
-      live |> element(~s|#player-audio button[phx-value-index="2"]|) |> render_click()
+      live |> element("#player-audio-2") |> render_click()
 
-      refute has_element?(
-               live,
-               ~s|#player-audio button[phx-value-index="1"][aria-pressed="true"]|
-             )
+      refute has_element?(live, ~s|#player-audio-1[aria-selected="true"]|)
     end
 
     # §17.4: a subtitle track says its classification beside its language, which its
