@@ -247,51 +247,70 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :tracks, :list, required: true
   attr :chosen, :any, required: true
 
+  # A.9.3: a track is a value, so the tracks are a listbox and each one an option rather
+  # than a button. The heading names the list, and nothing else does, so a screen reader
+  # meets "Audio" once.
+  #
   # A.8.3: a state that exists is marked. Until a person chooses, the track in use is the
   # one the container marks default, so that one is drawn as chosen; where none is marked,
-  # nothing is.
+  # nothing is. The list is one tab stop, on the chosen option or else the first, and the
+  # Listbox hook moves it with focus.
   defp choice(assigns) do
+    chosen = assigns.chosen || default_index(assigns.tracks)
+
     assigns =
-      assign(assigns, :chosen, assigns.chosen || default_index(assigns.tracks))
+      assigns
+      |> assign(:chosen, chosen)
+      |> assign(:stop, chosen || first_index(assigns.tracks))
 
     ~H"""
-    <section id={@id} aria-labelledby={"#{@id}-heading"}>
+    <section id={@id}>
       <h2 id={"#{@id}-heading"} class="text-caption uppercase tracking-wide text-on-surface-muted">
         {@heading}
       </h2>
 
       <p :if={@tracks == []} class="mt-2 text-body-sm text-on-surface-muted">None held.</p>
 
-      <ul :if={@tracks != []} class="mt-2 flex flex-col gap-1">
-        <li :for={track <- @tracks}>
-          <button
-            type="button"
-            id={"#{@id}-#{track.index}"}
-            aria-pressed={to_string(track.index == @chosen)}
-            phx-click="choose-track"
-            phx-value-kind={@kind}
-            phx-value-index={track.index}
-            class={[
-              "flex min-h-target-touch w-full items-center gap-2 rounded-md px-3 py-1 text-start",
-              "hover:bg-fill-subtle-strong",
-              track.index == @chosen && "bg-fill-subtle"
-            ]}
-          >
-            <span class="flex min-w-0 grow flex-col">
-              <span class="truncate text-body-sm text-on-surface-strong">{named(track)}</span>
-              <span class="truncate text-caption text-on-surface-muted">{described(track)}</span>
-            </span>
-            <.icon
-              :if={track.index == @chosen}
-              name="hero-check-circle-mini"
-              class="shrink-0 text-on-surface-strong"
-            />
-          </button>
+      <ul
+        :if={@tracks != []}
+        id={"#{@id}-options"}
+        role="listbox"
+        aria-labelledby={"#{@id}-heading"}
+        phx-hook="Listbox"
+        class="mt-2 flex flex-col gap-1"
+      >
+        <li
+          :for={track <- @tracks}
+          id={"#{@id}-#{track.index}"}
+          role="option"
+          aria-selected={to_string(track.index == @chosen)}
+          tabindex={if track.index == @stop, do: "0", else: "-1"}
+          phx-click="choose-track"
+          phx-value-kind={@kind}
+          phx-value-index={track.index}
+          class={[
+            "flex min-h-target-touch w-full cursor-default items-center gap-2 rounded-md px-3 py-1",
+            "hover:bg-fill-subtle-strong",
+            track.index == @chosen && "bg-fill-subtle"
+          ]}
+        >
+          <span class="flex min-w-0 grow flex-col">
+            <span class="truncate text-body-sm text-on-surface-strong">{named(track)}</span>
+            <span class="truncate text-caption text-on-surface-muted">{described(track)}</span>
+          </span>
+          <.icon
+            :if={track.index == @chosen}
+            name="hero-check-circle-mini"
+            class="shrink-0 text-on-surface-strong"
+          />
         </li>
       </ul>
     </section>
     """
   end
+
+  defp first_index([]), do: nil
+  defp first_index([track | _rest]), do: track.index
 
   defp default_index(tracks) do
     case Enum.find(tracks, & &1.default?) do
