@@ -10,9 +10,15 @@ defmodule PluteusWeb.FindingsLiveTest do
   """
 
   use PluteusWeb.ConnCase, async: true
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
 
+  alias Pluteus.Assets
+  alias Pluteus.Catalog
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.Place
   alias Pluteus.Principals
+  alias Pluteus.StorageFixtures
+  alias Pluteus.Workers.VerifyAsset
   alias PluteusWeb.Absence
 
   setup %{conn: conn} do
@@ -106,6 +112,91 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
   end
 
+  # spec-03 §5.3: unverified is not corrupt, it is not knowing, and not knowing is the
+  # state that silently becomes loss. It is one card, ended by a check rather than cleared.
+  describe "spec-03 §5.3. Files nobody currently knows to be intact" do
+    test "the card says how many, since when, and which holdings, and the page counts them",
+         %{conn: conn} do
+      never = held!("A letter never checked")
+      lapsed = held!("A letter checked long ago")
+      recent = held!("A letter checked a while ago")
+      now = DateTime.utc_now()
+
+      {:ok, _} = Assets.record_verification(lapsed.asset, :verified, days_ago(now, 131))
+      {:ok, _} = Assets.record_verification(recent.asset, :verified, days_ago(now, 100))
+
+      {:ok, live, html} = live(conn, ~p"/findings")
+
+      assert html =~ "Three files nobody currently knows to be intact."
+
+      assert has_element?(live, "#unverified-title", "Not checked within their interval")
+      assert has_element?(live, "#unverified dd", "Scheduled integrity check")
+
+      assert has_element?(
+               live,
+               "#unverified-happened",
+               "Two files are past their interval, and one has never been checked."
+             )
+
+      assert has_element?(live, "#unverified-happened", "Unverified is not corrupt")
+      assert has_element?(live, "#unverified-affects", "3 holdings, oldest overdue 41 days")
+
+      # Each by its name, leading to the surface its holding opens on.
+      for %{work: work, name: name} <- [never, lapsed, recent] do
+        assert has_element?(live, ~s|#unverified a[href^="/works/#{work}"]|, name)
+      end
+
+      assert has_element?(live, "#verify-now", "Verify now")
+    end
+
+    test "Verify now queues a check of each, and a file found intact leaves the card",
+         %{conn: conn} do
+      one = held!("A letter")
+      other = held!("Another letter")
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      live |> element("#verify-now") |> render_click()
+
+      assert_enqueued(worker: VerifyAsset, args: %{asset_id: one.asset})
+      assert_enqueued(worker: VerifyAsset, args: %{asset_id: other.asset})
+      assert has_element?(live, "#unverified-checking", "Both are being checked now.")
+      refute has_element?(live, "#verify-now")
+
+      :ok = perform_job(VerifyAsset, %{asset_id: one.asset})
+      _ = :sys.get_state(live.pid)
+
+      assert has_element?(live, "#unverified-happened", "One file has never been checked.")
+      refute has_element?(live, ~s|#unverified a[href^="/works/#{one.work}"]|)
+
+      :ok = perform_job(VerifyAsset, %{asset_id: other.asset})
+      _ = :sys.get_state(live.pid)
+
+      refute has_element?(live, "#unverified")
+      assert render(live) =~ "Nothing is outstanding."
+    end
+
+    test "a file whose check found it damaged is not said to be merely unchecked",
+         %{conn: conn} do
+      damaged = held!("A damaged letter")
+      {:ok, _} = Assets.record_verification(damaged.asset, :mismatched)
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      refute has_element?(live, "#unverified")
+    end
+
+    test "a file checked within its interval is not on the card", %{conn: conn} do
+      checked = held!("A letter")
+      {:ok, _} = Assets.record_verification(checked.asset, :verified)
+
+      {:ok, live, html} = live(conn, ~p"/findings")
+
+      refute has_element?(live, "#unverified")
+      assert html =~ "Nothing is outstanding."
+    end
+  end
+
   describe "§5.2. Eight states, and no surface renders two of them alike" do
     test "every state is in the vocabulary, named and defined as §5.2 states it",
          %{conn: conn} do
@@ -161,6 +252,31 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, ~s|#top-bar-findings[aria-current="page"]|)
     end
   end
+
+  # A holding with one file in storage, checked every ninety days and never checked yet.
+  defp held!(name) do
+    {:ok, %{work: work, manifestation: edition}} =
+      Catalog.create_work(%{nomen_string: name, provenance: :automatic})
+
+    {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), "scan", :automatic)
+    {:ok, %{digital_item: item}} = Catalog.create_digital_item(edition.id, name)
+
+    {:ok, %{asset: asset}} =
+      Catalog.create_asset(
+        item.id,
+        %{
+          location: StorageFixtures.stored!("#{name}.png", StorageFixtures.png(name)),
+          essence: :lossless,
+          verification_interval_seconds: 90 * 86_400,
+          roles: [%{role_class: :acquired, role: "original-scan"}]
+        },
+        "#{name}.png"
+      )
+
+    %{work: work.id, asset: asset.id, name: name}
+  end
+
+  defp days_ago(now, days), do: DateTime.add(now, -days * 86_400, :second)
 
   # A finding names what it is about, which the database holds it to: this one is about
   # bytes at a location, which is the subject a stray-byte finding carries.
