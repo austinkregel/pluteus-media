@@ -893,6 +893,14 @@ const MediaSession = {
   }
 }
 
+// A list shown further: focus goes to the first entry the step brought. The server names
+// an entry it has just rendered, so one that is not there is said rather than passed over.
+window.addEventListener("phx:focus-entry", ({detail: {id}}) => {
+  const entry = document.getElementById(id)
+  if (!entry) throw new Error(`#${id} was named to be focused and is not on the page`)
+  entry.focus()
+})
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
