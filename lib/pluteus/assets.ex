@@ -298,6 +298,40 @@ defmodule Pluteus.Assets do
   end
 
   @doc """
+  The assets nobody currently knows to be intact, each with the digital item it belongs to
+  and when it fell due: when its last good check ran out, or nil where it has never been
+  checked. The longest overdue come first, and the never checked before them.
+
+  An asset whose latest check found it damaged is not among them. The household knows
+  about that one, and `findings/0` is where it is said (spec-03 §5.3).
+  """
+  @spec overdue(DateTime.t()) :: [
+          %{asset_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t(), due: DateTime.t() | nil}
+        ]
+  def overdue(now \\ DateTime.utc_now()) do
+    damaged = Enum.map(findings(), & &1.asset_id)
+
+    Repo.all(
+      from a in unverified_query(now),
+        where: a.id not in ^damaged,
+        order_by: [asc_nulls_first: a.verified_at, asc: a.id],
+        select: %{
+          asset_id: a.id,
+          digital_item_id: a.digital_item_id,
+          due:
+            type(
+              fragment(
+                "(? + make_interval(secs => ?))",
+                a.verified_at,
+                a.verification_interval_seconds
+              ),
+              :utc_datetime_usec
+            )
+        }
+    )
+  end
+
+  @doc """
   Queues a check of each asset's bytes now, rather than when the schedule next reaches
   it. An asset whose check is already waiting or running is not queued twice: the
   worker admits one at a time per asset, and the one already queued is the check asked
