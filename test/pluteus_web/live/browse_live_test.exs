@@ -881,6 +881,124 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
   end
 
+  # §17.6: a list is gone through by a control that depends on no scrolling, and each entry
+  # carries its place in the window and the size of the whole. The window is the address's,
+  # so a small one stated there stands in for sixty.
+  describe "§17.6. A list is shown further by a control of its own" do
+    test "the foot says how much is shown and offers the next step, which widens the window " <>
+           "and focuses the first entry it brought",
+         %{conn: conn} do
+      [first, second, third, fourth, fifth] =
+        for n <- 1..5, do: named("Letter #{n}", "document")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document&shown=2")
+
+      assert has_element?(live, "#row-#{first}")
+      assert has_element?(live, "#row-#{second}")
+      refute has_element?(live, "#row-#{third}")
+
+      assert has_element?(live, "#rows-further-said", "2 of 5 holdings shown")
+      assert has_element?(live, "#position-of-#{second}", "2 of 2 shown, of 5 holdings")
+
+      # A step is sixty, or what is left where fewer are.
+      assert has_element?(
+               live,
+               ~s|#rows-further-next[aria-describedby="rows-further-said"]|,
+               "Next 3"
+             )
+
+      live |> element("#rows-further-next") |> render_click()
+
+      assert_patch(live, "/everything?category=document&shown=5")
+      assert_push_event(live, "focus-entry", %{id: id})
+      assert id == "row-#{third}"
+
+      assert has_element?(live, "#row-#{fourth}")
+      assert has_element?(live, "#row-#{fifth}")
+      assert has_element?(live, "#position-of-#{third}", "3 of 5 shown, of 5 holdings")
+      refute has_element?(live, "#rows-further")
+    end
+
+    test "a step is sixty where more than sixty are left, and sixty are shown at first",
+         %{conn: conn} do
+      for n <- 1..62, do: named("Letter #{n}", "document")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document&shown=1")
+
+      assert has_element?(
+               live,
+               ~s|#rows-further-next[href="/everything?category=document&shown=61"]|,
+               "Next 60"
+             )
+
+      {:ok, first, _html} = live(conn, ~p"/everything?category=document")
+
+      assert has_element?(first, "#rows-further-said", "60 of 62 holdings shown")
+      assert has_element?(first, "#rows-further-next", "Next 2")
+    end
+
+    test "a grid of pictures is shown further, and focus goes to the first new tile",
+         %{conn: conn} do
+      [_first, second, third] = for n <- 1..3, do: named("Photograph #{n}", "photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph&shown=2")
+
+      assert has_element?(live, "#position-of-#{second}", "2 of 2 shown, of 3 holdings")
+
+      live |> element("#rows-further-next") |> render_click()
+
+      assert_push_event(live, "focus-entry", %{id: id})
+      assert id == "tile-#{third}"
+    end
+
+    test "the selection's box takes the rows the window shows", %{conn: conn} do
+      for n <- 1..3, do: named("Letter #{n}", "document")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document&shown=2")
+
+      assert has_element?(live, ~s|label[for="select-all"]|, "Select the 2 shown")
+
+      live |> element("#rows-further-next") |> render_click()
+
+      assert has_element?(live, ~s|label[for="select-all"]|, "Select all 3")
+    end
+
+    test "a narrowing starts the window again", %{conn: conn} do
+      for n <- 1..3, do: named("Letter #{n}", "document")
+      holding("photograph")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=document&shown=2")
+
+      live |> element("#facet-category-photograph") |> render_click()
+
+      assert_patch(live, "/everything?category=document%2Cphotograph")
+    end
+
+    test "a window that is not a count is refused, not guessed at", %{conn: conn} do
+      holding("document")
+
+      {:ok, _live, html} = live(conn, ~p"/everything?category=document&shown=ten")
+
+      assert html =~ "ten is not a number of holdings to show."
+      refute html =~ "rows-standing"
+    end
+
+    test "search results are shown further the same way", %{conn: conn} do
+      [_first, _second, third] = for n <- 1..3, do: named("Letter #{n}", "document")
+
+      {:ok, live, _html} = live(conn, ~p"/search?q=Letter&shown=2")
+
+      assert has_element?(live, "#search-further-said", "2 of 3 holdings shown")
+
+      live |> element("#search-further-next") |> render_click()
+
+      assert_patch(live, "/search?q=Letter&shown=3")
+      assert_push_event(live, "focus-entry", %{id: id})
+      assert id == "row-#{third}"
+      refute has_element?(live, "#search-further")
+    end
+  end
+
   describe "§4.4, spec-07 §3.4. A surface is the requesting principal's own, and declared" do
     test "a request carrying no principal is refused rather than rendered" do
       refused = get(build_conn() |> on_a_surface(), ~p"/everything")
