@@ -81,10 +81,24 @@ defmodule Pluteus.Browse do
           unfinished: [Unfinished.door()]
         }
 
+  # How many entries a surface shows at first, and how many more each step past them adds.
+  @window 60
+
+  @doc """
+  How many entries a surface shows at first, and how many more each step adds.
+
+  A surface widens its window from the start rather than moving it along (spec-10 §17.6):
+  every entry shown is read again in its mode's order, so a holding arriving between two
+  steps is placed where it belongs, and nothing is skipped or shown twice the way an offset
+  would skip or repeat it.
+  """
+  @spec window() :: pos_integer()
+  def window, do: @window
+
   @doc """
   Everything a browse surface renders from.
 
-  `entries` is bounded by `limit` because a surface shows a page and not a catalog. The
+  `entries` is bounded by `limit` because a surface shows a window and not a catalog. The
   total beside it is of the whole query and `catalogue` is of the mode with nothing
   narrowing it, so a narrowed surface can say how much of the whole it is showing without
   reading either.
@@ -95,7 +109,7 @@ defmodule Pluteus.Browse do
   counts are: a query per row is a cost that grows.
   """
   @spec surface(Query.t(), Ecto.UUID.t(), Profile.t(), pos_integer()) :: surface()
-  def surface(%Query{} = query, principal_id, %Profile{} = profile, limit \\ 60) do
+  def surface(%Query{} = query, principal_id, %Profile{} = profile, limit \\ @window) do
     # §14.3 makes a mode selecting on consumption the requesting principal's own, so the
     # query carries whose it is before anything is selected or counted against it.
     query = %{query | principal_id: principal_id, profile: profile}
