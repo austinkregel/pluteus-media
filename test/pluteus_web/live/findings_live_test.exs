@@ -12,6 +12,8 @@ defmodule PluteusWeb.FindingsLiveTest do
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
+  import Ecto.Query, only: [from: 2]
+
   alias Pluteus.Assets
   alias Pluteus.Catalog
   alias Pluteus.Ingest
@@ -194,6 +196,97 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       refute has_element?(live, "#unverified")
       assert html =~ "Nothing is outstanding."
+    end
+  end
+
+  # spec-03 §5.4: a mismatch is recorded and surfaced, and nothing overwrites or replaces
+  # the file. Recovery is a person putting the backup copy back, so each file says where it
+  # is kept, and a check asked for again says whether that worked.
+  describe "spec-03 §5.4. Files a check found damaged" do
+    test "a file whose bytes changed is listed with its holding and where it is kept",
+         %{conn: conn} do
+      changed = held!("A changed letter")
+      {:ok, _} = Assets.record_verification(changed.asset, :mismatched)
+      location = Pluteus.Repo.get!(Pluteus.Catalog.Asset, changed.asset).location
+
+      {:ok, live, html} = live(conn, ~p"/findings")
+
+      assert html =~ "One file a check found damaged."
+      assert has_element?(live, "#damaged-mismatched-title", "Changed since it arrived")
+
+      assert has_element?(
+               live,
+               "#damaged-mismatched-happened",
+               "The bytes of one file no longer match what was recorded when it arrived."
+             )
+
+      assert has_element?(
+               live,
+               ~s|#damaged-file-#{changed.asset} a[href^="/works/#{changed.work}"]|,
+               "A changed letter"
+             )
+
+      assert has_element?(live, "#damaged-file-#{changed.asset}", "Kept at #{location}")
+      assert has_element?(live, "#damaged-mismatched dd", "Put the backup copy of each back")
+
+      # Counted by the findings link on every surface, since damage is something to act on.
+      assert has_element?(live, "#rail-findings", "1 finding")
+      refute has_element?(live, "#unverified")
+    end
+
+    test "a file that could not be read is a card of its own", %{conn: conn} do
+      gone = held!("A letter whose file is gone")
+      location = Pluteus.Repo.get!(Pluteus.Catalog.Asset, gone.asset).location
+      :ok = Pluteus.Storage.delete(location)
+      {:ok, _} = Assets.verify(gone.asset)
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(live, "#damaged-unreadable-title", "Could not be read")
+
+      assert has_element?(
+               live,
+               "#damaged-unreadable-happened",
+               "One file could not be read where it is kept."
+             )
+
+      refute has_element?(live, "#damaged-mismatched")
+    end
+
+    test "Check again asks for a check, and a file found intact leaves the card",
+         %{conn: conn} do
+      restored = held!("A restored letter")
+      {:ok, _} = Assets.record_verification(restored.asset, :mismatched)
+
+      # The damage was found before anybody asked for the check again. A queued job is
+      # stamped with the database's `now()`, which inside the sandbox is when the test's
+      # transaction began, so the mismatch is dated before that too.
+      earlier = DateTime.add(DateTime.utc_now(), -3600, :second)
+
+      Pluteus.Repo.update_all(
+        from(v in Pluteus.Catalog.Verification, where: v.asset_id == ^restored.asset),
+        set: [inserted_at: earlier, occurred_at: earlier]
+      )
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      live |> element("#check-again-mismatched") |> render_click()
+
+      assert_enqueued(worker: VerifyAsset, args: %{asset_id: restored.asset})
+
+      assert has_element?(
+               live,
+               "#damaged-mismatched-checking",
+               "It is being checked now, and leaves this card once it is found intact."
+             )
+
+      refute has_element?(live, "#check-again-mismatched")
+
+      :ok = perform_job(VerifyAsset, %{asset_id: restored.asset})
+      _ = :sys.get_state(live.pid)
+
+      refute has_element?(live, "#damaged-mismatched")
+      assert render(live) =~ "Nothing is outstanding."
     end
   end
 
