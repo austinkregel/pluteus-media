@@ -21,10 +21,15 @@ defmodule PluteusWeb.FindingsLive do
   The other findings are grouped by what went wrong, because a pass that could not do one
   thing to two hundred files records two hundred findings of one shape, and a list of them
   in order would bury the other two.
+
+  Files nobody currently knows to be intact are one card of their own (spec-03 §5.3):
+  not a finding anybody clears, since what ends it is a check, and "Verify now" queues
+  one for each. The card is drawn again as each check finishes.
   """
 
   use PluteusWeb, :surface
 
+  alias Pluteus.Assets
   alias Pluteus.Browse.Entries
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
@@ -47,6 +52,8 @@ defmodule PluteusWeb.FindingsLive do
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
+
+    if connected?(socket), do: :ok = Assets.subscribe_checked()
 
     {:ok,
      socket
@@ -72,6 +79,10 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  # A check finishing changes what the household knows of a file, whichever it was.
+  @impl Phoenix.LiveView
+  def handle_info({:checked, _asset}, socket), do: {:noreply, gathered(socket)}
 
   # §5.2's states in its two groups, each with A.8.8's marker, assembled here because A.9.5
   # admits no glyph name built in a template: a name assembled at render time is invisible
@@ -128,6 +139,20 @@ defmodule PluteusWeb.FindingsLive do
       end)
 
     said = "Cleared #{Words.number(group.count)}."
+
+    {:noreply, socket |> gathered() |> assign(:announcement, said)}
+  end
+
+  # A check queued for each file not already being checked. The worker admits one check
+  # per file at a time, so one already waiting is the check asked for.
+  def handle_event("verify-now", _params, %{assigns: %{unverified: %{to_check: []}}}),
+    do: raise(ArgumentError, "every file this surface names is being checked already")
+
+  def handle_event("verify-now", _params, socket) do
+    ids = socket.assigns.unverified.to_check
+    :ok = Assets.check_now(ids)
+
+    said = "Checking #{Words.number(length(ids))} #{files(length(ids))}."
 
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
@@ -225,14 +250,41 @@ defmodule PluteusWeb.FindingsLive do
       end
 
     affects = Affects.of(findings)
+    unverified = unverified()
 
     socket
     |> assign(:findings, findings)
     |> assign(:groups, grouped(findings, affects))
-    |> assign(:holdings, holdings(affects, profile))
+    |> assign(:holdings, holdings([unverified.affects | Map.values(affects)], profile))
+    |> assign(:unverified, unverified)
     |> assign(:pairs, pairs)
     |> assign(:equations, equations)
     |> assign(:outstanding, length(findings) + length(equated) + length(pairs))
+  end
+
+  # The files nobody currently knows to be intact: what they belong to, how long the
+  # longest overdue has been, how many were never checked, and which of them a check is
+  # already waiting or running for.
+  defp unverified do
+    now = DateTime.utc_now()
+    overdue = Assets.overdue(now)
+    ids = Enum.map(overdue, & &1.asset_id)
+    items = overdue |> Enum.map(& &1.digital_item_id) |> Enum.uniq()
+    held = Affects.items(items)
+    checking = Assets.checking(ids)
+
+    # Every one of them never checked leaves no date any of them fell due on.
+    oldest =
+      overdue |> Enum.map(& &1.due) |> Enum.reject(&is_nil/1) |> Enum.min(DateTime, fn -> nil end)
+
+    %{
+      files: length(overdue),
+      never: Enum.count(overdue, &is_nil(&1.due)),
+      days: oldest && Date.diff(DateTime.to_date(now), DateTime.to_date(oldest)),
+      affects: items |> Enum.map(&Map.fetch!(held, &1)) |> Enum.uniq(),
+      checking: MapSet.size(checking),
+      to_check: Enum.reject(ids, &MapSet.member?(checking, &1))
+    }
   end
 
   # Newest first within a group, and the fullest group first: what a person is being
@@ -260,9 +312,9 @@ defmodule PluteusWeb.FindingsLive do
 
   # Every holding a finding affects, by the name it is known by and the address it opens
   # at, resolved for the page rather than per finding.
-  defp holdings(affects, profile) do
+  defp holdings(affected_lists, profile) do
     works =
-      for {_finding, affected} <- affects, {:holding, work} <- affected, uniq: true, do: work
+      for affected <- affected_lists, {:holding, work} <- affected, uniq: true, do: work
 
     names = Resolution.resolve_many(works, profile)
     categories = Entries.categories_of(works)
@@ -294,7 +346,7 @@ defmodule PluteusWeb.FindingsLive do
         <header class="mb-6 flex flex-col gap-2">
           <h1 class="text-title-lg font-medium text-on-surface-strong">Findings</h1>
           <p class="max-w-[55ch] text-body-md text-on-surface-muted">
-            {outstanding(@pairs, @equations, @findings)}
+            {outstanding(@pairs, @equations, @findings, @unverified.files)}
           </p>
         </header>
 
@@ -342,6 +394,9 @@ defmodule PluteusWeb.FindingsLive do
         </ul>
 
         <ul class="flex flex-col gap-3">
+          <li :if={@unverified.files > 0}>
+            <.unverified unverified={@unverified} holdings={@holdings} />
+          </li>
           <li :for={group <- @groups}>
             <.group group={group} holdings={@holdings} />
           </li>
@@ -354,13 +409,18 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   # The line beneath the heading says what the page holds, each kind counted in words.
-  defp outstanding([], [], []), do: "Nothing is outstanding."
+  defp outstanding([], [], [], 0), do: "Nothing is outstanding."
 
-  defp outstanding(pairs, equations, findings) do
+  defp outstanding(pairs, equations, findings, unverified) do
     [
       counted(length(pairs), "pair nobody has decided", "pairs nobody has decided"),
       counted(length(equations), "thing matching did", "things matching did"),
-      counted(length(findings), "finding", "findings")
+      counted(length(findings), "finding", "findings"),
+      counted(
+        unverified,
+        "file nobody currently knows to be intact",
+        "files nobody currently knows to be intact"
+      )
     ]
     |> Enum.reject(&is_nil/1)
     |> said_together()
@@ -376,6 +436,7 @@ defmodule PluteusWeb.FindingsLive do
   defp said_together([one]), do: one
   defp said_together([one, two]), do: "#{one}, and #{two}"
   defp said_together([one, two, three]), do: "#{one}, #{two}, and #{three}"
+  defp said_together([one, two, three, four]), do: "#{one}, #{two}, #{three}, and #{four}"
 
   attr :card, :map, required: true
   attr :deciding, :map, default: nil
@@ -675,6 +736,164 @@ defmodule PluteusWeb.FindingsLive do
 
   defp times(1), do: "finding"
   defp times(_many), do: "findings"
+
+  # A.9.3's finding for files the household does not currently know to be intact: the
+  # scheduled check that has not reached them, how many and since when, the holdings they
+  # belong to, and the one thing that ends it. Not knowing is not damage (§16.3), so it
+  # carries the overdue glyph rather than the warning triangle a failure carries.
+  attr :unverified, :map, required: true
+  attr :holdings, :map, required: true
+
+  defp unverified(assigns) do
+    affects = assigns.unverified.affects
+
+    assigns =
+      assigns
+      |> assign(:shown, Enum.take(affects, @named))
+      |> assign(:rest, Enum.drop(affects, @named))
+      |> assign(
+        :affects_said,
+        unverified_affects(
+          Enum.count(affects, &match?({:holding, _work}, &1)),
+          assigns.unverified.days
+        )
+      )
+
+    ~H"""
+    <article
+      id="unverified"
+      aria-labelledby="unverified-title"
+      class={[
+        "flex flex-col gap-4 rounded-md p-4",
+        "border-[length:var(--sys-border-width-component)] border-border-subtle",
+        "bg-surface-raised"
+      ]}
+    >
+      <header class="flex items-start gap-3">
+        <.icon name="integrity-overdue-mini" class="mt-0.5 shrink-0 text-status-warning" />
+        <h3 id="unverified-title" class="min-w-0 grow text-body-md font-medium text-on-surface-strong">
+          Not checked within their interval
+        </h3>
+        <span class="shrink-0 font-mono text-caption text-on-surface-muted">
+          {@unverified.files}<span class="sr-only"> {files(@unverified.files)}</span>
+        </span>
+      </header>
+
+      <dl class="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <dt class="text-caption text-on-surface-muted">Attempted</dt>
+        <dd class="text-body-md text-on-surface-strong">Scheduled integrity check</dd>
+
+        <dt class="text-caption text-on-surface-muted">What happened</dt>
+        <dd id="unverified-happened" class="text-body-md text-on-surface-strong">
+          {unverified_happened(@unverified)} Unverified is not corrupt — it means nobody currently knows.
+        </dd>
+
+        <dt class="text-caption text-on-surface-muted">Affects</dt>
+        <dd>
+          <p :if={@affects_said} id="unverified-affects" class="text-body-md text-on-surface-strong">
+            {@affects_said}
+          </p>
+          <ul class="mt-1 flex flex-col gap-1">
+            <li :for={affected <- @shown}>
+              <.affected affected={affected} holdings={@holdings} />
+            </li>
+          </ul>
+          <details :if={@rest != []} id="unverified-rest" class="mt-1">
+            <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
+              And {length(@rest)} more
+            </summary>
+            <ul class="flex flex-col gap-1">
+              <li :for={affected <- @rest}>
+                <.affected affected={affected} holdings={@holdings} />
+              </li>
+            </ul>
+          </details>
+        </dd>
+
+        <dt class="text-caption text-on-surface-muted">What may be done</dt>
+        <dd class="text-body-md text-on-surface-strong">
+          Verify now reads every byte of each file and compares it with what was recorded
+          when it arrived. A file found intact leaves this card.
+        </dd>
+      </dl>
+
+      <p
+        :if={@unverified.checking > 0}
+        id="unverified-checking"
+        class="flex items-start gap-2 text-body-md text-on-surface-strong"
+      >
+        <.icon name="hero-arrow-path-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
+        {checking_said(@unverified.checking, @unverified.files)}
+      </p>
+
+      <div :if={@unverified.to_check != []} class="flex flex-wrap gap-3">
+        <.button type="button" id="verify-now" phx-click="verify-now" variant="strong">
+          Verify now
+        </.button>
+      </div>
+    </article>
+    """
+  end
+
+  defp files(1), do: "file"
+  defp files(_many), do: "files"
+
+  # How many are past their interval and how many were never checked, each said only where
+  # there are any.
+  defp unverified_happened(%{files: files, never: never}) do
+    past = files - never
+
+    case {past, never} do
+      {1, 0} -> "One file is past its interval."
+      {past, 0} -> "#{Words.capitalized(Words.number(past))} files are past their interval."
+      {0, 1} -> "One file has never been checked."
+      {0, never} -> "#{Words.capitalized(Words.number(never))} files have never been checked."
+      {past, never} -> "#{past_said(past)}, and #{Words.number(never)} #{never_said(never)}."
+    end
+  end
+
+  defp past_said(1), do: "One file is past its interval"
+
+  defp past_said(past),
+    do: "#{Words.capitalized(Words.number(past))} files are past their interval"
+
+  defp never_said(1), do: "has never been checked"
+  defp never_said(_many), do: "have never been checked"
+
+  # The holdings counted, and how long the longest overdue has gone past its date: none
+  # where every one of them was never checked, since those have no date to be past.
+  defp unverified_affects(held, days) do
+    case Enum.reject(
+           [held > 0 && "#{held} #{holdings_word(held)}", days && overdue_said(days)],
+           &(&1 in [nil, false])
+         ) do
+      [] -> nil
+      said -> said |> Enum.join(", ") |> Words.capitalized()
+    end
+  end
+
+  defp holdings_word(1), do: "holding"
+  defp holdings_word(_many), do: "holdings"
+
+  defp overdue_said(0), do: "the oldest fell due today"
+  defp overdue_said(1), do: "oldest overdue 1 day"
+  defp overdue_said(days), do: "oldest overdue #{days} days"
+
+  defp checking_said(1, 1),
+    do: "It is being checked now, and leaves this card once it is found intact."
+
+  defp checking_said(2, 2),
+    do: "Both are being checked now. Each leaves this card once it is found intact."
+
+  defp checking_said(files, files),
+    do:
+      "All #{Words.number(files)} are being checked now. Each leaves this card once it is " <>
+        "found intact."
+
+  defp checking_said(1, _files), do: "One of them is being checked now."
+
+  defp checking_said(checking, _files),
+    do: "#{Words.capitalized(Words.number(checking))} of them are being checked now."
 
   defp clear_all(1), do: "Clear"
   defp clear_all(count), do: "Clear all #{Words.number(count)}"
