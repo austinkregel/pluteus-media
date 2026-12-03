@@ -72,26 +72,65 @@ defmodule PluteusWeb.BrowseLive do
   # The narrowing is part of the address: a surface that kept it in the socket could not
   # be linked to, reloaded or gone back to.
   #
-  # A selection is of the rows shown, so what is no longer shown leaves it.
+  # A selection is of the rows shown, so what is no longer shown leaves it. How many are
+  # shown is the address's too, so a widened list survives a reload and a step back; a
+  # narrowing changes what is listed, and its address starts the window again.
   @impl Phoenix.LiveView
   def handle_params(params, _uri, socket) do
-    case parsed(socket.assigns.live_action, params) do
-      {:ok, query} ->
-        surface =
-          Browse.surface(query, socket.assigns.principal_id, socket.assigns.profile)
+    with {:ok, query} <- parsed(socket.assigns.live_action, params),
+         {:ok, window} <- window(params["shown"]) do
+      surface =
+        Browse.surface(query, socket.assigns.principal_id, socket.assigns.profile, window)
 
-        {:noreply,
-         socket
-         |> assign(:surface, surface)
-         |> assign(:mapped, mapped(surface))
-         |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
-         |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))
-         |> assign(:changed, changed(surface, socket.assigns))}
-
+      {:noreply,
+       socket
+       |> widened(surface, window)
+       |> assign(:surface, surface)
+       |> assign(:window, window)
+       |> assign(:mapped, mapped(surface))
+       |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
+       |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))
+       |> assign(:changed, changed(surface, socket.assigns))}
+    else
       {:error, refusal} ->
         {:noreply, socket |> put_flash(:error, refused(refusal)) |> assign(:surface, nil)}
     end
   end
+
+  # How many entries the address asks for. Unstated, it is the first window; stated, it is
+  # a count, and anything else is a malformed address rather than a count to guess at.
+  defp window(nil), do: {:ok, Browse.window()}
+
+  defp window(stated) do
+    if stated =~ ~r/\A[1-9][0-9]*\z/,
+      do: {:ok, String.to_integer(stated)},
+      else: {:error, {:not_a_window, stated}}
+  end
+
+  # The same list shown further moves focus to the first entry the step brought, since
+  # reaching those is what the step was pressed for and the control that was pressed is
+  # left behind them (spec-10 §17.5 moves focus only on a person's own action, and this is
+  # one). Any other navigation leaves focus to the Focus hook.
+  defp widened(socket, surface, window) do
+    case socket.assigns do
+      %{surface: %{query: query, entries: before}, window: was}
+      when query == surface.query and window > was and length(surface.entries) > length(before) ->
+        first = Enum.at(surface.entries, length(before))
+
+        push_event(socket, "focus-entry", %{
+          id: entry_link(socket.assigns.live_action, surface, first)
+        })
+
+      %{} ->
+        socket
+    end
+  end
+
+  # The link an entry is reached by: a tile's on a grid of pictures, a row's everywhere else.
+  defp entry_link(:search, _surface, id), do: "row-#{id}"
+
+  defp entry_link(_mode, surface, id),
+    do: if(gridded?(surface), do: "tile-#{id}", else: "row-#{id}")
 
   # Where the places the Places index lists are, which only that index draws: reading the
   # gazetteer for a surface that shows no map would be a query asked for nothing.
@@ -305,8 +344,10 @@ defmodule PluteusWeb.BrowseLive do
   # The surface read again after something here changed what it shows, and the selection
   # kept to what it still shows.
   defp drawn_again(socket) do
-    %{surface: %{query: query}, principal_id: principal, profile: profile} = socket.assigns
-    surface = Browse.surface(query, principal, profile)
+    %{surface: %{query: query}, principal_id: principal, profile: profile, window: window} =
+      socket.assigns
+
+    surface = Browse.surface(query, principal, profile, window)
 
     socket
     |> assign(
@@ -384,6 +425,9 @@ defmodule PluteusWeb.BrowseLive do
 
   defp refused({:not_looked, value}),
     do: "#{value} is not something this can say about what you have looked at."
+
+  defp refused({:not_a_window, value}),
+    do: "#{value} is not a number of holdings to show."
 
   @impl Phoenix.LiveView
   def render(assigns) do
@@ -993,7 +1037,7 @@ defmodule PluteusWeb.BrowseLive do
         </div>
 
         <ol :if={not gridded?(@surface)} class="flex flex-col">
-          <li :for={id <- @surface.entries}>
+          <li :for={{id, at} <- Enum.with_index(@surface.entries, 1)}>
             <.row
               res={id}
               at={Members.path(%{work_id: id, category: @surface.categories[id]})}
@@ -1005,12 +1049,15 @@ defmodule PluteusWeb.BrowseLive do
               format={@surface.formats[id]}
               alike={@surface.alike[id]}
               in_sets={Map.get(@surface.in_sets, id, [])}
+              position={position(at, @surface)}
               selectable
               selected={id in @selected}
               standing={Map.get(@standing, id)}
             />
           </li>
         </ol>
+
+        <.further id="rows-further" surface={@surface} />
       </div>
     </div>
 
@@ -1181,8 +1228,9 @@ defmodule PluteusWeb.BrowseLive do
     </header>
 
     <ol :if={@surface.entries != []} id="search-results" class="flex flex-col">
-      <li :for={id <- @surface.entries}>
+      <li :for={{id, at} <- Enum.with_index(@surface.entries, 1)}>
         <.row
+          position={position(at, @surface)}
           res={id}
           at={Members.path(%{work_id: id, category: @surface.categories[id]})}
           name={Map.fetch!(@surface.names, id)}
@@ -1202,6 +1250,8 @@ defmodule PluteusWeb.BrowseLive do
         />
       </li>
     </ol>
+
+    <.further id="search-further" surface={@surface} />
 
     <p :if={@surface.entries == []} class="text-body-md text-on-surface-muted">
       No name held here contains “{@surface.query.term}”.
@@ -1475,8 +1525,7 @@ defmodule PluteusWeb.BrowseLive do
     assigns =
       assign(assigns,
         full: @row,
-        at: Map.new(Enum.with_index(assigns.surface.entries, 1)),
-        shown: length(assigns.surface.entries)
+        at: Map.new(Enum.with_index(assigns.surface.entries, 1))
       )
 
     ~H"""
@@ -1496,7 +1545,7 @@ defmodule PluteusWeb.BrowseLive do
             reserved={shape}
             selected={id in @selected}
             standing={Map.get(@standing, id)}
-            position={"#{@at[id]} of #{@shown} shown, of #{@surface.total} #{holdings(@surface.total)}"}
+            position={position(@at[id], @surface)}
             absent={absent_on_tile(@surface, id)}
           />
         </div>
@@ -1669,7 +1718,11 @@ defmodule PluteusWeb.BrowseLive do
   attr :selectable, :boolean, default: false
   attr :selected, :boolean, default: false
   attr :standing, :any, default: nil, doc: "what is known of its bytes, where it is selectable"
+  attr :position, :string, required: true, doc: "where it is in the window, and of how many"
 
+  # §17.6: a row carries its place in the rendered window and the size of the set as the
+  # description of its link, as a tile does.
+  #
   # A selected row carries the engaged ground and the strong starting edge, and the others are
   # padded by the edge's width so nothing moves when one is chosen.
   defp row(assigns) do
@@ -1703,7 +1756,12 @@ defmodule PluteusWeb.BrowseLive do
         <span class="sr-only">Select <bdi>{@name}</bdi></span>
       </label>
 
-      <.link id={"row-#{@res}"} navigate={@at} class="flex min-w-0 grow items-center gap-4 px-2 py-3">
+      <.link
+        id={"row-#{@res}"}
+        navigate={@at}
+        aria-describedby={"position-of-#{@res}"}
+        class="flex min-w-0 grow items-center gap-4 px-2 py-3"
+      >
         <.cover at={@cover} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
           <span class="truncate text-body-md text-on-surface-strong">
@@ -1717,6 +1775,8 @@ defmodule PluteusWeb.BrowseLive do
           </span>
         </span>
       </.link>
+
+      <span id={"position-of-#{@res}"} class="sr-only">{@position}</span>
 
       <Standing.badge :if={@standing} id={"standing-#{@res}"} standing={@standing} />
 
@@ -1736,6 +1796,49 @@ defmodule PluteusWeb.BrowseLive do
       </button>
     </div>
     """
+  end
+
+  # Where an entry is in the window, and how many there are in all.
+  defp position(at, surface) do
+    "#{at} of #{length(surface.entries)} shown, of #{surface.total} #{holdings(surface.total)}"
+  end
+
+  attr :id, :string, required: true
+  attr :surface, :map, required: true
+
+  # §17.6's explicit control, which depends on no scrolling: the window widens by a step
+  # from where it ends, and the line beside it says how much of the whole is shown. Absent
+  # once every entry is.
+  defp further(assigns) do
+    shown = length(assigns.surface.entries)
+
+    assigns =
+      assign(assigns, shown: shown, step: min(Browse.window(), assigns.surface.total - shown))
+
+    ~H"""
+    <div :if={@step > 0} id={@id} class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <p id={"#{@id}-said"} class="text-body-sm text-on-surface-muted">
+        <span class="text-on-surface-strong">{@shown}</span>
+        of {@surface.total} {holdings(@surface.total)} shown
+      </p>
+      <.button
+        id={"#{@id}-next"}
+        patch={shown_further(@surface.query, @shown + @step)}
+        aria-describedby={"#{@id}-said"}
+      >
+        Next {@step}
+      </.button>
+    </div>
+    """
+  end
+
+  # This surface's address, showing as many as that.
+  defp shown_further(query, shown) do
+    query
+    |> Chrome.address()
+    |> URI.parse()
+    |> URI.append_query(URI.encode_query(%{"shown" => shown}))
+    |> URI.to_string()
   end
 
   # A selection is of the rows shown, so where the surface shows a page of more, the box
