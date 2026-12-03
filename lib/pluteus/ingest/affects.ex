@@ -68,6 +68,19 @@ defmodule Pluteus.Ingest.Affects do
     end)
   end
 
+  @doc """
+  What each of many digital items is to a person: the holding it belongs to, or something
+  the catalogue no longer holds. Keyed by the item, in a fixed number of queries whatever
+  the count.
+  """
+  @spec items([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => affected()}
+  def items(item_ids) do
+    works = Catalog.works_of_many(item_ids)
+    live = Lifecycle.live_among(Map.values(works))
+
+    Map.new(item_ids, &{&1, held(&1, works, live)})
+  end
+
   defp affected(finding, acquisitions, carried, works, live) do
     held = for res <- reached(finding, acquisitions, carried), do: held(res, works, live)
 
