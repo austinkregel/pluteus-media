@@ -25,6 +25,11 @@ defmodule PluteusWeb.FindingsLive do
   Files nobody currently knows to be intact are one card of their own (spec-03 §5.3):
   not a finding anybody clears, since what ends it is a check, and "Verify now" queues
   one for each. The card is drawn again as each check finishes.
+
+  Files a check found damaged are a card for each outcome: changed since they arrived,
+  and not readable at all. Nothing here repairs one (spec-03 §5.4). The card says where
+  each is kept, so a person can restore it from the backup copy, and "Check again" asks
+  whether that worked.
   """
 
   use PluteusWeb, :surface
@@ -157,6 +162,25 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
 
+  # A damaged file checked again, once a person has restored it or made its storage
+  # reachable. Only the outcomes this surface shows, and only files not already waiting.
+  def handle_event("check-again", %{"outcome" => outcome}, socket) do
+    damage =
+      Enum.find(socket.assigns.damaged, &(Atom.to_string(&1.outcome) == outcome)) ||
+        raise ArgumentError, "#{outcome} is not damage this surface shows"
+
+    case damage.to_check do
+      [] ->
+        raise ArgumentError, "every #{outcome} file this surface names is being checked already"
+
+      ids ->
+        :ok = Assets.check_now(ids)
+        said = "Checking #{Words.number(length(ids))} #{files(length(ids))} again."
+
+        {:noreply, socket |> gathered() |> assign(:announcement, said)}
+    end
+  end
+
   # An equation's report seen: the equation stands, and nothing more is asked about it.
   def handle_event("seen", %{"id" => id}, socket) do
     %{finding: finding} = equation!(socket, id)
@@ -251,15 +275,47 @@ defmodule PluteusWeb.FindingsLive do
 
     affects = Affects.of(findings)
     unverified = unverified()
+    damaged = damaged()
+    damaged_held = for damage <- damaged, file <- damage.files, do: file.affected
+    damaged_files = damaged |> Enum.map(&length(&1.files)) |> Enum.sum()
 
     socket
     |> assign(:findings, findings)
     |> assign(:groups, grouped(findings, affects))
-    |> assign(:holdings, holdings([unverified.affects | Map.values(affects)], profile))
+    |> assign(
+      :holdings,
+      holdings([unverified.affects, damaged_held | Map.values(affects)], profile)
+    )
     |> assign(:unverified, unverified)
+    |> assign(:damaged, damaged)
+    |> assign(:damaged_files, damaged_files)
     |> assign(:pairs, pairs)
     |> assign(:equations, equations)
-    |> assign(:outstanding, length(findings) + length(equated) + length(pairs))
+    |> assign(
+      :outstanding,
+      length(findings) + length(equated) + length(pairs) + damaged_files
+    )
+  end
+
+  # The files whose latest check found them damaged, one card per outcome: each with the
+  # holding it belongs to and where it is kept, and which a check is already waiting for.
+  defp damaged do
+    found = Assets.findings()
+    held = found |> Enum.map(& &1.digital_item_id) |> Enum.uniq() |> Affects.items()
+    checking = found |> Enum.map(& &1.asset_id) |> Assets.checking()
+
+    for outcome <- [:mismatched, :unreadable],
+        files = Enum.filter(found, &(&1.outcome == outcome)),
+        files != [] do
+      ids = Enum.map(files, & &1.asset_id)
+
+      %{
+        outcome: outcome,
+        files: Enum.map(files, &Map.put(&1, :affected, Map.fetch!(held, &1.digital_item_id))),
+        checking: Enum.count(ids, &MapSet.member?(checking, &1)),
+        to_check: Enum.reject(ids, &MapSet.member?(checking, &1))
+      }
+    end
   end
 
   # The files nobody currently knows to be intact: what they belong to, how long the
@@ -346,7 +402,7 @@ defmodule PluteusWeb.FindingsLive do
         <header class="mb-6 flex flex-col gap-2">
           <h1 class="text-title-lg font-medium text-on-surface-strong">Findings</h1>
           <p class="max-w-[55ch] text-body-md text-on-surface-muted">
-            {outstanding(@pairs, @equations, @findings, @unverified.files)}
+            {outstanding(@pairs, @equations, @findings, @damaged_files, @unverified.files)}
           </p>
         </header>
 
@@ -394,6 +450,9 @@ defmodule PluteusWeb.FindingsLive do
         </ul>
 
         <ul class="flex flex-col gap-3">
+          <li :for={damage <- @damaged}>
+            <.damaged damage={damage} holdings={@holdings} />
+          </li>
           <li :if={@unverified.files > 0}>
             <.unverified unverified={@unverified} holdings={@holdings} />
           </li>
@@ -409,13 +468,14 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   # The line beneath the heading says what the page holds, each kind counted in words.
-  defp outstanding([], [], [], 0), do: "Nothing is outstanding."
+  defp outstanding([], [], [], 0, 0), do: "Nothing is outstanding."
 
-  defp outstanding(pairs, equations, findings, unverified) do
+  defp outstanding(pairs, equations, findings, damaged, unverified) do
     [
       counted(length(pairs), "pair nobody has decided", "pairs nobody has decided"),
       counted(length(equations), "thing matching did", "things matching did"),
       counted(length(findings), "finding", "findings"),
+      counted(damaged, "file a check found damaged", "files a check found damaged"),
       counted(
         unverified,
         "file nobody currently knows to be intact",
@@ -434,9 +494,9 @@ defmodule PluteusWeb.FindingsLive do
 
   # Each kind is a clause of its own, so they are set apart by commas before the last.
   defp said_together([one]), do: one
-  defp said_together([one, two]), do: "#{one}, and #{two}"
-  defp said_together([one, two, three]), do: "#{one}, #{two}, and #{three}"
-  defp said_together([one, two, three, four]), do: "#{one}, #{two}, #{three}, and #{four}"
+
+  defp said_together(clauses),
+    do: Enum.join(Enum.drop(clauses, -1), ", ") <> ", and " <> List.last(clauses)
 
   attr :card, :map, required: true
   attr :deciding, :map, default: nil
@@ -894,6 +954,149 @@ defmodule PluteusWeb.FindingsLive do
 
   defp checking_said(checking, _files),
     do: "#{Words.capitalized(Words.number(checking))} of them are being checked now."
+
+  # A.9.3's finding for files a check found damaged, one card per outcome. Each file is
+  # named by the holding it belongs to and by where it is kept, because recovering it is a
+  # person putting the backup copy back in that place (spec-03 §5.4); nothing here writes
+  # over it. Damage carries the error glyph and hue the rows' badge does.
+  attr :damage, :map, required: true
+  attr :holdings, :map, required: true
+
+  defp damaged(assigns) do
+    files = assigns.damage.files
+
+    assigns =
+      assigns
+      |> assign(:key, Atom.to_string(assigns.damage.outcome))
+      |> assign(:count, length(files))
+      |> assign(:shown, Enum.take(files, @named))
+      |> assign(:rest, Enum.drop(files, @named))
+
+    ~H"""
+    <article
+      id={"damaged-#{@key}"}
+      aria-labelledby={"damaged-#{@key}-title"}
+      class={[
+        "flex flex-col gap-4 rounded-md p-4",
+        "border-[length:var(--sys-border-width-component)] border-border-subtle",
+        "bg-surface-raised"
+      ]}
+    >
+      <header class="flex items-start gap-3">
+        <.icon name="hero-exclamation-circle-mini" class="mt-0.5 shrink-0 text-status-error" />
+        <h3
+          id={"damaged-#{@key}-title"}
+          class="min-w-0 grow text-body-md font-medium text-on-surface-strong"
+        >
+          {damage_title(@damage.outcome, @count)}
+        </h3>
+        <span class="shrink-0 font-mono text-caption text-on-surface-muted">
+          {@count}<span class="sr-only"> {files(@count)}</span>
+        </span>
+      </header>
+
+      <dl class="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <dt class="text-caption text-on-surface-muted">Attempted</dt>
+        <dd class="text-body-md text-on-surface-strong">
+          Checking each file against what was recorded when it arrived
+        </dd>
+
+        <dt class="text-caption text-on-surface-muted">What happened</dt>
+        <dd id={"damaged-#{@key}-happened"} class="text-body-md text-on-surface-strong">
+          {damage_happened(@damage.outcome, @count)}
+        </dd>
+
+        <dt class="text-caption text-on-surface-muted">Affects</dt>
+        <dd>
+          <ul class="flex flex-col gap-2">
+            <li :for={file <- @shown}>
+              <.damaged_file file={file} holdings={@holdings} />
+            </li>
+          </ul>
+          <details :if={@rest != []} id={"damaged-#{@key}-rest"} class="mt-1">
+            <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
+              And {length(@rest)} more
+            </summary>
+            <ul class="flex flex-col gap-2">
+              <li :for={file <- @rest}>
+                <.damaged_file file={file} holdings={@holdings} />
+              </li>
+            </ul>
+          </details>
+        </dd>
+
+        <dt class="text-caption text-on-surface-muted">What may be done</dt>
+        <dd class="text-body-md text-on-surface-strong">{damage_remedy(@damage.outcome)}</dd>
+      </dl>
+
+      <p
+        :if={@damage.checking > 0}
+        id={"damaged-#{@key}-checking"}
+        class="flex items-start gap-2 text-body-md text-on-surface-strong"
+      >
+        <.icon name="hero-arrow-path-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
+        {checking_said(@damage.checking, @count)}
+      </p>
+
+      <div :if={@damage.to_check != []} class="flex flex-wrap gap-3">
+        <.button
+          type="button"
+          id={"check-again-#{@key}"}
+          phx-click="check-again"
+          phx-value-outcome={@key}
+          variant="strong"
+        >
+          Check again
+        </.button>
+      </div>
+    </article>
+    """
+  end
+
+  attr :file, :map, required: true
+  attr :holdings, :map, required: true
+
+  defp damaged_file(assigns) do
+    ~H"""
+    <span id={"damaged-file-#{@file.asset_id}"} class="flex flex-col gap-0.5">
+      <.affected affected={@file.affected} holdings={@holdings} />
+      <span class="text-body-sm text-on-surface-muted">
+        Kept at <span class="font-mono">{@file.location}</span>
+        · checked {Calendar.strftime(@file.occurred_at, "%-d %B %Y")}
+      </span>
+    </span>
+    """
+  end
+
+  defp damage_title(:mismatched, 1), do: "Changed since it arrived"
+  defp damage_title(:mismatched, _many), do: "Changed since they arrived"
+  defp damage_title(:unreadable, _count), do: "Could not be read"
+
+  defp damage_happened(:mismatched, 1),
+    do:
+      "The bytes of one file no longer match what was recorded when it arrived. Nothing " <>
+        "has been written over or replaced."
+
+  defp damage_happened(:mismatched, count),
+    do:
+      "The bytes of #{Words.number(count)} files no longer match what was recorded when " <>
+        "they arrived. Nothing has been written over or replaced."
+
+  defp damage_happened(:unreadable, 1),
+    do: "One file could not be read where it is kept."
+
+  defp damage_happened(:unreadable, count),
+    do: "#{Words.capitalized(Words.number(count))} files could not be read where they are kept."
+
+  defp damage_remedy(:mismatched),
+    do:
+      "Put the backup copy of each back where it is kept, then check it again. Which copy " <>
+        "is right is a person's decision, so nothing here replaces a file on its own."
+
+  defp damage_remedy(:unreadable),
+    do:
+      "Make the storage it is kept on reachable again, or put the backup copy back where it " <>
+        "is kept, then check it again."
 
   defp clear_all(1), do: "Clear"
   defp clear_all(count), do: "Clear all #{Words.number(count)}"
