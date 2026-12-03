@@ -30,6 +30,7 @@ defmodule PluteusWeb.Chrome do
   """
   use PluteusWeb, :html
 
+  alias Pluteus.Assets
   alias Pluteus.Browse.Query
   alias Pluteus.Dedup
   alias Pluteus.Ingest
@@ -672,13 +673,19 @@ defmodule PluteusWeb.Chrome do
   end
 
   @doc """
-  What the findings link counts: every finding nobody has cleared and every pair of
-  holdings nobody has decided, which are the two things the findings surface asks a
-  person to look at ([spec-10] §16.1). Both are the household's, so the figure is the same
-  on every surface and for every principal.
+  What the findings link counts: every finding nobody has cleared, every pair of holdings
+  nobody has decided, and every file a check found damaged, which are the things the
+  findings surface asks a person to act on ([spec-10] §16.1). All are the household's, so
+  the figure is the same on every surface and for every principal.
+
+  A file nobody has checked within its interval is on that surface too, and not in this
+  figure: a check ends it, which the schedule reaches whether or not anybody presses
+  anything, and a household whose interval lapses for every file at once would see the
+  figure become the size of the catalogue.
   """
   @spec outstanding() :: non_neg_integer()
-  def outstanding, do: Ingest.open_finding_count() + Dedup.undecided_count()
+  def outstanding,
+    do: Ingest.open_finding_count() + Dedup.undecided_count() + length(Assets.findings())
 
   # The findings link is on every surface, carrying how many are uncleared. A finding is
   # the household's rather than a principal's, so the figure is nobody's consumption.
