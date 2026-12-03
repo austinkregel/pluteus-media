@@ -182,13 +182,32 @@ defmodule Pluteus.Assets do
 
   This is not the unverified list. spec-03 §5.3 keeps the two apart: unverified
   means the household does not currently know, and a finding means it does.
+
+  Each carries where the file is kept and the digital item it belongs to, since
+  recovering it is a person restoring the backup copy to that place (§5.4).
   """
-  @spec findings() :: [map()]
+  @spec findings() :: [
+          %{
+            asset_id: Ecto.UUID.t(),
+            outcome: :mismatched | :unreadable,
+            occurred_at: DateTime.t(),
+            location: String.t(),
+            digital_item_id: Ecto.UUID.t()
+          }
+        ]
   def findings do
     from(v in Verification,
+      join: a in Asset,
+      on: a.id == v.asset_id,
       distinct: v.asset_id,
       order_by: [desc: v.occurred_at, desc: v.inserted_at],
-      select: %{asset_id: v.asset_id, outcome: v.outcome, occurred_at: v.occurred_at}
+      select: %{
+        asset_id: v.asset_id,
+        outcome: v.outcome,
+        occurred_at: v.occurred_at,
+        location: a.location,
+        digital_item_id: a.digital_item_id
+      }
     )
     |> Repo.all()
     |> Enum.reject(&(&1.outcome == :verified))
