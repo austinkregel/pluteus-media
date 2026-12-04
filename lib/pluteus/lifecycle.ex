@@ -235,8 +235,11 @@ defmodule Pluteus.Lifecycle do
         |> Repo.transaction()
       end)
 
+    # spec-01 §14.3: bytes in a library root are the household's, and purge removes only
+    # the catalog's record of them. The file stays where the household keeps it.
     bytes_not_removed =
       for location <- locations,
+          not Storage.library?(location),
           {:error, reason} <- [Storage.delete(location)],
           do: {location, reason}
 
