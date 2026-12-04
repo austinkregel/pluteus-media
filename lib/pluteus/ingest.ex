@@ -286,7 +286,24 @@ defmodule Pluteus.Ingest do
 
   # --- Walking the inbox ------------------------------------------------------
 
-  defp walk(inbox), do: walk(inbox, "", %{candidates: [], held_back: []})
+  @doc """
+  Every regular file under a directory that §4.1 admits, with its stat, and everything
+  it holds back with why: operating-system metadata, downloads in progress, symbolic
+  links and anything that is not a regular file. The inbox is walked this way, and so
+  is a library root (§4.7), whose files the same rules admit.
+  """
+  @spec walk(Path.t()) :: %{
+          candidates: [{String.t(), File.Stat.t()}],
+          held_back: [{String.t(), atom()}]
+        }
+  def walk(directory) do
+    # Built by prepending and turned round once, since a library root holds files in
+    # the hundreds of thousands and appending to a list is a walk of it per file.
+    %{candidates: candidates, held_back: held_back} =
+      walk(directory, "", %{candidates: [], held_back: []})
+
+    %{candidates: Enum.reverse(candidates), held_back: Enum.reverse(held_back)}
+  end
 
   defp walk(inbox, relative_dir, acc) do
     inbox
@@ -311,14 +328,14 @@ defmodule Pluteus.Ingest do
   defp visit(_inbox, relative, %File.Stat{type: :regular} = stat, acc) do
     if Registry.ignored?(relative),
       do: hold_back(acc, relative, :ignored),
-      else: %{acc | candidates: acc.candidates ++ [{relative, stat}]}
+      else: %{acc | candidates: [{relative, stat} | acc.candidates]}
   end
 
   defp visit(_inbox, relative, %File.Stat{}, acc),
     do: hold_back(acc, relative, :not_a_regular_file)
 
   defp hold_back(acc, relative, reason),
-    do: %{acc | held_back: acc.held_back ++ [{relative, reason}]}
+    do: %{acc | held_back: [{relative, reason} | acc.held_back]}
 
   # --- One file -----------------------------------------------------------------
 
