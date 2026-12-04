@@ -139,6 +139,11 @@ config :pluteus, Pluteus.Ingest,
     companion: 90 * 86_400
   }
 
+# spec-04 §4.7. The directories the household keeps media in, catalogued where they
+# lie and never written to. Each is a name, the path it is mounted at read-only, and
+# the verification interval its assets take. None unless a deployment names some.
+config :pluteus, Pluteus.Library, roots: []
+
 # [spec-10] §11.6. The derivative cache's bound, which is capacity rather than
 # vocabulary and so is configured here and not in §20's registry. Age and size both
 # bound it: a library browsed daily never idles out, and one browsed once never
