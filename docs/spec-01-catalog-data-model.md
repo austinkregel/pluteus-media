@@ -2,7 +2,7 @@
 
 **Specification 01**
 **Status:** Draft
-**Version:** 0.4
+**Version:** 0.5
 **Depends on:** nothing
 **Obsoletes:** nothing
 
@@ -297,9 +297,10 @@ of one stored byte sequence realizing a digital item at one location.
 
 The two are separated on the layer boundary of §3.2. A digital item is a catalog
 fact: it survives the loss of every stored copy, and a household that has lost a
-file still holds the knowledge that it had it. An asset is a custody fact,
-meaningful only while bytes exist somewhere. Conflating them makes deletion of a
-file indistinguishable from deletion of a holding.
+file still holds the knowledge that it had it. An asset is a fact about bytes,
+meaningful only while they exist somewhere: in the deployment's primary storage,
+or in a library root the household keeps itself ([spec-04] §4.7). Conflating
+them makes deletion of a file indistinguishable from deletion of a holding.
 
 An asset MUST realize exactly one digital item. A digital item MAY have zero or
 more assets; zero denotes a holding whose copies are all lost, which
@@ -1213,8 +1214,13 @@ copy (§13.5) and on operational practice.
 
 ### 13.5 Storage topology
 
-Primary storage holds the acquired original and the standardized master. A backup
-NAS holds a further copy; its size and location are unconstrained.
+Primary storage holds what the deployment has taken custody of: originals
+acquired through the inbox, standardized masters, and everything derived. A
+library root ([spec-04] §4.7) holds originals the household keeps itself,
+commonly maintained by other tools, which the deployment catalogues where they
+lie and never writes to. A backup NAS holds a further copy of primary storage;
+its size and location are unconstrained. A library root is backed up by whatever
+keeps it.
 
 All data sits on RAID arrays, so drive failure is not something the application
 reasons about. Two gaps follow, and implementations MUST account for them:
@@ -1225,8 +1231,9 @@ nor repaired and can be propagated into a rebuild. Detection is the job of §13.
 RAID does not protect against deletion or ransomware. That is the backup copy's
 purpose.
 
-The acquired original and the standardized master share a failure domain and are
-coupled under §13.2, so this is two independent copies rather than three. Whether
+An acquired original in primary storage and its standardized master share a
+failure domain and are coupled under §13.2, so this is two independent copies
+rather than three. Whether
 the backup is on-site determines whether site loss is covered.
 
 A checksumming filesystem — ZFS, Btrfs, or erasure-coded object storage — is
@@ -1273,6 +1280,10 @@ and the catalog itself — every entity, relationship, and nomen — are not
 regenerable and MUST be backed up. A relative's identification of who appears in
 a photograph is among the least replaceable data in the system, and the catalog
 is what makes every backed-up file more than an unnamed byte sequence.
+
+Acquired originals in a library root are the exception. Whatever keeps the root
+backs them up, and the deployment's backup MUST NOT copy them ([spec-03] §7).
+The catalog's records of them are part of the catalog, and are backed up with it.
 
 ---
 
@@ -1326,6 +1337,12 @@ remove any stored byte sequence. An asset's bytes are retained unchanged for the
 whole of the window, which is what makes restoration exact rather than
 approximate.
 
+In a library root ([spec-04] §4.7) the deployment retains nothing: the bytes are
+the household's, and the tools maintaining the root may change them during the
+window. Restoring an asset there restores the catalog's record of it, and the
+bytes are whatever the root then holds at its path, which [spec-04] §4.9
+reconciles on its next pass.
+
 Recycling cascades downward as one grouped operation with one restoration, and
 MUST NOT cascade upward. A res recycles with a parent that is its only one: an
 expression with its work, an item and a digital item with their manifestation,
@@ -1369,7 +1386,9 @@ tombstone keeps from being reused.
 
 Purge is permanent. At purge the bytes are removed from primary storage, and a
 tombstone MUST be retained indefinitely recording the identifier, the entity
-class, and the time of purge. §4.1's prohibition on identifier reuse and §14.2's
+class, and the time of purge. Bytes in a library root are never removed: purge
+removes only the catalog's record of them, and the file stays where the household
+keeps it. §4.1's prohibition on identifier reuse and §14.2's
 continued 410 both depend on that record; without it neither can be honoured.
 
 Purge does not reach the backup copy, which [spec-03] §10 requires be unwritable
@@ -1464,10 +1483,11 @@ and languages may differ.
     persist and are linked, and resolution prefers the local one.
 35. A digital item referencing two manifestations is rejected; a manifestation
     carried by no digital item is accepted and renders.
-36. Recycling an asset leaves its stored bytes byte-identical, and restoring it
-    returns those same bytes.
+36. Recycling an asset in primary storage leaves its stored bytes byte-identical,
+    and restoring it returns those same bytes.
 37. Purging an entity removes its bytes from primary storage and retains a
-    tombstone that prevents its identifier being reused.
+    tombstone that prevents its identifier being reused; recycling or purging an
+    asset in a library root changes nothing in the root.
 38. An artist narrowed to a person or a collective agent keeps its identifier,
     its names, the works it is credited with, and every principal's stars and
     ratings of it; no other change of a res's kind is accepted.
