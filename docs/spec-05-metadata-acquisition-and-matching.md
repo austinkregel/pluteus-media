@@ -2,7 +2,7 @@
 
 **Specification 05**
 **Status:** Draft
-**Version:** 0.2
+**Version:** 0.3
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived
 Data), spec-03 (Assets, Storage and Preservation), spec-04 (Ingest and
 Normalization), spec-06 (Principals, Auth and Authorization)
@@ -523,9 +523,9 @@ sequence of requests over a library is the library.
 **A query MUST send the least that identifies the thing.** An identifier where
 the holding carries one; a fingerprint where the scheme needs one; a title only
 where nothing else exists. A query MUST NOT carry the file's name, its inbox
-path, the household's other holdings, or any principal. A file name is
-disclosure: inbox paths carry members' names, scanner software's defaults, and
-the name of wherever the file came from.
+path or its path in a library root (spec-04 §4.7), the household's other
+holdings, or any principal. A file name is disclosure: paths carry members'
+names, scanner software's defaults, and the name of wherever the file came from.
 
 A deployment MAY disable any provider. A deployment that discloses nothing runs
 the first two kinds of source and states which schemes are therefore
@@ -1350,7 +1350,8 @@ following.
 
 **Disclosure**
 
-28. No query carries a file name, an inbox path, another holding, or a principal.
+28. No query carries a file name, an inbox path, a path in a library root, another
+    holding, or a principal.
 29. A provider's response cannot cause a write to a res the query did not
     concern.
 30. No match query is triggered by a render, by a search, or by any action a
@@ -1395,8 +1396,8 @@ provider rather than assessed per request.
 deployment across every query it ever makes, which is what a key is for and
 cannot be avoided — only declined, by not configuring that provider.
 
-**A file name is disclosure.** Inbox paths carry members' names, the names of
-whoever a file came from, and scanner defaults. §6.2 forbids sending one, and the
+**A file name is disclosure.** Inbox paths and paths in a library root carry
+members' names, the names of whoever a file came from, and scanner defaults. §6.2 forbids sending one, and the
 prohibition is a privacy control rather than a protocol nicety.
 
 **Location is the sharpest case.** A photograph's coordinates are where a member
@@ -1410,7 +1411,7 @@ and spec-06 §6.3 exist to prevent, arriving by a route neither anticipated.
 Matching runs on a schedule, over the catalog, and never over events.
 
 **A provider's response is untrusted input**, parsed by the deployment, as
-everything in the inbox is (spec-04 §11). Two consequences beyond parser
+everything in the inbox and in a library root is (spec-04 §11). Two consequences beyond parser
 hardening:
 
 - A response MUST NOT be able to cause a write to a res the query did not
