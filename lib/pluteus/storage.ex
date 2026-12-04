@@ -1,11 +1,22 @@
 defmodule Pluteus.Storage do
   @moduledoc """
-  Primary storage: the directory asset bytes are written under.
+  Where asset bytes are: primary storage, the directory the deployment writes under,
+  or a library root the household keeps and the deployment only reads (spec-04 §4.7).
 
-  An asset's `location` is a path relative to the configured root. Where the
-  root is and how it is laid out is spec-04's concern; this module guarantees
-  only that a location cannot name anything outside it.
+  A location in primary storage is a path relative to the configured root. A location
+  in a library root is `library:<root>:<path>` — the root's name, then the path
+  relative to it — so a location says on its own which of the two it is, and every
+  reader resolves it through `path/1` without knowing. A root's name is a plain
+  lowercase word, so the second colon always ends it, whatever the path holds.
+
+  This module guarantees that a location names nothing outside its root, that a
+  library location is read only while its root is mounted, and that nothing is ever
+  written, moved or removed at one.
   """
+
+  alias Pluteus.Library
+
+  @library "library:"
 
   @spec root() :: Path.t()
   def root do
@@ -22,6 +33,20 @@ defmodule Pluteus.Storage do
   does not own.
   """
   @spec path(String.t()) :: Path.t()
+  def path(@library <> _rest = location) do
+    {root, relative} = library_parts!(location)
+    :ok = Library.ensure_mounted!(root)
+
+    case Path.safe_relative(relative) do
+      {:ok, safe} ->
+        Path.join(root.path, safe)
+
+      :error ->
+        raise ArgumentError,
+              "location escapes the library root #{root.name}: #{inspect(location)}"
+    end
+  end
+
   def path(location) do
     case location |> String.trim_leading("/") |> Path.safe_relative() do
       {:ok, relative} -> Path.join(root(), relative)
@@ -29,9 +54,50 @@ defmodule Pluteus.Storage do
     end
   end
 
+  @doc """
+  The location of a file in a library root, from the root's name and the file's path
+  relative to it.
+  """
+  @spec library_location(String.t(), String.t()) :: String.t()
+  def library_location(root_name, relative) do
+    %Library.Root{} = Library.root!(root_name)
+    @library <> root_name <> ":" <> relative
+  end
+
+  @doc """
+  Whether a location is in a library root rather than in primary storage.
+  """
+  @spec library?(String.t()) :: boolean()
+  def library?(@library <> _rest), do: true
+  def library?(location) when is_binary(location), do: false
+
+  @doc """
+  The root a library location is in and the path relative to it.
+  """
+  @spec library_parts!(String.t()) :: {Library.Root.t(), String.t()}
+  def library_parts!(@library <> rest = location) do
+    case String.split(rest, ":", parts: 2) do
+      [name, relative] when relative != "" -> {Library.root!(name), relative}
+      _malformed -> raise ArgumentError, "not a library location: #{inspect(location)}"
+    end
+  end
+
+  # spec-04 §4.7: the deployment writes nothing in a library root. Every primitive that
+  # writes, moves or removes bytes resolves its location through this, so a library
+  # location reaching one is refused before any file is touched.
+  defp owned_path!(@library <> _rest = location) do
+    {root, _relative} = library_parts!(location)
+
+    raise ArgumentError,
+          "#{inspect(location)} is in the library root #{root.name}, which the deployment " <>
+            "never writes to"
+  end
+
+  defp owned_path!(location), do: path(location)
+
   @spec put(String.t(), iodata()) :: :ok
   def put(location, bytes) do
-    target = path(location)
+    target = owned_path!(location)
     File.mkdir_p!(Path.dirname(target))
     File.write!(target, bytes)
   end
@@ -113,6 +179,19 @@ defmodule Pluteus.Storage do
   end
 
   @doc """
+  The size and modification time of the file at a location, as the filesystem reports
+  them, the time in seconds: what spec-04 §4.9 recognizes an adopted file by between
+  one pass and the next.
+  """
+  @spec stat(String.t()) :: {:ok, %{size: non_neg_integer(), mtime: integer()}} | {:error, term()}
+  def stat(location) do
+    case File.stat(path(location), time: :posix) do
+      {:ok, %File.Stat{size: size, mtime: mtime}} -> {:ok, %{size: size, mtime: mtime}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
   Moves a file from outside primary storage to a location by renaming it.
 
   Returns the file system's answer, so a caller can tell a rename across file
@@ -120,7 +199,7 @@ defmodule Pluteus.Storage do
   """
   @spec rename_in(Path.t(), String.t()) :: :ok | {:error, File.posix()}
   def rename_in(source, location) do
-    target = path(location)
+    target = owned_path!(location)
     File.mkdir_p!(Path.dirname(target))
     File.rename(source, target)
   end
@@ -130,7 +209,7 @@ defmodule Pluteus.Storage do
   """
   @spec copy_in(Path.t(), String.t()) :: :ok
   def copy_in(source, location) do
-    target = path(location)
+    target = owned_path!(location)
     File.mkdir_p!(Path.dirname(target))
     File.cp!(source, target)
   end
@@ -139,12 +218,13 @@ defmodule Pluteus.Storage do
   def exists?(location), do: location |> path() |> File.exists?()
 
   @doc """
-  Removes the bytes at a location.
+  Removes the bytes at a location in primary storage.
 
   Returns the file system's answer rather than raising, because a caller
   removing several may need to report every one that failed rather than stop
-  at the first.
+  at the first. A location in a library root raises instead: nothing the
+  deployment does removes a file there, so asking to is a defect in the caller.
   """
   @spec delete(String.t()) :: :ok | {:error, File.posix()}
-  def delete(location), do: location |> path() |> File.rm()
+  def delete(location), do: location |> owned_path!() |> File.rm()
 end
