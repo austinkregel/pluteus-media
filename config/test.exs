@@ -111,6 +111,17 @@ config :pluteus, Pluteus.Ingest,
   },
   inbox: Path.expand("../tmp/inbox/test", __DIR__)
 
+# One library root, under the same ignored tmp directory. A test writes the files a
+# household's other tools would; the deployment's own code never does.
+config :pluteus, Pluteus.Library,
+  roots: [
+    %{
+      name: "library",
+      path: Path.expand("../tmp/library/test", __DIR__),
+      verification_interval_seconds: 180 * 86_400
+    }
+  ]
+
 # Jobs are inserted but not run, so a test drives each one explicitly.
 config :pluteus, Oban, testing: :manual
 
