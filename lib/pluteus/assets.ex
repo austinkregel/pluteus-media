@@ -232,7 +232,8 @@ defmodule Pluteus.Assets do
     recompression = Repo.get!(Asset, recompression_id)
     algorithm = algorithm!(original.digest_algorithm)
 
-    with :ok <- one_holding(original, recompression),
+    with :ok <- owned(original),
+         :ok <- one_holding(original, recompression),
          :ok <- acquired(original),
          {:ok, digest} <- reconstruction_digest(reconstructed, algorithm),
          :ok <- reproduces(digest, original) do
@@ -259,6 +260,12 @@ defmodule Pluteus.Assets do
       {:ok, recycling} -> recycling
       {:error, reason} -> Repo.rollback(reason)
     end
+  end
+
+  # spec-03 §4.3: an original in a library root is not the deployment's to delete, so
+  # the discard does not apply to it, however well a recompression reproduces it.
+  defp owned(%Asset{location: location}) do
+    if Storage.library?(location), do: {:error, :original_in_a_library_root}, else: :ok
   end
 
   defp one_holding(%Asset{digital_item_id: same}, %Asset{digital_item_id: same}), do: :ok
