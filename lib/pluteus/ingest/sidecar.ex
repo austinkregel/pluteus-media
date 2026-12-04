@@ -125,9 +125,13 @@ defmodule Pluteus.Ingest.Sidecar do
     in_inbox ++ taken
   end
 
+  # Only the inbox's: a document in a library root is never taken anywhere, so it is
+  # always read where it lies, and a relative directory of a root says nothing about the
+  # inbox's directory of the same name.
   defp taken_from(directories) do
     Repo.all(
       from a in Acquisition,
+        where: is_nil(a.root),
         where: a.inbox_directory in ^directories,
         where: a.companion_kind == "metadata",
         where: not is_nil(a.inbox_released_at),
