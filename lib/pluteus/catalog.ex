@@ -432,6 +432,43 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
+  The measurement of a file in a library root, from the size and digest adoption read
+  from it ([spec-04] §4.8) and its format, read now.
+
+  A root is a network share, and reading every byte of a file twice — once to adopt it
+  and again to place it — doubles the cost of a library measured in terabytes for
+  nothing the second read could find. The file is the one adoption measured exactly
+  when it still has the size and modification time recorded, which is what [spec-04]
+  §4.9 recognizes a file by; one that no longer has them answers
+  `{:error, {:changed_since_measured, stat}}`, and is the next pass's to reconcile.
+  """
+  @spec measure_in_place(String.t(), map()) :: {:ok, Measurement.t()} | {:error, term()}
+  def measure_in_place(location, %{size: size, mtime: mtime} = measured) do
+    unless Storage.library?(location),
+      do: raise(ArgumentError, "#{inspect(location)} is not in a library root")
+
+    case Storage.stat(location) do
+      {:ok, %{size: ^size, mtime: ^mtime}} ->
+        with {:ok, format} <- Formats.identify(location) do
+          {:ok,
+           %Measurement{
+             location: location,
+             size: size,
+             digest: Map.fetch!(measured, :digest),
+             digest_algorithm: Map.fetch!(measured, :digest_algorithm),
+             format: format
+           }}
+        end
+
+      {:ok, stat} ->
+        {:error, {:changed_since_measured, stat}}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
   Records a res's value in a categorization scheme, under one provenance.
   """
   @spec categorize(Ecto.UUID.t(), String.t(), String.t(), atom()) ::
