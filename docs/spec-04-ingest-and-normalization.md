@@ -2,7 +2,7 @@
 
 **Specification 04**
 **Status:** Draft
-**Version:** 0.4
+**Version:** 0.5
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived
 Data), spec-03 (Assets, Storage and Preservation), spec-06 (Principals, Auth
 and Authorization)
@@ -10,8 +10,9 @@ and Authorization)
 
 ## Abstract
 
-This document specifies how a file becomes a holding: how it is acquired into
-primary storage, identified, placed in the catalog, normalized, and analysed.
+This document specifies how a file becomes a holding: how it is acquired —
+taken into primary storage from an inbox, or adopted where it lies in a library
+the household keeps — identified, placed in the catalog, normalized, and analysed.
 spec-01 defines what a holding is, spec-02 what may be computed about one, and
 spec-03 what custody of its bytes requires. This document is the path between a
 file appearing and all three being true of it.
@@ -23,6 +24,8 @@ file appearing and all three being true of it.
 ### 1.1 Scope
 
 - Acquisition from an inbox into primary storage, and the storage layout
+- Adoption in place from a library root, and what the tools maintaining a root
+  change there
 - The acquisition record that holds a file between acquisition and placement
 - Identification of format, streams, essence and media class
 - Placement in the catalog per media class, including how music releases are
@@ -55,7 +58,7 @@ nothing.
 
 | Stage | Reads | Produces |
 | --- | --- | --- |
-| Acquire | a file in the inbox | bytes in primary storage and an acquisition record |
+| Acquire | a file in the inbox or in a library root | an acquisition record, and the bytes in primary storage for a file from the inbox or where they lie for one in a library root |
 | Identify | the stored bytes | format, streams, essence and media class, on the acquisition record |
 | Place | the acquisition record | a holding in the catalog and its asset, in one transaction |
 | Normalize | the acquired asset | the standardized master (spec-03 §4) |
@@ -80,9 +83,13 @@ the System principal (spec-06 §6.1).
 
 ### 4.1 The inbox
 
-Files enter through an inbox: a directory the household writes to and the
-deployment watches. An existing library is imported by moving it into the inbox
-once.
+Files enter one of two ways. Through an inbox — a directory the household writes
+to and the deployment watches — a file is taken into primary storage, and the
+deployment holds its bytes from then on. In a library root (§4.7), a file is
+adopted where it lies, and its bytes remain the household's. The inbox is for a
+file with no home of its own. A library the household already keeps is adopted
+through its root and is never moved into the inbox: its files stay where the
+household and the tools that maintain it put them.
 
 A file is acquired only once it has stopped changing. A file whose size or
 modification time changed within the settle interval is still being written and
@@ -116,8 +123,8 @@ holds:
 | Field | Holds |
 | --- | --- |
 | identifier | minted at acquisition; the asset placement creates carries it |
-| inbox path | where the file arrived, relative to the inbox |
-| location | where the bytes are in primary storage (§4.5) |
+| inbox path | where the file arrived, relative to the inbox; for a file adopted in place, the library root and the path relative to it (§4.7) |
+| location | where the bytes are: in primary storage (§4.5) for a file from the inbox, and at the path it was found at for a file adopted in place |
 | size, digest, digest algorithm | measured from the stored bytes (spec-03 §3.2, §5.1) |
 | format | PRONOM identification of the stored bytes (spec-03 §6) |
 | probe output | streams, codecs, duration, dimensions, chapters, embedded tags |
@@ -131,7 +138,8 @@ and what placement concluded from them stays inspectable after the fact.
 
 ### 4.3 Order of operations
 
-Acquisition proceeds in this order:
+A file is taken from the inbox in this order. A file in a library root is adopted
+in §4.8's order instead, and nothing in this section moves or removes it.
 
 1. Mint the identifier, derive the location from it (§4.5), and write the
    acquisition record with the inbox path and the location, before any byte
@@ -183,12 +191,18 @@ A file whose digest equals an acquisition from a different path is a new
 acquisition, and a candidate for spec-03 §8. Acquisition does not decide it is a
 duplicate; spec-03 §8.3 leaves that to a person.
 
+A file in a library root is recognized again by §4.9 and is never removed.
+
 ### 4.5 Layout
 
-A location derives from the identifier and from nothing else: not the file's
-name, not its format, not its place in the catalog. Renaming, re-placing or
-re-identifying a holding never moves its bytes. What a file was called is its
-nomen; where it sat in the inbox is on its acquisition record.
+A location in primary storage derives from the identifier and from nothing else:
+not the file's name, not its format, not its place in the catalog. Renaming,
+re-placing or re-identifying a holding never moves its bytes. What a file was
+called is its nomen; where it sat in the inbox is on its acquisition record.
+
+A file adopted in place keeps the path it was found at. The deployment never
+arranges a library root; its layout is whatever the household and the tools that
+maintain it make it.
 
 ### 4.6 Companion files
 
@@ -228,8 +242,9 @@ describes. A digital item's assets are copies of one content (spec-01 §5.5),
 and a cover image made an Acquired asset of a track would become the original
 the track's normalized master depends on (spec-03 §3.3).
 
-A companion finds what it describes through the inbox directory it arrived in,
-which is the only link an untagged `cover.jpg` has to its album. The directory is
+A companion finds what it describes through the directory it was found in, in
+the inbox or a library root, which is the only link an untagged `cover.jpg` has
+to its album. The directory is
 on its acquisition record, and the link is made once both the companion and a
 holding acquired from the same directory are placed, in whichever order they
 arrive:
@@ -264,6 +279,107 @@ placement: placement acts on the file's own bytes and tags. Where those sources
 disagree, spec-05 ranks them — a person's correction first, then a colocated
 sidecar, then the file's own tags, then an external provider — and a deployment
 may order the three automatic sources otherwise.
+
+### 4.7 Library roots
+
+A library root is a directory the household keeps media in — commonly a network
+share, and commonly organised by other tools: a media server reads it, a download
+manager files into it — which the deployment catalogues without taking custody of
+its bytes.
+
+A root is deployment configuration: a name, the path it is mounted at, and the
+verification interval its assets take (spec-03 §5.3). A deployment MAY configure
+any number of roots, or none.
+
+**The deployment MUST NOT write to a library root.** Nothing it does creates,
+renames, moves, rewrites or removes anything in one: not acquisition, not
+normalization, not purge (spec-01 §14.3), not a duplicate decision (spec-03
+§8.3), not a discard (spec-03 §4.3). Every process of the deployment SHOULD mount
+a root read-only, so that this holds when the deployment's own code is wrong and
+not only when it is right. Everything the deployment makes from an adopted file —
+a normalized master, a presentation asset, a rendition, an analysis result — is
+written to primary storage.
+
+**A root is read only while it is known to be mounted.** An unmounted share is an
+empty directory, and a pass that read one would find every holding in it gone. A
+file at `.pluteus/mount-check` on the volume says the volume is mounted; on a
+library root the household places it, since the deployment writes nothing there.
+A pass over a root whose sentinel is absent MUST stop, name the root, and record
+nothing about what the root holds. Primary storage and the inbox are guarded by
+the same sentinel, for the same reason.
+
+The rest of §4.1 holds in a root as in the inbox: a file is adopted only once it
+has settled, the names and patterns the registry excludes are never adopted, and
+a symbolic link is not followed, since it can lead out of the root. A file with
+more than one hard link is adopted like any other: nothing is moved, so no other
+link is left holding bytes the deployment believes it took.
+
+### 4.8 Adoption in place
+
+A pass walks each mounted root and measures, where it lies, every settled file at
+a path no acquisition records (§4.9). One that is not an asset moved from its
+recorded path is adopted in this order:
+
+1. Mint the identifier, and write the acquisition record with the root, the path,
+   the path as the location, and the size and digest measured.
+2. Identify the bytes where they lie (§5), and decide the category from the
+   evidence around them (§6.3). The path is evidence exactly as an inbox path is.
+3. Record what step 2 read.
+
+No step moves, copies or removes the file, so an interruption can leave only a
+record not yet identified, which the next pass identifies, or a file measured and
+not yet recorded, which the next pass measures again.
+
+**A file is placed only where the deployment can say what it is**, as in §4.3.
+Where identification fails or no evidence decides a category, the record says it
+was examined and a finding states what could not be decided. The file stays
+where it is, as every adopted file does; what answers the finding is a document
+placed beside it, a member's correction, or the tool maintaining the root filing
+the file somewhere that says what it is.
+
+A file whose digest equals another acquisition's is a new acquisition and a
+candidate for spec-03 §8, as in §4.4. Placement, normalization and analysis then
+proceed as they do for a file taken from the inbox.
+
+### 4.9 What the tools maintaining a root change
+
+A library root changes without the deployment. A media manager renames a file
+when it learns more about it, replaces one with a better copy, and removes one
+nobody wants. Each pass compares what a mounted root holds with what was recorded
+of it. A file is recognized by its path, its size and its modification time, and
+by its digest where those do not settle it:
+
+| Found | Means | Handling |
+| --- | --- | --- |
+| A file at a recorded path, with its recorded size and modification time | unchanged | nothing; verification checks its bytes (spec-03 §5) |
+| A settled file at a recorded path, its size or modification time changed | replaced | a new acquisition, examined from the start as its bytes require (§4.8) |
+| No file at a recorded path, and a file of the same size and digest at a path no acquisition records | moved or renamed | the record's path and the asset's location become the new path, and nothing else changes |
+| No file at a recorded path, and nothing of its digest in any mounted root | removed | a finding names the holding and the path it was last found at |
+| A file found again at a path recorded as removed, with the digest recorded for it | returned | the removal's finding is resolved |
+
+A pass measures every settled file at a path no acquisition records, in every
+mounted root, before it adopts any of them or decides that any file was removed.
+A file whose size and digest equal those of an asset whose recorded path is now
+empty is that asset, moved, and is not adopted again. Only what is left is
+adopted (§4.8) or recorded as removed, so a file moved between directories or
+between roots is recognized as moved, and not as one holding removed and another
+arriving.
+
+**A replacement is a new file.** It is identified, probed and placed from its own
+bytes, and normalized and analysed as any new file is; nothing of the old file's
+identification, placement or derived data is carried over because the two share a
+path. Before it is placed, the asset recorded at the path is recycled (spec-01
+§14.1), with the normalized copy made from it and everything derived from it
+(spec-03 §3.3), so the new file is placed against a catalog that no longer counts
+the old one. Where placement's own evidence places the new file as the holding
+the old one realized, the new asset realizes that holding's digital item in the
+old asset's place. Where it places it as something else, the old holding is left
+with no asset, which spec-01 §5.5 represents as a holding whose copies are lost.
+
+**A removal is not damage.** The asset stays recorded and the holding stays in the
+catalog until a person decides what to do with it. It is not reported unreadable
+(spec-03 §5.2): its bytes were taken away by whatever maintains the root, not
+found damaged.
 
 ---
 
@@ -386,7 +502,8 @@ asset in one transaction, with the asset taking the acquisition's identifier.
 No asset exists before its digital item does. The same transaction records the
 placement on the acquisition record and turns its probe output into derived
 annotations on **the asset whose bytes were probed**. The asset's verification
-interval (spec-03 §3.2) is the one the deployment configures for its broad class.
+interval (spec-03 §3.2) is the one the deployment configures for its broad class,
+or for a file adopted in place, the one configured for its library root (§4.7).
 
 **The asset and not the manifestation.** spec-02 §4.1 makes a derivation's input
 the res the tool ran over, and the tool ran over one file. A digital item realized
@@ -397,8 +514,9 @@ would keep only the probe of whichever part was placed last, and the rest would 
 retained as superseded without anything having gone wrong. A reader wanting the
 probe for a manifestation reads it from the asset carrying the bytes it means.
 
-Placement of a file waits until its inbox directory has settled: until no file
-in the directory is still being written or awaiting identification. A
+Placement of a file waits until the directory it was found in, in the inbox or a
+library root, has settled: until no file in the directory is still being written
+or awaiting identification. A
 directory's companions are thereby identified before its media are placed, so a
 cue sheet or an `.nfo` is read as evidence rather than arriving after the
 decision it bears on.
@@ -429,7 +547,7 @@ nothing else. The evidence, nearest first:
 | --- | --- | --- |
 | The container's own tags | the holding speaking about itself | a genre of Audiobook; an album and a track number, which say the file is a track of a release |
 | A document beside it | a record somebody kept about it | an `.nfo` whose root element says what it describes; a match file that names the files it is about by path |
-| The inbox path | where the household filed it | a segment matched whole and case-folded against the registry |
+| The inbox path, or the path in a library root | where the household, or a tool maintaining the root, filed it | a segment matched whole and case-folded against the registry |
 | The format | what the bytes are an instance of | an EPUB is a book; a cartridge dump is a game |
 | The broad class | what the bytes are made of, **only where the class means one kind of thing** | software is a game; a package is an archive of pages; text, once an ebook's format is told from it, is a document |
 
@@ -446,7 +564,8 @@ photograph and a scan. The bytes cannot say which, and a deployment that wrote o
 of them down anyway would be recording a guess with the same provenance as a
 determination — leaving nothing, not the catalog, not a surface, not a member
 looking at it, able to tell the two apart. A file nothing decides is not taken
-(§4.3); it stays in the inbox until something says what it is.
+(§4.3) or placed (§4.8); it stays where it was found until something says what
+it is.
 
 A member's correction outranks whatever evidence decided (§6.2). Normalization's
 standard format is looked up by the broad class, which the bytes decide and which
@@ -799,7 +918,7 @@ Every tool, whatever it runs on, meets the same contract.
   Normalization and weighting happen after, from the stored body.
 - **Read only.** A tool reads the asset and writes nothing: not to storage, not
   to the catalog. The sidecar holds no database credentials and mounts primary
-  storage read-only.
+  storage and every library root read-only.
 
 ### 8.4 Re-derivation
 
@@ -927,7 +1046,7 @@ place.
     holding nothing.
 30. Every catalog write ingest makes is attributed to the System principal.
 31. The sidecar holds no database credentials and cannot write to primary
-    storage.
+    storage or to a library root.
 32. Every credit names an artist once placed, credited as creator of the
     credit's work: one per MusicBrainz artist identifier, and one per name for
     credits with none, never one artist for both an identifier and a name.
@@ -954,12 +1073,29 @@ place.
 40. Two dumps of one game are each placed as a work of their own, because nothing
     in the bytes groups them, and the *same work* decision of spec-03 §8.3 leaves
     them as two expressions of one work.
+41. A file in a library root is adopted where it lies: it gains an acquisition
+    record and, once placed, an asset whose location is its own path. Nothing in
+    a root is created, renamed, moved, rewritten or removed by any stage, by
+    purge, by a duplicate decision or by a discard.
+42. Everything derived from an adopted file, its normalized master among them, is
+    written to primary storage.
+43. A pass over a library root, primary storage or the inbox whose mount sentinel
+    is absent stops, names the root, and records nothing about what it holds.
+44. A file replaced at a recorded path in a library root is acquired anew and
+    placed from its own bytes; the asset recorded there is recycled, with its
+    normalized copy and what was derived from it, before the new file is placed.
+45. A file moved or renamed within the mounted roots with its bytes unchanged
+    keeps its asset, and only its location changes.
+46. A file gone from every mounted root is recorded as removed, not as
+    unreadable, and its holding stays in the catalog; a file found again at that
+    path with its recorded digest resolves the removal.
 
 ---
 
 ## 11. Security considerations
 
-Everything in the inbox is untrusted input. Probing, identification and analysis
+Everything in the inbox and in a library root is untrusted input. Probing,
+identification and analysis
 parse arbitrary bytes, and parsers of media formats have a long history of
 exploitable defects.
 
@@ -977,6 +1113,11 @@ disclose that configures no contact, and its credits stay names.
 Moving files out of the inbox means the deployment deletes from a directory the
 household writes to. It removes an inbox file only once the acquisition record
 accounting for it exists (§4.3), and never removes anything it has not acquired.
+
+A library root holds what the household keeps outside the deployment, and other
+tools write to it. The deployment writes nothing there (§4.7), and the read-only
+mount is what keeps that true when a defect in the deployment, or in a parser it
+runs, would otherwise reach the household's library.
 
 ---
 
