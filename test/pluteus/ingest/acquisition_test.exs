@@ -23,20 +23,23 @@ defmodule Pluteus.Ingest.AcquisitionTest do
   end
 
   describe "§4.1. Files enter through an inbox" do
-    test "a relative path identifies a file deployment-wide, so there is one inbox" do
+    test "a relative path identifies a file across the inbox, so there is one inbox" do
       # §4.1 gives the household one inbox, and these two keys are what the rest of
       # ingest rests on: neither names an inbox, so a path relative to one is an identity
-      # across the whole deployment. A second watched directory would collide with the
-      # first on both, silently for the sighting and loudly for the acquisition, so
-      # adding one means re-keying both and `Pluteus.Ingest.inbox/0` says as much.
+      # across it. A second watched directory would collide with the first on both,
+      # silently for the sighting and loudly for the acquisition, so adding one means
+      # re-keying both and `Pluteus.Ingest.inbox/0` says as much.
       #
-      # This is also why `Place.place_due/1` is not narrowed by the inbox it is given.
-      # The closing bracket is part of each match, so a key gaining a second column fails
-      # here rather than passing on a prefix.
+      # A library root (§4.7) is not a second inbox. Its acquisitions name it, and the
+      # acquisition key carries the root beside the path; its sightings are a table of
+      # their own keyed on both. The closing bracket is part of each match, so a key
+      # gaining another column fails here rather than passing on a prefix.
       assert index_definition("inbox_sightings_pkey") =~ "btree (inbox_path)"
 
       assert index_definition("acquisitions_one_in_progress_per_path_index") =~
-               "btree (inbox_path)"
+               "btree (COALESCE(root, ''::character varying), inbox_path)"
+
+      assert index_definition("library_sightings_pkey") =~ "btree (root, path)"
     end
 
     test "the deployment's inbox is the one the configuration names" do
