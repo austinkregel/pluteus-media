@@ -118,6 +118,36 @@ if config_env() == :prod do
 
   config :pluteus, Pluteus.Ingest, inbox: inbox
 
+  # Optional. Each root as name:path:days, separated by semicolons, where days is how
+  # often its files are verified:
+  #
+  #     LIBRARY_ROOTS="music:/library/music:180;shows:/library/shows:365"
+  library_roots =
+    case System.get_env("LIBRARY_ROOTS") do
+      nil ->
+        []
+
+      stated ->
+        for entry <- String.split(stated, ";", trim: true) do
+          case String.split(entry, ":") do
+            [name, path, days] ->
+              %{
+                name: name,
+                path: path,
+                verification_interval_seconds: String.to_integer(days) * 86_400
+              }
+
+            _malformed ->
+              raise """
+              environment variable LIBRARY_ROOTS has an entry that is not name:path:days.
+              The entry was #{inspect(entry)}.
+              """
+          end
+        end
+    end
+
+  config :pluteus, Pluteus.Library, roots: library_roots
+
   sidecar_url =
     System.get_env("SIDECAR_URL") ||
       raise """
