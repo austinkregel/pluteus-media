@@ -14,6 +14,13 @@ defmodule Pluteus.Ingest.Acquisition do
   States run `recorded`, `stored`, `identified`, `placed`. A record whose file
   left the inbox by other means before it was moved is `vanished`, which is
   recorded as a finding and never proceeds.
+
+  A file adopted in a library root (spec-04 §4.8) names its root, and its inbox path
+  is its path relative to the root: the same evidence an inbox path is, about where
+  the household or the tool maintaining the root filed it. Its location is that path
+  in the root, and its bytes are measured where they lie, so its record begins
+  `stored`. `inbox_released_at` is set once the root no longer holds the file this
+  record is of, which is when another tool replaced it (§4.9).
   """
 
   use Ecto.Schema
@@ -41,6 +48,8 @@ defmodule Pluteus.Ingest.Acquisition do
   @primary_key {:id, UUIDv7, autogenerate: false}
   @foreign_key_type UUIDv7
   schema "acquisitions" do
+    # The library root the file was adopted in, or nil for one taken from the inbox.
+    field :root, :string
     field :inbox_path, :string
     field :inbox_directory, :string
     field :location, :string
@@ -50,6 +59,10 @@ defmodule Pluteus.Ingest.Acquisition do
     field :size, :integer
     field :digest, :string
     field :digest_algorithm, :string
+
+    # The file's modification time in seconds when it was measured, for a file adopted
+    # in a library root: with the size, what §4.9 recognizes it by on the next pass.
+    field :mtime, :integer
 
     field :format, :string
     field :probe, :map
@@ -87,6 +100,31 @@ defmodule Pluteus.Ingest.Acquisition do
     |> put_change(:inbox_directory, directory(attrs[:inbox_path]))
     |> unique_constraint(:inbox_path, name: :acquisitions_one_in_progress_per_path_index)
     |> unique_constraint(:location)
+  end
+
+  @doc """
+  The record of a file adopted where it lies in a library root (spec-04 §4.8): the
+  minted identifier, the root, the path within it, which is also where its bytes are,
+  and the size, digest and modification time measured from them.
+  """
+  def adopted_changeset(attrs) do
+    %__MODULE__{}
+    |> cast(attrs, [:id, :root, :inbox_path, :location, :size, :digest, :digest_algorithm, :mtime])
+    |> validate_required([
+      :id,
+      :root,
+      :inbox_path,
+      :location,
+      :size,
+      :digest,
+      :digest_algorithm,
+      :mtime
+    ])
+    |> put_change(:state, :stored)
+    |> put_change(:inbox_directory, directory(attrs[:inbox_path]))
+    |> unique_constraint(:inbox_path, name: :acquisitions_one_in_progress_per_path_index)
+    |> unique_constraint(:location)
+    |> check_constraint(:mtime, name: :a_library_acquisition_records_its_modification_time)
   end
 
   def stored_changeset(acquisition, measured) do
