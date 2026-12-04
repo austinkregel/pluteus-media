@@ -35,10 +35,12 @@ defmodule Pluteus.Ingest do
 
   There is exactly one, and the model is built on it. `inbox_sightings` is keyed on the
   path relative to it, and `acquisitions` admits one in-progress acquisition per relative
-  path, so a relative path identifies a file across the whole deployment — which is also
-  why an acquisition survives the inbox being mounted somewhere else. A second watched
-  directory could not be told from the first, and `Pluteus.Ingest.AcquisitionTest` asserts
-  the two keys that say so.
+  path among those with no library root, so a relative path identifies a file across the
+  inbox — which is also why an acquisition survives the inbox being mounted somewhere
+  else. A second watched directory could not be told from the first, and
+  `Pluteus.Ingest.AcquisitionTest` asserts the two keys that say so. A library root is
+  not a second inbox: its acquisitions name the root (spec-04 §4.7), its sightings are
+  kept apart, and nothing here considers them.
 
   `acquire/2` and `Pluteus.Ingest.Place.place_due/1` are given an inbox rather than
   reading it here, so that a test can work in a directory of its own. Both of those
@@ -97,7 +99,13 @@ defmodule Pluteus.Ingest do
         where: f.stage == :identify and is_nil(f.cleared_at),
         select: f.acquisition_id
 
-    from(a in Acquisition, where: a.state == :stored, where: a.id not in subquery(blocked))
+    # A file in a library root is identified where it lies by the pass that adopts it
+    # (spec-04 §4.8), which also looks again at one nothing yet decides.
+    from(a in Acquisition,
+      where: is_nil(a.root),
+      where: a.state == :stored,
+      where: a.id not in subquery(blocked)
+    )
     |> Repo.all()
     |> Enum.map(&{&1.id, identify(&1)})
   end
@@ -269,7 +277,11 @@ defmodule Pluteus.Ingest do
 
   @spec acquisitions_from(String.t()) :: [Acquisition.t()]
   def acquisitions_from(inbox_path) do
-    Repo.all(from a in Acquisition, where: a.inbox_path == ^inbox_path, order_by: a.id)
+    Repo.all(
+      from a in Acquisition,
+        where: is_nil(a.root) and a.inbox_path == ^inbox_path,
+        order_by: a.id
+    )
   end
 
   # --- Walking the inbox ------------------------------------------------------
@@ -336,6 +348,7 @@ defmodule Pluteus.Ingest do
   defp in_progress?(relative) do
     Repo.exists?(
       from a in Acquisition,
+        where: is_nil(a.root),
         where: a.inbox_path == ^relative and is_nil(a.inbox_released_at)
     )
   end
@@ -367,6 +380,7 @@ defmodule Pluteus.Ingest do
     case Storage.digest_file(source, :sha256) do
       {:ok, digest} ->
         from(a in Acquisition,
+          where: is_nil(a.root),
           where: a.inbox_path == ^relative and a.digest == ^digest,
           where: a.state in [:stored, :identified, :placed]
         )
@@ -587,6 +601,7 @@ defmodule Pluteus.Ingest do
 
     Repo.all(
       from a in Acquisition,
+        where: is_nil(a.root),
         where: is_nil(a.inbox_released_at),
         where: a.id not in subquery(blocked),
         order_by: a.id
