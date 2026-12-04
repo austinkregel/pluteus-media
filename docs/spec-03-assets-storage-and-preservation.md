@@ -2,7 +2,7 @@
 
 **Specification 03**
 **Status:** Draft
-**Version:** 0.2
+**Version:** 0.3
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived Data)
 **Obsoletes:** nothing
 
@@ -62,7 +62,7 @@ A copy is an asset. There is no separate copy entity.
 | `digital_item` | The holding it realizes (exactly one) |
 | `roles` | One or more seed values, within the four classes (spec-01 §5.5) |
 | `location` | Where the bytes are, as a storage-layer reference |
-| name | A nomen (spec-01 §7), which spec-01 §6.1 requires of every asset. For an acquired asset it is the name the bytes arrived under — evidence of provenance that `location` does not preserve, since normalization files the bytes anew |
+| name | A nomen (spec-01 §7), which spec-01 §6.1 requires of every asset. For an acquired asset it is the name the bytes arrived under — evidence of provenance that a location in primary storage does not preserve, since acquisition and normalization file the bytes anew |
 | `size` | Octets |
 | `digest` | Cryptographic content digest, per §5.1 |
 | `digest_algorithm` | The algorithm producing `digest`, per §5.1 |
@@ -93,6 +93,12 @@ an acquired part supports only the normalized copy of the same part.
 
 Where normalization was the identity, one asset carries both roles (spec-01 §5.5)
 and there is nothing to couple: the two rules describe the same row.
+
+An acquired original in a library root ([spec-04] §4.7) is coupled to its
+normalized copy in primary storage the same way. When the tool maintaining the
+root removes or replaces the original, the normalized copy is recycled with the
+original's asset, and a replacement is normalized afresh from its own bytes
+([spec-04] §4.9).
 
 ---
 
@@ -144,6 +150,10 @@ reconstructing it changes nothing.
 The rule therefore reduces to: *verify reversibility if and only if you are
 about to rely on it.*
 
+An acquired original in a library root is never discarded. It is not the
+deployment's to delete ([spec-04] §4.7), so the discard does not apply to it,
+and a recompression of it stays a normalized copy in primary storage.
+
 ### 4.4 Format selection
 
 spec-01 §13.6 makes transcoding on-demand and forbids pre-generation, which puts
@@ -193,12 +203,26 @@ know, which is the state that silently becomes data loss.
 
 An asset that has never been verified MUST be reported as unverified.
 
+Each library root carries a verification interval of its own ([spec-04] §4.7),
+which its assets take in place of the interval for their broad class. Verifying
+a root reads every byte in it over a network share, and the household sets how
+often that is worth doing separately from the storage the deployment owns.
+
 ### 5.4 What detection does not do
 
 Detection does not repair. On a digest mismatch the implementation MUST record
 the finding and surface it; it MUST NOT overwrite, re-derive, or silently
 replace the asset. Recovery is a decision made against the backup copy
-(spec-01 §13.5) with a person in the loop.
+(spec-01 §13.5) with a person in the loop. For an asset in a library root it is
+made against whatever backs up the root (§7).
+
+In a library root, a file whose digest changed while its size and modification
+time did not is a mismatch: the bytes changed without anything writing the file,
+which is what corruption looks like. A file whose size or modification time
+changed was replaced by whatever maintains the root, and [spec-04] §4.9 acquires
+it anew rather than reporting damage. A tool that rewrites a file and then
+restores its modification time is indistinguishable from corruption, and the
+finding says the file may have been rewritten.
 
 Parity recovery sets remain OPTIONAL and secondary, per spec-01 §13.4. An N%
 recovery set recovers up to N% damage and covers neither whole-file loss, nor
@@ -272,6 +296,13 @@ spec-01 §13.7 divides holdings by regenerability, and the division is normative
 The catalog belongs in the first list and is easy to omit, because it is not a
 media file. It is also the only thing that makes the media files intelligible:
 restoring bytes without the catalog restores a directory of unnamed files.
+
+**Acquired originals in a library root** ([spec-04] §4.7) are backed up by
+whatever keeps the root — the household's NAS and its own backup — and not by the
+deployment, whose backup MUST NOT copy them. The catalog's records of them,
+including each asset's root and path, are part of the catalog and are backed up
+with it. A normalized master made from such an original is in primary storage
+and is backed up as any master is.
 
 ---
 
@@ -440,6 +471,15 @@ than building one per media type.
     agent, keeps a file carrying either agent's key arriving under the one kept,
     and is reversed exactly; each of its refusals is refused before anything
     moves.
+16. An acquired original in a library root is never deleted, discarded or
+    rewritten by the deployment; its normalized copy is recycled when the tool
+    maintaining the root removes or replaces it.
+17. An asset in a library root is verified on its root's interval.
+18. In a library root, a file whose digest changed while its size and
+    modification time did not is recorded as a mismatch; one whose size or
+    modification time changed is not.
+19. The deployment's backup excludes acquired originals in a library root and
+    includes the catalog's records of them.
 
 ---
 
@@ -453,6 +493,12 @@ The backup copy is the control against ransomware and deletion (spec-01 §13.5).
 That control is only real if the backup is not writable by the same credentials
 that reach primary storage; an application that can silently rewrite its own
 backups has a copy, not a backup.
+
+A library root is writable by the tools that maintain it and MUST NOT be
+writable by the deployment's credentials, for a related reason: what the
+household keeps outside the deployment is not the deployment's to damage, and a
+defect in the deployment that could write there would reach the library every
+other tool the household runs depends on.
 
 ---
 
