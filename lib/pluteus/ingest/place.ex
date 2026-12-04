@@ -45,6 +45,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.SerialKey
   alias Pluteus.Ingest.Streams
   alias Pluteus.Ingest.TimeSpanKey
+  alias Pluteus.Library
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
   alias Pluteus.Presentation.Geometry
@@ -78,14 +79,20 @@ defmodule Pluteus.Ingest.Place do
 
   @doc """
   One pass of the place stage: every identified acquisition with no uncleared
-  finding at this stage whose inbox directory has settled, in the order they
-  were acquired.
+  finding at this stage whose directory has settled, in the order they were
+  acquired.
 
-  Every such acquisition, deployment-wide. The inbox is read to answer whether a
-  directory has settled and narrows nothing else, because `Pluteus.Ingest.inbox/0`
-  is the only one there is and every acquisition arrived through it. Given a
-  directory it does not hold, the inbox has nothing waiting in it, so the
-  acquisitions from that directory are settled and are placed.
+  Every such acquisition, deployment-wide. The inbox is read to answer whether an
+  inbox directory has settled and narrows nothing else, because
+  `Pluteus.Ingest.inbox/0` is the only one there is. Given a directory it does not
+  hold, the inbox has nothing waiting in it, so the acquisitions from that directory
+  are settled and are placed.
+
+  An acquisition adopted in a library root is settled against its root (spec-04
+  §4.7), and is placed only while the root is mounted. One whose root is not is left
+  for a later pass; everything else is placed first, and the pass then raises naming
+  each such root, so a share that is late fails the job loudly without holding back
+  the inbox or another root.
   """
   @spec place_due(Path.t()) :: [{Ecto.UUID.t(), term()}]
   def place_due(inbox) do
@@ -94,17 +101,83 @@ defmodule Pluteus.Ingest.Place do
         where: f.stage == :place and is_nil(f.cleared_at),
         select: f.acquisition_id
 
-    from(a in Acquisition,
-      where: a.state == :identified,
-      where: a.id not in subquery(blocked),
-      order_by: a.id
+    due =
+      Repo.all(
+        from a in Acquisition,
+          where: a.state == :identified,
+          where: a.id not in subquery(blocked),
+          order_by: a.id
+      )
+
+    unmounted =
+      for name <- due |> Enum.map(& &1.root) |> Enum.reject(&is_nil/1) |> Enum.uniq(),
+          root = Library.root!(name),
+          not Library.mounted?(root),
+          do: root
+
+    outcomes =
+      due
+      |> Enum.reject(&(&1.root in Enum.map(unmounted, fn root -> root.name end)))
+      |> Enum.filter(&settled?(inbox, &1))
+      |> Enum.map(fn acquisition ->
+        {acquisition.id,
+         Ingest.isolated(:place, %{acquisition_id: acquisition.id}, fn -> place(acquisition) end)}
+      end)
+
+    Enum.each(unmounted, &Library.ensure_mounted!/1)
+    outcomes
+  end
+
+  defp settled?(inbox, %Acquisition{root: nil, inbox_directory: directory}),
+    do: directory_settled?(inbox, directory)
+
+  defp settled?(_inbox, %Acquisition{root: name, inbox_directory: directory}),
+    do: library_directory_settled?(Library.root!(name), directory)
+
+  @doc """
+  Whether nothing in a directory of a library root is still arriving: no file there
+  waits to be adopted, and no acquisition from it waits to be identified.
+
+  Every file in a root stays there, so a file waits only until it is adopted; one
+  adopted and not yet decided is a finding (§6.3), and does not hold back the files
+  beside it.
+  """
+  @spec library_directory_settled?(Library.Root.t(), String.t()) :: boolean()
+  def library_directory_settled?(%Library.Root{} = root, directory) do
+    pending_identification =
+      from a in Acquisition,
+        left_join: f in Finding,
+        on:
+          f.acquisition_id == a.id and f.stage in [:identify, :examine] and is_nil(f.cleared_at),
+        where: a.root == ^root.name and a.inbox_directory == ^directory,
+        where: is_nil(a.inbox_released_at),
+        where: a.state in [:recorded, :stored] and is_nil(f.id)
+
+    not Repo.exists?(pending_identification) and not waiting_in_root?(root, directory)
+  end
+
+  defp waiting_in_root?(root, directory) do
+    case File.ls(Path.join(root.path, directory)) do
+      {:ok, names} ->
+        names
+        |> Enum.map(&if(directory == ".", do: &1, else: Path.join(directory, &1)))
+        |> Enum.filter(
+          &(match?({:ok, %File.Stat{type: :regular}}, File.lstat(Path.join(root.path, &1))) and
+              not Registry.ignored?(&1))
+        )
+        |> Enum.any?(&(not adopted?(root, &1)))
+
+      {:error, :enoent} ->
+        false
+    end
+  end
+
+  defp adopted?(root, relative) do
+    Repo.exists?(
+      from a in Acquisition,
+        where: a.root == ^root.name and a.inbox_path == ^relative,
+        where: is_nil(a.inbox_released_at)
     )
-    |> Repo.all()
-    |> Enum.filter(&directory_settled?(inbox, &1.inbox_directory))
-    |> Enum.map(fn acquisition ->
-      {acquisition.id,
-       Ingest.isolated(:place, %{acquisition_id: acquisition.id}, fn -> place(acquisition) end)}
-    end)
   end
 
   @doc """
@@ -123,7 +196,7 @@ defmodule Pluteus.Ingest.Place do
         left_join: f in Finding,
         on:
           f.acquisition_id == a.id and f.stage in [:identify, :examine] and is_nil(f.cleared_at),
-        where: a.inbox_directory == ^directory,
+        where: is_nil(a.root) and a.inbox_directory == ^directory,
         where: a.state in [:recorded, :stored] and is_nil(f.id)
 
     not Repo.exists?(pending_identification) and not waiting_in_inbox?(inbox, directory)
@@ -150,7 +223,7 @@ defmodule Pluteus.Ingest.Place do
       from a in Acquisition,
         join: f in Finding,
         on: f.acquisition_id == a.id and f.stage == :examine and is_nil(f.cleared_at),
-        where: a.inbox_path == ^relative
+        where: is_nil(a.root) and a.inbox_path == ^relative
     )
   end
 
@@ -165,7 +238,14 @@ defmodule Pluteus.Ingest.Place do
   # takes as long as the file is large, and a transaction is not held open for
   # it. They must still be the bytes that were identified.
   def place(%Acquisition{state: :identified} = acquisition) do
-    {:ok, measurement} = Catalog.measure(acquisition.location)
+    measurement =
+      case measured(acquisition) do
+        {:ok, measurement} ->
+          measurement
+
+        {:error, {:changed_since_measured, _stat}} ->
+          raise "the file of #{acquisition.id} changed in its library root after it was measured"
+      end
 
     if measurement.digest != acquisition.digest do
       raise "the bytes of #{acquisition.id} changed after they were identified"
@@ -183,9 +263,21 @@ defmodule Pluteus.Ingest.Place do
         end
       end)
 
-    link_companions(acquisition.inbox_directory)
+    link_companions(acquisition.root, acquisition.inbox_directory)
     outcome
   end
+
+  # A file taken from the inbox is in primary storage and read again here. A file in a
+  # library root is the one adoption measured where it still has the size and
+  # modification time recorded, which `Pluteus.Catalog.measure_in_place/2` checks.
+  defp measured(%Acquisition{root: nil, location: location}), do: Catalog.measure(location)
+
+  defp measured(%Acquisition{location: location} = acquisition),
+    do:
+      Catalog.measure_in_place(
+        location,
+        Map.take(acquisition, [:size, :mtime, :digest, :digest_algorithm])
+      )
 
   # Two placements running at once contend for the same few rows: the probe's tool
   # version, a grouping key, an artist key. Each waits for the other to commit, which is
@@ -976,7 +1068,7 @@ defmodule Pluteus.Ingest.Place do
       :corrected
     else
       :ok = Actor.as(Principals.system!().id, fn -> as_companion(acquisition, work, kind) end)
-      link_companions(acquisition.inbox_directory)
+      link_companions(acquisition.root, acquisition.inbox_directory)
       :recognized
     end
   end
@@ -1394,6 +1486,7 @@ defmodule Pluteus.Ingest.Place do
       where: a.companion_kind == "cue_sheet",
       where: a.state in [:identified, :placed]
     )
+    |> in_root(acquisition.root)
     |> Repo.all()
     |> Enum.map(&Cue.parse(Storage.read(&1.location)))
     |> Enum.find(&(&1.file == file_name))
@@ -1517,7 +1610,8 @@ defmodule Pluteus.Ingest.Place do
   # --- Companions (§4.6) ------------------------------------------------------------
 
   @doc """
-  Links every placed companion in an inbox directory to what it describes.
+  Links every placed companion in a directory, of the inbox or of a library root, to
+  what it describes. A root of nil is the inbox.
 
   It waits until nothing from the directory remains to be placed, other than
   what a finding holds back, since until then the directory may yet produce a
@@ -1526,14 +1620,17 @@ defmodule Pluteus.Ingest.Place do
   the release placed from the directory, and where the directory produced more
   than one, it is not linked and the ambiguity is a finding. A companion in a
   directory that produced no release describes nothing and is not linked.
+
+  A directory is one directory only within its root: the same relative path under
+  the inbox and under a root, or under two roots, is two directories.
   """
-  @spec link_companions(String.t()) :: :ok
-  def link_companions(directory) do
-    if unplaced_in?(directory) do
+  @spec link_companions(String.t() | nil, String.t()) :: :ok
+  def link_companions(root, directory) do
+    if unplaced_in?(root, directory) do
       :ok
     else
       {companions, media} =
-        directory |> placed_in() |> Enum.split_with(&(&1.media_class == :companion))
+        root |> placed_in(directory) |> Enum.split_with(&(&1.media_class == :companion))
 
       Actor.as(Principals.system!().id, fn ->
         Enum.each(companions, &link_companion(&1, media))
@@ -1543,23 +1640,31 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  defp unplaced_in?(directory) do
-    Repo.exists?(
-      from a in Acquisition,
-        left_join: f in Finding,
-        on: f.acquisition_id == a.id and f.stage in [:identify, :place] and is_nil(f.cleared_at),
-        where: a.inbox_directory == ^directory,
-        where: a.state in [:recorded, :stored, :identified] and is_nil(f.id)
+  defp unplaced_in?(root, directory) do
+    from(a in Acquisition,
+      left_join: f in Finding,
+      on: f.acquisition_id == a.id and f.stage in [:identify, :place] and is_nil(f.cleared_at),
+      where: a.inbox_directory == ^directory,
+      where: is_nil(a.inbox_released_at) or is_nil(a.root),
+      where: a.state in [:recorded, :stored, :identified] and is_nil(f.id)
     )
+    |> in_root(root)
+    |> Repo.exists?()
   end
 
-  defp placed_in(directory) do
-    Repo.all(
-      from a in Acquisition,
-        where: a.inbox_directory == ^directory and a.state == :placed,
-        order_by: a.id
+  defp placed_in(root, directory) do
+    from(a in Acquisition,
+      where: a.inbox_directory == ^directory and a.state == :placed,
+      where: is_nil(a.inbox_released_at) or is_nil(a.root),
+      order_by: a.id
     )
+    |> in_root(root)
+    |> Repo.all()
   end
+
+  # The acquisitions of one root, the inbox's where the root is nil.
+  defp in_root(query, nil), do: from(a in query, where: is_nil(a.root))
+  defp in_root(query, root), do: from(a in query, where: a.root == ^root)
 
   defp link_companion(companion, media) do
     subject = manifestation_of(companion)
