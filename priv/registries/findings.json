@@ -2,7 +2,7 @@
   "for": "What a finding is said as on the findings surface: a heading, what was being attempted, what happened, and what may be done about it. A kind recorded at more than one stage says what may be done per stage, because what clearing it does differs: a file examined in the inbox is looked at again on every pass, and one identified after it was stored is held back until a person clears it. A finding whose kind is not here is a kind no surface can say, and the surface refuses to render it rather than showing its raw name.",
   "remedies": {
     "cleared": "Clearing it asks for it to be tried again. Until then it is held back.",
-    "inbox": "It stays where it was put in the inbox and is looked at again on every pass while this is still true.",
+    "inbox": "It stays where it was put, in the inbox or in the library's folders, and is looked at again on every pass while this is still true.",
     "identified": "Clearing it asks for it to be tried again. The same file gives the same answer unless it has changed.",
     "asked": "It is tried again whenever it is next asked for. Clearing it records that you have seen it.",
     "page": "That page is not asked for again until this is cleared. Clearing it tries once more.",
@@ -12,7 +12,8 @@
     "placed": "Clearing it lets the file be added again. Until then it is held back.",
     "standardized": "Clearing it lets the holding be standardized again. Until then it is left out.",
     "corpus": "Clearing it lets the database be downloaded again. The copy in use stays in use.",
-    "beside": "Putting a document beside the file, or moving it into a folder that says what it is, answers it; the next pass reads that."
+    "beside": "Putting a document beside the file, or moving it into a folder that says what it is, answers it; the next pass reads that.",
+    "library": "It is tried again on every pass over the library's folders. Clearing it records that you have seen it."
   },
   "of_kind": {
     "analysis_failed": {
@@ -51,6 +52,12 @@
       "happened": "The item was removed from the library, but its file could not be deleted from disk. The file now outlives its record, and nothing tries the removal again.",
       "remedy": "seen"
     },
+    "library_file_unreadable": {
+      "title": "A file in the library's folders could not be read",
+      "attempted": "Adding a file where it lies in the library's folders",
+      "happened": "The file is there, but reading it failed, so it has not been added. Nothing about the file has been changed.",
+      "remedy": "library"
+    },
     "bytes_without_a_record": {
       "title": "A file in storage belongs to nothing",
       "attempted": "Checking storage for files nothing accounts for",
@@ -60,7 +67,7 @@
     "category_undecided": {
       "title": "Nothing says what kind of thing a file is",
       "attempted": "Working out what kind of thing a file is",
-      "happened": "Neither the file, a document beside it, the folder it is in nor its format says what it is, so it is not guessed. It stays where it was put in the inbox.",
+      "happened": "Neither the file, a document beside it, the folder it is in nor its format says what it is, so it is not guessed. It stays where it was put.",
       "remedy": "beside"
     },
     "companion_describes_several_releases": {
