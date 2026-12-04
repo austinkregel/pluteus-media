@@ -316,12 +316,13 @@ link is left holding bytes the deployment believes it took.
 
 ### 4.8 Adoption in place
 
-A pass walks each mounted root and measures, where it lies, every settled file at
-a path no acquisition records (§4.9). One that is not an asset moved from its
-recorded path is adopted in this order:
+A pass walks each mounted root. A settled file at a path no acquisition records,
+and which is not an asset moved from its recorded path (§4.9), is adopted in this
+order:
 
 1. Mint the identifier, and write the acquisition record with the root, the path,
-   the path as the location, and the size and digest measured.
+   the path as the location, and the size and digest measured from the bytes
+   where they lie.
 2. Identify the bytes where they lie (§5), and decide the category from the
    evidence around them (§6.3). The path is evidence exactly as an inbox path is.
 3. Record what step 2 read.
@@ -357,13 +358,14 @@ by its digest where those do not settle it:
 | No file at a recorded path, and nothing of its digest in any mounted root | removed | a finding names the holding and the path it was last found at |
 | A file found again at a path recorded as removed, with the digest recorded for it | returned | the removal's finding is resolved |
 
-A pass measures every settled file at a path no acquisition records, in every
-mounted root, before it adopts any of them or decides that any file was removed.
-A file whose size and digest equal those of an asset whose recorded path is now
-empty is that asset, moved, and is not adopted again. Only what is left is
-adopted (§4.8) or recorded as removed, so a file moved between directories or
-between roots is recognized as moved, and not as one holding removed and another
-arriving.
+Before a pass adopts anything or records anything as removed, it measures, in
+every mounted root, each settled file at a path no acquisition records whose size
+equals that of an asset whose recorded path is now empty. One whose digest also
+equals that asset's is that asset, moved, and is not adopted again. A file whose
+size equals no such asset's cannot be one that moved, and is adopted as it is
+reached (§4.8). Only then is anything recorded as removed, so a file moved
+between directories or between roots is recognized as moved, and not as one
+holding removed and another arriving.
 
 **A replacement is a new file.** It is identified, probed and placed from its own
 bytes, and normalized and analysed as any new file is; nothing of the old file's
