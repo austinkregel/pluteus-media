@@ -74,6 +74,9 @@ config :pluteus, Oban,
     crontab: [
       # spec-04 §3: each stage is scheduled work finding its own due items.
       {"* * * * *", Pluteus.Workers.AcquireFromInbox},
+      # spec-04 §4.8: the library roots, walked less often than the inbox, since a walk
+      # stats every file a share holds.
+      {"*/10 * * * *", Pluteus.Workers.AdoptFromLibrary},
       {"* * * * *", Pluteus.Workers.IdentifyAcquisitions},
       {"* * * * *", Pluteus.Workers.PlaceAcquisitions},
       {"* * * * *", Pluteus.Workers.NormalizeHoldings},
@@ -142,7 +145,11 @@ config :pluteus, Pluteus.Ingest,
 # spec-04 §4.7. The directories the household keeps media in, catalogued where they
 # lie and never written to. Each is a name, the path it is mounted at read-only, and
 # the verification interval its assets take. None unless a deployment names some.
-config :pluteus, Pluteus.Library, roots: []
+#
+# Adopting a file reads every byte of it over a share, and a library of terabytes takes
+# days to read once. A pass stops starting new adoptions after the budget, so no job
+# outlives the queue's rescue window, and the next pass carries on where it left off.
+config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 600
 
 # [spec-10] §11.6. The derivative cache's bound, which is capacity rather than
 # vocabulary and so is configured here and not in §20's registry. Age and size both
