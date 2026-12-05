@@ -21,6 +21,11 @@ defmodule Pluteus.Ingest.Acquisition do
   in the root, and its bytes are measured where they lie, so its record begins
   `stored`. `inbox_released_at` is set once the root no longer holds the file this
   record is of, which is when another tool replaced it (§4.9).
+
+  A library file can go: `missing_since` says since when nothing has been at its path,
+  and is cleared when it comes back or turns up at another. A placed acquisition whose
+  holding a later file has taken over is `superseded`: it keeps the digital item it was
+  placed under, as the record of what arrived, and is no longer the file carrying it.
   """
 
   use Ecto.Schema
@@ -29,7 +34,7 @@ defmodule Pluteus.Ingest.Acquisition do
 
   alias Pluteus.Catalog.DigitalItem
 
-  @states ~w(recorded stored identified placed vanished)a
+  @states ~w(recorded stored identified placed vanished superseded)a
   @essences ~w(lossy lossless unknown not_applicable)a
   @media_classes ~w(companion audio video image text package software)a
 
@@ -55,6 +60,7 @@ defmodule Pluteus.Ingest.Acquisition do
     field :location, :string
     field :state, Ecto.Enum, values: @states
     field :inbox_released_at, :utc_datetime_usec
+    field :missing_since, :utc_datetime_usec
 
     field :size, :integer
     field :digest, :string
@@ -185,6 +191,62 @@ defmodule Pluteus.Ingest.Acquisition do
   def placed_changeset(acquisition, digital_item_id) do
     acquisition
     |> change(state: :placed, digital_item_id: digital_item_id)
+    |> check_constraint(:state, name: :placed_under_a_digital_item)
+  end
+
+  @doc """
+  A library file found at no path in any mounted root (spec-04 §4.9). A record already
+  missing keeps the moment it was first found so.
+  """
+  def missing_changeset(%__MODULE__{missing_since: nil} = acquisition, now) do
+    acquisition
+    |> change(missing_since: now)
+    |> check_constraint(:missing_since, name: :only_a_library_file_goes_missing)
+  end
+
+  def missing_changeset(%__MODULE__{} = acquisition, _now), do: change(acquisition)
+
+  @doc """
+  A library file at its recorded path again, with the size and modification time it
+  was recorded with.
+  """
+  def returned_changeset(acquisition), do: change(acquisition, missing_since: nil)
+
+  @doc """
+  A library file found, with the bytes it was recorded with, at another path, in its
+  own root or another.
+  """
+  def moved_changeset(acquisition, %{root: root, inbox_path: path, mtime: mtime}) do
+    acquisition
+    |> change(
+      root: root,
+      inbox_path: path,
+      inbox_directory: directory(path),
+      location: Pluteus.Storage.library_location(root, path),
+      mtime: mtime,
+      missing_since: nil
+    )
+    |> unique_constraint(:inbox_path, name: :acquisitions_one_in_progress_per_path_index)
+    |> unique_constraint(:location)
+  end
+
+  @doc """
+  The path no longer holds this record's file: a different file is there now, or the
+  file went before it was placed. A record released while still at its path is
+  released as missing from it.
+  """
+  def released_changeset(acquisition, now) do
+    acquisition
+    |> change(inbox_released_at: now, missing_since: acquisition.missing_since || now)
+    |> check_constraint(:missing_since, name: :only_a_library_file_goes_missing)
+  end
+
+  @doc """
+  A placed library acquisition whose holding a later file now carries (spec-04 §4.9).
+  """
+  def superseded_changeset(%__MODULE__{state: :placed} = acquisition, now) do
+    acquisition
+    |> change(state: :superseded, inbox_released_at: acquisition.inbox_released_at || now)
     |> check_constraint(:state, name: :placed_under_a_digital_item)
   end
 
