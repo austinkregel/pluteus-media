@@ -11,12 +11,18 @@ defmodule Pluteus.Library.AdoptTest do
 
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Analysis
+  alias Pluteus.AnalysisTools
+  alias Pluteus.Assets
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Asset
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.Library
   alias Pluteus.Library.Adopt
+  alias Pluteus.Lifecycle
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
 
@@ -170,5 +176,274 @@ defmodule Pluteus.Library.AdoptTest do
     assert inbox_one.root == nil
     assert root_one.root == "music"
     assert Ingest.acquisitions_from(relative) == [inbox_one]
+  end
+
+  test "a share's recycle bin is not the library", %{music: music} do
+    filed!(music, "#recycle/An Artist/01.flac", media!(:flac, tags: %{"album" => "An Album"}))
+
+    assert %{"music" => %{files: [], held_back: held_back}} = adopt_settled!()
+    assert {"#recycle", :ignored} in held_back
+  end
+
+  describe "§4.9: what the tools maintaining a root change" do
+    test "a file renamed keeps its record and its asset, and only its location changes",
+         %{music: music} do
+      {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+
+      File.rename!(
+        Path.join(music.path, "An Artist/An Album/01.flac"),
+        Path.join(music.path, "An Artist/An Album/01 - A Song.flac")
+      )
+
+      renamed_at = @settle * 2
+      assert %{"music" => %{files: [{_, :unsettled}], gone: []}} = pass_at!(renamed_at)
+
+      assert %{"music" => %{files: [{"An Artist/An Album/01 - A Song.flac", moved}], gone: []}} =
+               pass_at!(renamed_at + @settle)
+
+      assert moved == {:moved, "library:music:An Artist/An Album/01.flac"}
+
+      assert [%Acquisition{id: id} = now] =
+               Repo.all(from a in Acquisition, where: a.root == "music")
+
+      assert id == adopted.id
+      assert now.location == "library:music:An Artist/An Album/01 - A Song.flac"
+      assert Repo.get!(Asset, id).location == now.location
+      assert Ingest.findings_for_acquisition(id) == []
+    end
+
+    test "a file gone is recorded once as removed, not checked as damaged, and its holding stays",
+         %{music: music} do
+      {adopted, item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+      File.rm!(Path.join(music.path, "An Artist/An Album/01.flac"))
+
+      assert %{"music" => %{gone: [{"An Artist/An Album/01.flac", :removed}]}} =
+               pass_at!(@settle * 2)
+
+      assert %{"music" => %{gone: [{_, :still_missing}]}} = pass_at!(@settle * 3)
+
+      assert %Acquisition{missing_since: missing} = Repo.reload!(adopted)
+      refute is_nil(missing)
+
+      assert [%{kind: "library_file_removed", cleared_at: nil}] =
+               Ingest.findings_for_acquisition(adopted.id)
+
+      refute adopted.id in Enum.map(Assets.unverified(), & &1.id)
+      assert {:live, _} = Lifecycle.state(item)
+    end
+
+    test "a file gone and found again at its path resolves the removal", %{music: music} do
+      bytes = media!(:flac, tags: track_tags(1))
+      {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", bytes)
+      path = Path.join(music.path, "An Artist/An Album/01.flac")
+
+      File.rm!(path)
+      pass_at!(@settle * 2)
+
+      File.write!(path, bytes)
+      File.touch!(path, adopted.mtime)
+
+      assert %{"music" => %{files: [{_, :returned}]}} = pass_at!(@settle * 3)
+      assert %Acquisition{missing_since: nil} = Repo.reload!(adopted)
+
+      assert [%{kind: "library_file_removed", cleared_at: cleared}] =
+               Ingest.findings_for_acquisition(adopted.id)
+
+      refute is_nil(cleared)
+    end
+
+    test "a file gone before it was placed leaves nothing, and what was said about it is resolved",
+         %{music: music} do
+      filed!(music, "a day out/clip.mkv", media!(:ffv1))
+      adopt_settled!()
+      [stored] = Repo.all(from a in Acquisition, where: a.root == "music")
+
+      assert [%{kind: "category_undecided", cleared_at: nil}] =
+               Ingest.findings_for_acquisition(stored.id)
+
+      File.rm!(Path.join(music.path, "a day out/clip.mkv"))
+
+      assert %{"music" => %{gone: [{"a day out/clip.mkv", :released}]}} = pass_at!(@settle * 2)
+      refute is_nil(Repo.reload!(stored).inbox_released_at)
+      assert [%{cleared_at: cleared}] = Ingest.findings_for_acquisition(stored.id)
+      refute is_nil(cleared)
+    end
+
+    test "nothing is taken for gone while a file the size of a missing one is still settling",
+         %{music: music} do
+      {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+
+      File.rename!(
+        Path.join(music.path, "An Artist/An Album/01.flac"),
+        Path.join(music.path, "Elsewhere/01.flac") |> tap(&File.mkdir_p!(Path.dirname(&1)))
+      )
+
+      assert %{"music" => %{gone: []}} = pass_at!(@settle * 2)
+      assert %Acquisition{missing_since: nil} = Repo.reload!(adopted)
+      assert Ingest.findings_for_acquisition(adopted.id) == []
+    end
+
+    test "nothing is taken for gone by a pass whose budget ran out before a possible move",
+         %{music: music} do
+      {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+
+      File.rename!(
+        Path.join(music.path, "An Artist/An Album/01.flac"),
+        Path.join(music.path, "An Artist/An Album/01 - A Song.flac")
+      )
+
+      pass_at!(@settle * 2)
+
+      assert %{"music" => %{files: [{_, :deferred}], gone: []}} =
+               Adopt.pass(
+                 now: DateTime.add(@t0, @settle * 3, :second),
+                 settle_seconds: @settle,
+                 budget_seconds: 0
+               )
+
+      assert %Acquisition{missing_since: nil} = Repo.reload!(adopted)
+    end
+
+    test "a better copy filed under a new name takes the place of the track that left",
+         %{music: music} do
+      {old, item} = placed_track!(music, "An Artist/An Album/01 - A Song.mp3", 1, :mp3)
+      Normalize.normalize_due(fn _class -> nil end)
+
+      {:ok, v1} = Analysis.describe(AnalysisTools.Second)
+
+      for input <- Analysis.due("second-tool", "1"),
+          do: {:ok, _} = Analysis.analyse(AnalysisTools.Second, input, v1)
+
+      assert Analysis.due("second-tool", "1") == []
+
+      File.rm!(Path.join(music.path, "An Artist/An Album/01 - A Song.mp3"))
+      filed!(music, "An Artist/An Album/01 - A Song.flac", media!(:flac, tags: track_tags(1)))
+
+      pass_at!(@settle * 2)
+      assert %{"music" => %{files: [{_, {:adopted, :identified}}]}} = pass_at!(@settle * 3)
+
+      assert [{new_id, :placed}] = Place.place_due(inbox!())
+      new = Repo.get!(Acquisition, new_id)
+
+      assert new.digital_item_id == item
+      assert Repo.reload!(old).state == :superseded
+      assert {:recycled, _, _} = Lifecycle.state(old.id)
+      assert {:live, _} = Lifecycle.state(new.id)
+
+      assert [%{kind: "library_file_removed", cleared_at: cleared}] =
+               Ingest.findings_for_acquisition(old.id)
+
+      refute is_nil(cleared)
+
+      Normalize.normalize_due(fn _class -> nil end)
+      assert [input] = Analysis.due("second-tool", "1")
+      assert input.source_id == item
+    end
+
+    test "a track at the position of one that still has its file is a finding", %{music: music} do
+      {_old, item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+
+      filed!(
+        music,
+        "An Artist/An Album/01 again.flac",
+        media!(:flac, tags: track_tags(1), frequency: 660)
+      )
+
+      pass_at!(@settle * 2)
+      pass_at!(@settle * 3)
+
+      assert [{new_id, :finding}] = Place.place_due(inbox!())
+      assert [%{kind: "position_taken"}] = Ingest.findings_for_acquisition(new_id)
+      assert Repo.get!(Acquisition, new_id).digital_item_id == nil
+      assert {:live, _} = Lifecycle.state(item)
+    end
+
+    test "a film replaced in its own directory is the same holding, its streams readdressed",
+         %{music: music} do
+      relative = "Movies/A Film (1999)/A Film (1999).mkv"
+      filed!(music, relative, media!(:film, audio: [{"eng", "aac", nil}, {"fra", "aac", nil}]))
+      adopt_settled!()
+      assert [{old_id, :placed}] = Place.place_due(inbox!())
+      old = Repo.get!(Acquisition, old_id)
+      manifestation = Repo.get!(Catalog.DigitalItem, old.digital_item_id).manifestation_id
+      before = tracks(manifestation)
+
+      path =
+        filed!(music, relative, media!(:film, audio: [{"eng", "aac", nil}, {"deu", "aac", nil}]))
+
+      File.touch!(path, old.mtime + 100)
+
+      pass_at!(@settle * 2)
+
+      assert %{"music" => %{files: [{^relative, {:replaced, {:adopted, :identified}}}]}} =
+               pass_at!(@settle * 3)
+
+      assert {:recycled, _, _} = Lifecycle.state(old.id)
+
+      assert [%{kind: "library_file_removed", cleared_at: nil}] =
+               Ingest.findings_for_acquisition(old.id)
+
+      assert [{new_id, :placed}] = Place.place_due(inbox!())
+      assert Repo.get!(Acquisition, new_id).digital_item_id == old.digital_item_id
+      assert Repo.reload!(old).state == :superseded
+
+      after_ = tracks(manifestation)
+      assert after_["eng"] == before["eng"]
+      assert after_["deu"] not in [nil | Map.values(before)]
+      refute Map.has_key?(after_, "fra")
+      assert {:recycled, _, _} = Lifecycle.state(before["fra"])
+    end
+
+    test "a film filed beside another where one left is a holding of its own", %{music: music} do
+      filed!(music, "Movies/Two/One.mkv", media!(:film, audio: [{"eng", "aac", nil}]))
+      filed!(music, "Movies/Two/Two.mkv", media!(:film, audio: [{"fra", "aac", nil}]))
+      adopt_settled!()
+      assert [{_, :placed}, {_, :placed}] = Place.place_due(inbox!())
+
+      [one] = Repo.all(from a in Acquisition, where: a.inbox_path == "Movies/Two/One.mkv")
+      File.rm!(Path.join(music.path, "Movies/Two/One.mkv"))
+      filed!(music, "Movies/Two/Three.mkv", media!(:film, audio: [{"deu", "aac", nil}]))
+
+      pass_at!(@settle * 2)
+      pass_at!(@settle * 3)
+
+      assert [{new_id, :placed}] = Place.place_due(inbox!())
+      refute Repo.get!(Acquisition, new_id).digital_item_id == one.digital_item_id
+      assert Repo.reload!(one).state == :placed
+
+      assert [%{kind: "library_file_removed", cleared_at: nil}] =
+               Ingest.findings_for_acquisition(one.id)
+    end
+  end
+
+  defp pass_at!(seconds),
+    do: Adopt.pass(now: DateTime.add(@t0, seconds, :second), settle_seconds: @settle)
+
+  defp track_tags(track),
+    do: %{"album" => "An Album", "album_artist" => "An Artist", "track" => "#{track}"}
+
+  # A track adopted from a root and placed, with the digital item it was placed under.
+  defp placed_track!(root, relative, track_or_bytes, recipe \\ :flac)
+
+  defp placed_track!(root, relative, track, recipe) when is_integer(track),
+    do: placed_track!(root, relative, media!(recipe, tags: track_tags(track)), recipe)
+
+  defp placed_track!(root, relative, bytes, _recipe) do
+    filed!(root, relative, bytes)
+    adopt_settled!()
+    assert [{id, :placed}] = Place.place_due(inbox!())
+    acquisition = Repo.get!(Acquisition, id)
+    {acquisition, acquisition.digital_item_id}
+  end
+
+  # The live track addresses on a manifestation, by the language of the stream each
+  # names, the video stream under its kind.
+  defp tracks(manifestation_id) do
+    addresses = Enum.filter(Catalog.addresses_of(manifestation_id), &(&1.selector_type == :track))
+    live = Lifecycle.live_among(Enum.map(addresses, & &1.id))
+
+    for a <- addresses, MapSet.member?(live, a.id), into: %{} do
+      {a.stream_language || to_string(a.stream_kind), a.id}
+    end
   end
 end
