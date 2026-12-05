@@ -15,12 +15,17 @@ defmodule Pluteus.Ingest.Place do
   Placement acts on evidence and does not guess. Where the evidence is
   contradictory or a position is already taken, it records a finding and leaves
   the acquisition unplaced for a person.
+
+  A position held by a holding whose library file is gone is not taken: the new file
+  is that holding's copy, and so is a file with no position alone where a lost one was
+  (spec-04 §4.9).
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Actor
   alias Pluteus.Annotations
+  alias Pluteus.Assets
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Addressing
@@ -358,8 +363,11 @@ defmodule Pluteus.Ingest.Place do
 
   defp place_by_itself(%Acquisition{} = acquisition) do
     case serial_place(acquisition) do
-      {:taken, detail} -> {:finding, "position_taken", detail}
-      within -> place_alone_or_within(acquisition, within)
+      {:taken, detail, held} ->
+        succeed_at(acquisition, held, {:finding, "position_taken", detail})
+
+      within ->
+        succeed_unplaced(acquisition, within, fn -> place_alone_or_within(acquisition, within) end)
     end
   end
 
@@ -453,7 +461,7 @@ defmodule Pluteus.Ingest.Place do
           measurement: acquisition.measurement,
           part_sequence: sequence,
           essence: acquisition.essence,
-          verification_interval_seconds: verification_interval(acquisition.media_class),
+          verification_interval_seconds: verification_interval(acquisition),
           roles: [%{role_class: :acquired, role: "original"}]
         },
         automatic(Path.basename(acquisition.inbox_path))
@@ -683,10 +691,13 @@ defmodule Pluteus.Ingest.Place do
         serial = serial_for(rule, name)
         position = arranged(rule, tags)
 
-        if taken?(serial.serial_manifestation_id, position) do
-          {:taken, %{serial_manifestation_id: serial.serial_manifestation_id, position: position}}
-        else
-          Map.put(serial, :position, position)
+        case occupant(serial.serial_manifestation_id, position) do
+          nil ->
+            Map.put(serial, :position, position)
+
+          held ->
+            {:taken,
+             %{serial_manifestation_id: serial.serial_manifestation_id, position: position}, held}
         end
     end
   end
@@ -707,12 +718,17 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # An issue the series does not number collides with nothing: a serial is ordered where
-  # it says it is, and two issues stating no number are two parts of it all the same.
-  defp taken?(_serial_manifestation_id, nil), do: false
+  # The manifestation at a position within a whole: a track on its medium, an issue in its
+  # serial. An issue the series does not number collides with nothing: a serial is ordered
+  # where it says it is, and two issues stating no number are two parts of it all the same.
+  defp occupant(_whole_manifestation_id, nil), do: nil
 
-  defp taken?(serial_manifestation_id, position),
-    do: Enum.any?(Catalog.parts_of(serial_manifestation_id), &(&1.position == position))
+  defp occupant(whole_manifestation_id, position) do
+    case Enum.find(Catalog.parts_of(whole_manifestation_id), &(&1.position == position)) do
+      nil -> nil
+      %{part_id: held} -> held
+    end
+  end
 
   # Joins the serial holding the key, or creates it, the way `release_for/3` joins a
   # release. A key whose serial has since been recycled or purged no longer groups
@@ -812,20 +828,7 @@ defmodule Pluteus.Ingest.Place do
     {:ok, %{digital_item: digital_item}} =
       Catalog.create_digital_item(manifestation_id, automatic(title(acquisition)))
 
-    {:ok, %{asset: _asset}} =
-      Catalog.create_asset(
-        digital_item.id,
-        %{
-          id: acquisition.id,
-          location: acquisition.location,
-          measurement: acquisition.measurement,
-          essence: acquisition.essence,
-          verification_interval_seconds: verification_interval(acquisition.media_class),
-          roles: [%{role_class: :acquired, role: "original"}]
-        },
-        automatic(Path.basename(acquisition.inbox_path))
-      )
-
+    create_original(acquisition, digital_item.id)
     record_probe(acquisition)
     record_extent(acquisition, manifestation_id)
     record_issue_date(acquisition, manifestation_id)
@@ -839,6 +842,183 @@ defmodule Pluteus.Ingest.Place do
     {:ok, _event} = PlatformEvents.record("placed", {:res, digital_item.id}, Actor.current())
 
     :placed
+  end
+
+  defp create_original(acquisition, digital_item_id) do
+    {:ok, %{asset: _asset}} =
+      Catalog.create_asset(
+        digital_item_id,
+        %{
+          id: acquisition.id,
+          location: acquisition.location,
+          measurement: acquisition.measurement,
+          essence: acquisition.essence,
+          verification_interval_seconds: verification_interval(acquisition),
+          roles: [%{role_class: :acquired, role: "original"}]
+        },
+        automatic(Path.basename(acquisition.inbox_path))
+      )
+
+    :ok
+  end
+
+  # --- A holding whose file is gone ([spec-04] §4.9) ----------------------------------
+
+  # A position already held: by a holding whose file a library root no longer holds, the
+  # new file is that holding's copy; by one that has its file, the position is taken.
+  defp succeed_at(acquisition, held_manifestation_id, taken) do
+    case lost_item(held_manifestation_id) do
+      nil -> taken
+      digital_item_id -> take_over(acquisition, digital_item_id)
+    end
+  end
+
+  # A holding placement gives no position, adopted in a library root, is the copy of a
+  # lost holding where the path says so: a companion of the same kind at the path the
+  # lost companion's file was at, or a holding alone in the directory its lost file was
+  # found in. A free position is a new holding.
+  defp succeed_unplaced(%Acquisition{root: root} = acquisition, within, place)
+       when is_binary(root) and (is_nil(within) or is_nil(within.position)) do
+    case same_companion(acquisition) || alone_in_directory(acquisition) do
+      nil -> place.()
+      digital_item_id -> take_over(acquisition, digital_item_id)
+    end
+  end
+
+  defp succeed_unplaced(_acquisition, _within, place), do: place.()
+
+  # The digital item carrying a manifestation, where every placed file carrying the
+  # manifestation is a library file no longer at its path, or nil. A holding with one
+  # copy present still has its file, and an inbox file is in primary storage once taken.
+  # Of two lost copies of one manifestation, the earlier is the holding's.
+  defp lost_item(manifestation_id) do
+    carriers =
+      Repo.all(
+        from a in Acquisition,
+          join: d in DigitalItem,
+          on: d.id == a.digital_item_id,
+          where: d.manifestation_id == ^manifestation_id and a.state == :placed,
+          order_by: d.id,
+          select: {d.id, a.root, a.missing_since}
+      )
+
+    live = Lifecycle.live_among(Enum.map(carriers, &elem(&1, 0)))
+    carriers = Enum.filter(carriers, &MapSet.member?(live, elem(&1, 0)))
+
+    if carriers != [] and
+         Enum.all?(carriers, fn {_item, root, missing} -> root != nil and missing != nil end),
+       do: carriers |> hd() |> elem(0)
+  end
+
+  defp lost_item_of(digital_item_id) do
+    manifestation = Repo.get!(DigitalItem, digital_item_id).manifestation_id
+    if lost_item(manifestation) == digital_item_id, do: digital_item_id
+  end
+
+  defp same_companion(%Acquisition{media_class: :companion} = acquisition) do
+    from(a in Acquisition,
+      where: a.root == ^acquisition.root and a.inbox_path == ^acquisition.inbox_path,
+      where: a.media_class == :companion and a.companion_kind == ^acquisition.companion_kind,
+      where: a.state == :placed and a.id != ^acquisition.id,
+      order_by: a.id,
+      select: a.digital_item_id
+    )
+    |> Repo.all()
+    |> Enum.find_value(&lost_item_of/1)
+  end
+
+  defp same_companion(%Acquisition{}), do: nil
+
+  # Every holding of the broad class ever placed from the directory, superseded ones with
+  # the holding they were placed as: exactly one, and that one lost.
+  defp alone_in_directory(acquisition) do
+    from(a in Acquisition,
+      where: a.root == ^acquisition.root and a.inbox_directory == ^acquisition.inbox_directory,
+      where: a.media_class == ^acquisition.media_class,
+      where: a.state in [:placed, :superseded] and a.id != ^acquisition.id,
+      distinct: true,
+      select: a.digital_item_id
+    )
+    |> Repo.all()
+    |> case do
+      [only] -> lost_item_of(only)
+      _none_or_several -> nil
+    end
+  end
+
+  # The new file realizes the holding's digital item in the place of the files that are
+  # gone. What the bytes say is read from the new ones: the probe, the extent, the
+  # streams' addresses, and analysis, which the new master makes due again. What placement
+  # made above the digital item is the catalog's, and stays.
+  defp take_over(acquisition, digital_item_id) do
+    item = Repo.get!(DigitalItem, digital_item_id)
+    now = DateTime.utc_now()
+
+    for lost <-
+          Repo.all(
+            from a in Acquisition, where: a.digital_item_id == ^item.id and a.state == :placed
+          ) do
+      :ok = Assets.recycle_gone_original(lost.id, Actor.current(), now)
+      lost |> Acquisition.superseded_changeset(now) |> Repo.update!()
+
+      for finding <-
+            Repo.all(
+              from f in Finding,
+                where: f.acquisition_id == ^lost.id and f.kind == "library_file_removed",
+                where: is_nil(f.cleared_at)
+            ) do
+        {:ok, _cleared} = Ingest.clear_finding(finding.id, Actor.current(), now)
+      end
+    end
+
+    create_original(acquisition, item.id)
+    record_probe(acquisition)
+    record_extent(acquisition, item.manifestation_id)
+    record_issue_date(acquisition, item.manifestation_id)
+    readdress(acquisition, item.manifestation_id)
+
+    acquisition |> Acquisition.placed_changeset(item.id) |> Repo.update!()
+
+    {:ok, _event} = PlatformEvents.record("placed", {:res, item.id}, Actor.current())
+
+    :placed
+  end
+
+  # §6.5: a container's streams are addressed by what they are, so the addresses follow
+  # the bytes. One naming a stream the new file does not carry is recycled, with what was
+  # derived over it; a stream the holding has no address for is given one.
+  defp readdress(%Acquisition{media_class: :video} = acquisition, manifestation_id) do
+    wanted =
+      acquisition.streams
+      |> Enum.filter(& &1["content"])
+      |> Streams.track_selectors()
+
+    addressed = Enum.filter(Catalog.addresses_of(manifestation_id), &(&1.selector_type == :track))
+    live = Lifecycle.live_among(Enum.map(addressed, & &1.id))
+    held = for a <- addressed, MapSet.member?(live, a.id), into: %{}, do: {selector(a), a}
+
+    for {selector, address} <- held, selector not in wanted do
+      {:ok, _recycling} = Lifecycle.recycle(address.id, Actor.current())
+    end
+
+    for selector <- wanted, not Map.has_key?(held, selector) do
+      {:ok, _} = Catalog.create_address(manifestation_id, selector)
+    end
+
+    :ok
+  end
+
+  defp readdress(%Acquisition{}, _manifestation_id), do: :ok
+
+  defp selector(address) do
+    Map.take(address, [
+      :selector_type,
+      :stream_kind,
+      :stream_language,
+      :stream_disposition,
+      :stream_channels,
+      :stream_ordinal
+    ])
   end
 
   # §6.1. The probe's input is the asset whose bytes it read, which is the res
@@ -1342,18 +1522,29 @@ defmodule Pluteus.Ingest.Place do
         {:finding, "evidence_names_two_releases", %{identifiers: identifiers}}
 
       {:ok, key} ->
-        release =
-          release_for(key, release_name(acquisition, tags), tags, separator(acquisition))
+        place_track_keyed(acquisition, tags, key)
+    end
+  end
 
-        disc = Streams.number(tags, ["disc", "discnumber"]) || 1
-        position = Streams.number(tags, ["track", "tracknumber"])
-        medium = medium_for(release, disc, release_name(acquisition, tags))
+  defp place_track_keyed(acquisition, tags, key) do
+    release = release_for(key, release_name(acquisition, tags), tags, separator(acquisition))
 
-        if position && Enum.any?(Catalog.parts_of(medium), &(&1.position == position)) do
-          {:finding, "position_taken", %{disc: disc, track: position, release_key: key}}
-        else
+    disc = Streams.number(tags, ["disc", "discnumber"]) || 1
+    position = Streams.number(tags, ["track", "tracknumber"])
+    medium = medium_for(release, disc, release_name(acquisition, tags))
+
+    case occupant(medium, position) do
+      nil ->
+        succeed_unplaced(acquisition, %{position: position}, fn ->
           place_track_in(acquisition, release, medium, position)
-        end
+        end)
+
+      held ->
+        succeed_at(
+          acquisition,
+          held,
+          {:finding, "position_taken", %{disc: disc, track: position, release_key: key}}
+        )
     end
   end
 
@@ -1552,8 +1743,11 @@ defmodule Pluteus.Ingest.Place do
   # finding rather than a refused write part way through placing it.
   defp place_container(acquisition) do
     case serial_place(acquisition) do
-      {:taken, detail} -> {:finding, "position_taken", detail}
-      within -> place_container(acquisition, within)
+      {:taken, detail, held} ->
+        succeed_at(acquisition, held, {:finding, "position_taken", detail})
+
+      within ->
+        succeed_unplaced(acquisition, within, fn -> place_container(acquisition, within) end)
     end
   end
 
@@ -1800,12 +1994,17 @@ defmodule Pluteus.Ingest.Place do
 
   defp automatic(name), do: %{nomen_string: name, provenance: :automatic}
 
-  defp verification_interval(media_class) do
+  # §6.1: the interval configured for the broad class, or for a file adopted in place,
+  # the one configured for its library root.
+  defp verification_interval(%Acquisition{root: nil, media_class: media_class}) do
     :pluteus
     |> Application.fetch_env!(Ingest)
     |> Keyword.fetch!(:verification_interval_seconds)
     |> Map.fetch!(media_class)
   end
+
+  defp verification_interval(%Acquisition{root: root}),
+    do: Library.root!(root).verification_interval_seconds
 
   defp record_finding(acquisition, kind, detail) do
     Ingest.record_finding(%{
