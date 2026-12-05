@@ -17,6 +17,7 @@ defmodule Pluteus.Assets do
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Reconstruction
   alias Pluteus.Catalog.Verification
+  alias Pluteus.Ingest.Acquisition
   alias Pluteus.Jobs.Repo, as: JobsRepo
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
@@ -310,6 +311,10 @@ defmodule Pluteus.Assets do
   One definition of overdue: a second one written beside this is how a surface comes to
   disagree with the pass that does the work.
   """
+  #
+  # A file a library root no longer holds at its path is not checked: whatever maintains
+  # the root took it away, and reading the path would report as damage what is a removal
+  # ([spec-04] §4.9). An asset's identifier is its acquisition's.
   @spec unverified_query(DateTime.t()) :: Ecto.Query.t()
   def unverified_query(now \\ DateTime.utc_now()) do
     from a in Asset,
@@ -320,7 +325,51 @@ defmodule Pluteus.Assets do
             a.verified_at,
             a.verification_interval_seconds,
             ^now
-          )
+          ),
+      where: a.id not in subquery(gone_from_a_library_root())
+  end
+
+  defp gone_from_a_library_root,
+    do: from(q in Acquisition, where: not is_nil(q.missing_since), select: q.id)
+
+  @doc """
+  Recycles the acquired original of a library file its root no longer holds: replaced
+  at its path, or gone and succeeded by a new copy ([spec-04] §4.9). Its normalized copy
+  and what was derived from it go with it (spec-03 §3.3).
+
+  A person may already have put the holding in the recycle bin, the asset with it, or had
+  it purged. That deletion stands, and there is nothing further to recycle.
+  """
+  @spec recycle_gone_original(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) :: :ok
+  def recycle_gone_original(asset_id, principal_id, now) do
+    case Lifecycle.state(asset_id) do
+      {:live, _res} ->
+        {:ok, _recycling} = Lifecycle.recycle(asset_id, principal_id, now: now)
+        :ok
+
+      {:recycled, _res, _recycling} ->
+        :ok
+
+      {:purged, _res, _tombstone} ->
+        :ok
+    end
+  end
+
+  @doc """
+  The new path of a file a library root's own tools moved or renamed, with its bytes
+  unchanged ([spec-04] §4.9): the asset is the same, and only where it is changes.
+  """
+  @spec relocate_in_library(Ecto.UUID.t(), String.t()) :: :ok
+  def relocate_in_library(asset_id, location) do
+    true = Storage.library?(location)
+
+    {1, _} =
+      Repo.update_all(
+        from(a in Asset, where: a.id == ^asset_id),
+        set: [location: location, updated_at: DateTime.utc_now()]
+      )
+
+    :ok
   end
 
   @doc """
