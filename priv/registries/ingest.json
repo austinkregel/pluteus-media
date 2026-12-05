@@ -29,6 +29,7 @@
       ".Spotlight-V100",
       ".fseventsd",
       "$RECYCLE.BIN",
+      "#recycle",
       ".stfolder"
     ]
   },
