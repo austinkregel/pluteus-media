@@ -394,6 +394,9 @@ such a holding is, the new file is that holding's copy:
 
 - a track at the same disc and track position of the same release (§6.4);
 - an issue or an episode at the same position in the same serial (§6.9);
+- a companion (§4.6) of the same kind at the path the lost companion's file was
+  found at, since a media manager rewrites the documents and pictures it keeps
+  beside a holding where they are, and a directory commonly holds several;
 - a holding placement gives no position, in the directory of the same root that
   the lost holding's file was found in, where no other holding of its broad class
   was placed from that directory. A tool that files one film to a directory files
@@ -1138,9 +1141,9 @@ place.
     unreadable, and its holding stays in the catalog; a file found again at that
     path with its recorded size and modification time resolves the removal.
 47. A new file that placement's evidence puts at the position of a holding whose
-    file was removed or replaced — or, for a holding with no position, alone in
-    the directory that holding's file was found in — becomes that holding's
-    asset. The holding keeps its names, ratings, resume positions and authored
+    file was removed or replaced — a companion of the same kind at that
+    companion's path, or, for a holding with no position, alone in the directory
+    that holding's file was found in — becomes that holding's asset. The holding keeps its names, ratings, resume positions and authored
     annotations; its probe, extent, stream addresses and analysis are read from
     the new file; the old asset is recycled and the removal resolved.
 48. A file removed from a library root before it was placed leaves nothing in
