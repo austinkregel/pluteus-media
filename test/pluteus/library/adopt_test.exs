@@ -394,6 +394,28 @@ defmodule Pluteus.Library.AdoptTest do
       assert {:recycled, _, _} = Lifecycle.state(before["fra"])
     end
 
+    test "a companion rewritten at its path beside another is the same companion",
+         %{music: music} do
+      filed!(music, "An Artist/An Album/cover.jpg", media!(:jpeg))
+      filed!(music, "An Artist/An Album/folder.jpg", media!(:jpeg, size: "32x24"))
+      adopt_settled!()
+      assert [{_, :placed}, {_, :placed}] = Place.place_due(inbox!())
+
+      [old] =
+        Repo.all(from a in Acquisition, where: a.inbox_path == "An Artist/An Album/cover.jpg")
+
+      assert old.media_class == :companion
+
+      path = filed!(music, "An Artist/An Album/cover.jpg", media!(:jpeg, size: "80x60"))
+      File.touch!(path, old.mtime + 100)
+      pass_at!(@settle * 2)
+      pass_at!(@settle * 3)
+
+      assert [{new_id, :placed}] = Place.place_due(inbox!())
+      assert Repo.get!(Acquisition, new_id).digital_item_id == old.digital_item_id
+      assert Repo.reload!(old).state == :superseded
+    end
+
     test "a film filed beside another where one left is a holding of its own", %{music: music} do
       filed!(music, "Movies/Two/One.mkv", media!(:film, audio: [{"eng", "aac", nil}]))
       filed!(music, "Movies/Two/Two.mkv", media!(:film, audio: [{"fra", "aac", nil}]))
