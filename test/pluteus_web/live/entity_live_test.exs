@@ -574,8 +574,10 @@ defmodule PluteusWeb.EntityLiveTest do
   # — taking its connection with it — while the player is still reading.
   defp played(live), do: live |> find_live_child("transport-live") |> render()
 
+  # The work the manifestation is of. A commentary riding in a container is a work of its
+  # own, embodied beside it as an augmentation, and is not it.
   defp work_of(manifestation_id) do
-    [expression | _rest] = Catalog.expressions_in(manifestation_id)
+    [expression | _rest] = Catalog.content_expressions_in(manifestation_id)
 
     expression.work_id
   end
