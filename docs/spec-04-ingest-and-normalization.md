@@ -366,8 +366,10 @@ equals that asset's is that asset, moved, and is not adopted again. A file whose
 size equals no such asset's cannot be one that moved, and is adopted as it is
 reached (§4.8). Only then is anything recorded as removed, so a file moved
 between directories or between roots is recognized as moved, and not as one
-holding removed and another arriving. A pass whose budget runs out before every
-such file is measured records nothing as removed. An asset recorded as removed
+holding removed and another arriving. A file of such a size that has not yet
+settled — a rename is seen before it has been seen for long — is measured once it
+has, and a pass that finds one records nothing as removed meanwhile; so does a
+pass whose budget runs out before every such file is measured. An asset recorded as removed
 still has an empty recorded path, so a file that settles only after its removal
 was recorded — one copied slowly from one share to another — is recognized as
 moved on the pass it settles, and the removal is resolved.
