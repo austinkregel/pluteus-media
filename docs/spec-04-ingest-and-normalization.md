@@ -2,7 +2,7 @@
 
 **Specification 04**
 **Status:** Draft
-**Version:** 0.5
+**Version:** 0.6
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived
 Data), spec-03 (Assets, Storage and Preservation), spec-06 (Principals, Auth
 and Authorization)
@@ -130,7 +130,7 @@ holds:
 | probe output | streams, codecs, duration, dimensions, chapters, embedded tags |
 | essence | per stream and for the whole (§5.2) |
 | media class | §5.3 |
-| state | how far the file has come, and any recorded failure (§9) |
+| state | how far the file has come, and any recorded failure (§9); for a file adopted in place, since when it has been missing from its root, and whether a later file now carries its holding (§4.9) |
 | placement | the digital item it was placed under, once placed |
 
 The record outlives placement. The inbox path and probe output are provenance,
@@ -356,7 +356,8 @@ by its digest where those do not settle it:
 | A settled file at a recorded path, its size or modification time changed | replaced | a new acquisition, examined from the start as its bytes require (§4.8) |
 | No file at a recorded path, and a file of the same size and digest at a path no acquisition records | moved or renamed | the record's path and the asset's location become the new path, and nothing else changes |
 | No file at a recorded path, and nothing of its digest in any mounted root | removed | a finding names the holding and the path it was last found at |
-| A file found again at a path recorded as removed, with the digest recorded for it | returned | the removal's finding is resolved |
+| A file at a path recorded as removed, with its recorded size and modification time | returned | the removal's finding is resolved |
+| A new file placed where a holding whose file was removed or replaced is | the holding's new copy | the new file takes the holding's place (below) |
 
 Before a pass adopts anything or records anything as removed, it measures, in
 every mounted root, each settled file at a path no acquisition records whose size
@@ -365,7 +366,11 @@ equals that asset's is that asset, moved, and is not adopted again. A file whose
 size equals no such asset's cannot be one that moved, and is adopted as it is
 reached (§4.8). Only then is anything recorded as removed, so a file moved
 between directories or between roots is recognized as moved, and not as one
-holding removed and another arriving.
+holding removed and another arriving. A pass whose budget runs out before every
+such file is measured records nothing as removed. An asset recorded as removed
+still has an empty recorded path, so a file that settles only after its removal
+was recorded — one copied slowly from one share to another — is recognized as
+moved on the pass it settles, and the removal is resolved.
 
 **A replacement is a new file.** It is identified, probed and placed from its own
 bytes, and normalized and analysed as any new file is; nothing of the old file's
@@ -373,10 +378,49 @@ identification, placement or derived data is carried over because the two share 
 path. Before it is placed, the asset recorded at the path is recycled (spec-01
 §14.1), with the normalized copy made from it and everything derived from it
 (spec-03 §3.3), so the new file is placed against a catalog that no longer counts
-the old one. Where placement's own evidence places the new file as the holding
-the old one realized, the new asset realizes that holding's digital item in the
-old asset's place. Where it places it as something else, the old holding is left
-with no asset, which spec-01 §5.5 represents as a holding whose copies are lost.
+the old one. The holding the old file was placed as is recorded as having lost its
+file, with a finding as a removal has, until a new file takes its place or a person
+decides.
+
+**A holding outlives its file.** A holding whose file was removed or replaced
+stays in the catalog with everything a person has done with it: its names and
+corrections, its ratings, its resume positions, the annotations members wrote. A
+media manager that upgrades a file commonly names the better copy differently and
+removes the worse one, so a new file arriving at a new path is how a holding most
+often gets its next copy. Where placement's own evidence puts a new file where
+such a holding is, the new file is that holding's copy:
+
+- a track at the same disc and track position of the same release (§6.4);
+- an issue or an episode at the same position in the same serial (§6.9);
+- a holding placement gives no position, in the directory of the same root that
+  the lost holding's file was found in, where no other holding of its broad class
+  was placed from that directory. A tool that files one film to a directory files
+  its better copy there too; a directory holding several says nothing about which
+  of them a new file is.
+
+The rule is for a holding carried by one file. A reading in parts (§6.9) has a
+file per part, and which part a new file stands for is nothing placement reads.
+
+The new file's asset realizes the holding's digital item in the old asset's place.
+The old asset is recycled, where replacement has not already recycled it, with
+its normalized copy and everything derived from it; the old file's record stays,
+as the record of what arrived, and no longer carries the holding; and the
+removal's finding is resolved. What the bytes say is read from the new bytes: the
+probe, the extent, the stream addresses of §6.5 — an address naming a stream the
+new file does not carry is recycled, and a stream the new file carries that the
+holding has no address for is given one — and analysis, which runs again over the
+new master (§8.1). What placement made above the digital item — the work, its
+expressions, their names and categories — is catalog content, and is kept as §6.2
+keeps it from placement running again.
+
+A position whose holding still has its file is taken, as §6.4 has it. Evidence
+that puts a new file nowhere a lost holding is leaves that holding as it was: with
+no asset present, which spec-01 §5.5 represents as a holding whose copies are lost,
+and its finding open for a person to decide.
+
+**A file removed before it was placed** leaves nothing in the catalog. Its record
+is released, and what was found about it is resolved, since the file it was about
+is gone.
 
 **A removal is not damage.** The asset stays recorded and the holding stays in the
 catalog until a person decides what to do with it. It is not reported unreadable
@@ -630,8 +674,8 @@ not change which tracks join it.
 Placement does not guess. A track whose own evidence names two different
 releases — two differing external release identifiers, as a file tagged by two
 taggers can carry — and a track whose medium and track position are already
-taken in its release, are each recorded as a finding and left unplaced until a
-person decides. Where a track carries an external release identifier its tags
+taken in its release by a holding that still has its file (§4.9), are each
+recorded as a finding and left unplaced until a person decides. Where a track carries an external release identifier its tags
 are not compared with other tracks' for this, since whether they disagree would
 depend on which track was placed first.
 
@@ -1009,8 +1053,8 @@ place.
     placed joins it.
 15. Two concurrent placements of tracks with one grouping key create one release.
 16. A track whose own evidence carries two different release identifiers, or
-    whose position is already taken in its release, is recorded as a finding and
-    not placed.
+    whose position is already taken in its release by a holding that still has
+    its file, is recorded as a finding and not placed.
 17. A release in one file with a cue sheet is one digital item carrying the
     release manifestation, and each track is a track manifestation located by a
     temporal address on it.
@@ -1090,7 +1134,15 @@ place.
     keeps its asset, and only its location changes.
 46. A file gone from every mounted root is recorded as removed, not as
     unreadable, and its holding stays in the catalog; a file found again at that
-    path with its recorded digest resolves the removal.
+    path with its recorded size and modification time resolves the removal.
+47. A new file that placement's evidence puts at the position of a holding whose
+    file was removed or replaced — or, for a holding with no position, alone in
+    the directory that holding's file was found in — becomes that holding's
+    asset. The holding keeps its names, ratings, resume positions and authored
+    annotations; its probe, extent, stream addresses and analysis are read from
+    the new file; the old asset is recycled and the removal resolved.
+48. A file removed from a library root before it was placed leaves nothing in
+    the catalog, and the findings about it are resolved.
 
 ---
 
