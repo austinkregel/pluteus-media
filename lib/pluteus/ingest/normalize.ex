@@ -92,6 +92,9 @@ defmodule Pluteus.Ingest.Normalize do
         master.digital_item_id == a.digital_item_id and
           fragment("? IS NOT DISTINCT FROM ?", master.part_sequence, original.part_sequence),
       where: a.state == :placed,
+      # spec-04 §4.9: a library file gone from its path has no bytes to normalize; it is due
+      # again if it comes back.
+      where: is_nil(a.missing_since),
       where: a.digital_item_id not in subquery(blocked),
       # Live, which for an asset is the three things `Pluteus.Lifecycle.state/1` reads: a
       # res that is there, carrying no tombstone and in nobody's recycling. An asset row
@@ -116,6 +119,7 @@ defmodule Pluteus.Ingest.Normalize do
       where: asset.id not in subquery(from(b in RecycledRes, select: b.res_id)),
       distinct: true,
       select: %{
+        id: asset.id,
         digital_item_id: asset.digital_item_id,
         part_sequence: asset.part_sequence,
         format: asset.format
