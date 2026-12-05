@@ -31,6 +31,7 @@ defmodule Pluteus.Workers.AdoptFromLibrary do
       else: :ok
   end
 
-  defp examined({:adopted, outcome}), do: outcome
+  defp examined({:adopted, outcome}), do: examined(outcome)
+  defp examined({:replaced, outcome}), do: examined(outcome)
   defp examined(outcome), do: outcome
 end
