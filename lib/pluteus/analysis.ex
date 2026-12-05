@@ -113,14 +113,20 @@ defmodule Pluteus.Analysis do
     masters =
       Normalize.masters_of(for {acquisition, _m} <- held, do: acquisition.digital_item_id)
 
+    gone = gone_from_a_library_root(Enum.map(masters, fn {_part, master} -> master.id end))
+
     analysable =
       Enum.filter(held, fn {acquisition, _manifestation_id} ->
         original = Map.fetch!(originals, acquisition.id)
-        Map.has_key?(masters, {acquisition.digital_item_id, original.part_sequence})
+
+        case Map.fetch(masters, {acquisition.digital_item_id, original.part_sequence}) do
+          {:ok, master} -> not MapSet.member?(gone, master.id)
+          :error -> false
+        end
       end)
 
     manifestations = for {_acquisition, manifestation} <- analysable, do: manifestation
-    addressed = Catalog.addresses_of_many(manifestations)
+    addressed = live_addresses(Catalog.addresses_of_many(manifestations))
     extents = extents_on_many(manifestations)
 
     Enum.flat_map(analysable, fn {acquisition, manifestation_id} ->
@@ -131,6 +137,31 @@ defmodule Pluteus.Analysis do
         Map.get(addressed, manifestation_id, []),
         Map.get(extents, manifestation_id, [])
       )
+    end)
+  end
+
+  # A master adopted in place is the library file itself, and one its root no longer holds
+  # has nothing to read until it comes back (spec-04 §4.9). An asset's identifier is its
+  # acquisition's.
+  defp gone_from_a_library_root(master_ids) do
+    from(a in Acquisition,
+      where: a.id in ^master_ids and not is_nil(a.missing_since),
+      select: a.id
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  # An address in the recycle bin names nothing to analyse: a stream a holding's new file
+  # no longer carries went there with what was derived over it (spec-04 §4.9).
+  defp live_addresses(addressed) do
+    live =
+      addressed
+      |> Enum.flat_map(fn {_target, addresses} -> Enum.map(addresses, & &1.id) end)
+      |> Lifecycle.live_among()
+
+    Map.new(addressed, fn {target, addresses} ->
+      {target, Enum.filter(addresses, &MapSet.member?(live, &1.id))}
     end)
   end
 
@@ -228,26 +259,43 @@ defmodule Pluteus.Analysis do
   @doc """
   The inputs due for a tool at a version.
   """
+  #
+  # An input is done once the tool has run over it at this version reading the master it
+  # has now (spec-04 §8.1): the asset read is in the derivation's parameters, and a holding
+  # whose file a new one succeeded has a new master to read (§4.9). A failure recorded at
+  # this version holds the input back whichever master it read, until a person clears it.
   @spec due(String.t(), String.t()) :: [input()]
   def due(tool_name, version) do
     tool_version = Repo.get_by!(ToolVersion, tool: tool_name, version: version)
+    inputs = inputs()
 
-    done =
+    masters = Normalize.masters_of(inputs |> Enum.map(& &1.source_id) |> Enum.uniq())
+
+    read =
       MapSet.new(
         Repo.all(
           from d in Derivation,
             where: d.tool_version_id == ^tool_version.id,
-            select: d.input_id
-        ) ++
-          Repo.all(
-            from f in Finding,
-              where: f.stage == :analyse and f.tool_version_id == ^tool_version.id,
-              where: is_nil(f.cleared_at),
-              select: f.input_id
-          )
+            select: {d.input_id, fragment("?->>'asset'", d.parameters)}
+        )
       )
 
-    Enum.reject(inputs(), &MapSet.member?(done, &1.input_id))
+    failed =
+      MapSet.new(
+        Repo.all(
+          from f in Finding,
+            where: f.stage == :analyse and f.tool_version_id == ^tool_version.id,
+            where: is_nil(f.cleared_at),
+            select: f.input_id
+        )
+      )
+
+    Enum.reject(inputs, fn input ->
+      master = Map.fetch!(masters, {input.source_id, input.part_sequence})
+
+      MapSet.member?(failed, input.input_id) or
+        MapSet.member?(read, {input.input_id, master.id})
+    end)
   end
 
   @doc """
