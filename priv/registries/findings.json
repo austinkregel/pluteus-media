@@ -13,7 +13,8 @@
     "standardized": "Clearing it lets the holding be standardized again. Until then it is left out.",
     "corpus": "Clearing it lets the database be downloaded again. The copy in use stays in use.",
     "beside": "Putting a document beside the file, or moving it into a folder that says what it is, answers it; the next pass reads that.",
-    "library": "It is tried again on every pass over the library's folders. Clearing it records that you have seen it."
+    "library": "It is tried again on every pass over the library's folders. Clearing it records that you have seen it.",
+    "gone": "It is resolved on its own when the file comes back, turns up elsewhere in the library's folders, or a new copy is filed where it was. Clearing it records that you have seen it, and the item stays as it is."
   },
   "of_kind": {
     "analysis_failed": {
@@ -57,6 +58,12 @@
       "attempted": "Adding a file where it lies in the library's folders",
       "happened": "The file is there, but reading it failed, so it has not been added. Nothing about the file has been changed.",
       "remedy": "library"
+    },
+    "library_file_removed": {
+      "title": "A file is gone from the library's folders",
+      "attempted": "Checking the library's folders for what has changed",
+      "happened": "The file this item was added from is no longer there, and is nowhere else in the library's folders. It was not found damaged: whatever looks after those folders removed it or put a different file in its place. The item stays in the library, with everything that has been done with it.",
+      "remedy": "gone"
     },
     "bytes_without_a_record": {
       "title": "A file in storage belongs to nothing",
