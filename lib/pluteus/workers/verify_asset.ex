@@ -14,6 +14,12 @@ defmodule Pluteus.Workers.VerifyAsset do
 
   Once the outcome is recorded the check is said to have finished, so a surface showing
   the asset as being checked can show what was found.
+
+  A file in a library root that another tool replaced or took away since it was recorded
+  is not checked, and the job is cancelled saying which: the root's next adoption pass
+  records what happened to it ([spec-04] §4.9), and a check would have reported a
+  removal or a replacement as damage. A root that is not mounted fails the job, naming
+  the root, with nothing recorded.
   """
 
   use Oban.Worker,
@@ -33,9 +39,13 @@ defmodule Pluteus.Workers.VerifyAsset do
         {:cancel, :purged_before_verification}
 
       _present ->
-        {:ok, _changes} = Actor.as(Principals.system!().id, fn -> Assets.verify(asset_id) end)
+        checked = Actor.as(Principals.system!().id, fn -> Assets.verify(asset_id) end)
         :ok = Assets.broadcast_checked(asset_id)
-        :ok
+        finished(checked)
     end
   end
+
+  defp finished({:ok, _changes}), do: :ok
+  defp finished({:not_checked, :replaced}), do: {:cancel, :replaced_in_its_library_root}
+  defp finished({:not_checked, :gone}), do: {:cancel, :gone_from_its_library_root}
 end
