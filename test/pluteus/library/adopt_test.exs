@@ -148,6 +148,28 @@ defmodule Pluteus.Library.AdoptTest do
              Ingest.findings_for_acquisition(acquisition.id)
   end
 
+  test "a file a document beside it later decides is examined, and what was said is answered",
+       %{music: music} do
+    filed!(music, "a day out/clip.mkv", media!(:ffv1))
+    adopt_settled!()
+    [acquisition] = Repo.all(from a in Acquisition, where: a.root == "music")
+
+    filed!(
+      music,
+      "a day out/clip.xml",
+      ~s(<?xml version="1.0" encoding="UTF-8"?>\n<movie><title>A Day Out</title></movie>\n)
+    )
+
+    pass_at!(@settle * 2)
+
+    assert %Acquisition{state: :identified, category: "film"} = Repo.reload!(acquisition)
+
+    assert [%{kind: "category_undecided", cleared_at: cleared}] =
+             Ingest.findings_for_acquisition(acquisition.id)
+
+    refute is_nil(cleared)
+  end
+
   test "a settled file reached after the budget is left for the next pass", %{music: music} do
     filed!(music, "An Artist/An Album/01.flac", media!(:flac, tags: %{"album" => "An Album"}))
 
