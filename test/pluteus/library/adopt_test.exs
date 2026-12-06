@@ -24,6 +24,8 @@ defmodule Pluteus.Library.AdoptTest do
   alias Pluteus.Library
   alias Pluteus.Library.Adopt
   alias Pluteus.Lifecycle
+  alias Pluteus.Matching.MatchRecord
+  alias Pluteus.Matching.Television
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
   alias Pluteus.Workers.ScheduleVerification
@@ -441,6 +443,94 @@ defmodule Pluteus.Library.AdoptTest do
     end
   end
 
+  describe "what is read beside a file in a root ([spec-04] §4.6, §6.3)" do
+    test "a document taken from the inbox says nothing of a root's file in a directory of its name",
+         %{music: music} do
+      inbox = inbox!()
+      film = "A Film (1999)/A Film (1999).mkv"
+
+      document =
+        ~s(<?xml version="1.0" encoding="UTF-8"?>\n<movie><title>A Film</title></movie>\n)
+
+      drop!(inbox, film, media!(:ffv1))
+      drop!(inbox, "A Film (1999)/A Film (1999).xml", document)
+      acquire_settled!(inbox, @t0)
+      place_all!(inbox)
+
+      assert Repo.exists?(
+               from a in Acquisition,
+                 where: is_nil(a.root) and a.inbox_path == "A Film (1999)/A Film (1999).xml",
+                 where: a.companion_kind == "metadata" and not is_nil(a.inbox_released_at)
+             )
+
+      filed!(music, film, media!(:ffv1, frequency: 660))
+      adopt_settled!()
+
+      assert [%Acquisition{state: :stored} = adopted] =
+               Repo.all(from a in Acquisition, where: a.root == "music")
+
+      assert [%{kind: "category_undecided"}] = Ingest.findings_for_acquisition(adopted.id)
+    end
+
+    test "an episode filed under a kind folder is numbered and keyed by its root's match file",
+         %{music: music} do
+      shows = a_root!("shows")
+      configure([music, shows])
+
+      episode = "Live Action/King of the Hill/Season 12/1208 - The Minh Who Knew Too Much.mkv"
+
+      match_file = """
+      Title: King of the Hill
+      Year: 1997
+      ImdbId: tt0118375
+      Episode: S12E08: Season 12/1208 - The Minh Who Knew Too Much.mkv
+      """
+
+      filed!(shows, episode, media!(:film))
+      filed!(shows, "Live Action/King of the Hill/.plexmatch", match_file)
+      adopt_settled!()
+      Place.place_due(inbox!())
+
+      [adopted] =
+        Repo.all(from a in Acquisition, where: a.root == "shows" and a.inbox_path == ^episode)
+
+      assert adopted.state == :placed
+      assert %{"season" => "12", "episode" => "8"} = adopted.container_tags
+
+      assert {adopted.id, :keyed} in Television.key_due()
+
+      assert %{"series" => "tt0118375", "season" => 12, "episode" => 8} =
+               Repo.one!(
+                 from m in MatchRecord,
+                   where: m.asset_id == ^adopted.id and m.res_id == ^work_of(adopted),
+                   select: m.query
+               )
+    end
+
+    test "an episode in a root that is not mounted is not keyed, and the pass names the root",
+         %{music: music} do
+      shows = a_root!("shows")
+      configure([music, shows])
+
+      episode = "Live Action/King of the Hill/Season 12/1208.mkv"
+      filed!(shows, episode, media!(:film))
+
+      filed!(
+        shows,
+        "Live Action/King of the Hill/.plexmatch",
+        "Title: King of the Hill\nImdbId: tt0118375\nEpisode: S12E08: Season 12/1208.mkv\n"
+      )
+
+      adopt_settled!()
+      Place.place_due(inbox!())
+      File.rm!(Path.join(shows.path, Mount.sentinel()))
+
+      error = assert_raise NotMountedError, fn -> Television.key_due() end
+      assert error.message =~ "The library root shows is not mounted."
+      refute Repo.exists?(from m in MatchRecord, where: m.source == "imdb")
+    end
+  end
+
   describe "verifying a file where it lies ([spec-03] §5.4)" do
     test "bytes changed under the same size and time are a mismatch, and the file stays",
          %{music: music} do
@@ -527,6 +617,19 @@ defmodule Pluteus.Library.AdoptTest do
       assert in_music.id in queued
       refute in_films.id in queued
     end
+  end
+
+  # The work a placed acquisition's holding embodies as content.
+  defp work_of(acquisition) do
+    Repo.one!(
+      from x in Catalog.Expression,
+        join: e in Catalog.Embodiment,
+        on: e.expression_id == x.id,
+        join: d in Catalog.DigitalItem,
+        on: d.manifestation_id == e.manifestation_id,
+        where: d.id == ^acquisition.digital_item_id and not e.augmentation,
+        select: x.work_id
+    )
   end
 
   defp pass_at!(seconds),
