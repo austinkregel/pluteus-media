@@ -79,6 +79,43 @@ defmodule Pluteus.Ingest.AffectsTest do
     assert {:holding, work_of(other)} in affected
   end
 
+  # An acquisition taken as adopted in a library root: the root is what Affects reads.
+  test "a file in a library root is said by its path there, beside the holding it became",
+       %{inbox: inbox} do
+    [placed, loose] =
+      ingest!(inbox, %{
+        "An Artist/An Album/01.flac" => media!(:flac),
+        "a day out/clip.bin" => "nothing anything recognizes"
+      })
+
+    assert placed.digital_item_id
+    assert is_nil(loose.digital_item_id)
+
+    Repo.update_all(
+      from(a in Pluteus.Ingest.Acquisition, where: a.id in ^[placed.id, loose.id]),
+      set: [root: "music", mtime: 0]
+    )
+
+    held = about(%{acquisition_id: placed.id, stage: :acquire, kind: "library_file_removed"})
+    unheld = about(%{acquisition_id: loose.id, stage: :identify})
+
+    affected = Affects.of([held, unheld])
+
+    assert [{:in_library, "music", "An Artist/An Album/01.flac"}, {:holding, work}] =
+             affected[held.id]
+
+    assert work == work_of(placed)
+    assert [{:in_library, "music", "a day out/clip.bin"}] = affected[unheld.id]
+  end
+
+  test "a file in a library root nothing has recorded yet is said by its path there" do
+    finding =
+      about(%{location: "library:music:An Artist/An Album/02.flac", stage: :acquire})
+
+    assert [{:in_library, "music", "An Artist/An Album/02.flac"}] =
+             Affects.of([finding])[finding.id]
+  end
+
   test "bytes no record accounts for, a corpus and an artist are said as themselves" do
     bytes = about(%{location: "a6/89/#{Ecto.UUID.generate()}", stage: :acquire})
     corpus = about(%{corpus: "musicbrainz", stage: :corpus})
