@@ -72,6 +72,13 @@ defmodule Pluteus.Storage do
   def library?(location) when is_binary(location), do: false
 
   @doc """
+  The SQL `LIKE` pattern every location in a library root matches and no location in
+  primary storage does, for a query that tells the two apart as `library?/1` does.
+  """
+  @spec library_pattern() :: String.t()
+  def library_pattern, do: @library <> "%"
+
+  @doc """
   The root a library location is in and the path relative to it.
   """
   @spec library_parts!(String.t()) :: {Library.Root.t(), String.t()}
