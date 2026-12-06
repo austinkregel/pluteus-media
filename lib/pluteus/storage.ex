@@ -82,9 +82,19 @@ defmodule Pluteus.Storage do
   The root a library location is in and the path relative to it.
   """
   @spec library_parts!(String.t()) :: {Library.Root.t(), String.t()}
-  def library_parts!(@library <> rest = location) do
+  def library_parts!(location) do
+    {name, relative} = library_name_and_path!(location)
+    {Library.root!(name), relative}
+  end
+
+  @doc """
+  The name of the root a library location is in and the path relative to it, read from
+  the location alone: what a record says, whether or not that root is still configured.
+  """
+  @spec library_name_and_path!(String.t()) :: {String.t(), String.t()}
+  def library_name_and_path!(@library <> rest = location) do
     case String.split(rest, ":", parts: 2) do
-      [name, relative] when relative != "" -> {Library.root!(name), relative}
+      [name, relative] when relative != "" -> {name, relative}
       _malformed -> raise ArgumentError, "not a library location: #{inspect(location)}"
     end
   end
