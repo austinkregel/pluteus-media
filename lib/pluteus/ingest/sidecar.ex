@@ -18,13 +18,17 @@ defmodule Pluteus.Ingest.Sidecar do
   holding they are about. One kind reaches further: a document that names the files it is
   about by path speaks for every directory beneath its own, and only for a file it names.
 
-  **Read in the inbox**, where the file still lies. §4.3 moves a file out once the
-  deployment takes it, and what it is has to be known before that; the directory is also
-  where the relationship between a document and what it describes is plainest, since it is
-  the arrangement a person made.
+  **Read where the file lies**: in the inbox, which §4.3 moves a file out of once the
+  deployment takes it, so what it is has to be known before that; or in a library root
+  (§4.8), where it stays. The directory is also where the relationship between a document
+  and what it describes is plainest, since it is the arrangement a person, or the tool
+  maintaining the root, made. Each function takes the inbox's path or the
+  `Pluteus.Library.Root` the file is in, and the two are not interchangeable: only the
+  inbox has documents the deployment has already taken elsewhere.
 
-  The document is from the inbox, so it is hostile input: `Pluteus.Ingest.Document` reads
-  it under spec-04 §11's bounds and nothing here parses markup itself.
+  The document is from the inbox or a root, so it is hostile input:
+  `Pluteus.Ingest.Document` reads it under spec-04 §11's bounds and nothing here parses
+  markup itself.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -33,6 +37,7 @@ defmodule Pluteus.Ingest.Sidecar do
   alias Pluteus.Ingest.Document
   alias Pluteus.Ingest.Plexmatch
   alias Pluteus.Ingest.Registry
+  alias Pluteus.Library
   alias Pluteus.Repo
   alias Pluteus.Storage
 
@@ -42,18 +47,25 @@ defmodule Pluteus.Ingest.Sidecar do
   """
   @type evidence :: %{category: String.t() | nil, fields: %{String.t() => String.t()}}
 
+  @typedoc """
+  Where a file lies: the inbox's path, or the library root it is in.
+  """
+  @type lying_in :: Path.t() | Library.Root.t()
+
   @doc """
-  What the documents around a file in the inbox state about it.
+  What the documents around a file in the inbox or a library root state about it.
 
   A document naming the file outranks one naming the directory, because the nearer
   statement about a thing is the one to believe.
   """
-  @spec evidence(Path.t(), String.t()) :: evidence()
-  def evidence(inbox, relative) do
+  @spec evidence(lying_in(), String.t()) :: evidence()
+  def evidence(lying_in, relative) do
+    base = base(lying_in)
+
     read =
-      inbox
+      lying_in
       |> documents(relative)
-      |> Enum.map(fn {directory, name, at} -> stated(inbox, directory, name, at, relative) end)
+      |> Enum.map(fn {directory, name, at} -> stated(base, directory, name, at, relative) end)
       |> Enum.reject(&is_nil/1)
       |> Enum.sort_by(&nearness/1)
 
@@ -70,24 +82,28 @@ defmodule Pluteus.Ingest.Sidecar do
   @type naming :: %{fields: %{String.t() => String.t()}, member: map()}
 
   @doc """
-  Every match file above a file in the inbox that names it, with the fields it states as
-  it writes them and the member naming the file (`Pluteus.Ingest.Plexmatch`), nearest
-  first.
+  Every match file above a file in the inbox or a library root that names it, with the
+  fields it states as it writes them and the member naming the file
+  (`Pluteus.Ingest.Plexmatch`), nearest first.
 
   What `evidence/2` merges under the registry's names is read here as the document says
   it: a match file's fields are the show's, and a reader that needs to know a value is
   the show's rather than the holding's own asks the document rather than the merge.
   """
-  @spec match_files(Path.t(), String.t()) :: [naming()]
-  def match_files(inbox, relative) do
-    for {directory, name, at} <- inbox |> documents(relative) |> Enum.sort_by(&depth/1, :desc),
+  @spec match_files(lying_in(), String.t()) :: [naming()]
+  def match_files(lying_in, relative) do
+    for {directory, name, at} <-
+          lying_in |> documents(relative) |> Enum.sort_by(&depth/1, :desc),
         Registry.members_named_by(name) != nil,
         read = Plexmatch.read(leading(at)),
         member = Plexmatch.member_at(read, Path.relative_to(relative, directory)),
         do: %{fields: read.fields, member: member}
   end
 
-  # How far beneath the inbox a document's directory is.
+  defp base(%Library.Root{path: path}), do: path
+  defp base(inbox) when is_binary(inbox), do: inbox
+
+  # How far beneath the inbox or the root a document's directory is.
   defp depth({".", _name, _at}), do: 0
   defp depth({directory, _name, _at}), do: length(Path.split(directory))
 
@@ -98,36 +114,39 @@ defmodule Pluteus.Ingest.Sidecar do
   defp nearness(%{scope: :directory}), do: 1
 
   # Every metadata document in the file's own directory, and every one above it: the
-  # latter speak only where they name the file, which `stated/4` decides.
-  #
-  # A document may already have been taken. A pass walks a directory in order and a
-  # companion is decided by what it is, so the document beside a holding is often the
-  # deployment's before the holding is examined; what it states does not stop being true
-  # when its bytes move, so it is read where it now lies. The inbox copy answers where
-  # both exist, since that is the one a person has been editing.
-  defp documents(inbox, relative) do
+  # latter speak only where they name the file, which `stated/5` decides.
+  defp documents(lying_in, relative) do
     directories = above(Path.dirname(relative))
+    base = base(lying_in)
 
-    in_inbox =
+    here =
       for directory <- directories,
-          name <- entries(Path.join(inbox, directory)),
-          metadata?(Path.join([inbox, directory, name])),
-          do: {directory, name, Path.join([inbox, directory, name])}
+          name <- entries(Path.join(base, directory)),
+          metadata?(Path.join([base, directory, name])),
+          do: {directory, name, Path.join([base, directory, name])}
 
-    taken =
-      for taken <- taken_from(directories),
-          not Enum.any?(in_inbox, fn {_at, name, _path} ->
-            name == Path.basename(taken.inbox_path)
-          end),
-          do:
-            {taken.inbox_directory, Path.basename(taken.inbox_path), Storage.path(taken.location)}
-
-    in_inbox ++ taken
+    here ++ taken(lying_in, directories, here)
   end
 
-  # Only the inbox's: a document in a library root is never taken anywhere, so it is
-  # always read where it lies, and a relative directory of a root says nothing about the
-  # inbox's directory of the same name.
+  # A document in the inbox may already have been taken. A pass walks a directory in
+  # order and a companion is decided by what it is, so the document beside a holding is
+  # often the deployment's before the holding is examined; what it states does not stop
+  # being true when its bytes move, so it is read where it now lies. The inbox copy
+  # answers where both exist, since that is the one a person has been editing.
+  #
+  # A document in a library root is never taken anywhere, so it is always read where it
+  # lies, and a document taken from the inbox's directory of the same relative name says
+  # nothing about a file in a root.
+  defp taken(%Library.Root{}, _directories, _here), do: []
+
+  defp taken(inbox, directories, in_inbox) when is_binary(inbox) do
+    for taken <- taken_from(directories),
+        not Enum.any?(in_inbox, fn {_at, name, _path} ->
+          name == Path.basename(taken.inbox_path)
+        end),
+        do: {taken.inbox_directory, Path.basename(taken.inbox_path), Storage.path(taken.location)}
+  end
+
   defp taken_from(directories) do
     Repo.all(
       from a in Acquisition,
@@ -139,7 +158,7 @@ defmodule Pluteus.Ingest.Sidecar do
     )
   end
 
-  # The file's own directory and every directory it sits under, inside the inbox.
+  # The file's own directory and every directory it sits under, inside the inbox or root.
   defp above("."), do: ["."]
   defp above(directory), do: ["." | directory |> Path.split() |> Enum.scan(&Path.join(&2, &1))]
 
@@ -163,11 +182,11 @@ defmodule Pluteus.Ingest.Sidecar do
   #
   # A document that cannot be read is not an error here — §6.3 is deciding a category from
   # whatever evidence there is, and a document nobody can parse is evidence of nothing.
-  defp stated(inbox, directory, name, at, relative) do
+  defp stated(base, directory, name, at, relative) do
     bytes = leading(at)
 
     case Registry.members_named_by(name) do
-      nil -> as_markup(inbox, directory, name, relative, bytes)
+      nil -> as_markup(base, directory, name, relative, bytes)
       rule -> as_member(directory, relative, bytes, rule)
     end
   end
@@ -203,14 +222,14 @@ defmodule Pluteus.Ingest.Sidecar do
 
   # The fields are read before the rule is asked what the document decides, because a
   # root a format writes for more than one kind of thing says which by what it carries.
-  defp as_markup(inbox, directory, name, relative, bytes) do
+  defp as_markup(base, directory, name, relative, bytes) do
     with true <- directory == Path.dirname(relative),
          {:ok, fields} <- Document.fields(bytes),
          rule when not is_nil(rule) <-
            Registry.sidecar_document(Registry.document_root(bytes), fields) do
       scope = scope(name, relative)
 
-      %{scope: scope, category: categorizes(rule, scope, inbox, directory), fields: fields}
+      %{scope: scope, category: categorizes(rule, scope, base, directory), fields: fields}
     else
       _states_nothing -> nil
     end
@@ -224,18 +243,18 @@ defmodule Pluteus.Ingest.Sidecar do
   # directory holds one, which is the same condition §4.6 links an unnamed companion
   # under: among several it names none of them, and taking one would be a guess about
   # which.
-  defp categorizes(%{describes: :whole}, _scope, _inbox, _directory), do: nil
+  defp categorizes(%{describes: :whole}, _scope, _base, _directory), do: nil
 
-  defp categorizes(%{describes: :holding, category: category}, :file, _inbox, _directory),
+  defp categorizes(%{describes: :holding, category: category}, :file, _base, _directory),
     do: category
 
-  defp categorizes(%{describes: :holding, category: category}, :directory, inbox, directory),
-    do: if(alone?(inbox, directory), do: category)
+  defp categorizes(%{describes: :holding, category: category}, :directory, base, directory),
+    do: if(alone?(base, directory), do: category)
 
   # One file in the directory is a thing a document could be about. The rest are the
   # documents, the covers and the notes, which describe rather than are described.
-  defp alone?(inbox, directory) do
-    at = Path.join(inbox, directory)
+  defp alone?(base, directory) do
+    at = Path.join(base, directory)
 
     1 ==
       at
