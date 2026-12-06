@@ -176,6 +176,26 @@ defmodule Pluteus.AnalysisTest do
                Enum.sort_by(Analysis.inputs(), & &1.start_ms)
     end
 
+    test "a track of a release in one file put in the recycle bin is no longer an input",
+         %{inbox: inbox} do
+      ingest!(inbox, %{
+        "KoB/album.flac" => media!(:flac, duration: 6),
+        "KoB/album.cue" => """
+        FILE "album.flac" WAVE
+          TRACK 01 AUDIO
+            INDEX 01 00:00:00
+          TRACK 02 AUDIO
+            INDEX 01 00:03:00
+        """
+      })
+
+      [first, second] = Enum.sort_by(Analysis.inputs(), & &1.start_ms)
+      {:ok, _recycling} = Lifecycle.recycle(second.input_id, Principals.system!().id)
+
+      assert [%{input_id: kept}] = Analysis.inputs()
+      assert kept == first.input_id
+    end
+
     test "the derivation names its input and the master it read", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
