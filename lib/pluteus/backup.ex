@@ -13,6 +13,12 @@ defmodule Pluteus.Backup do
   Every table is classified here. A table missing from the classification is a
   test failure, so a new one cannot be left out of the backup by oversight.
 
+  An asset's record and its bytes are selected apart. The bytes of an acquired original
+  in a library root are backed up by whatever keeps the root, and the deployment's backup
+  does not copy them (spec-03 §7); its record — which root, which path, which digest —
+  is catalogue, and is backed up with the rest of it. So `selection("assets")` is the
+  rows the backup holds, and `bytes/0` is the assets whose bytes it copies.
+
   That holds for every database. The queue and the corpora have servers of their own, and a
   classification that only covered the catalogue would make the guarantee above true of one
   database and silently untrue of the others — so `queue_classification/0` answers for the
@@ -27,6 +33,7 @@ defmodule Pluteus.Backup do
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Verification
+  alias Pluteus.Storage
 
   @whole ~w(
     res nomens works expressions manifestations items embodiments work_parts
@@ -128,6 +135,16 @@ defmodule Pluteus.Backup do
 
   def selection("addresses"), do: from(a in Address, where: is_nil(a.derivation_id))
   def selection("annotations"), do: from(a in Annotation, where: not is_nil(a.principal_id))
+
+  @doc """
+  The assets whose bytes the backup copies: every one whose record it holds, but for
+  those in a library root. A normalized master made from a library file is in primary
+  storage, and its bytes are copied as any master's are.
+  """
+  @spec bytes() :: Ecto.Query.t()
+  def bytes do
+    from a in backed_up_assets(), where: not like(a.location, ^Storage.library_pattern())
+  end
 
   # A redundant copy is itself the backup, and a derived one is regenerable, so
   # only the acquired and normalized classes are copied.
