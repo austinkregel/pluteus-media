@@ -222,17 +222,31 @@ defmodule Pluteus.Analysis do
   # cut from and in the order they play. Ordered across the pass rather than within each,
   # which comes to the same thing once grouped: the order that matters is among one
   # holding's own tracks.
+  #
+  # A track a person put in the recycle bin, or whose extent went there, is no input, as a
+  # recycled holding or stream address is not.
   defp extents_on_many([]), do: %{}
 
   defp extents_on_many(manifestation_ids) do
-    from(a in Address,
-      join: l in Association,
-      on: l.subject_id == a.id and l.refinement == "extent-of",
-      where: a.target_id in ^manifestation_ids and a.selector_type == :temporal,
-      order_by: a.start_ms,
-      select: {a.target_id, l.object_id, a}
-    )
-    |> Repo.all()
+    cut =
+      Repo.all(
+        from a in Address,
+          join: l in Association,
+          on: l.subject_id == a.id and l.refinement == "extent-of",
+          where: a.target_id in ^manifestation_ids and a.selector_type == :temporal,
+          order_by: a.start_ms,
+          select: {a.target_id, l.object_id, a}
+      )
+
+    live =
+      cut
+      |> Enum.flat_map(fn {_target, track, address} -> [track, address.id] end)
+      |> Lifecycle.live_among()
+
+    cut
+    |> Enum.filter(fn {_target, track, address} ->
+      MapSet.member?(live, track) and MapSet.member?(live, address.id)
+    end)
     |> Enum.group_by(fn {target_id, _track, _address} -> target_id end, fn {_target, track,
                                                                             address} ->
       {track, address}
