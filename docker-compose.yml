@@ -113,6 +113,21 @@ services:
       # A named volume because a dump runs to tens of gigabytes and is nothing to do with
       # the source tree.
       - corpora:/corpora
+      # The household's library (spec-04 §4.7): the NAS shares Plex, Sonarr and Radarr
+      # keep, catalogued where they lie and never written to, so mounted read-only.
+      # `rslave` because each is a network mount on the host: a share that drops and
+      # comes back is seen here again without the container restarting, and until it is
+      # back the empty mount point carries no sentinel and is not read.
+      - &music {type: bind, source: /media/Music, target: /library/music, read_only: true, bind: {propagation: rslave}}
+      - &shows {type: bind, source: /media/Shows, target: /library/shows, read_only: true, bind: {propagation: rslave}}
+      - &movies {type: bind, source: /media/Movies, target: /library/movies, read_only: true, bind: {propagation: rslave}}
+      - &books {type: bind, source: /media/Books, target: /library/books, read_only: true, bind: {propagation: rslave}}
+    # A share is a root only once it is listed here, and is read only while its
+    # `.pluteus/mount-check` is there, which the household places. Every root listed is
+    # walked every ten minutes and adopting one reads all of it, so a share is listed
+    # once the household means it to be read.
+    environment:
+      LIBRARY_ROOTS: "music:/library/music:180"
     stdin_open: true
     tty: true
     networks:
@@ -149,10 +164,16 @@ services:
       context: ./sidecar
     restart: unless-stopped
     environment:
-      ALLOWED_ROOTS: /app/storage:/app/tmp/storage
+      ALLOWED_ROOTS: /app/storage:/app/tmp/storage:/library/music:/library/shows:/library/movies:/library/books
     volumes:
       - ./storage:/app/storage:ro
       - ./tmp/storage:/app/tmp/storage:ro
+      # The library's shares, at the paths the app reads them at, since an analysed
+      # master that is a library file is named to the sidecar by that path.
+      - *music
+      - *shows
+      - *movies
+      - *books
     read_only: true
     tmpfs:
       - /tmp
