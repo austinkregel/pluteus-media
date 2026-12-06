@@ -14,6 +14,10 @@ defmodule Pluteus.Ingest.Affects do
     * `{:holding, work_id}` — a holding the catalogue holds, which has a page.
     * `{:arrived, inbox_path}` — a file as it arrived, which never became a holding or
       whose holding has since gone.
+    * `{:in_library, root, path}` — a file in a library root, by the root's name and its
+      path there. Said whether or not it became a holding, beside the holding where it
+      did: the path is where the household's own tools keep the file, or where it was
+      last found, and is where a person goes to look at it.
     * `{:bytes, location}` — bytes in primary storage that no record accounts for.
     * `{:corpus, name}` — one of the open data sets the deployment keeps.
     * `{:artist, musicbrainz_id}` — an artist a corpus names that the catalogue does not.
@@ -38,10 +42,12 @@ defmodule Pluteus.Ingest.Affects do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Lifecycle
   alias Pluteus.Repo
+  alias Pluteus.Storage
 
   @type affected ::
           {:holding, Ecto.UUID.t()}
           | {:arrived, String.t()}
+          | {:in_library, String.t(), String.t()}
           | {:bytes, String.t()}
           | {:corpus, String.t()}
           | {:artist, Ecto.UUID.t()}
@@ -124,10 +130,15 @@ defmodule Pluteus.Ingest.Affects do
 
   # A file that never became a holding, or whose holding is gone, is said as it arrived:
   # the name the household gave it is the one thing about it still recorded.
+  #
+  # A file in a library root is said by its path there whatever became of it.
   defp arrived(finding, acquisitions, held) do
     case acquisitions[finding.acquisition_id] do
       nil ->
         []
+
+      %{root: root, inbox_path: path} when is_binary(root) ->
+        [{:in_library, root, path}]
 
       %{inbox_path: path} ->
         if Enum.any?(held, &match?({:holding, _}, &1)), do: [], else: [{:arrived, path}]
@@ -135,7 +146,16 @@ defmodule Pluteus.Ingest.Affects do
   end
 
   defp bytes(%Finding{location: nil}), do: []
-  defp bytes(%Finding{acquisition_id: nil, location: location}), do: [{:bytes, location}]
+
+  defp bytes(%Finding{acquisition_id: nil, location: location}) do
+    if Storage.library?(location) do
+      {root, path} = Storage.library_name_and_path!(location)
+      [{:in_library, root, path}]
+    else
+      [{:bytes, location}]
+    end
+  end
+
   defp bytes(%Finding{}), do: []
 
   defp corpus(%Finding{corpus: nil}), do: []
@@ -151,7 +171,8 @@ defmodule Pluteus.Ingest.Affects do
       Repo.all(
         from a in Acquisition,
           where: a.id in ^ids,
-          select: {a.id, %{digital_item_id: a.digital_item_id, inbox_path: a.inbox_path}}
+          select:
+            {a.id, %{digital_item_id: a.digital_item_id, root: a.root, inbox_path: a.inbox_path}}
       )
     )
   end
