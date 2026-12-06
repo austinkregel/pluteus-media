@@ -26,10 +26,11 @@ defmodule PluteusWeb.FindingsLive do
   not a finding anybody clears, since what ends it is a check, and "Verify now" queues
   one for each. The card is drawn again as each check finishes.
 
-  Files a check found damaged are a card for each outcome: changed since they arrived,
-  and not readable at all. Nothing here repairs one (spec-03 §5.4). The card says where
-  each is kept, so a person can restore it from the backup copy, and "Check again" asks
-  whether that worked.
+  Files a check found damaged are a card for each outcome: changed since they arrived;
+  changed in a library root's folders without their size or time changing, which a
+  program that rewrote them may have done; and not readable at all. Nothing here repairs
+  one (spec-03 §5.4). The card says where each is kept, so a person can restore it from
+  the backup copy, and "Check again" asks whether that worked.
   """
 
   use PluteusWeb, :surface
@@ -46,6 +47,7 @@ defmodule PluteusWeb.FindingsLive do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
   alias Pluteus.Repo
+  alias Pluteus.Storage
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
@@ -164,14 +166,14 @@ defmodule PluteusWeb.FindingsLive do
 
   # A damaged file checked again, once a person has restored it or made its storage
   # reachable. Only the outcomes this surface shows, and only files not already waiting.
-  def handle_event("check-again", %{"outcome" => outcome}, socket) do
+  def handle_event("check-again", %{"kind" => kind}, socket) do
     damage =
-      Enum.find(socket.assigns.damaged, &(Atom.to_string(&1.outcome) == outcome)) ||
-        raise ArgumentError, "#{outcome} is not damage this surface shows"
+      Enum.find(socket.assigns.damaged, &(Atom.to_string(&1.kind) == kind)) ||
+        raise ArgumentError, "#{kind} is not damage this surface shows"
 
     case damage.to_check do
       [] ->
-        raise ArgumentError, "every #{outcome} file this surface names is being checked already"
+        raise ArgumentError, "every #{kind} file this surface names is being checked already"
 
       ids ->
         :ok = Assets.check_now(ids)
@@ -299,24 +301,34 @@ defmodule PluteusWeb.FindingsLive do
 
   # The files whose latest check found them damaged, one card per outcome: each with the
   # holding it belongs to and where it is kept, and which a check is already waiting for.
+  #
+  # A file in a library root whose bytes changed is a card apart from one in storage the
+  # deployment owns: its size and modification time are as recorded, or it would not have
+  # been checked, so a tool that rewrote it and set its time back is as likely as damage
+  # (spec-03 §5.4), and what may be done about it differs.
   defp damaged do
     found = Assets.findings()
     held = found |> Enum.map(& &1.digital_item_id) |> Enum.uniq() |> Affects.items()
     checking = found |> Enum.map(& &1.asset_id) |> Assets.checking()
 
-    for outcome <- [:mismatched, :unreadable],
-        files = Enum.filter(found, &(&1.outcome == outcome)),
+    for kind <- [:mismatched, :rewritten, :unreadable],
+        files = Enum.filter(found, &(damage_kind(&1) == kind)),
         files != [] do
       ids = Enum.map(files, & &1.asset_id)
 
       %{
-        outcome: outcome,
+        kind: kind,
         files: Enum.map(files, &Map.put(&1, :affected, Map.fetch!(held, &1.digital_item_id))),
         checking: Enum.count(ids, &MapSet.member?(checking, &1)),
         to_check: Enum.reject(ids, &MapSet.member?(checking, &1))
       }
     end
   end
+
+  defp damage_kind(%{outcome: :mismatched, location: location}),
+    do: if(Storage.library?(location), do: :rewritten, else: :mismatched)
+
+  defp damage_kind(%{outcome: :unreadable}), do: :unreadable
 
   # The files nobody currently knows to be intact: what they belong to, how long the
   # longest overdue has been, how many were never checked, and which of them a check is
@@ -967,7 +979,7 @@ defmodule PluteusWeb.FindingsLive do
 
     assigns =
       assigns
-      |> assign(:key, Atom.to_string(assigns.damage.outcome))
+      |> assign(:key, Atom.to_string(assigns.damage.kind))
       |> assign(:count, length(files))
       |> assign(:shown, Enum.take(files, @named))
       |> assign(:rest, Enum.drop(files, @named))
@@ -988,7 +1000,7 @@ defmodule PluteusWeb.FindingsLive do
           id={"damaged-#{@key}-title"}
           class="min-w-0 grow text-body-md font-medium text-on-surface-strong"
         >
-          {damage_title(@damage.outcome, @count)}
+          {damage_title(@damage.kind, @count)}
         </h3>
         <span class="shrink-0 font-mono text-caption text-on-surface-muted">
           {@count}<span class="sr-only"> {files(@count)}</span>
@@ -1003,7 +1015,7 @@ defmodule PluteusWeb.FindingsLive do
 
         <dt class="text-caption text-on-surface-muted">What happened</dt>
         <dd id={"damaged-#{@key}-happened"} class="text-body-md text-on-surface-strong">
-          {damage_happened(@damage.outcome, @count)}
+          {damage_happened(@damage.kind, @count)}
         </dd>
 
         <dt class="text-caption text-on-surface-muted">Affects</dt>
@@ -1026,7 +1038,9 @@ defmodule PluteusWeb.FindingsLive do
         </dd>
 
         <dt class="text-caption text-on-surface-muted">What may be done</dt>
-        <dd class="text-body-md text-on-surface-strong">{damage_remedy(@damage.outcome)}</dd>
+        <dd id={"damaged-#{@key}-remedy"} class="text-body-md text-on-surface-strong">
+          {damage_remedy(@damage.kind)}
+        </dd>
       </dl>
 
       <p
@@ -1043,7 +1057,7 @@ defmodule PluteusWeb.FindingsLive do
           type="button"
           id={"check-again-#{@key}"}
           phx-click="check-again"
-          phx-value-outcome={@key}
+          phx-value-kind={@key}
           variant="strong"
         >
           Check again
@@ -1070,6 +1084,7 @@ defmodule PluteusWeb.FindingsLive do
 
   defp damage_title(:mismatched, 1), do: "Changed since it arrived"
   defp damage_title(:mismatched, _many), do: "Changed since they arrived"
+  defp damage_title(:rewritten, _count), do: "Changed in the library's folders"
   defp damage_title(:unreadable, _count), do: "Could not be read"
 
   defp damage_happened(:mismatched, 1),
@@ -1082,6 +1097,21 @@ defmodule PluteusWeb.FindingsLive do
       "The bytes of #{Words.number(count)} files no longer match what was recorded when " <>
         "they arrived. Nothing has been written over or replaced."
 
+  defp damage_happened(:rewritten, 1),
+    do:
+      "The bytes of one file in the library's folders no longer match what was recorded " <>
+        "when it arrived, though its size and the time it was last changed are as they " <>
+        "were. It may have been rewritten by a program that kept its old time, or it may " <>
+        "be damaged. Nothing has been written over or replaced."
+
+  defp damage_happened(:rewritten, count),
+    do:
+      "The bytes of #{Words.number(count)} files in the library's folders no longer match " <>
+        "what was recorded when they arrived, though their sizes and the times they were " <>
+        "last changed are as they were. They may have been rewritten by a program that " <>
+        "kept their old times, or they may be damaged. Nothing has been written over or " <>
+        "replaced."
+
   defp damage_happened(:unreadable, 1),
     do: "One file could not be read where it is kept."
 
@@ -1092,6 +1122,13 @@ defmodule PluteusWeb.FindingsLive do
     do:
       "Put the backup copy of each back where it is kept, then check it again. Which copy " <>
         "is right is a person's decision, so nothing here replaces a file on its own."
+
+  defp damage_remedy(:rewritten),
+    do:
+      "Where a program rewrote a file on purpose, as some tag editors do while keeping its " <>
+        "old time, give it a new modification time and the next look through the " <>
+        "library's folders reads it again as the file it now is. Otherwise put the copy " <>
+        "from the library's own backup back where it is kept, then check it again."
 
   defp damage_remedy(:unreadable),
     do:
