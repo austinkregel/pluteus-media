@@ -508,7 +508,7 @@ defmodule Pluteus.Library.Adopt do
   defp examine_now(root, acquisition) do
     case read_bytes(acquisition) do
       {:ok, identified} ->
-        case Category.decide(identified, root.path, acquisition.inbox_path) do
+        case Category.decide(identified, root, acquisition.inbox_path) do
           %{category: nil} ->
             undecided(acquisition, "category_undecided", %{
               format: identified.format,
