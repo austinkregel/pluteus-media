@@ -1071,15 +1071,31 @@ defmodule PluteusWeb.FindingsLive do
   attr :holdings, :map, required: true
 
   defp damaged_file(assigns) do
+    assigns = assign(assigns, :kept, kept(assigns.file.location))
+
     ~H"""
     <span id={"damaged-file-#{@file.asset_id}"} class="flex flex-col gap-0.5">
       <.affected affected={@file.affected} holdings={@holdings} />
       <span class="text-body-sm text-on-surface-muted">
-        Kept at <span class="font-mono">{@file.location}</span>
+        <%= case @kept do %>
+          <% {:in_library, root, path} -> %>
+            Kept at <bdi class="font-mono">{path}</bdi> in the library's {root} folder
+          <% {:owned, location} -> %>
+            Kept at <span class="font-mono">{location}</span>
+        <% end %>
         · checked {Calendar.strftime(@file.occurred_at, "%-d %B %Y")}
       </span>
     </span>
     """
+  end
+
+  defp kept(location) do
+    if Storage.library?(location) do
+      {root, path} = Storage.library_name_and_path!(location)
+      {:in_library, root, path}
+    else
+      {:owned, location}
+    end
   end
 
   defp damage_title(:mismatched, 1), do: "Changed since it arrived"
@@ -1163,6 +1179,16 @@ defmodule PluteusWeb.FindingsLive do
     ~H"""
     <span class="text-body-md text-on-surface-strong">
       <bdi class="font-mono text-body-sm">{@path}</bdi>, as it arrived in the inbox
+    </span>
+    """
+  end
+
+  defp affected(%{affected: {:in_library, root, path}} = assigns) do
+    assigns = assign(assigns, root: root, path: path)
+
+    ~H"""
+    <span class="text-body-md text-on-surface-strong">
+      <bdi class="font-mono text-body-sm">{@path}</bdi>, in the library's {@root} folder
     </span>
     """
   end
