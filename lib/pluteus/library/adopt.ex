@@ -520,6 +520,7 @@ defmodule Pluteus.Library.Adopt do
             |> Acquisition.identified_changeset(Map.merge(identified, decided))
             |> Repo.update!()
 
+            :ok = Ingest.resolve_undecided(acquisition)
             :identified
         end
 
@@ -541,26 +542,8 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # One open finding of a kind per file: the file is looked at again on every pass, and
-  # saying the same thing about it on each adds nothing a person has to act on.
   defp undecided(acquisition, kind, detail) do
-    open? =
-      Repo.exists?(
-        from f in Finding,
-          where: f.acquisition_id == ^acquisition.id,
-          where: f.stage == :examine and f.kind == ^kind and is_nil(f.cleared_at)
-      )
-
-    unless open? do
-      Ingest.record_finding(%{
-        stage: :examine,
-        kind: kind,
-        permanent: false,
-        detail: detail,
-        acquisition_id: acquisition.id
-      })
-    end
-
+    :ok = Ingest.record_undecided(acquisition, kind, detail)
     :undecided
   end
 end
