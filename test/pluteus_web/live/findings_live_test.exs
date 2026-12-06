@@ -253,6 +253,41 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#damaged-mismatched")
     end
 
+    test "a library file whose bytes changed is a card of its own, saying it may be rewritten",
+         %{conn: conn} do
+      owned = held!("A changed letter")
+      in_library = held!("A retagged song")
+
+      Pluteus.Repo.update_all(
+        from(a in Pluteus.Catalog.Asset, where: a.id == ^in_library.asset),
+        set: [location: "library:music:An Artist/An Album/01.flac"]
+      )
+
+      {:ok, _} = Assets.record_verification(owned.asset, :mismatched)
+      {:ok, _} = Assets.record_verification(in_library.asset, :mismatched)
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(live, "#damaged-mismatched #damaged-file-#{owned.asset}")
+      refute has_element?(live, "#damaged-mismatched #damaged-file-#{in_library.asset}")
+      assert has_element?(live, "#damaged-rewritten #damaged-file-#{in_library.asset}")
+
+      assert has_element?(live, "#damaged-rewritten-title", "Changed in the library's folders")
+
+      assert has_element?(
+               live,
+               "#damaged-rewritten-happened",
+               "It may have been rewritten by a program that kept its old time, or it may " <>
+                 "be damaged."
+             )
+
+      assert has_element?(live, "#damaged-rewritten-remedy", "give it a new modification time")
+
+      live |> element("#check-again-rewritten") |> render_click()
+      assert_enqueued(worker: VerifyAsset, args: %{asset_id: in_library.asset})
+      refute_enqueued(worker: VerifyAsset, args: %{asset_id: owned.asset})
+    end
+
     test "Check again asks for a check, and a file found intact leaves the card",
          %{conn: conn} do
       restored = held!("A restored letter")
