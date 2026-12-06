@@ -93,6 +93,24 @@ defmodule PluteusWeb.FindingsLiveTest do
              )
     end
 
+    test "a file in a library root is said by its path in that root's folder", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :acquire,
+        kind: "library_file_unreadable",
+        permanent: false,
+        detail: %{reason: ":eacces"},
+        location: "library:music:An Artist/An Album/01.flac"
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      card = "#group-acquire-library_file_unreadable"
+
+      assert has_element?(live, "#{card} dd bdi", "An Artist/An Album/01.flac")
+      assert has_element?(live, "#{card} dd", "in the library's music folder")
+      refute has_element?(live, card, "library:music:")
+      refute has_element?(live, card, "in storage")
+    end
+
     test "a group's findings are cleared together", %{conn: conn} do
       recorded("text_is_not_utf8")
       recorded("text_is_not_utf8")
@@ -282,6 +300,14 @@ defmodule PluteusWeb.FindingsLiveTest do
              )
 
       assert has_element?(live, "#damaged-rewritten-remedy", "give it a new modification time")
+
+      assert has_element?(
+               live,
+               "#damaged-file-#{in_library.asset}",
+               "Kept at An Artist/An Album/01.flac in the library's music folder"
+             )
+
+      refute has_element?(live, "#damaged-file-#{in_library.asset}", "library:music:")
 
       live |> element("#check-again-rewritten") |> render_click()
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: in_library.asset})
