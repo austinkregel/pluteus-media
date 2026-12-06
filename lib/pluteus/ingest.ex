@@ -481,7 +481,9 @@ defmodule Pluteus.Ingest do
         })
 
       decided ->
-        take.(acquisition, source, stat, Map.merge(identified, decided))
+        taken = take.(acquisition, source, stat, Map.merge(identified, decided))
+        :ok = resolve_undecided(acquisition)
+        taken
     end
   end
 
@@ -496,7 +498,9 @@ defmodule Pluteus.Ingest do
     with {:ok, identified} <- Identify.identify(stored),
          %{category: category} = decided when not is_nil(category) <-
            Category.decide(identified, inbox, stored.inbox_path) do
-      recorded(stored, Map.merge(identified, decided))
+      taken = recorded(stored, Map.merge(identified, decided))
+      :ok = resolve_undecided(stored)
+      taken
     else
       {:error, {kind, detail}} -> undecided(stored, kind, detail)
       %{category: nil} -> undecided(stored, "category_undecided", %{})
@@ -508,15 +512,60 @@ defmodule Pluteus.Ingest do
   # put beside the file, or a move into a directory that says what it is, is what answers
   # it, and the next pass reads that.
   defp undecided(acquisition, kind, detail) do
-    record_finding(%{
-      stage: :examine,
-      kind: kind,
-      permanent: false,
-      detail: detail,
-      acquisition_id: acquisition.id
-    })
-
+    :ok = record_undecided(acquisition, kind, detail)
     {acquisition.id, :undecided}
+  end
+
+  @doc """
+  Records that what a file is could not be decided, unless a finding of that kind is
+  already open against it.
+
+  A file nothing decides is looked at again on every pass, in the inbox and in a library
+  root alike, because a person may have put something beside it since. A pass that finds
+  nothing new has nothing new to say, and saying it again would bury the one finding a
+  person has to act on under copies of itself.
+  """
+  @spec record_undecided(Acquisition.t(), String.t(), map()) :: :ok
+  def record_undecided(acquisition, kind, detail) do
+    open? =
+      Repo.exists?(
+        from f in Finding,
+          where: f.acquisition_id == ^acquisition.id,
+          where: f.stage == :examine and f.kind == ^kind and is_nil(f.cleared_at)
+      )
+
+    unless open? do
+      record_finding(%{
+        stage: :examine,
+        kind: kind,
+        permanent: false,
+        detail: detail,
+        acquisition_id: acquisition.id
+      })
+    end
+
+    :ok
+  end
+
+  @doc """
+  Clears what was found undecided about a file, now that its evidence decides it. Cleared
+  by the System principal: the deployment is what found the answer, reading what a person
+  put beside the file.
+  """
+  @spec resolve_undecided(Acquisition.t()) :: :ok
+  def resolve_undecided(acquisition) do
+    system = Principals.system!().id
+
+    open =
+      Repo.all(
+        from f in Finding,
+          where: f.acquisition_id == ^acquisition.id,
+          where: f.stage == :examine and is_nil(f.cleared_at),
+          select: f.id
+      )
+
+    for id <- open, do: {:ok, _cleared} = clear_finding(id, system)
+    :ok
   end
 
   defp tag_crash({:crashed, message}, id), do: {id, {:crashed, message}}
