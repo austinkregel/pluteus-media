@@ -206,6 +206,11 @@ defmodule Pluteus.Ingest.PlacementTest do
                Ingest.get_acquisition!(id)
 
       assert File.exists?(Path.join(inbox, "a day out/clip.mkv"))
+
+      # Every pass looks at it again, since a person may have put something beside it; one
+      # that finds nothing new says nothing new.
+      acquire_settled!(inbox, DateTime.add(@t0, 3_600, :second))
+      assert [%{kind: "category_undecided"}] = Ingest.findings_for_acquisition(id)
     end
 
     # The finding is answered by a person, not by the deployment: a document put beside
@@ -223,6 +228,13 @@ defmodule Pluteus.Ingest.PlacementTest do
                Ingest.get_acquisition!(id)
 
       refute File.exists?(Path.join(inbox, "a day out/clip.mkv"))
+
+      # What answered the finding was the document; nothing is left open saying the file
+      # is undecided.
+      assert [%{kind: "category_undecided", cleared_at: cleared}] =
+               Ingest.findings_for_acquisition(id)
+
+      refute is_nil(cleared)
     end
   end
 
