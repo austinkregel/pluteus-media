@@ -53,6 +53,7 @@ defmodule Pluteus.Matching.Television do
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.Registry, as: IngestRegistry
   alias Pluteus.Ingest.Sidecar
+  alias Pluteus.Library
   alias Pluteus.Lifecycle
   alias Pluteus.Matching.Conclusions
   alias Pluteus.Matching.Keyed
@@ -70,20 +71,45 @@ defmodule Pluteus.Matching.Television do
   @doc """
   Keys every placed video whose work has no current IMDb match record and no open
   matching finding, up to `limit` of them.
+
+  A holding adopted in a library root has its match file read in that root. One in a root
+  that is not mounted is not keyed, since an absent share holds no match file and that
+  would be recorded as the holding having none; the others are keyed, and then the pass
+  raises naming the root, so the next pass keys its holdings once it is mounted.
   """
   @spec key_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def key_due(limit \\ 200) do
     holdings = holdings()
     keyed = Keyed.current(@corpus, Enum.map(holdings, & &1.work))
 
-    holdings
-    |> Enum.reject(&MapSet.member?(keyed, {&1.work, @scheme}))
-    |> Enum.uniq_by(& &1.work)
-    |> Enum.take(limit)
-    |> Enum.map(fn holding ->
-      {holding.asset_id,
-       Ingest.isolated(:match, %{acquisition_id: holding.asset_id}, fn -> key(holding) end)}
-    end)
+    due =
+      holdings
+      |> Enum.reject(&MapSet.member?(keyed, {&1.work, @scheme}))
+      |> Enum.uniq_by(& &1.work)
+      |> Enum.take(limit)
+
+    {mounted, unmounted} =
+      due
+      |> Enum.map(& &1.root)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.map(&Library.root!/1)
+      |> Enum.split_with(&Library.mounted?/1)
+
+    roots = Map.new(mounted, &{&1.name, &1})
+
+    outcomes =
+      for holding <- due, is_nil(holding.root) or Map.has_key?(roots, holding.root) do
+        lying_in = if holding.root, do: Map.fetch!(roots, holding.root), else: Ingest.inbox()
+
+        {holding.asset_id,
+         Ingest.isolated(:match, %{acquisition_id: holding.asset_id}, fn ->
+           key(holding, lying_in)
+         end)}
+      end
+
+    Enum.each(unmounted, &Library.ensure_mounted!/1)
+    outcomes
   end
 
   # A video's own work is the one its manifestation embodies as content: a commentary
@@ -102,15 +128,17 @@ defmodule Pluteus.Matching.Television do
           where: a.id not in subquery(Keyed.blocked()),
           distinct: true,
           order_by: [a.id, x.work_id],
-          select: %{asset_id: a.id, inbox_path: a.inbox_path, work: x.work_id}
+          select: %{asset_id: a.id, root: a.root, inbox_path: a.inbox_path, work: x.work_id}
       )
 
     live = Lifecycle.live_among(Enum.map(held, & &1.work))
     Enum.filter(held, &MapSet.member?(live, &1.work))
   end
 
-  defp key(holding) do
-    case stated(holding.inbox_path) do
+  # `lying_in` is where the file the holding was placed from lies, which is where the
+  # match file naming it is: the inbox, or the root it was adopted in.
+  defp key(holding, lying_in) do
+    case stated(lying_in, holding.inbox_path) do
       {:ok, nil} ->
         record(holding, holding.work, %{}, :empty)
         :keyed
@@ -138,10 +166,10 @@ defmodule Pluteus.Matching.Television do
 
   # The nearest match file naming the file is the statement about it, as it is in
   # placement (`Pluteus.Ingest.Sidecar`).
-  defp stated(inbox_path) do
+  defp stated(lying_in, inbox_path) do
     %{series: field} = Registry.match_file_keys!(@corpus)
 
-    case Sidecar.match_files(Ingest.inbox(), inbox_path) do
+    case Sidecar.match_files(lying_in, inbox_path) do
       [] ->
         {:ok, nil}
 
