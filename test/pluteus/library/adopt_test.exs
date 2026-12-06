@@ -8,6 +8,7 @@ defmodule Pluteus.Library.AdoptTest do
   """
 
   use Pluteus.DataCase, async: false
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Pluteus.IngestFixtures
 
@@ -25,6 +26,8 @@ defmodule Pluteus.Library.AdoptTest do
   alias Pluteus.Lifecycle
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
+  alias Pluteus.Workers.ScheduleVerification
+  alias Pluteus.Workers.VerifyAsset
 
   @t0 ~U[2026-12-04 12:00:00.000000Z]
   @settle 60
@@ -435,6 +438,94 @@ defmodule Pluteus.Library.AdoptTest do
 
       assert [%{kind: "library_file_removed", cleared_at: nil}] =
                Ingest.findings_for_acquisition(one.id)
+    end
+  end
+
+  describe "verifying a file where it lies ([spec-03] §5.4)" do
+    test "bytes changed under the same size and time are a mismatch, and the file stays",
+         %{music: music} do
+      relative = "An Artist/An Album/01.flac"
+      {adopted, _item} = placed_track!(music, relative, 1)
+      path = Path.join(music.path, relative)
+
+      assert :ok = perform_job(VerifyAsset, %{asset_id: adopted.id})
+
+      bytes = File.read!(path)
+      kept = binary_part(bytes, 0, byte_size(bytes) - 1)
+      File.write!(path, kept <> <<Bitwise.bxor(:binary.last(bytes), 0xFF)>>)
+      File.touch!(path, adopted.mtime)
+      rewritten = File.read!(path)
+
+      assert :ok = perform_job(VerifyAsset, %{asset_id: adopted.id})
+
+      assert [:verified, :mismatched] =
+               Enum.map(Assets.verifications_of(adopted.id), & &1.outcome)
+
+      pass_at!(@settle * 2)
+
+      assert %Acquisition{state: :placed, missing_since: nil} = Repo.reload!(adopted)
+      assert Repo.get!(Asset, adopted.id).location == adopted.location
+      assert File.read!(path) == rewritten
+    end
+
+    test "a file whose size or time changed is left to the next pass, and nothing is recorded",
+         %{music: music} do
+      relative = "An Artist/An Album/01.flac"
+      {adopted, _item} = placed_track!(music, relative, 1)
+      path = Path.join(music.path, relative)
+      bytes = File.read!(path)
+
+      File.write!(path, bytes <> "a longer file")
+      File.touch!(path, adopted.mtime)
+
+      assert {:cancel, :replaced_in_its_library_root} =
+               perform_job(VerifyAsset, %{asset_id: adopted.id})
+
+      File.write!(path, bytes)
+      File.touch!(path, adopted.mtime + 60)
+
+      assert {:not_checked, :replaced} = Assets.verify(adopted.id)
+      assert Assets.verifications_of(adopted.id) == []
+    end
+
+    test "a file gone before a pass noticed is not reported unreadable", %{music: music} do
+      relative = "An Artist/An Album/01.flac"
+      {adopted, _item} = placed_track!(music, relative, 1)
+      File.rm!(Path.join(music.path, relative))
+
+      assert {:cancel, :gone_from_its_library_root} =
+               perform_job(VerifyAsset, %{asset_id: adopted.id})
+
+      assert Assets.verifications_of(adopted.id) == []
+    end
+
+    test "a check in a root that is not mounted fails naming it, and records nothing",
+         %{music: music} do
+      {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+      File.rm!(Path.join(music.path, Mount.sentinel()))
+
+      error =
+        assert_raise NotMountedError, fn -> perform_job(VerifyAsset, %{asset_id: adopted.id}) end
+
+      assert error.message =~ "The library root music is not mounted."
+      assert Assets.verifications_of(adopted.id) == []
+    end
+
+    test "the schedule queues every other file, then names the root that is not mounted",
+         %{music: music} do
+      films = a_root!("films")
+      configure([music, films])
+
+      {in_music, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+      {in_films, _item} = placed_track!(films, "An Artist/Another Album/01.flac", 2)
+      File.rm!(Path.join(films.path, Mount.sentinel()))
+
+      error = assert_raise NotMountedError, fn -> perform_job(ScheduleVerification, %{}) end
+      assert error.message =~ "The library root films is not mounted."
+
+      queued = Enum.map(all_enqueued(worker: VerifyAsset), & &1.args["asset_id"])
+      assert in_music.id in queued
+      refute in_films.id in queued
     end
   end
 
