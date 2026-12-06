@@ -22,8 +22,9 @@ defmodule Pluteus.Ingest.Category do
   A companion is decided by what it is: §4.6 makes a companion's category its kind, which
   identification has already established from the file itself.
 
-  This runs while the file is still in the inbox, because §4.3 moves it out once the
-  deployment takes it and the documents beside it are the evidence.
+  This runs while the file is where it was put, because the documents beside it are the
+  evidence: in the inbox before §4.3 moves it out, or in the library root it is adopted in
+  and stays in (§4.8).
   """
 
   alias Pluteus.Ingest.Registry
@@ -39,15 +40,15 @@ defmodule Pluteus.Ingest.Category do
   @doc """
   The category a file's evidence decides, with the fields that evidence carried.
 
-  `identified` is what `Pluteus.Ingest.Identify` read from the bytes; `inbox` and
-  `relative` are where the file still lies.
+  `identified` is what `Pluteus.Ingest.Identify` read from the bytes; `lying_in` — the
+  inbox's path or the library root — and `relative` are where the file lies.
   """
-  @spec decide(map(), Path.t(), String.t()) :: examined()
-  def decide(%{companion_kind: kind} = _identified, _inbox, _relative) when is_binary(kind),
+  @spec decide(map(), Sidecar.lying_in(), String.t()) :: examined()
+  def decide(%{companion_kind: kind} = _identified, _lying_in, _relative) when is_binary(kind),
     do: %{category: Registry.companion_category(kind), container_tags: %{}}
 
-  def decide(identified, inbox, relative) do
-    beside = Sidecar.evidence(inbox, relative)
+  def decide(identified, lying_in, relative) do
+    beside = Sidecar.evidence(lying_in, relative)
     class = identified.media_class
 
     %{
