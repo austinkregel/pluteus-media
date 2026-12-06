@@ -23,6 +23,37 @@ end
 config :pluteus, PluteusWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# The library roots (spec-04 §4.7), in development as in production. Optional: unset,
+# a deployment keeps no library outside itself. Each root as name:path:days, separated
+# by semicolons, where days is how often its files are verified:
+#
+#     LIBRARY_ROOTS="music:/library/music:180;shows:/library/shows:365"
+#
+# A test run configures roots of its own, so the variable is not read for one, even
+# where the container it runs in states it.
+with env when env != :test <- config_env(),
+     stated when is_binary(stated) <- System.get_env("LIBRARY_ROOTS") do
+  library_roots =
+    for entry <- String.split(stated, ";", trim: true) do
+      case String.split(entry, ":") do
+        [name, path, days] ->
+          %{
+            name: name,
+            path: path,
+            verification_interval_seconds: String.to_integer(days) * 86_400
+          }
+
+        _malformed ->
+          raise """
+          environment variable LIBRARY_ROOTS has an entry that is not name:path:days.
+          The entry was #{inspect(entry)}.
+          """
+      end
+    end
+
+  config :pluteus, Pluteus.Library, roots: library_roots
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||
@@ -117,36 +148,6 @@ if config_env() == :prod do
       """
 
   config :pluteus, Pluteus.Ingest, inbox: inbox
-
-  # Optional. Each root as name:path:days, separated by semicolons, where days is how
-  # often its files are verified:
-  #
-  #     LIBRARY_ROOTS="music:/library/music:180;shows:/library/shows:365"
-  library_roots =
-    case System.get_env("LIBRARY_ROOTS") do
-      nil ->
-        []
-
-      stated ->
-        for entry <- String.split(stated, ";", trim: true) do
-          case String.split(entry, ":") do
-            [name, path, days] ->
-              %{
-                name: name,
-                path: path,
-                verification_interval_seconds: String.to_integer(days) * 86_400
-              }
-
-            _malformed ->
-              raise """
-              environment variable LIBRARY_ROOTS has an entry that is not name:path:days.
-              The entry was #{inspect(entry)}.
-              """
-          end
-        end
-    end
-
-  config :pluteus, Pluteus.Library, roots: library_roots
 
   sidecar_url =
     System.get_env("SIDECAR_URL") ||
