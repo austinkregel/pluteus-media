@@ -151,23 +151,57 @@ defmodule Pluteus.Assets do
   unchanged through the window so that restoring it is exact, and that promise
   is only as good as the check behind it.
 
+  A file in a library root is checked only while it is the file its acquisition
+  recorded: at its path, with the size and modification time it had then. One whose
+  size or time changed was replaced by whatever maintains the root, and one no longer
+  at its path was taken away by it; neither is damage, and [spec-04] §4.9's next pass
+  records what each is. Nothing is recorded of either here, and the answer says which
+  it was. The size and time are looked at again once the bytes are read, so a file
+  replaced while it was being read is not taken for one whose bytes changed under it.
+  A root that is not mounted raises, naming the root, before anything is read.
+
   Raises for a digest algorithm this system cannot compute. A digest nothing can
   check is not an unverified asset but an unverifiable one, and that is a
   defect in the record, not an outcome of reading it.
   """
-  @spec verify(Ecto.UUID.t(), DateTime.t()) :: {:ok, map()} | {:error, atom(), term(), map()}
+  @spec verify(Ecto.UUID.t(), DateTime.t()) ::
+          {:ok, map()} | {:error, atom(), term(), map()} | {:not_checked, :replaced | :gone}
   def verify(asset_id, now \\ DateTime.utc_now()) do
     asset = Repo.get!(Asset, asset_id)
+
+    if Storage.library?(asset.location),
+      do: verify_in_library(asset, Repo.get!(Acquisition, asset.id), now),
+      else: record_verification(asset_id, read_against_digest(asset), now)
+  end
+
+  defp verify_in_library(asset, recorded, now) do
+    with :as_recorded <- as_recorded(asset.location, recorded),
+         outcome = read_against_digest(asset),
+         :as_recorded <- as_recorded(asset.location, recorded) do
+      record_verification(asset.id, outcome, now)
+    else
+      :unreadable -> record_verification(asset.id, :unreadable, now)
+      {:not_checked, _why} = not_checked -> not_checked
+    end
+  end
+
+  defp as_recorded(location, %Acquisition{size: size, mtime: mtime}) do
+    case Storage.stat(location) do
+      {:ok, %{size: ^size, mtime: ^mtime}} -> :as_recorded
+      {:ok, _changed} -> {:not_checked, :replaced}
+      {:error, :enoent} -> {:not_checked, :gone}
+      {:error, _reason} -> :unreadable
+    end
+  end
+
+  defp read_against_digest(asset) do
     expected = String.downcase(asset.digest)
 
-    outcome =
-      case Storage.digest(asset.location, algorithm!(asset.digest_algorithm)) do
-        {:ok, ^expected} -> :verified
-        {:ok, _other} -> :mismatched
-        {:error, _reason} -> :unreadable
-      end
-
-    record_verification(asset_id, outcome, now)
+    case Storage.digest(asset.location, algorithm!(asset.digest_algorithm)) do
+      {:ok, ^expected} -> :verified
+      {:ok, _other} -> :mismatched
+      {:error, _reason} -> :unreadable
+    end
   end
 
   defp algorithm!("sha-256"), do: :sha256
