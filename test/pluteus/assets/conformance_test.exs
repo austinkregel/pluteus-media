@@ -876,6 +876,36 @@ defmodule Pluteus.Assets.ConformanceTest do
     end
   end
 
+  describe "19. The backup copies no original in a library root, and holds the records of it" do
+    test "the record, its roles and its checks are held; its bytes are not copied; its master's are",
+         %{letter: letter} do
+      in_library = stored!(letter.id)
+      master = stored!(letter.id, roles: [normalized: "standardized-master"])
+      owned = stored!(letter.id)
+
+      Repo.update_all(from(a in Asset, where: a.id == ^in_library.id),
+        set: [location: "library:letters:1943/1943-04-12.tiff"]
+      )
+
+      {:ok, _} = Assets.record_verification(in_library.id, :verified)
+
+      records = ids(Repo.all(Backup.selection("assets")))
+      copied = ids(Repo.all(Backup.bytes()))
+
+      assert Enum.all?([in_library.id, master.id, owned.id], &(&1 in records))
+      refute in_library.id in copied
+      assert master.id in copied
+      assert owned.id in copied
+
+      assert Enum.any?(Repo.all(Backup.selection("asset_roles")), &(&1.asset_id == in_library.id))
+
+      assert Enum.any?(
+               Repo.all(Backup.selection("verifications")),
+               &(&1.asset_id == in_library.id)
+             )
+    end
+  end
+
   defp works_of(manifestation_id) do
     manifestation_id
     |> Catalog.expressions_in()
