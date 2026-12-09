@@ -288,13 +288,13 @@ defmodule PluteusWeb.Pairs do
   end
 
   defp happened(%Candidate{decision: nil, signal: :digest}, [left, right], _words),
-    do: "#{left.label} and #{right.label} hold the same bytes. Nobody has decided."
+    do: "#{left.label} and #{right.label} hold the same bytes."
 
   defp happened(%Candidate{decision: nil, signal: :external_identifier}, [left, right], _words),
-    do: "#{left.label} and #{right.label} carry one identifier. Nobody has decided."
+    do: "#{left.label} and #{right.label} carry one identifier."
 
   defp happened(%Candidate{decision: nil}, [left, right], _words),
-    do: "#{left.label} and #{right.label} may be the same. Nobody has decided."
+    do: "#{left.label} and #{right.label} may be the same."
 
   defp happened(%Candidate{decision: level, signal: :matching}, [left, right], words)
        when level in @levels do
