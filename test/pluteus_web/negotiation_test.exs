@@ -401,8 +401,9 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ "1 other version"
       assert html =~ ~s(href="#entity-band-5")
 
-      # Nothing tells the two apart, so the page says that nobody chose the one that plays.
-      assert html =~ "nobody has chosen, so the first plays"
+      # Nothing tells the two apart, so the page says the first plays and why.
+      assert html =~ "can't be told apart, so the first plays."
+      refute html =~ "nobody has chosen"
     end
 
     test "a kind §8.1 defines no resolution over carries no band", %{
