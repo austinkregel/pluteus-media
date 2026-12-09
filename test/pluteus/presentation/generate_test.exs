@@ -43,6 +43,16 @@ defmodule Pluteus.Presentation.GenerateTest do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
+  # What is left beside a subject's artefacts of the bytes copied out to make them.
+  defp copied_out(subject, kind) do
+    subject
+    |> Presentation.location_for(kind, 0, "any")
+    |> Storage.path()
+    |> Path.dirname()
+    |> Path.join("#{subject}-#{kind}-*")
+    |> Path.wildcard()
+  end
+
   defp generated!(inbox, bytes, profile, name \\ "photos/holiday/IMG_0001.jpg") do
     [photo] = ingest!(inbox, %{name => bytes})
     subject = manifestation_of(photo)
@@ -160,7 +170,7 @@ defmodule Pluteus.Presentation.GenerateTest do
       {:ok, made} = Generate.run(subject, "image-640", 0)
       on_exit(fn -> Storage.delete(made.location) end)
 
-      refute Storage.exists?(Presentation.location_for(subject, "page", 0, "png"))
+      assert copied_out(subject, "page") == []
     end
   end
 
@@ -185,7 +195,29 @@ defmodule Pluteus.Presentation.GenerateTest do
       {:ok, made} = Generate.run(subject, "image-160")
       on_exit(fn -> Storage.delete(made.location) end)
 
-      refute Storage.exists?(Presentation.location_for(subject, "picture", 0, "mjpeg"))
+      assert copied_out(subject, "picture") == []
+    end
+
+    # Every graded width of one holding is queued at once, and a surface may ask for one
+    # while its job runs: each is drawn from a copy of its own, and removes only that.
+    test "every width drawn at once from one picture is made", %{inbox: inbox} do
+      [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
+      subject = manifestation_of(track)
+      runs = List.flatten(List.duplicate(Enum.map(Registry.image_profiles(), & &1["name"]), 8))
+
+      made =
+        runs
+        |> Task.async_stream(&Generate.run(subject, &1),
+          max_concurrency: length(runs),
+          ordered: true,
+          timeout: 60_000
+        )
+        |> Enum.map(fn {:ok, run} -> run end)
+
+      for {:ok, asset} <- made, do: on_exit(fn -> Storage.delete(asset.location) end)
+
+      assert Enum.all?(made, &match?({:ok, _asset}, &1)), inspect(made, pretty: true)
+      assert copied_out(subject, "picture") == []
     end
 
     test "a file embedding no picture has no image", %{inbox: inbox} do
