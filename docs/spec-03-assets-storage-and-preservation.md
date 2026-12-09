@@ -2,7 +2,7 @@
 
 **Specification 03**
 **Status:** Draft
-**Version:** 0.3
+**Version:** 0.4
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived Data)
 **Obsoletes:** nothing
 
@@ -207,6 +207,15 @@ Each library root carries a verification interval of its own ([spec-04] §4.7),
 which its assets take in place of the interval for their broad class. Verifying
 a root reads every byte in it over a network share, and the household sets how
 often that is worth doing separately from the storage the deployment owns.
+
+An asset adopted in a library root has been verified once already when it is
+placed. Adoption reads every byte of the file where it lies to take the digest
+the asset records ([spec-04] §4.8), and placement takes that digest only while
+the file still has the size and modification time it had when it was read. That
+read is the asset's first verification, recorded as one with the time adoption
+recorded the file, and its interval runs from then. Reading the file again at
+once would find only what adoption has just found, at the cost of reading the
+whole root a second time.
 
 ### 5.4 What detection does not do
 
@@ -480,6 +489,9 @@ than building one per media type.
     modification time changed is not.
 19. The deployment's backup excludes acquired originals in a library root and
     includes the catalog's records of them.
+20. An asset adopted in a library root is placed with a verification recorded at
+    the time adoption read it, and is not reported unverified until its root's
+    interval has passed from then.
 
 ---
 
