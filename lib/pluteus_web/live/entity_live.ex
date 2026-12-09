@@ -1042,7 +1042,7 @@ defmodule PluteusWeb.EntityLive do
           </p>
 
           <p :if={@action.by == :tied} class="mt-1 text-body-sm text-on-surface-muted">
-            {length(@action.tied)} of these versions can't be told apart, and nobody has chosen, so the first plays.
+            {length(@action.tied)} of these versions can't be told apart, so the first plays.
           </p>
         </section>
 
