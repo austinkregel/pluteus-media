@@ -77,10 +77,11 @@ defmodule PluteusWeb.FindingsPairsTest do
                "Proposed by a principal with no person of its own"
              )
 
-      assert has_element?(live, "#pair-#{pair.id}", "may be the same. Nobody has decided.")
+      assert has_element?(live, "#pair-#{pair.id}", "may be the same.")
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.left_id}")
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.right_id}")
-      assert html =~ "One pair nobody has decided."
+      assert html =~ "One pair to decide."
+      refute html =~ ~r/nobody has decided/i
       assert has_element?(live, "#rail-findings", "1 finding")
     end
 
