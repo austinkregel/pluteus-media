@@ -142,7 +142,8 @@ defmodule PluteusWeb.SameAgentTest do
          %{conn: conn, pair: pair, named: named} do
       {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
 
-      assert has_element?(live, "#pair-#{pair.id}", "Two artists may be one. Nobody has decided.")
+      assert has_element?(live, "#pair-#{pair.id}", "Two artists may be one.")
+      refute has_element?(live, "#pair-#{pair.id}", "Nobody has decided")
 
       assert has_element?(
                live,
