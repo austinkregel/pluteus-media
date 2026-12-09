@@ -554,6 +554,25 @@ defmodule Pluteus.Library.AdoptTest do
   end
 
   describe "verifying a file where it lies ([spec-03] §5.4)" do
+    test "a file placed from a root was checked once when adoption read it, and one from the inbox was not",
+         %{music: music} do
+      {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+      read_at = adopted.inserted_at
+
+      assert [%{outcome: :verified, occurred_at: ^read_at}] = Assets.verifications_of(adopted.id)
+      assert %Asset{verified_at: ^read_at} = Repo.get!(Asset, adopted.id)
+      refute adopted.id in Enum.map(Assets.unverified(), & &1.id)
+
+      inbox = inbox!()
+      drop!(inbox, "An Artist/Another Album/01.flac", media!(:flac, tags: track_tags(2)))
+      [from_inbox] = acquired(acquire_settled!(inbox))
+      place_all!(inbox)
+
+      assert Assets.verifications_of(from_inbox) == []
+      assert %Asset{verified_at: nil} = Repo.get!(Asset, from_inbox)
+      assert from_inbox in Enum.map(Assets.unverified(), & &1.id)
+    end
+
     test "bytes changed under the same size and time are a mismatch, and the file stays",
          %{music: music} do
       relative = "An Artist/An Album/01.flac"
@@ -570,7 +589,7 @@ defmodule Pluteus.Library.AdoptTest do
 
       assert :ok = perform_job(VerifyAsset, %{asset_id: adopted.id})
 
-      assert [:verified, :mismatched] =
+      assert [:verified, :verified, :mismatched] =
                Enum.map(Assets.verifications_of(adopted.id), & &1.outcome)
 
       pass_at!(@settle * 2)
@@ -586,6 +605,7 @@ defmodule Pluteus.Library.AdoptTest do
       {adopted, _item} = placed_track!(music, relative, 1)
       path = Path.join(music.path, relative)
       bytes = File.read!(path)
+      adoption_read = Assets.verifications_of(adopted.id)
 
       File.write!(path, bytes <> "a longer file")
       File.touch!(path, adopted.mtime)
@@ -597,30 +617,32 @@ defmodule Pluteus.Library.AdoptTest do
       File.touch!(path, adopted.mtime + 60)
 
       assert {:not_checked, :replaced} = Assets.verify(adopted.id)
-      assert Assets.verifications_of(adopted.id) == []
+      assert Assets.verifications_of(adopted.id) == adoption_read
     end
 
     test "a file gone before a pass noticed is not reported unreadable", %{music: music} do
       relative = "An Artist/An Album/01.flac"
       {adopted, _item} = placed_track!(music, relative, 1)
+      adoption_read = Assets.verifications_of(adopted.id)
       File.rm!(Path.join(music.path, relative))
 
       assert {:cancel, :gone_from_its_library_root} =
                perform_job(VerifyAsset, %{asset_id: adopted.id})
 
-      assert Assets.verifications_of(adopted.id) == []
+      assert Assets.verifications_of(adopted.id) == adoption_read
     end
 
     test "a check in a root that is not mounted fails naming it, and records nothing",
          %{music: music} do
       {adopted, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
+      adoption_read = Assets.verifications_of(adopted.id)
       File.rm!(Path.join(music.path, Mount.sentinel()))
 
       error =
         assert_raise NotMountedError, fn -> perform_job(VerifyAsset, %{asset_id: adopted.id}) end
 
       assert error.message =~ "The library root music is not mounted."
-      assert Assets.verifications_of(adopted.id) == []
+      assert Assets.verifications_of(adopted.id) == adoption_read
     end
 
     test "the schedule queues every other file, then names the root that is not mounted",
@@ -631,6 +653,13 @@ defmodule Pluteus.Library.AdoptTest do
       {in_music, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
       {in_films, _item} = placed_track!(films, "An Artist/Another Album/01.flac", 2)
       File.rm!(Path.join(films.path, Mount.sentinel()))
+
+      # Both were checked when adoption read them; their roots' interval has since passed.
+      long_ago = DateTime.add(DateTime.utc_now(), -(music.verification_interval_seconds + 1))
+
+      Repo.update_all(from(a in Asset, where: a.id in ^[in_music.id, in_films.id]),
+        set: [verified_at: long_ago]
+      )
 
       error = assert_raise NotMountedError, fn -> perform_job(ScheduleVerification, %{}) end
       assert error.message =~ "The library root films is not mounted."
