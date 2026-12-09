@@ -172,7 +172,7 @@ defmodule Pluteus.Presentation.Generate do
   defp picture(subject_id, source) do
     with {:ok, probe} <- probed(source),
          %{} = stream <- Streams.attached_picture(probe) || {:error, "picture_not_held", %{}} do
-      at = Presentation.location_for(subject_id, "picture", 0, stream["codec_name"])
+      at = Presentation.location_for(subject_id, scratch("picture"), 0, stream["codec_name"])
       target = Storage.path(at)
       File.mkdir_p!(Path.dirname(target))
 
@@ -214,7 +214,7 @@ defmodule Pluteus.Presentation.Generate do
   defp taken(subject_id, source, entry, ordinal, _pages) do
     case Archive.read(source.location, entry, @page_ceiling) do
       {:ok, bytes} ->
-        at = Presentation.location_for(subject_id, "page", ordinal, extension_of(entry))
+        at = Presentation.location_for(subject_id, scratch("page"), ordinal, extension_of(entry))
         Storage.put(at, bytes)
 
         {:ok, at, true}
@@ -225,6 +225,12 @@ defmodule Pluteus.Presentation.Generate do
   end
 
   defp extension_of(entry), do: entry |> Path.extname() |> String.trim_leading(".")
+
+  # Bytes copied out to make a derivative are named for the one run that copied them. Every
+  # graded width of a holding is queued at once, and a surface may draw one while a job
+  # draws another, so a name shared by the runs is a file one of them removes while another
+  # is still reading it.
+  defp scratch(kind), do: "#{kind}-#{Ecto.UUID.generate()}"
 
   # §11.2. Past §20's threshold a graded profile either throws away what the scan was
   # made for or sends the whole thing to look at one corner, so the pyramid is built
