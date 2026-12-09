@@ -467,6 +467,7 @@ defmodule Pluteus.Ingest.Place do
         automatic(Path.basename(acquisition.inbox_path))
       )
 
+    :ok = first_check(acquisition)
     record_probe(acquisition)
 
     # The part belongs to the reading before the reading is measured, because the sum is
@@ -859,6 +860,18 @@ defmodule Pluteus.Ingest.Place do
         automatic(Path.basename(acquisition.inbox_path))
       )
 
+    first_check(acquisition)
+  end
+
+  # [spec-03] §5.3: adoption read every byte of a library file where it lies to take the
+  # digest the asset now records, and `Catalog.measure_in_place/2` took that digest only
+  # because the file still has the size and modification time it had then. That read is
+  # the asset's first check, dated when adoption recorded the file. A file from the inbox
+  # was measured after it was moved into storage, and is checked on the schedule.
+  defp first_check(%Acquisition{root: nil}), do: :ok
+
+  defp first_check(%Acquisition{id: id, inserted_at: read_at}) do
+    {:ok, _recorded} = Assets.record_verification(id, :verified, read_at)
     :ok
   end
 
