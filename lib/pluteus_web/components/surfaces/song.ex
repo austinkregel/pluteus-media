@@ -270,7 +270,7 @@ defmodule PluteusWeb.Surfaces.Song do
       >
         <.icon name="hero-question-mark-circle-mini" class="mt-0.5 shrink-0" />
         <span>
-          {Words.capitalized(Words.number(length(@page.selection.tied)))} of these {@icon.counted} can't be told apart, and nobody has chosen, so {where(
+          {Words.capitalized(Words.number(length(@page.selection.tied)))} of these {@icon.counted} can't be told apart, so {where(
             @page.playing
           )} plays. Play that one from now on?
         </span>
@@ -561,7 +561,7 @@ defmodule PluteusWeb.Surfaces.Song do
   defp plays(:chosen), do: "plays for you, as you chose"
   defp plays(:nearest), do: "plays now, being nearest what the song is"
   defp plays(:preferred), do: "plays now, in the language you prefer"
-  defp plays(:tied), do: "plays now, though nobody chose it"
+  defp plays(:tied), do: "plays now, being first of those alike"
   defp plays(:only), do: "the only one"
 
   defp where(%{places: [%{album: nil} | _rest]}), do: "the file on its own"
