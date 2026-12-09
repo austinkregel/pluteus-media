@@ -70,6 +70,7 @@
   "trickplay": {
     "name": "trickplay-320",
     "classes": ["video"],
+    "companion_kinds": [],
     "frame_interval_ms": 10000,
     "frame_width": 320,
     "tile_columns": 10,
@@ -81,6 +82,7 @@
   "key_frame": {
     "name": "keyframe",
     "classes": ["video"],
+    "companion_kinds": [],
     "regime": "proportional",
     "proportion": 0.1,
     "minimum_ms": 10000,
