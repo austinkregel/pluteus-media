@@ -340,7 +340,8 @@ the file somewhere that says what it is.
 
 A file whose digest equals another acquisition's is a new acquisition and a
 candidate for spec-03 §8, as in §4.4. Placement, normalization and analysis then
-proceed as they do for a file taken from the inbox.
+proceed as they do for a file taken from the inbox, except that placement records
+the read step 1 made as the asset's first verification (spec-03 §5.3).
 
 ### 4.9 What the tools maintaining a root change
 
