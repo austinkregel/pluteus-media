@@ -484,7 +484,7 @@ defmodule PluteusWeb.FindingsLive do
 
   defp outstanding(pairs, equations, findings, damaged, unverified) do
     [
-      counted(length(pairs), "pair nobody has decided", "pairs nobody has decided"),
+      counted(length(pairs), "pair to decide", "pairs to decide"),
       counted(length(equations), "thing matching did", "things matching did"),
       counted(length(findings), "finding", "findings"),
       counted(damaged, "file a check found damaged", "files a check found damaged"),
