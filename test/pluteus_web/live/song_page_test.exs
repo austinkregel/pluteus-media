@@ -78,12 +78,15 @@ defmodule PluteusWeb.SongPageTest do
   end
 
   describe "§8.1. Two recordings nothing tells apart are asked about once" do
-    test "the question says nobody chose, and Yes records this person's answer",
+    test "the question says which plays and why, and Yes records this person's answer",
          %{conn: conn, work: work} do
       live = opened(conn, work)
 
-      assert has_element?(live, "#song-tie", "Two of these recordings can't be told apart")
-      assert has_element?(live, "#song-tie", "the file on its own plays")
+      assert has_element?(
+               live,
+               "#song-tie",
+               "Two of these recordings can't be told apart, so the file on its own plays."
+             )
 
       live |> element("#song-tie-yes") |> render_click()
 
@@ -121,7 +124,7 @@ defmodule PluteusWeb.SongPageTest do
       assert has_element?(
                live,
                "#song-version-#{first}-said",
-               "Kind not said · plays now, though nobody chose it"
+               "Kind not said · plays now, being first of those alike"
              )
 
       live |> element("#song-choosing") |> render_change(%{"expression" => second})
