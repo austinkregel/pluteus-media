@@ -275,17 +275,16 @@ defmodule PluteusWeb.AgentPairs do
   defp happened(%Candidate{decision: nil, signal: :shared_name}, halves, noun) do
     case Enum.find_value(halves, & &1.source) do
       nil ->
-        "Two #{nouns(noun)} carry the same name. A name shared is not proof they are one. " <>
-          "Nobody has decided."
+        "Two #{nouns(noun)} carry the same name. A name shared is not proof they are one."
 
       source ->
         "The #{noun} #{source} identifies and #{article(noun)} #{noun} the files' tags name " <>
-          "carry the same name. A name shared is not proof they are one. Nobody has decided."
+          "carry the same name. A name shared is not proof they are one."
     end
   end
 
   defp happened(%Candidate{decision: nil}, _halves, noun),
-    do: "Two #{nouns(noun)} may be one. Nobody has decided."
+    do: "Two #{nouns(noun)} may be one."
 
   defp happened(%Candidate{decision: :same_agent}, [left, right], noun),
     do:
