@@ -21,6 +21,15 @@ defmodule Pluteus.Presentation.RegistryTest do
     assert Enum.all?(names, &is_binary/1)
   end
 
+  test "every profile says which classes and which companion kinds it applies to" do
+    for profile <- Registry.profiles() do
+      assert is_list(Map.fetch!(profile, "classes")), profile["name"]
+      companion_kinds = Map.fetch!(profile, "companion_kinds")
+      assert is_list(companion_kinds), profile["name"]
+      assert companion_kinds -- Ingest.companion_kinds() == [], profile["name"]
+    end
+  end
+
   test "every image profile carries a width, a format and what it is for" do
     for profile <- Registry.image_profiles() do
       assert is_integer(profile["width"]) and profile["width"] > 0
