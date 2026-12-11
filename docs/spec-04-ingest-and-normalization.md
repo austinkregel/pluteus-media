@@ -1165,6 +1165,15 @@ deployment, as child processes of the application holding its database
 credentials, a parser defect reaches everything the deployment can reach. Every
 tool SHOULD run with bounded time and memory.
 
+An XML document read from outside — a sidecar, a document inside a container, a
+publication's own files — MUST NOT have anything it names opened, and one that
+declares an external entity, or a document type by a system identifier, is refused
+with the identifier it named. Entity expansion is bounded in depth and the parse in
+time. The exception is a document type naming one of the definitions the W3C
+publishes for XHTML, which a publication's chapters declare as a matter of form: the
+ingest registry lists them, and such a document is read, with nothing it names
+fetched.
+
 Resolving credits (§6.4) is the one place ingest reaches outside the
 household. Each lookup tells MusicBrainz an artist identifier the household
 holds, and so, over a library, which artists it holds. A deployment that must not
