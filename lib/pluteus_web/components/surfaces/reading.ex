@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Reading do
 
   use PluteusWeb, :html
 
+  alias Pluteus.Preferences.Registry, as: Preferences
   alias PluteusWeb.Settings
 
   @prefix "reading_"
@@ -32,20 +33,29 @@ defmodule PluteusWeb.Surfaces.Reading do
   def keys, do: Settings.keys(:reading)
 
   @doc """
-  The declarations long-form text is set with, from the preferences a principal holds.
+  The declarations long-form text is set with, from the preferences a principal holds
+  and the text being set.
 
   A face and a theme are named rather than measured, so each is matched against the
   registry's own values and an unrecognised one raises: a value the domain does not
   carry has reached the store, and a column of unstyled text would not say so.
+
+  The measure is the one chosen, except where the text breaks its own lines. A file
+  written with a break every seventy characters, set at a measure of fifty-five, wraps
+  each of its lines and then breaks it, so every line ends in a fragment. Where the
+  longest line of the text is longer than the measure chosen and no longer than the
+  longest a person may choose, the column is as wide as that line, so the text's own
+  breaks are the only ones. A text whose lines are whole paragraphs runs longer than
+  any measure, and is set at the one chosen.
   """
-  @spec prose_style(%{String.t() => String.t()}) :: String.t()
-  def prose_style(held) do
+  @spec prose_style(%{String.t() => String.t()}, String.t()) :: String.t()
+  def prose_style(held, text) do
     Enum.map_join(
       [
         {"font-family", "var(--font-#{family(held["reading_face"])})"},
         {"font-size", "calc(var(--sys-type-reading) * #{proportion(held["reading_size"])})"},
         {"line-height", held["reading_line_height"]},
-        {"max-width", "#{held["reading_measure"]}ch"},
+        {"max-width", measure(held, text)},
         {"letter-spacing", "#{held["reading_letter_spacing"]}em"},
         {"word-spacing", "#{held["reading_word_spacing"]}em"},
         {"text-align", alignment(held["reading_alignment"])},
@@ -65,6 +75,24 @@ defmodule PluteusWeb.Surfaces.Reading do
   defp reading_theme("interface"), do: nil
   defp reading_theme("dark"), do: "dark"
   defp reading_theme("light"), do: "light"
+
+  # A line is as wide as its characters, each with the letter spacing added, and its
+  # spaces with the word spacing added: the same arithmetic the browser sets it by.
+  defp measure(held, text) do
+    chosen = String.to_integer(held["reading_measure"])
+    %{"maximum" => longest_offered} = Preferences.domain("reading_measure")
+    line = text |> String.split("\n") |> Enum.max_by(&String.length/1)
+    characters = String.length(line)
+
+    if characters > chosen and characters <= longest_offered do
+      spaces = length(String.split(line, " ")) - 1
+
+      "calc(#{characters}ch + #{characters} * #{held["reading_letter_spacing"]}em + " <>
+        "#{spaces} * #{held["reading_word_spacing"]}em)"
+    else
+      "#{chosen}ch"
+    end
+  end
 
   defp family("sans"), do: "sans"
   defp family("serif"), do: "serif"
