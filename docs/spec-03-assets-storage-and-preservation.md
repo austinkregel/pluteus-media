@@ -2,7 +2,7 @@
 
 **Specification 03**
 **Status:** Draft
-**Version:** 0.4
+**Version:** 0.5
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived Data)
 **Obsoletes:** nothing
 
@@ -344,7 +344,10 @@ household may have deliberate reasons for both.
 ### 8.3 Resolution is a decision, not a rule
 
 Deduplication MUST produce candidate pairs for a person to resolve. It MUST NOT
-merge, delete, or re-point references automatically.
+merge, delete, or re-point references automatically, with one exception: an agent
+a source identifies and an agent known only by the name the files gave it,
+carrying exactly the same name, are one agent, and detection decides the pair
+*same agent* itself ([spec-05] §10). That decision is changed as any other is.
 
 A candidate is raised by one of §8.2's signals, by matching ([spec-05] §8.5), or
 by a member, who MAY propose a pair no signal found — two scans of one letter
@@ -468,8 +471,9 @@ than building one per media type.
 10. Derived assets and derived annotations are excluded from backup; the catalog
     is included.
 11. Two byte-identical assets of one digital item are not reported as duplicates.
-12. Deduplication produces candidates and never merges automatically; a resolved
-    decision survives a subsequent detection run.
+12. Deduplication produces candidates and never merges automatically, save the
+    two agents of one name [spec-05] §10 makes one; a resolved decision survives
+    a subsequent detection run.
 13. A decision names one of *same holding*, *same manifestation*, *same
     expression*, *same work*, *same agent* or *distinct*, and resolving it moves children under
     the surviving res, recycles only what is left holding nothing, purges
