@@ -83,7 +83,7 @@ defmodule Pluteus.Presentation.Generate do
     pyramid: "1",
     key_frame: "1",
     image: "1",
-    text: "1"
+    text: "2"
   }
 
   @doc """
