@@ -386,13 +386,17 @@ defmodule PluteusWeb.Transport do
       phx-click="transport-queue"
       aria-expanded={to_string(@queue_open?)}
       aria-controls="transport-queue"
-      aria-label={"The queue, #{length(@showing.queue)} entries"}
+      aria-label={queue_said(length(@showing.queue))}
       class={control()}
     >
       <.icon name="hero-queue-list-mini" />
     </button>
     """
   end
+
+  defp queue_said(0), do: "The queue, empty"
+  defp queue_said(1), do: "The queue, 1 entry"
+  defp queue_said(count), do: "The queue, #{count} entries"
 
   # A native range with a step: §17.5 forbids requiring a drag, and A.2.7 assigns
   # semantic colour from element semantics, which a div with a role does not receive.
