@@ -422,6 +422,66 @@ defmodule PluteusWeb.PresentationTest do
       assert conn.status == 404
     end
 
+    test "an artefact a tool could not make is not asked for until its finding is cleared",
+         %{conn: conn, inbox: inbox, principal: principal} do
+      {_photo, manifestation} = a_photograph(inbox)
+      path = "/manifestations/#{manifestation}/presentation/image-320"
+
+      finding =
+        Ingest.record_finding(%{
+          stage: :normalize,
+          kind: "derivative_not_generated",
+          permanent: false,
+          detail: %{subject: manifestation, profile: "image-320", ordinal: 0},
+          input_id: manifestation
+        })
+
+      assert get(conn, path).status == 204
+      assert all_enqueued(worker: GeneratePresentationAsset) == []
+      assert Presentation.state(manifestation, "image-320") == {:absent, "attempted_failed"}
+
+      # Another profile of the same subject is a different artefact.
+      assert Presentation.state(manifestation, "image-640") == {:absent, "not_yet_examined"}
+
+      {:ok, _cleared} = Ingest.clear_finding(finding.id, principal.id)
+
+      assert get(conn, path).status == 202
+      assert [_one] = all_enqueued(worker: GeneratePresentationAsset)
+    end
+
+    test "the states of many subjects are each one's own state", %{inbox: inbox} do
+      [made, failed, waiting] =
+        inbox
+        |> ingest!(
+          for n <- 1..3,
+              into: %{},
+              do: {"photos/holiday/IMG_000#{n}.png", StorageFixtures.png("photograph #{n}")}
+        )
+        |> Enum.map(&manifestation_of/1)
+
+      {:ok, %{manifestation: described}} = Catalog.create_work("A Described Photograph")
+
+      held = held!(made, "image-320", Presentation.source_for(made))
+
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "derivative_not_generated",
+        permanent: false,
+        detail: %{subject: failed, profile: "image-320", ordinal: 0},
+        input_id: failed
+      })
+
+      subjects = [made, failed, waiting, described.id]
+      states = Presentation.states(subjects, "image-320")
+
+      assert states[made] == {:held, held}
+      assert states[failed] == {:absent, "attempted_failed"}
+      assert states[waiting] == {:absent, "not_yet_examined"}
+      assert states[described.id] == {:absent, "not_held"}
+
+      for id <- subjects, do: assert(states[id] == Presentation.state(id, "image-320"))
+    end
+
     test "neither absence is in the 4xx or 5xx range", %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
 
