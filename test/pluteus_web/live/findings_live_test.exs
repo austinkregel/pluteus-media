@@ -66,7 +66,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{card} dd", "Extracting the text of a document")
       assert has_element?(live, "#{card} dd", "only its text could not be read")
       assert has_element?(live, "#{card} dd", "in storage")
-      assert has_element?(live, "#{card} dd", "tried again whenever it is next asked for")
+      assert has_element?(live, "#{card} dd", "not made again until this is cleared")
 
       # The raw kind is never what a person reads.
       refute has_element?(live, card, "text_is_not_utf8")
