@@ -36,13 +36,10 @@ defmodule Pluteus.Reading do
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.WorkCreator
-  alias Pluteus.Ingest
-  alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Registry, as: Formats
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Presentation
-  alias Pluteus.Presentation.Asset
   alias Pluteus.Repo
   alias Pluteus.Storage
 
@@ -152,9 +149,9 @@ defmodule Pluteus.Reading do
   """
   @spec read(Ecto.UUID.t()) :: {:read, reading()} | {:absent, String.t()}
   def read(subject_id) do
-    case Presentation.get(subject_id, @profile) do
-      %Asset{} = held -> {:read, divided(Storage.read(held.location))}
-      nil -> {:absent, absence(subject_id)}
+    case Presentation.state(subject_id, @profile) do
+      {:held, held} -> {:read, divided(Storage.read(held.location))}
+      {:absent, state} -> {:absent, state}
     end
   end
 
@@ -220,25 +217,6 @@ defmodule Pluteus.Reading do
         marked_at: annotation.inserted_at
       }
     end
-  end
-
-  # Three absences, in the order the facts settle them. A tool that tried and could not
-  # is what a finding records, so it outranks the absence of an artefact; bytes to read
-  # from mean nobody has looked yet; no bytes at all means the household describes the
-  # holding and does not hold it (spec-01 §5.2).
-  defp absence(subject_id) do
-    cond do
-      failed?(subject_id) -> "attempted_failed"
-      Presentation.source_for(subject_id) -> "not_yet_examined"
-      true -> "not_held"
-    end
-  end
-
-  defp failed?(subject_id) do
-    Enum.any?(
-      Ingest.open_findings_for_input(subject_id),
-      fn %Finding{detail: detail} -> detail["profile"] == @profile end
-    )
   end
 
   defp divided(text) do
