@@ -26,7 +26,6 @@ defmodule PluteusWeb.IiifController do
   alias Pluteus.Presentation.Asset
   alias Pluteus.Presentation.Registry
   alias Pluteus.Presentation.Tiles
-  alias Pluteus.Workers.GeneratePresentationAsset
   alias PluteusWeb.Native
   alias PluteusWeb.Problem
 
@@ -96,18 +95,16 @@ defmodule PluteusWeb.IiifController do
   defp held(subject_id), do: Presentation.get(subject_id, profile())
 
   # The absence of a pyramid is answered the way every other absence is (§11.6): queued
-  # where there are bytes to build one from, and stated where there are not.
+  # where there are bytes to build one from, and stated where there are not or where a
+  # tool tried to build one and could not.
   defp awaited(conn, id) do
     {:ok, subject_id} = Ecto.UUID.cast(id)
     conn = put_resp_header(conn, "presentation-profile", profile())
 
-    case Presentation.source_for(subject_id) do
-      nil ->
-        send_resp(conn, 204, "")
-
-      _source ->
-        {:ok, _job} = GeneratePresentationAsset.queue(subject_id, profile())
-        send_resp(conn, 202, "")
+    case Presentation.ask(subject_id, profile()) do
+      :queued -> send_resp(conn, 202, "")
+      :nothing_to_generate -> send_resp(conn, 204, "")
+      :attempted_failed -> send_resp(conn, 204, "")
     end
   end
 
