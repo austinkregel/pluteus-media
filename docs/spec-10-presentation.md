@@ -883,6 +883,19 @@ A position list exists because reflowable text has no stable coordinate until
 a viewport exists. It is what makes "a third of the way through" answerable
 without the answer changing when the reader changes the font size.
 
+A plain text has no divisions of its own. Its extracted text is divided where
+its paragraphs end, into pages of no more than the presentation registry's
+`plain_text_page` figure in characters; a paragraph longer than that is divided
+where its lines end, and a line longer than that is a page of its own. Nothing
+is cut inside a line. The position list counts those pages, so a reader's
+contents and position over a plain text are the same pages its text is drawn
+in.
+
+A plain text breaks its own lines. Where its longest line is longer than the
+reader's chosen measure and no longer than the widest measure the preferences
+registry allows, the reader widens the measure to that line, so the file's own
+breaks are the only breaks; beyond the widest measure the text re-wraps.
+
 ### 11.6 Generation, retention and eviction
 
 A presentation asset MAY be generated at ingest where it is cheap and
