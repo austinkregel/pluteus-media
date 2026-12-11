@@ -103,16 +103,23 @@ defmodule PluteusWeb.Transport do
           </span>
         </span>
 
-        <.controls
-          showing={@showing}
-          playing?={@playing?}
-          refused?={@refusal != nil}
-          queue_open?={@queue_open?}
-          seek={@seek}
-          unseekable?={@extent == nil or @refusal != nil}
-        />
+        <%!-- Below the breakpoint the volume stays on the line with what is playing, and the
+              controls and the speed each take a line of their own after it: a line of
+              controls that fits whole, rather than one control left alone on a line. --%>
+        <div class="max-sm:order-1 max-sm:w-full">
+          <.controls
+            showing={@showing}
+            playing?={@playing?}
+            refused?={@refusal != nil}
+            queue_open?={@queue_open?}
+            seek={@seek}
+            unseekable?={@extent == nil or @refusal != nil}
+          />
+        </div>
 
-        <.speed :if={Surfaces.spoken_word?(@showing.category)} speed={@speed} />
+        <div :if={Surfaces.spoken_word?(@showing.category)} class="max-sm:order-2 max-sm:w-full">
+          <.speed speed={@speed} />
+        </div>
 
         <span class="hidden grow sm:block"></span>
 
@@ -187,7 +194,7 @@ defmodule PluteusWeb.Transport do
     assigns = assign(assigns, :mark, category && Surfaces.category_icon(category))
 
     ~H"""
-    <span class={[
+    <span id="transport-standing" class={[
       "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md",
       "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
       "bg-surface-base"
@@ -681,7 +688,9 @@ defmodule PluteusWeb.Transport do
 
   # Wraps, so at 320px its buttons go to a second line rather than past an edge the shell
   # clips and nothing scrolls to.
-  defp toolbar, do: "flex flex-wrap items-center gap-1"
+  # No gap below the breakpoint: every control is a 48px target with its own padding, and
+  # the gaps are what pushed the last of them past a phone's width onto a line alone.
+  defp toolbar, do: "flex flex-wrap items-center gap-0 sm:gap-1"
 
   # The touch floor: A.4.2 sizes for the coarsest pointer present, and §4.2 puts a phone
   # in scope. The engaged rung is the strong one because the bar is a raised surface, and
