@@ -484,7 +484,11 @@ defmodule PluteusWeb.Chrome do
       "flex items-center gap-3 pt-4",
       "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
-      <span id="identity-principal" class="grow truncate text-body-md text-on-surface-strong">
+      <%!-- §14.1's statement wraps rather than truncates: cut, it says nobody in particular. --%>
+      <span
+        id="identity-principal"
+        class="min-w-0 grow break-words text-body-md text-on-surface-strong"
+      >
         Acting as <bdi :if={@principal_name}>{@principal_name}</bdi>{if !@principal_name,
           do: who(nil)}
       </span>
@@ -781,13 +785,14 @@ defmodule PluteusWeb.Chrome do
       "bg-surface-raised"
     ]}>
       <%!-- Stacked, so the name takes the width the words before it would, which at 320px
-            is the difference between a name and a few letters of one. --%>
+            is the difference between a name and a few letters of one; and wrapped rather
+            than truncated, so what is left over is read on a second line. --%>
       <span id="top-bar-identity" class="flex min-w-0 grow flex-col">
         <span class="text-body-sm text-on-surface-muted">Acting as</span>
         <span
           id="top-bar-principal"
           dir="auto"
-          class="truncate text-body-sm text-on-surface-strong"
+          class="break-words text-body-sm text-on-surface-strong"
         >
           {who(@principal_name)}
         </span>
