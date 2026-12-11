@@ -19,6 +19,8 @@ defmodule PluteusWeb.TransportLive do
   alias Pluteus.Events
   alias Pluteus.Playback
   alias Pluteus.Preferences
+  alias Pluteus.Presentation
+  alias PluteusWeb.Pictures
   alias PluteusWeb.Transport
 
   @doc """
@@ -83,6 +85,7 @@ defmodule PluteusWeb.TransportLive do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(Pluteus.PubSub, topic(session["principal_id"]))
       Phoenix.PubSub.subscribe(Pluteus.PubSub, tab(socket.transport_pid))
+      :ok = Presentation.subscribe()
     end
 
     {:ok,
@@ -115,6 +118,7 @@ defmodule PluteusWeb.TransportLive do
       <Transport.bar
         :if={@showing}
         showing={@showing}
+        cover={@cover}
         moved={@moved}
         speed={@speed}
         playing?={@playing?}
@@ -241,6 +245,13 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, assign(socket, :playing?, false)}
   end
 
+  # Every picture's attempt ending is announced to every bar, and only the thumbnail's own
+  # changes what this one draws.
+  def handle_info({:presentation, subject}, %{assigns: %{cover: %{subject: subject}}} = socket),
+    do: {:noreply, covered(socket)}
+
+  def handle_info({:presentation, _another}, socket), do: {:noreply, socket}
+
   def handle_info(:offer_tick, %{assigns: %{offering: nil}} = socket), do: {:noreply, socket}
 
   def handle_info(:offer_tick, %{assigns: %{offer_seconds: 1}} = socket) do
@@ -279,8 +290,15 @@ defmodule PluteusWeb.TransportLive do
   defp showing(socket) do
     socket
     |> assign(:showing, Playback.current(socket.assigns.principal_id, socket.assigns.profile))
+    |> covered()
     |> moved()
   end
+
+  # The thumbnail of what is playing, at the width the bar draws it.
+  defp covered(%{assigns: %{showing: nil}} = socket), do: assign(socket, :cover, nil)
+
+  defp covered(%{assigns: %{showing: showing}} = socket),
+    do: assign(socket, :cover, Pictures.of([{:cover, showing.cover}], "image-320")[:cover])
 
   # The element is where the position is while something plays, and a report from it
   # moves nothing here, so the position this renders goes stale as it plays. What the
