@@ -9,6 +9,7 @@ defmodule PluteusWeb.EntityLiveTest do
   """
 
   use PluteusWeb.ConnCase, async: true
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Ecto.Query, only: [from: 2, subquery: 1]
   import Pluteus.IngestFixtures
@@ -24,7 +25,10 @@ defmodule PluteusWeb.EntityLiveTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.SerialKey
   alias Pluteus.MusicFixtures
+  alias Pluteus.Presentation
   alias Pluteus.Repo
+  alias Pluteus.Storage
+  alias Pluteus.Workers.GeneratePresentationAsset
   alias PluteusWeb.Native
 
   setup %{conn: conn} do
@@ -147,12 +151,30 @@ defmodule PluteusWeb.EntityLiveTest do
       assert match?([_one, _two | _more], tracks(library))
     end
 
+    # The width the row draws is asked for by the page, which says it is being made until
+    # it is, and draws it once it is made.
     test "a release that holds a cover is drawn with it", %{conn: conn, album: album} do
       artist = credited_on(conn, album)
 
-      {:ok, _live, html} = live(interface(conn), ~p"/artists/#{artist}")
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+      picture = "#agent-holding-picture-#{album}"
 
-      assert html =~ "/presentation/image-320"
+      assert has_element?(live, ~s|#{picture}-absent[data-state="not_yet_examined"]|)
+      refute has_element?(live, "img#{picture}")
+
+      assert [%{args: %{"subject_id" => cover, "profile" => "image-320"} = args}] =
+               all_enqueued(worker: GeneratePresentationAsset)
+
+      :ok = perform_job(GeneratePresentationAsset, args)
+      made = Presentation.get(cover, "image-320")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      assert has_element?(
+               live,
+               ~s|img#{picture}[src="/manifestations/#{cover}/presentation/image-320"]|
+             )
+
+      refute has_element?(live, "#{picture}-absent")
     end
 
     # §16.2: what the household knows of a holding's bytes is on the holding, and the page
