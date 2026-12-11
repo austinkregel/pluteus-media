@@ -141,6 +141,38 @@ defmodule Pluteus.PublicationTest do
       assert named == ["file:///etc/passwd"]
     end
 
+    # spec-04 §11: a chapter written to XHTML 1.1 declares the W3C's definition as a
+    # matter of form, and is read without it being fetched.
+    test "a chapter declaring a definition the W3C publishes for XHTML is read", %{at: at} do
+      held(at, [
+        {"OEBPS/wrap0000.html",
+         """
+         <?xml version="1.0" encoding="UTF-8"?>
+         <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+         <html xmlns="http://www.w3.org/1999/xhtml"><body><p>It is a truth universally acknowledged</p></body></html>
+         """}
+      ])
+
+      assert {:ok, [text]} = Publication.divisions(at)
+      assert text =~ "It is a truth universally acknowledged"
+    end
+
+    test "a chapter declaring any other definition is refused naming it", %{at: at} do
+      held(at, [
+        {"OEBPS/cover.html",
+         """
+         <?xml version="1.0" encoding="UTF-8"?>
+         <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://192.0.2.1/xhtml11.dtd">
+         <html xmlns="http://www.w3.org/1999/xhtml"><body><p>A cover</p></body></html>
+         """}
+      ])
+
+      assert {:error, {:unreadable, "OEBPS/cover.html", {:names_outside_itself, named}}} =
+               Publication.divisions(at)
+
+      assert named == ["http://192.0.2.1/xhtml11.dtd"]
+    end
+
     test "a spine naming a document the archive does not hold is refused", %{at: at} do
       bytes =
         archive([
