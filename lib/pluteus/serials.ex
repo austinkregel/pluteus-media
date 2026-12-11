@@ -32,8 +32,6 @@ defmodule Pluteus.Serials do
   alias Pluteus.Ingest.Registry, as: Formats
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
-  alias Pluteus.Presentation
-  alias Pluteus.Presentation.Registry
   alias Pluteus.Repo
   alias Pluteus.Representation.ComposedName
 
@@ -52,7 +50,6 @@ defmodule Pluteus.Serials do
           held?: boolean(),
           issued: String.t() | nil,
           extent_ms: non_neg_integer() | nil,
-          poster?: boolean(),
           resumed_ms: non_neg_integer() | nil,
           watched?: boolean()
         }
@@ -108,7 +105,6 @@ defmodule Pluteus.Serials do
     held = held(ids)
     issued = issued(ids)
     extents = extents(ids)
-    posters = Presentation.for_subjects(ids, Map.fetch!(Registry.key_frame(), "name"))
     resumed = resumed(principal_id)
     watched = Events.plays(principal_id, ids, "played")
 
@@ -128,7 +124,6 @@ defmodule Pluteus.Serials do
         held?: MapSet.member?(held, id),
         issued: issued[id],
         extent_ms: extents[id],
-        poster?: Map.has_key?(posters, id),
         resumed_ms: resumed[id],
         watched?: Map.get(watched, id, 0) > 0
       }
