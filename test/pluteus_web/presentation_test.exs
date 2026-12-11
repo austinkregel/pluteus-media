@@ -494,6 +494,26 @@ defmodule PluteusWeb.PresentationTest do
       assert finding.tool_version_id == current_version("text-extracted").id
     end
 
+    # The finding is what holds the artefact back, so a job that fails is not retried
+    # into recording the same failure again.
+    test "a job that could not make its artefact ends, recording one finding",
+         %{inbox: inbox} do
+      [notes] = ingest!(inbox, %{"notes/odd.txt" => <<0xFF, 0xFE, 0x00>>})
+      manifestation = manifestation_of(notes)
+
+      assert {:cancel, "text_is_not_utf8"} =
+               perform_job(GeneratePresentationAsset, %{
+                 subject_id: manifestation,
+                 profile: "text-extracted"
+               })
+
+      assert [_one] =
+               Repo.all(
+                 from f in Ingest.Finding,
+                   where: f.input_id == ^manifestation and f.kind == "text_is_not_utf8"
+               )
+    end
+
     test "the states of many subjects are each one's own state", %{inbox: inbox} do
       [made, failed, waiting] =
         inbox
