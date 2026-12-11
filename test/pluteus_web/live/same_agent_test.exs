@@ -304,8 +304,8 @@ defmodule PluteusWeb.SameAgentTest do
     end
   end
 
-  describe "spec-05 §10. A pair raised for an identical name" do
-    test "is a card saying the name is shared and is no proof", %{
+  describe "spec-05 §10. Two records of an identical name" do
+    test "are one artist, asked of nobody, and the artist says so with Not right?", %{
       conn: conn,
       identified: identified,
       member: member
@@ -320,10 +320,18 @@ defmodule PluteusWeb.SameAgentTest do
       [left, right] = Enum.sort([identified, same])
       pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
 
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, findings, _html} = live(conn, ~p"/findings")
+      refute has_element?(findings, "#pair-#{pair.id}")
 
-      assert has_element?(live, "#pair-#{pair.id}", "Two artists of one name")
-      assert has_element?(live, "#pair-#{pair.id}", "A name shared is not proof they are one.")
+      {:ok, artist, _html} = live(conn, ~p"/artists/#{identified}")
+
+      assert has_element?(
+               artist,
+               "#agent-decided-#{pair.id}",
+               "One artist with #{isolated("Coheed and Cambria")}, since the two carry the same name, joined on"
+             )
+
+      assert has_element?(artist, "#decide-how-#{pair.id}", "Not right?")
     end
   end
 
