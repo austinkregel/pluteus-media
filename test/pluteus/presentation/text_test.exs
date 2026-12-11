@@ -209,6 +209,60 @@ defmodule Pluteus.Presentation.TextTest do
     end
   end
 
+  describe "a plain text is divided where its paragraphs end" do
+    # Forty paragraphs of a thousand characters each, twice the registry's page.
+    defp long_plain do
+      Enum.map_join(1..40, "\n\n", fn n ->
+        String.pad_trailing("Paragraph #{n} ", 1000, "word ")
+      end)
+    end
+
+    test "into pages no longer than the registry's figure" do
+      location = StorageFixtures.stored!("novel.txt", long_plain())
+      limit = Pluteus.Presentation.Registry.plain_text_page()
+
+      {:ok, %{text: text}} = Text.extracted(location, :text)
+      pages = String.split(text, "\f")
+
+      assert [_first, _second | _more] = pages
+      assert Enum.all?(pages, &(String.length(&1) <= limit))
+
+      # Every page begins with a paragraph and ends with one; nothing is cut inside.
+      assert Enum.all?(pages, &String.starts_with?(&1, "Paragraph "))
+      assert Enum.all?(pages, &(not String.ends_with?(&1, "\n")))
+      assert Enum.join(pages, "\n\n") == long_plain()
+    end
+
+    test "the position list begins a page at each division the reader draws" do
+      location = StorageFixtures.stored!("novel.txt", long_plain())
+
+      {:ok, %{text: text}} = Text.extracted(location, :text)
+      {:ok, index} = Text.position_list(location, :text)
+
+      {offsets, total} =
+        text
+        |> String.split("\f")
+        |> Enum.map_reduce(0, fn page, offset -> {offset, offset + String.length(page)} end)
+
+      assert index["pages"] == offsets
+      assert index["total"] == total
+    end
+
+    test "a paragraph longer than a page is divided where its lines end" do
+      line = String.pad_trailing("A line of verse", 99, " and more")
+      lines = List.duplicate(line, 300)
+      location = StorageFixtures.stored!("poem.txt", Enum.join(lines, "\n"))
+      limit = Pluteus.Presentation.Registry.plain_text_page()
+
+      {:ok, %{text: text}} = Text.extracted(location, :text)
+      pages = String.split(text, "\f")
+
+      assert [_first, _second | _more] = pages
+      assert Enum.all?(pages, &(String.length(&1) <= limit))
+      assert pages |> Enum.flat_map(&String.split(&1, "\n")) == lines
+    end
+  end
+
   describe "a reader is chosen from what the bytes are" do
     test "a publication with no readable text is a failure, not an empty transcript" do
       assert {:error, "text_not_extractable", _detail} =
