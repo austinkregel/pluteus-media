@@ -2,11 +2,12 @@ defmodule PluteusWeb.PresentationController do
   @moduledoc """
   A derived artefact, asked for by profile name ([spec-10] §11.1).
 
-  **The absence of a presentation asset is never an error** (§11.6, §16). Both
-  absences are answered in the 2xx range, so that holds on the wire and not only in
-  prose: an artefact that can be generated is `202` with the job queued, and one
-  with nothing to generate from is `204`. A client that treated either as a failure
-  would be reading a status code, not a story the deployment tells about itself.
+  **The absence of a presentation asset is never an error** (§11.6, §16). Every
+  absence is answered in the 2xx range, so that holds on the wire and not only in
+  prose: an artefact that can be generated is `202` with the job queued, and one with
+  nothing to generate from, or one a tool tried to make and could not, is `204`. A
+  client that treated any of them as a failure would be reading a status code, not a
+  story the deployment tells about itself.
 
   The order refusals are taken in is deliberate:
 
@@ -32,7 +33,6 @@ defmodule PluteusWeb.PresentationController do
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Asset
   alias Pluteus.Presentation.Registry
-  alias Pluteus.Workers.GeneratePresentationAsset
   alias PluteusWeb.Native
   alias PluteusWeb.Problem
   alias PluteusWeb.StoredBytes
@@ -162,17 +162,15 @@ defmodule PluteusWeb.PresentationController do
 
   # 202 queues the work and says so; the job's uniqueness is what keeps a page of
   # tiles asking at once from encoding the same artefact many times. 204 queues
-  # nothing, because there is nothing to generate from.
+  # nothing: there is nothing to generate from, or a tool tried and could not, which a
+  # finding says and which asking again would only say again.
   defp awaited(conn, subject_id, profile, ordinal) do
     conn = put_resp_header(conn, "presentation-profile", profile)
 
-    case Presentation.source_for(subject_id) do
-      nil ->
-        send_resp(conn, 204, "")
-
-      _source ->
-        {:ok, _job} = GeneratePresentationAsset.queue(subject_id, profile, ordinal)
-        send_resp(conn, 202, "")
+    case Presentation.ask(subject_id, profile, ordinal) do
+      :queued -> send_resp(conn, 202, "")
+      :nothing_to_generate -> send_resp(conn, 204, "")
+      :attempted_failed -> send_resp(conn, 204, "")
     end
   end
 
