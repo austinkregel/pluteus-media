@@ -125,6 +125,26 @@ defmodule PluteusWeb.BrowserDeviceTest do
       assert [%DeviceRow{label: "Firefox/140.0 at 192.168.1.43"}] = Repo.all(DeviceRow)
     end
 
+    test "a Chromium browser is named by its own token and not the Safari it carries",
+         %{conn: conn} do
+      for {agent, address, named} <- [
+            {"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " <>
+               "Chrome/140.0.0.0 Safari/537.36", "192.168.1.50", "Chrome/140.0.0.0"},
+            {"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " <>
+               "Chrome/140.0.0.0 Mobile Safari/537.36", "192.168.1.51", "Chrome/140.0.0.0"},
+            {"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " <>
+               "(KHTML, like Gecko) Version/18.0 Safari/605.1.15", "192.168.1.52",
+             "Safari/605.1.15"}
+          ] do
+        conn
+        |> Plug.Conn.put_req_header("user-agent", agent)
+        |> Plug.Conn.put_req_header("x-real-ip", address)
+        |> get(~p"/everything")
+
+        assert Repo.get_by!(DeviceRow, label: "#{named} at #{address}")
+      end
+    end
+
     test "a client stating nothing usable is said to have stated nothing", %{conn: conn} do
       # A made-up name would read as something the client claimed.
       conn
