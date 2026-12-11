@@ -7,13 +7,14 @@ defmodule PluteusWeb.Surfaces.Viewer do
   image arrives.
 
   The image is asked for by profile at the manifestation's own address (§11.1), which is
-  why the surface holds a manifestation rather than bytes.
+  why the surface holds a manifestation rather than bytes. Until the widest width is held
+  the box carries the state the picture is in (§5.2), and the widths the browser may
+  choose among are only those held.
   """
 
   use PluteusWeb, :html
 
   alias Pluteus.Presentation.Geometry
-  alias Pluteus.Presentation.Registry, as: Presentation
   alias PluteusWeb.Absence
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
@@ -21,6 +22,14 @@ defmodule PluteusWeb.Surfaces.Viewer do
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :borne, :any, required: true
+
+  attr :viewed, :map,
+    required: true,
+    doc: """
+    The picture at its widest width with the state it is in, and the graded widths held of
+    it, each a registry profile; nil where no file is held.
+    """
+
   attr :facts, :list, required: true
 
   attr :place, :map,
@@ -42,7 +51,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
 
       <div class="flex flex-1 flex-col gap-4 lg:flex-row">
         <div class="flex min-w-0 flex-1 items-start p-4 sm:p-6">
-          <.picture name={@name} borne={@borne} reserved={@reserved} />
+          <.picture name={@name} borne={@borne} viewed={@viewed} reserved={@reserved} />
         </div>
 
         <.beside facts={@facts} place={@place} />
@@ -53,9 +62,10 @@ defmodule PluteusWeb.Surfaces.Viewer do
 
   attr :name, :string, required: true
   attr :borne, :any, required: true
+  attr :viewed, :map, required: true
   attr :reserved, :any, required: true
 
-  defp picture(%{borne: nil} = assigns) do
+  defp picture(%{viewed: nil} = assigns) do
     ~H"""
     <div
       id="viewer-absent"
@@ -71,7 +81,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  defp picture(assigns) do
+  defp picture(%{viewed: %{picture: %{state: {:held, _asset}}}} = assigns) do
     ~H"""
     <div
       id="viewer-picture"
@@ -84,8 +94,8 @@ defmodule PluteusWeb.Surfaces.Viewer do
     >
       <img
         id="viewer-image"
-        src={~p"/manifestations/#{@borne}/presentation/image-2048"}
-        srcset={srcset(@borne)}
+        src={@viewed.picture.at}
+        srcset={srcset(@borne, @viewed.widths)}
         sizes="(min-width: 1024px) 70vw, 100vw"
         alt={@name}
         class="size-full object-contain"
@@ -94,10 +104,29 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  # Every graded width §20 holds, so a browser takes the one its own pixels and density
-  # ask for rather than the largest there is.
-  defp srcset(borne) do
-    Enum.map_join(Presentation.image_profiles(), ", ", fn profile ->
+  defp picture(%{viewed: %{picture: %{state: {:absent, state}}}} = assigns) do
+    assigns = assign(assigns, :state, state)
+
+    ~H"""
+    <div
+      id="viewer-picture-absent"
+      data-state={@state}
+      class={[
+        "flex w-full items-center justify-center gap-2 rounded-md p-10",
+        "border-[length:var(--sys-border-width-component)] border-border-strong",
+        "bg-surface-raised text-body-md text-on-surface-muted"
+      ]}
+      style={@reserved && "aspect-ratio: #{@reserved}"}
+    >
+      <.icon name={Absence.glyph(@state)} /> Picture: {Absence.words(@state)}
+    </div>
+    """
+  end
+
+  # The graded widths held, so a browser takes the one its own pixels and density ask for
+  # rather than the largest there is, and never one that would answer with nothing.
+  defp srcset(borne, widths) do
+    Enum.map_join(widths, ", ", fn profile ->
       "#{~p"/manifestations/#{borne}/presentation/#{profile["name"]}"} #{profile["width"]}w"
     end)
   end
