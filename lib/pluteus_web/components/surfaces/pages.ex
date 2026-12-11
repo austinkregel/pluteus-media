@@ -19,6 +19,8 @@ defmodule PluteusWeb.Surfaces.Pages do
 
   use PluteusWeb, :html
 
+  alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
@@ -131,12 +133,37 @@ defmodule PluteusWeb.Surfaces.Pages do
     """
   end
 
-  # §5.2's three absences, said about the page rather than about what was run over it.
-  # A clause each and no catch-all, so a state added to the vocabulary is worded here
-  # rather than reaching a person as nothing at all.
+  # What went wrong is the finding's own account of it, in the words the findings list
+  # gives it, and so is what may be done about it.
+  defp page(%{shown: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
+    assigns = assign(assigns, :said, FindingWords.of(why))
+
+    ~H"""
+    <div
+      id="page-absent"
+      style={@reserved && "aspect-ratio: #{@reserved}"}
+      class={[
+        "flex w-full max-w-[48rem] flex-col items-center justify-center gap-2 rounded-md p-10",
+        "border-[length:var(--sys-border-width-component)] border-border-strong",
+        "bg-surface-raised text-center"
+      ]}
+    >
+      <p class="text-body-md text-on-surface-strong">
+        This page could not be read from the file.
+      </p>
+      <p id="page-absent-why" class="text-body-md text-on-surface-muted">{@said.happened}</p>
+      <p id="page-absent-remedy" class="text-body-sm text-on-surface-muted">
+        {@said.remedy}
+      </p>
+    </div>
+    """
+  end
+
+  # §5.2's absences other than a failure, said about the page rather than about what was
+  # run over it. A clause each and no catch-all, so a state added to the vocabulary is
+  # worded here rather than reaching a person as nothing at all.
   defp missing("not_held"), do: "No file is held for this, so there is no page to show."
   defp missing("not_yet_examined"), do: "This page is being made."
-  defp missing("attempted_failed"), do: "This page could not be read from the file."
 
   # Every width of this page that is held, so a browser on a narrow screen takes a
   # narrow one. Only the widths that are there: a browser offered one that is not yet
