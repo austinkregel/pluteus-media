@@ -268,7 +268,8 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything?category=photograph,document")
 
-      assert html =~ "Documents and Photographs"
+      assert html =~ "Documents and photographs"
+      refute html =~ "Documents and Photographs"
       refute html =~ ">Everything</h1>"
     end
 
