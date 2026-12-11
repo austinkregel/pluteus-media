@@ -32,6 +32,7 @@ defmodule PluteusWeb.AgentPairs do
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Matching.Registry, as: Matching
+  alias Pluteus.Principals.Principal
   alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Native
@@ -124,15 +125,20 @@ defmodule PluteusWeb.AgentPairs do
 
   @doc """
   What an agent's page says of a decision that it and another are one: the other, who
-  decided it, and when.
+  decided it or, for two joined for carrying one name, that reason, and when.
   """
   @spec decision_said(map(), Ecto.UUID.t(), Profile.t()) :: String.t()
   def decision_said(card, agent_id, profile) do
     [other] = Enum.reject(card.halves, &(&1.id == agent_id))
-    by = Pairs.proposer(card.candidate.decided_by, profile)
     on = Calendar.strftime(card.candidate.decided_at, "%-d %B %Y")
 
-    "One #{card.words.noun} with #{isolated(other.name)}, decided by #{by} on #{on}"
+    if joined_by_name?(card.candidate) do
+      "One #{card.words.noun} with #{isolated(other.name)}, since the two carry the same " <>
+        "name, joined on #{on}"
+    else
+      by = Pairs.proposer(card.candidate.decided_by, profile)
+      "One #{card.words.noun} with #{isolated(other.name)}, decided by #{by} on #{on}"
+    end
   end
 
   defp named_like(typed, except) do
@@ -246,9 +252,6 @@ defmodule PluteusWeb.AgentPairs do
   defp nouns("person"), do: "people"
   defp nouns(noun), do: noun <> "s"
 
-  defp article(<<first::utf8, _rest::binary>>) when first in ~c"aeiou", do: "an"
-  defp article(_noun), do: "a"
-
   @doc """
   What a finder says it found for what was typed, which is also what the page announces:
   how many, or that nobody else carries a name holding it. Nothing typed says nothing.
@@ -272,27 +275,28 @@ defmodule PluteusWeb.AgentPairs do
   defp attempted(%Candidate{signal: :shared_name}, noun, _profile),
     do: "Two #{nouns(noun)} of one name"
 
-  defp happened(%Candidate{decision: nil, signal: :shared_name}, halves, noun) do
-    case Enum.find_value(halves, & &1.source) do
-      nil ->
-        "Two #{nouns(noun)} carry the same name. A name shared is not proof they are one."
-
-      source ->
-        "The #{noun} #{source} identifies and #{article(noun)} #{noun} the files' tags name " <>
-          "carry the same name. A name shared is not proof they are one."
-    end
-  end
-
   defp happened(%Candidate{decision: nil}, _halves, noun),
     do: "Two #{nouns(noun)} may be one."
 
-  defp happened(%Candidate{decision: :same_agent}, [left, right], noun),
-    do:
-      "#{isolated(left.name)} and #{isolated(right.name)} were decided to be one #{noun}. " <>
-        "What that emptied is in the recycle bin."
+  defp happened(%Candidate{decision: :same_agent} = pair, [left, right], noun) do
+    if joined_by_name?(pair),
+      do:
+        "#{isolated(left.name)} and #{isolated(right.name)} carry the same name, so they are " <>
+          "one #{noun}. What that emptied is in the recycle bin.",
+      else:
+        "#{isolated(left.name)} and #{isolated(right.name)} were decided to be one #{noun}. " <>
+          "What that emptied is in the recycle bin."
+  end
 
   defp happened(%Candidate{decision: :distinct}, [left, right], _noun),
     do: "#{isolated(left.name)} and #{isolated(right.name)} were decided not to be the same."
+
+  # spec-05 §10: detection joins two of one name as the System. A person deciding the same
+  # pair afterwards is a person's decision, said as one.
+  defp joined_by_name?(%Candidate{signal: :shared_name, decision: :same_agent, decided_by: by}),
+    do: Repo.get!(Principal, by).role == "system"
+
+  defp joined_by_name?(%Candidate{}), do: false
 
   defp described(plan, kept, other, noun) do
     moved = plan["moved"]
