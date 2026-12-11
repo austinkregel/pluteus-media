@@ -471,6 +471,20 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(player(live), ~s|#transport-queue button[aria-current="true"]|)
     end
 
+    test "the control names how many entries it holds, one as one", %{conn: conn} do
+      %{release: release} = a_release(conn)
+      recording = a_recording(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      assert has_element?(player(live), ~s|#transport-queue-toggle[aria-label="The queue, 2 entries"]|)
+
+      live |> element(~s|button[phx-value-res="#{recording}"]|) |> render_click()
+
+      assert has_element?(player(live), ~s|#transport-queue-toggle[aria-label="The queue, 1 entry"]|)
+    end
+
     test "jumping to an entry makes it the one playing", %{conn: conn} do
       %{release: release} = a_release(conn)
 
