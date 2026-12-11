@@ -193,7 +193,7 @@ defmodule PluteusWeb.Surfaces.Reader do
       <article
         id="reader-page"
         class="mx-auto whitespace-pre-wrap text-on-surface-strong"
-        style={Settings.prose_style(@preferences)}
+        style={Settings.prose_style(@preferences, page(@reading, @division))}
       >
         {page(@reading, @division)}
       </article>
