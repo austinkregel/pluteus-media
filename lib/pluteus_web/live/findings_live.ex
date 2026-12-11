@@ -272,7 +272,9 @@ defmodule PluteusWeb.FindingsLive do
     {equated, findings} = Enum.split_with(Ingest.open_findings(), &(&1.kind == "equated"))
     undecided = Dedup.undecided()
     equated_ids = for %Finding{detail: %{"candidate" => id}} <- equated, do: id
-    equated_pairs = Map.new(Repo.all(from c in Candidate, where: c.id in ^equated_ids), &{&1.id, &1})
+
+    equated_pairs =
+      Map.new(Repo.all(from c in Candidate, where: c.id in ^equated_ids), &{&1.id, &1})
 
     # Every card at once, so where each half is held is read once for the whole page.
     cards =
