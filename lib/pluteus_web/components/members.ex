@@ -22,10 +22,16 @@ defmodule PluteusWeb.Members do
   use PluteusWeb, :html
 
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.Picture
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
 
   attr :members, :list, required: true
+
+  attr :pictures, :map,
+    required: true,
+    doc: "each held member's key frame, keyed by its manifestation, from `PluteusWeb.Pictures`"
+
   attr :word, :string, required: true
   attr :principal_name, :any, default: nil
 
@@ -71,7 +77,11 @@ defmodule PluteusWeb.Members do
           aria-labelledby={season && "entity-season-#{season}"}
         >
           <li :for={row <- rows}>
-            <.member :if={elem(row, 0) == :one} member={elem(row, 1)} />
+            <.member
+              :if={elem(row, 0) == :one}
+              member={elem(row, 1)}
+              picture={@pictures[elem(row, 1).manifestation_id]}
+            />
             <.not_held :if={elem(row, 0) == :run} run={elem(row, 1)} word={@word} />
           </li>
         </ol>
@@ -139,6 +149,7 @@ defmodule PluteusWeb.Members do
   end
 
   attr :member, :map, required: true
+  attr :picture, :map, default: nil, doc: "its key frame, where it is a moving image"
 
   defp member(%{member: %{held?: false}} = assigns) do
     ~H"""
@@ -167,6 +178,13 @@ defmodule PluteusWeb.Members do
   end
 
   defp member(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :mark,
+        assigns.member.category && Surfaces.category_icon(assigns.member.category)
+      )
+
     ~H"""
     <.link
       id={"member-#{@member.manifestation_id}"}
@@ -179,12 +197,15 @@ defmodule PluteusWeb.Members do
     >
       <.ordinal number={@member.number} />
 
-      <img
-        :if={@member.poster?}
-        src={~p"/manifestations/#{@member.manifestation_id}/presentation/keyframe"}
-        alt=""
-        class="h-14 w-24 shrink-0 rounded-sm bg-surface-raised object-cover"
-      />
+      <span
+        :if={@picture}
+        class="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-raised"
+      >
+        <Picture.picture id={"member-picture-#{@member.manifestation_id}"} picture={@picture}>
+          <.icon :if={@mark} name={@mark.glyph} class={Picture.hue(@mark.class)} />
+          <.icon :if={!@mark} name="state-not-yet-examined" class="text-on-surface-muted" />
+        </Picture.picture>
+      </span>
 
       <span class="flex min-w-0 grow flex-col">
         <%!-- Wrapped, not truncated: an episode's name is how a person finds it, and the
