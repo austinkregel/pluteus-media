@@ -3,9 +3,10 @@ defmodule Pluteus.Dedup do
   Finds what may be held twice, and records what a person decides about it
   (spec-03 §8).
 
-  Detection produces candidates and nothing else. It never merges, deletes or
-  re-points anything, and a pair it has raised before is left exactly as it
-  stands, so a person's decision survives every later run.
+  Detection produces candidates, and decides one kind of them itself: two agents
+  of exactly one name, below. Every other pair it raises waits for a person, and
+  a pair raised before is left exactly as it stands, so a person's decision
+  survives every later run.
 
   A pair is one row whatever raised it, and a decided pair is never raised again
   ([spec-05] §8.5). The index on the pair is what holds that, so a signal added
@@ -22,9 +23,11 @@ defmodule Pluteus.Dedup do
   one letter, which differ in every byte, require.
 
   Two records of agents are a pair too, decided as *same agent* (`Pluteus.Dedup.Agents`).
-  A member raises one from an agent's page, and detection raises an agent a source
-  identifies beside an agent known only by the name the files gave it where the two carry
-  exactly the same name ([spec-05] §10).
+  A member raises one from an agent's page. Detection pairs an agent a source identifies
+  with an agent known only by the name the files gave it where the two carry exactly the
+  same name, and decides them one as the System, keeping the identified record
+  ([spec-05] §10). A person who knows them to be two says so with "Not right?", and the
+  pair, decided, is not joined again.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -46,6 +49,7 @@ defmodule Pluteus.Dedup do
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Lifecycle
   alias Pluteus.Lifecycle.Recycling
+  alias Pluteus.Principals
   alias Pluteus.Repo
 
   @doc """
@@ -73,7 +77,27 @@ defmodule Pluteus.Dedup do
         conflict_target: [:left_id, :right_id]
       )
 
+    :ok = join_shared_names(now)
     count
+  end
+
+  # spec-05 §10: an identified agent and one known only by name, of exactly one name, are
+  # one agent, decided as the System, which is what their page says with "Not right?".
+  # A pair decided before, either way, is not open and is left as it stands.
+  defp join_shared_names(now) do
+    system = Principals.system!().id
+
+    open =
+      Repo.all(from c in Candidate, where: c.signal == :shared_name and is_nil(c.decision))
+
+    for pair <- open do
+      kept = Agents.keeper(pair.left_id, pair.right_id) || raise "no keeper for #{pair.id}"
+
+      {:ok, _joined} =
+        Actor.as(system, fn -> decide(pair.id, :same_agent, system, kept: kept, now: now) end)
+    end
+
+    :ok
   end
 
   # A pair sharing both its bytes and an identifier is found by both queries, and
