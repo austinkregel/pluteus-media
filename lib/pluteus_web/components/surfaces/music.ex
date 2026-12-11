@@ -21,6 +21,7 @@ defmodule PluteusWeb.Surfaces.Music do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
   alias PluteusWeb.Native
+  alias PluteusWeb.Picture
   alias PluteusWeb.Standing
   alias PluteusWeb.Surfaces.Correction
   alias PluteusWeb.Surfaces.Medium
@@ -31,6 +32,7 @@ defmodule PluteusWeb.Surfaces.Music do
   attr :queue, :list, required: true
   attr :playing, :any, required: true
   attr :release, :map, default: nil
+  attr :cover, :map, default: nil, doc: "the release's cover, from `PluteusWeb.Pictures`"
   attr :alternatives, :map, default: nil
   attr :measured, :map, default: nil
   attr :correcting, :any, default: nil, doc: "the correction being drafted, or nil"
@@ -67,7 +69,7 @@ defmodule PluteusWeb.Surfaces.Music do
           corrected={@corrected}
         />
         <.action release={@release} alternatives={@alternatives} />
-        <.cover release={@release} name={@name} category={@category} />
+        <.cover release={@release} picture={@cover} name={@name} category={@category} />
         <.facts release={@release} />
       </div>
 
@@ -294,6 +296,7 @@ defmodule PluteusWeb.Surfaces.Music do
 
   # §8.4's band 3: the cover, or §5.3's words in the place it would have gone.
   attr :release, :map, required: true
+  attr :picture, :map, default: nil, doc: "the cover's picture, from `PluteusWeb.Pictures`"
   attr :name, :string, required: true
   attr :category, :string, required: true
 
@@ -316,17 +319,28 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
+  # A cover held beside the release, drawn once its width is made and marked as being made
+  # until then.
   defp cover(assigns) do
+    assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.category))
+
     ~H"""
-    <img
+    <div
       id="release-cover"
-      src={~p"/manifestations/#{@release.cover}/presentation/image-640"}
-      alt={"The cover of #{Words.isolated(@name)}"}
       class={[
-        "aspect-square w-48 rounded-md object-cover [grid-area:medium]",
+        "flex aspect-square w-48 overflow-hidden rounded-md [grid-area:medium]",
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle bg-surface-raised"
       ]}
-    />
+    >
+      <Picture.picture
+        id="release-cover-image"
+        picture={@picture}
+        loading="eager"
+        alt={"The cover of #{Words.isolated(@name)}"}
+      >
+        <.icon name={@mark.glyph} size={80} class="text-class-audio" />
+      </Picture.picture>
+    </div>
     """
   end
 
