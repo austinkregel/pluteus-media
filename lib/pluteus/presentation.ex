@@ -23,6 +23,7 @@ defmodule Pluteus.Presentation do
   alias Pluteus.Catalog.Cover
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Streams
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
@@ -32,6 +33,14 @@ defmodule Pluteus.Presentation do
   alias Pluteus.Repo
   alias Pluteus.Storage
   alias Pluteus.Workers.GeneratePresentationAsset
+
+  @typedoc """
+  An artefact held, or the state of its absence in §5.2's vocabulary: a tool tried to
+  make it and could not, there are bytes to make it from and nothing has yet, or there
+  are no bytes to make it from (spec-01 §5.2).
+  """
+  @type state ::
+          {:held, Asset.t()} | {:absent, String.t()}
 
   @doc """
   The artefact for one subject and profile, or nil.
@@ -45,20 +54,105 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
+  One artefact, or the state of its absence.
+  """
+  @spec state(Ecto.UUID.t(), String.t(), non_neg_integer()) :: state()
+  def state(subject_id, profile, ordinal \\ 0) do
+    case get(subject_id, profile, ordinal) do
+      %Asset{} = held -> {:held, held}
+      nil -> {:absent, absence(subject_id, [profile], ordinal)}
+    end
+  end
+
+  @doc """
+  One profile's artefact of each subject, or the state of its absence, in a bounded
+  number of queries however many subjects there are: what a page of pictures needs.
+  """
+  @spec states([Ecto.UUID.t()], String.t()) :: %{Ecto.UUID.t() => state()}
+  def states([], _profile), do: %{}
+
+  def states(subject_ids, profile) do
+    held = for_subjects(subject_ids, profile)
+    unheld = Enum.reject(subject_ids, &Map.has_key?(held, &1))
+    failed = failed_among(unheld, [profile], 0)
+    sourced = sources_for(unheld)
+
+    Map.new(subject_ids, fn id ->
+      cond do
+        Map.has_key?(held, id) -> {id, {:held, held[id]}}
+        MapSet.member?(failed, id) -> {id, {:absent, "attempted_failed"}}
+        Map.has_key?(sourced, id) -> {id, {:absent, "not_yet_examined"}}
+        true -> {id, {:absent, "not_held"}}
+      end
+    end)
+  end
+
+  @doc """
+  Why an artefact of any of the profiles named is not held, at one ordinal.
+
+  Three absences, in the order the facts settle them. A tool that tried and could not is
+  what a finding records, so it outranks the absence of an artefact; bytes to make it
+  from mean nothing has made it yet; no bytes at all means the household describes the
+  holding and does not hold it (spec-01 §5.2).
+  """
+  @spec absence(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: String.t()
+  def absence(subject_id, profiles, ordinal) do
+    cond do
+      failed?(subject_id, profiles, ordinal) -> "attempted_failed"
+      source_for(subject_id) -> "not_yet_examined"
+      true -> "not_held"
+    end
+  end
+
+  @doc """
+  Whether a tool tried to make an artefact of any of the profiles named, at one ordinal,
+  and could not, with the finding saying so still open.
+
+  A finding names the artefact it is about by all three of the columns that identify one
+  (§11.6), so a page that could not be made says nothing about the next page.
+  """
+  @spec failed?(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: boolean()
+  def failed?(subject_id, profiles, ordinal),
+    do: MapSet.member?(failed_among([subject_id], profiles, ordinal), subject_id)
+
+  defp failed_among([], _profiles, _ordinal), do: MapSet.new()
+
+  defp failed_among(subject_ids, profiles, ordinal) do
+    MapSet.new(
+      Repo.all(
+        from f in Finding,
+          where: f.input_id in ^subject_ids and is_nil(f.cleared_at),
+          where: fragment("?->>'profile'", f.detail) in ^profiles,
+          where: fragment("(?->>'ordinal')::integer", f.detail) == ^ordinal,
+          distinct: true,
+          select: f.input_id
+      )
+    )
+  end
+
+  @doc """
   Asks for one artefact to be made, where there are bytes to make it from.
 
   Queued rather than made here: a surface cannot wait on an encode, and the job's
   uniqueness is what keeps two people opening one holding from making it twice. A
   subject with nothing to generate from queues nothing, which is the same answer the
   wire gives in that situation (§11.6).
+
+  An artefact a tool tried to make and could not is not asked for again: the same bytes
+  at the same version give the same answer, so a person clearing the finding is what says
+  to try once more.
   """
-  @spec ask(Ecto.UUID.t(), String.t(), non_neg_integer()) :: :queued | :nothing_to_generate
+  @spec ask(Ecto.UUID.t(), String.t(), non_neg_integer()) ::
+          :queued | :nothing_to_generate | :attempted_failed
   def ask(subject_id, profile, ordinal \\ 0) do
-    case source_for(subject_id) do
-      nil ->
+    cond do
+      failed?(subject_id, [profile], ordinal) ->
+        :attempted_failed
+
+      source_for(subject_id) == nil ->
         :nothing_to_generate
 
-      _source ->
+      true ->
         {:ok, _job} = GeneratePresentationAsset.queue(subject_id, profile, ordinal)
         :queued
     end
@@ -286,28 +380,52 @@ defmodule Pluteus.Presentation do
   either every companion could have an image profile or none could.
   """
   @spec classification(Ecto.UUID.t()) :: {atom(), String.t() | nil} | nil
-  def classification(res_id) do
-    Repo.one(
-      from a in Acquisition,
-        where: a.digital_item_id == subquery(digital_item_of(res_id)),
-        order_by: [asc: a.id],
-        limit: 1,
-        select: {a.media_class, a.companion_kind}
-    )
+  def classification(res_id), do: classifications([res_id])[res_id]
+
+  @doc """
+  `classification/1` of each res named, in a bounded number of queries. A res with no
+  bytes placed under it is not in the answer.
+  """
+  @spec classifications([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => {atom(), String.t() | nil}}
+  def classifications(res_ids) do
+    items = items_of(res_ids)
+
+    # Earliest last, so the map keeps the first acquisition of each item.
+    classes =
+      Map.new(
+        Repo.all(
+          from a in Acquisition,
+            where: a.digital_item_id in ^Enum.uniq(Map.values(items)),
+            order_by: [desc: a.id],
+            select: {a.digital_item_id, {a.media_class, a.companion_kind}}
+        )
+      )
+
+    for {id, item} <- items, Map.has_key?(classes, item), into: %{}, do: {id, classes[item]}
   end
 
   # A manifestation, a digital item or an asset all name one holding, and everything
   # here hangs off its digital item. Resolving that first is what lets an asset be a
   # subject even where the asset asked about is not the one a derivative is drawn
-  # from: a cover whose original was re-encoded is still the same holding.
-  defp digital_item_of(res_id) do
-    from d in DigitalItem,
-      left_join: a in Pluteus.Catalog.Asset,
-      on: a.digital_item_id == d.id,
-      where: d.manifestation_id == ^res_id or d.id == ^res_id or a.id == ^res_id,
-      order_by: [asc: d.id],
-      limit: 1,
-      select: d.id
+  # from: a cover whose original was re-encoded is still the same holding. Where a res
+  # names more than one, the first minted.
+  defp items_of([]), do: %{}
+
+  defp items_of(res_ids) do
+    asked = MapSet.new(res_ids)
+
+    Repo.all(
+      from d in DigitalItem,
+        left_join: a in Pluteus.Catalog.Asset,
+        on: a.digital_item_id == d.id,
+        where: d.manifestation_id in ^res_ids or d.id in ^res_ids or a.id in ^res_ids,
+        select: {d.id, d.manifestation_id, a.id}
+    )
+    |> Enum.flat_map(fn {item, manifestation, asset} ->
+      for id <- [item, manifestation, asset], MapSet.member?(asked, id), do: {id, item}
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {id, items} -> {id, Enum.min(items)} end)
   end
 
   @doc """
@@ -319,17 +437,32 @@ defmodule Pluteus.Presentation do
   household describes but holds no file for has neither (spec-01 §5.2).
   """
   @spec source_for(Ecto.UUID.t()) :: Pluteus.Catalog.Asset.t() | nil
-  def source_for(res_id) do
-    Repo.one(
-      from a in Pluteus.Catalog.Asset,
-        join: r in AssetRole,
-        on: r.asset_id == a.id and r.role_class == :normalized,
-        where: a.digital_item_id == subquery(digital_item_of(res_id)),
-        where: a.id not in subquery(from(b in RecycledRes, select: b.res_id)),
-        where: a.id not in subquery(from(t in Tombstone, select: t.res_id)),
-        order_by: [asc: a.id],
-        limit: 1
-    )
+  def source_for(res_id), do: sources_for([res_id])[res_id]
+
+  @doc """
+  `source_for/1` of each res named, in a bounded number of queries. A res with nothing
+  to generate from is not in the answer.
+  """
+  @spec sources_for([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Pluteus.Catalog.Asset.t()}
+  def sources_for(res_ids) do
+    items = items_of(res_ids)
+
+    # Earliest last, so the map keeps the first master of each item.
+    masters =
+      Map.new(
+        Repo.all(
+          from a in Pluteus.Catalog.Asset,
+            join: r in AssetRole,
+            on: r.asset_id == a.id and r.role_class == :normalized,
+            where: a.digital_item_id in ^Enum.uniq(Map.values(items)),
+            where: a.id not in subquery(from(b in RecycledRes, select: b.res_id)),
+            where: a.id not in subquery(from(t in Tombstone, select: t.res_id)),
+            order_by: [desc: a.id],
+            select: {a.digital_item_id, a}
+        )
+      )
+
+    for {id, item} <- items, Map.has_key?(masters, item), into: %{}, do: {id, masters[item]}
   end
 
   @doc """
@@ -348,20 +481,40 @@ defmodule Pluteus.Presentation do
   none has no image at all rather than one still to be made.
   """
   @spec applies?(map(), Ecto.UUID.t()) :: boolean()
-  def applies?(profile, subject_id) do
-    case classification(subject_id) do
-      nil ->
-        false
+  def applies?(profile, subject_id),
+    do: MapSet.member?(applicable([subject_id], profile), subject_id)
 
-      {:companion, kind} ->
-        kind in Map.fetch!(profile, "companion_kinds")
+  @doc """
+  Which of the subjects named a profile applies to, as `applies?/2` says of each, in a
+  bounded number of queries however many there are.
+  """
+  @spec applicable([Ecto.UUID.t()], map()) :: MapSet.t(Ecto.UUID.t())
+  def applicable(subject_ids, profile) do
+    classes = classifications(subject_ids)
+    pictured = Map.get(profile, "pictured_classes", [])
 
-      {class, _no_kind} ->
-        class = Atom.to_string(class)
+    by_picture =
+      for {id, {class, nil}} <- classes,
+          Atom.to_string(class) in pictured,
+          Atom.to_string(class) not in Map.fetch!(profile, "classes"),
+          do: id
 
-        class in Map.fetch!(profile, "classes") or
-          (class in Map.get(profile, "pictured_classes", []) and pictured?(subject_id))
-    end
+    carrying = pictured_among(by_picture)
+
+    for {id, classification} <- classes,
+        serves?(profile, classification, MapSet.member?(carrying, id)),
+        into: MapSet.new(),
+        do: id
+  end
+
+  defp serves?(profile, {:companion, kind}, _carrying),
+    do: kind in Map.fetch!(profile, "companion_kinds")
+
+  defp serves?(profile, {class, _no_kind}, carrying) do
+    class = Atom.to_string(class)
+
+    class in Map.fetch!(profile, "classes") or
+      (class in Map.get(profile, "pictured_classes", []) and carrying)
   end
 
   @doc """
@@ -387,14 +540,15 @@ defmodule Pluteus.Presentation do
   # Read from the probe of the master a derivative is drawn from, which is the copy
   # whose picture would be shown. A master nobody has probed is not yet examined, and
   # nothing is drawn from a picture nobody has seen.
-  defp pictured?(subject_id) do
-    case source_for(subject_id) do
-      nil ->
-        false
+  defp pictured_among([]), do: MapSet.new()
 
-      source ->
-        probe = Annotations.current_bodies([source.id], "probe")[source.id]
-        Streams.attached_picture(probe) != nil
-    end
+  defp pictured_among(subject_ids) do
+    sources = sources_for(subject_ids)
+    probes = Annotations.current_bodies(Enum.map(Map.values(sources), & &1.id), "probe")
+
+    for {id, source} <- sources,
+        Streams.attached_picture(probes[source.id]) != nil,
+        into: MapSet.new(),
+        do: id
   end
 end
