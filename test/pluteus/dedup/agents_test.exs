@@ -1,7 +1,7 @@
 defmodule Pluteus.Dedup.AgentsTest do
   @moduledoc """
   Two records of one agent decided to be one (spec-03 §8.3's *same agent*), what that
-  refuses, and the pair an identical name raises (spec-05 §10).
+  refuses, and the records an identical name joins (spec-05 §10).
 
   The records are made the way placement makes them, from the credits a file carries, so
   each one is keyed as placement keys it and the decision has to keep the next file
@@ -208,18 +208,52 @@ defmodule Pluteus.Dedup.AgentsTest do
     end
   end
 
-  describe "spec-05 §10. An identical name raises a pair" do
-    test "an identified record and a record known by name alone, of one name" do
+  describe "spec-05 §10. An identified record and one known by name alone, of one name, are one" do
+    test "they are joined as the System principal, keeping the identified record" do
       identified = Credits.artist_for("Coheed and Cambria", @identified).id
       named = Credits.artist_for("Coheed and Cambria", nil).id
+      work = credited("Delirium Trigger", "Coheed and Cambria", nil)
 
       assert Dedup.detect() >= 1
 
       [left, right] = Enum.sort([identified, named])
       pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
+      system = Principals.system!().id
 
-      assert pair.signal == :shared_name
-      assert pair.decision == nil
+      assert %Candidate{signal: :shared_name, decision: :same_agent, decided_by: ^system} = pair
+      assert pair.moved["kept"] == identified
+      assert {:recycled, _res, _recycling} = Lifecycle.state(named)
+
+      assert [%Credit{agent_id: ^identified}] =
+               Repo.all(from c in Credit, where: c.work_id == ^work)
+    end
+
+    test "a pair a member has said is two stays two", %{member: member} do
+      identified = Credits.artist_for("Coheed and Cambria", @identified).id
+      named = Credits.artist_for("Coheed and Cambria", nil).id
+
+      Dedup.detect()
+      [left, right] = Enum.sort([identified, named])
+      pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
+
+      {:ok, _two} = Pluteus.Actor.as(member, fn -> Dedup.redecide(pair.id, :distinct, member) end)
+
+      Dedup.detect()
+
+      assert Repo.get!(Candidate, pair.id).decision == :distinct
+      assert {:live, _res} = Lifecycle.state(named)
+    end
+
+    test "a person and a group of one name are not raised" do
+      group = Credits.artist_for("Atreyu", @identified).id
+      person = Credits.artist_for("Atreyu", nil).id
+      {:ok, _} = Catalog.narrow(group, :collective_agent)
+      {:ok, _} = Catalog.narrow(person, :person)
+
+      Dedup.detect()
+
+      [left, right] = Enum.sort([group, person])
+      assert Repo.get_by(Candidate, left_id: left, right_id: right) == nil
     end
 
     test "two identified records of one name are not raised" do
