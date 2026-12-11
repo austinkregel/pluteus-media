@@ -10,7 +10,10 @@ defmodule Pluteus.Xml do
       itself is refused rather than read. An external entity or an external DTD is a
       file, or a host, of the document's choosing, and the declaration is what says so: a
       document that reaches for `/etc/passwd` and comes back with nothing has still
-      reached, and the person is told which document did it.
+      reached, and the person is told which document did it. The one exception is a
+      doctype naming a definition the W3C publishes for XHTML, which the ingest registry
+      lists: every book written to XHTML declares one, and it is read without being
+      fetched.
     * an entity is not expanded into more than it is. Nested entity definitions multiply,
       so a few hundred bytes can declare gigabytes of text.
     * the parse runs under a deadline, because a declaration can be refused quickly or
@@ -29,6 +32,8 @@ defmodule Pluteus.Xml do
   package document's manifest and a sidecar's fields are not the same shape and a reader
   that served both would be a third shape neither of them wants.
   """
+
+  alias Pluteus.Ingest.Registry
 
   # One entity naming another is a document a person could write, and no format read
   # here uses even that. Nesting beyond this is multiplication, and xmerl refuses it at
@@ -71,7 +76,7 @@ defmodule Pluteus.Xml do
 
   defp parse(bytes, accumulate, state) do
     options = [
-      {:event_fun, watching(accumulate)},
+      {:event_fun, watching(accumulate, Registry.published_dtds())},
       {:event_state, {[], state}},
       {:external_entities, :none},
       {:entity_recurse_limit, @recurse_limit}
@@ -91,15 +96,19 @@ defmodule Pluteus.Xml do
 
   # A declared external entity, and a doctype naming a system identifier, each name
   # something the document does not contain. Neither is resolved, and the identifier is
-  # kept so that the refusal says what the document went looking for.
-  defp watching(accumulate) do
+  # kept so that the refusal says what the document went looking for. A doctype naming one
+  # of the W3C's published XHTML definitions is the form a book's chapter is written in
+  # rather than a reach for anything, and is read; nothing it names is fetched either.
+  defp watching(accumulate, published) do
     fn event, location, {outside, theirs} ->
       case event do
         {:externalEntityDecl, _name, _public, system} ->
           {[to_string(system) | outside], theirs}
 
         {:startDTD, _name, _public, system} when system != [] ->
-          {[to_string(system) | outside], theirs}
+          if to_string(system) in published,
+            do: {outside, accumulate.(event, location, theirs)},
+            else: {[to_string(system) | outside], theirs}
 
         _theirs_to_answer ->
           {outside, accumulate.(event, location, theirs)}
