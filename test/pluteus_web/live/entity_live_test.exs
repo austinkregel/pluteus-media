@@ -106,6 +106,16 @@ defmodule PluteusWeb.EntityLiveTest do
       assert body =~ "/artists/"
     end
 
+    test "its credits are said by role and name, each linked, and not as the record's fields",
+         %{conn: conn, album: album} do
+      {:ok, live, html} = live(interface(conn), ~p"/works/#{album}")
+
+      assert has_element?(live, ~s|span.block a[id^="credit-"][href^="/artists/"]|)
+      assert has_element?(live, "span.block", ~r/^\s*By\s/)
+      refute html =~ "agent_id: "
+      refute html =~ "musicbrainz_id: "
+    end
+
     test "it links to what realizes it", %{conn: conn, album: album} do
       # The failure this exists to prevent is not a missing link but a raise: the page
       # builds every related address at once, so one kind with no path takes the whole
