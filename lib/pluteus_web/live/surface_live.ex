@@ -495,6 +495,7 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp divisions({:read, %{divisions: divisions}}), do: length(divisions)
   defp divisions({:absent, _state}), do: 1
+  defp divisions({:absent, _state, _why}), do: 1
 
   # The four refusals, in the order the facts arrive. An identifier that is not one
   # names nothing; a work that is not held names nothing; one that was held and is not
