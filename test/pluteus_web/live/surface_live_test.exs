@@ -8,6 +8,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
   """
 
   use PluteusWeb.ConnCase, async: true
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Ecto.Query, only: [from: 2]
   import Pluteus.IngestFixtures
@@ -36,6 +37,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
   alias Pluteus.Repo
   alias Pluteus.Storage
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias Pluteus.Workers.GeneratePresentationAsset
   alias PluteusWeb.Surfaces.Listening, as: Listen
 
   @t0 ~U[2026-09-18 12:00:00.000000Z]
@@ -522,16 +524,26 @@ defmodule PluteusWeb.SurfaceLiveTest do
   end
 
   describe "§12.1, §11.2. A photograph is looked at, and its box is reserved" do
+    # The widest width is asked for by the page, which says it is being made until it is.
+    # The browser is offered only the widths held, so none it picks answers with nothing.
     test "the viewer asks for the picture at the manifestation's own address",
-         %{conn: conn} do
-      photo = named("A photograph", "photograph")
+         %{conn: conn, inbox: inbox} do
+      photo = a_photograph(inbox)
+      borne = manifestation_of(photo)
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{photo}/view")
+      {:ok, live, html} = live(conn, ~p"/works/#{photo}/view")
 
       refute html =~ ~s|id="player-medium"|
-      assert html =~ ~s|id="viewer-image"|
-      assert html =~ "/presentation/image-2048"
-      assert html =~ "/presentation/image-160 160w"
+      assert has_element?(live, ~s|#viewer-picture-absent[data-state="not_yet_examined"]|)
+      refute has_element?(live, "#viewer-image")
+
+      :ok = perform_job(GeneratePresentationAsset, %{subject_id: borne, profile: "image-2048"})
+      made = Presentation.get(borne, "image-2048")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      path = "/manifestations/#{borne}/presentation/image-2048"
+      assert has_element?(live, ~s|img#viewer-image[src="#{path}"][srcset="#{path} 2048w"]|)
+      refute has_element?(live, "#viewer-picture-absent")
     end
 
     # §20's assumed ratio for the category, since nothing has probed these bytes. A box
@@ -555,7 +567,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/works/#{photo}/view")
 
-      assert html =~ ~s|id="viewer-image"|
+      assert html =~ ~s|id="viewer-picture-absent"|
     end
 
     test "a photograph is not offered a transport", %{conn: conn} do
@@ -1229,7 +1241,9 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
 
     # The transport is known by the cover the holding's own page is known by, so a reading
-    # whose cover is its file's picture is not drawn as its glyph while it plays.
+    # whose cover is its file's picture is not drawn as its glyph while it plays. Its own
+    # width is being made when it starts, which it says, and it draws the picture once
+    # that width is made.
     test "the transport shows the picture its file carries while it plays",
          %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil, art: true)
@@ -1240,10 +1254,25 @@ defmodule PluteusWeb.SurfaceLiveTest do
       on_exit(fn -> Storage.delete(made.location) end)
 
       live |> element("#listening-start") |> render_click()
+      transport = find_live_child(live, "transport-live")
 
-      assert live
-             |> find_live_child("transport-live")
-             |> has_element?(~s|img[src="/manifestations/#{borne}/presentation/image-320"]|)
+      assert has_element?(
+               transport,
+               ~s|#transport-cover-absent[data-state="not_yet_examined"]|
+             )
+
+      refute has_element?(transport, "img#transport-cover")
+
+      :ok = perform_job(GeneratePresentationAsset, %{subject_id: borne, profile: "image-320"})
+      small = Presentation.get(borne, "image-320")
+      on_exit(fn -> Storage.delete(small.location) end)
+
+      assert has_element?(
+               transport,
+               ~s|img#transport-cover[src="/manifestations/#{borne}/presentation/image-320"]|
+             )
+
+      refute has_element?(transport, "#transport-cover-absent")
     end
 
     # §8.5 keeps the model's own vocabulary off a surface, and a role with no words for it
@@ -1528,10 +1557,31 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#release-tracks", "one medium, positions from each file's tags")
     end
 
+    # The width the band draws is asked for by the page, which says it is being made until
+    # it is, and draws it once it is made.
     test "the cover held for it is its picture", %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
-      assert has_element?(live, ~s|img#release-cover[src^="/manifestations/"]|)
+      assert has_element?(
+               live,
+               ~s|#release-cover #release-cover-image-absent[data-state="not_yet_examined"]|
+             )
+
+      refute has_element?(live, "img#release-cover-image")
+
+      assert [%{args: %{"subject_id" => cover, "profile" => "image-640"} = args}] =
+               all_enqueued(worker: GeneratePresentationAsset, args: %{profile: "image-640"})
+
+      :ok = perform_job(GeneratePresentationAsset, args)
+      made = Presentation.get(cover, "image-640")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      assert has_element?(
+               live,
+               ~s|img#release-cover-image[src="/manifestations/#{cover}/presentation/image-640"]|
+             )
+
+      refute has_element?(live, "#release-cover-image-absent")
     end
 
     # §5.3: what nothing has established is said in words in the value's place. Matching
