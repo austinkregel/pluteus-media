@@ -2,7 +2,7 @@
 
 **Specification 05**
 **Status:** Draft
-**Version:** 0.3
+**Version:** 0.4
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived
 Data), spec-03 (Assets, Storage and Preservation), spec-04 (Ingest and
 Normalization), spec-06 (Principals, Auth and Authorization)
@@ -1213,15 +1213,21 @@ source that knows this household.
 The household's own evidence ranks above every automatic source and below a
 member's assertion about the holding in question — because it *is* a member's
 assertion, made about a different holding. Carrying it across is therefore a
-resemblance, and produces candidates: two credits sharing a name are not thereby
-one agent, and spec-04 §6.4's rule that two untagged credits of one name *are*
-one artist is a placement rule matching does not extend and does not undo.
+resemblance, and produces candidates, not assertions.
 
-So an agent a source identifies and an agent known only by the name the files
-gave it, carrying exactly the same name, are raised as a pair for a member to
-decide *same agent* or *distinct* (spec-03 §8.3), and nothing joins them before
-a member does. Two identified agents of one name are not raised: their
-identifiers already say whether they are one.
+**An agent a source identifies and an agent known only by the name the files
+gave it, carrying exactly the same name, MUST be joined as one agent.** This
+extends spec-04 §6.4's rule that two untagged credits of one name are one
+artist to the case where one of the two is identified. Detection decides the
+pair *same agent* (spec-03 §8.3) as the System principal, keeping the identified
+record, and keeping the other only where keeping the identified one is refused,
+as keeping an artist over a person of the same name is. The page of the agent
+kept says the two are one because they carry the same name, with spec-10 §15.4's
+"Not right?" beside it; a member who knows them to be two decides *distinct*
+there, and a pair decided either way is never joined again. A pair no keeping
+order could join, as a person and a group of one name, is not raised. Two
+identified agents of one name are not raised either: their identifiers already
+say whether they are one.
 
 **A member's correction MUST NOT be propagated to other holdings as an
 assertion.** One correction becoming twenty silent edits is the failure this
