@@ -63,6 +63,33 @@ defmodule Pluteus.PublicationTest do
       refute text =~ "var hidden"
     end
 
+    # A line break in a chapter's source is a space between two words, as a browser
+    # reads it: what ends a line in prose is an element.
+    test "a paragraph is one line however its source was broken", %{at: at} do
+      held(at, [
+        {"OEBPS/ch01.html",
+         """
+         <?xml version="1.0" encoding="UTF-8"?>
+         <html xmlns="http://www.w3.org/1999/xhtml"><body>
+           <p>This eBook is for the use of anyone
+         anywhere in the United States and
+           most other parts of the world.</p>
+           <p>Chapter: <a href="#c1">I.</a>,
+         <a href="#c2">II.</a>,
+         <a href="#c3">III.</a></p>
+           <p>A first line<br/>and a second.</p>
+         </body></html>
+         """}
+      ])
+
+      assert {:ok, [text]} = Publication.divisions(at)
+
+      assert text ==
+               "This eBook is for the use of anyone anywhere in the United States and " <>
+                 "most other parts of the world.\n\nChapter: I., II., III.\n\n" <>
+                 "A first line\nand a second."
+    end
+
     # A listing's whitespace is what it means: a language that indents its blocks says
     # what belongs to what with the spaces a reader would otherwise collapse.
     test "a listing keeps the spacing it was written with", %{at: at} do
