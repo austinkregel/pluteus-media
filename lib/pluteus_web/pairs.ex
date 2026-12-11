@@ -86,13 +86,35 @@ defmodule PluteusWeb.Pairs do
   """
   @spec card(Candidate.t(), Profile.t()) :: map()
   def card(%Candidate{} = candidate, %Profile{} = profile) do
-    if Agents.agent?(candidate.left_id),
-      do: AgentPairs.card(candidate, profile),
-      else: holdings_card(candidate, profile)
+    [card] = cards([candidate], profile)
+    card
   end
 
-  defp holdings_card(candidate, profile) do
-    halves = halves(candidate, profile)
+  @doc """
+  Every pair's card, as `card/2` says each, in order: where each half that is a track is
+  held is read once for all of them, so a surface listing every pair pays for one reading
+  rather than one per half.
+  """
+  @spec cards([Candidate.t()], Profile.t()) :: [map()]
+  def cards(candidates, %Profile{} = profile) do
+    agents = MapSet.new(Agents.agents_among(Enum.map(candidates, & &1.left_id)))
+
+    holdings =
+      for c <- candidates, not MapSet.member?(agents, c.left_id), id <- [c.left_id, c.right_id],
+          do: id
+
+    manifestations = Map.new(holdings, &{&1, manifestation_of(&1)})
+    places = Music.places(Map.values(manifestations), profile)
+
+    for candidate <- candidates do
+      if MapSet.member?(agents, candidate.left_id),
+        do: AgentPairs.card(candidate, profile),
+        else: holdings_card(candidate, manifestations, places, profile)
+    end
+  end
+
+  defp holdings_card(candidate, manifestations, places, profile) do
+    halves = halves(candidate, manifestations, places, profile)
     words = Surfaces.sameness(shared_category(halves))
 
     %{
@@ -164,15 +186,20 @@ defmodule PluteusWeb.Pairs do
   # A half is named by its own work, which is the name that survives a decision, and
   # linked where it is now. A half that is a version of nothing yet is named by its own
   # edition.
-  defp halves(%Candidate{left_id: left, right_id: right} = candidate, profile) do
+  defp halves(%Candidate{left_id: left, right_id: right} = candidate, manifestations, places, profile) do
     named =
-      Map.new([left, right], fn id -> {id, own_work(candidate, id) || manifestation_of(id)} end)
+      Map.new([left, right], fn id ->
+        {id, own_work(candidate, id) || Map.fetch!(manifestations, id)}
+      end)
 
     names = names(named |> Map.values() |> Enum.uniq(), profile)
 
     for id <- [left, right] do
+      manifestation = Map.fetch!(manifestations, id)
+      name = Map.fetch!(names, Map.fetch!(named, id))
+
       id
-      |> half(Catalog.work_of(id), Map.fetch!(names, Map.fetch!(named, id)), profile)
+      |> half(manifestation, Catalog.work_of(id), name, places[manifestation])
       |> Map.put(:own_work_id, own_work(candidate, id))
     end
   end
@@ -197,16 +224,18 @@ defmodule PluteusWeb.Pairs do
 
   defp own_work(%Candidate{}, id), do: Catalog.work_of(id)
 
-  defp half(id, work_id, name, profile) do
+  # A half that is a track of a live release is said by the release and its position on
+  # it, and linked to the release; any other by its own name, linked where it is.
+  defp half(id, manifestation, work_id, name, place) do
     category = work_id && Catalog.category_of(work_id, Place.category_scheme())
 
-    case work_id && Music.song(manifestation_of(id), profile) do
-      {song, album} ->
+    case work_id && place do
+      %{track: track, album: album} ->
         %{
           id: id,
           work_id: work_id,
           name: name,
-          label: "#{isolated(album.name)}, track #{song.track}",
+          label: "#{isolated(album.name)}, track #{track}",
           at: Members.path(%{work_id: album.work_id, category: "album"}),
           category: category
         }
@@ -217,16 +246,16 @@ defmodule PluteusWeb.Pairs do
           work_id: work_id,
           name: name,
           label: isolated(name),
-          at: at(id, work_id, category),
+          at: at(manifestation, work_id, category),
           category: category
         }
     end
   end
 
-  defp at(_id, work_id, category) when is_binary(work_id),
+  defp at(_manifestation, work_id, category) when is_binary(work_id),
     do: Members.path(%{work_id: work_id, category: category})
 
-  defp at(id, nil, _category), do: Members.path(%{manifestation_id: manifestation_of(id)})
+  defp at(manifestation, nil, _category), do: Members.path(%{manifestation_id: manifestation})
 
   defp manifestation_of(id) do
     case Repo.get!(Res, id) do
