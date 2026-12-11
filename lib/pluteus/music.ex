@@ -91,11 +91,17 @@ defmodule Pluteus.Music do
   Every live album's identifier, in identifier order.
   """
   @spec album_ids() :: [Ecto.UUID.t()]
-  def album_ids do
+  def album_ids, do: live_albums(Manifestation)
+
+  # The live albums among the manifestations named, asked of those alone rather than of
+  # every album, which a page asking about one or a few of them would otherwise pay for.
+  defp live_albums_among(ids), do: live_albums(from(m in Manifestation, where: m.id in ^ids))
+
+  defp live_albums(manifestations) do
     ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
 
     Repo.all(
-      from m in Manifestation,
+      from m in manifestations,
         join: e in Embodiment,
         on: e.manifestation_id == m.id,
         join: x in Expression,
@@ -132,7 +138,49 @@ defmodule Pluteus.Music do
   """
   @spec album(Ecto.UUID.t(), Profile.t()) :: Album.t() | nil
   def album(album_id, profile) do
-    if album_id in album_ids(), do: hd(albums([album_id], profile)), else: nil
+    case live_albums_among([album_id]) do
+      [^album_id] -> hd(albums([album_id], profile))
+      [] -> nil
+    end
+  end
+
+  @doc """
+  Where each of the tracks named is held, for a surface listing many of them that says only
+  that: the live album each is a track of, with its position there and the album's work and
+  name. A track on no live album is not in the answer; one on several is placed on the one
+  minted first. In a bounded number of queries however many tracks are named.
+  """
+  @spec places([Ecto.UUID.t()], Profile.t()) :: %{
+          Ecto.UUID.t() => %{track: integer() | nil, album: map()}
+        }
+  def places([], _profile), do: %{}
+
+  def places(track_ids, profile) do
+    held =
+      Repo.all(
+        from track in ManifestationPart,
+          join: medium in ManifestationPart,
+          on: medium.part_id == track.whole_id,
+          where: track.part_id in ^track_ids,
+          where: track.part_id not in subquery(recycled()),
+          where: track.part_id not in subquery(purged()),
+          where: medium.part_id not in subquery(recycled()),
+          where: medium.part_id not in subquery(purged()),
+          select: {track.part_id, medium.whole_id, track.position}
+      )
+
+    live = held |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> live_albums_among()
+    works = works_of(live)
+    names = nomens(live, profile)
+
+    held
+    |> Enum.filter(fn {_track, album, _position} -> album in live end)
+    |> Enum.sort()
+    |> Enum.uniq_by(&elem(&1, 0))
+    |> Map.new(fn {track, album, position} ->
+      name = names[album] && names[album].nomen_string
+      {track, %{track: position, album: %{id: album, work_id: works[album], name: name}}}
+    end)
   end
 
   @doc """
@@ -200,7 +248,7 @@ defmodule Pluteus.Music do
     by_id =
       song_ids
       |> albums_of()
-      |> Enum.filter(&(&1 in album_ids()))
+      |> live_albums_among()
       |> albums(profile)
       |> Enum.flat_map(& &1.songs)
       |> Map.new(&{&1.id, &1})
