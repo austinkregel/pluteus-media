@@ -100,7 +100,9 @@ defmodule PluteusWeb.Pairs do
     agents = MapSet.new(Agents.agents_among(Enum.map(candidates, & &1.left_id)))
 
     holdings =
-      for c <- candidates, not MapSet.member?(agents, c.left_id), id <- [c.left_id, c.right_id],
+      for c <- candidates,
+          not MapSet.member?(agents, c.left_id),
+          id <- [c.left_id, c.right_id],
           do: id
 
     manifestations = Map.new(holdings, &{&1, manifestation_of(&1)})
@@ -186,7 +188,12 @@ defmodule PluteusWeb.Pairs do
   # A half is named by its own work, which is the name that survives a decision, and
   # linked where it is now. A half that is a version of nothing yet is named by its own
   # edition.
-  defp halves(%Candidate{left_id: left, right_id: right} = candidate, manifestations, places, profile) do
+  defp halves(
+         %Candidate{left_id: left, right_id: right} = candidate,
+         manifestations,
+         places,
+         profile
+       ) do
     named =
       Map.new([left, right], fn id ->
         {id, own_work(candidate, id) || Map.fetch!(manifestations, id)}
