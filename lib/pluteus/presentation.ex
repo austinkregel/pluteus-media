@@ -159,6 +159,20 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
+  Subscribes the caller to `{:presentation, subject_id}` whenever an attempt to make an
+  artefact of a subject ends, made or not.
+  """
+  @spec subscribe() :: :ok
+  def subscribe, do: Phoenix.PubSub.subscribe(Pluteus.PubSub, "presentation")
+
+  @doc """
+  Says that an attempt to make an artefact of a subject has ended, made or not.
+  """
+  @spec broadcast(Ecto.UUID.t()) :: :ok
+  def broadcast(subject_id),
+    do: Phoenix.PubSub.broadcast(Pluteus.PubSub, "presentation", {:presentation, subject_id})
+
+  @doc """
   Every artefact held of one part of a subject, keyed by profile.
 
   A surface showing page *n* of a container of pages needs to know which of §20's
