@@ -3,11 +3,13 @@ defmodule Pluteus.Dedup.Agents do
   Two records of one agent, decided to be one (spec-03 §8.3's *same agent*).
 
   Placement makes an artist for each key a credit carries — a MusicBrainz identifier, or a
-  name where there is none (spec-04 §6.4) — and never takes two keys to be one artist,
-  even where the names agree. A person may know they are, and this is what carries out
-  their decision: every reference to the other record is moved to the one kept, and the
-  other, holding nothing, is recycled. Nothing is purged, and what was moved is recorded,
-  so the decision is reversed exactly while the recycle bin holds the other record.
+  name where there is none (spec-04 §6.4) — and never takes two keys to be one artist.
+  Two are joined afterwards: by detection, where a record a source identifies and one
+  known only by name carry exactly the same name (spec-05 §10), and by a person, who may
+  know two of different names are one. This is what carries out either decision: every
+  reference to the other record is moved to the one kept, and the other, holding nothing,
+  is recycled. Nothing is purged, and what was moved is recorded, so the decision is
+  reversed exactly while the recycle bin holds the other record.
 
   **What moves.** Every row that names the other record as an agent: the credits naming
   it, the works it is a creator of, the keys placement finds an artist by — so the next
@@ -203,14 +205,41 @@ defmodule Pluteus.Dedup.Agents do
   end
 
   @doc """
-  Every pair of agents an identical name suggests may be one: an agent a source identifies
-  and an agent known only by the name the files gave it, carrying exactly the same name
-  (spec-05 §10). Two identified agents of one name are not raised, since their identifiers
-  already say whether they are one; nor are two that are both known only by name, since
-  placement keys those by name and two of one name are already one artist.
+  Every pair of agents an identical name makes one: an agent a source identifies and an
+  agent known only by the name the files gave it, carrying exactly the same name, where
+  one of the two can be kept (spec-05 §10). Two identified agents of one name are not
+  paired, since their identifiers already say whether they are one; nor are two that are
+  both known only by name, since placement keys those by name and two of one name are
+  already one artist; nor two that neither keeping order could join, as a person and a
+  group.
   """
   @spec shared_name_pairs() :: [{Ecto.UUID.t(), Ecto.UUID.t(), :shared_name}]
   def shared_name_pairs do
+    for {left, right} <- named_alike(), keeper(left, right), do: {left, right, :shared_name}
+  end
+
+  @doc """
+  The record a pair of one name keeps when joined: the identified one, or the other where
+  keeping the identified one is refused, as keeping an artist over the person of one name
+  is; nil where neither can be kept.
+  """
+  @spec keeper(Ecto.UUID.t(), Ecto.UUID.t()) :: Ecto.UUID.t() | nil
+  def keeper(one, other) do
+    {first, second} = if identified?(one), do: {one, other}, else: {other, one}
+
+    cond do
+      is_nil(refused(first, second)) -> first
+      is_nil(refused(second, first)) -> second
+      true -> nil
+    end
+  end
+
+  defp identified?(res_id) do
+    schemes = agent_schemes()
+    Repo.exists?(from n in Nomen, where: n.res_id == ^res_id and n.scheme in ^schemes)
+  end
+
+  defp named_alike do
     schemes = agent_schemes()
     gone = from(r in RecycledRes, select: r.res_id)
     purged = from(t in Tombstone, select: t.res_id)
@@ -238,7 +267,6 @@ defmodule Pluteus.Dedup.Agents do
         distinct: true,
         select: {n.res_id, m.res_id}
     )
-    |> Enum.map(fn {left, right} -> {left, right, :shared_name} end)
   end
 
   @doc """
