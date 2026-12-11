@@ -141,6 +141,13 @@ defmodule Pluteus.Presentation.Registry do
   def text_profiles, do: fetch("text_profiles")
 
   @doc """
+  The most characters a page of plain text holds, which is what divides a text that has
+  no divisions of its own.
+  """
+  @spec plain_text_page() :: pos_integer()
+  def plain_text_page, do: Map.fetch!(fetch("plain_text_page"), "characters")
+
+  @doc """
   The profiles generated at ingest because they are cheap and universally needed
   (spec-10 §11.6). Everything else is generated on demand.
 
