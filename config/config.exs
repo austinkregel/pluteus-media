@@ -22,6 +22,13 @@ config :pluteus,
 config :pluteus, Pluteus.Jobs.Repo, priv: "priv/jobs_repo"
 config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo"
 
+# The catalogue's queries are a page's, answered while a person waits, and Postgres
+# compiles a plan whose estimated cost passes its threshold before running it. The
+# recursive queries over what holds what are estimated at hundreds of times the rows they
+# return, so they cross it every time, and compiling took half a second or more of an
+# artist page's queries that run in a third of that without. Compiling changes no answer.
+config :pluteus, Pluteus.Repo, parameters: [jit: "off"]
+
 # Background work. Concurrency is set here and nowhere else: a worker never
 # spawns its own pool. Verification reads whole files, so two at a time keeps
 # the disks from thrashing while a pass over a large library still progresses.
