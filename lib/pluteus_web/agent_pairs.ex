@@ -28,6 +28,7 @@ defmodule PluteusWeb.AgentPairs do
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Agents
   alias Pluteus.Dedup.Candidate
+  alias Pluteus.Ingest.IssuerKey
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
@@ -38,6 +39,7 @@ defmodule PluteusWeb.AgentPairs do
   alias PluteusWeb.Native
   alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Agent
+  alias PluteusWeb.Words
 
   # As many as a finder offers before a person narrows what they typed.
   @offered 8
@@ -81,26 +83,32 @@ defmodule PluteusWeb.AgentPairs do
   end
 
   @doc """
-  The agents a finder on an agent's page offers for what a person typed: every other live
-  agent carrying a name containing it, each said as a half of a pair is and by what it is
-  credited on and who named it, with the reason it could not be the same where one says so
-  whichever were kept (`PluteusWeb.Finder`'s offers).
+  The agents a finder on an agent's page offers for what a person typed: the first of the
+  other live agents carrying a name containing it, each said as a half of a pair is and by
+  what it is credited on and who named it, with the reason it could not be the same where
+  one says so whichever were kept (`PluteusWeb.Finder`'s offers).
+
+  Answers the offers and how many agents were found in all, so the finder can say where it
+  offers only the first of them.
   """
-  @spec offers(Ecto.UUID.t(), String.t(), Profile.t()) :: [map()]
+  @spec offers(Ecto.UUID.t(), String.t(), Profile.t()) :: {[map()], non_neg_integer()}
   def offers(agent_id, typed, %Profile{} = profile) do
     case String.trim(typed) do
       "" ->
-        []
+        {[], 0}
 
       typed ->
-        ids = named_like(typed, agent_id)
+        {ids, total} = named_like(typed, agent_id)
 
-        for half <- halves(ids, profile) do
-          Map.merge(half, %{
-            refused: refused_either_way(agent_id, half),
-            said: "Credited on #{half.credited} · #{half.origin}"
-          })
-        end
+        offered =
+          for half <- halves(ids, profile) do
+            Map.merge(half, %{
+              refused: refused_either_way(agent_id, half),
+              said: "Credited on #{half.credited} · #{half.origin}"
+            })
+          end
+
+        {offered, total}
     end
   end
 
@@ -141,24 +149,59 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
+  # The first agents carrying a name holding what was typed, and how many carry one.
+  #
+  # A name that is what was typed comes first, then one beginning with it, then one with a
+  # word beginning with it, then any holding it, each in the order of the names: "Co"
+  # offers Coheed and Cambria before ATCO Records, which holds it only inside a word.
+  #
+  # A record label is an agent placement keys by the label a release names and never
+  # credits, and is not offered as the same as an artist; an agent the files both credit
+  # and name as a label is.
   defp named_like(typed, except) do
-    pattern = "%" <> String.replace(typed, ~w(\\ % _), &("\\" <> &1)) <> "%"
+    escaped = String.replace(typed, ~w(\\ % _), &("\\" <> &1))
+    anywhere = "%" <> escaped <> "%"
+    beginning = escaped <> "%"
+    word = "% " <> escaped <> "%"
     gone = from(r in RecycledRes, select: r.res_id)
     purged = from(t in Tombstone, select: t.res_id)
+    labels = from(k in IssuerKey, select: k.issuer_id)
+    credited = from(c in Credit, select: c.agent_id)
     agents = Agents.kinds()
 
-    Repo.all(
+    matching =
       from n in Nomen,
         join: r in Res,
         on: r.id == n.res_id,
-        where: is_nil(n.scheme) and ilike(n.nomen_string, ^pattern),
+        where: is_nil(n.scheme) and ilike(n.nomen_string, ^anywhere),
         where: r.kind in ^agents and r.id != ^except,
         where: r.id not in subquery(gone) and r.id not in subquery(purged),
-        group_by: r.id,
-        order_by: [fragment("min(lower(?))", n.nomen_string), r.id],
-        limit: @offered,
-        select: r.id
-    )
+        where: r.id not in subquery(labels) or r.id in subquery(credited)
+
+    offered =
+      Repo.all(
+        from [n, r] in matching,
+          group_by: r.id,
+          order_by: [
+            fragment(
+              "min(CASE WHEN lower(?) = lower(?) THEN 0 WHEN ? ILIKE ? THEN 1 WHEN ? ILIKE ? THEN 2 ELSE 3 END)",
+              n.nomen_string,
+              ^typed,
+              n.nomen_string,
+              ^beginning,
+              n.nomen_string,
+              ^word
+            ),
+            fragment("min(lower(?))", n.nomen_string),
+            r.id
+          ],
+          limit: @offered,
+          select: r.id
+      )
+
+    total = Repo.one(from [_n, r] in matching, select: count(r.id, :distinct))
+
+    {offered, total}
   end
 
   defp halves(ids, profile) do
@@ -254,20 +297,27 @@ defmodule PluteusWeb.AgentPairs do
 
   @doc """
   What a finder says it found for what was typed, which is also what the page announces:
-  how many, or that nobody else carries a name holding it. Nothing typed says nothing.
+  how many, or that nobody else carries a name holding it, and where only the first of
+  them are offered, that they are the first. Nothing typed says nothing.
   """
-  @spec found_said(String.t(), [map()], atom()) :: String.t()
-  def found_said("", _offers, _kind), do: ""
+  @spec found_said(String.t(), [map()], non_neg_integer(), atom()) :: String.t()
+  def found_said("", _offers, _total, _kind), do: ""
 
-  def found_said(_found, [], kind),
+  def found_said(_found, [], 0, kind),
     do: "No other #{kind |> Agent.kind_word() |> String.downcase()} carries a name holding that."
 
-  def found_said(_found, [_one], kind),
+  def found_said(_found, [_one], 1, kind),
     do: "One #{kind |> Agent.kind_word() |> String.downcase()} known by that."
 
-  def found_said(_found, offers, kind),
+  def found_said(_found, offers, total, kind) when length(offers) == total,
     do:
-      "#{length(offers)} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that."
+      "#{Words.capitalized(Words.number(total))} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that."
+
+  def found_said(_found, offers, total, kind),
+    do:
+      "The first #{Words.number(length(offers))} of #{Words.number(total)} " <>
+        "#{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that. " <>
+        "Type more to narrow them."
 
   defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, profile),
     do: "Proposed by #{Pairs.proposer(principal, profile)}"
