@@ -662,9 +662,13 @@ defmodule PluteusWeb.Surfaces.Music do
               {lufs(@measured.loudness_lufs)}
             </dd>
           </div>
+          <%!-- Each tool and its version as recorded, a line each, so the label keeps its
+                own line however long a version runs. --%>
           <div class="flex justify-between gap-3">
-            <dt class="text-on-surface-muted">Produced by</dt>
-            <dd class="text-end text-on-surface-muted">{Enum.join(@measured.by, ", ")}</dd>
+            <dt class="shrink-0 text-on-surface-muted">Produced by</dt>
+            <dd class="min-w-0 text-end text-on-surface-muted">
+              <span :for={tool <- @measured.by} class="block break-words">{tool}</span>
+            </dd>
           </div>
         </dl>
       </article>
