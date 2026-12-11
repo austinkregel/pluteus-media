@@ -90,6 +90,17 @@ defmodule Pluteus.Dedup.Agents do
   def agent?(res_id), do: Repo.get!(Res, res_id).kind in @agents
 
   @doc """
+  Which of the res named are records of agents, read at once. A res that does not exist
+  raises, as asking `agent?/1` of it does.
+  """
+  @spec agents_among([Ecto.UUID.t()]) :: [Ecto.UUID.t()]
+  def agents_among(res_ids) do
+    kinds = Map.new(Repo.all(from r in Res, where: r.id in ^res_ids, select: {r.id, r.kind}))
+
+    for id <- Enum.uniq(res_ids), Map.fetch!(kinds, id) in @agents, do: id
+  end
+
+  @doc """
   Why the two could not be one whichever of them were kept, or nil where nothing says so.
 
   What a surface offering a pair consults before raising it: a refusal that turns on
