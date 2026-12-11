@@ -58,6 +58,7 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Native
   alias PluteusWeb.NotFoundError
   alias PluteusWeb.Pairs
+  alias PluteusWeb.Pictures
   alias PluteusWeb.Surfaces.Agent
   alias PluteusWeb.Surfaces.Listening
   alias PluteusWeb.Surfaces.Medium
@@ -108,6 +109,9 @@ defmodule PluteusWeb.EntityLive do
   def mount(_params, session, socket) do
     principal_id = socket.assigns.principal_id
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
+
+    # A picture being made, or failing to be, changes what the page draws of it.
+    if connected?(socket), do: :ok = Presentation.subscribe()
 
     {:ok,
      socket
@@ -173,7 +177,35 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:placed?, is_nil(unit) or not is_nil(extent))
      |> assign(:mark, mark(address, extent))
      |> assign(:kind, kind)
-     |> assign(:whole, "/#{Native.paths()[kind]}/#{res.id}")}
+     |> assign(:whole, "/#{Native.paths()[kind]}/#{res.id}")
+     |> pictured()}
+  end
+
+  # The pictures the page shows: each of an agent's holdings by the cover held beside it,
+  # and each held member of a serial by its key frame where it moves (§11.3).
+  defp pictured(socket) do
+    %{agent_page: page, members: members} = socket.assigns
+
+    holdings =
+      if page, do: for(%{holdings: held} <- page.groups, h <- held, do: {h.id, h.cover}), else: []
+
+    moving = for %{held?: true, manifestation_id: id} <- members, do: {id, id}
+
+    socket
+    |> assign(:holding_pictures, Pictures.of(holdings, "image-320"))
+    |> assign(:member_pictures, Pictures.of(moving, Map.fetch!(Registry.key_frame(), "name")))
+  end
+
+  # Every picture's attempt ending is announced to every page, and only one of this page's
+  # own changes what it draws.
+  @impl Phoenix.LiveView
+  def handle_info({:presentation, subject}, socket) do
+    %{holding_pictures: holdings, member_pictures: members} = socket.assigns
+
+    if MapSet.member?(Pictures.subjects(holdings), subject) or
+         MapSet.member?(Pictures.subjects(members), subject),
+       do: {:noreply, pictured(socket)},
+       else: {:noreply, socket}
   end
 
   # A route reaching this view was built from the same table, so a path it cannot name is
@@ -222,6 +254,7 @@ defmodule PluteusWeb.EntityLive do
     socket
     |> assign(:agent_page, agent_page(res, principal, profile))
     |> assign(:agent_decisions, agent_decisions(res, profile))
+    |> pictured()
   end
 
   # A pair this page shows a decision about: one of a song's, or one of an agent's.
@@ -512,7 +545,8 @@ defmodule PluteusWeb.EntityLive do
          socket
          |> assign(naming: false, named: said, announcement: said)
          |> assign(:representation, Representation.of(res, profile))
-         |> assign(:agent_page, agent_page(res, principal, profile))}
+         |> assign(:agent_page, agent_page(res, principal, profile))
+         |> pictured()}
     end
   end
 
@@ -542,7 +576,8 @@ defmodule PluteusWeb.EntityLive do
         {:noreply,
          socket
          |> assign(writing: false, announcement: "Kept what you wrote.")
-         |> assign(:agent_page, agent_page(res, principal, profile))}
+         |> assign(:agent_page, agent_page(res, principal, profile))
+         |> pictured()}
     end
   end
 
@@ -617,6 +652,7 @@ defmodule PluteusWeb.EntityLive do
     {:noreply,
      socket
      |> assign(:agent_page, agent_page(socket.assigns.res, principal, profile))
+     |> pictured()
      |> assign(:announcement, if(order == :shuffled, do: "Shuffled.", else: "Playing."))}
   end
 
@@ -930,6 +966,7 @@ defmodule PluteusWeb.EntityLive do
         :if={@agent_page}
         name={name(@representation)}
         page={@agent_page}
+        pictures={@holding_pictures}
         order={@order}
         naming={@naming}
         named={@named}
@@ -1142,6 +1179,7 @@ defmodule PluteusWeb.EntityLive do
         <Members.band
           :if={@members_word}
           members={@members}
+          pictures={@member_pictures}
           word={@members_word}
           principal_name={@principal_name}
         />
