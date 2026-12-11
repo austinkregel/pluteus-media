@@ -151,6 +151,39 @@ defmodule Pluteus.Browse do
     })
   end
 
+  @doc """
+  Every holding a query holds, with what a page listing all of them draws of each: its
+  name, its kind, its date, its cover and what it bears.
+
+  None of a browse surface's facets, figures or window: a page that is one agent's work
+  narrows by nothing, so counting what each narrowing would leave is work it would throw
+  away, and on a catalogue of tens of thousands it is most of that page's time.
+  """
+  @spec holdings(Query.t(), Ecto.UUID.t(), Profile.t()) :: %{
+          entries: [Ecto.UUID.t()],
+          total: non_neg_integer(),
+          borne: %{Ecto.UUID.t() => [Ecto.UUID.t()]},
+          names: %{Ecto.UUID.t() => String.t()},
+          categories: %{Ecto.UUID.t() => String.t()},
+          dates: %{Ecto.UUID.t() => String.t()},
+          covers: %{Ecto.UUID.t() => Ecto.UUID.t()}
+        }
+  def holdings(%Query{} = query, principal_id, %Profile{} = profile) do
+    query = %{query | principal_id: principal_id, profile: profile}
+    total = Entries.count(query)
+    entries = Entries.ids(query, total)
+
+    %{
+      entries: entries,
+      total: total,
+      borne: borne(entries),
+      names: named(entries, profile),
+      categories: categorised(entries),
+      dates: dated(entries),
+      covers: Cover.for_works(entries)
+    }
+  end
+
   # The household's own sets each entry is in, with its place in each and how many it
   # holds (§8.1, §8.3): a member of a set the household made is still listed on its own,
   # and its row says where it is kept.
