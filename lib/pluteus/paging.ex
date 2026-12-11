@@ -13,8 +13,6 @@ defmodule Pluteus.Paging do
   one from are three different facts, and §5.2 is the vocabulary they are reported in.
   """
 
-  alias Pluteus.Ingest
-  alias Pluteus.Ingest.Finding
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Presentation.Registry
@@ -35,7 +33,7 @@ defmodule Pluteus.Paging do
   @spec open(Ecto.UUID.t(), non_neg_integer()) :: {:shown, [width()]} | {:absent, String.t()}
   def open(subject_id, page) do
     case held(subject_id, page) do
-      [] -> {:absent, absence(subject_id, page)}
+      [] -> {:absent, Presentation.absence(subject_id, widths(), page)}
       widths -> {:shown, widths}
     end
   end
@@ -76,8 +74,10 @@ defmodule Pluteus.Paging do
   def reserve({:shown, [%{aspect_ratio: aspect_ratio} | _rest]}, _category), do: aspect_ratio
   def reserve({:absent, _state}, category), do: Geometry.reserve(nil, category)
 
+  # A page any width of which could not be made ends the asking for every width of it:
+  # each is encoded from the same entry, which gave the same answer to all of them.
   defp asked(subject_id, page, missing) do
-    if failed?(subject_id, page) do
+    if Presentation.failed?(subject_id, widths(), page) do
       :attempted_failed
     else
       answers = for profile <- missing, do: Presentation.ask(subject_id, name!(profile), page)
@@ -107,28 +107,7 @@ defmodule Pluteus.Paging do
     |> Enum.uniq_by(& &1.width)
   end
 
-  # Three absences, in the order the facts settle them. A tool that tried and could not
-  # is what a finding records, so it outranks the absence of an artefact; bytes to make
-  # the page from mean nobody has made it yet; no bytes at all means the household
-  # describes the holding and does not hold it (spec-01 §5.2).
-  defp absence(subject_id, page) do
-    cond do
-      failed?(subject_id, page) -> "attempted_failed"
-      Presentation.source_for(subject_id) -> "not_yet_examined"
-      true -> "not_held"
-    end
-  end
-
-  # A finding names the artefact it is about by all three of the columns that identify
-  # one, so a page that could not be made ends the asking for that page alone: the next
-  # page of the same issue is a different artefact and may be perfectly readable.
-  defp failed?(subject_id, page) do
-    widths = Enum.map(Registry.image_profiles(), &name!(&1))
-
-    Enum.any?(Ingest.open_findings_for_input(subject_id), fn %Finding{detail: detail} ->
-      detail["profile"] in widths and detail["ordinal"] == page
-    end)
-  end
+  defp widths, do: Enum.map(Registry.image_profiles(), &name!(&1))
 
   defp name!(profile), do: Map.fetch!(profile, "name")
 end
