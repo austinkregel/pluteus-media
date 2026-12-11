@@ -15,6 +15,7 @@ defmodule PluteusWeb.PresentationTest do
   import Ecto.Query, only: [from: 2]
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Annotations
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Addressing
   alias Pluteus.Catalog.Category
@@ -27,6 +28,7 @@ defmodule PluteusWeb.PresentationTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Presentation
+  alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Registry
   alias Pluteus.Principals
   alias Pluteus.Repo
@@ -66,6 +68,26 @@ defmodule PluteusWeb.PresentationTest do
   defp a_photograph(inbox) do
     [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
     {photo, manifestation_of(photo)}
+  end
+
+  # The version the tool making a profile is at now, recorded as a failure would record it.
+  defp current_version(profile) do
+    {:ok, declared} = Registry.profile(profile)
+    {tool, version} = Generate.tool(declared)
+    {:ok, tool_version} = Annotations.record_tool_version(tool, version)
+    tool_version
+  end
+
+  # A tool that tried to make the artefact and could not, at the version given or at none.
+  defp failed!(subject, profile, tool_version) do
+    Ingest.record_finding(%{
+      stage: :normalize,
+      kind: "derivative_not_generated",
+      permanent: false,
+      detail: %{subject: subject, profile: profile, ordinal: 0},
+      input_id: subject,
+      tool_version_id: tool_version && tool_version.id
+    })
   end
 
   defp held!(subject_id, profile, source, width \\ 320) do
@@ -427,14 +449,7 @@ defmodule PluteusWeb.PresentationTest do
       {_photo, manifestation} = a_photograph(inbox)
       path = "/manifestations/#{manifestation}/presentation/image-320"
 
-      finding =
-        Ingest.record_finding(%{
-          stage: :normalize,
-          kind: "derivative_not_generated",
-          permanent: false,
-          detail: %{subject: manifestation, profile: "image-320", ordinal: 0},
-          input_id: manifestation
-        })
+      finding = failed!(manifestation, "image-320", current_version("image-320"))
 
       assert get(conn, path).status == 204
       assert all_enqueued(worker: GeneratePresentationAsset) == []
@@ -447,6 +462,36 @@ defmodule PluteusWeb.PresentationTest do
 
       assert get(conn, path).status == 202
       assert [_one] = all_enqueued(worker: GeneratePresentationAsset)
+    end
+
+    # spec-04 §9: a failure says what one version of the tool made of the bytes, and
+    # nothing about what another would.
+    test "a failure at another version of the tool, or at none, holds nothing back",
+         %{conn: conn, inbox: inbox} do
+      {_photo, manifestation} = a_photograph(inbox)
+      path = "/manifestations/#{manifestation}/presentation/image-320"
+      {:ok, declared} = Registry.profile("image-320")
+      {tool, _version} = Generate.tool(declared)
+      {:ok, earlier} = Annotations.record_tool_version(tool, "a build before this one")
+
+      failed!(manifestation, "image-320", earlier)
+      failed!(manifestation, "image-320", nil)
+
+      assert Presentation.state(manifestation, "image-320") == {:absent, "not_yet_examined"}
+      assert Presentation.failure(manifestation, ["image-320"], 0) == nil
+      assert get(conn, path).status == 202
+      assert [_one] = all_enqueued(worker: GeneratePresentationAsset)
+    end
+
+    test "a failure is recorded at the version of the tool that failed", %{inbox: inbox} do
+      [notes] = ingest!(inbox, %{"notes/odd.txt" => <<0xFF, 0xFE, 0x00>>})
+      manifestation = manifestation_of(notes)
+
+      assert {:error, "text_is_not_utf8", _detail} = Generate.run(manifestation, "text-extracted")
+
+      finding = Presentation.failure(manifestation, ["text-extracted"], 0)
+      assert finding.kind == "text_is_not_utf8"
+      assert finding.tool_version_id == current_version("text-extracted").id
     end
 
     test "the states of many subjects are each one's own state", %{inbox: inbox} do
@@ -462,14 +507,7 @@ defmodule PluteusWeb.PresentationTest do
       {:ok, %{manifestation: described}} = Catalog.create_work("A Described Photograph")
 
       held = held!(made, "image-320", Presentation.source_for(made))
-
-      Ingest.record_finding(%{
-        stage: :normalize,
-        kind: "derivative_not_generated",
-        permanent: false,
-        detail: %{subject: failed, profile: "image-320", ordinal: 0},
-        input_id: failed
-      })
+      failed!(failed, "image-320", current_version("image-320"))
 
       subjects = [made, failed, waiting, described.id]
       states = Presentation.states(subjects, "image-320")
