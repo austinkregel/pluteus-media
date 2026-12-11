@@ -122,7 +122,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
             select: track.part_id
         )
 
-      assert length(tracks) == 2, "the release holds #{length(tracks)} tracks, not its two"
+      assert [_one, _two] = tracks
 
       # The two tools and versions the household's own analysis records.
       measures = %{
@@ -248,7 +248,8 @@ defmodule PluteusWeb.Browser.ReflowTest do
         assert width == height, "the #{kind} glyph is squeezed to #{width} by #{height}"
       end
 
-      for year <- 1900..2020//10, do: assert_whole(browser, "#decade-#{year}s > span:nth-child(2)")
+      for year <- 1900..2020//10,
+          do: assert_whole(browser, "#decade-#{year}s > span:nth-child(2)")
 
       browser = open!("/everything?category=document", width: 320, height: 640)
 
@@ -320,7 +321,12 @@ defmodule PluteusWeb.Browser.ReflowTest do
       Catalog.create_named_res(:time_span, %{nomen_string: date, provenance: :automatic})
 
     {:ok, _} =
-      Catalog.associate(manifestation.id, span.id, "time-of-publication-or-manufacture", :automatic)
+      Catalog.associate(
+        manifestation.id,
+        span.id,
+        "time-of-publication-or-manufacture",
+        :automatic
+      )
 
     :ok
   end
