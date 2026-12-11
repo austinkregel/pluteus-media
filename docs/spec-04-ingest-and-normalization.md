@@ -998,7 +998,7 @@ A failure is recorded against what the stage was working on:
 | Stage | Recorded against |
 | --- | --- |
 | Acquire, identify, place | the acquisition record, which exists from the first step of §4.3, so an unreadable inbox file has one |
-| Normalize | the digital item |
+| Normalize | the digital item; for an artefact made to present it (spec-10 §11.6), the subject, the profile and the ordinal, with the tool that makes the profile and its version |
 | Analyse | the input, the tool and the tool's version |
 
 The query for due work excludes anything with a recorded failure at the stage's
