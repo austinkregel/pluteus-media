@@ -20,6 +20,8 @@ defmodule PluteusWeb.Surfaces.Reader do
 
   use PluteusWeb, :html
 
+  alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Reading
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Surfaces.Medium
@@ -156,6 +158,26 @@ defmodule PluteusWeb.Surfaces.Reader do
     <div class="flex flex-1 items-start px-4 py-8 sm:px-6">
       <p id="reader-absence" class="text-body-md text-on-surface-muted">
         {missing(@reading)}
+      </p>
+    </div>
+    """
+  end
+
+  # What went wrong is the finding's own account of it, in the words the findings list
+  # gives it, and so is what may be done about it.
+  defp text(%{reading: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
+    assigns = assign(assigns, :said, FindingWords.of(why))
+
+    ~H"""
+    <div class="flex max-w-measure flex-1 flex-col items-start gap-2 px-4 py-8 sm:px-6">
+      <p id="reader-absence" class="text-body-md text-on-surface-strong">
+        No text could be read from this file.
+      </p>
+      <p id="reader-absence-why" class="text-body-md text-on-surface-muted">
+        {@said.happened}
+      </p>
+      <p id="reader-absence-remedy" class="text-body-sm text-on-surface-muted">
+        {@said.remedy}
       </p>
     </div>
     """
@@ -305,10 +327,10 @@ defmodule PluteusWeb.Surfaces.Reader do
   # worded here fails rather than leaving the page blank.
   defp missing({:absent, "not_held"}), do: "No text is held for this."
   defp missing({:absent, "not_yet_examined"}), do: "No text is held for this yet."
-  defp missing({:absent, "attempted_failed"}), do: "No text could be read from this file."
 
   defp pages({:read, reading}), do: length(reading.divisions)
   defp pages({:absent, _state}), do: 0
+  defp pages({:absent, _state, _why}), do: 0
 
   defp pages_of({:read, reading}), do: reading.divisions
 
