@@ -45,6 +45,11 @@ defmodule PluteusWeb.Device do
   # the list is only real names. Theirs are the ones that are not these.
   @greased ["Not.A/Brand", "Not;A=Brand", "Not)A;Brand", "Not=A?Brand", "Not A;Brand"]
 
+  # The tokens Chromium-based browsers end a user agent with so that sites reading it for
+  # Safari serve them too: Safari's version frozen at 537.36, with Mobile before it on a
+  # phone. Safari itself sends a version of its own, so its token is not one of these.
+  @compatibility ["Safari/537.36", "Mobile"]
+
   @impl Plug
   def init(opts), do: opts
 
@@ -108,8 +113,9 @@ defmodule PluteusWeb.Device do
   end
 
   # The convention, where the client offers nothing structured: a user agent ends with the
-  # product token naming the browser. A client sending neither has said nothing this can
-  # name it by, and a made-up name would be worse than saying so.
+  # product token naming the browser, after which a Chromium-based one adds the tokens it
+  # carries for compatibility. A client sending neither has said nothing this can name it
+  # by, and a made-up name would be worse than saying so.
   defp stated(conn) do
     case header(conn, "user-agent") do
       nil ->
@@ -118,7 +124,7 @@ defmodule PluteusWeb.Device do
       agent ->
         agent
         |> String.split()
-        |> Enum.reject(&String.starts_with?(&1, "("))
+        |> Enum.reject(&(String.starts_with?(&1, "(") or &1 in @compatibility))
         |> List.last()
         |> case do
           nil -> "A client naming itself nothing"
