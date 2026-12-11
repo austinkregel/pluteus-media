@@ -54,6 +54,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias PluteusWeb.Interface
   alias PluteusWeb.Native
   alias PluteusWeb.NotFoundError
+  alias PluteusWeb.Pictures
   alias PluteusWeb.Settings
   alias PluteusWeb.Surfaces.Correction
   alias PluteusWeb.Surfaces.Listening, as: Listen
@@ -71,6 +72,7 @@ defmodule PluteusWeb.SurfaceLive do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(Pluteus.PubSub, TransportLive.tab(socket.transport_pid))
       :ok = TransportLive.ask(socket.transport_pid)
+      :ok = Presentation.subscribe()
     end
 
     {:ok,
@@ -460,6 +462,14 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, socket |> assign(:looking, false) |> opened()}
   end
 
+  # Every picture's attempt ending is announced to every page, and only the pictures this
+  # one draws change what it shows.
+  def handle_info({:presentation, subject}, socket) do
+    if subject in pictured(socket.assigns),
+      do: {:noreply, socket |> release_covered() |> viewed()},
+      else: {:noreply, socket}
+  end
+
   # What the player in this tab is playing now, or nothing while it is paused, so a
   # reading's primary action pauses the reading that is playing rather than starting it
   # again.
@@ -542,6 +552,8 @@ defmodule PluteusWeb.SurfaceLive do
       :release,
       released(surface, work.id, socket.assigns.principal_id, socket.assigns.profile)
     )
+    |> release_covered()
+    |> viewed()
     |> measuring()
     |> assign_new(:correcting, fn -> nil end)
     |> assign_new(:recorded, fn -> nil end)
@@ -842,6 +854,7 @@ defmodule PluteusWeb.SurfaceLive do
       :release ->
         socket
         |> assign(:release, released(assigns.surface, work.id, assigns.principal_id, profile))
+        |> release_covered()
         |> release_corrected()
     end
   end
@@ -1013,6 +1026,51 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp measuring(socket), do: assign(socket, :measured, nil)
 
+  # A release's cover held beside it, at the width its band draws, with the state it is
+  # in until that width is made.
+  defp release_covered(%{assigns: %{release: %{cover: cover}}} = socket) when is_binary(cover),
+    do: assign(socket, :release_cover, Pictures.of([{:cover, cover}], "image-640")[:cover])
+
+  defp release_covered(socket), do: assign(socket, :release_cover, nil)
+
+  # A photograph at the widest width the viewer draws, and the graded widths held of it
+  # for the browser to choose among. Nil where no file is held: a manifestation the
+  # household describes and holds no bytes for has nothing to draw (spec-01 §5.2).
+  @viewed_profile "image-2048"
+
+  defp viewed(%{assigns: %{surface: "viewer in a justified grid", borne: borne}} = socket)
+       when is_binary(borne) do
+    case Presentation.classification(borne) do
+      nil -> assign(socket, :viewed, nil)
+      _placed -> assign(socket, :viewed, pictured_photograph(borne))
+    end
+  end
+
+  defp viewed(socket), do: assign(socket, :viewed, nil)
+
+  defp pictured_photograph(borne) do
+    held = MapSet.new(Presentation.for_subject(borne), & &1.profile)
+
+    %{
+      picture:
+        Pictures.of([{:picture, borne}], @viewed_profile)[:picture] ||
+          raise(
+            "#{borne} is looked at as a photograph and its file is not one a picture " <>
+              "can be made from"
+          ),
+      widths: Enum.filter(Registry.image_profiles(), &MapSet.member?(held, &1["name"]))
+    }
+  end
+
+  defp pictured(assigns) do
+    for key <- [:release_cover, :viewed],
+        %{subject: subject} <- [picture_of(key, assigns[key])],
+        do: subject
+  end
+
+  defp picture_of(:viewed, %{picture: picture}), do: picture
+  defp picture_of(_key, picture), do: picture
+
   # The manifestation the holding is carried by, which is the address an image profile
   # is asked for at (§11.1).
   defp borne(work_id) do
@@ -1182,6 +1240,8 @@ defmodule PluteusWeb.SurfaceLive do
           reading={@reading}
           cover={@cover}
           release={@release}
+          release_cover={@release_cover}
+          viewed={@viewed}
           measured={@measured}
           correcting={@correcting}
           recorded={@recorded}
@@ -1222,6 +1282,8 @@ defmodule PluteusWeb.SurfaceLive do
   attr :reading, :any, required: true
   attr :cover, :any, required: true
   attr :release, :any, required: true
+  attr :release_cover, :any, required: true
+  attr :viewed, :any, required: true
   attr :measured, :any, required: true
   attr :correcting, :any, required: true
   attr :recorded, :any, required: true
@@ -1254,6 +1316,7 @@ defmodule PluteusWeb.SurfaceLive do
       queue={@queue}
       playing={@playing}
       release={@release}
+      cover={@release_cover}
       alternatives={@alternatives}
       measured={@measured}
       correcting={@correcting}
@@ -1321,6 +1384,7 @@ defmodule PluteusWeb.SurfaceLive do
       name={@name}
       category={@category}
       borne={@borne}
+      viewed={@viewed}
       facts={@facts}
       place={@place}
     />
