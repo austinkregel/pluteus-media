@@ -208,6 +208,14 @@ defmodule Pluteus.Ingest.Registry do
   def container_document_ceiling, do: registry()["container_documents"]["byte_ceiling"]
 
   @doc """
+  The system identifiers of the document type definitions the W3C publishes for XHTML,
+  which a document may declare and still be read (spec-04 §11). None is ever fetched.
+  """
+  @spec published_dtds() :: [String.t()]
+  def published_dtds,
+    do: registry() |> Map.fetch!("published_dtds") |> Map.fetch!("system_identifiers")
+
+  @doc """
   How much of a file's head a deployment signature can need (spec-04 §5.1).
 
   One read of this length answers every signature, so a file PRONOM could not
