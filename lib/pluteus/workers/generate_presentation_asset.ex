@@ -18,6 +18,7 @@ defmodule Pluteus.Workers.GeneratePresentationAsset do
     max_attempts: 3,
     unique: [keys: [:subject_id, :profile, :ordinal], states: :incomplete, period: :infinity]
 
+  alias Pluteus.Presentation
   alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Registry
 
@@ -48,12 +49,21 @@ defmodule Pluteus.Workers.GeneratePresentationAsset do
     end
   end
 
+  # A surface showing the subject is told when an attempt ends either way: made, its
+  # picture is drawn; failed, it is marked as a tool having tried. A refusal changes
+  # nothing a surface shows, since nothing was asked for that could have been made.
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"subject_id" => subject_id, "profile" => profile} = args}) do
     case Generate.run(subject_id, profile, Map.get(args, "ordinal", 0)) do
-      {:ok, _asset} -> :ok
-      {:refused, reason} -> {:cancel, reason}
-      {:error, kind, _detail} -> {:error, kind}
+      {:ok, _asset} ->
+        :ok = Presentation.broadcast(subject_id)
+
+      {:refused, reason} ->
+        {:cancel, reason}
+
+      {:error, kind, _detail} ->
+        :ok = Presentation.broadcast(subject_id)
+        {:error, kind}
     end
   end
 end
