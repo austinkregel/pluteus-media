@@ -15,6 +15,7 @@ defmodule PluteusWeb.BrowseLiveTest do
   import Ecto.Query, only: [from: 2]
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Annotations
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Resolution
@@ -25,6 +26,7 @@ defmodule PluteusWeb.BrowseLiveTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.MusicFixtures
   alias Pluteus.Presentation
+  alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Registry
   alias Pluteus.Principals
   alias Pluteus.Repo
@@ -1092,13 +1094,17 @@ defmodule PluteusWeb.BrowseLiveTest do
          %{conn: conn} do
       photo = placed_from_inbox!("photos/#{unique_prefix()}/IMG_0002.png", media!(:png))
       borne = manifestation_of(photo)
+      {:ok, declared} = Registry.profile("image-640")
+      {tool, version} = Generate.tool(declared)
+      {:ok, tool_version} = Annotations.record_tool_version(tool, version)
 
       Ingest.record_finding(%{
         stage: :normalize,
         kind: "derivative_not_generated",
         permanent: false,
         detail: %{subject: borne, profile: "image-640", ordinal: 0},
-        input_id: borne
+        input_id: borne,
+        tool_version_id: tool_version.id
       })
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
