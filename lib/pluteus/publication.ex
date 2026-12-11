@@ -333,8 +333,9 @@ defmodule Pluteus.Publication do
   # renderer's — so what stands for one here is the flow content the publication is
   # written in, and an inline element inside it leaves the passage alone. A blank line
   # rather than a break, because the text is read as it is written: two paragraphs run
-  # together by a single newline read as one.
-  @ends_a_line ~w(p div li h1 h2 h3 h4 h5 h6 br tr blockquote pre figcaption
+  # together by a single newline read as one. A `br` is the one break inside a passage,
+  # and is written where it opens.
+  @ends_a_line ~w(p div li h1 h2 h3 h4 h5 h6 tr blockquote pre figcaption
                   td th section article dd dt caption)
 
   # A listing is written the way it runs, so what is inside one is kept exactly: its line
@@ -368,25 +369,33 @@ defmodule Pluteus.Publication do
   end
 
   defp written({:characters, written}, _location, %{skipping: 0} = state),
-    do: push(state, to_string(written))
+    do: push(state, as_written(state, written))
 
   # The whitespace between two elements is text the document wrote, and a parser that
   # offers it separately is still offering it: inside a listing it is the line breaks and
   # the indentation, and in prose it is the space between two words an element divided.
   defp written({:ignorableWhitespace, written}, _location, %{skipping: 0} = state),
-    do: push(state, to_string(written))
+    do: push(state, as_written(state, written))
 
   defp written(_event, _location, state), do: state
+
+  # In prose, any run of the whitespace HTML names — space, tab, line feed, carriage
+  # return, form feed — is one space between two words, wherever the source broke its
+  # lines; the line breaks prose has are the elements'. A no-break space is a character
+  # the author chose and is not among them. In a listing every character is the author's.
+  defp as_written(%{verbatim: 0}, written),
+    do: String.replace(to_string(written), ~r/[ \t\n\r\f]+/, " ")
+
+  defp as_written(_listing, written), do: to_string(written)
 
   defp push(%{verbatim: 0} = state, written),
     do: %{state | text: [{:flowed, written} | state.text]}
 
   defp push(state, written), do: %{state | text: [{:verbatim, written} | state.text]}
 
-  # In prose a document's own line breaks are indentation rather than writing, so the
-  # runs of space they leave are collapsed and a run of blank lines is one paragraph
-  # break however many elements ended at once. In a listing nothing is collapsed, because
-  # every space in it is the author's.
+  # The spaces left either side of an element's line break are dropped, and a run of
+  # blank lines is one paragraph break however many elements ended at once. In a listing
+  # nothing is collapsed, because every space in it is the author's.
   defp tidied(text, :verbatim), do: String.normalize(text, :nfc)
 
   defp tidied(text, :flowed) do
