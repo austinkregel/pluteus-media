@@ -29,6 +29,11 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   attr :name, :string, required: true
   attr :page, :map, required: true
+
+  attr :pictures, :map,
+    required: true,
+    doc: "each holding's cover, keyed by holding, from `PluteusWeb.Pictures`"
+
   attr :order, :atom, required: true, values: [:oldest, :newest]
   attr :naming, :boolean, required: true
   attr :named, :any, required: true
@@ -72,7 +77,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         <.facts page={@page} />
       </div>
 
-      <.holdings :for={group <- @page.groups} group={group} order={@order} />
+      <.holdings :for={group <- @page.groups} group={group} pictures={@pictures} order={@order} />
 
       <.connections connections={@page.connections} kind={@page.kind} />
 
@@ -424,6 +429,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   # §8.4's band 5: one grid per kind of holding, each holding a door to the surface it is
   # presented on.
   attr :group, :map, required: true
+  attr :pictures, :map, required: true
   attr :order, :atom, required: true
 
   defp holdings(assigns) do
@@ -453,7 +459,7 @@ defmodule PluteusWeb.Surfaces.Agent do
 
       <ul class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
         <li :for={holding <- @shown}>
-          <.holding holding={holding} />
+          <.holding holding={holding} picture={@pictures[holding.id]} />
         </li>
       </ul>
     </section>
@@ -461,6 +467,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   end
 
   attr :holding, :map, required: true
+  attr :picture, :map, default: nil
 
   defp holding(assigns) do
     assigns =
@@ -481,13 +488,13 @@ defmodule PluteusWeb.Surfaces.Agent do
         "border-[length:var(--sys-border-width-hairline)] bg-surface-raised group-hover:border-border-strong",
         if(@holding.playing?, do: "border-border-strong", else: "border-border-subtle")
       ]}>
-        <Picture.picture src={
-          @holding.cover && ~p"/manifestations/#{@holding.cover}/presentation/image-320"
-        }>
+        <Picture.picture id={"agent-holding-picture-#{@holding.id}"} picture={@picture}>
           <span class="flex flex-col items-center gap-2">
             <.icon :if={@mark} name={@mark.glyph} class={Picture.hue(@mark.class)} />
             <.icon :if={!@mark} name="state-not-yet-examined" class="text-on-surface-muted" />
-            <span class="flex items-center gap-1 text-caption text-on-surface-muted">
+            <%!-- Only where no cover is held beside it: one held and still being made is
+                  said by the picture's own marker. --%>
+            <span :if={!@picture} class="flex items-center gap-1 text-caption text-on-surface-muted">
               <.icon name="state-not-held-micro" /> Cover art not held
             </span>
           </span>
