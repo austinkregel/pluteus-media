@@ -187,7 +187,9 @@ defmodule PluteusWeb.Members do
       />
 
       <span class="flex min-w-0 grow flex-col">
-        <span dir="auto" class="truncate text-body-md text-on-surface-strong">
+        <%!-- Wrapped, not truncated: an episode's name is how a person finds it, and the
+              part that tells two apart is as often the end of it as the start. --%>
+        <span dir="auto" class="break-words text-body-md text-on-surface-strong">
           {@member.name}
         </span>
         <span class="truncate text-body-sm text-on-surface-muted">{beneath(@member)}</span>
