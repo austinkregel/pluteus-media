@@ -902,6 +902,32 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "No text is held for this."
       refute html =~ ~s|id="reader-position"|
     end
+
+    # A text a tool could not read says why, in the words the findings list uses, so a
+    # person can tell a file in an encoding nothing reads from a tool that stopped.
+    test "a text a tool could not read says why, and what may be done",
+         %{conn: conn, inbox: inbox} do
+      drop!(inbox, "#{unique_prefix()}/notes.txt", <<0xFF, 0xFE, 0x41, 0x00, 0xC3>>)
+      [id] = inbox |> acquire_settled!(@t0) |> acquired()
+      place_all!(inbox)
+      Normalize.normalize_due(fn _class -> nil end)
+      notes = id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
+
+      assert {:error, "text_is_not_utf8", _detail} =
+               Generate.run(manifestation_of(notes), Reading.profile())
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{notes}/read")
+
+      assert has_element?(live, "#reader-absence", "No text could be read from this file.")
+
+      assert has_element?(
+               live,
+               "#reader-absence-why",
+               "not written in the character encoding this library reads"
+             )
+
+      assert has_element?(live, "#reader-absence-remedy", "not made again until this is cleared")
+    end
   end
 
   describe "§12.1. A reading is presented with the chapters its container states" do
@@ -1924,6 +1950,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
       html = render(live)
 
       assert html =~ "This page could not be read from the file."
+      assert has_element?(live, "#page-absent-why", "The image tool stopped with an error")
+      assert has_element?(live, "#page-absent-remedy", "not made again until this is cleared")
       assert html =~ "Page 2 of 2"
       assert Paging.ask(subject, 1) == :attempted_failed
     end
