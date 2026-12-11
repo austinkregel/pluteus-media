@@ -16,8 +16,10 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Annotations
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Credit
+  alias Pluteus.Catalog.ManifestationPart
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Normalize
@@ -101,6 +103,76 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert Browser.showing?(browser, "#transport-speed")
       assert_nothing_cut_off(browser)
+    end
+
+    test "a release's measurements keep their label on one line beside the tools" do
+      # The card is a narrow column beside the tracks at a desktop's width and the page's
+      # whole width on a phone, and the tools that measured are named with their versions,
+      # which run long; at neither width may the label give its line to them.
+      release = a_release!()
+      [expression | _rest] = Catalog.expressions_of(release)
+      [held | _more] = Catalog.manifestations_of(expression.id)
+
+      tracks =
+        Repo.all(
+          from track in ManifestationPart,
+            join: medium in ManifestationPart,
+            on: medium.part_id == track.whole_id,
+            where: medium.whole_id == ^held.id,
+            select: track.part_id
+        )
+
+      assert length(tracks) == 2, "the release holds #{length(tracks)} tracks, not its two"
+
+      # The two tools and versions the household's own analysis records.
+      measures = %{
+        {"pluteus-native", "1"} => %{"loudness_lufs" => -9.2},
+        {"pluteus-sidecar", "1+librosa1.0.0"} => %{"tempo_bpm" => 117.45}
+      }
+
+      for track <- tracks, {{tool, version}, body} <- measures do
+        {:ok, derivation} =
+          Annotations.record_derivation(%{
+            tool: tool,
+            version: version,
+            input_id: track,
+            parameters: %{},
+            derived_at: DateTime.utc_now()
+          })
+
+        {:ok, _} =
+          Annotations.annotate(%{
+            target_id: track,
+            body_type: "measurements",
+            body: body,
+            derivation_id: derivation.id
+          })
+      end
+
+      for {width, height} <- [{1440, 900}, {320, 640}] do
+        browser = open!("/works/#{release}/play", width: width, height: height)
+
+        Browser.click(browser, "#release-play")
+        begun!(browser)
+        Browser.await_element(browser, "#release-computed")
+
+        %{"label" => label, "lines" => lines, "tools" => tools} =
+          Browser.evaluate(browser, """
+          const row = document.querySelector("#release-computed div:last-child");
+          const range = document.createRange();
+          range.selectNodeContents(row.querySelector("dt"));
+          const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+          return {label: row.querySelector("dt").textContent.trim(), lines: tops.size,
+                  tools: row.querySelector("dd").textContent};
+          """)
+
+        assert label == "Produced by"
+        assert lines == 1, "at #{width}px the label is broken across #{lines} lines"
+        assert tools =~ "pluteus-native 1" and tools =~ "pluteus-sidecar 1+librosa1.0.0"
+
+        assert_whole(browser, "#release-computed div:last-child > dd")
+        assert_nothing_cut_off(browser)
+      end
     end
 
     test "the top bar gives the principal's name the width its controls leave" do
