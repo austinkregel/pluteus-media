@@ -59,6 +59,7 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.NotFoundError
   alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Agent
+  alias PluteusWeb.Surfaces.Listening
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Surfaces.Song
   alias PluteusWeb.TrackPairs
@@ -877,10 +878,12 @@ defmodule PluteusWeb.EntityLive do
   # A kind with no interface page is still linked: §9.1 keeps it reachable as the
   # representation.
   defp addresses(representation, profile) do
-    ids =
+    related =
       for {_relation, %{"state" => "held", "value" => value}} <- representation["related"],
           id <- List.wrap(value),
           do: identifier(id)
+
+    ids = Enum.uniq(related ++ credited(representation))
 
     res = Repo.all(from r in Res, where: r.id in ^ids)
     paths = Native.paths()
@@ -896,6 +899,12 @@ defmodule PluteusWeb.EntityLive do
        }}
     end)
   end
+
+  # The agents a work's credits in force name, which its Facts link to.
+  defp credited(%{"own" => %{"credits" => %{"state" => "held", "value" => credits}}}),
+    do: Enum.map(credits, & &1.agent_id)
+
+  defp credited(_representation), do: []
 
   # §5.3: a res resolution returns no displayable name for is named by §6.3. A reified
   # address and an annotation are in that position by construction, so the composed name
@@ -1123,7 +1132,8 @@ defmodule PluteusWeb.EntityLive do
             <div :for={{name, field} <- facts(@representation)} class="flex gap-4 py-2">
               <dt class="w-48 shrink-0 text-body-sm text-on-surface-muted">{name}</dt>
               <dd class="text-body-sm text-on-surface-strong">
-                <.value field={field} />
+                <.credits :if={name == "credits"} field={field} addresses={@addresses} />
+                <.value :if={name != "credits"} field={field} />
               </dd>
             </div>
           </dl>
@@ -1263,6 +1273,32 @@ defmodule PluteusWeb.EntityLive do
   defp value(assigns) do
     ~H"""
     <Absence.field field={@field}>{said(@field["value"])}</Absence.field>
+    """
+  end
+
+  attr :field, :map, required: true
+  attr :addresses, :map, required: true
+
+  # A work's credits in force, a line to a role in the words §8.5 says it in, each agent
+  # by the name it was credited under and linked to its own page.
+  defp credits(assigns) do
+    ~H"""
+    <Absence.field field={@field}>
+      <span
+        :for={[%{role: role} | _] = credits <- Enum.chunk_by(@field["value"], & &1.role)}
+        class="block"
+      >
+        {Listening.in_role(role)}
+        <span :for={{credit, index} <- Enum.with_index(credits)}>
+          {if index > 0, do: ", "}<.link
+            id={"credit-#{role}-#{credit.agent_id}"}
+            navigate={Map.fetch!(@addresses, credit.agent_id).at}
+            dir="auto"
+            class="underline"
+          >{credit.name}</.link>
+        </span>
+      </span>
+    </Absence.field>
     """
   end
 
