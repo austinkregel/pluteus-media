@@ -145,13 +145,24 @@ defmodule Pluteus.Reading do
   def year(stated) when is_binary(stated), do: stated
 
   @doc """
-  One holding's text, or the state of its absence.
+  One holding's text, or the state of its absence. A text a tool tried to read and could
+  not carries the finding that says why, since a person told only that it failed cannot
+  tell a file in an encoding nothing reads from a tool that crashed.
   """
-  @spec read(Ecto.UUID.t()) :: {:read, reading()} | {:absent, String.t()}
+  @spec read(Ecto.UUID.t()) ::
+          {:read, reading()}
+          | {:absent, String.t()}
+          | {:absent, String.t(), Pluteus.Ingest.Finding.t()}
   def read(subject_id) do
     case Presentation.state(subject_id, @profile) do
-      {:held, held} -> {:read, divided(Storage.read(held.location))}
-      {:absent, state} -> {:absent, state}
+      {:held, held} ->
+        {:read, divided(Storage.read(held.location))}
+
+      {:absent, "attempted_failed" = state} ->
+        {:absent, state, Presentation.failure(subject_id, [@profile], 0)}
+
+      {:absent, state} ->
+        {:absent, state}
     end
   end
 
