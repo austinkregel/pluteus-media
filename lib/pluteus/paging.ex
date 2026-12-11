@@ -27,16 +27,30 @@ defmodule Pluteus.Paging do
           aspect_ratio: float()
         }
 
+  @typedoc """
+  A page as the surface draws it: its widths held, or the state of its absence, with the
+  finding that says why where a tool tried to make it and could not.
+  """
+  @type opened ::
+          {:shown, [width()]}
+          | {:absent, String.t()}
+          | {:absent, String.t(), Pluteus.Ingest.Finding.t()}
+
   @doc """
   Every width of one page that is held, narrowest first, or the state of its absence.
   """
-  @spec open(Ecto.UUID.t(), non_neg_integer()) :: {:shown, [width()]} | {:absent, String.t()}
+  @spec open(Ecto.UUID.t(), non_neg_integer()) :: opened()
   def open(subject_id, page) do
     case held(subject_id, page) do
-      [] -> {:absent, Presentation.absence(subject_id, widths(), page)}
+      [] -> absent(subject_id, page, Presentation.absence(subject_id, widths(), page))
       widths -> {:shown, widths}
     end
   end
+
+  defp absent(subject_id, page, "attempted_failed" = state),
+    do: {:absent, state, Presentation.failure(subject_id, widths(), page)}
+
+  defp absent(_subject_id, _page, state), do: {:absent, state}
 
   @doc """
   Asks for the widths of one page that are not held yet.
@@ -48,8 +62,8 @@ defmodule Pluteus.Paging do
   nothing.
 
   A page a tool tried and could not read is not asked for again: the same entry at the
-  same version gives the same answer, so a person clearing the finding is what says to
-  try once more.
+  same version gives the same answer, so a person clearing the finding, or a new version
+  of the tool, is what says to try once more.
   """
   @spec ask(Ecto.UUID.t(), non_neg_integer()) ::
           :held | :queued | :nothing_to_generate | :attempted_failed
@@ -70,9 +84,10 @@ defmodule Pluteus.Paging do
   shape: a comic drawn for a screen is far taller than one scanned from paper, and the
   figure §20 names for the category is what stands in until a page says otherwise.
   """
-  @spec reserve({:shown, [width()]} | {:absent, String.t()}, String.t() | nil) :: float() | nil
+  @spec reserve(opened(), String.t() | nil) :: float() | nil
   def reserve({:shown, [%{aspect_ratio: aspect_ratio} | _rest]}, _category), do: aspect_ratio
   def reserve({:absent, _state}, category), do: Geometry.reserve(nil, category)
+  def reserve({:absent, _state, _why}, category), do: Geometry.reserve(nil, category)
 
   # A page any width of which could not be made ends the asking for every width of it:
   # each is encoded from the same entry, which gave the same answer to all of them.
