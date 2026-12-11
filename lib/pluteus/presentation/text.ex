@@ -22,6 +22,7 @@ defmodule Pluteus.Presentation.Text do
   in exactly that sense.
   """
 
+  alias Pluteus.Presentation.Registry
   alias Pluteus.Publication
   alias Pluteus.Storage
 
@@ -161,10 +162,52 @@ defmodule Pluteus.Presentation.Text do
     bytes = File.read!(path)
 
     if String.valid?(bytes) do
-      {:ok, %{text: normalise(bytes), source: "file"}}
+      {:ok, %{text: bytes |> normalise() |> paged(), source: "file"}}
     else
       {:error, "text_is_not_utf8", %{bytes: byte_size(bytes)}}
     end
+  end
+
+  # A plain text has no divisions of its own, so it is divided where its paragraphs end
+  # into pages of no more than the registry's figure, with the page break a reader
+  # divides on. A paragraph longer than a page is divided where its own lines end, and a
+  # line longer than a page is a page of its own. Nothing is cut inside a line, and the
+  # blank lines a page ends on give way to the break.
+  defp paged(text) do
+    limit = Registry.plain_text_page()
+
+    text
+    |> pieces(~r/.*?(?:\n{2,}|\z)/s)
+    |> Enum.flat_map(fn paragraph ->
+      if String.length(paragraph) > limit,
+        do: pieces(paragraph, ~r/.*?(?:\n|\z)/s),
+        else: [paragraph]
+    end)
+    |> pack(limit)
+    |> Enum.map_join("\f", &String.trim_trailing(&1, "\n"))
+  end
+
+  defp pieces(text, pattern) do
+    pattern |> Regex.scan(text) |> Enum.map(&hd/1) |> Enum.reject(&(&1 == ""))
+  end
+
+  defp pack(pieces, limit) do
+    Enum.chunk_while(
+      pieces,
+      {[], 0},
+      fn piece, {page, size} ->
+        length = String.length(piece)
+
+        if page != [] and size + length > limit,
+          do: {:cont, Enum.reverse(page), {[piece], length}},
+          else: {:cont, {[piece | page], size + length}}
+      end,
+      fn
+        {[], _size} -> {:cont, {[], 0}}
+        {page, _size} -> {:cont, Enum.reverse(page), {[], 0}}
+      end
+    )
+    |> Enum.map(&Enum.join/1)
   end
 
   # §11.5's normalised text: one newline convention and normal form C, so that a phrase
@@ -283,7 +326,7 @@ defmodule Pluteus.Presentation.Text do
 
   defp plain_positions(path) do
     with {:ok, %{text: text}} <- from_plain(path) do
-      {:ok, index([text], "file")}
+      {:ok, index(String.split(text, "\f"), "file")}
     end
   end
 
