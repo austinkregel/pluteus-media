@@ -71,6 +71,25 @@ defmodule PluteusWeb.Browser.ReflowTest do
       assert x >= 0 and x + width <= 320, "the volume runs past the edge"
     end
 
+    test "at a phone's width the controls are one line and the bar leaves the page its room" do
+      release = a_release!()
+      browser = open!("/everything?category=album", width: 390, height: 844)
+
+      Browser.click(browser, "#play-#{release}")
+      begun!(browser)
+
+      %{"y" => first} = Browser.box(browser, "#transport-previous")
+      %{"y" => last} = Browser.box(browser, "#transport-queue-toggle")
+      %{"y" => volume} = Browser.box(browser, "#transport-volume")
+      %{"y" => named} = Browser.box(browser, "#transport-standing")
+      %{"height" => height} = Browser.box(browser, "#transport")
+
+      assert first == last, "the queue control sits on a line of its own"
+      assert volume == named, "the volume is not on the line with what is playing"
+      assert height <= 220, "the bar takes #{height}px of 844"
+      assert_nothing_cut_off(browser)
+    end
+
     test "nor while spoken word plays, which the transport gives a speed" do
       # §12.3 gives a speed to the categories that carry spoken word and to nothing else,
       # so a recording of music never draws the one control most likely to run wide.
