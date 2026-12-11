@@ -11,6 +11,11 @@ defmodule Pluteus.Workers.GeneratePresentationAsset do
   A refusal cancels rather than retrying. Nothing about a profile that does not apply,
   or a subject with no master, changes on a second attempt, and Oban's backoff would
   turn a request that should never have been made into a queue of them.
+
+  A failure cancels too, once its finding is recorded. The finding is what holds the
+  artefact back until a person clears it or the tool's version changes (spec-04 §9), so
+  a retry here would be the attempt that rule forbids, and would record the same
+  failure again each time.
   """
 
   use Oban.Worker,
@@ -63,7 +68,7 @@ defmodule Pluteus.Workers.GeneratePresentationAsset do
 
       {:error, kind, _detail} ->
         :ok = Presentation.broadcast(subject_id)
-        {:error, kind}
+        {:cancel, kind}
     end
   end
 end
