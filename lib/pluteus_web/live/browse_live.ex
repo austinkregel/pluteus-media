@@ -839,8 +839,10 @@ defmodule PluteusWeb.BrowseLive do
       <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
         By when it was made
       </h2>
-      <ul class="mt-3 flex items-end gap-2">
-        <li :for={{value, count} <- @values} class="flex min-w-0 grow basis-0 flex-col">
+      <%!-- Each decade keeps the width its label needs, and a band of more than the width
+            holds scrolls along itself rather than cutting every label to a letter. --%>
+      <ul class="mt-3 flex items-end gap-2 overflow-x-auto pb-1">
+        <li :for={{value, count} <- @values} class="flex min-w-12 shrink-0 grow basis-0 flex-col">
           <.link
             id={"decade-#{value}"}
             patch={"#{@at}?#{URI.encode_query(decade: value)}"}
@@ -856,7 +858,7 @@ defmodule PluteusWeb.BrowseLive do
               >
               </span>
             </span>
-            <span class="truncate text-body-sm text-on-surface-strong">{value}</span>
+            <span class="whitespace-nowrap text-body-sm text-on-surface-strong">{value}</span>
             <span class="font-mono text-caption text-on-surface-muted">{count}</span>
           </.link>
         </li>
@@ -1303,9 +1305,20 @@ defmodule PluteusWeb.BrowseLive do
   # When they were made follows it in `made_when/1`. The other axes stay in the rail.
   defp showing(surface) do
     case Map.get(surface.query.facets, "category", []) do
-      [] -> mode_noun(surface.query.mode)
-      kinds -> kinds |> Enum.map(&kind_named/1) |> Enum.sort() |> in_words()
+      [] ->
+        mode_noun(surface.query.mode)
+
+      kinds ->
+        [first | rest] = kinds |> Enum.map(&kind_named/1) |> Enum.sort()
+        in_words([first | Enum.map(rest, &within_a_phrase/1)])
     end
+  end
+
+  # A kind's name begins with a capital because it is shown alone; inside a phrase after
+  # another it is a common noun, as "Documents and photographs".
+  defp within_a_phrase(name) do
+    {first, rest} = String.split_at(name, 1)
+    String.downcase(first) <> rest
   end
 
   # When what is shown was made, where the surface is narrowed by it: "Scans from the
@@ -1475,8 +1488,10 @@ defmodule PluteusWeb.BrowseLive do
       ]}
     >
       <span class="flex items-center gap-3">
-        <.icon name={@mark.glyph} class={hue(@mark.class)} />
-        <span class="grow text-body-md text-on-surface-strong">{@mark.name}</span>
+        <.icon name={@mark.glyph} class={[hue(@mark.class), "shrink-0"]} />
+        <span class="min-w-0 grow break-words text-body-md text-on-surface-strong">
+          {@mark.name}
+        </span>
         <span class="text-title-sm text-on-surface-strong">{@count}</span>
       </span>
       <span class="block h-1 overflow-hidden rounded-full bg-surface-overlay">
@@ -1764,7 +1779,9 @@ defmodule PluteusWeb.BrowseLive do
       >
         <.cover at={@cover} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
-          <span class="truncate text-body-md text-on-surface-strong">
+          <%!-- Wrapped, not truncated: what tells two editions of one name apart comes last,
+                and a phone's width would cut exactly that. --%>
+          <span class="break-words text-body-md text-on-surface-strong">
             <bdi>{@name}</bdi><span :if={@alike} class="font-normal text-on-surface-muted"> (<bdi>{@alike}</bdi>)</span>
           </span>
           <span class="truncate text-body-sm text-on-surface-muted">
