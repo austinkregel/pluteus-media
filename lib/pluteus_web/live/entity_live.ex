@@ -386,8 +386,8 @@ defmodule PluteusWeb.EntityLive do
   def handle_event("same-agent-find", %{"typed" => typed}, socket) do
     %{res: res, profile: profile} = socket.assigns
     found = String.trim(typed)
-    offers = AgentPairs.offers(res.id, found, profile)
-    said = AgentPairs.found_said(found, offers, res.kind)
+    {offers, total} = AgentPairs.offers(res.id, found, profile)
+    said = AgentPairs.found_said(found, offers, total, res.kind)
 
     {:noreply,
      socket
