@@ -101,18 +101,20 @@ defmodule Pluteus.Xml do
   # rather than a reach for anything, and is read; nothing it names is fetched either.
   defp watching(accumulate, published) do
     fn event, location, {outside, theirs} ->
-      case event do
-        {:externalEntityDecl, _name, _public, system} ->
-          {[to_string(system) | outside], theirs}
-
-        {:startDTD, _name, _public, system} when system != [] ->
-          if to_string(system) in published,
-            do: {outside, accumulate.(event, location, theirs)},
-            else: {[to_string(system) | outside], theirs}
-
-        _theirs_to_answer ->
-          {outside, accumulate.(event, location, theirs)}
+      case named_outside(event, published) do
+        nil -> {outside, accumulate.(event, location, theirs)}
+        system -> {[system | outside], theirs}
       end
     end
   end
+
+  defp named_outside({:externalEntityDecl, _name, _public, system}, _published),
+    do: to_string(system)
+
+  defp named_outside({:startDTD, _name, _public, system}, published) when system != [] do
+    named = to_string(system)
+    if named in published, do: nil, else: named
+  end
+
+  defp named_outside(_theirs_to_answer, _published), do: nil
 end
