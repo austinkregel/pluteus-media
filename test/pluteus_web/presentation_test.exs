@@ -448,6 +448,21 @@ defmodule PluteusWeb.PresentationTest do
              |> Map.fetch!(:status) == 404
     end
 
+    test "an image profile of a text holding does not exist", %{conn: conn, inbox: inbox} do
+      [notes] = ingest!(inbox, %{"notes/auCDtect.txt" => "Track 1: CDDA 100%\n"})
+
+      assert notes.media_class == :text
+
+      # Nothing draws a picture of text: §12.1 gives a document and an ebook their
+      # extracted text and a position list, and no image profile.
+      assert conn
+             |> get("/manifestations/#{manifestation_of(notes)}/presentation/image-320")
+             |> Map.fetch!(:status) == 404
+
+      assert all_enqueued(worker: GeneratePresentationAsset, args: %{profile: "image-320"}) ==
+               []
+    end
+
     test "an image profile of an audio holding embedding no picture does not exist",
          %{conn: conn, inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac)})
