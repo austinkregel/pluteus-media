@@ -75,6 +75,42 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(live, "#same-agent-find[data-found=Coheed]")
     end
 
+    test "names beginning with what was typed come first, the count is of all, and a label is not offered",
+         %{conn: conn, identified: identified, named: named, member: member} do
+      as(member, fn ->
+        for n <- 1..9, do: credited("Release #{n}", "Taco Band #{n}", nil)
+
+        {:ok, %{res: label}} =
+          Catalog.create_named_res(:collective_agent, %{
+            nomen_string: "Coast Records",
+            provenance: :automatic
+          })
+
+        Repo.insert!(%Pluteus.Ingest.IssuerKey{key: "Coast Records", issuer_id: label.id})
+      end)
+
+      {:ok, live, _html} = live(conn, "/artists/#{identified}")
+      live |> element("#agent-same") |> render_click()
+      live |> form("#same-agent-form", %{"typed" => "Co"}) |> render_change()
+
+      offered =
+        live
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query(~s|[id^="same-agent-offer-"]:not([id$="-said"])|)
+        |> Enum.map(&(&1 |> LazyHTML.attribute("id") |> List.first()))
+
+      assert List.first(offered) == "same-agent-offer-#{named}"
+      assert length(offered) == 8
+      refute render(live) =~ "Coast Records"
+
+      assert has_element?(
+               live,
+               "#same-agent-found",
+               "The first eight of ten artists known by that. Type more to narrow them."
+             )
+    end
+
     test "a pair already decided not to be the same is offered disabled, saying so",
          %{conn: conn, identified: identified, named: named, member: member} do
       as(member, fn ->
