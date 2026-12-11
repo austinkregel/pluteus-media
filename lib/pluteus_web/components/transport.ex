@@ -27,6 +27,11 @@ defmodule PluteusWeb.Transport do
   The bar, from what the transport is showing.
   """
   attr :showing, :map, required: true
+
+  attr :cover, :map,
+    default: nil,
+    doc: "the thumbnail of what is playing, from `PluteusWeb.Pictures`"
+
   attr :moved, :integer, required: true, doc: "how many times the server has moved the element"
   attr :speed, :string, required: true, doc: "the principal's playback speed"
   attr :playing?, :boolean, default: false
@@ -80,7 +85,7 @@ defmodule PluteusWeb.Transport do
       />
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <.standing_for showing={@showing} />
+        <.standing_for showing={@showing} cover={@cover} />
 
         <span class="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-70 sm:flex-none">
           <span dir="auto" class="truncate text-body-sm text-on-surface-strong">
@@ -188,21 +193,22 @@ defmodule PluteusWeb.Transport do
 
   # The cover over the category glyph, or over A.8.8's marker where the kind is unrecorded.
   attr :showing, :map, required: true
+  attr :cover, :map, default: nil
 
   defp standing_for(assigns) do
     category = assigns.showing.category
     assigns = assign(assigns, :mark, category && Surfaces.category_icon(category))
 
     ~H"""
-    <span id="transport-standing" class={[
-      "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md",
-      "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
-      "bg-surface-base"
-    ]}>
-      <Picture.picture
-        src={@showing.cover && ~p"/manifestations/#{@showing.cover}/presentation/image-320"}
-        loading="eager"
-      >
+    <span
+      id="transport-standing"
+      class={[
+        "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "bg-surface-base"
+      ]}
+    >
+      <Picture.picture id="transport-cover" picture={@cover} loading="eager">
         <.icon :if={@mark} name={@mark.glyph} class={hue(@mark.class)} />
         <.icon :if={!@mark} name="state-not-yet-examined-mini" class="text-on-surface-muted" />
       </Picture.picture>
