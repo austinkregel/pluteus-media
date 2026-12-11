@@ -100,8 +100,8 @@ defmodule PluteusWeb.SameAgentTest do
         |> LazyHTML.query(~s|[id^="same-agent-offer-"]:not([id$="-said"])|)
         |> Enum.map(&(&1 |> LazyHTML.attribute("id") |> List.first()))
 
-      assert List.first(offered) == "same-agent-offer-#{named}"
-      assert length(offered) == 8
+      first = "same-agent-offer-#{named}"
+      assert [^first, _2, _3, _4, _5, _6, _7, _8] = offered
       refute render(live) =~ "Coast Records"
 
       assert has_element?(
