@@ -35,6 +35,8 @@ defmodule PluteusWeb.FindingsLive do
 
   use PluteusWeb, :surface
 
+  import Ecto.Query, only: [from: 2]
+
   alias Pluteus.Assets
   alias Pluteus.Browse.Entries
   alias Pluteus.Catalog.Profile
@@ -268,12 +270,20 @@ defmodule PluteusWeb.FindingsLive do
   defp gathered(socket) do
     profile = socket.assigns.profile
     {equated, findings} = Enum.split_with(Ingest.open_findings(), &(&1.kind == "equated"))
-    pairs = Enum.map(Dedup.undecided(), &Pairs.card(&1, profile))
+    undecided = Dedup.undecided()
+    equated_ids = for %Finding{detail: %{"candidate" => id}} <- equated, do: id
+    equated_pairs = Map.new(Repo.all(from c in Candidate, where: c.id in ^equated_ids), &{&1.id, &1})
+
+    # Every card at once, so where each half is held is read once for the whole page.
+    cards =
+      (undecided ++ Enum.map(equated_ids, &Map.fetch!(equated_pairs, &1)))
+      |> Pairs.cards(profile)
+
+    {pairs, equation_cards} = Enum.split(cards, length(undecided))
 
     equations =
-      for %Finding{detail: %{"candidate" => candidate}} = finding <- equated do
-        %{finding: finding, card: Pairs.card(Repo.get!(Candidate, candidate), profile)}
-      end
+      for {finding, card} <- Enum.zip(equated, equation_cards),
+          do: %{finding: finding, card: card}
 
     affects = Affects.of(findings)
     unverified = unverified()
