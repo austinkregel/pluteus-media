@@ -124,6 +124,11 @@
       "media_type": "application/json" }
   ],
 
+  "plain_text_page": {
+    "for": "How much of a plain text one page holds. A plain text has no divisions of its own, so it is divided where its paragraphs end into pages of no more than this many characters, and the reader's contents and position count those pages. The figure is this deployment's: about the length of a short chapter.",
+    "characters": 20000
+  },
+
   "generated_at_ingest": [
     "image-160",
     "image-320",
