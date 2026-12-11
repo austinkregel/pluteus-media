@@ -21,6 +21,7 @@ defmodule Pluteus.Presentation.Generate do
   autorotating would be a finding rather than a library of sideways thumbnails.
   """
 
+  alias Pluteus.Annotations
   alias Pluteus.Archive
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
@@ -72,40 +73,65 @@ defmodule Pluteus.Presentation.Generate do
 
   defp declared(profile), do: Registry.profile(profile)
 
+  # The version names each family's algorithm, as an analysing tool's version names its
+  # own (`Pluteus.Analysis.Native`). Changing what a family makes, or how, changes its
+  # version, and every failure recorded at the earlier one stops holding an artefact
+  # back (spec-04 §9).
+  @versions %{
+    waveform: "1",
+    trickplay: "1",
+    pyramid: "1",
+    key_frame: "1",
+    image: "1",
+    text: "1"
+  }
+
+  @doc """
+  The tool that makes a profile's artefacts and the version it is at: what a failure to
+  make one is recorded under, so that only a failure at the version making it now holds
+  the artefact back (spec-04 §9, [spec-10] §5.2).
+  """
+  @spec tool(map()) :: {String.t(), String.t()}
+  def tool(declared) do
+    family =
+      case family(declared) do
+        {:text, _artefact} -> :text
+        nil -> raise ArgumentError, "#{declared["name"]} is made by no generator"
+        family -> family
+      end
+
+    {"pluteus-presentation-#{family}", Map.fetch!(@versions, family)}
+  end
+
   # The family is read off what the profile declares about itself rather than from its
   # name, so a registry that renames a profile does not need this to change. A waveform
   # states a point count or a rate, a key frame states where to take it, a sheet states
-  # its tiling, and an image states only a width.
-  defp generate(subject_id, %{"points" => _} = declared, source, _ordinal),
-    do: waveform(subject_id, declared, source)
+  # its tiling, and an image states only a width. The three text artefacts are one
+  # reading of the publication, told apart by name.
+  defp family(%{"points" => _}), do: :waveform
+  defp family(%{"points_per_second" => _}), do: :waveform
+  defp family(%{"tile_columns" => _}), do: :trickplay
+  defp family(%{"tile_size" => _}), do: :pyramid
+  defp family(%{"proportion" => _}), do: :key_frame
+  defp family(%{"width" => _}), do: :image
+  defp family(%{"name" => "text-extracted"}), do: {:text, :extracted}
+  defp family(%{"name" => "text-word-positions"}), do: {:text, :word_positions}
+  defp family(%{"name" => "text-position-list"}), do: {:text, :position_list}
+  defp family(_declared), do: nil
 
-  defp generate(subject_id, %{"points_per_second" => _} = declared, source, _ordinal),
-    do: waveform(subject_id, declared, source)
-
-  defp generate(subject_id, %{"tile_columns" => _} = declared, source, _ordinal),
-    do: trickplay(subject_id, declared, source)
-
-  defp generate(subject_id, %{"tile_size" => _} = declared, source, _ordinal),
-    do: pyramid(subject_id, declared, source)
-
-  defp generate(subject_id, %{"proportion" => _} = declared, source, _ordinal),
-    do: key_frame(subject_id, declared, source)
-
-  # The one family a page may be asked for: a graded width of page *n*. The others are
-  # of the holding and have no page, so an ordinal reaches them and they ignore it.
-  defp generate(subject_id, %{"width" => _} = declared, source, ordinal),
-    do: image(subject_id, declared, source, ordinal)
-
-  defp generate(subject_id, %{"name" => "text-extracted"} = declared, source, _ordinal),
-    do: text(subject_id, declared, source, :extracted)
-
-  defp generate(subject_id, %{"name" => "text-word-positions"} = declared, source, _ordinal),
-    do: text(subject_id, declared, source, :word_positions)
-
-  defp generate(subject_id, %{"name" => "text-position-list"} = declared, source, _ordinal),
-    do: text(subject_id, declared, source, :position_list)
-
-  defp generate(_subject_id, _declared, _source, _ordinal), do: {:refused, :no_generator}
+  defp generate(subject_id, declared, source, ordinal) do
+    case family(declared) do
+      :waveform -> waveform(subject_id, declared, source)
+      :trickplay -> trickplay(subject_id, declared, source)
+      :pyramid -> pyramid(subject_id, declared, source)
+      :key_frame -> key_frame(subject_id, declared, source)
+      # The one family a page may be asked for: a graded width of page *n*. The others
+      # are of the holding and have no page, so an ordinal reaches them and they ignore it.
+      :image -> image(subject_id, declared, source, ordinal)
+      {:text, artefact} -> text(subject_id, declared, source, artefact)
+      nil -> {:refused, :no_generator}
+    end
+  end
 
   defp image(subject_id, declared, %Asset{} = source, ordinal) do
     profile = Map.fetch!(declared, "name")
@@ -529,16 +555,22 @@ defmodule Pluteus.Presentation.Generate do
   # A finding names the artefact it is about by all three of the columns that identify
   # one (§11.6), the ordinal among them: one page of a comic that cannot be read says
   # nothing about the next, and a surface told only the subject and the profile would
-  # have to treat the whole issue as unreadable.
+  # have to treat the whole issue as unreadable. It names the tool and its version too,
+  # since a failure says nothing about what another version would make.
   defp failed(subject_id, profile, ordinal, location, kind, detail) do
     _ = Storage.delete(location)
+
+    {:ok, declared} = declared(profile)
+    {tool, version} = tool(declared)
+    {:ok, tool_version} = Annotations.record_tool_version(tool, version)
 
     Ingest.record_finding(%{
       stage: :normalize,
       kind: kind,
       permanent: false,
       detail: Map.merge(detail, %{subject: subject_id, profile: profile, ordinal: ordinal}),
-      input_id: subject_id
+      input_id: subject_id,
+      tool_version_id: tool_version.id
     })
 
     {:error, kind, detail}
