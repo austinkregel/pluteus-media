@@ -126,11 +126,7 @@ defmodule Pluteus.Agents.Page do
   # and a span or a count taken over the first sixty would be a false statement about it.
   defp credited_on(agent_id, principal_id, profile) do
     {:ok, query} = Query.parse("everything", %{"person" => agent_id})
-    first = Browse.surface(query, principal_id, profile)
-
-    if first.total > length(first.entries),
-      do: Browse.surface(query, principal_id, profile, first.total),
-      else: first
+    Browse.holdings(query, principal_id, profile)
   end
 
   defp holding(id, surface, tree, assets, playing) do
