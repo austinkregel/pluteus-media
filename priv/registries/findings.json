@@ -4,8 +4,8 @@
     "cleared": "Clearing it asks for it to be tried again. Until then it is held back.",
     "inbox": "It stays where it was put, in the inbox or in the library's folders, and is looked at again on every pass while this is still true.",
     "identified": "Clearing it asks for it to be tried again. The same file gives the same answer unless it has changed.",
-    "asked": "It is tried again whenever it is next asked for. Clearing it records that you have seen it.",
-    "page": "That page is not asked for again until this is cleared. Clearing it tries once more.",
+    "made": "It is not made again until this is cleared or the tool that makes it changes. Clearing it tries once more.",
+    "page": "That page is not made again until this is cleared or the tool that makes it changes. Clearing it tries once more.",
     "seen": "Clearing it records that you have seen it.",
     "measured": "Clearing it makes the recording due for that tool again, and so does a new version of the tool.",
     "matched": "Clearing it lets the holding be matched again. Until then it is left out of matching.",
@@ -99,31 +99,31 @@
       "title": "A picture made from a file has no size",
       "attempted": "Making a picture of a file at a set size",
       "happened": "What came out has no width or height that could be read, so nothing was kept. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "derivative_not_generated": {
       "title": "A preview picture could not be made",
       "attempted": "Making a picture of a file at a set size",
       "happened": "The image tool stopped with an error, so there is no picture at this size. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "derivative_not_written": {
       "title": "Text or a waveform made from a file could not be saved",
       "attempted": "Saving the text or the waveform made from a file",
       "happened": "It was made but could not be written to disk. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "derivative_unprobeable": {
       "title": "A picture made from a file could not be examined",
       "attempted": "Making a picture of a file at a set size",
       "happened": "What came out could not be read to find its size, so nothing was kept. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "derivative_unreadable": {
       "title": "Something made from a file could not be read back",
       "attempted": "Making a picture, waveform or text from a file",
       "happened": "It was written but could not be read back to check it, so nothing was kept. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "digest_disagrees": {
       "title": "A downloaded reference file does not match its publisher's checksum",
@@ -201,7 +201,7 @@
       "title": "A still from a video could not be taken",
       "attempted": "Taking a still from a video to show before it plays",
       "happened": "The video tool stopped with an error, so there is no still. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "master_unprobeable": {
       "title": "A new standard copy could not be examined",
@@ -237,7 +237,7 @@
       "title": "A picture came out turned the wrong way",
       "attempted": "Making a picture of a file at a set size",
       "happened": "The image says it should be turned, and the picture made from it was not turned, so it was thrown away rather than shown sideways. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "package_unreadable": {
       "title": "A book's description of itself could not be read",
@@ -261,13 +261,13 @@
       "title": "A cover inside a file could not be copied out",
       "attempted": "Showing the cover a file carries inside it",
       "happened": "The file carries its own cover picture, and it could not be copied out to be shown. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "picture_not_held": {
       "title": "A file has no cover inside it after all",
       "attempted": "Showing the cover a file carries inside it",
       "happened": "The file was expected to carry its own cover picture, and reading it now finds none. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "position_taken": {
       "title": "Another item already holds this place",
@@ -291,19 +291,19 @@
       "title": "Part of an e-book is missing",
       "attempted": "Extracting the text of a book",
       "happened": "The book lists a part that is not inside it, so its text could not be read. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "publication_unreadable": {
       "title": "Part of an e-book could not be read",
       "attempted": "Extracting the text of a book",
       "happened": "One part of the book could not be read, so its text was not extracted. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "pyramid_not_built": {
       "title": "A very large image could not be prepared for zooming",
       "attempted": "Preparing a very large image to be viewed in tiles",
       "happened": "The image tool stopped with an error, so the image cannot be zoomed into. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "response_refused": {
       "title": "A measuring tool's answer was not accepted",
@@ -327,7 +327,7 @@
       "title": "A file could not be read to find its cover",
       "attempted": "Showing the cover a file carries inside it",
       "happened": "The file could not be read to find the cover picture inside it. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "tags_unreadable": {
       "title": "A music file's tags could not be read",
@@ -339,37 +339,37 @@
       "title": "A text has no pages to place its words on",
       "attempted": "Finding where each word sits on a page",
       "happened": "Plain text and e-books flow to fit whatever they are read on, so their words have no fixed place on a page. The file and its text are unaffected.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "text_has_no_pagination": {
       "title": "A scan has no page index",
       "attempted": "Building an index of where each page of a text begins",
       "happened": "A scan is a single page, so there is no index of pages to make. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "text_is_not_utf8": {
       "title": "A text file's characters could not be read",
       "attempted": "Extracting the text of a document",
       "happened": "The file is not written in the character encoding this library reads, so its text could not be taken out. The file is intact; only its text could not be read.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "text_not_extractable": {
       "title": "There is no way to read text from this kind of file",
       "attempted": "Extracting the text of a document",
       "happened": "No text reader handles this kind of file, or its stored copy could not be found. The text was not extracted.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "text_not_found": {
       "title": "No text was found in a file",
       "attempted": "Extracting the text of a document",
       "happened": "The file was read and holds no text; a photograph, for instance, has none. Nothing is saved in its place. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "text_reader_failed": {
       "title": "The text reader stopped with an error",
       "attempted": "Reading the text of a document or a scan",
       "happened": "The tool reading the text stopped with an error, so the text was not extracted. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "transient_failure_exhausted": {
       "title": "Something kept failing and was given up on",
@@ -381,7 +381,7 @@
       "title": "The frames shown while scrubbing a video could not be made",
       "attempted": "Making the small frames shown while moving through a video",
       "happened": "The video tool stopped with an error, so no frames are shown while scrubbing. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "unclassifiable": {
       "title": "A file is not anything the library can hold",
@@ -399,19 +399,19 @@
       "title": "A recording decoded to no sound",
       "attempted": "Drawing the waveform of a recording",
       "happened": "Decoding the recording gave no sound to draw, so there is no waveform. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "waveform_not_decoded": {
       "title": "A recording could not be decoded to draw its waveform",
       "attempted": "Drawing the waveform of a recording",
       "happened": "The decoder stopped with an error, so there is no waveform. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     },
     "waveform_unreadable": {
       "title": "A recording's decoded sound could not be read",
       "attempted": "Drawing the waveform of a recording",
       "happened": "The recording was decoded but the result could not be read, so there is no waveform. The file itself is unchanged.",
-      "remedy": "asked"
+      "remedy": "made"
     }
   }
 }
