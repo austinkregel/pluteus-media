@@ -10,19 +10,27 @@ defmodule PluteusWeb.BrowseLiveTest do
   """
 
   use PluteusWeb.ConnCase, async: true
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Ecto.Query, only: [from: 2]
+  import Pluteus.IngestFixtures
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
+  alias Pluteus.Ingest
   alias Pluteus.Ingest.Credits
+  alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.MusicFixtures
+  alias Pluteus.Presentation
+  alias Pluteus.Presentation.Registry
   alias Pluteus.Principals
   alias Pluteus.Repo
+  alias Pluteus.Storage
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias Pluteus.Workers.GeneratePresentationAsset
   alias PluteusWeb.Chrome
 
   setup %{conn: conn} do
@@ -1031,7 +1039,97 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
   end
 
+  describe "§11.2, §5.2. A picture is drawn once it is held, and its state said until then" do
+    test "a photograph's tile says its picture is being made, and draws it once made",
+         %{conn: conn} do
+      photo = placed_from_inbox!("photos/#{unique_prefix()}/IMG_0001.png", media!(:png))
+      borne = manifestation_of(photo)
+      picture = "#picture-#{photo}"
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+
+      assert has_element?(live, ~s|#{picture}-absent[data-state="not_yet_examined"]|)
+      refute has_element?(live, "img#{picture}")
+
+      assert [%{args: %{"subject_id" => ^borne, "profile" => "image-640"} = args}] =
+               all_enqueued(worker: GeneratePresentationAsset)
+
+      :ok = perform_job(GeneratePresentationAsset, args)
+      made = Presentation.get(borne, "image-640")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      assert has_element?(
+               live,
+               ~s|img#{picture}[src="/manifestations/#{borne}/presentation/image-640"]|
+             )
+
+      refute has_element?(live, "#{picture}-absent")
+    end
+
+    # §11.3: a moving image is pictured by a frame of it, not by an image profile it has
+    # none of.
+    test "a moving image's tile is its key frame", %{conn: conn} do
+      film =
+        placed_from_inbox!(
+          "home video/#{unique_prefix()}/birthday.mkv",
+          media!(:ffv1, duration: 11)
+        )
+
+      borne = manifestation_of(film)
+      key_frame = Registry.key_frame()["name"]
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=home_video")
+
+      assert has_element?(live, ~s|#picture-#{film}-absent[data-state="not_yet_examined"]|)
+
+      assert [%{args: %{"subject_id" => ^borne, "profile" => ^key_frame}}] =
+               all_enqueued(worker: GeneratePresentationAsset)
+    end
+
+    # A tool that tried and could not is a different fact from one that has not tried, and
+    # asking again would only fail again until a person clears the finding.
+    test "a picture a tool could not make is said to have failed, and is not asked for",
+         %{conn: conn} do
+      photo = placed_from_inbox!("photos/#{unique_prefix()}/IMG_0002.png", media!(:png))
+      borne = manifestation_of(photo)
+
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "derivative_not_generated",
+        permanent: false,
+        detail: %{subject: borne, profile: "image-640", ordinal: 0},
+        input_id: borne
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+
+      assert has_element?(live, ~s|#picture-#{photo}-absent[data-state="attempted_failed"]|)
+      refute has_element?(live, "img#picture-#{photo}")
+      assert all_enqueued(worker: GeneratePresentationAsset) == []
+    end
+  end
+
   defp holding(category), do: named("a #{category}", category)
+
+  # Placed and normalized from the inbox, so the holding has bytes a picture can be made
+  # from; answered as its work.
+  defp placed_from_inbox!(path, bytes) do
+    inbox = inbox!()
+    drop!(inbox, path, bytes)
+
+    [id] = inbox |> acquire_settled!() |> acquired()
+    place_all!(inbox)
+    Normalize.normalize_due(fn _class -> nil end)
+
+    id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
+  end
+
+  defp manifestation_of(work_id) do
+    [expression | _rest] = Catalog.expressions_of(work_id)
+    [manifestation | _more] = Catalog.manifestations_of(expression.id)
+
+    manifestation.id
+  end
 
   # Who raised the pair is immaterial to the door, which counts every pair still open,
   # so this takes a principal of its own rather than the one the proxy vouched for.
