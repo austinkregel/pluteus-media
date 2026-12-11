@@ -37,9 +37,13 @@ defmodule PluteusWeb.Browser.ReflowTest do
   };
   const named = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() +
     (e.closest("[id]") ? " in #" + e.closest("[id]").id : "");
+  // Text hidden from sight and kept for a screen reader is clipped to one pixel by design:
+  // it is laid out at its full length, which a sighted reader never sees and a screen
+  // reader reads whole, so it is not cut off from anyone.
   const drawn = [...shell.querySelectorAll("*")].filter((e) => {
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" &&
+      !e.closest(".sr-only");
   });
   return {
     drawn: drawn.length,
@@ -91,7 +95,16 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert width >= 100, "the principal's name has #{width}px at 320"
       assert x >= 0 and x + column <= 320
+      assert_whole(browser, "#top-bar-principal")
       assert_nothing_cut_off(browser)
+    end
+
+    test "the rail states who the page acts as in full" do
+      # §14.1 again, where the rail has room for a line and a principal with no person of
+      # its own is said in a sentence longer than one.
+      browser = open!("/everything", width: 1440, height: 900)
+
+      assert_whole(browser, "#identity-principal")
     end
 
     test "and the top bar's menu opens inside the edge, with the way to the notices in it" do
@@ -119,6 +132,36 @@ defmodule PluteusWeb.Browser.ReflowTest do
         assert x >= 0 and x + width <= 320, "#{mode} runs past the edge, from #{x} for #{width}"
       end
 
+      assert_nothing_cut_off(browser)
+    end
+
+    test "the gateway says every kind, decade and name whole", %{principal: principal} do
+      named =
+        holding!(
+          principal.id,
+          "Pride and Prejudice: A Novel in Three Volumes, with the Illustrations of 1894",
+          "document"
+        )
+
+      _photograph = holding!(principal.id, "A photograph", "photograph")
+
+      for year <- 1900..2020//10 do
+        work = holding!(principal.id, "Made in #{year}", "document")
+        Pluteus.Actor.as(principal.id, fn -> dated!(work, "#{year}-06-01") end)
+      end
+
+      browser = open!("/everything", width: 320, height: 640)
+
+      for kind <- ~w(document photograph) do
+        %{"width" => width, "height" => height} = Browser.box(browser, "#kind-#{kind} svg")
+        assert width == height, "the #{kind} glyph is squeezed to #{width} by #{height}"
+      end
+
+      for year <- 1900..2020//10, do: assert_whole(browser, "#decade-#{year}s > span:nth-child(2)")
+
+      browser = open!("/everything?category=document", width: 320, height: 640)
+
+      assert_whole(browser, "#row-#{named} > span:last-child > span:first-child")
       assert_nothing_cut_off(browser)
     end
 
@@ -177,11 +220,38 @@ defmodule PluteusWeb.Browser.ReflowTest do
     end)
   end
 
+  # A holding made at a date, as placement records an issued one.
+  defp dated!(work_id, date) do
+    [expression | _rest] = Catalog.expressions_of(work_id)
+    [manifestation | _more] = Catalog.manifestations_of(expression.id)
+
+    {:ok, %{res: span}} =
+      Catalog.create_named_res(:time_span, %{nomen_string: date, provenance: :automatic})
+
+    {:ok, _} =
+      Catalog.associate(manifestation.id, span.id, "time-of-publication-or-manufacture", :automatic)
+
+    :ok
+  end
+
   defp begun!(browser) do
     Browser.await(browser, """
     const m = document.querySelector("#transport-medium");
     return !!m && !m.paused && m.currentTime > 0.3;
     """)
+  end
+
+  # Every letter of the element is drawn: nothing overflows its box to be clipped or ended
+  # with an ellipsis.
+  defp assert_whole(browser, selector) do
+    %{"text" => text, "clipped" => clipped} =
+      Browser.evaluate(browser, """
+      const e = document.querySelector(#{Jason.encode!(selector)});
+      return {text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth};
+      """)
+
+    assert text != "", "#{selector} says nothing"
+    refute clipped, "#{selector} is cut short: #{inspect(text)}"
   end
 
   defp assert_nothing_cut_off(browser) do
