@@ -32,6 +32,7 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Design.World
   alias Pluteus.Places
   alias Pluteus.Playback
+  alias Pluteus.Presentation
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Representation.Absence, as: Evidence
   alias Pluteus.Surfaces.Registry, as: Surfaces
@@ -41,6 +42,7 @@ defmodule PluteusWeb.BrowseLive do
   alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.Picture
+  alias PluteusWeb.Pictures
   alias PluteusWeb.SelectionBar
   alias PluteusWeb.Standing
   alias PluteusWeb.TransportLive
@@ -50,9 +52,13 @@ defmodule PluteusWeb.BrowseLive do
   def mount(_params, session, socket) do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
 
-    # A check of a holding's bytes finishing changes what its row says, so the surface
-    # hears of each one.
-    if connected?(socket), do: :ok = Assets.subscribe_checked()
+    # A check of a holding's bytes finishing changes what its row says, and a picture
+    # being made, or failing to be, changes what its tile or row shows, so the surface
+    # hears of each.
+    if connected?(socket) do
+      :ok = Assets.subscribe_checked()
+      :ok = Presentation.subscribe()
+    end
 
     {:ok,
      socket
@@ -64,6 +70,7 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:device_id, session["device_id"])
      |> assign(:transport, Interface.transport(session))
      |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil, undo: nil)
+     |> assign(:pictures, %{})
      |> assign(:changed, [])
      |> assign(:every_kind, false)}
   end
@@ -90,10 +97,14 @@ defmodule PluteusWeb.BrowseLive do
        |> assign(:mapped, mapped(surface))
        |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
        |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))
+       |> assign(:pictures, pictures(socket.assigns.live_action, surface))
        |> assign(:changed, changed(surface, socket.assigns))}
     else
       {:error, refusal} ->
-        {:noreply, socket |> put_flash(:error, refused(refusal)) |> assign(:surface, nil)}
+        {:noreply,
+         socket
+         |> put_flash(:error, refused(refusal))
+         |> assign(surface: nil, pictures: %{})}
     end
   end
 
@@ -180,12 +191,40 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
+  # The picture each entry shows: on a grid the holding itself, since there it is the
+  # picture (§12.1), and in a list the cover held beside it (§12.2). A surface drawing
+  # neither shows none.
+  defp pictures(:search, surface), do: covers(surface)
+
+  defp pictures(_mode, surface) do
+    cond do
+      not listed?(surface) -> %{}
+      gridded?(surface) -> Pictures.of_holdings(entries_by(surface, :borne), "image-640")
+      true -> covers(surface)
+    end
+  end
+
+  defp covers(surface), do: Pictures.of(entries_by(surface, :covers), "image-320")
+
+  defp entries_by(surface, field),
+    do: Enum.map(surface.entries, &{&1, Map.fetch!(surface, field)[&1]})
+
   # Every check finishing is announced to every surface, and only one of these rows' own
   # changes what they say.
   @impl Phoenix.LiveView
   def handle_info({:checked, asset}, socket) do
     if MapSet.member?(socket.assigns.shown_assets, asset),
       do: {:noreply, assign(socket, :standing, rows_standing(socket.assigns.surface))},
+      else: {:noreply, socket}
+  end
+
+  # As with checks: every picture's attempt ending is announced, and only one of these
+  # entries' own changes what is drawn.
+  def handle_info({:presentation, subject}, socket) do
+    if MapSet.member?(Pictures.subjects(socket.assigns.pictures), subject),
+      do:
+        {:noreply,
+         assign(socket, :pictures, pictures(socket.assigns.live_action, socket.assigns.surface))},
       else: {:noreply, socket}
   end
 
@@ -445,7 +484,7 @@ defmodule PluteusWeb.BrowseLive do
     >
       <div :if={@live_action == :search} id="search" class="mx-auto w-full px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
-        <.results :if={@surface} surface={@surface} />
+        <.results :if={@surface} surface={@surface} pictures={@pictures} />
       </div>
 
       <div :if={@live_action != :search} id="browse" class="mx-auto w-full px-4 py-10 sm:px-6">
@@ -458,6 +497,7 @@ defmodule PluteusWeb.BrowseLive do
         <.rows
           :if={@surface && listed?(@surface)}
           surface={@surface}
+          pictures={@pictures}
           selected={@selected}
           standing={@standing}
           acted={@acted}
@@ -901,6 +941,7 @@ defmodule PluteusWeb.BrowseLive do
   # The narrowed phase: the values recede, the rows take over, and the choices are chips
   # in the rail. Same surface, which is what lets a count mean the same thing on both.
   attr :surface, :map, required: true
+  attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
   attr :selected, :list, required: true
   attr :standing, :map, required: true
 
@@ -1035,7 +1076,12 @@ defmodule PluteusWeb.BrowseLive do
         </label>
 
         <div :if={gridded?(@surface)} class="pt-3">
-          <.grid surface={@surface} selected={@selected} standing={@standing} />
+          <.grid
+            surface={@surface}
+            pictures={@pictures}
+            selected={@selected}
+            standing={@standing}
+          />
         </div>
 
         <ol :if={not gridded?(@surface)} class="flex flex-col">
@@ -1047,7 +1093,7 @@ defmodule PluteusWeb.BrowseLive do
               category={@surface.categories[id]}
               members={@surface.members[id]}
               credited={@surface.credited[id] || []}
-              cover={@surface.covers[id]}
+              picture={@pictures[id]}
               format={@surface.formats[id]}
               alike={@surface.alike[id]}
               in_sets={Map.get(@surface.in_sets, id, [])}
@@ -1205,6 +1251,7 @@ defmodule PluteusWeb.BrowseLive do
   # slots, and the header says what order they are in, since an unexplained order reads
   # as a ranking nobody can check.
   attr :surface, :map, required: true
+  attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
 
   defp results(%{surface: %{query: %{term: nil}}} = assigns) do
     ~H"""
@@ -1239,7 +1286,7 @@ defmodule PluteusWeb.BrowseLive do
           category={@surface.categories[id]}
           members={@surface.members[id]}
           credited={@surface.credited[id] || []}
-          cover={@surface.covers[id]}
+          picture={@pictures[id]}
           format={@surface.formats[id]}
           alike={@surface.alike[id]}
           in_sets={Map.get(@surface.in_sets, id, [])}
@@ -1533,6 +1580,7 @@ defmodule PluteusWeb.BrowseLive do
   @row 3.6
 
   attr :surface, :map, required: true
+  attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
   attr :selected, :list, required: true
   attr :standing, :map, required: true
 
@@ -1556,7 +1604,7 @@ defmodule PluteusWeb.BrowseLive do
             at={Members.path(%{work_id: id, category: @surface.categories[id]})}
             name={Map.fetch!(@surface.names, id)}
             mark={mark(@surface.categories[id])}
-            borne={@surface.borne[id]}
+            picture={@pictures[id]}
             reserved={shape}
             selected={id in @selected}
             standing={Map.get(@standing, id)}
@@ -1626,7 +1674,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :at, :string, required: true
   attr :name, :string, required: true
   attr :mark, :any, required: true
-  attr :borne, :string, default: nil
+  attr :picture, :map, default: nil, doc: "its picture, from `PluteusWeb.Pictures`"
   attr :reserved, :any, default: nil
   attr :selected, :boolean, required: true
   attr :standing, :any, default: nil, doc: "what is known of its bytes"
@@ -1682,7 +1730,7 @@ defmodule PluteusWeb.BrowseLive do
           ]}
           style={@reserved && "aspect-ratio: #{@reserved}"}
         >
-          <Picture.picture src={@borne && ~p"/manifestations/#{@borne}/presentation/image-640"}>
+          <Picture.picture id={"picture-#{@res}"} picture={@picture}>
             <.icon name={glyph(@mark)} class={ink(@mark)} />
           </Picture.picture>
         </span>
@@ -1718,7 +1766,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :category, :string, default: nil
   attr :members, :integer, default: nil
   attr :credited, :list, default: []
-  attr :cover, :string, default: nil
+  attr :picture, :map, default: nil, doc: "its cover, from `PluteusWeb.Pictures`"
   attr :format, :string, default: nil
   attr :in_sets, :list, default: [], doc: "the household's sets it is kept in, and where"
 
@@ -1777,7 +1825,7 @@ defmodule PluteusWeb.BrowseLive do
         aria-describedby={"position-of-#{@res}"}
         class="flex min-w-0 grow items-center gap-4 px-2 py-3"
       >
-        <.cover at={@cover} mark={@mark} />
+        <.cover res={@res} picture={@picture} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
           <%!-- Wrapped, not truncated: what tells two editions of one name apart comes last,
                 and a phone's width would cut exactly that. --%>
@@ -1893,9 +1941,9 @@ defmodule PluteusWeb.BrowseLive do
   defp said(credited, mark, members),
     do: "#{Enum.map_join(credited, ", ", &Words.isolated/1)} · #{kind(mark, members)}"
 
-  # Asked for at the size the row draws, with the glyph beneath it for as long as no cover
-  # arrives.
-  attr :at, :string, default: nil
+  # At the size the row draws, over the glyph that stands for it.
+  attr :res, :string, required: true
+  attr :picture, :map, default: nil
   attr :mark, :any, required: true
 
   defp cover(assigns) do
@@ -1905,7 +1953,7 @@ defmodule PluteusWeb.BrowseLive do
       "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
       "bg-surface-raised"
     ]}>
-      <Picture.picture src={@at && ~p"/manifestations/#{@at}/presentation/image-320"}>
+      <Picture.picture id={"cover-#{@res}"} picture={@picture}>
         <.icon name={glyph(@mark)} class={ink(@mark)} />
       </Picture.picture>
     </span>
