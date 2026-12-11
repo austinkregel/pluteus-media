@@ -19,6 +19,7 @@ defmodule Pluteus.Presentation do
   import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Annotations
+  alias Pluteus.Annotations.ToolVersion
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Cover
   alias Pluteus.Catalog.DigitalItem
@@ -28,6 +29,7 @@ defmodule Pluteus.Presentation do
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Presentation.Asset
+  alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Registry
   alias Pluteus.Presentation.Waveform
   alias Pluteus.Repo
@@ -109,25 +111,57 @@ defmodule Pluteus.Presentation do
   and could not, with the finding saying so still open.
 
   A finding names the artefact it is about by all three of the columns that identify one
-  (§11.6), so a page that could not be made says nothing about the next page.
+  (§11.6), so a page that could not be made says nothing about the next page. Only a
+  finding at the version of the tool making the profile now counts (§5.2): a failure at
+  an earlier version says nothing about what this one would make (spec-04 §9).
   """
   @spec failed?(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: boolean()
   def failed?(subject_id, profiles, ordinal),
     do: MapSet.member?(failed_among([subject_id], profiles, ordinal), subject_id)
+
+  @doc """
+  The finding that makes an artefact *attempted, failed*, the latest where there are
+  several, or nil where it is not: what a surface says the reason with.
+  """
+  @spec failure(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: Finding.t() | nil
+  def failure(subject_id, profiles, ordinal) do
+    Repo.one(
+      from f in failures([subject_id], profiles, ordinal), order_by: [desc: f.id], limit: 1
+    )
+  end
 
   defp failed_among([], _profiles, _ordinal), do: MapSet.new()
 
   defp failed_among(subject_ids, profiles, ordinal) do
     MapSet.new(
       Repo.all(
-        from f in Finding,
-          where: f.input_id in ^subject_ids and is_nil(f.cleared_at),
-          where: fragment("?->>'profile'", f.detail) in ^profiles,
-          where: fragment("(?->>'ordinal')::integer", f.detail) == ^ordinal,
-          distinct: true,
-          select: f.input_id
+        from f in failures(subject_ids, profiles, ordinal), distinct: true, select: f.input_id
       )
     )
+  end
+
+  defp failures(subject_ids, profiles, ordinal) do
+    from f in Finding,
+      where: f.input_id in ^subject_ids and is_nil(f.cleared_at),
+      where: fragment("?->>'profile'", f.detail) in ^profiles,
+      where: fragment("(?->>'ordinal')::integer", f.detail) == ^ordinal,
+      where: f.tool_version_id in ^current_tool_versions(profiles)
+  end
+
+  # The version each profile's tool is at, as recorded. A version nothing has failed at
+  # has no row yet, and so no failure at it.
+  defp current_tool_versions(profiles) do
+    tools =
+      profiles
+      |> Enum.map(fn name ->
+        {:ok, declared} = Registry.profile(name)
+        Generate.tool(declared)
+      end)
+      |> Enum.uniq()
+
+    for {tool, version} <- tools,
+        %ToolVersion{id: id} <- [Repo.get_by(ToolVersion, tool: tool, version: version)],
+        do: id
   end
 
   @doc """
@@ -139,8 +173,8 @@ defmodule Pluteus.Presentation do
   wire gives in that situation (§11.6).
 
   An artefact a tool tried to make and could not is not asked for again: the same bytes
-  at the same version give the same answer, so a person clearing the finding is what says
-  to try once more.
+  at the same version give the same answer, so a person clearing the finding, or a new
+  version of the tool, is what says to try once more.
   """
   @spec ask(Ecto.UUID.t(), String.t(), non_neg_integer()) ::
           :queued | :nothing_to_generate | :attempted_failed
