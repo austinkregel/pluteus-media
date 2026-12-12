@@ -466,7 +466,7 @@ defmodule PluteusWeb.BrowseLive do
     do: "#{value} is not something this can say about what you have looked at."
 
   defp refused({:no_absence, "person"}),
-    do: "There is no narrowing to the holdings that credit nobody."
+    do: "There is no narrowing to the holdings with nobody credited."
 
   defp refused({:not_a_window, value}),
     do: "#{value} is not a number of holdings to show."
