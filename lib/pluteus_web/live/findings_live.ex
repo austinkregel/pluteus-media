@@ -22,9 +22,9 @@ defmodule PluteusWeb.FindingsLive do
   thing to two hundred files records two hundred findings of one shape, and a list of them
   in order would bury the other two.
 
-  Files nobody currently knows to be intact are one card of their own (spec-03 §5.3):
-  not a finding anybody clears, since what ends it is a check, and "Verify now" queues
-  one for each. The card is drawn again as each check finishes.
+  Files not checked within their interval are one card of their own (spec-03 §5.3): not
+  a finding anybody clears, since what ends it is a check, and "Verify now" queues one
+  for each. The card is drawn again as each check finishes.
 
   Files a check found damaged are a card for each outcome: changed since they arrived;
   changed in a library root's folders without their size or time changing, which a
@@ -342,9 +342,8 @@ defmodule PluteusWeb.FindingsLive do
 
   defp damage_kind(%{outcome: :unreadable}), do: :unreadable
 
-  # The files nobody currently knows to be intact: what they belong to, how long the
-  # longest overdue has been, how many were never checked, and which of them a check is
-  # already waiting or running for.
+  # The files not checked within their interval: what they belong to, how long the
+  # longest overdue has been, and which of them a check is already waiting or running for.
   defp unverified do
     now = DateTime.utc_now()
     overdue = Assets.overdue(now)
@@ -352,14 +351,10 @@ defmodule PluteusWeb.FindingsLive do
     items = overdue |> Enum.map(& &1.digital_item_id) |> Enum.uniq()
     held = Affects.items(items)
     checking = Assets.checking(ids)
-
-    # Every one of them never checked leaves no date any of them fell due on.
-    oldest =
-      overdue |> Enum.map(& &1.due) |> Enum.reject(&is_nil/1) |> Enum.min(DateTime, fn -> nil end)
+    oldest = overdue |> Enum.map(& &1.due) |> Enum.min(DateTime, fn -> nil end)
 
     %{
       files: length(overdue),
-      never: Enum.count(overdue, &is_nil(&1.due)),
       days: oldest && Date.diff(DateTime.to_date(now), DateTime.to_date(oldest)),
       affects: items |> Enum.map(&Map.fetch!(held, &1)) |> Enum.uniq(),
       checking: MapSet.size(checking),
@@ -502,8 +497,8 @@ defmodule PluteusWeb.FindingsLive do
       counted(damaged, "file a check found damaged", "files a check found damaged"),
       counted(
         unverified,
-        "file nobody currently knows to be intact",
-        "files nobody currently knows to be intact"
+        "file not checked within its interval",
+        "files not checked within their interval"
       )
     ]
     |> Enum.reject(&is_nil/1)
@@ -821,10 +816,10 @@ defmodule PluteusWeb.FindingsLive do
   defp times(1), do: "finding"
   defp times(_many), do: "findings"
 
-  # A.9.3's finding for files the household does not currently know to be intact: the
-  # scheduled check that has not reached them, how many and since when, the holdings they
-  # belong to, and the one thing that ends it. Not knowing is not damage (§16.3), so it
-  # carries the overdue glyph rather than the warning triangle a failure carries.
+  # A.9.3's finding for files not checked within their interval: the scheduled check that
+  # has not reached them, how many and since when, the holdings they belong to, and the one
+  # thing that ends it. Not checked is not damaged (§16.3), so it carries the overdue glyph
+  # rather than the warning triangle a failure carries.
   attr :unverified, :map, required: true
   attr :holdings, :map, required: true
 
@@ -869,7 +864,7 @@ defmodule PluteusWeb.FindingsLive do
 
         <dt class="text-caption text-on-surface-muted">What happened</dt>
         <dd id="unverified-happened" class="text-body-md text-on-surface-strong">
-          {unverified_happened(@unverified)} Unverified is not corrupt — it means nobody currently knows.
+          {unverified_happened(@unverified)} A file not checked is not known to be damaged; a check says whether it is.
         </dd>
 
         <dt class="text-caption text-on-surface-muted">Affects</dt>
@@ -922,30 +917,12 @@ defmodule PluteusWeb.FindingsLive do
   defp files(1), do: "file"
   defp files(_many), do: "files"
 
-  # How many are past their interval and how many were never checked, each said only where
-  # there are any.
-  defp unverified_happened(%{files: files, never: never}) do
-    past = files - never
+  defp unverified_happened(%{files: 1}), do: "One file is past its interval."
 
-    case {past, never} do
-      {1, 0} -> "One file is past its interval."
-      {past, 0} -> "#{Words.capitalized(Words.number(past))} files are past their interval."
-      {0, 1} -> "One file has never been checked."
-      {0, never} -> "#{Words.capitalized(Words.number(never))} files have never been checked."
-      {past, never} -> "#{past_said(past)}, and #{Words.number(never)} #{never_said(never)}."
-    end
-  end
+  defp unverified_happened(%{files: files}),
+    do: "#{Words.capitalized(Words.number(files))} files are past their interval."
 
-  defp past_said(1), do: "One file is past its interval"
-
-  defp past_said(past),
-    do: "#{Words.capitalized(Words.number(past))} files are past their interval"
-
-  defp never_said(1), do: "has never been checked"
-  defp never_said(_many), do: "have never been checked"
-
-  # The holdings counted, and how long the longest overdue has gone past its date: none
-  # where every one of them was never checked, since those have no date to be past.
+  # The holdings counted, and how long the longest overdue has gone past its date.
   defp unverified_affects(held, days) do
     case Enum.reject(
            [held > 0 && "#{held} #{holdings_word(held)}", days && overdue_said(days)],
