@@ -406,8 +406,10 @@ defmodule Pluteus.Ingest.AcquisitionTest do
       assert %Acquisition{state: :recorded, inbox_released_at: nil} = Ingest.get_acquisition!(id)
       assert File.exists?(Path.join(inbox, "so-what.mp3"))
 
-      assert [%{stage: :examine, kind: "undecodable", permanent: false}] =
+      assert [%{stage: :examine, kind: "undecodable", permanent: false, detail: detail}] =
                Ingest.findings_for_acquisition(id)
+
+      assert %{"bytes" => %{"size" => 600, "empty" => 0, "data_from" => 0}} = detail
     end
 
     # A pass looks at the file again, because what a person puts beside it is what answers
