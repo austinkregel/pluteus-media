@@ -102,6 +102,21 @@
       ]
     },
     {
+      "kind": "playlist",
+      "extensions": [
+        "m3u",
+        "m3u8",
+        "pls"
+      ]
+    },
+    {
+      "kind": "log",
+      "extensions": [
+        "log",
+        "accurip"
+      ]
+    },
+    {
       "kind": "metadata",
       "extensions": [
         "xml",
@@ -476,6 +491,8 @@
       "lyrics": "lyrics",
       "subtitles": "subtitles",
       "cue_sheet": "cue_sheet",
+      "playlist": "playlist",
+      "log": "log",
       "description": "description",
       "metadata": "metadata"
     },
