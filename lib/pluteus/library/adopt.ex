@@ -543,7 +543,7 @@ defmodule Pluteus.Library.Adopt do
   end
 
   defp undecided(acquisition, kind, detail) do
-    :ok = Ingest.record_undecided(acquisition, kind, detail)
+    :ok = Ingest.record_undecided(acquisition, Storage.path(acquisition.location), kind, detail)
     :undecided
   end
 end
