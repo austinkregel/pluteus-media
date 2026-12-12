@@ -3,12 +3,10 @@ defmodule Pluteus.Reading do
   A publication's text as a surface reads it ([spec-10] §12.1, §11.5).
 
   §11.5's extracted text is one string, and a reader shows a part of it at a time. What
-  divides it is the publication's own pagination as the extractor wrote it: `pdftotext`
-  emits a form feed at each page break, so the divisions are the document's pages and
-  not a length this deployment chose. §20 holds no page length for text — its seek
-  granularities are per unit and the units are milliseconds and pages — so a text
-  nobody paginated is one division rather than one cut every so many characters, which
-  would put a person on a page the publication does not have.
+  divides it is the form feed the extractor wrote. `pdftotext` writes one at each page
+  break and a publication's reader one between its documents, so those divisions are the
+  publication's own. A plain text has none of its own, and is divided where its
+  paragraphs end into pages of the registry's length (§11.5).
 
   The index over the whole publication is computed from those divisions. §11.5's
   position list exists for a client with no text, and a surface holding the text can
@@ -40,6 +38,7 @@ defmodule Pluteus.Reading do
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Presentation
+  alias Pluteus.Presentation.Text
   alias Pluteus.Repo
   alias Pluteus.Storage
 
@@ -48,12 +47,14 @@ defmodule Pluteus.Reading do
   @typedoc """
   The text, divided as the publication divides it, with the offset each division begins
   at and the length of the whole. Offsets and length are in characters, which is the
-  unit §11.5 indexes a publication in.
+  unit §11.5 indexes a publication in. Its lines are set where the reader that read it
+  kept the file's own line breaks, and flow where they end at the publication's elements.
   """
   @type reading :: %{
           divisions: [String.t()],
           offsets: [non_neg_integer()],
-          characters: non_neg_integer()
+          characters: non_neg_integer(),
+          lines: :set | :flowing
         }
 
   @doc """
@@ -156,7 +157,8 @@ defmodule Pluteus.Reading do
   def read(subject_id) do
     case Presentation.state(subject_id, @profile) do
       {:held, held} ->
-        {:read, divided(Storage.read(held.location))}
+        reading = divided(Storage.read(held.location))
+        {:read, Map.put(reading, :lines, Text.lines(Map.fetch!(held.descriptor, "source")))}
 
       {:absent, "attempted_failed" = state} ->
         {:absent, state, Presentation.failure(subject_id, [@profile], 0)}
