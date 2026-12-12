@@ -9,7 +9,7 @@ defmodule Pluteus.Assets do
   in the loop.
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, subquery: 1]
 
   alias Ecto.Multi
   alias Pluteus.Catalog
@@ -407,36 +407,44 @@ defmodule Pluteus.Assets do
   end
 
   @doc """
-  The assets nobody currently knows to be intact, each with the digital item it belongs to
-  and when it fell due: when its last good check ran out, or nil where it has never been
-  checked. The longest overdue come first, and the never checked before them.
+  The assets not checked within their interval, each with the digital item it belongs to
+  and when it fell due. The longest overdue come first.
+
+  The interval runs from an asset's last good check, or from its arrival where it has
+  never been checked. Every asset not known to be intact is due for a check, and
+  `unverified_query/1` is the scheduler's answer; this is the ones whose check is late. A
+  file that arrived an hour ago and waits for its first check is not late, and one that
+  arrived longer ago than its interval and has still never been checked is.
 
   An asset whose latest check found it damaged is not among them. The household knows
   about that one, and `findings/0` is where it is said (spec-03 §5.3).
   """
   @spec overdue(DateTime.t()) :: [
-          %{asset_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t(), due: DateTime.t() | nil}
+          %{asset_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t(), due: DateTime.t()}
         ]
   def overdue(now \\ DateTime.utc_now()) do
     damaged = Enum.map(findings(), & &1.asset_id)
 
-    Repo.all(
+    dated =
       from a in unverified_query(now),
         where: a.id not in ^damaged,
-        order_by: [asc_nulls_first: a.verified_at, asc: a.id],
         select: %{
           asset_id: a.id,
           digital_item_id: a.digital_item_id,
           due:
             type(
               fragment(
-                "(? + make_interval(secs => ?))",
+                "(coalesce(?, ?) + make_interval(secs => ?))",
                 a.verified_at,
+                a.inserted_at,
                 a.verification_interval_seconds
               ),
               :utc_datetime_usec
             )
         }
+
+    Repo.all(
+      from d in subquery(dated), where: d.due < ^now, order_by: [asc: d.due, asc: d.asset_id]
     )
   end
 
@@ -519,7 +527,7 @@ defmodule Pluteus.Assets do
 
   The worst of them stands for the whole, since a release one of whose files is corrupt
   is not a sound release: a mismatch before bytes that could not be read, either before
-  an asset nobody currently knows to be intact ([spec-10] §16.3's third state), and only
+  an asset not known to be intact ([spec-10] §16.3's third state), and only
   then intact. `at` is when the least recently checked of them was last found intact,
   which is how long the household has gone without looking at the whole; it is nil for
   every state but intact.
