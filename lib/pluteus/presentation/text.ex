@@ -41,6 +41,21 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
+  @doc """
+  Where the lines of a text read by a reader end.
+
+  A plain text's lines end where the file ended them, a scan's where the page did, and
+  `pdftotext -layout` keeps each page's lines as they are set: those lines are **set**,
+  and breaking one again leaves a fragment. A publication's lines end where its elements
+  do, each a paragraph or a break its author wrote, and the text between them **flows**
+  to whatever width it is read at.
+  """
+  @spec lines(String.t()) :: :set | :flowing
+  def lines("file"), do: :set
+  def lines("pdftotext"), do: :set
+  def lines("tesseract"), do: :set
+  def lines("epub"), do: :flowing
+
   # A publication with no readable text has no extracted text, and an empty artefact
   # standing for one is the mistake criterion 9 names in the other direction: nothing
   # is written to stand for what is not there. A photograph OCRs to nothing, which is
