@@ -129,11 +129,12 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert expressions(compilation) == expressions(album)
     assert Repo.get!(Ingest.Finding, report.id).cleared_at
 
-    # The report has gone from the page. The two files just placed have not been checked
-    # since they arrived, which the page goes on saying.
+    # The report has gone from the page. The two files just placed wait for their first
+    # check within their interval, which is not late, so nothing else is outstanding.
     refute has_element?(live, "#pair-#{report.detail["candidate"]}")
     refute html =~ "matching did"
-    assert has_element?(live, "#unverified-happened", "Two files have never been checked.")
+    refute has_element?(live, "#unverified")
+    assert html =~ "Nothing is outstanding."
   end
 
   test "Not right? opens on matching's level, and not the same separates the two again", %{
