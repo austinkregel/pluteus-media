@@ -49,11 +49,20 @@ defmodule Pluteus.Presentation do
 
   Reading does not mark it served: `serve/1` does, so that a lookup made to decide
   whether to generate does not reorder the eviction queue.
+
+  Only an artefact made by the version of the tool making the profile now is held. One
+  an earlier version made is stale (§11.1), and is replaced when it is made again.
   """
   @spec get(Ecto.UUID.t(), String.t(), non_neg_integer()) :: Asset.t() | nil
   def get(subject_id, profile, ordinal \\ 0) do
-    Repo.get_by(Asset, subject_id: subject_id, profile: profile, ordinal: ordinal)
+    Repo.one(
+      from p in current([profile]),
+        where: p.subject_id == ^subject_id and p.profile == ^profile and p.ordinal == ^ordinal
+    )
   end
+
+  defp current(profiles),
+    do: from(p in Asset, where: p.tool_version_id in ^current_tool_versions(profiles))
 
   @doc """
   One artefact, or the state of its absence.
@@ -148,8 +157,8 @@ defmodule Pluteus.Presentation do
       where: f.tool_version_id in ^current_tool_versions(profiles)
   end
 
-  # The version each profile's tool is at, as recorded. A version nothing has failed at
-  # has no row yet, and so no failure at it.
+  # The version each profile's tool is at, as recorded. A version nothing has been made
+  # or failed at has no row yet, and so nothing made or failed at it.
   defp current_tool_versions(profiles) do
     tools =
       profiles
@@ -159,8 +168,11 @@ defmodule Pluteus.Presentation do
       end)
       |> Enum.uniq()
 
-    for {tool, version} <- tools,
-        %ToolVersion{id: id} <- [Repo.get_by(ToolVersion, tool: tool, version: version)],
+    named = Enum.map(tools, fn {tool, _version} -> tool end)
+
+    for %ToolVersion{id: id, tool: tool, version: version} <-
+          Repo.all(from t in ToolVersion, where: t.tool in ^named),
+        {tool, version} in tools,
         do: id
   end
 
@@ -216,7 +228,10 @@ defmodule Pluteus.Presentation do
   @spec for_ordinal(Ecto.UUID.t(), non_neg_integer()) :: %{String.t() => Asset.t()}
   def for_ordinal(subject_id, ordinal) do
     Map.new(
-      Repo.all(from p in Asset, where: p.subject_id == ^subject_id and p.ordinal == ^ordinal),
+      Repo.all(
+        from p in current(Registry.profile_names()),
+          where: p.subject_id == ^subject_id and p.ordinal == ^ordinal
+      ),
       &{&1.profile, &1}
     )
   end
@@ -232,7 +247,7 @@ defmodule Pluteus.Presentation do
   def for_subjects(subject_ids, profile) do
     Map.new(
       Repo.all(
-        from p in Asset,
+        from p in current([profile]),
           where: p.subject_id in ^subject_ids and p.profile == ^profile and p.ordinal == 0,
           select: {p.subject_id, p}
       )
@@ -245,7 +260,9 @@ defmodule Pluteus.Presentation do
   @spec for_subject(Ecto.UUID.t()) :: [Asset.t()]
   def for_subject(subject_id) do
     Repo.all(
-      from p in Asset, where: p.subject_id == ^subject_id, order_by: [p.profile, p.ordinal]
+      from p in current(Registry.profile_names()),
+        where: p.subject_id == ^subject_id,
+        order_by: [p.profile, p.ordinal]
     )
   end
 
@@ -256,11 +273,14 @@ defmodule Pluteus.Presentation do
   a row exists only where the bytes do. A regeneration replaces the row for the same
   subject, profile and ordinal, because the location derives from those three and the
   new bytes are already at it.
+
+  The artefact is recorded as made by the version of the tool making its profile now,
+  since that is the only version anything here makes.
   """
   @spec record(map()) :: {:ok, Asset.t()} | {:error, Ecto.Changeset.t()}
   def record(attrs) do
     %Asset{}
-    |> Asset.changeset(attrs)
+    |> Asset.changeset(Map.put(attrs, :tool_version_id, made_by(attrs[:profile])))
     |> Repo.insert(
       on_conflict:
         {:replace,
@@ -275,12 +295,27 @@ defmodule Pluteus.Presentation do
            :descriptor,
            :source_asset_id,
            :source_digest,
+           :tool_version_id,
            :generated_at,
            :last_served_at,
            :updated_at
          ]},
       conflict_target: [:subject_id, :profile, :ordinal]
     )
+  end
+
+  # A profile the registry does not name is made by nothing, and the changeset refuses
+  # it naming the profile.
+  defp made_by(profile) do
+    case Registry.profile(profile) do
+      {:ok, declared} ->
+        {tool, version} = Generate.tool(declared)
+        {:ok, made_by} = Annotations.record_tool_version(tool, version)
+        made_by.id
+
+      :error ->
+        nil
+    end
   end
 
   @doc """
