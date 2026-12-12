@@ -19,6 +19,7 @@ defmodule Pluteus.Ingest do
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Category
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.Forensics
   alias Pluteus.Ingest.Identify
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.Sighting
@@ -454,7 +455,7 @@ defmodule Pluteus.Ingest do
         decide(inbox, acquisition, source, stat, identified, take)
 
       {:error, {kind, detail}} ->
-        undecided(acquisition, kind, detail)
+        undecided(acquisition, source, kind, detail)
     end
   end
 
@@ -475,7 +476,7 @@ defmodule Pluteus.Ingest do
   defp decide(inbox, acquisition, source, stat, identified, take) do
     case Category.decide(identified, inbox, acquisition.inbox_path) do
       %{category: nil} ->
-        undecided(acquisition, "category_undecided", %{
+        undecided(acquisition, source, "category_undecided", %{
           format: identified.format,
           media_class: to_string(identified.media_class)
         })
@@ -494,6 +495,7 @@ defmodule Pluteus.Ingest do
   # nothing about it will change on its own.
   defp taken_already(acquisition, inbox) do
     stored = acquisition |> release() |> measure()
+    held = Storage.path(stored.location)
 
     with {:ok, identified} <- Identify.identify(stored),
          %{category: category} = decided when not is_nil(category) <-
@@ -502,8 +504,8 @@ defmodule Pluteus.Ingest do
       :ok = resolve_undecided(stored)
       taken
     else
-      {:error, {kind, detail}} -> undecided(stored, kind, detail)
-      %{category: nil} -> undecided(stored, "category_undecided", %{})
+      {:error, {kind, detail}} -> undecided(stored, held, kind, detail)
+      %{category: nil} -> undecided(stored, held, "category_undecided", %{})
     end
   end
 
@@ -511,8 +513,8 @@ defmodule Pluteus.Ingest do
   # household put it and the finding says why. The finding is not permanent — a document
   # put beside the file, or a move into a directory that says what it is, is what answers
   # it, and the next pass reads that.
-  defp undecided(acquisition, kind, detail) do
-    :ok = record_undecided(acquisition, kind, detail)
+  defp undecided(acquisition, path, kind, detail) do
+    :ok = record_undecided(acquisition, path, kind, detail)
     {acquisition.id, :undecided}
   end
 
@@ -524,28 +526,46 @@ defmodule Pluteus.Ingest do
   root alike, because a person may have put something beside it since. A pass that finds
   nothing new has nothing new to say, and saying it again would bury the one finding a
   person has to act on under copies of itself.
+
+  A file nothing could decode has its bytes, read at `path`, examined for why, and the
+  finding carries what they show. The whole file is read for that, so it is read once: an
+  open finding that carries it already is left as it is.
   """
-  @spec record_undecided(Acquisition.t(), String.t(), map()) :: :ok
-  def record_undecided(acquisition, kind, detail) do
-    open? =
-      Repo.exists?(
+  @spec record_undecided(Acquisition.t(), Path.t(), String.t(), map()) :: :ok
+  def record_undecided(acquisition, path, kind, detail) do
+    open =
+      Repo.one(
         from f in Finding,
           where: f.acquisition_id == ^acquisition.id,
           where: f.stage == :examine and f.kind == ^kind and is_nil(f.cleared_at)
       )
 
-    unless open? do
-      record_finding(%{
-        stage: :examine,
-        kind: kind,
-        permanent: false,
-        detail: detail,
-        acquisition_id: acquisition.id
-      })
+    cond do
+      open == nil ->
+        record_finding(%{
+          stage: :examine,
+          kind: kind,
+          permanent: false,
+          detail: with_bytes(kind, path, detail),
+          acquisition_id: acquisition.id
+        })
+
+      kind == "undecodable" and not is_map_key(open.detail, "bytes") ->
+        open
+        |> Ecto.Changeset.change(detail: with_bytes(kind, path, open.detail))
+        |> Repo.update!()
+
+      true ->
+        open
     end
 
     :ok
   end
+
+  defp with_bytes("undecodable", path, detail),
+    do: Map.put(detail, "bytes", Forensics.examine(path))
+
+  defp with_bytes(_kind, _path, detail), do: detail
 
   @doc """
   Clears what was found undecided about a file, now that its evidence decides it. Cleared
@@ -649,7 +669,7 @@ defmodule Pluteus.Ingest do
           stage: :identify,
           kind: kind,
           permanent: true,
-          detail: detail,
+          detail: with_bytes(kind, Storage.path(acquisition.location), detail),
           acquisition_id: acquisition.id
         })
 
