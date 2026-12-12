@@ -193,7 +193,7 @@ defmodule PluteusWeb.Surfaces.Reader do
       <article
         id="reader-page"
         class="mx-auto whitespace-pre-wrap text-on-surface-strong"
-        style={Settings.prose_style(@preferences, page(@reading, @division))}
+        style={Settings.prose_style(@preferences, page(@reading, @division), lines(@reading))}
       >
         {page(@reading, @division)}
       </article>
@@ -335,6 +335,8 @@ defmodule PluteusWeb.Surfaces.Reader do
   defp pages_of({:read, reading}), do: reading.divisions
 
   defp page({:read, reading}, division), do: Enum.at(reading.divisions, division)
+
+  defp lines({:read, reading}), do: reading.lines
 
   defp spoken({:read, reading}, division) do
     "Page #{division + 1} of #{length(reading.divisions)} · " <>
