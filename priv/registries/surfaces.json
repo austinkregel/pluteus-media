@@ -271,6 +271,16 @@
         "selectors": [],
         "requires": []
       },
+      "playlist": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "log": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
       "description": {
         "primary_surface": "never its own surface",
         "selectors": [],
@@ -342,6 +352,8 @@
       "lyrics": { "same_work": "The same lyrics", "same_expression": "The same version of the lyrics", "same_manifestation": "The same edition of the lyrics", "same_holding": "The same file, held twice", "work": "set of lyrics", "expression": "version", "expressions": "versions", "manifestation": "edition" },
       "subtitles": { "same_work": "The same subtitles", "same_expression": "The same version of the subtitles", "same_manifestation": "The same edition of the subtitles", "same_holding": "The same file, held twice", "work": "set of subtitles", "expression": "version", "expressions": "versions", "manifestation": "edition" },
       "cue_sheet": { "same_work": "The same cue sheet", "same_expression": "The same version of the cue sheet", "same_manifestation": "The same edition of the cue sheet", "same_holding": "The same file, held twice", "work": "cue sheet", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "playlist": { "same_work": "The same playlist", "same_expression": "The same version of the playlist", "same_manifestation": "The same edition of the playlist", "same_holding": "The same file, held twice", "work": "playlist", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "log": { "same_work": "The same log", "same_expression": "The same version of the log", "same_manifestation": "The same edition of the log", "same_holding": "The same file, held twice", "work": "log", "expression": "version", "expressions": "versions", "manifestation": "edition" },
       "description": { "same_work": "The same description", "same_expression": "The same version of the description", "same_manifestation": "The same edition of the description", "same_holding": "The same file, held twice", "work": "description", "expression": "version", "expressions": "versions", "manifestation": "edition" },
       "metadata": { "same_work": "The same metadata", "same_expression": "The same version of the metadata", "same_manifestation": "The same edition of the metadata", "same_holding": "The same file, held twice", "work": "metadata record", "expression": "version", "expressions": "versions", "manifestation": "edition" }
     }
