@@ -50,6 +50,8 @@
     "lyrics": { "regime": "none" },
     "subtitles": { "regime": "none" },
     "cue_sheet": { "regime": "none" },
+    "playlist": { "regime": "none" },
+    "log": { "regime": "none" },
     "description": { "regime": "none" },
     "metadata": { "regime": "none" }
   },
