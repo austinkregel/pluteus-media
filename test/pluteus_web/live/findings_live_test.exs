@@ -111,6 +111,35 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, card, "in storage")
     end
 
+    test "a file nothing could decode says what its bytes show", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :examine,
+        kind: "undecodable",
+        permanent: false,
+        location: "library:music:An Artist/An Album/clip.mov",
+        detail: %{
+          "format" => "UNKNOWN",
+          "bytes" => %{
+            "format" => nil,
+            "size" => 52_169_568,
+            "begins" => "00000000",
+            "empty" => 49_283_072,
+            "data_from" => 20_971_520,
+            "data_to" => 52_169_568
+          }
+        }
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      shown = "#group-examine-undecodable [data-bytes]"
+
+      assert has_element?(live, "#{shown} dd", "Not a format that is recognized")
+      assert has_element?(live, "#{shown} dd", "52,169,568 bytes")
+      assert has_element?(live, "#{shown} dd", "49,283,072 bytes (94%)")
+      assert has_element?(live, "#{shown} dd", "Starts 20,971,520 bytes in and runs to the end")
+      assert has_element?(live, "#{shown} dd", "00 00 00 00")
+    end
+
     test "a group's findings are cleared together", %{conn: conn} do
       recorded("text_is_not_utf8")
       recorded("text_is_not_utf8")
