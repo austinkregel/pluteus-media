@@ -465,6 +465,9 @@ defmodule PluteusWeb.BrowseLive do
   defp refused({:not_looked, value}),
     do: "#{value} is not something this can say about what you have looked at."
 
+  defp refused({:no_absence, "person"}),
+    do: "There is no narrowing to the holdings that credit nobody."
+
   defp refused({:not_a_window, value}),
     do: "#{value} is not a number of holdings to show."
 
@@ -1393,11 +1396,8 @@ defmodule PluteusWeb.BrowseLive do
   defp years_said(years), do: "in " <> in_words(years)
 
   # How many of what is shown credit nobody, which the rows cannot say for themselves: a
-  # row crediting nobody says only what it is. Not where the surface is narrowed to them,
-  # where it would be the total said twice.
-  defp uncredited_said?(surface) do
-    surface.uncredited > 0 and Entries.none() not in Query.on(surface.query, "person")
-  end
+  # row crediting nobody says only what it is.
+  defp uncredited_said?(surface), do: surface.uncredited > 0
 
   defp credit_nobody(1), do: "credits nobody yet"
   defp credit_nobody(_many), do: "credit nobody yet"
@@ -1997,7 +1997,6 @@ defmodule PluteusWeb.BrowseLive do
       assigns
       |> assign(:values, Enum.take(values, @named))
       |> assign(:rest, max(length(values) - @named, 0))
-      |> assign(:uncredited, recording_none(assigns.facet))
       |> assign(:places_offered, offered(assigns.places))
       |> assign(:unplaced, recording_none(assigns.places))
 
@@ -2006,26 +2005,12 @@ defmodule PluteusWeb.BrowseLive do
       <h2 id="people-heading" class="text-title-md font-medium text-on-surface-strong">
         By who and where
       </h2>
-      <ul
-        :if={@values != [] or @uncredited > 0 or @places_offered != []}
-        class="mt-3 flex flex-wrap gap-2"
-      >
+      <ul :if={@values != [] or @places_offered != []} class="mt-3 flex flex-wrap gap-2">
         <li :for={{value, count} <- @values}>
           <.link id={"people-band-#{value}"} patch={~p"/everything?#{[person: value]}"} class={chip()}>
             <.icon name="hero-user-mini" class="text-on-surface-muted" />
             <span dir="auto" class="text-on-surface-strong">{Map.fetch!(@labels, value)}</span>
             <span class="font-mono text-caption text-on-surface-muted">{count}</span>
-          </.link>
-        </li>
-
-        <li :if={@uncredited > 0}>
-          <.link
-            id="people-band-none"
-            patch={~p"/everything?#{[person: Entries.none()]}"}
-            class={chip()}
-          >
-            <span class="text-on-surface-muted">{Chrome.absent("person")}</span>
-            <span class="font-mono text-caption text-on-surface-muted">{@uncredited}</span>
           </.link>
         </li>
 
@@ -2055,7 +2040,7 @@ defmodule PluteusWeb.BrowseLive do
         </li>
       </ul>
 
-      <p :if={@values == [] and @uncredited == 0} class="mt-3 text-body-md text-on-surface-muted">
+      <p :if={@values == []} class="mt-3 text-body-md text-on-surface-muted">
         Nothing here credits anybody.
       </p>
 
