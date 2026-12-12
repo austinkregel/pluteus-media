@@ -222,6 +222,17 @@ defmodule Pluteus.Storage do
   end
 
   @doc """
+  Moves the file at one location to another, replacing whatever is there in one step: a
+  reader of the second location sees the file it held or the one moved, never a part.
+  """
+  @spec rename(String.t(), String.t()) :: :ok
+  def rename(from, to) do
+    target = owned_path!(to)
+    File.mkdir_p!(Path.dirname(target))
+    File.rename!(owned_path!(from), target)
+  end
+
+  @doc """
   Copies a file from outside primary storage to a location, leaving the source.
   """
   @spec copy_in(Path.t(), String.t()) :: :ok
