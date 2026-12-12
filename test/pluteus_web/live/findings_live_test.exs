@@ -134,10 +134,12 @@ defmodule PluteusWeb.FindingsLiveTest do
 
   # spec-03 §5.3: unverified is not corrupt, it is not knowing, and not knowing is the
   # state that silently becomes loss. It is one card, ended by a check rather than cleared.
-  describe "spec-03 §5.3. Files nobody currently knows to be intact" do
+  describe "spec-03 §5.3. Files not checked within their interval" do
     test "the card says how many, since when, and which holdings, and the page counts them",
          %{conn: conn} do
-      never = held!("A letter never checked")
+      # The interval runs from a file's last good check, or from its arrival where it has
+      # never been checked.
+      never = "A letter never checked" |> held!() |> arrived!(95)
       lapsed = held!("A letter checked long ago")
       recent = held!("A letter checked a while ago")
       now = DateTime.utc_now()
@@ -147,18 +149,13 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "Three files nobody currently knows to be intact."
+      assert html =~ "Three files not checked within their interval."
 
       assert has_element?(live, "#unverified-title", "Not checked within their interval")
       assert has_element?(live, "#unverified dd", "Scheduled integrity check")
-
-      assert has_element?(
-               live,
-               "#unverified-happened",
-               "Two files are past their interval, and one has never been checked."
-             )
-
-      assert has_element?(live, "#unverified-happened", "Unverified is not corrupt")
+      assert has_element?(live, "#unverified-happened", "Three files are past their interval.")
+      assert has_element?(live, "#unverified-happened", "not known to be damaged")
+      refute has_element?(live, "#unverified", "nobody")
       assert has_element?(live, "#unverified-affects", "3 holdings, oldest overdue 41 days")
 
       # Each by its name, leading to the surface its holding opens on.
@@ -169,10 +166,22 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#verify-now", "Verify now")
     end
 
+    # A file waiting for its first check is due one, and the schedule reaches it; it is not
+    # late until its interval has passed since it arrived.
+    test "a file that arrived within its interval and waits for its first check is not on it",
+         %{conn: conn} do
+      held!("A letter that arrived today")
+
+      {:ok, live, html} = live(conn, ~p"/findings")
+
+      refute has_element?(live, "#unverified")
+      assert html =~ "Nothing is outstanding."
+    end
+
     test "Verify now queues a check of each, and a file found intact leaves the card",
          %{conn: conn} do
-      one = held!("A letter")
-      other = held!("Another letter")
+      one = "A letter" |> held!() |> arrived!(95)
+      other = "Another letter" |> held!() |> arrived!(95)
 
       {:ok, live, _html} = live(conn, ~p"/findings")
 
@@ -186,7 +195,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       :ok = perform_job(VerifyAsset, %{asset_id: one.asset})
       _ = :sys.get_state(live.pid)
 
-      assert has_element?(live, "#unverified-happened", "One file has never been checked.")
+      assert has_element?(live, "#unverified-happened", "One file is past its interval.")
       refute has_element?(live, ~s|#unverified a[href^="/works/#{one.work}"]|)
 
       :ok = perform_job(VerifyAsset, %{asset_id: other.asset})
@@ -198,7 +207,7 @@ defmodule PluteusWeb.FindingsLiveTest do
 
     test "a file whose check found it damaged is not said to be merely unchecked",
          %{conn: conn} do
-      damaged = held!("A damaged letter")
+      damaged = "A damaged letter" |> held!() |> arrived!(95)
       {:ok, _} = Assets.record_verification(damaged.asset, :mismatched)
 
       {:ok, live, _html} = live(conn, ~p"/findings")
@@ -207,7 +216,7 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
 
     test "a file checked within its interval is not on the card", %{conn: conn} do
-      checked = held!("A letter")
+      checked = "A letter" |> held!() |> arrived!(95)
       {:ok, _} = Assets.record_verification(checked.asset, :verified)
 
       {:ok, live, html} = live(conn, ~p"/findings")
@@ -431,6 +440,17 @@ defmodule PluteusWeb.FindingsLiveTest do
   end
 
   defp days_ago(now, days), do: DateTime.add(now, -days * 86_400, :second)
+
+  # A holding whose file arrived the given number of days ago.
+  defp arrived!(%{asset: asset} = held, days) do
+    {1, _} =
+      Pluteus.Repo.update_all(
+        from(a in Catalog.Asset, where: a.id == ^asset),
+        set: [inserted_at: days_ago(DateTime.utc_now(), days)]
+      )
+
+    held
+  end
 
   # A finding names what it is about, which the database holds it to: this one is about
   # bytes at a location, which is the subject a stray-byte finding carries.
