@@ -20,38 +20,51 @@ defmodule PluteusWeb.Surfaces.ReadingTest do
     width
   end
 
-  describe "A.3.4. A text that breaks its own lines is set without breaking them again" do
+  # Seventy-three characters, fourteen of them spaces.
+  @line String.duplicate("word ", 14) <> "and"
+
+  describe "A.3.4. A text whose lines are set is set without breaking them again" do
     test "lines broken at seventy characters are set in a column as wide as the longest" do
-      line = String.duplicate("word ", 14) |> String.trim_trailing()
-      longest = line <> " and"
-      text = Enum.join([line, longest, "", line], "\n")
+      shorter = String.duplicate("word ", 13) |> String.trim_trailing()
+      text = Enum.join([shorter, @line, "", shorter], "\n")
 
-      assert String.length(longest) == 73
+      assert String.length(@line) == 73
 
-      assert max_width(Reading.prose_style(@held, text)) ==
+      assert max_width(Reading.prose_style(@held, text, :set)) ==
                "calc(73ch + 73 * 0.02em + 14 * 0.1em)"
     end
 
-    test "lines that are whole paragraphs are set at the measure chosen" do
-      paragraph = String.duplicate("a paragraph runs on ", 20)
+    test "a line longer than any measure wraps, and the rest keep their breaks" do
+      %{"maximum" => longest_offered} = Preferences.domain("reading_measure")
+      credits = String.duplicate("x", longest_offered + 1)
+      text = Enum.join([@line, credits, @line], "\n")
 
-      assert max_width(Reading.prose_style(@held, paragraph <> "\n\n" <> paragraph)) ==
-               "55ch"
-    end
-
-    test "lines shorter than the measure chosen are set at it" do
-      assert max_width(Reading.prose_style(@held, "Short\nlines\nof verse")) == "55ch"
+      assert max_width(Reading.prose_style(@held, text, :set)) ==
+               "calc(73ch + 73 * 0.02em + 14 * 0.1em)"
     end
 
     test "a line as long as the longest measure a person may choose is set whole" do
       %{"maximum" => longest_offered} = Preferences.domain("reading_measure")
       at_most = String.duplicate("x", longest_offered)
-      beyond = String.duplicate("x", longest_offered + 1)
 
-      assert max_width(Reading.prose_style(@held, at_most)) ==
+      assert max_width(Reading.prose_style(@held, at_most, :set)) ==
                "calc(#{longest_offered}ch + #{longest_offered} * 0.02em + 0 * 0.1em)"
+    end
 
-      assert max_width(Reading.prose_style(@held, beyond)) == "55ch"
+    test "lines no longer than the measure chosen, or none that fit any, are set at it" do
+      %{"maximum" => longest_offered} = Preferences.domain("reading_measure")
+      paragraph = String.duplicate("x", longest_offered + 1)
+
+      assert max_width(Reading.prose_style(@held, "Short\nlines\nof verse", :set)) == "55ch"
+      assert max_width(Reading.prose_style(@held, paragraph, :set)) == "55ch"
+    end
+  end
+
+  describe "A.3.4. A text whose lines flow is set at the measure chosen" do
+    test "however long its lines are" do
+      text = Enum.join([@line, "", "Short", "", @line], "\n")
+
+      assert max_width(Reading.prose_style(@held, text, :flowing)) == "55ch"
     end
   end
 end
