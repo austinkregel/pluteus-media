@@ -124,6 +124,8 @@ defmodule Pluteus.Presentation.RegistryTest do
       assert Registry.assumed_aspect_ratio("lyrics") == nil
       assert Registry.assumed_aspect_ratio("subtitles") == nil
       assert Registry.assumed_aspect_ratio("cue_sheet") == nil
+      assert Registry.assumed_aspect_ratio("playlist") == nil
+      assert Registry.assumed_aspect_ratio("log") == nil
 
       assert Registry.assumed_aspect_ratio("cover_art") == 1.0
     end
