@@ -411,7 +411,6 @@ defmodule PluteusWeb.Chrome do
   @spec absent(String.t()) :: String.t()
   def absent("category"), do: "No kind recorded"
   def absent("decade"), do: "Undated"
-  def absent("person"), do: "Nobody named yet"
   def absent("place"), do: "No place recorded"
 
   defp label(axis, @none, _labels), do: absent(axis)
