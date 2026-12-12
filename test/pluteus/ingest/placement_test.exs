@@ -1443,6 +1443,31 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Catalog.category_of(work_of(cover), Place.category_scheme()) == "cover_art"
     end
 
+    # A rip log is UTF-16 where Exact Audio Copy wrote it, and a playlist is bare file
+    # names where its writer left out the header. Neither has a signature to be known by.
+    test "a playlist and a rip log link to the release, and neither is undecodable",
+         %{inbox: inbox} do
+      log = "Exact Audio Copy V1.3 from 2. September 2016\r\n"
+
+      placed =
+        ingest!(inbox, %{
+          "Kind of Blue/01 So What.flac" => media!(:flac, tags: album("Kind of Blue", 1)),
+          "Kind of Blue/Kind of Blue.m3u" => "01 So What.flac\r\n",
+          "Kind of Blue/Kind of Blue.log" =>
+            <<0xFF, 0xFE>> <> :unicode.characters_to_binary(log, :utf8, {:utf16, :little})
+        })
+
+      release = placed |> Enum.find(&(&1.media_class == :audio)) |> release_of()
+
+      for {kind, refinement} <- [{"playlist", "playlist-of"}, {"log", "log-of"}] do
+        companion = Enum.find(placed, &(&1.companion_kind == kind))
+
+        assert Catalog.associated(manifestation_of(companion), refinement) == [release]
+        assert Catalog.category_of(work_of(companion), Place.category_scheme()) == kind
+        assert Ingest.findings_for_acquisition(companion.id) == []
+      end
+    end
+
     # A file of a name the registry came to name as a companion only after it was placed
     # was placed as a holding of its own; placed again as what it is, it is a companion,
     # linked to the release beside it, and no photograph.
