@@ -59,7 +59,7 @@ defmodule PluteusWeb.Surfaces.Reader do
         <.position reading={@reading} division={@division} />
       </div>
 
-      <.marked marks={@marks} />
+      <.marked :if={@marks != []} marks={@marks} />
     </div>
     """
   end
@@ -284,10 +284,6 @@ defmodule PluteusWeb.Surfaces.Reader do
         <h2 class="text-title-md font-medium text-on-surface-strong">Marked passages</h2>
         <span class="text-body-sm text-on-surface-muted">{length(@marks)}</span>
       </div>
-
-      <p :if={@marks == []} class="text-body-sm text-on-surface-muted">
-        Nobody has marked a passage of this.
-      </p>
 
       <article
         :for={mark <- @marks}
