@@ -665,7 +665,7 @@ defmodule PluteusWeb.BrowseLive do
     </p>
 
     <p :if={@surface.uncredited > 0} class="mt-6 text-body-sm text-on-surface-muted">
-      {@surface.uncredited} {holdings(@surface.uncredited)} credit nobody yet.
+      {@surface.uncredited} {holdings(@surface.uncredited)} with nobody credited.
     </p>
     """
   end
@@ -968,7 +968,7 @@ defmodule PluteusWeb.BrowseLive do
         <span class="text-on-surface-strong">{@surface.total}</span>
         of {@surface.catalogue} {holdings(@surface.catalogue)}
         <span :if={uncredited_said?(@surface)}>
-          · {@surface.uncredited} {credit_nobody(@surface.uncredited)}
+          · {@surface.uncredited} with nobody credited
         </span>
         · {in_order(@surface.query.mode)}
       </p>
@@ -1398,9 +1398,6 @@ defmodule PluteusWeb.BrowseLive do
   # How many of what is shown credit nobody, which the rows cannot say for themselves: a
   # row crediting nobody says only what it is.
   defp uncredited_said?(surface), do: surface.uncredited > 0
-
-  defp credit_nobody(1), do: "credits nobody yet"
-  defp credit_nobody(_many), do: "credit nobody yet"
 
   # The order the rows are in, as `Pluteus.Browse.Entries` lists them: an unexplained order
   # reads as a ranking nobody can check.
