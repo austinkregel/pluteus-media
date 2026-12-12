@@ -44,6 +44,13 @@ defmodule PluteusWeb.Words do
   def number(count) when is_integer(count) and count >= 0, do: Integer.to_string(count)
 
   @doc """
+  A large count in figures, with its thousands set apart: "52,169,568".
+  """
+  @spec figures(non_neg_integer()) :: String.t()
+  def figures(count) when is_integer(count) and count >= 0,
+    do: count |> Integer.to_string() |> String.replace(~r/\B(?=(\d{3})+\z)/, ",")
+
+  @doc """
   A list joined as a person says one: "a, b and c".
   """
   @spec listed([String.t(), ...]) :: String.t()
