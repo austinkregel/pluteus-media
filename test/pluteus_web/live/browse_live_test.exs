@@ -448,7 +448,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
 
-      assert has_element?(live, "#rows-standing", "1 credits nobody yet")
+      assert has_element?(live, "#rows-standing", "1 with nobody credited")
       assert has_element?(live, "#rows-standing", "in the order they were catalogued")
 
       {:ok, live, _html} = live(conn, ~p"/recently-added")
