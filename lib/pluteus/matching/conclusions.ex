@@ -118,13 +118,26 @@ defmodule Pluteus.Matching.Conclusions do
           |> Lifecycle.live_among()
           |> Enum.sort()
 
-        for other <- others do
-          {outcome, detail} =
-            Equation.equate(res, other, level, %{"scheme" => scheme, "value" => value}, record)
-
-          Map.put(detail, "outcome", Atom.to_string(outcome))
-        end
+        equated(res, others, level, %{"scheme" => scheme, "value" => value}, record)
     end
+  end
+
+  # An equation is of one manifestation of each, and moves what that one holds. Where the
+  # res left still holds another, the same two are equated again until it holds nothing and
+  # is recycled; what is equated with the rest is then the one that survived.
+  defp equated(_res, [], _level, _identifier, _record), do: []
+
+  defp equated(res, [other | rest], level, identifier, record) do
+    {outcome, detail} = Equation.equate(res, other, level, identifier, record)
+
+    further =
+      case {outcome, [res, other] |> Lifecycle.live_among() |> MapSet.to_list()} do
+        {:equated, [survivor]} -> equated(survivor, rest, level, identifier, record)
+        {:equated, [_, _]} -> equated(res, [other | rest], level, identifier, record)
+        {_not_equated, [_, _]} -> equated(res, rest, level, identifier, record)
+      end
+
+    [Map.put(detail, "outcome", Atom.to_string(outcome)) | further]
   end
 
   defp level("expression"), do: :same_expression
