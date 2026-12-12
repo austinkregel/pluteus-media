@@ -41,7 +41,6 @@ defmodule Pluteus.Matching.Television do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Pluteus.Actor
   alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Embodiment
@@ -60,7 +59,6 @@ defmodule Pluteus.Matching.Television do
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Registry
   alias Pluteus.Matching.Sources
-  alias Pluteus.Principals
   alias Pluteus.Repo
 
   @corpus "imdb"
@@ -300,26 +298,8 @@ defmodule Pluteus.Matching.Television do
   title's type puts it, and performs the equations it licenses.
   """
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
-  def apply_due(limit \\ 200) do
-    Repo.all(
-      from m in MatchRecord,
-        where: m.source == @corpus and m.state == :resolved and is_nil(m.superseded_by_id),
-        where: m.asset_id not in subquery(Keyed.blocked()),
-        order_by: m.id,
-        limit: ^limit
-    )
-    |> Enum.map(fn record ->
-      {record.id,
-       Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn -> apply_answer(record) end)}
-    end)
-  end
-
-  defp apply_answer(record) do
-    Actor.as(Principals.system!().id, fn ->
-      {:ok, state} = Repo.transaction(fn -> conclude(record, Sources.agent!(@corpus)) end)
-      state
-    end)
-  end
+  def apply_due(limit \\ 200),
+    do: Keyed.apply_due(@corpus, limit, &conclude(&1, Sources.agent!(@corpus)))
 
   # A show's identifier is stated by the match file and written as stated, on the serial
   # work where the publisher says the title is a series. Two serial works carrying it are
