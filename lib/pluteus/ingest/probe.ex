@@ -7,6 +7,8 @@ defmodule Pluteus.Ingest.Probe do
   application. spec-04 §11 records what that exposes.
   """
 
+  require Logger
+
   alias Pluteus.Annotations
   alias Pluteus.Ingest.Streams
   alias Pluteus.Storage
@@ -48,15 +50,32 @@ defmodule Pluteus.Ingest.Probe do
   @doc """
   Probes a file that is not at a location, which is how a file still in the inbox is
   read: it is not the deployment's yet and has no location until it is.
+
+  ffprobe reads past a frame or a tag it cannot make out, and says so. What it says of a
+  file it read is logged, and the file is read.
   """
   @spec probe_file(Path.t()) ::
           {:ok, map()} | {:error, {:ffprobe, non_neg_integer(), String.t()}}
   def probe_file(path) do
-    args = ~w(-v error -print_format json -show_format -show_streams -show_chapters)
+    report = Path.join(System.tmp_dir!(), "probe-#{System.unique_integer([:positive])}.json")
 
-    case System.cmd(ffprobe!(), args ++ [path], stderr_to_stdout: true) do
-      {output, 0} -> {:ok, Jason.decode!(output)}
-      {output, status} -> {:error, {:ffprobe, status, String.trim(output)}}
+    # The report is written to a file of its own, so what ffprobe says is all there is on
+    # its output: on one stream, a complaint lands in the middle of the JSON.
+    args =
+      ~w(-v error -print_format json -show_format -show_streams -show_chapters) ++
+        ["-o", report, path]
+
+    try do
+      case System.cmd(ffprobe!(), args, stderr_to_stdout: true) do
+        {said, 0} ->
+          if said != "", do: Logger.warning("ffprobe read #{path}, and said: #{said}")
+          {:ok, report |> File.read!() |> Jason.decode!()}
+
+        {said, status} ->
+          {:error, {:ffprobe, status, String.trim(said)}}
+      end
+    after
+      File.rm(report)
     end
   end
 
