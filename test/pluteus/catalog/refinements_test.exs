@@ -22,7 +22,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
   # refines. Written out rather than read from the module, so this is a second statement
   # of the vocabulary and not the same list checked against itself.
   #
-  # spec-01 §6.3 and §7.5 account for six. spec-04 cites eight more: seven refining LRM-R1
+  # spec-01 §6.3 and §7.5 account for six. spec-04 cites ten more: nine refining LRM-R1
   # — §4.6 makes each companion link "an association refining LRM-R1 whose type names the
   # relation", and §6.4 links a track's extent within a single-file release to its track
   # manifestation the same way — and §6.4's label, which refines LRM-R7.
@@ -39,6 +39,8 @@ defmodule Pluteus.Catalog.RefinementsTest do
     {"lyrics-of", "LRM-R1"},
     {"subtitles-of", "LRM-R1"},
     {"cue-sheet-of", "LRM-R1"},
+    {"playlist-of", "LRM-R1"},
+    {"log-of", "LRM-R1"},
     {"description-of", "LRM-R1"},
     {"metadata-of", "LRM-R1"}
   ]
