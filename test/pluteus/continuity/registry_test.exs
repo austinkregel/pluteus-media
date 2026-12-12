@@ -64,7 +64,7 @@ defmodule Pluteus.Continuity.RegistryTest do
     end
 
     test "a companion kind keeps none" do
-      for kind <- ~w(cover_art lyrics subtitles cue_sheet description metadata) do
+      for kind <- ~w(cover_art lyrics subtitles cue_sheet playlist log description metadata) do
         refute Registry.keeps_position?(kind), "#{kind} keeps a resume position"
       end
     end
