@@ -765,6 +765,15 @@ an equation matching performed restorable for thirty days, and the match record
 names exactly what moved and from where, so the restoration is exact rather than
 approximate.
 
+**An equation moves everything the other res holds.** Where that res is embodied in
+several manifestations, each moves. One left behind is two res carrying one
+identifier with no match due that would equate them.
+
+**An answer about a res in the recycle bin waits.** One holding can carry several
+identifiers about one res, and the first applied can license the equation that
+recycles it. The answers still to be applied are kept on their records, write
+nothing while the res is in the bin, and are applied if it is restored.
+
 **An equation MUST be reported** on the surface spec-10 §16 requires of findings.
 A change to the shape of the catalog that nobody is told about is
 indistinguishable from a defect, and it is the one kind of change a member
@@ -1382,6 +1391,13 @@ following.
     a finer place is a candidate.
 40. A member's correction on one holding produces candidates on other holdings
     and never writes to them.
+
+**Equations among several**
+
+41. A match about a res in the recycle bin is not applied and does not delay
+    another; it is applied once the res is restored.
+42. Equating two res leaves one of them live, however many manifestations each
+    was embodied in, unless a member has decided a pair among them distinct.
 
 ---
 
