@@ -461,6 +461,164 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
+  # A file's ISRC and its recording identifier are two records about one expression, and
+  # either names the recording. The first applied licenses the equation, which recycles the
+  # expression the other is still about.
+  describe "§8.4. An answer about an expression already equated with another" do
+    setup %{inbox: inbox} do
+      carried = %{"musicbrainz_trackid" => @song, "isrc" => @isrc}
+
+      placed =
+        place!(inbox, %{
+          "album/song.flac" => media!(:flac, tags: track_tags("Album", @album, carried)),
+          "compilation/song.flac" =>
+            media!(:flac,
+              frequency: 660,
+              tags: track_tags("Compilation", @compilation, carried)
+            )
+        })
+
+      album = placed["album/song.flac"]
+      compilation = placed["compilation/song.flac"]
+
+      %{album: album, compilation: compilation, compiled: expression(compilation)}
+    end
+
+    test "waits, and holds nothing back", %{
+      inbox: inbox,
+      album: album,
+      compilation: compilation,
+      compiled: compiled
+    } do
+      run_stages!()
+
+      assert expression(compilation).id == expression(album).id
+      assert Enum.map(match_findings(), & &1.kind) == ["equated"]
+      assert [waiting] = resolved_about(compiled.id)
+
+      %{"other.flac" => other} =
+        place!(inbox, %{
+          "other.flac" =>
+            media!(:flac,
+              frequency: 880,
+              tags: track_tags("Ripped", @ripped, %{"musicbrainz_trackid" => @other})
+            )
+        })
+
+      Music.key_due()
+      Music.resolve_due()
+
+      # The waiting record is older than the other's recording and release, and takes no
+      # place in the pass.
+      for _each <- 1..2, do: assert([{_record, :applied}] = Music.apply_due(1))
+      assert Music.apply_due() == []
+
+      assert identifiers(expression(other).id, "musicbrainz_recording") == [@other]
+      assert resolved_about(compiled.id) == [waiting]
+    end
+
+    test "is applied once a member has said the two are distinct", %{
+      album: album,
+      compilation: compilation,
+      compiled: compiled,
+      actor: member
+    } do
+      run_stages!()
+      [%{detail: detail}] = match_findings()
+      [%{id: waiting}] = resolved_about(compiled.id)
+      {:ok, _} = Dedup.redecide(detail["candidate"], :distinct, member.id)
+
+      assert [{^waiting, :applied}] = Music.apply_due()
+
+      assert %{"equations" => [%{"outcome" => "declined"}]} =
+               Repo.get!(MatchRecord, waiting).conclusion
+
+      assert expression(compilation).id == compiled.id
+      refute expression(album).id == compiled.id
+    end
+  end
+
+  describe "§8.4. One identifier on three expressions" do
+    setup %{inbox: inbox} do
+      tagged = fn album, release, frequency ->
+        media!(:flac,
+          frequency: frequency,
+          tags: track_tags(album, release, %{"musicbrainz_trackid" => @song})
+        )
+      end
+
+      # Each is placed on its own, so which was minted first is known.
+      [first, second, third] =
+        for {album, release, frequency} <- [
+              {"Album", @album, 440},
+              {"Compilation", @compilation, 660},
+              {"Ripped", @ripped, 880}
+            ] do
+          %{"song.flac" => id} =
+            place!(inbox, %{"song.flac" => tagged.(album, release, frequency)})
+
+          id
+        end
+
+      %{first: first, second: second, third: third}
+    end
+
+    test "two of them decided distinct stay so, and the third joins the first", %{
+      first: first,
+      second: second,
+      third: third,
+      actor: member
+    } do
+      held_back = hold_back!(third)
+      run_stages!()
+      [%{detail: detail}] = Enum.filter(match_findings(), &(&1.kind == "equated"))
+      {:ok, _} = Dedup.redecide(detail["candidate"], :distinct, member.id)
+
+      {:ok, _} = Ingest.clear_finding(held_back.id, member.id)
+      run_stages!()
+
+      assert expression(third).id == expression(first).id
+      refute expression(second).id == expression(first).id
+      refute Enum.any?(match_findings(), &(&1.kind == "crashed"))
+    end
+
+    test "two already equated both move to the first once it is matched", %{
+      first: first,
+      second: second,
+      third: third,
+      actor: member
+    } do
+      held_back = hold_back!(first)
+      run_stages!()
+      assert expression(second).id == expression(third).id
+
+      {:ok, _} = Ingest.clear_finding(held_back.id, member.id)
+      run_stages!()
+
+      assert [second, third] |> Enum.map(&expression(&1).id) |> Enum.uniq() ==
+               [expression(first).id]
+    end
+  end
+
+  # A holding with an open matching finding is out of due work until a person clears it.
+  defp hold_back!(acquisition_id) do
+    Ingest.record_finding(%{
+      stage: :match,
+      kind: "crashed",
+      permanent: false,
+      acquisition_id: acquisition_id,
+      detail: %{}
+    })
+  end
+
+  defp resolved_about(expression_id) do
+    Repo.all(
+      from m in MatchRecord,
+        where: m.res_id == ^expression_id and m.state == :resolved,
+        where: is_nil(m.superseded_by_id)
+    )
+  end
+
   # A cover is still the song: one work, and another performance of it (spec-01 §6.4).
   # Two recordings carrying one work identifier are two expressions of one work, and each
   # keeps the performer who made it.
