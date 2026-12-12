@@ -902,10 +902,15 @@ is cut inside a line. The position list counts those pages, so a reader's
 contents and position over a plain text are the same pages its text is drawn
 in.
 
-A plain text breaks its own lines. Where its longest line is longer than the
-reader's chosen measure and no longer than the widest measure the preferences
-registry allows, the reader widens the measure to that line, so the file's own
-breaks are the only breaks; beyond the widest measure the text re-wraps.
+Extracted text records the reader that read it, and the reader says where its
+lines end. A plain text's, a scan's and a page laid out by `pdftotext` are
+**set**: they end where the file or the page ended them. A publication's
+**flow**: each ends at an element, a paragraph or a break its author wrote.
+Where lines are set, the reader widens the measure to the longest of them no
+longer than the widest measure the preferences registry allows, when that is
+wider than the measure chosen, so every line that can keep its own breaks keeps
+them and only a line longer than any measure wraps. Where lines flow, the
+measure is the one chosen.
 
 ### 11.6 Generation, retention and eviction
 
