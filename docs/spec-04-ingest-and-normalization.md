@@ -454,6 +454,11 @@ container. On placement, the probe output becomes derived annotations of the
 probing tool on the manifestation (spec-02 §4), since re-running the probe
 regenerates them from the asset.
 
+**A tool's complaint about a file is not its failure to read it.** A probe reads past
+a damaged frame or a malformed tag and says so. The file is taken as read, and
+the complaint is logged with the file's name. Only a probe that fails makes a
+file undecodable (§9).
+
 **A stream's tags describe the stream, not the holding.** A container that
 carries several tracks gives each a title and a language of its own, and a
 track's title is a label — "French (France)", a release group's "JPBD@Japanese"
