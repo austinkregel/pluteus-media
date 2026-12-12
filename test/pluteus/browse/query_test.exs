@@ -95,6 +95,11 @@ defmodule Pluteus.Browse.QueryTest do
                Query.parse("everything", %{"language" => "en"})
     end
 
+    test "the holdings crediting nobody are not a value of the person axis" do
+      assert {:error, {:no_absence, "person"}} =
+               Query.parse("everything", %{"person" => "none"})
+    end
+
     test "an axis's absence is a value of it, a category's among them" do
       # A category is refused against its closed vocabulary, and the absence is the one
       # value outside it that names something: the holdings no kind is recorded for.
