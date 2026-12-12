@@ -678,7 +678,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, ~s|a[href="/everything?person=none"]|)
 
       {:ok, _live, html} = live(conn, ~p"/everything?person=none")
-      assert html =~ "There is no narrowing to the holdings that credit nobody."
+      assert html =~ "There is no narrowing to the holdings with nobody credited."
     end
 
     test "the people the band leaves out are a link to People", %{conn: conn} do
