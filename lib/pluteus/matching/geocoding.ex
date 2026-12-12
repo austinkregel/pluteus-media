@@ -26,7 +26,6 @@ defmodule Pluteus.Matching.Geocoding do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Pluteus.Actor
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.Association
@@ -41,12 +40,12 @@ defmodule Pluteus.Matching.Geocoding do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Matching.Keyed
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.PlaceKey
   alias Pluteus.Matching.Places
   alias Pluteus.Matching.Registry
   alias Pluteus.Matching.Sources
-  alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
 
@@ -264,26 +263,7 @@ defmodule Pluteus.Matching.Geocoding do
   Applies resolved records: writes what each answer supports, and raises the finer place.
   """
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
-  def apply_due(limit \\ 200) do
-    Repo.all(
-      from m in MatchRecord,
-        where: m.source == @corpus and m.state == :resolved and is_nil(m.superseded_by_id),
-        where: m.asset_id not in subquery(blocked()),
-        order_by: m.id,
-        limit: ^limit
-    )
-    |> Enum.map(fn record ->
-      {record.id,
-       Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn -> apply_answer(record) end)}
-    end)
-  end
-
-  defp apply_answer(record) do
-    Actor.as(Principals.system!().id, fn ->
-      {:ok, state} = Repo.transaction(fn -> conclude(record) end)
-      state
-    end)
-  end
+  def apply_due(limit \\ 200), do: Keyed.apply_due(@corpus, limit, &conclude/1)
 
   defp conclude(record) do
     work = record.res_id
