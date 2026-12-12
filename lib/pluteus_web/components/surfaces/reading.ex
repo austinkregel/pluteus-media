@@ -40,22 +40,22 @@ defmodule PluteusWeb.Surfaces.Reading do
   registry's own values and an unrecognised one raises: a value the domain does not
   carry has reached the store, and a column of unstyled text would not say so.
 
-  The measure is the one chosen, except where the text breaks its own lines. A file
-  written with a break every seventy characters, set at a measure of fifty-five, wraps
-  each of its lines and then breaks it, so every line ends in a fragment. Where the
-  longest line of the text is longer than the measure chosen and no longer than the
-  longest a person may choose, the column is as wide as that line, so the text's own
-  breaks are the only ones. A text whose lines are whole paragraphs runs longer than
-  any measure, and is set at the one chosen.
+  The measure is the one chosen, except where the text's lines are set. A file written
+  with a break every seventy characters, set at a measure of fifty-five, wraps each of
+  its lines and then breaks it, so every line ends in a fragment. Where the lines are
+  set, the column is as wide as the longest of them that is no longer than the longest
+  measure a person may choose, when that is wider than the one chosen: every line that
+  can keep its own breaks keeps them, and one longer than any measure wraps. Lines that
+  flow are set at the measure chosen, however long or short each is.
   """
-  @spec prose_style(%{String.t() => String.t()}, String.t()) :: String.t()
-  def prose_style(held, text) do
+  @spec prose_style(%{String.t() => String.t()}, String.t(), :set | :flowing) :: String.t()
+  def prose_style(held, text, lines) do
     Enum.map_join(
       [
         {"font-family", "var(--font-#{family(held["reading_face"])})"},
         {"font-size", "calc(var(--sys-type-reading) * #{proportion(held["reading_size"])})"},
         {"line-height", held["reading_line_height"]},
-        {"max-width", measure(held, text)},
+        {"max-width", measure(held, text, lines)},
         {"letter-spacing", "#{held["reading_letter_spacing"]}em"},
         {"word-spacing", "#{held["reading_word_spacing"]}em"},
         {"text-align", alignment(held["reading_alignment"])},
@@ -78,13 +78,21 @@ defmodule PluteusWeb.Surfaces.Reading do
 
   # A line is as wide as its characters, each with the letter spacing added, and its
   # spaces with the word spacing added: the same arithmetic the browser sets it by.
-  defp measure(held, text) do
+  defp measure(held, _text, :flowing), do: "#{held["reading_measure"]}ch"
+
+  defp measure(held, text, :set) do
     chosen = String.to_integer(held["reading_measure"])
     %{"maximum" => longest_offered} = Preferences.domain("reading_measure")
-    line = text |> String.split("\n") |> Enum.max_by(&String.length/1)
+
+    line =
+      text
+      |> String.split("\n")
+      |> Enum.filter(&(String.length(&1) <= longest_offered))
+      |> Enum.max_by(&String.length/1, fn -> "" end)
+
     characters = String.length(line)
 
-    if characters > chosen and characters <= longest_offered do
+    if characters > chosen do
       spaces = length(String.split(line, " ")) - 1
 
       "calc(#{characters}ch + #{characters} * #{held["reading_letter_spacing"]}em + " <>
