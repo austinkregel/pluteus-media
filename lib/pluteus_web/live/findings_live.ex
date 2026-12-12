@@ -1235,8 +1235,13 @@ defmodule PluteusWeb.FindingsLive do
           <.affected affected={affected} holdings={@holdings} />
         </span>
 
+        <.bytes_shown :if={@finding.detail["bytes"]} bytes={@finding.detail["bytes"]} />
+
         <dl :if={@finding.detail != %{}} class="flex flex-col gap-0.5">
-          <div :for={{key, value} <- Enum.sort(@finding.detail)} class="flex gap-2">
+          <div
+            :for={{key, value} <- Enum.sort(Map.delete(@finding.detail, "bytes"))}
+            class="flex gap-2"
+          >
             <dt class="shrink-0 text-caption text-on-surface-muted">{key}</dt>
             <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
               {said(value)}
@@ -1258,6 +1263,65 @@ defmodule PluteusWeb.FindingsLive do
     </div>
     """
   end
+
+  attr :bytes, :map, required: true
+
+  # What a file nothing could decode shows in its own bytes ([spec-04] §9).
+  defp bytes_shown(assigns) do
+    ~H"""
+    <dl data-bytes class="flex flex-col gap-0.5">
+      <div :for={{term, value} <- byte_facts(@bytes)} class="flex gap-2">
+        <dt class="shrink-0 text-caption text-on-surface-muted">{term}</dt>
+        <dd class="min-w-0 break-words text-caption text-on-surface-strong">{value}</dd>
+      </div>
+    </dl>
+    """
+  end
+
+  defp byte_facts(%{"size" => 0}), do: [{"Size", "The file is empty"}]
+
+  defp byte_facts(%{"size" => size, "empty" => empty} = bytes) do
+    empty_stretches =
+      if empty > 0,
+        do: [
+          {"Empty",
+           "#{Words.figures(empty)} bytes (#{share(empty, size)}) are in stretches of nothing but zeros"}
+        ],
+        else: []
+
+    [
+      {"Contents", bytes["format"] || "Not a format that is recognized"},
+      {"Size", "#{Words.figures(size)} bytes"}
+    ] ++
+      empty_stretches ++
+      [{"Data", data_extent(bytes)}, {"First bytes", spaced(bytes["begins"])}]
+  end
+
+  defp data_extent(%{"data_from" => nil}), do: "None: every byte is zero"
+
+  defp data_extent(%{"data_from" => 0, "data_to" => size, "size" => size}),
+    do: "From start to end"
+
+  defp data_extent(%{"data_from" => from, "data_to" => size, "size" => size}),
+    do: "Starts #{Words.figures(from)} bytes in and runs to the end"
+
+  defp data_extent(%{"data_from" => 0, "data_to" => to}),
+    do: "Stops after #{Words.figures(to)} bytes, with only zeros after that"
+
+  defp data_extent(%{"data_from" => from, "data_to" => to}),
+    do:
+      "Starts #{Words.figures(from)} bytes in and stops after #{Words.figures(to)}, " <>
+        "with only zeros either side"
+
+  defp share(part, whole) do
+    case round(100 * part / whole) do
+      0 -> "under 1%"
+      100 when part < whole -> "over 99%"
+      percent -> "#{percent}%"
+    end
+  end
+
+  defp spaced(hex), do: String.replace(hex, ~r/..(?=.)/, "\\0 ")
 
   defp said(value) when is_list(value), do: Enum.map_join(value, ", ", &said/1)
   defp said(value) when is_binary(value), do: value
