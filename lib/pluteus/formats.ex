@@ -32,6 +32,22 @@ defmodule Pluteus.Formats do
   """
   @spec identify_file(Path.t()) :: {:ok, String.t()} | {:error, term()}
   def identify_file(path) do
+    with {:ok, match} <- match(path), do: {:ok, from_bytes(match)}
+  end
+
+  @doc """
+  PRONOM's own name for the format of a file anywhere, for a person to read, or nil where
+  no signature matched its content.
+  """
+  @spec name_file(Path.t()) :: {:ok, String.t() | nil} | {:error, term()}
+  def name_file(path) do
+    with {:ok, match} <- match(path) do
+      {:ok, if(from_bytes(match) == @unknown, do: nil, else: Map.fetch!(match, "format"))}
+    end
+  end
+
+  # What PRONOM's signatures answer for one file.
+  defp match(path) do
     # Siegfried writes its report to standard output and its complaints to standard
     # error, and the two are kept apart: merged, a complaint about the file lands in
     # front of the JSON and the parse raises instead of the report being read. What a
@@ -47,7 +63,7 @@ defmodule Pluteus.Formats do
   def unknown, do: @unknown
 
   defp from_report(%{"files" => [%{"errors" => "", "matches" => matches}]}) do
-    {:ok, matches |> Enum.find(&(&1["ns"] == "pronom")) |> from_bytes()}
+    {:ok, Enum.find(matches, &(&1["ns"] == "pronom"))}
   end
 
   defp from_report(%{"files" => [%{"errors" => errors}]}) do
