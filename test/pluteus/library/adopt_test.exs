@@ -148,6 +148,33 @@ defmodule Pluteus.Library.AdoptTest do
              Ingest.findings_for_acquisition(acquisition.id)
   end
 
+  test "a file nothing can decode says what its bytes show, and is examined for it once",
+       %{music: music} do
+    filed!(music, "An Album/clip.mov", :binary.copy(<<0>>, 65_536) <> undecodable(600))
+
+    adopt_settled!()
+
+    [acquisition] = Repo.all(from a in Acquisition, where: a.root == "music")
+    assert [finding] = Ingest.findings_for_acquisition(acquisition.id)
+    assert finding.kind == "undecodable"
+
+    assert %{"size" => 66_136, "empty" => 65_536, "data_from" => 65_536} = finding.detail["bytes"]
+
+    # A finding that carries them is left as it is, so another pass reads nothing again.
+    marked = put_in(finding.detail, ["bytes", "size"], 1)
+    finding |> Ecto.Changeset.change(detail: marked) |> Repo.update!()
+    pass_at!(2 * @settle)
+    assert [%{detail: ^marked}] = Ingest.findings_for_acquisition(acquisition.id)
+
+    # One recorded without them gains them, and stays the one finding.
+    without = Map.delete(finding.detail, "bytes")
+    finding |> Repo.reload!() |> Ecto.Changeset.change(detail: without) |> Repo.update!()
+    pass_at!(3 * @settle)
+    assert [%{id: id, detail: regained}] = Ingest.findings_for_acquisition(acquisition.id)
+    assert id == finding.id
+    assert regained == finding.detail
+  end
+
   test "a file a document beside it later decides is examined, and what was said is answered",
        %{music: music} do
     filed!(music, "a day out/clip.mkv", media!(:ffv1))
