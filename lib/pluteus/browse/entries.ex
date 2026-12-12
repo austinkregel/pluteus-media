@@ -607,10 +607,12 @@ defmodule Pluteus.Browse.Entries do
   def none, do: "none"
 
   @doc """
-  The axes on which a work can record nothing, and so carry `none/0`.
+  The axes on which a work can record nothing, and so carry `none/0`. Who a holding
+  credits is not among them: the holdings crediting nobody are no answer to who made
+  something, and are not a narrowing a person is offered.
   """
   @spec absent_on() :: [String.t()]
-  def absent_on, do: ~w(category decade person place)
+  def absent_on, do: ~w(category decade place)
 
   @doc """
   The axes this release can narrow on. The rest are named and inert.
@@ -689,7 +691,7 @@ defmodule Pluteus.Browse.Entries do
   defp values_of("decade"), do: or_none(decades(), "decade")
   defp values_of("year"), do: years()
   defp values_of("arrived"), do: arrival_days()
-  defp values_of("person"), do: or_none(creditors(), "person")
+  defp values_of("person"), do: creditors()
   defp values_of("place"), do: or_none(places(), "place")
 
   # An axis's values and its absence, as one relation. The values are read through a
@@ -711,7 +713,6 @@ defmodule Pluteus.Browse.Entries do
 
   defp recorded_on("category"), do: from(c in subquery(effective_categories()), select: c.res_id)
   defp recorded_on("decade"), do: dated_works()
-  defp recorded_on("person"), do: credited_works()
   defp recorded_on("place"), do: placed_works()
 
   # Disjunctive within the axis: a work carrying any of the values is held. Matched
