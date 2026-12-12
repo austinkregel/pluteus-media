@@ -869,6 +869,38 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#reader-position", "Page 2 of 2")
     end
 
+    # The column is what has been marked. With nothing marked it has nothing to show, and
+    # the text is given its width.
+    test "the marked passages are shown where a passage is marked, and not otherwise",
+         %{conn: conn, inbox: inbox} do
+      book = a_book(inbox)
+
+      {:ok, _live, html} = live(conn, ~p"/works/#{book}/read")
+      refute html =~ ~s|id="reader-marks"|
+
+      [copy] = Reading.copies(book)
+      {:ok, member} = Principals.create_principal(%{role: "member"})
+
+      {:ok, %{address: address}} =
+        Catalog.create_address(copy.id, %{
+          selector_type: :text_quote,
+          quote_exact: "Dear Ada and Thomas",
+          quote_prefix: "",
+          quote_suffix: ""
+        })
+
+      {:ok, _mark} =
+        Annotations.annotate(%{
+          target_id: address.id,
+          body_type: "comment",
+          body: %{"text" => "The opening."},
+          principal_id: member.id
+        })
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
+      assert has_element?(live, "#reader-marks", "Dear Ada and Thomas")
+    end
+
     test "the copy being read is named, and so is every other copy",
          %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
