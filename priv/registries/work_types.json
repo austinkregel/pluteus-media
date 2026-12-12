@@ -69,6 +69,8 @@
     "lyrics": "textual",
     "subtitles": "textual",
     "cue_sheet": "textual",
+    "playlist": "textual",
+    "log": "textual",
     "description": "textual",
     "metadata": "textual"
   }
