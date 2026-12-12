@@ -392,7 +392,7 @@
     "undecodable": {
       "title": "A file's contents could not be decoded",
       "attempted": "Working out what a file is",
-      "happened": "The file is in a format that should hold sound or pictures, and the media reader could not read it. It is not taken into the library.",
+      "happened": "The media reader could not read any sound or pictures from the file. It may be cut short, damaged, or something other than its name says; what its bytes show is listed with it. It is not taken into the library.",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "waveform_has_no_samples": {
