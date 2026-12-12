@@ -136,8 +136,24 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{shown} dd", "Not a format that is recognized")
       assert has_element?(live, "#{shown} dd", "52,169,568 bytes")
       assert has_element?(live, "#{shown} dd", "49,283,072 bytes (94%)")
-      assert has_element?(live, "#{shown} dd", "Starts 20,971,520 bytes in and runs to the end")
+      assert has_element?(live, "#{shown} dd", "After 20,971,520 zero bytes, to the end")
       assert has_element?(live, "#{shown} dd", "00 00 00 00")
+    end
+
+    test "a count of bytes another kind of finding carries is said as a count", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "waveform_has_no_samples",
+        permanent: false,
+        location: "a6/89/#{Ecto.UUID.generate()}",
+        detail: %{"bytes" => 0}
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      card = "#group-normalize-waveform_has_no_samples"
+
+      assert has_element?(live, "#{card} dt", "bytes")
+      refute has_element?(live, "#{card} [data-bytes]")
     end
 
     test "a group's findings are cleared together", %{conn: conn} do
