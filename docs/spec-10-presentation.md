@@ -775,6 +775,17 @@ are two links and the surface says which is which.
 A presentation asset is a derived asset in spec-01 §5.5's sense: regenerable,
 never backed up (spec-01 §13.7), never a digital item.
 
+A presentation asset MUST name the version of the tool that made it. One made
+by a version other than the one making its profile now is stale, as one drawn
+from a source whose digest has moved is: it MUST NOT be served, its absence is
+*not yet examined* (§5.2), and it is replaced when it is made again. A change to
+how a profile's artefacts are made reaches every artefact already held this
+way.
+
+Each attempt to make an artefact writes to a location of its own and is moved
+to the artefact's location only once finished, as its row is recorded. Two
+attempts at one artefact never write, measure or remove the same file.
+
 A surface MUST request a presentation asset by **profile name** from §20's
 registry, and MUST NOT request arbitrary dimensions. An endpoint accepting
 arbitrary dimensions is an unbounded transcoder addressable by anyone who can
