@@ -32,7 +32,6 @@ defmodule Pluteus.Matching.Books do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Pluteus.Actor
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.DigitalItem
@@ -46,7 +45,6 @@ defmodule Pluteus.Matching.Books do
   alias Pluteus.Matching.Keyed
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Sources
-  alias Pluteus.Principals
   alias Pluteus.Repo
 
   @corpus "open_library"
@@ -173,26 +171,8 @@ defmodule Pluteus.Matching.Books do
   equations they license.
   """
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
-  def apply_due(limit \\ 200) do
-    Repo.all(
-      from m in MatchRecord,
-        where: m.source == @corpus and m.state == :resolved and is_nil(m.superseded_by_id),
-        where: m.asset_id not in subquery(Keyed.blocked()),
-        order_by: m.id,
-        limit: ^limit
-    )
-    |> Enum.map(fn record ->
-      {record.id,
-       Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn -> apply_answer(record) end)}
-    end)
-  end
-
-  defp apply_answer(record) do
-    Actor.as(Principals.system!().id, fn ->
-      {:ok, state} = Repo.transaction(fn -> conclude(record, Sources.agent!(@corpus)) end)
-      state
-    end)
-  end
+  def apply_due(limit \\ 200),
+    do: Keyed.apply_due(@corpus, limit, &conclude(&1, Sources.agent!(@corpus)))
 
   # A book's evidence names one ISBN (BookKeys refuses two), so the answer is about one.
   defp conclude(record, agent) do
