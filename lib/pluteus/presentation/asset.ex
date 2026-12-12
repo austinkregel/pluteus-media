@@ -12,6 +12,11 @@ defmodule Pluteus.Presentation.Asset do
   a row. A column would be a third account of the same fact, and two of the three
   could disagree.
 
+  **It names the version of the tool that made it.** An artefact made by a version
+  other than the one making its profile now is stale, as one drawn from a source whose
+  digest has moved is, and is not served: what that version made is not what this one
+  would.
+
   The profile is checked against §20's registry rather than a database vocabulary,
   because the registry is seed data a release replaces (spec-01 §17). A profile the
   registry does not name is refused here rather than stored and served later under a
@@ -48,6 +53,7 @@ defmodule Pluteus.Presentation.Asset do
 
     field :source_asset_id, UUIDv7
     field :source_digest, :string
+    field :tool_version_id, UUIDv7
 
     field :generated_at, :utc_datetime_usec
     field :last_served_at, :utc_datetime_usec
@@ -59,7 +65,7 @@ defmodule Pluteus.Presentation.Asset do
 
   @required ~w(
     subject_id profile location media_type size digest digest_algorithm
-    source_asset_id source_digest generated_at last_served_at
+    source_asset_id source_digest tool_version_id generated_at last_served_at
   )a
 
   @optional ~w(ordinal width height descriptor)a
@@ -85,6 +91,7 @@ defmodule Pluteus.Presentation.Asset do
     |> unique_constraint(:location)
     |> foreign_key_constraint(:subject_id)
     |> foreign_key_constraint(:source_asset_id)
+    |> foreign_key_constraint(:tool_version_id)
   end
 
   defp validate_profile(changeset) do
