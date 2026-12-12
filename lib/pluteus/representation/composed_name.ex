@@ -58,6 +58,8 @@ defmodule Pluteus.Representation.ComposedName do
     "lyrics" => "a lyric file",
     "subtitles" => "a subtitle track",
     "cue_sheet" => "a cue sheet",
+    "playlist" => "a playlist",
+    "log" => "a log",
     "description" => "a description",
     "metadata" => "a metadata file"
   }
