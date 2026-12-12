@@ -2,15 +2,21 @@ defmodule Pluteus.Matching.Keyed do
   @moduledoc """
   The match records a corpus's stages keep about the res a holding's identifiers name,
   whichever corpus they are kept for (spec-05 §6, §7): which res are keyed already, which
-  holdings are held back, a key recorded, and a record resolved from an older snapshot
-  succeeded so it is resolved again from the newer one.
+  holdings are held back, a key recorded, a record resolved from an older snapshot
+  succeeded so it is resolved again from the newer one, and the resolved ones applied.
   """
 
   import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Actor
+  alias Pluteus.Ingest
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Lifecycle
+  alias Pluteus.Lifecycle.RecycledRes
+  alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Registry
+  alias Pluteus.Principals
   alias Pluteus.Repo
 
   @doc """
@@ -105,5 +111,51 @@ defmodule Pluteus.Matching.Keyed do
     end
 
     :ok
+  end
+
+  @doc """
+  Applies up to `limit` of `corpus`'s resolved records, each in a transaction of its own
+  as the System principal. `conclude` writes what a record's answer licenses and answers
+  the state it leaves the record in.
+
+  A record about a res in the bin is not due: the catalog does not hold what its answer is
+  about, and an equation that recycled it has given what it held to the res it was equated
+  with. The record keeps its answer, and is due again if the res is restored. An equation
+  one record licenses may recycle the res a later one in the same pass is about, so each
+  is asked about again at its turn, and answers `:waiting`.
+  """
+  @spec apply_due(String.t(), pos_integer(), (MatchRecord.t() -> atom())) ::
+          [{Ecto.UUID.t(), term()}]
+  def apply_due(corpus, limit, conclude) do
+    Repo.all(
+      from m in MatchRecord,
+        where: m.source == ^corpus and m.state == :resolved and is_nil(m.superseded_by_id),
+        where: m.asset_id not in subquery(blocked()),
+        where: m.res_id not in subquery(from b in RecycledRes, select: b.res_id),
+        where: m.res_id not in subquery(from t in Tombstone, select: t.res_id),
+        order_by: m.id,
+        limit: ^limit
+    )
+    |> Enum.map(fn record ->
+      {record.id,
+       Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn ->
+         apply_answer(record, conclude)
+       end)}
+    end)
+  end
+
+  defp apply_answer(record, conclude) do
+    Actor.as(Principals.system!().id, fn ->
+      {:ok, state} = Repo.transaction(fn -> concluded_or_waiting(record, conclude) end)
+      state
+    end)
+  end
+
+  defp concluded_or_waiting(record, conclude) do
+    case Lifecycle.state(record.res_id) do
+      {:live, _res} -> conclude.(record)
+      {:recycled, _res, _recycling} -> :waiting
+      {:purged, _res, _tombstone} -> :waiting
+    end
   end
 end
