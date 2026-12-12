@@ -136,7 +136,7 @@ defmodule Pluteus.Presentation.Generate do
   defp image(subject_id, declared, %Asset{} = source, ordinal) do
     profile = Map.fetch!(declared, "name")
     extension = extension(Map.fetch!(declared, "format"))
-    location = Presentation.location_for(subject_id, profile, ordinal, extension)
+    location = working(subject_id, declared, ordinal, extension)
 
     case shown(subject_id, declared, source, ordinal) do
       {:ok, from, scratch?} ->
@@ -258,33 +258,52 @@ defmodule Pluteus.Presentation.Generate do
   # is still reading it.
   defp scratch(kind), do: "#{kind}-#{Ecto.UUID.generate()}"
 
+  # A run writes, measures and probes an artefact at a location of its own, and only a
+  # finished one is moved to the artefact's location as its row is recorded. Two runs of
+  # one artefact otherwise write one file, so one measures what the other is still
+  # writing, and one that fails removes the bytes the other has just recorded.
+  defp working(subject_id, declared, ordinal, extension),
+    do: Presentation.location_for(subject_id, scratch(declared["name"]), ordinal, extension)
+
   # §11.2. Past §20's threshold a graded profile either throws away what the scan was
   # made for or sends the whole thing to look at one corner, so the pyramid is built
   # instead. Below the threshold it is refused: a profile set is smaller and simpler
   # there, and §11.2 says so.
+  #
+  # dzsave names the entries inside the archive after the file it writes, and they are
+  # read by the name of the file served. So the run writes a file of the served name in a
+  # directory of its own, and the directory is removed once the file has been moved out
+  # of it or deleted.
   defp pyramid(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
-    location = Presentation.location_for(subject_id, profile, 0, "zip")
+    served_at = Presentation.location_for(subject_id, profile, 0, "zip")
+    run = Path.rootname(working(subject_id, declared, 0, "zip"))
+    location = Path.join(run, Path.basename(served_at))
+    File.mkdir_p!(Storage.path(run))
 
-    with {:ok, {width, height}} <- dimensions_of(source.location),
-         true <- Tiles.tiled?(width, height),
-         :ok <- Tiles.build(source.location, location),
-         {:ok, measured} <- measure(location) do
-      record(subject_id, declared, source, location, measured, %{
-        width: width,
-        height: height,
-        descriptor: %{
-          "tile_size" => Map.fetch!(declared, "tile_size"),
-          "compliance_level" => Map.fetch!(declared, "compliance_level"),
-          "extra_features" => Map.fetch!(declared, "extra_features"),
-          "width" => width,
-          "height" => height
-        }
-      })
-    else
-      false -> {:refused, :below_the_tiling_threshold}
-      {:error, kind, detail} -> failed(subject_id, profile, 0, location, kind, detail)
-    end
+    made =
+      with {:ok, {width, height}} <- dimensions_of(source.location),
+           true <- Tiles.tiled?(width, height),
+           :ok <- Tiles.build(source.location, location),
+           {:ok, measured} <- measure(location) do
+        record(subject_id, declared, source, location, measured, %{
+          width: width,
+          height: height,
+          descriptor: %{
+            "tile_size" => Map.fetch!(declared, "tile_size"),
+            "compliance_level" => Map.fetch!(declared, "compliance_level"),
+            "extra_features" => Map.fetch!(declared, "extra_features"),
+            "width" => width,
+            "height" => height
+          }
+        })
+      else
+        false -> {:refused, :below_the_tiling_threshold}
+        {:error, kind, detail} -> failed(subject_id, profile, 0, location, kind, detail)
+      end
+
+    :ok = File.rmdir(Storage.path(run))
+    made
   end
 
   # §11.5. Each of the three is one reading of the publication, written in the form
@@ -295,7 +314,7 @@ defmodule Pluteus.Presentation.Generate do
   defp text(subject_id, declared, %Asset{} = source, artefact) do
     profile = Map.fetch!(declared, "name")
     extension = if artefact == :extracted, do: "txt", else: "json"
-    location = Presentation.location_for(subject_id, profile, 0, extension)
+    location = working(subject_id, declared, 0, extension)
     class = Presentation.classification(subject_id) |> elem(0)
 
     with {:ok, read} <- read_text(source.location, class, artefact),
@@ -332,7 +351,7 @@ defmodule Pluteus.Presentation.Generate do
   # exactly that.
   defp waveform(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
-    location = Presentation.location_for(subject_id, profile, 0, "json")
+    location = working(subject_id, declared, 0, "json")
     duration_ms = duration_of(source.location)
 
     points = Waveform.points(declared, duration_ms)
@@ -356,7 +375,7 @@ defmodule Pluteus.Presentation.Generate do
   # long film does not take a frame far enough in to spoil it.
   defp key_frame(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
-    location = Presentation.location_for(subject_id, profile, 0, "jpg")
+    location = working(subject_id, declared, 0, "jpg")
     at_ms = frame_position(declared, duration_of(source.location))
 
     with :ok <- still_at(source.location, location, declared, at_ms),
@@ -382,7 +401,7 @@ defmodule Pluteus.Presentation.Generate do
   # client's own packaging.
   defp trickplay(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
-    location = Presentation.location_for(subject_id, profile, 0, "jpg")
+    location = working(subject_id, declared, 0, "jpg")
     duration_ms = duration_of(source.location)
     interval_ms = Map.fetch!(declared, "frame_interval_ms")
     columns = Map.fetch!(declared, "tile_columns")
@@ -531,12 +550,19 @@ defmodule Pluteus.Presentation.Generate do
   defp image_media_type("png"), do: "image/png"
 
   # The one place a row is written, so every family records the same things about
-  # itself and the source it came from.
-  defp record(subject_id, declared, %Asset{} = source, location, measured, own) do
+  # itself and the source it came from. The run's finished file is moved to the
+  # artefact's location first, because a row exists only where its bytes do.
+  defp record(subject_id, declared, %Asset{} = source, working, measured, own) do
+    profile = Map.fetch!(declared, "name")
+    ordinal = Map.get(own, :ordinal, 0)
+    extension = working |> Path.extname() |> String.trim_leading(".")
+    location = Presentation.location_for(subject_id, profile, ordinal, extension)
+    :ok = Storage.rename(working, location)
+
     Presentation.record(%{
       subject_id: subject_id,
-      profile: Map.fetch!(declared, "name"),
-      ordinal: Map.get(own, :ordinal, 0),
+      profile: profile,
+      ordinal: ordinal,
       location: location,
       media_type: media_type(declared),
       size: measured.size,
