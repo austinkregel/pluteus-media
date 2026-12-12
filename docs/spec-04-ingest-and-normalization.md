@@ -207,13 +207,19 @@ maintain it make it.
 ### 4.6 Companion files
 
 A companion is a file that describes another: a cover image, synchronized
-lyrics, subtitles, a cue sheet, an `.nfo`, or a metadata sidecar a media
-manager wrote. It is recognized as one at identification, before any category
-is decided, by its name and format against a registry of companion patterns
-(spec-01 §17) — `cover.*`, `folder.*`, `poster.*`, `*.lrc`, `*.srt`, `*.vtt`,
-`*.cue`, `*.nfo`, `*.xml`, `*.xmp`, `*.info.json`, `gamelist.xml`,
-`.plexmatch` and `metadata.opf` among them — so that album art never reaches
-placement as a photograph, nor lyrics, a subtitle or a sidecar as a document.
+lyrics, subtitles, a cue sheet, a playlist, a log, an `.nfo`, or a metadata
+sidecar a media manager wrote. It is recognized as one at identification, before
+any category is decided, by its name and format against a registry of companion
+patterns (spec-01 §17) — `cover.*`, `folder.*`, `poster.*`, `*.lrc`, `*.srt`,
+`*.vtt`, `*.cue`, `*.m3u`, `*.m3u8`, `*.pls`, `*.log`, `*.accurip`, `*.nfo`,
+`*.xml`, `*.xmp`, `*.info.json`, `gamelist.xml`, `.plexmatch` and `metadata.opf`
+among them — so that album art never reaches placement as a photograph, nor
+lyrics, a subtitle or a sidecar as a document.
+
+A playlist lists a release's files in order, and a log is what a tool wrote down
+while it ripped or checked them. PRONOM answers plain text for one at most, and
+for many of them nothing, so only the name says what it is, and a media reader
+given one finds nothing in it to decode.
 
 A metadata sidecar is a companion for the same reason the others are: it
 describes a holding rather than being one. Catalogued as a document it would
@@ -235,9 +241,9 @@ file's first bytes, so an XML file whose root the registry does not name is no
 companion but a document in its own right.
 
 A companion is acquired as a holding of its own, whose category is its companion
-kind — cover art, lyrics, subtitles, cue sheet, description, metadata — which is
-what §6.3 decides for it and the one category that needs no evidence beyond the
-file itself. It is not an asset of the media it
+kind — cover art, lyrics, subtitles, cue sheet, playlist, log, description,
+metadata — which is what §6.3 decides for it and the one category that needs no
+evidence beyond the file itself. It is not an asset of the media it
 describes. A digital item's assets are copies of one content (spec-01 §5.5),
 and a cover image made an Acquired asset of a track would become the original
 the track's normalized master depends on (spec-03 §3.3).
@@ -1011,6 +1017,16 @@ again, only when:
 A retry that eventually succeeds leaves the record of its failed attempts in
 place.
 
+**A finding that a file could not be decoded says what its bytes show.** A media
+reader refuses a download cut short, a web page saved under a track's name and a
+damaged file in the same words, and which of them a file is decides what a person
+does about it. The finding carries the name PRONOM gives the format the content
+matches, where one does; the file's size and its first bytes; how many of its
+bytes lie in stretches holding only zeros, which is what a download that never
+finished leaves; and where its data starts and stops. The bytes are read and never
+interpreted beyond their signature (§11). A file is examined once, since the same
+bytes show the same thing on every pass.
+
 ---
 
 ## 10. Conformance
@@ -1149,6 +1165,12 @@ place.
     the new file; the old asset is recycled and the removal resolved.
 48. A file removed from a library root before it was placed leaves nothing in
     the catalog, and the findings about it are resolved.
+49. A playlist and a rip log are companions, are linked to the release placed
+    from their directory, and are never reported as undecodable.
+50. A finding that a file could not be decoded carries the format its content
+    matches, its size, its first bytes, how much of it is empty and where its
+    data starts and stops; the file is examined for them once however many
+    passes look at it.
 
 ---
 
