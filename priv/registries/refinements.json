@@ -79,6 +79,18 @@
       "cited_by": "spec-04 4.6"
     },
     {
+      "name": "playlist-of",
+      "relation": "LRM-R1",
+      "for": "a playlist file and the release whose files it lists in order",
+      "cited_by": "spec-04 4.6"
+    },
+    {
+      "name": "log-of",
+      "relation": "LRM-R1",
+      "for": "what a tool wrote down while it ripped or checked a release's files, and the release",
+      "cited_by": "spec-04 4.6"
+    },
+    {
       "name": "description-of",
       "relation": "LRM-R1",
       "for": "a description file and the holding it describes",
