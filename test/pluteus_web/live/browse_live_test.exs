@@ -664,19 +664,21 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#narrowed-place-#{michigan}", "Michigan")
     end
 
-    test "the holdings crediting nobody are a narrowing like any person", %{conn: conn} do
-      uncredited = holding("photograph")
+    # Who made something is answered by the people a holding credits; the holdings
+    # crediting nobody are no answer to it.
+    test "the holdings crediting nobody are not offered as a narrowing", %{conn: conn} do
+      holding("photograph")
       credited = holding("album")
       :ok = Credits.record({:work, credited}, :artist, [{"Miles Davis", nil}])
 
       {:ok, live, _html} = live(conn, ~p"/everything")
-      assert has_element?(live, ~s|a#people-band-none[href="/everything?person=none"]|)
 
-      {:ok, live, _html} = live(conn, ~p"/everything?person=none")
+      assert has_element?(live, ~s|a[id^="people-band-"]|, "Miles Davis")
+      refute has_element?(live, "#people-band-none")
+      refute has_element?(live, ~s|a[href="/everything?person=none"]|)
 
-      assert has_element?(live, "#select-#{uncredited}")
-      refute has_element?(live, "#select-#{credited}")
-      assert has_element?(live, "#narrowed-person-none", "Nobody named yet")
+      {:ok, _live, html} = live(conn, ~p"/everything?person=none")
+      assert html =~ "There is no narrowing to the holdings that credit nobody."
     end
 
     test "the people the band leaves out are a link to People", %{conn: conn} do
