@@ -175,7 +175,7 @@ defmodule Pluteus.RegistriesTest do
     test "a companion is never its own surface and needs nothing" do
       # §12.2. A companion is catalogued as a holding so ingest does not mistake it, and
       # presented as a property of what it describes.
-      for companion <- ~w(cover_art lyrics subtitles cue_sheet description metadata) do
+      for companion <- ~w(cover_art lyrics subtitles cue_sheet playlist log description metadata) do
         held = Surfaces.category_presentation(companion)
 
         assert held["primary_surface"] == "never its own surface"
