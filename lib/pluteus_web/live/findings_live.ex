@@ -1235,13 +1235,10 @@ defmodule PluteusWeb.FindingsLive do
           <.affected affected={affected} holdings={@holdings} />
         </span>
 
-        <.bytes_shown :if={@finding.detail["bytes"]} bytes={@finding.detail["bytes"]} />
+        <.bytes_shown :if={examined_bytes(@finding)} bytes={examined_bytes(@finding)} />
 
         <dl :if={@finding.detail != %{}} class="flex flex-col gap-0.5">
-          <div
-            :for={{key, value} <- Enum.sort(Map.delete(@finding.detail, "bytes"))}
-            class="flex gap-2"
-          >
+          <div :for={{key, value} <- Enum.sort(detail_beside_bytes(@finding))} class="flex gap-2">
             <dt class="shrink-0 text-caption text-on-surface-muted">{key}</dt>
             <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
               {said(value)}
@@ -1263,6 +1260,16 @@ defmodule PluteusWeb.FindingsLive do
     </div>
     """
   end
+
+  # An undecodable file's finding carries what its bytes show under `bytes`. Other kinds
+  # carry a count of bytes under the same name, which is said with the rest of the detail.
+  defp examined_bytes(%Finding{kind: "undecodable", detail: detail}), do: detail["bytes"]
+  defp examined_bytes(%Finding{}), do: nil
+
+  defp detail_beside_bytes(%Finding{kind: "undecodable", detail: detail}),
+    do: Map.delete(detail, "bytes")
+
+  defp detail_beside_bytes(%Finding{detail: detail}), do: detail
 
   attr :bytes, :map, required: true
 
@@ -1303,15 +1310,16 @@ defmodule PluteusWeb.FindingsLive do
     do: "From start to end"
 
   defp data_extent(%{"data_from" => from, "data_to" => size, "size" => size}),
-    do: "Starts #{Words.figures(from)} bytes in and runs to the end"
+    do: "After #{zeros(from)}, to the end"
 
-  defp data_extent(%{"data_from" => 0, "data_to" => to}),
-    do: "Stops after #{Words.figures(to)} bytes, with only zeros after that"
+  defp data_extent(%{"data_from" => 0, "data_to" => to, "size" => size}),
+    do: "From the start, with #{zeros(size - to)} at the end"
 
-  defp data_extent(%{"data_from" => from, "data_to" => to}),
-    do:
-      "Starts #{Words.figures(from)} bytes in and stops after #{Words.figures(to)}, " <>
-        "with only zeros either side"
+  defp data_extent(%{"data_from" => from, "data_to" => to, "size" => size}),
+    do: "After #{zeros(from)}, with #{zeros(size - to)} at the end"
+
+  defp zeros(1), do: "one zero byte"
+  defp zeros(count), do: "#{Words.figures(count)} zero bytes"
 
   defp share(part, whole) do
     case round(100 * part / whole) do
