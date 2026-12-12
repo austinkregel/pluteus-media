@@ -76,6 +76,7 @@ defmodule Pluteus.Browse.Query do
           | {:not_a_day, String.t()}
           | {:inert_axis, String.t()}
           | {:not_looked, String.t()}
+          | {:no_absence, String.t()}
 
   # The axes a query may narrow on. Declared here rather than where the narrowing is
   # implemented, because what a query can express is what an address can ask for: a
@@ -293,6 +294,13 @@ defmodule Pluteus.Browse.Query do
       [] -> {:ok, values}
       [stated | _rest] -> {:error, {:not_looked, stated}}
     end
+  end
+
+  # A person is an identifier, and the absence is not one: the holdings crediting nobody
+  # are not a narrowing anything offers, so naming them is refused rather than matched
+  # against an agent nobody is.
+  defp admissible(values, "person") do
+    if @none in values, do: {:error, {:no_absence, "person"}}, else: {:ok, values}
   end
 
   defp admissible(_values, axis) when axis not in @narrowable do
