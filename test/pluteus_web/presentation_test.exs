@@ -514,6 +514,48 @@ defmodule PluteusWeb.PresentationTest do
                )
     end
 
+    # §11.1: what one version of a tool made is not what another would make, so an
+    # artefact an earlier version made is stale in the way one drawn from an earlier
+    # source is.
+    test "an artefact an earlier version of the tool made is not held, and is made again",
+         %{conn: conn, inbox: inbox} do
+      {_photo, manifestation} = a_photograph(inbox)
+      path = "/manifestations/#{manifestation}/presentation/image-320"
+      held!(manifestation, "image-320", Presentation.source_for(manifestation))
+
+      assert {:held, _current} = Presentation.state(manifestation, "image-320")
+
+      {:ok, declared} = Registry.profile("image-320")
+      {tool, _version} = Generate.tool(declared)
+      {:ok, earlier} = Annotations.record_tool_version(tool, "a build before this one")
+
+      Repo.update_all(
+        from(p in Pluteus.Presentation.Asset, where: p.subject_id == ^manifestation),
+        set: [tool_version_id: earlier.id]
+      )
+
+      assert Presentation.state(manifestation, "image-320") == {:absent, "not_yet_examined"}
+
+      assert Presentation.states([manifestation], "image-320") == %{
+               manifestation => {:absent, "not_yet_examined"}
+             }
+
+      assert Presentation.for_subject(manifestation) == []
+      assert Presentation.for_ordinal(manifestation, 0) == %{}
+      assert get(conn, path).status == 202
+      assert [_one] = all_enqueued(worker: GeneratePresentationAsset)
+
+      {:ok, made} = Generate.run(manifestation, "image-320")
+      on_exit(fn -> Storage.delete(made.location) end)
+
+      assert made.tool_version_id == current_version("image-320").id
+
+      assert {:held, %{tool_version_id: version, generated_at: generated}} =
+               Presentation.state(manifestation, "image-320")
+
+      assert {version, generated} == {made.tool_version_id, made.generated_at}
+    end
+
     test "the states of many subjects are each one's own state", %{inbox: inbox} do
       [made, failed, waiting] =
         inbox
