@@ -44,6 +44,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.IssuerKey
   alias Pluteus.Ingest.NarrationKey
+  alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.ReleaseKey
@@ -982,6 +983,8 @@ defmodule Pluteus.Ingest.Place do
             ) do
         {:ok, _cleared} = Ingest.clear_finding(finding.id, Actor.current(), now)
       end
+
+      :ok = PlayThrough.forget(lost.id, Actor.current())
     end
 
     create_original(acquisition, item.id)
