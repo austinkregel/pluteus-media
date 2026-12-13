@@ -36,6 +36,16 @@ defmodule Pluteus.Ingest.ForensicsTest do
     assert shown["empty"] == 3 * @block
   end
 
+  test "the zeros a tag is padded with are not empty, and those after it are" do
+    # An ID3v2.3 tag of four blocks, its size written seven bits to a byte.
+    size = 4 * @block - 10
+    <<a::7, b::7, c::7, d::7>> = <<size::28>>
+    tag = <<"ID3", 3, 0, 0, a, b, c, d>> <> "TIT2" <> zeros(size - 4)
+
+    assert examine(tag <> undecodable(500))["empty"] == 0
+    assert examine(tag <> zeros(2 * @block) <> undecodable(500))["empty"] == 2 * @block
+  end
+
   test "a web page saved under a track's name is named as one" do
     shown = examine("<!DOCTYPE html>\n<html><head><title>A shop</title></head></html>\n")
 
