@@ -93,8 +93,9 @@ config :pluteus, Oban,
       # spec-03 §5.2: verification is scheduled, not incidental.
       {"0 * * * *", Pluteus.Workers.ScheduleVerification},
       # spec-04 §5.4: each recording is played through once, and one that stops before it
-      # says it does is a finding.
-      {"*/10 * * * *", Pluteus.Workers.PlayRecordings},
+      # says it does is a finding. A pass runs for minutes and no second one is queued
+      # beside it, so the minute after it ends is when the next begins.
+      {"* * * * *", Pluteus.Workers.PlayRecordings},
       # [spec-10] §11.6: the derivative cache is bounded, and the bound is kept by a
       # pass that records having run.
       {"20 * * * *", Pluteus.Workers.EvictPresentationAssets},
