@@ -4,8 +4,9 @@ defmodule Pluteus.Ingest.Finding do
   about, recorded for a person to see (spec-04 §9).
 
   A finding is recorded against what the stage was working on: the acquisition
-  record for acquisition, identification and placement; the digital item for
-  normalization; the input, tool and version for analysis. Stray bytes under
+  record for acquisition, identification, placement and playing a recording
+  through; the digital item for normalization; the input, tool and version for
+  analysis. Stray bytes under
   primary storage have no record at all, and bytes a purge could not remove
   have outlived theirs, so each is recorded against its location. A corpus that
   will not fetch or verify is recorded against the corpus (spec-05 §12).
@@ -24,7 +25,7 @@ defmodule Pluteus.Ingest.Finding do
 
   alias Pluteus.Ingest.FindingWords
 
-  @stages ~w(acquire examine identify place normalize analyse purge credit corpus match)a
+  @stages ~w(acquire examine identify place play normalize analyse purge credit corpus match)a
 
   @primary_key {:id, UUIDv7, autogenerate: true}
   @foreign_key_type UUIDv7
