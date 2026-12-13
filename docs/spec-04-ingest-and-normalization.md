@@ -52,14 +52,15 @@ BCP 14 key words per spec-01 §2.
 
 ## 3. The stages
 
-A file passes through five stages. Each is a unit of scheduled work, and each is
-idempotent: running a stage over something it has already completed changes
-nothing.
+A file passes through five stages, and a recording through a sixth, which nothing
+else waits for. Each is a unit of scheduled work, and each is idempotent: running a
+stage over something it has already completed changes nothing.
 
 | Stage | Reads | Produces |
 | --- | --- | --- |
 | Acquire | a file in the inbox or in a library root | an acquisition record, and the bytes in primary storage for a file from the inbox or where they lie for one in a library root |
 | Identify | the stored bytes | format, streams, essence and media class, on the acquisition record |
+| Play through | a recording's stored bytes | the length its sound plays for, on the acquisition record (§5.4) |
 | Place | the acquisition record | a holding in the catalog and its asset, in one transaction |
 | Normalize | the acquired asset | the standardized master (spec-03 §4) |
 | Analyse | the normalized master | derived annotations (spec-02) |
@@ -128,6 +129,7 @@ holds:
 | size, digest, digest algorithm | measured from the stored bytes (spec-03 §3.2, §5.1) |
 | format | PRONOM identification of the stored bytes (spec-03 §6) |
 | probe output | streams, codecs, duration, dimensions, chapters, embedded tags |
+| played length | how long a recording's sound plays, once it has been played through (§5.4) |
 | essence | per stream and for the whole (§5.2) |
 | media class | §5.3 |
 | state | how far the file has come, and any recorded failure (§9); for a file adopted in place, since when it has been missing from its root, and whether a later file now carries its holding (§4.9) |
@@ -553,6 +555,47 @@ photograph than a page of a scan is.
 **software** is a byte sequence a machine executes rather than a person reads or
 hears: a cartridge or disc dump. It has no streams, so §5.2 takes its essence
 from its format, and the registry maps these formats to not applicable.
+
+### 5.4 Whether a recording is whole
+
+A download that stopped partway is often a file any player opens. Its header and
+its tags are at its start, so a probe reads them and answers with the length the
+whole recording has, and the sound stops after fourteen seconds. Only decoding it
+to its end shows that.
+
+Each recording is played through once: its first audio stream is decoded to its
+end, and the length that came out is recorded on its acquisition record. One that
+plays for more than a second less than its file states is recorded as a finding
+(§9) against that record, carrying both lengths, what the decoder complained of and
+what the file's bytes show. The stage reads the file and changes nothing: the
+recording stays where it is and is placed, normalized and analysed as any other.
+
+**An estimate is not a statement.** Many MP3 files state no length, and a probe
+answers for one anyway by dividing the file's size by its bitrate. That counts every
+byte as sound, so a second copy of the cover at the file's end makes the estimate
+longer than the song. Nothing is compared with an estimate. An uncompressed WAV is
+the exception to what a probe can be asked: cut short, it is estimated too, and its
+own header still states how many bytes of sound it was written to hold ([RIFF]), so
+the length is read from there.
+
+**A file that states no length can still show that part of it was never written.**
+Compressed sound holds no stretch of 64 KiB of zeros, and a download whose pieces
+never all arrived does. A compressed recording that states no length and holds such
+a stretch is a finding. The zeros an ID3v2 tag at the file's head is padded with are
+not such a stretch: a tagger writes them on purpose, by megabytes in some files, and
+the tag's own header says where they end. Uncompressed sound is zeros wherever it is
+silent, so one that states no length shows nothing by them.
+
+Two files cut short cannot be told from whole ones by this: an Ogg file, whose
+length is read from its last page, whichever page that is; and an MP3 that states no
+length and simply ends.
+
+A file in a library root is compared with its recorded size and modification time
+before and after it is played through, and nothing is recorded of one that is no
+longer the file on record. Where it is replaced, or a later file takes its holding's
+place (§4.9), the finding is resolved, and the new file is played through as any new
+recording is. A pass begins no more recordings once its budget is spent, as one that
+adopts does, so a library of them is played through over many passes.
 
 ---
 
@@ -1008,7 +1051,7 @@ A failure is recorded against what the stage was working on:
 
 | Stage | Recorded against |
 | --- | --- |
-| Acquire, identify, place | the acquisition record, which exists from the first step of §4.3, so an unreadable inbox file has one |
+| Acquire, identify, play through, place | the acquisition record, which exists from the first step of §4.3, so an unreadable inbox file has one |
 | Normalize | the digital item; for an artefact made to present it (spec-10 §11.6), the subject, the profile and the ordinal, with the tool that makes the profile and its version |
 | Analyse | the input, the tool and the tool's version |
 
@@ -1028,9 +1071,10 @@ damaged file in the same words, and which of them a file is decides what a perso
 does about it. The finding carries the name PRONOM gives the format the content
 matches, where one does; the file's size and its first bytes; how many of its
 bytes lie in stretches holding only zeros, which is what a download that never
-finished leaves; and where its data starts and stops. The bytes are read and never
-interpreted beyond their signature (§11). A file is examined once, since the same
-bytes show the same thing on every pass.
+finished leaves, those that pad a tag at its head left out; and where its data starts
+and stops. The bytes are read and never interpreted beyond their signature (§11) and
+the size such a tag states. A file is examined once, since the same bytes show the
+same thing on every pass.
 
 ---
 
@@ -1176,6 +1220,16 @@ bytes show the same thing on every pass.
     matches, its size, its first bytes, how much of it is empty and where its
     data starts and stops; the file is examined for them once however many
     passes look at it.
+51. A recording that plays for more than a second less than its file states is a
+    finding carrying both lengths; one that plays for its stated length is not,
+    and neither is one whose length is only an estimate from its size. Each is
+    played through once.
+52. A compressed recording that states no length and holds a stretch of zeros is a
+    finding; one whose only such stretch is the padding of the tag at its head is
+    not.
+53. A finding from playing a file through is resolved when that file is replaced or
+    a later file takes its holding's place, and the new file is played through. A
+    file that is not the one on record has no length recorded of it.
 
 ---
 
@@ -1232,6 +1286,9 @@ runs, would otherwise reach the household's library.
 - **[spec-05]** *Metadata Acquisition and Matching*, this system. It reads the
   companions §4.6 catalogues and the documents §5.1 finds inside a container,
   and resolves what §6.9 leaves to a person.
+- **[RIFF]** IBM Corporation and Microsoft Corporation, *Multimedia Programming
+  Interface and Data Specifications 1.0*, August 1991: the chunks a WAV file is made
+  of, and the sizes §5.4 reads from them.
 - **[PRONOM]** The National Archives (UK) format registry.
 - **[MUSICBRAINZ]** MusicBrainz database schema: release, medium, track and
   recording, which §6.4's music structure mirrors.
