@@ -92,6 +92,9 @@ config :pluteus, Oban,
       {"30 4 * * *", Pluteus.Workers.FindStrayBytes},
       # spec-03 §5.2: verification is scheduled, not incidental.
       {"0 * * * *", Pluteus.Workers.ScheduleVerification},
+      # spec-04 §5.4: each recording is played through once, and one that stops before it
+      # says it does is a finding.
+      {"*/10 * * * *", Pluteus.Workers.PlayRecordings},
       # [spec-10] §11.6: the derivative cache is bounded, and the bound is kept by a
       # pass that records having run.
       {"20 * * * *", Pluteus.Workers.EvictPresentationAssets},
@@ -137,8 +140,12 @@ config :pluteus, Oban,
 #
 # spec-03 §3.2: each asset is verified at the interval configured for its
 # broad class.
+#
+# spec-04 §5.4: playing a recording through reads all of it. A pass stops starting new ones
+# after its budget, as adoption does, and the next pass carries on.
 config :pluteus, Pluteus.Ingest,
   settle_seconds: 60,
+  play_budget_seconds: 600,
   verification_interval_seconds: %{
     audio: 90 * 86_400,
     video: 90 * 86_400,
