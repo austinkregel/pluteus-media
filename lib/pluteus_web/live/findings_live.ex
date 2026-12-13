@@ -56,6 +56,7 @@ defmodule PluteusWeb.FindingsLive do
   alias PluteusWeb.Interface
   alias PluteusWeb.Members
   alias PluteusWeb.Pairs
+  alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
 
   @impl Phoenix.LiveView
@@ -1235,10 +1236,11 @@ defmodule PluteusWeb.FindingsLive do
           <.affected affected={affected} holdings={@holdings} />
         </span>
 
+        <.lengths :if={played_through?(@finding)} detail={@finding.detail} />
         <.bytes_shown :if={examined_bytes(@finding)} bytes={examined_bytes(@finding)} />
 
-        <dl :if={@finding.detail != %{}} class="flex flex-col gap-0.5">
-          <div :for={{key, value} <- Enum.sort(detail_beside_bytes(@finding))} class="flex gap-2">
+        <dl :if={detail_beside(@finding) != %{}} class="flex flex-col gap-0.5">
+          <div :for={{key, value} <- Enum.sort(detail_beside(@finding))} class="flex gap-2">
             <dt class="shrink-0 text-caption text-on-surface-muted">{key}</dt>
             <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
               {said(value)}
@@ -1261,19 +1263,57 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # An undecodable file's finding carries what its bytes show under `bytes`. Other kinds
-  # carry a count of bytes under the same name, which is said with the rest of the detail.
-  defp examined_bytes(%Finding{kind: "undecodable", detail: detail}), do: detail["bytes"]
+  # What playing a recording through found ([spec-04] §5.4): the two lengths, what its bytes
+  # show, and what the decoder complained of.
+  @played_through ~w(recording_cut_short recording_partly_unwritten)
+
+  defp played_through?(%Finding{kind: kind}), do: kind in @played_through
+
+  # These kinds carry what their file's bytes show under `bytes`. Others carry a count of
+  # bytes under the same name, which is said with the rest of the detail.
+  defp examined_bytes(%Finding{kind: kind, detail: detail})
+       when kind == "undecodable" or kind in @played_through,
+       do: detail["bytes"]
+
   defp examined_bytes(%Finding{}), do: nil
 
-  defp detail_beside_bytes(%Finding{kind: "undecodable", detail: detail}),
+  # The detail nothing else on the card says.
+  defp detail_beside(%Finding{kind: "undecodable", detail: detail}),
     do: Map.delete(detail, "bytes")
 
-  defp detail_beside_bytes(%Finding{detail: detail}), do: detail
+  defp detail_beside(%Finding{kind: kind}) when kind in @played_through, do: %{}
+  defp detail_beside(%Finding{detail: detail}), do: detail
+
+  attr :detail, :map, required: true
+
+  defp lengths(assigns) do
+    ~H"""
+    <dl data-lengths class="flex flex-col gap-0.5">
+      <div :for={{term, value} <- length_facts(@detail)} class="flex gap-2">
+        <dt class="shrink-0 text-caption text-on-surface-muted">{term}</dt>
+        <dd class="min-w-0 whitespace-pre-line break-words text-caption text-on-surface-strong">
+          {value}
+        </dd>
+      </div>
+    </dl>
+    """
+  end
+
+  defp length_facts(%{"decoded_ms" => plays} = detail) do
+    states =
+      case detail["stated_ms"] do
+        nil -> "The file does not say"
+        stated -> Medium.clock(stated)
+      end
+
+    said = if detail["said"], do: [{"ffmpeg said", detail["said"]}], else: []
+
+    [{"Length stated", states}, {"Length played", Medium.clock(plays)}] ++ said
+  end
 
   attr :bytes, :map, required: true
 
-  # What a file nothing could decode shows in its own bytes ([spec-04] §9).
+  # What a file shows in its own bytes ([spec-04] §9).
   defp bytes_shown(assigns) do
     ~H"""
     <dl data-bytes class="flex flex-col gap-0.5">
