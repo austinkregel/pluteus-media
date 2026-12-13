@@ -62,7 +62,7 @@ defmodule Pluteus.Ingest.PlayThrough do
   What playing a recording through showed:
 
     * `:whole` — it plays for as long as it says
-    * `:short` — it stops before it says it does
+    * `:short` — less of it plays than it says there is, its end missing or parts of it
     * `:unwritten` — it states no length, and part of it was never written
     * `:unstated` — it states no length, and nothing says it is not whole
     * `{:not_played, why}` — the file is not the one on record, so nothing was recorded
