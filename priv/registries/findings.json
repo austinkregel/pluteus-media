@@ -307,9 +307,9 @@
       "remedy": "made"
     },
     "recording_cut_short": {
-      "title": "A recording stops before its end",
+      "title": "A recording is missing some of its sound",
       "attempted": "Playing a recording through to its end",
-      "happened": "The file says how long the recording is, and its sound runs out before that. A download that stopped partway leaves a file like this, and so does damage. Both lengths are listed with it. The file itself is unchanged, and it stays where it is.",
+      "happened": "The file says how long the recording is, and less sound than that plays. It may stop early or skip partway through: a download that never finished leaves a file like this, and so does damage. Both lengths are listed with it. The file itself is unchanged, and it stays where it is.",
       "remedy": "whole_copy"
     },
     "recording_partly_unwritten": {
