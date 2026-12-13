@@ -83,6 +83,10 @@ defmodule Pluteus.Ingest.Acquisition do
     # placed acquisition always carries one.
     field :category, :string
 
+    # How long a recording's sound plays once decoded (spec-04 §5.4), beside the length its
+    # probe states. Nil until it has been played through.
+    field :decoded_ms, :integer
+
     belongs_to :digital_item, DigitalItem
 
     # What placement read from the stored bytes just before writing the holding.
@@ -192,6 +196,15 @@ defmodule Pluteus.Ingest.Acquisition do
     acquisition
     |> change(state: :placed, digital_item_id: digital_item_id)
     |> check_constraint(:state, name: :placed_under_a_digital_item)
+  end
+
+  @doc """
+  How long a recording's sound plays, once it has been played through (spec-04 §5.4).
+  """
+  def played_changeset(%__MODULE__{media_class: :audio} = acquisition, decoded_ms) do
+    acquisition
+    |> change(decoded_ms: decoded_ms)
+    |> check_constraint(:decoded_ms, name: :decoded_length_is_not_negative)
   end
 
   @doc """
