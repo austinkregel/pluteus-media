@@ -43,6 +43,7 @@ defmodule Pluteus.Library.Adopt do
   alias Pluteus.Ingest.Category
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Identify
+  alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Library
   alias Pluteus.Library.Root
   alias Pluteus.Library.Sighting
@@ -282,12 +283,17 @@ defmodule Pluteus.Library.Adopt do
   end
 
   # §4.9: the asset recorded at the path is recycled before the new file is placed, with
-  # what was derived from it, and its holding is recorded as having lost its file. A file
-  # not yet placed has no holding, and what was found about it is about a file now gone.
+  # what was derived from it, and its holding is recorded as having lost its file. What
+  # playing the old file through found is about bytes the path no longer holds, and the new
+  # file is played through itself (§5.4). A file not yet placed has no holding, and what was
+  # found about it is about a file now gone.
   defp replace(%Acquisition{state: :placed} = acquisition, now) do
+    system = Principals.system!().id
+
     Repo.transaction(fn ->
       acquisition |> Acquisition.released_changeset(now) |> Repo.update!()
-      :ok = Assets.recycle_gone_original(acquisition.id, Principals.system!().id, now)
+      :ok = Assets.recycle_gone_original(acquisition.id, system, now)
+      :ok = PlayThrough.forget(acquisition.id, system)
       record_removed(acquisition)
     end)
   end
