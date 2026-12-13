@@ -140,6 +140,46 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{shown} dd", "00 00 00 00")
     end
 
+    test "a recording that stops early says the length it states and the length it plays",
+         %{conn: conn} do
+      bytes = %{
+        "format" => "MPEG 1/2 Audio Layer 3",
+        "size" => 11_223_040,
+        "begins" => "49443304",
+        "empty" => 0,
+        "data_from" => 0,
+        "data_to" => 11_223_040
+      }
+
+      for {kind, stated} <- [
+            {"recording_cut_short",
+             %{"stated_ms" => 280_600, "said" => "[error] Header missing"}},
+            {"recording_partly_unwritten", %{}}
+          ] do
+        Ingest.record_finding(%{
+          stage: :play,
+          kind: kind,
+          permanent: true,
+          location: "library:music:An Artist/An Album/#{kind}.mp3",
+          detail: Map.merge(%{"decoded_ms" => 14_030, "bytes" => bytes}, stated)
+        })
+      end
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      short = "#group-play-recording_cut_short"
+      unwritten = "#group-play-recording_partly_unwritten"
+
+      assert has_element?(live, "#{short} [data-lengths] dd", "4:40")
+      assert has_element?(live, "#{short} [data-lengths] dd", "0:14")
+      assert has_element?(live, "#{short} [data-lengths] dd", "Header missing")
+      assert has_element?(live, "#{short} [data-bytes] dd", "11,223,040 bytes")
+      assert has_element?(live, "#{unwritten} [data-lengths] dd", "The file does not say")
+
+      for raw <- ["decoded_ms", "stated_ms", "data_from"] do
+        refute has_element?(live, "#findings dt", raw)
+      end
+    end
+
     test "a count of bytes another kind of finding carries is said as a count", %{conn: conn} do
       Ingest.record_finding(%{
         stage: :normalize,
