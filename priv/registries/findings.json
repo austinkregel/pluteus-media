@@ -14,7 +14,8 @@
     "corpus": "Clearing it lets the database be downloaded again. The copy in use stays in use.",
     "beside": "Putting a document beside the file, or moving it into a folder that says what it is, answers it; the next pass reads that.",
     "library": "It is tried again on every pass over the library's folders. Clearing it records that you have seen it.",
-    "gone": "It is resolved on its own when the file comes back, turns up elsewhere in the library's folders, or a new copy is filed where it was. Clearing it records that you have seen it, and the item stays as it is."
+    "gone": "It is resolved on its own when the file comes back, turns up elsewhere in the library's folders, or a new copy is filed where it was. Clearing it records that you have seen it, and the item stays as it is.",
+    "whole_copy": "Filing a whole copy in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is."
   },
   "of_kind": {
     "analysis_failed": {
@@ -304,6 +305,18 @@
       "attempted": "Preparing a very large image to be viewed in tiles",
       "happened": "The image tool stopped with an error, so the image cannot be zoomed into. The file itself is unchanged.",
       "remedy": "made"
+    },
+    "recording_cut_short": {
+      "title": "A recording stops before its end",
+      "attempted": "Playing a recording through to its end",
+      "happened": "The file says how long the recording is, and its sound runs out before that. A download that stopped partway leaves a file like this, and so does damage. Both lengths are listed with it. The file itself is unchanged, and it stays where it is.",
+      "remedy": "whole_copy"
+    },
+    "recording_partly_unwritten": {
+      "title": "Part of a recording was never written",
+      "attempted": "Playing a recording through to its end",
+      "happened": "Long stretches of the file hold only zeros, which is what a download that never finished leaves. The file does not say how long the recording should be, so how much is missing is not known. The file itself is unchanged, and it stays where it is.",
+      "remedy": "whole_copy"
     },
     "response_refused": {
       "title": "A measuring tool's answer was not accepted",
