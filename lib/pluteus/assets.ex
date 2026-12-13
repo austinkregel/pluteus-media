@@ -185,7 +185,17 @@ defmodule Pluteus.Assets do
     end
   end
 
-  defp as_recorded(location, %Acquisition{size: size, mtime: mtime}) do
+  @doc """
+  Whether the file at a library location is still the one its acquisition records, by the
+  size and modification time [spec-04] §4.9 recognizes it by.
+
+  Asked before and after reading a library file's bytes, so what was read is known to be
+  of the file on record and not of one another tool put in its place meanwhile. Raises
+  where the root is not mounted.
+  """
+  @spec as_recorded(String.t(), Acquisition.t()) ::
+          :as_recorded | {:not_checked, :replaced | :gone} | :unreadable
+  def as_recorded(location, %Acquisition{size: size, mtime: mtime}) do
     case Storage.stat(location) do
       {:ok, %{size: ^size, mtime: ^mtime}} -> :as_recorded
       {:ok, _changed} -> {:not_checked, :replaced}
