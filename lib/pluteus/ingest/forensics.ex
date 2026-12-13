@@ -12,6 +12,8 @@ defmodule Pluteus.Ingest.Forensics do
   """
 
   alias Pluteus.Formats
+  alias Pluteus.Id3
+  alias Pluteus.Storage
 
   # How much is read at once, and the shortest stretch of zeros counted as holding
   # nothing. Zeros are ordinary inside media, and a block of them this long is not.
@@ -26,7 +28,9 @@ defmodule Pluteus.Ingest.Forensics do
     * `"format"` — PRONOM's name for the format its content matches, or nil where none does
     * `"size"` — its length in bytes
     * `"begins"` — its first bytes, as hex
-    * `"empty"` — how many of its bytes are in blocks holding only zeros
+    * `"empty"` — how many of its bytes are in blocks holding only zeros. Those inside an
+      ID3v2 tag at its head are left out: a tagger pads a tag with zeros on purpose, by
+      megabytes in some files, so that the tag can grow without moving the sound
     * `"data_from"` — where its first byte that is not zero is, or nil where there is none
     * `"data_to"` — where its last such byte ends, or nil where there is none
 
@@ -35,7 +39,8 @@ defmodule Pluteus.Ingest.Forensics do
   @spec examine(Path.t()) :: %{String.t() => term()}
   def examine(path) do
     {:ok, format} = Formats.name_file(path)
-    read = path |> File.stream!(@block) |> Enum.reduce(nothing_read(), &read/2)
+    tag = path |> Storage.leading_file(10) |> tag_length()
+    read = path |> File.stream!(@block) |> Enum.reduce(nothing_read(), &read(&1, &2, tag))
 
     %{
       "format" => format,
@@ -49,7 +54,17 @@ defmodule Pluteus.Ingest.Forensics do
 
   defp nothing_read, do: %{size: 0, begins: "", empty: 0, data_from: nil, data_to: nil}
 
-  defp read(block, read) do
+  # A tag whose size cannot be read says nothing of where it ends, so nothing in the file is
+  # known to be its padding.
+  defp tag_length(head) do
+    case Id3.tag_bytes(head) do
+      {:ok, length} -> length
+      :none -> 0
+      {:error, _unreadable} -> 0
+    end
+  end
+
+  defp read(block, read, tag) do
     length = byte_size(block)
     zeros = :binary.copy(<<0>>, length)
 
@@ -59,7 +74,11 @@ defmodule Pluteus.Ingest.Forensics do
         else: read
 
     read =
-      if block == zeros, do: %{read | empty: read.empty + length}, else: data(read, block, zeros)
+      cond do
+        block != zeros -> data(read, block, zeros)
+        read.size + length <= tag -> read
+        true -> %{read | empty: read.empty + length}
+      end
 
     %{read | size: read.size + length}
   end
