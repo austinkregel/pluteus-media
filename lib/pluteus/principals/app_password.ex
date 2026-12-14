@@ -2,18 +2,15 @@ defmodule Pluteus.Principals.AppPassword do
   @moduledoc """
   The password a principal signs one app in with (spec-07 §3.2).
 
-  The deployment generates it, so it is never the password a person uses anywhere else.
-  It is twenty characters of a 32-letter alphabet, which is 100 bits, in groups of four
-  that a person can read off one screen and type on another. The alphabet leaves out `i`,
-  `l`, `o` and `u`.
+  Twenty characters from a 32-character alphabet (100 bits), in groups of four. The
+  alphabet omits `i`, `l`, `o` and `u`.
 
-  Two forms of it are stored. The digest finds the credential an app password presented
-  whole belongs to. The sealed form is the password itself, encrypted: the Subsonic
-  protocol's token is `md5(password + salt)`, and checking one needs the password.
+  Two forms are stored: a digest, which finds the credential, and the password sealed,
+  which is needed to check a Subsonic token (`md5(password + salt)`).
 
-  It is sealed with AES-256-GCM under the deployment's key, and the credential's device
-  and principal are authenticated with it, so a sealed password moved onto another
-  credential does not open. One that does not open raises.
+  The sealed form is AES-256-GCM under the deployment's key, with the credential's device
+  and principal authenticated. A sealed password moved onto another credential does not
+  open, and raises.
   """
 
   alias Pluteus.Principals.DeviceCredential
