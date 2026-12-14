@@ -102,7 +102,7 @@ defmodule Pluteus.Dedup do
 
   # A pair sharing both its bytes and an identifier is found by both queries, and
   # keyed on the pair those two rows collide inside one statement. Taking the
-  # first decides which signal is recorded here rather than leaving it to the
+  # first decides which signal is recorded rather than leaving it to the
   # order the database happens to resolve a conflict in, and digest comes first
   # because bytes are the stronger evidence.
   defp found_pairs do
@@ -143,7 +143,7 @@ defmodule Pluteus.Dedup do
 
   # A pair names two holdings, digital items or manifestations, from which every level of a
   # holding is reached, or two agents. A pair of works, of a holding and an agent, or of
-  # anything else, could never be decided, so it is refused here rather than accepted and
+  # anything else, could never be decided, so it is refused rather than accepted and
   # left to raise when someone tries.
   defp decidable(left_id, right_id) do
     case {Agents.agent?(left_id), Agents.agent?(right_id)} do
