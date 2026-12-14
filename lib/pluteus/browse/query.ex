@@ -53,14 +53,24 @@ defmodule Pluteus.Browse.Query do
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
   @enforce_keys [:mode]
-  defstruct mode: nil, facets: %{}, principal_id: nil, term: nil, profile: nil
+  defstruct mode: nil,
+            facets: %{},
+            principal_id: nil,
+            term: nil,
+            profile: nil,
+            continued: nil
 
+  @typedoc """
+  `continued` is the holdings Continue lists, in its order. Where it is nil they are read
+  when needed.
+  """
   @type t :: %__MODULE__{
           mode: String.t(),
           facets: %{String.t() => [String.t()]},
           principal_id: Ecto.UUID.t() | nil,
           term: String.t() | nil,
-          profile: Profile.t() | nil
+          profile: Profile.t() | nil,
+          continued: [Ecto.UUID.t()] | nil
         }
 
   @typedoc """
