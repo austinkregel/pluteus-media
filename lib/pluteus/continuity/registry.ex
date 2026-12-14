@@ -63,7 +63,7 @@ defmodule Pluteus.Continuity.Registry do
   @doc """
   How long [spec-10] §12.4's end-of-item offer stands before it acts.
 
-  §12.4 states no figure, and §20 names no registry for it. The value is held here.
+  Neither §12.4 nor §20 states this figure. It is read from the continuity registry.
   """
   @spec next_member_offer_ms() :: pos_integer()
   def next_member_offer_ms, do: fetch("next_member_offer_ms")
