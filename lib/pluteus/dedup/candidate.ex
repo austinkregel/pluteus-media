@@ -3,28 +3,23 @@ defmodule Pluteus.Dedup.Candidate do
   A pair that one signal suggests may be the same thing, and what a person
   decided about it (spec-03 §8.3).
 
-  The pair is stored in one order, so detecting it again meets this row rather
-  than creating another, and a decision made here is never reopened by a later
-  run.
+  The pair is stored in one order. Detecting it again meets this row. A decision made
+  here is not reopened by a later run.
 
-  One row per pair, whatever raised it. [spec-05] §8.5 makes a candidate matching
-  raised and a candidate a member proposed one kind of thing appearing in one
-  place, so `signal` records the signal that *first* raised the pair rather than
-  every signal that has seen it. A second signal meeting a pair already raised
-  adds nothing, and meeting one already decided must add nothing.
+  One row per pair, whatever raised it ([spec-05] §8.5). `signal` records the signal
+  that first raised the pair. A second signal meeting the pair adds nothing.
 
-  A candidate matching raised carries what [spec-05] §8.5 requires of one: the decision
-  it proposes, the source that suggested it, the match record holding the evidence, and
-  the source's own score where it gave one. It is decided as proposed or as distinct.
+  A candidate matching raised carries the decision it proposes, the source that
+  suggested it, the match record holding the evidence, and the source's own score where
+  it gave one. It is decided as proposed or as distinct.
 
   A level of sameness is proposed where matching equates two res itself ([spec-05]
-  §8.4): the pair is the one the equation was carried out through, decided as proposed by
-  the System principal, so that it is a decided pair like any other and a member's later
-  decision about the two is recorded on the same row. A member may decide such a pair at
-  any level of sameness, or distinct; a proposed association only as proposed or distinct.
+  §8.4), and is decided as proposed by the System principal. A member may decide such a
+  pair at any level of sameness, or distinct; a proposed association only as proposed or
+  distinct.
 
-  A decision at a level of sameness records what it moved, which is what reverses it, and
-  a decision at no level of sameness has nothing to record.
+  A decision at a level of sameness records what it moved. A decision at no level of
+  sameness records nothing.
   """
 
   use Ecto.Schema
@@ -59,7 +54,7 @@ defmodule Pluteus.Dedup.Candidate do
   @type t :: %__MODULE__{}
 
   @doc """
-  The levels a decision may name, which the column's check constraint also holds.
+  The levels a decision may name.
   """
   @spec decisions() :: [atom()]
   def decisions, do: @decisions
@@ -114,7 +109,7 @@ defmodule Pluteus.Dedup.Candidate do
   end
 
   @doc """
-  A decision withdrawn by the person it is theirs to make, which leaves the pair open.
+  Withdraws a decision, leaving the pair open.
   """
   def reopened_changeset(candidate),
     do: change(candidate, decision: nil, decided_by: nil, decided_at: nil, moved: nil)
