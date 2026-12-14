@@ -236,14 +236,14 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
-      assert has_element?(live, "#player-audio", "rus")
-      assert has_element?(live, "#player-audio", "eng")
+      assert has_element?(live, "#player-audio", "Russian")
+      assert has_element?(live, "#player-audio", "English")
 
       # The codec in the household's words for it, and what the container flags say a
       # track is beside its language (§17.4): the English one is marked as commentary.
       assert has_element?(live, "#player-audio", "FLAC")
       assert has_element?(live, "#player-audio", "AAC")
-      assert has_element?(live, ~s|#player-audio-2|, "eng · Commentary")
+      assert has_element?(live, ~s|#player-audio-2|, "English · Commentary")
       refute has_element?(live, "#player-audio", "flac")
     end
 
@@ -470,41 +470,30 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
     # §17.4: a subtitle track says its classification beside its language, which its
     # container flags establish or nothing does, and a track of pictures says so.
-    test "a subtitle track says what kind it is, and that pictures of text cannot be searched",
+    test "a subtitle track says what kind it is, and that pictures of text cannot be shown",
          %{conn: conn, inbox: inbox} do
-      film = a_film(inbox)
-      held = manifestation_of(film)
+      srt = "1\n00:00:00,100 --> 00:00:00,500\nAttention\n"
 
-      acquisition =
-        Repo.one!(
-          from a in Pluteus.Ingest.Acquisition,
-            join: d in DigitalItem,
-            on: d.id == a.digital_item_id,
-            where: d.manifestation_id == ^held
-        )
-
-      subtitles = [
-        %{
-          "kind" => "subtitle",
-          "codec" => "hdmv_pgs_subtitle",
-          "language" => "eng",
-          "disposition" => ["hearing_impaired"]
-        },
-        %{"kind" => "subtitle", "codec" => "subrip", "language" => "fra", "disposition" => []}
-      ]
-
-      acquisition
-      |> Ecto.Changeset.change(streams: acquisition.streams ++ subtitles)
-      |> Repo.update!()
+      film =
+        a_film(inbox, subtitles: [{"eng", "hearing_impaired", :pictures}, {"fre", nil, srt}])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
-      sdh = length(acquisition.streams)
+      assert has_element?(live, "#player-subtitles-3", "English · SDH")
 
-      assert has_element?(live, ~s|#player-subtitles-#{sdh}|, "eng · SDH")
-      assert has_element?(live, ~s|#player-subtitles-#{sdh}|, "Image-based — cannot be searched")
-      assert has_element?(live, ~s|#player-subtitles-#{sdh + 1}|, "fra · Kind unknown")
-      refute has_element?(live, ~s|#player-subtitles-#{sdh + 1}|, "Image-based")
+      assert has_element?(
+               live,
+               ~s|#player-subtitles-3[aria-disabled="true"]|,
+               "image-based, so it cannot be searched or shown here"
+             )
+
+      assert has_element?(
+               live,
+               "#player-subtitles-4:not([aria-disabled])",
+               "French · Kind unknown"
+             )
+
+      refute has_element?(live, "#player-subtitles-4", "image-based")
     end
 
     test "a choice of a selection the player does not draw is refused, not recorded",
@@ -517,9 +506,20 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       Process.flag(:trap_exit, true)
 
-      {{:function_clause, [{PluteusWeb.SurfaceLive, :track_kind, ["volume"], _at} | _rest]},
-       _call} =
-        catch_exit(render_click(live, "choose-track", %{"kind" => "volume", "index" => "0"}))
+      {{:function_clause,
+        [{PluteusWeb.SurfaceLive, :choices, ["volume", _assigns], _at} | _rest]}, _call} =
+        catch_exit(render_click(live, "choose-track", %{"kind" => "volume", "key" => "0"}))
+    end
+
+    test "a track the holding has not got is refused", %{conn: conn, inbox: inbox} do
+      film = a_film(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
+
+      Process.flag(:trap_exit, true)
+
+      {{%RuntimeError{message: "9 is not audio this player offers"}, _stack}, _call} =
+        catch_exit(render_click(live, "choose-track", %{"kind" => "audio", "key" => "9"}))
     end
   end
 
@@ -982,18 +982,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
-    # Placement records what the container declared and nothing else, so a reading that
-    # declares none has none — and the parts a reading in several files is carried by are
-    # where the bytes are, not divisions anybody made.
     test "a reading whose container states no chapters says so", %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil)
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{book}/play")
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
-      assert html =~ ~s|id="listening-chapters-absent"|
-      assert html =~ "It states no chapters, so none are listed."
-      assert html =~ "None stated"
-      refute html =~ ~s|id="listening-chapters"|
+      assert has_element?(live, "#listening-chapters-from", "None stated")
+      refute has_element?(live, "#listening-chapters")
     end
 
     test "a reading in several files says how many, in words", %{conn: conn, inbox: inbox} do
@@ -1002,12 +997,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
       assert has_element?(live, "#listening-held-in", "Two files, played as one")
-
-      assert has_element?(
-               live,
-               "#listening-chapters-absent",
-               "The two files are where the bytes are"
-             )
+      refute has_element?(live, "#listening-chapters")
     end
 
     # Pressing a chapter is asking to be taken there, which the player does by being told
