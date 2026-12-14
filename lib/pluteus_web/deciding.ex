@@ -4,19 +4,15 @@ defmodule PluteusWeb.Deciding do
   §15.4): the levels, each said in the words of what the two are and described by what
   deciding it would do, the name that survives, and the decision itself.
 
-  One control rather than one per surface, because §15.4 makes a decision correctable
-  from wherever it is shown and a person meets the same pair on the findings surface and
-  on the page of the song it made. What differs between them is only what else happens
-  in the transaction — the findings surface clears the report of an equation it replaces
-  — which the caller passes in.
+  The same control is shown wherever a pair is shown (§15.4). What else happens in the
+  transaction is passed in by the caller; the findings surface clears the report of an
+  equation it replaces.
 
   A pair nobody has decided opens with nothing chosen. A decided pair opens on its own
-  decision, which is what a person saying it is not right is disagreeing with, and offers
-  "Not the same" beside the levels.
+  decision. "Not the same" is offered beside the levels.
 
-  A pair of agents has one level, so there is nothing to choose between and the panel
-  says what that level does rather than offering it. It opens on the first name whose
-  record may be kept, since keeping some records is refused (`Pluteus.Dedup.Agents`).
+  A pair of agents has one level, which the panel states. It opens on the first name
+  whose record may be kept; keeping some records is refused (`Pluteus.Dedup.Agents`).
   """
 
   use PluteusWeb, :html
@@ -35,8 +31,9 @@ defmodule PluteusWeb.Deciding do
   @type state :: %{kept: Ecto.UUID.t(), level: Dedup.level() | :distinct | nil, levels: [map()]}
 
   @doc """
-  The panel opened on a pair: the half minted first offered as the name kept, which is
-  the one matching keeps, and the pair's own decision chosen where it has one.
+  Opens the panel on a pair. The first half is offered as the name kept. A pair of
+  agents opens on the first half whose level says something. A decided pair opens on
+  its own decision.
   """
   @spec open(map(), Ecto.UUID.t()) :: state()
   def open(%{kind: :agents} = card, principal_id) do
@@ -60,10 +57,8 @@ defmodule PluteusWeb.Deciding do
   end
 
   @doc """
-  The panel after a person changed what is chosen. Choosing that the two are not the
-  same keeps no name, so the names are not asked for then, and the one chosen before
-  stands for when another level is chosen again; a different name asks again what each
-  level would do, since which half is kept can change what a level admits.
+  Updates the panel after a change to the chosen level or the kept name. The levels are
+  recomputed only when the kept name changes.
   """
   @spec changed(state(), map(), map(), Ecto.UUID.t()) :: state()
   def changed(state, card, params, principal_id) do
@@ -78,9 +73,9 @@ defmodule PluteusWeb.Deciding do
   end
 
   @doc """
-  The level a panel offered, read back from what the form sent: by the registry's own
-  word, against the list, rather than turned into an atom. Not the same is offered only
-  for a pair already decided; anything else sent was never offered, and raises.
+  Reads the level named by the form against the levels offered. No atom is created from
+  it. `"distinct"` is accepted only for a decided pair. Any other value that is not
+  offered raises.
   """
   @spec level!(String.t() | nil, map()) :: Dedup.level() | :distinct | nil
   def level!(nil, _card), do: nil
@@ -95,9 +90,8 @@ defmodule PluteusWeb.Deciding do
   end
 
   @doc """
-  Decides the pair as the person chose, attributed to them, with whatever else the
-  caller does in the same transaction, and answers what to say about it. A pair someone
-  decided while the panel was open is answered as that rather than decided again.
+  Decides the pair as the person chose, attributed to them, in one transaction with
+  `also`. Returns `{:error, :decided_meanwhile}` when someone decided the pair first.
   """
   @spec decide(map(), map(), Ecto.UUID.t(), (-> term())) ::
           {:ok, map()} | {:error, :decided_meanwhile}
@@ -119,8 +113,7 @@ defmodule PluteusWeb.Deciding do
   end
 
   @doc """
-  Decides a pair nobody has decided distinct, which is what "Not the same" on its card
-  does without opening anything.
+  Decides a pair nobody has decided as distinct.
   """
   @spec distinct(map(), Ecto.UUID.t()) :: {:ok, map()} | {:error, :decided_meanwhile}
   def distinct(%{candidate: %Candidate{decision: nil}} = card, principal_id) do
@@ -151,9 +144,8 @@ defmodule PluteusWeb.Deciding do
   defp decision(_decided, id, level, {kept, _other}, principal),
     do: Dedup.redecide(id, level, principal, kept: kept.id)
 
-  # What a decision did, said once it is done, and where to look. A song's page carries
-  # "Not right?" for a decision that made two recordings one song, so that is said where
-  # it is so.
+  # Says what a decision did, and where to look. A song's page carries "Not right?" for a
+  # decision that made two recordings one song.
   defp notice(%{kind: :agents} = card, :distinct, nil) do
     [left, right] = card.halves
 
