@@ -14,8 +14,7 @@ defmodule Pluteus.Catalog.GroupingTest do
 
   describe "§8.3. A release and its tracks are ordered by the whole-part positions" do
     test "the members are the tracks, in position order, and not the media" do
-      # A person asking for a release means its tracks. The disc is how they are
-      # grouped, and the walk is two levels rather than one.
+      # The members are the tracks. The disc is how they are grouped; the walk is two levels.
       %{release: release, tracks: tracks} = a_release(["So What", "Freddie", "Blue"])
 
       assert Grouping.members_of(release) == tracks
