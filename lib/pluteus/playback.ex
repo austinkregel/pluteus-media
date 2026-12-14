@@ -837,6 +837,7 @@ defmodule Pluteus.Playback do
           kind: String.t(),
           codec: String.t(),
           language: String.t() | nil,
+          title: String.t() | nil,
           channels: pos_integer() | nil,
           channel_layout: String.t() | nil,
           default?: boolean(),
@@ -866,8 +867,13 @@ defmodule Pluteus.Playback do
         _no_record_of_the_bytes -> []
       end
 
-    tracks = streams |> Enum.with_index() |> Enum.map(&track/1)
     probe = [asset_id] |> Annotations.current_bodies("probe") |> Map.get(asset_id)
+    titles = titles(probe)
+
+    tracks =
+      streams
+      |> Enum.with_index()
+      |> Enum.map(fn {_, at} = stream -> track(stream, titles[at]) end)
 
     %{
       audio: Enum.filter(tracks, &(&1.kind == "audio")),
@@ -876,12 +882,22 @@ defmodule Pluteus.Playback do
     }
   end
 
-  defp track({stream, index}) do
+  # What each stream of the file is titled, by its place in the file.
+  defp titles(nil), do: %{}
+
+  defp titles(probe) do
+    for {%{"tags" => %{"title" => title}}, at} <- Enum.with_index(probe["streams"]),
+        into: %{},
+        do: {at, title}
+  end
+
+  defp track({stream, index}, title) do
     %{
       index: index,
       kind: stream["kind"],
       codec: stream["codec"],
       language: stream["language"],
+      title: title,
       channels: stream["channels"],
       channel_layout: stream["channel_layout"],
       default?: "default" in Map.fetch!(stream, "disposition"),
