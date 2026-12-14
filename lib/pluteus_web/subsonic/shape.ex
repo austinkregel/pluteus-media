@@ -14,6 +14,7 @@ defmodule PluteusWeb.Subsonic.Shape do
   alias Pluteus.Music
   alias Pluteus.Music.Album
   alias Pluteus.Music.Artist
+  alias Pluteus.Music.Listing
   alias Pluteus.Music.Song
 
   @type context :: %{starred: map(), ratings: map(), plays: map(), bookmarks: map()}
@@ -41,19 +42,13 @@ defmodule PluteusWeb.Subsonic.Shape do
   end
 
   @doc """
-  Every res identifier the albums show, songs and artists included.
+  Every res identifier an album shows, its songs included.
   """
-  @spec ids([Album.t()]) :: [Ecto.UUID.t()]
-  def ids(albums) do
-    Enum.flat_map(albums, fn album ->
-      [album.id | Enum.map(album.songs, & &1.id)] ++
-        Enum.map(album.artists, & &1.id) ++
-        for(song <- album.songs, artist <- song.artists, do: artist.id)
-    end)
-  end
+  @spec ids(Album.t()) :: [Ecto.UUID.t()]
+  def ids(%Album{} = album), do: [album.id | Enum.map(album.songs, & &1.id)]
 
-  @spec song(Song.t(), Album.t(), context()) :: map()
-  def song(%Song{} = song, %Album{} = album, context) do
+  @spec song(Song.t(), Listing.t(), context()) :: map()
+  def song(%Song{} = song, %Listing{} = album, context) do
     genres = Music.genres(song)
     stream = Music.audio_stream(song)
     {play_count, last_played} = Map.get(context.plays, song.id, {0, nil})
@@ -120,13 +115,11 @@ defmodule PluteusWeb.Subsonic.Shape do
   defp bookmark_seconds(position_ms), do: div(position_ms, 1000)
 
   @doc """
-  An album as an ID3 album, with its songs where `songs?`.
+  An album as an ID3 album.
   """
-  @spec album(Album.t(), context(), boolean()) :: map()
-  def album(%Album{} = album, context, songs?) do
-    first = List.first(album.songs)
-
-    base = %{
+  @spec album(Listing.t(), context()) :: map()
+  def album(%Listing{} = album, context) do
+    %{
       "id" => album.id,
       "name" => album.name,
       "artist" => display(album.artists),
@@ -134,28 +127,36 @@ defmodule PluteusWeb.Subsonic.Shape do
       "artists" => Enum.map(album.artists, &artist_ref/1),
       "displayArtist" => display(album.artists),
       "coverArt" => album.id,
-      "songCount" => length(album.songs),
-      "duration" => album.songs |> Enum.map(&(&1.duration_s || 0)) |> Enum.sum(),
+      "songCount" => album.song_count,
+      "duration" => album.duration_s,
       "created" => timestamp(album.created),
-      "year" => first && Music.year(first),
-      "genre" => first && List.first(Music.genres(first)),
-      "genres" => album_genres(album),
+      "year" => album.year,
+      "genre" => List.first(album.genres),
+      "genres" => Enum.map(album.genres, &%{"name" => &1}),
       "starred" => timestamp(context.starred[album.id]),
       "userRating" => context.ratings[album.id]
     }
+  end
 
-    if songs?,
-      do: Map.put(base, "song", Enum.map(album.songs, &song(&1, album, context))),
-      else: base
+  @doc """
+  An album as an ID3 album with its songs.
+  """
+  @spec album_with_songs(Album.t(), context()) :: map()
+  def album_with_songs(%Album{} = album, context) do
+    listing = Music.listing(album)
+
+    listing
+    |> album(context)
+    |> Map.put("song", Enum.map(album.songs, &song(&1, listing, context)))
   end
 
   @doc """
   An album as a directory entry under its artist.
   """
-  @spec album_child(Album.t(), String.t() | nil, context()) :: map()
-  def album_child(%Album{} = album, parent, context) do
+  @spec album_child(Listing.t(), String.t() | nil, context()) :: map()
+  def album_child(%Listing{} = album, parent, context) do
     album
-    |> album(context, false)
+    |> album(context)
     |> Map.merge(%{
       "parent" => parent,
       "isDir" => true,
@@ -164,13 +165,16 @@ defmodule PluteusWeb.Subsonic.Shape do
     })
   end
 
-  @spec artist(Artist.t(), [Album.t()], context()) :: map()
-  def artist(%Artist{} = artist, albums, context) do
+  @doc """
+  An artist, with how many albums are its own and the first of them as its cover.
+  """
+  @spec artist(Artist.t(), [Ecto.UUID.t()], context()) :: map()
+  def artist(%Artist{} = artist, album_ids, context) do
     %{
       "id" => artist.id,
       "name" => artist.name,
-      "albumCount" => length(albums),
-      "coverArt" => albums |> List.first() |> then(&(&1 && &1.id)),
+      "albumCount" => length(album_ids),
+      "coverArt" => List.first(album_ids),
       "musicBrainzId" => artist.musicbrainz_id,
       "starred" => timestamp(context.starred[artist.id])
     }
@@ -180,26 +184,23 @@ defmodule PluteusWeb.Subsonic.Shape do
   Artists grouped under the first letter of their names, as `getArtists` and
   `getIndexes` give them.
   """
-  @spec index([{Artist.t(), [Album.t()]}], (Artist.t(), [Album.t()] -> map())) :: [map()]
-  def index(artists, shape) do
+  @spec index([{Artist.t(), [Ecto.UUID.t()]}], context()) :: [map()]
+  def index(artists, context) do
     artists
-    |> Enum.group_by(fn {artist, _albums} -> letter(artist.name) end)
+    |> Enum.group_by(fn {artist, _album_ids} -> letter(artist.name) end)
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.map(fn {letter, members} ->
-      %{"name" => letter, "artist" => Enum.map(members, fn {a, albums} -> shape.(a, albums) end)}
+      %{
+        "name" => letter,
+        "artist" =>
+          Enum.map(members, fn {artist, album_ids} -> artist(artist, album_ids, context) end)
+      }
     end)
   end
 
   defp letter(name) do
     first = name |> String.normalize(:nfd) |> String.first() |> String.upcase()
     if first =~ ~r/\A\p{L}\z/u, do: first, else: "#"
-  end
-
-  defp album_genres(album) do
-    album.songs
-    |> Enum.flat_map(&Music.genres/1)
-    |> Enum.uniq()
-    |> Enum.map(&%{"name" => &1})
   end
 
   defp artist_ref(%Artist{} = artist), do: %{"id" => artist.id, "name" => artist.name}
