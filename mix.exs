@@ -75,9 +75,8 @@ defmodule Pluteus.MixProject do
   # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
-      # `pluteus.mount.mark` comes first wherever the application is about to start: a
-      # development tree and a test run own their roots rather than mounting them, so
-      # there is nobody else to place the evidence that they are there.
+      # `pluteus.mount.mark` comes first wherever the application is about to start. A
+      # development tree and a test run own their roots and do not mount them.
       setup: [
         "deps.get",
         "pluteus.mount.mark",
