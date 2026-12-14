@@ -348,7 +348,8 @@ defmodule Pluteus.IngestFixtures do
     * `:film` — a Matroska container of lossy H.264 video and the audio
       streams `audio:` lists as `{language, codec, disposition}`; by default
       Russian FLAC and an English AAC commentary. `track_titles:` gives the
-      audio streams their own titles, in the same order
+      audio streams their own titles, in the same order, and `duration:` is
+      how many seconds it runs, one unless it says
     * `:film_remuxed` — the default `:film` remuxed with its streams in
       reverse order and its audio re-encoded to PCM, as a normalization might
     * `:ffv1` — lossless video with no audio
@@ -442,12 +443,13 @@ defmodule Pluteus.IngestFixtures do
   defp args(:film, opts, _dir) do
     audio = Keyword.get(opts, :audio, [{"rus", "flac", nil}, {"eng", "aac", "comment"}])
     titles = Keyword.get(opts, :track_titles, [])
+    duration = Keyword.get(opts, :duration, 1)
 
     inputs =
       audio
       |> Enum.with_index()
       |> Enum.flat_map(fn {_stream, index} ->
-        ["-f", "lavfi", "-i", "sine=frequency=#{300 + index * 100}:duration=1"]
+        ["-f", "lavfi", "-i", "sine=frequency=#{300 + index * 100}:duration=#{duration}"]
       end)
 
     maps = Enum.flat_map(0..length(audio), &["-map", "#{&1}"])
@@ -461,7 +463,7 @@ defmodule Pluteus.IngestFixtures do
           track_title(index, Enum.at(titles, index))
       end)
 
-    moving() ++
+    moving(opts) ++
       inputs ++ maps ++ ["-c:v", "libx264", "-pix_fmt", "yuv420p"] ++ streams ++ ["-shortest"]
   end
 
