@@ -20,6 +20,9 @@ defmodule PluteusWeb.Subsonic.Authenticate do
   app password answers 44, and a username and app password that do not belong
   together answer 40, which clients take as the cue to ask for them again. A
   revoked app password, and one whose principal is retired, answer the same.
+
+  `getOpenSubsonicExtensions` is answered to a client that has not signed in, and
+  any credential sent with it is not read.
   """
 
   @behaviour Plug
@@ -31,6 +34,9 @@ defmodule PluteusWeb.Subsonic.Authenticate do
   alias PluteusWeb.Problem
   alias PluteusWeb.Subsonic.Response
 
+  # The protocol has a client read this before it signs in, to learn how it may.
+  @public ~w(getOpenSubsonicExtensions getOpenSubsonicExtensions.view)
+
   @impl Plug
   def init(opts), do: opts
 
@@ -38,7 +44,7 @@ defmodule PluteusWeb.Subsonic.Authenticate do
   def call(conn, _opts) do
     if ForwardAuth.from_proxy?(conn) do
       case protocol(conn.params["v"]) do
-        :ok -> authenticate(conn, credential(conn))
+        :ok -> admit(conn)
         {:refuse, code, message} -> refuse(conn, code, message)
       end
     else
@@ -51,6 +57,11 @@ defmodule PluteusWeb.Subsonic.Authenticate do
       |> halt()
     end
   end
+
+  defp admit(%Plug.Conn{path_params: %{"endpoint" => endpoint}} = conn) when endpoint in @public,
+    do: conn
+
+  defp admit(conn), do: authenticate(conn, credential(conn))
 
   # spec-07 §6.8: a client asking for a version this server does not speak is
   # answered 30, which names the server as the one that must upgrade.
