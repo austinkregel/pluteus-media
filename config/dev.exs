@@ -46,6 +46,8 @@ config :pluteus, PluteusWeb.Endpoint,
   # Bound to all interfaces because the server runs inside a container; a
   # loopback bind would only be reachable from within that container.
   http: [ip: {0, 0, 0, 0}],
+  # The identity-asserting proxy's published port, which is where a person opens a page.
+  url: [host: "localhost", port: 4101],
   check_origin: false,
   code_reloader: true,
   debug_errors: true,
@@ -98,6 +100,9 @@ config :pluteus, Pluteus.Ingest, inbox: Path.expand("../inbox", __DIR__)
 config :pluteus, PluteusWeb.ForwardAuth,
   issuer: "http://localhost",
   secret: "development-proxy-secret"
+
+config :pluteus, Pluteus.Principals.AppPassword,
+  key: Base.decode64!("d1s3iR3lZ10xe2o34ZXVbRcMzUx46xhs5Or37knb2gE=")
 
 config :pluteus, announce_onboarding: true
 
