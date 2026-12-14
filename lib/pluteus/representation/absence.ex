@@ -8,15 +8,12 @@ defmodule Pluteus.Representation.Absence do
      *known absent*, carried by an annotation whose subject is a named field
      (spec-02 §6.5). Only a person writes one.
   2. **A finding at the current tool version** — *attempted, failed*. A tool
-     looked and could not, which is a record of what the deployment attempted
-     (spec-04 §9).
+     looked and could not (spec-04 §9).
   3. **Otherwise** the state the caller names: *not held* where the catalog
      itself establishes it — zero digital items (spec-01 §5.2), zero assets
      (spec-01 §5.5) — and *not yet examined* everywhere else.
 
-  **An authored assertion outranks a finding**, which is the precedence spec-01
-  §7.5 gives a person's correction over an automatic match. A tool failing does
-  not unsay what someone established.
+  **An authored assertion outranks a finding** (spec-01 §7.5).
 
   The last three are never inferred from the catalog's silence: a deployment MUST
   NOT report *sought, not found* where nobody has looked.
