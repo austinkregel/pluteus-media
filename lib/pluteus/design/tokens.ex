@@ -12,7 +12,7 @@ defmodule Pluteus.Design.Tokens do
   file does not hold raises. §20 forbids a code path supplying a value a registry
   omits, so there is no lookup here that answers `nil`.
 
-  **Aliases are followed, not flattened away.** A.1.4's tiers are the point: `sys`
+  **Aliases are followed, not flattened away.** A.1.4's tiers: `sys`
   holds roles that reference `base`, and `resolve!/1` walks the chain so a caller
   can ask for a role's value without knowing which primitive answers it, while
   `fetch!/1` returns the token as authored so a lint can see the reference.
