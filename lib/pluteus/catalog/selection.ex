@@ -2,35 +2,25 @@ defmodule Pluteus.Catalog.Selection do
   @moduledoc """
   Which of a work's expressions a principal is given (spec-01 §8.6, [spec-10] §8.1).
 
-  §8.1 requires the primary action resolve to a specific expression without asking, and
-  orders the answers: what the principal chose, then distance from the representative
-  expression, then, where distance does not separate them, the principal's preference among
-  the nearest; where that too is silent, the surface asks once.
+  §8.1 requires the primary action resolve to a specific expression without asking.
+  The answer is taken in this order: what the principal chose, then distance from the
+  representative expression, then the principal's preference among the nearest. Where
+  that too is silent, the surface asks once.
 
-  **What the principal chose.** §8.1's ask-once answer, where one was recorded and the
+  **What the principal chose.** The ask-once answer recorded for the work, where the
   expression it names still realizes the work.
 
-  **What the work is.** `Pluteus.Catalog.Distance`'s ordering, nearest the canonical form
-  first, which §8.6 prefers to container track order "so that 'original audio' derives from
-  what the work is rather than from how the file was muxed". One expression nearest of all
-  answers.
+  **What the work is.** `Pluteus.Catalog.Distance`'s ordering, nearest the canonical
+  form first (§8.6). One expression nearest of all answers.
 
-  **What the principal prefers**, among the expressions equally nearest. Their
-  `audio_language` range, matched against the expression's own resolved name by [RFC4647]
-  basic filtering — the same matching §6.1's language step uses. Placement names each
-  parallel expression of a container by the language of its audio, so the language of the
-  expression is in its nomen rather than among §6.5's attributes: a moving image's
-  significant attributes are aspect ratio and colourization, and every expression of one
-  container shares both.
+  **What the principal prefers**, among the expressions equally nearest: the
+  `audio_language` range, matched against each expression's resolved name by [RFC4647]
+  basic filtering (§6.1). The language of an expression is held in its nomen.
 
-  **Nothing tells them apart.** The first of the nearest by identifier is given, so acting
-  never waits on a choice and the answer is the same across calls as §7.4 requires, and the
-  answer says it is `:tied` and which expressions tie, so the surface says nobody chose it
-  and asks.
+  **Nothing tells them apart.** The first of the nearest by identifier is given, and
+  the answer is `:tied` with the expressions that tie.
 
-  A work with no live expression raises. §8.6's promise that selection is never empty rests
-  on the container's default track always being present, which is a fact about a container
-  and not about a work that has lost its expressions.
+  A work with no expression raises.
   """
 
   import Ecto.Changeset, only: [add_error: 3]
@@ -52,14 +42,11 @@ defmodule Pluteus.Catalog.Selection do
   @typedoc """
   What a principal is given for a work.
 
-  `by` says what answered, which is what §8.6:794 needs: where the resolved expression is
-  not what the principal's preference asked for, the surface indicates it unobtrusively, and
-  it can only do that if it is told. `tied` names the expressions nothing told apart where
-  `by` is `:tied`, the one given among them, and is empty otherwise.
+  `by` says what answered (§8.6:794). `tied` names the expressions that tie where `by`
+  is `:tied`, and is empty otherwise.
 
-  `digital_item` is the file the action would act on, and is nil for a work the household
-  describes but holds no file for (spec-01 §5.2). There is nothing to act on then, and
-  §8.1's action cannot exist however well the expression resolved.
+  `digital_item` is the file the action would act on, and is nil for a work with no
+  file (spec-01 §5.2).
   """
   @type t :: %{
           expression: Expression.t(),
@@ -73,8 +60,7 @@ defmodule Pluteus.Catalog.Selection do
   The expression and digital item a principal is given for a work, and how many other
   expressions there were.
 
-  The count is §8.1's: the alternatives "MUST be reachable in one action from the same place,
-  and that action MUST state how many there are".
+  Alternatives are the other expressions, counted as §8.1 requires.
   """
   @spec for_principal(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: t()
   def for_principal(work_id, principal_id, %Profile{} = profile) do
@@ -102,8 +88,7 @@ defmodule Pluteus.Catalog.Selection do
     }
   end
 
-  # The file the action would act on. Ordered by identifier so a holding carrying several
-  # files resolves to the same one across calls, which §7.4 requires of what a surface shows.
+  # The file the action would act on, first by identifier.
   defp carrier(expression_id) do
     Repo.one(
       from d in DigitalItem,
@@ -117,10 +102,9 @@ defmodule Pluteus.Catalog.Selection do
   end
 
   @doc """
-  Records the answer §8.1 asks for, replacing whatever this principal had chosen.
+  Records the principal's choice for the work, replacing any earlier one.
 
-  Refused where the expression does not realize the work: a choice naming one that does not
-  is a choice the selection would discard on reading it.
+  Refused where the expression does not realize the work.
   """
   @spec choose(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, ExpressionChoice.t()} | {:error, Ecto.Changeset.t()}
@@ -178,8 +162,7 @@ defmodule Pluteus.Catalog.Selection do
     end
   end
 
-  # §8.6's preferred expression. The value the domain reserves narrows nothing, so a principal
-  # who has stated no language falls through to what the work is.
+  # The reserved audio_language value narrows nothing.
   defp preferred(principal_id, profile, expressions) do
     range = Preferences.held(principal_id, "audio_language")
 
