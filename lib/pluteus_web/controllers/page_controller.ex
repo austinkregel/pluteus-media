@@ -37,7 +37,7 @@ defmodule PluteusWeb.PageController do
   end
 
   # Each drawn glyph beside the base-set glyph A.8.6 says it is hardest to tell from, at
-  # every grid. The pairing is the point: A.8.5's own standard is whether a reduction
+  # every grid. A.8.5's own standard is whether a reduction
   # preserves the meaning, and that is a judgement nothing here can make — so the two are
   # rendered side by side at the size where the question is live.
   defp glyphs do
