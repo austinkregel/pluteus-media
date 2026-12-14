@@ -5,10 +5,8 @@ defmodule PluteusWeb.Surface do
   §4.4 requires a surface be declared, forbids inferring one, and leaves it undetermined
   where the device has declared none.
 
-  The declaration belongs to the device. A browser reaching the interface has no device
-  row — those are minted against a client key (spec-07 §4.3) — so the browser profile is
-  the device here and the declaration is a cookie in it, which the server reads before
-  anything is rendered.
+  The declaration belongs to the device. The browser profile is the device here, and the
+  declaration is a cookie in it, which the server reads before anything is rendered.
 
   A cookie carrying a context `distance` does not declare leaves the surface undetermined.
   """
