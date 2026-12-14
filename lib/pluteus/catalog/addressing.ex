@@ -95,8 +95,8 @@ defmodule Pluteus.Catalog.Addressing do
     {address.start_offset, address.end_offset}
   end
 
-  # A page occupies the interval between its own start and the next page's, so
-  # page one of ten begins at zero rather than at a tenth.
+  # A page occupies the interval between its own start and the next page's. Page one
+  # begins at zero.
   defp span(%Address{selector_type: :page, page_number: page_number}) do
     {page_number - 1, page_number}
   end
