@@ -36,9 +36,9 @@ defmodule Pluteus.Repo.Migrations.CreateNomens do
     create index(:nomens, [:res_id])
     create index(:nomens, [:assigner_id])
 
-    # Deliberately not unique. §4.3 requires the catalog to tolerate the same
-    # external identifier appearing on more than one entity, so this index
-    # exists to find them, not to forbid the duplication.
+    # Not unique. §4.3 requires the catalog to tolerate the same external identifier
+    # appearing on more than one entity. This index finds them; it does not forbid the
+    # duplication.
     create index(:nomens, [:scheme, :nomen_string])
   end
 end
