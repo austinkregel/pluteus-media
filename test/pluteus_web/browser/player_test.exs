@@ -171,9 +171,10 @@ defmodule PluteusWeb.Browser.PlayerTest do
       return document.fullscreenElement?.id === "player-stage";
       """)
 
-      assert Browser.evaluate(browser, """
-             return document.querySelector("#player-fullscreen").textContent.trim();
-             """) == "Leave full screen"
+      # The browser says it has changed on a frame after the one it changes in.
+      Browser.await(browser, """
+      return document.querySelector("#player-fullscreen").textContent.trim() === "Leave full screen";
+      """)
 
       # Over the picture, at the foot of the screen, with all of them on it.
       controls = Browser.box(browser, "#player-transport-#{film.res}")
