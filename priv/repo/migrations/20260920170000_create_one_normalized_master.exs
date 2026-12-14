@@ -1,11 +1,9 @@
 defmodule Pluteus.Repo.Migrations.CreateOneNormalizedMaster do
   use Ecto.Migration
 
-  # spec-04 §7: one live asset per digital item, or per part, holds the
-  # Normalized role. A master being replaced is recycled in the same
-  # transaction as its successor takes the role, so the check runs at commit
-  # and counts only assets outside the bin. Restoring a replaced master from
-  # the bin would make two, and is refused rather than allowed to stand.
+  # spec-04 §7: one live asset per digital item, or per part, holds the Normalized role.
+  # The check runs at commit and counts only assets outside the recycle bin. Restoring a
+  # replaced master from the bin is refused.
   def up do
     execute """
     CREATE FUNCTION one_normalized_master() RETURNS trigger AS $$
