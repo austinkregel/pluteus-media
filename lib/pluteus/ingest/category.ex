@@ -36,15 +36,21 @@ defmodule Pluteus.Ingest.Category do
 
   `identified` is what `Pluteus.Ingest.Identify` read from the bytes; `lying_in` — the
   inbox's path or the library root — and `relative` are where the file lies.
+
+  Answers an error, as the kind and the detail of a finding, where a document describing
+  the file cannot be read.
   """
-  @spec decide(map(), Sidecar.lying_in(), String.t()) :: examined()
+  @spec decide(map(), Sidecar.lying_in(), String.t()) ::
+          examined() | {:error, {String.t(), map()}}
   def decide(%{companion_kind: kind} = _identified, _lying_in, _relative) when is_binary(kind),
     do: %{category: Registry.companion_category(kind), container_tags: %{}}
 
   def decide(identified, lying_in, relative) do
-    beside = Sidecar.evidence(lying_in, relative)
-    class = identified.media_class
+    with {:ok, beside} <- Sidecar.evidence(lying_in, relative),
+         do: weighed(identified, beside, relative)
+  end
 
+  defp weighed(%{media_class: class} = identified, beside, relative) do
     %{
       category:
         from_tags(class, Streams.tags(identified.probe)) ||
