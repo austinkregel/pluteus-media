@@ -7,10 +7,8 @@ defmodule Pluteus.Continuity.Registry do
   before returning to the choice of principal.
 
   **The floor and ceiling are proportions for short media and absolute
-  quantities for long ones** (spec-10 §13.2), because a proportion of a long work
-  is not a small amount: five per cent of a nine-hundred-page novel is forty-five
-  pages, which is a real resume. An absolute ceiling is expressed as the time
-  remaining, since "three minutes of credits left" is the fact.
+  quantities for long ones** (spec-10 §13.2). An absolute ceiling is expressed as
+  the time remaining.
   """
 
   alias Pluteus.Registry
@@ -20,9 +18,8 @@ defmodule Pluteus.Continuity.Registry do
   @doc """
   The thresholds for a category: the regime and its values.
 
-  A category whose regime is `"none"` keeps no position — a photograph is looked
-  at rather than got part way through. A category the registry does not name
-  raises, rather than being treated as one that keeps a position.
+  A category whose regime is `"none"` keeps no position. Raises where the registry
+  does not name the category.
   """
   @spec resume_threshold(String.t()) :: map()
   def resume_threshold(category), do: Map.fetch!(fetch("resume_thresholds"), category)
@@ -42,10 +39,8 @@ defmodule Pluteus.Continuity.Registry do
   @doc """
   The heartbeat a reporting session keeps, in milliseconds.
 
-  spec-10 §13.3 measures its idle rule against this directly: a live report from
-  a session that has been silent longer than one interval is ignored. There is no
-  grace multiplier — a second, hidden threshold is harder to reason about than
-  raising this one.
+  spec-10 §13.3 measures its idle rule against this: a live report from a session
+  that has been silent longer than one interval is ignored.
   """
   @spec reporting_interval_ms() :: pos_integer()
   def reporting_interval_ms, do: fetch("reporting_interval_ms")
@@ -68,10 +63,7 @@ defmodule Pluteus.Continuity.Registry do
   @doc """
   How long [spec-10] §12.4's end-of-item offer stands before it acts.
 
-  §12.4 requires the offer "carry a visible interval before it acts" and states no
-  figure, and §20 names no registry for it. It is here because it is a continuity
-  quantity measured in the same unit as the reporting interval beside it, and because a
-  figure in code is one a deployment could not change without a release.
+  §12.4 states no figure, and §20 names no registry for it. The value is held here.
   """
   @spec next_member_offer_ms() :: pos_integer()
   def next_member_offer_ms, do: fetch("next_member_offer_ms")
@@ -84,8 +76,8 @@ defmodule Pluteus.Continuity.Registry do
   def session_silence_ms, do: fetch("session_silence_ms")
 
   @doc """
-  How much of a recording a person hears before it counts as a play, where the deployment
-  is the one counting (spec-07 §6.5): a proportion of it, or a length, whichever is less.
+  How much of a recording a person hears before it counts as a play (spec-07 §6.5): a
+  proportion of it, or a length, whichever is less.
   """
   @spec counts_as_a_play() :: map()
   def counts_as_a_play, do: fetch("counts_as_a_play")
