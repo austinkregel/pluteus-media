@@ -49,7 +49,8 @@ defmodule PluteusWeb.SubsonicConformanceTest do
       extensions = call(context, "getOpenSubsonicExtensions", %{})["openSubsonicExtensions"]
 
       assert Enum.sort(Enum.map(extensions, & &1["name"])) ==
-               ~w(apiKeyAuthentication formPost indexBasedQueue songLyrics)
+               ~w(apiKeyAuthentication formPost indexBasedQueue playbackReport songLyrics
+                  topSongsByArtistId)
 
       assert Enum.all?(extensions, &(&1["versions"] == [1]))
 
