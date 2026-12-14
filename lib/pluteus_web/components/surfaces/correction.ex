@@ -401,7 +401,7 @@ defmodule PluteusWeb.Surfaces.Correction do
     do: "new-" <> (name |> String.downcase() |> String.replace(~r/[^\p{L}\p{N}]+/u, "-"))
 
   # A release's name is not only ever its tags': matching names a release too, so where
-  # its name came from is not said here as theirs.
+  # its name came from is not stated as theirs.
   defp from_words(kind, field, draft, corrected, files) do
     cond do
       not unchanged?(field, draft) ->
