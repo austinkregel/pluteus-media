@@ -2,31 +2,26 @@ defmodule PluteusWeb.Device do
   @moduledoc """
   Which device the browser reaching the interface is ([spec-01] §11.4).
 
-  A position, a play queue and an event are keyed by device, so a surface that can play
-  anything needs one before it renders the control that would. The browser profile is the
-  device, as it already is for §4.4's surface declaration, and a cookie beside that one
-  carries which.
+  A position, a play queue and an event are keyed by device. A surface that can play
+  needs a device before it renders its controls. The browser profile is the device, as
+  for the surface declaration (§4.4); a cookie beside that one carries which.
 
-  The device is assigned, and so is why there is none. A principal who revoked this
-  browser's enrolment has it stay revoked, and the transport says so rather than silently
-  taking a second credential — which would undo the revocation and report nothing.
+  A revoked enrolment stays revoked. The connection is marked `device_revoked` and no
+  device id is assigned.
 
   ## The label is the client's own statement, and the address the proxy's
 
-  A device carries a label naming it (spec-07 §3.2) and there is no route to rename one,
-  so it is derived rather than asked for. Where the client sends Client Hints the label is
-  what the client says about itself, which is structured and needs no parsing. Where it
-  does not, the last product token of the user agent is what browsers conventionally put
-  there — a convention and not a guarantee, which is why a client that states nothing
-  usable is labelled as having stated nothing rather than guessed at.
+  A device's label is derived, as there is no route to rename one (spec-07 §3.2). With
+  Client Hints, the label is the client's own statement of its brand and platform.
+  Without them, the label is the last product token of the user agent. That token is a
+  convention, not a guarantee. A client that states nothing usable is labelled as having
+  stated nothing.
 
   The address comes from `x-real-ip`, which the proxy sets from the connection it accepted.
-  Not the first entry of `x-forwarded-for`: a browser may send that header itself and the
-  proxy appends to it, so its leading entries are the client's own claim. `x-real-ip` is
-  set rather than added, so it is the one the proxy observed.
+  `x-forwarded-for` is not used: a browser may send that header itself and the proxy
+  appends to it, so its leading entries are the client's own claim.
 
-  A label is a display string and never an identifier, so an address that later changes
-  makes a label stale and nothing else.
+  A label is a display string, not an identifier. A changed address leaves the label stale.
   """
 
   @behaviour Plug
@@ -37,17 +32,14 @@ defmodule PluteusWeb.Device do
 
   @cookie "pluteus_device"
 
-  # Three years, as the surface declaration keeps: the same browser profile is the same
-  # device until somebody says otherwise.
+  # Cookie lifetime in seconds: three years.
   @age 94_608_000
 
-  # The brands Client Hints pad the list with, so that a client reading it cannot assume
-  # the list is only real names. Theirs are the ones that are not these.
+  # Padding brands in `sec-ch-ua`, skipped when reading the list.
   @greased ["Not.A/Brand", "Not;A=Brand", "Not)A;Brand", "Not=A?Brand", "Not A;Brand"]
 
-  # The tokens Chromium-based browsers end a user agent with so that sites reading it for
-  # Safari serve them too: Safari's version frozen at 537.36, with Mobile before it on a
-  # phone. Safari itself sends a version of its own, so its token is not one of these.
+  # Compatibility tokens that Chromium-based browsers add to the user agent: `Safari/537.36`,
+  # and `Mobile` on a phone. Safari's own token is not one of these.
   @compatibility ["Safari/537.36", "Mobile"]
 
   @impl Plug
@@ -101,8 +93,7 @@ defmodule PluteusWeb.Device do
     end
   end
 
-  # One entry of `sec-ch-ua` is `"Brand";v="140"`, and the padding entries are there to
-  # stop a reader trusting the shape of the list.
+  # An entry of `sec-ch-ua` is `"Brand";v="140"`.
   defp brand(conn) do
     with hint when is_binary(hint) <- header(conn, "sec-ch-ua") do
       hint
@@ -112,10 +103,8 @@ defmodule PluteusWeb.Device do
     end
   end
 
-  # The convention, where the client offers nothing structured: a user agent ends with the
-  # product token naming the browser, after which a Chromium-based one adds the tokens it
-  # carries for compatibility. A client sending neither has said nothing this can name it
-  # by, and a made-up name would be worse than saying so.
+  # Without Client Hints: the last product token of the user agent that is neither a
+  # parenthesised section nor a compatibility token. A client with none has said nothing.
   defp stated(conn) do
     case header(conn, "user-agent") do
       nil ->
