@@ -3,9 +3,8 @@ defmodule Pluteus.Design.SchemaTest do
   Annex A.1.1: the token file validates against the published schema for the pinned
   version, with no errors, and that validation runs in continuous integration.
 
-  This file asserts the schema half — that what is vendored is the pinned version,
-  unmodified, and resolvable without reaching the network. What validates the token
-  file against it lives with the token file.
+  What is vendored is the pinned version, unmodified, and resolvable without reaching
+  the network.
   """
 
   use ExUnit.Case, async: true
