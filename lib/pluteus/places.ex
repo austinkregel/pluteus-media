@@ -3,10 +3,8 @@ defmodule Pluteus.Places do
   Where a work was made, as the catalog records it (spec-01 §6.3's place of capture), and
   the finer places proposed for it and not yet decided (spec-05 §8.5, §9.7).
 
-  A place is read with the places containing it, outward, so a region is said with its
-  country and a locality with its region and country: the place recorded is what the
-  evidence supported, and the containing places say where that is without claiming
-  anything finer ([spec-10] §5.3).
+  A place is read with the places containing it, outward: a region with its country, and a
+  locality with its region and country ([spec-10] §5.3).
 
   Each place of capture carries the layer it was written in, which is whether a tool or a
   person put it there ([spec-10] §15.3).
@@ -55,12 +53,10 @@ defmodule Pluteus.Places do
 
   @doc """
   Of the given places, those some work is recorded as made in, and where each is: placed
-  where the gazetteer the household holds states it is, and otherwise listed as not
-  placed. A place a person named is one no gazetteer identifies, and a place the snapshot
-  does not hold has no position to read; neither is put anywhere.
+  where the gazetteer states it, and otherwise listed as not placed. A place with no
+  gazetteer identifier, or one the snapshot does not hold, is listed as not placed.
 
-  A place only containing others is none of these: drawn at its gazetteer point it would
-  stand for everything in it, a country as a dot in its middle.
+  A place only containing others is not placed at its gazetteer point.
   """
   @spec mapped([Ecto.UUID.t()]) :: %{placed: [positioned()], unplaced: [Ecto.UUID.t()]}
   def mapped(place_ids) do
@@ -139,8 +135,7 @@ defmodule Pluteus.Places do
     end)
   end
 
-  # The containing places, nearest first. A place recorded as within one it contains is a
-  # catalog that cannot be read, and raises rather than being read as far as it goes.
+  # The containing places, nearest first. A cycle of containing places raises.
   defp within(place, met) do
     refinement = Refinements.name!("place-within-place")
 
