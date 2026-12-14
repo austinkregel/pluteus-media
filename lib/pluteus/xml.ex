@@ -2,52 +2,35 @@ defmodule Pluteus.Xml do
   @moduledoc """
   Reading XML that came from outside the household (spec-04 §11).
 
-  Every document this reads is a document somebody else wrote — a metadata sidecar from
-  the inbox, a publication's own package document — so three properties hold of every
-  reading, and the caller gets none of them wrong by having its own parse:
+  Documents read here come from outside the household: a metadata sidecar from the inbox,
+  a publication's own package document.
 
-    * nothing the document names is opened, and a document that names anything outside
-      itself is refused rather than read. An external entity or an external DTD is a
-      file, or a host, of the document's choosing, and the declaration is what says so: a
-      document that reaches for `/etc/passwd` and comes back with nothing has still
-      reached, and the person is told which document did it. The one exception is a
-      doctype naming a definition the W3C publishes for XHTML, which the ingest registry
-      lists: every book written to XHTML declares one, and it is read without being
-      fetched.
-    * an entity is not expanded into more than it is. Nested entity definitions multiply,
-      so a few hundred bytes can declare gigabytes of text.
-    * the parse runs under a deadline, because a declaration can be refused quickly or
-      slowly and the stage must not wait on which.
+    * Nothing the document names is opened. A document that names anything outside
+      itself is refused. An external entity or an external DTD names a file or a host,
+      and the refusal names what it reached for. The one exception is a
+      doctype naming a W3C XHTML definition listed by the ingest registry, which is read
+      without being fetched.
+    * An entity is not expanded beyond the recursion limit.
+    * The parse runs under a deadline.
 
-  `external_entities` and `entity_recurse_limit` are stated although xmerl 2.1.8 already
-  defaults to them, so that the second property is the deployment's and not the library
-  version's.
+  The bytes handed in are bounded by the caller. The recursion limit does not bound the
+  number of references to an entity.
 
-  A fourth bound is the caller's, and is the load-bearing one: the bytes handed in. The
-  recursion limit bounds nesting, which is the multiplication, and nothing about nesting
-  refuses twenty thousand references to a fifty-byte entity — a million characters from
-  sixty kilobytes.
-
-  What is accumulated is the caller's. This holds no opinion about elements, because a
-  package document's manifest and a sidecar's fields are not the same shape and a reader
-  that served both would be a third shape neither of them wants.
+  What is accumulated is decided by the caller. This module reads no particular element
+  shape.
   """
 
   alias Pluteus.Ingest.Registry
 
-  # One entity naming another is a document a person could write, and no format read
-  # here uses even that. Nesting beyond this is multiplication, and xmerl refuses it at
-  # this depth while the expansion is still small enough to refuse quickly.
+  # No format read here nests entities. xmerl refuses nesting deeper than this.
   @recurse_limit 2
 
-  # Long enough for the largest document a caller's ceiling admits, which expands in a
-  # fraction of a second, and short enough that no stage is held.
+  # Parse deadline, in milliseconds.
   @deadline 5_000
 
   @typedoc """
   Why a document could not be read: it named a resource outside itself, naming which, or
-  it would not parse. A parser's complaint is recorded rather than interpreted, because
-  what is wrong with a hostile document is not a vocabulary this deployment can close.
+  it would not parse. The parser's complaint is kept as text, cut to 500 characters.
   """
   @type refusal ::
           {:names_outside_itself, [String.t()]}
@@ -58,9 +41,8 @@ defmodule Pluteus.Xml do
   Folds a document's events into the caller's state.
 
   The event function is called with xmerl's own event, its location and the state, as
-  `:xmerl_sax_parser` calls one. The two events that say a document names something
-  outside itself never reach it: they are the refusal, and a caller cannot forget to
-  answer for what it is never asked about.
+  `:xmerl_sax_parser` calls one. Events that name something outside the document are not
+  passed to it; they produce a refusal.
   """
   @spec read(binary(), (term(), term(), state -> state), state) ::
           {:ok, state} | {:error, refusal()}
@@ -95,10 +77,8 @@ defmodule Pluteus.Xml do
   end
 
   # A declared external entity, and a doctype naming a system identifier, each name
-  # something the document does not contain. Neither is resolved, and the identifier is
-  # kept so that the refusal says what the document went looking for. A doctype naming one
-  # of the W3C's published XHTML definitions is the form a book's chapter is written in
-  # rather than a reach for anything, and is read; nothing it names is fetched either.
+  # something outside the document. Neither is resolved; the identifier is kept for the
+  # refusal. A doctype naming one of the W3C's XHTML definitions is read, and not fetched.
   defp watching(accumulate, published) do
     fn event, location, {outside, theirs} ->
       case named_outside(event, published) do
