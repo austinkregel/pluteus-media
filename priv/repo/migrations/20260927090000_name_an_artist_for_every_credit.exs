@@ -1,10 +1,8 @@
 defmodule Pluteus.Repo.Migrations.NameAnArtistForEveryCredit do
   use Ecto.Migration
 
-  # spec-01 §3.1. An agent known by the name it performs or is credited under,
-  # of whom it is not yet known whether they are a person or a collective
-  # agent. It is recorded at the superclass because its subclass has not been
-  # determined, rather than guessed at and recorded as fact.
+  # spec-01 §3.1. An agent known by the name it performs or is credited under, whose
+  # subclass (person or collective agent) is not yet determined.
   @kinds ~w(res work expression manifestation item digital_item asset person collective_agent
             artist nomen place time_span address annotation)
   @prior_kinds @kinds -- ~w(artist)
@@ -15,9 +13,8 @@ defmodule Pluteus.Repo.Migrations.NameAnArtistForEveryCredit do
     drop constraint(:res, :kind_must_be_known)
     create constraint(:res, :kind_must_be_known, check: in_list("kind", @kinds))
 
-    # Narrowing an artist is the one change of kind the model permits, and the
-    # store is the authority on that: a write that bypasses the catalog cannot
-    # turn a work into a person, nor widen an agent back to an artist.
+    # Narrowing an artist is the only change of kind permitted. The trigger refuses any
+    # other change, for writes from any path.
     execute """
     CREATE FUNCTION refuse_kind_change() RETURNS trigger AS $$
     BEGIN
@@ -46,19 +43,15 @@ defmodule Pluteus.Repo.Migrations.NameAnArtistForEveryCredit do
     drop constraint(:work_creators, :creator_is_an_agent)
     create constraint(:work_creators, :creator_is_an_agent, check: in_list("agent_kind", @agents))
 
-    # Narrowing an artist to a person or a collective agent changes its kind.
-    # The rows naming it repeat that kind under a composite key, so they follow
-    # the change rather than refuse it, and what was credited to the artist
-    # stays credited to it.
+    # Narrowing an artist to a person or a collective agent changes its kind. The rows
+    # naming it repeat that kind under a composite key and follow the change.
     follow_kind(:credits, :agent_id, true)
     follow_kind(:work_creators, :agent_id, true)
 
     # spec-04 §6.4. The key each artist was created under: its MusicBrainz
-    # artist identifier, or its name where it carries none. The key is unique,
-    # as a release key is, so two placements naming one artist create one
-    # artist. The reference is to res, which survives a purge as a tombstone,
-    # so a key whose artist has gone is recognizable as such rather than
-    # dangling.
+    # artist identifier, or its name where it carries none. The key is unique, so two
+    # placements naming one artist create one artist. The reference is to res, which
+    # survives a purge as a tombstone.
     create table(:artist_keys, primary_key: false) do
       add :key, :text, primary_key: true
       add :artist_id, references(:res, type: :uuid, on_delete: :nothing)
