@@ -58,9 +58,9 @@ defmodule PluteusWeb.SubsonicController do
     end
   end
 
-  # spec-07 §3.4: a key's grant "is checked on every request", and this is the one
-  # point every key-authenticated request passes through. Error 50 is what §6.8
-  # maps "the requesting principal may not" to.
+  # spec-07 §3.4: an app password's grant is checked on every request, and every request
+  # on this surface passes through here. Error 50 is what §6.8 maps "the requesting
+  # principal may not" to.
   defp permitted(conn, surface, endpoint) do
     credential = conn.assigns.credential
 
@@ -82,7 +82,7 @@ defmodule PluteusWeb.SubsonicController do
     do: Response.ok(conn, "openSubsonicExtensions", @extensions)
 
   defp handle("tokenInfo", conn),
-    do: Response.ok(conn, "tokenInfo", %{"username" => conn.assigns.principal.id})
+    do: Response.ok(conn, "tokenInfo", %{"username" => conn.assigns.principal.username})
 
   defp handle(endpoint, conn),
     do: Response.error(conn, 0, "The endpoint #{endpoint} is not provided by this server")
