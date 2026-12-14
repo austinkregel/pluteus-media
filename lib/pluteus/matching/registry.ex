@@ -4,13 +4,11 @@ defmodule Pluteus.Matching.Registry do
   holds, and the order of evidence rank it applies.
 
   **This is the one list of external identifier schemes.** A nomen carrying an identifier
-  is written in one of these, and `Pluteus.Surfaces.Registry.nomen_schemes/0` reads them
-  from here rather than keeping a list of its own, so a scheme cannot be known to one and
-  not the other.
+  is written in one of these. `Pluteus.Surfaces.Registry.nomen_schemes/0` reads them from
+  here.
 
-  A scheme names the level it identifies (§4.1), because a match at one level licenses
-  conclusions about the levels above it and none about those below (§4.3), and a scheme
-  without a level would be an identifier nobody could act on.
+  A scheme names the level it identifies (§4.1). A match at one level licenses conclusions
+  about the levels above it and none below (§4.3).
   """
 
   alias Pluteus.Registry
@@ -24,9 +22,8 @@ defmodule Pluteus.Matching.Registry do
   def schemes, do: "schemes" |> section() |> Map.delete("for") |> Map.keys() |> Enum.sort()
 
   @doc """
-  A scheme's name, where the registry holds it, so a writer names a scheme the registry
-  vouches for. One it does not hold raises, rather than writing an identifier in a scheme
-  nothing can act on.
+  A scheme's name, where the registry holds it. Raises for a scheme the registry does not
+  hold.
   """
   @spec scheme!(String.t()) :: String.t()
   def scheme!(name) do
@@ -97,7 +94,7 @@ defmodule Pluteus.Matching.Registry do
 
   @doc """
   The name a corpus's publisher gives it, which is the name its collective agent is
-  known by (§3.1). A corpus whose entry gives none has not yet supplied anything to name.
+  known by (§3.1).
   """
   @spec name!(String.t()) :: String.t()
   def name!(corpus), do: corpus |> corpus() |> Map.fetch!("name")
@@ -173,8 +170,7 @@ defmodule Pluteus.Matching.Registry do
   A file named for its snapshot's date writes `{stated_on}` where the date goes, and
   `named/2` gives the name a snapshot's file has.
 
-  A corpus whose entry gives none of this is not yet acquirable, and asking raises rather
-  than guessing at an address.
+  A corpus whose entry gives none of this raises when asked.
   """
   @spec fetch!(String.t()) :: %{
           from: String.t(),
