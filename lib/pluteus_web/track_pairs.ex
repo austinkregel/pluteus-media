@@ -3,14 +3,13 @@ defmodule PluteusWeb.TrackPairs do
   The tracks a song's page offers as the same as one of its own, for a person to raise the
   pair and decide it on the findings surface (spec-03 §8.3, [spec-10] §15.4).
 
-  A pair of holdings is two tracks, since a track is the holding every level of sameness is
-  reached from: the song it is of, the recording, the edition and the file. So the page
-  pairs a track of the recording that plays with a track found by what a person types.
+  A pair of holdings is two tracks. Every level of sameness is reached from a track: the
+  song it is of, the recording, the edition and the file. The page pairs a track of the
+  recording that plays with a track found by what a person types.
 
   What is typed reaches songs the way a search does (`Pluteus.Browse.Search.works/2`): by a
-  song's own names and by the names of whoever is credited on it, which is how a person
-  remembers a song. Each song reached offers every track it is held as, said by who
-  performs it and where it is held, since two tracks of one name are told apart by that.
+  song's own names and by the names of whoever is credited on it. Each song reached offers
+  every track it is held as, said by who performs it and where it is held.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -30,14 +29,14 @@ defmodule PluteusWeb.TrackPairs do
   alias Pluteus.Repo
   alias PluteusWeb.Words
 
-  # As many as a finder offers before a person narrows what they typed.
+  # Most offers made for one typed term.
   @offered 8
 
   @doc """
   The tracks the recording that plays is held as, each said by where it is held: the side
   of the pair this page is. A recording held on two releases is one recording held twice,
   and which of the two a pair is about decides what deciding it at the level of an edition
-  or a file joins, so the page asks rather than choosing.
+  or a file joins. The page asks which is meant.
   """
   @spec own(map()) :: [%{id: Ecto.UUID.t(), said: String.t()}]
   def own(%{playing: %{places: places}}) do
@@ -49,8 +48,7 @@ defmodule PluteusWeb.TrackPairs do
   as many as a finder offers, each with the reason it cannot be raised against `this`
   where a decision about the two already stands. Nothing typed offers nothing.
 
-  Answers the offers and how many tracks were found in all, so the finder can say where it
-  offers only the first of them.
+  Answers the offers and how many tracks were found in all.
   """
   @spec offers(Ecto.UUID.t() | nil, [Ecto.UUID.t()], String.t(), Profile.t()) ::
           {[map()], non_neg_integer()}
@@ -144,8 +142,8 @@ defmodule PluteusWeb.TrackPairs do
   defp where(%{track: nil}, album), do: "On #{Words.isolated(album.name)}"
   defp where(song, album), do: "On #{Words.isolated(album.name)}, track #{song.track}"
 
-  # A pair already decided is not raised again, so it is offered as refused rather than
-  # refused once chosen. Nothing is refused before this page's own track is chosen.
+  # A pair already decided is offered as refused. Nothing is refused before this page's own
+  # track is chosen.
   defp refused(nil, _other), do: nil
 
   defp refused(this, other) do
