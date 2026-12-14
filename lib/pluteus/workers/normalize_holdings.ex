@@ -3,9 +3,8 @@ defmodule Pluteus.Workers.NormalizeHoldings do
   One pass of the normalize stage over every placed holding that has no master,
   or whose master is not in its class's standard format (spec-04 §7).
 
-  A holding that gained a master is the first moment a derivative can be made of it,
-  so [spec-10] §11.6's at-ingest profiles are queued from here rather than from
-  placement: generation reads the Normalized master, which placement has not yet
+  The at-ingest profiles ([spec-10] §11.6) are queued from here, once a holding has a
+  master. Generation reads the Normalized master, which placement has not yet
   established.
   """
 
