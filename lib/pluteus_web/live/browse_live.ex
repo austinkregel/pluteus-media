@@ -28,6 +28,7 @@ defmodule PluteusWeb.BrowseLive do
   alias Pluteus.Bulk
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Consumption
   alias Pluteus.Design.World
   alias Pluteus.Places
   alias Pluteus.Playback
@@ -38,6 +39,7 @@ defmodule PluteusWeb.BrowseLive do
   alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
   alias PluteusWeb.Interface
+  alias PluteusWeb.LeftOff
   alias PluteusWeb.Members
   alias PluteusWeb.Native
   alias PluteusWeb.Picture
@@ -255,10 +257,33 @@ defmodule PluteusWeb.BrowseLive do
   # in the bar, which is a LiveView of its own: a surface starts something and says so on
   # the principal's own topic rather than rendering the result itself.
   @impl Phoenix.LiveView
-  def handle_event("play", %{"res" => work_id}, socket) do
-    if Surfaces.watched?(socket.assigns.surface.categories[work_id]),
+  def handle_event("play", %{"res" => id}, socket) do
+    %{work_id: work_id, category: category} = opened(socket.assigns.surface, id)
+
+    if Surfaces.watched?(category),
       do: {:noreply, push_navigate(socket, to: ~p"/works/#{work_id}/play?playing=true")},
       else: {:noreply, sounded(socket, work_id)}
+  end
+
+  # A dismissal is silent (§13.4). Focus moves to the row that takes the dismissed one's
+  # place, or the one before it at the end, or the heading where none is left.
+  def handle_event("dismiss", %{"res" => id}, socket) do
+    %{surface: surface, principal_id: principal_id} = socket.assigns
+
+    unless surface.continue != nil and id in surface.entries,
+      do: raise(ArgumentError, "#{id} is not a row of Continue")
+
+    {:ok, _dismissal} = Consumption.dismiss(principal_id, id)
+    at = Enum.find_index(surface.entries, &(&1 == id))
+    socket = drawn_again(socket)
+
+    focused =
+      case socket.assigns.surface.entries do
+        [] -> "surface-heading"
+        entries -> "row-#{Enum.at(entries, at) || List.last(entries)}"
+      end
+
+    {:noreply, push_event(socket, "focus-entry", %{id: focused})}
   end
 
   # A facet value is a toggle: pressing it adds it to the query, and pressing it again takes
@@ -345,6 +370,15 @@ defmodule PluteusWeb.BrowseLive do
     {:noreply, undone(socket, id)}
   end
 
+  # What a row opens and plays: the entry itself, or in Continue what the entry goes back
+  # to, which for a series is the episode.
+  defp opened(%{continue: %{} = continue}, id) do
+    %{work: work, category: category} = Map.fetch!(continue, id)
+    %{work_id: work, category: category}
+  end
+
+  defp opened(surface, id), do: %{work_id: id, category: surface.categories[id]}
+
   defp sounded(%{assigns: %{device_id: nil}} = socket, _work_id),
     do: put_flash(socket, :error, unenrolled())
 
@@ -383,8 +417,8 @@ defmodule PluteusWeb.BrowseLive do
     socket |> drawn_again() |> assign(acted: {:done, said}, announcement: said, undo: nil)
   end
 
-  # The surface read again after something here changed what it shows, and the selection
-  # kept to what it still shows.
+  # The surface read again after something here changed what it shows, with the pictures of
+  # what it now shows, and the selection kept to what it still shows.
   defp drawn_again(socket) do
     %{surface: %{query: query}, principal_id: principal, profile: profile, window: window} =
       socket.assigns
@@ -396,6 +430,7 @@ defmodule PluteusWeb.BrowseLive do
       surface: surface,
       standing: rows_standing(surface),
       shown_assets: shown_assets(surface),
+      pictures: pictures(socket.assigns.live_action, surface),
       changed: changed(surface, socket.assigns)
     )
     |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
@@ -490,7 +525,12 @@ defmodule PluteusWeb.BrowseLive do
     >
       <div :if={@live_action == :search} id="search" class="mx-auto w-full px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
-        <.results :if={@surface} surface={@surface} pictures={@pictures} />
+        <.results
+          :if={@surface}
+          surface={@surface}
+          pictures={@pictures}
+          device_id={@device_id}
+        />
       </div>
 
       <div :if={@live_action != :search} id="browse" class="mx-auto w-full px-4 py-10 sm:px-6">
@@ -511,6 +551,7 @@ defmodule PluteusWeb.BrowseLive do
           changed={Enum.reject(@changed, &(&1.id == @undo))}
           principal_id={@principal_id}
           principal_name={@principal_name}
+          device_id={@device_id}
           profile={@profile}
         />
       </div>
@@ -954,12 +995,17 @@ defmodule PluteusWeb.BrowseLive do
   attr :changed, :list, default: [], doc: "the changes made here before it, not undone"
   attr :principal_id, :string, required: true
   attr :principal_name, :string, default: nil
+  attr :device_id, :string, default: nil, doc: "the device this page is open on"
   attr :profile, :any, required: true
 
   defp rows(assigns) do
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">
+      <h1
+        id="surface-heading"
+        tabindex="-1"
+        class="text-title-lg font-medium text-on-surface-strong"
+      >
         {showing(@surface)}{made_when(@surface.query)}
       </h1>
       <p id="rows-standing" class="mt-1 text-body-sm text-on-surface-muted">
@@ -1089,7 +1135,10 @@ defmodule PluteusWeb.BrowseLive do
           <li :for={{id, at} <- Enum.with_index(@surface.entries, 1)}>
             <.row
               res={id}
-              at={Members.path(%{work_id: id, category: @surface.categories[id]})}
+              at={@surface |> opened(id) |> Members.path()}
+              plays?={plays?(@surface, id)}
+              left_off={@surface.continue && Map.fetch!(@surface.continue, id)}
+              device_id={@device_id}
               name={Map.fetch!(@surface.names, id)}
               category={@surface.categories[id]}
               members={@surface.members[id]}
@@ -1110,13 +1159,28 @@ defmodule PluteusWeb.BrowseLive do
       </div>
     </div>
 
-    <p :if={@surface.entries == []} class="text-body-md text-on-surface-muted">
-      Nothing is held that is all of these at once. Removing one of them will widen it.
+    <p :if={@surface.entries == []} id="rows-none" class="text-body-md text-on-surface-muted">
+      {none_listed(@surface.query)}
     </p>
 
-    <.facet_groups surface={@surface} />
+    <.facet_groups
+      :if={@surface.entries != [] or narrowed?(@surface)}
+      surface={@surface}
+    />
     """
   end
+
+  defp none_listed(query) do
+    if Query.narrowed?(query),
+      do: "Nothing is held that is all of these at once. Removing one of them will widen it.",
+      else: none_in(query.mode)
+  end
+
+  defp none_in("continue"),
+    do: "You are part way through nothing. Anything you stop before its end is listed here."
+
+  defp none_in("recently_added"), do: "Nothing is held."
+  defp none_in("sets"), do: "Nobody has made a set."
 
   # §9.3's facet groups beside the results. A.9.3 makes a facet value a toggle button, so
   # each says whether it is on rather than leading somewhere: pressed where the query
@@ -1251,6 +1315,7 @@ defmodule PluteusWeb.BrowseLive do
   # three slots, and the header says what order they are in.
   attr :surface, :map, required: true
   attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
+  attr :device_id, :string, default: nil
 
   defp results(%{surface: %{query: %{term: nil}}} = assigns) do
     ~H"""
@@ -1267,7 +1332,11 @@ defmodule PluteusWeb.BrowseLive do
   defp results(assigns) do
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">
+      <h1
+        id="surface-heading"
+        tabindex="-1"
+        class="text-title-lg font-medium text-on-surface-strong"
+      >
         Searched for “{@surface.query.term}”
       </h1>
       <p id="search-standing" class="mt-1 text-body-sm text-on-surface-muted">
@@ -1280,7 +1349,10 @@ defmodule PluteusWeb.BrowseLive do
         <.row
           position={position(at, @surface)}
           res={id}
-          at={Members.path(%{work_id: id, category: @surface.categories[id]})}
+          at={@surface |> opened(id) |> Members.path()}
+          plays?={plays?(@surface, id)}
+          left_off={@surface.continue && Map.fetch!(@surface.continue, id)}
+          device_id={@device_id}
           name={Map.fetch!(@surface.names, id)}
           category={@surface.categories[id]}
           members={@surface.members[id]}
@@ -1556,6 +1628,10 @@ defmodule PluteusWeb.BrowseLive do
   # §12.1 puts a photograph on a grid rather than in a list, and §12.2 keeps a cover out
   # of one: the photograph is the picture, so a tile asks the holding itself. Where every
   # entry on the surface is a category the registry tiles, the rows become one grid.
+  #
+  # Continue is always rows.
+  defp gridded?(%{continue: %{}}), do: false
+
   defp gridded?(surface) do
     surface.entries != [] and
       Enum.all?(surface.entries, &Surfaces.gridded?(surface.categories[&1]))
@@ -1753,6 +1829,13 @@ defmodule PluteusWeb.BrowseLive do
   attr :at, :string, required: true
   attr :name, :string, required: true
   attr :category, :string, default: nil
+  attr :plays?, :boolean, required: true
+
+  attr :left_off, :map,
+    default: nil,
+    doc: "in Continue, what the row goes back to, from `Pluteus.Browse.Continue.describe/2`"
+
+  attr :device_id, :string, default: nil, doc: "the device this page is open on"
   attr :members, :integer, default: nil
   attr :credited, :list, default: []
   attr :picture, :map, default: nil, doc: "its cover, from `PluteusWeb.Pictures`"
@@ -1778,10 +1861,7 @@ defmodule PluteusWeb.BrowseLive do
   # A selected row carries the engaged ground and the strong starting edge, and the others are
   # padded by the edge's width so nothing moves when one is chosen.
   defp row(assigns) do
-    assigns =
-      assigns
-      |> assign(:mark, mark(assigns.category))
-      |> assign(:plays?, assigns.category != nil and Surfaces.plays?(assigns.category))
+    assigns = assign(assigns, :mark, mark(assigns.category))
 
     ~H"""
     <div class={[
@@ -1824,6 +1904,13 @@ defmodule PluteusWeb.BrowseLive do
           <span class="truncate text-body-sm text-on-surface-muted">
             {said(@in_sets, @credited, @mark, @members, @format)}
           </span>
+          <LeftOff.lines
+            :if={@left_off}
+            id={"left-off-#{@res}"}
+            entry={@left_off}
+            holding={@category}
+            device_id={@device_id}
+          />
           <span :if={@matched} class="truncate text-body-sm text-on-surface-muted">
             Matched “<bdi>{@matched}</bdi>”
           </span>
@@ -1848,8 +1935,30 @@ defmodule PluteusWeb.BrowseLive do
       >
         <.icon name="hero-play-mini" />
       </button>
+
+      <button
+        :if={@left_off}
+        type="button"
+        id={"dismiss-#{@res}"}
+        phx-click="dismiss"
+        phx-value-res={@res}
+        aria-label={"Dismiss #{Words.isolated(@name)}"}
+        class={[
+          "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
+          "rounded-md text-on-surface-muted hover:bg-fill-subtle-strong"
+        ]}
+      >
+        <.icon name="hero-x-mark-mini" />
+      </button>
     </div>
     """
+  end
+
+  # Whether what the row opens runs against a clock. One no kind is recorded for is not
+  # offered as something to play.
+  defp plays?(surface, id) do
+    %{category: category} = opened(surface, id)
+    category != nil and Surfaces.plays?(category)
   end
 
   # Where an entry is in the window, and how many there are in all.
