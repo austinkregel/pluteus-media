@@ -2,56 +2,38 @@ defmodule Pluteus.Design.Build do
   @moduledoc """
   Generates the interface stylesheet from the token file (Annex A.10).
 
-  A.1.2 draws the division this rests on: "The token file is the source of truth for
-  values; the build is the source of truth for expressions." Nothing here invents a
-  value, and nothing in the token file carries an expression.
+  Values come from the token file; expressions come from this build (A.1.2). Nothing
+  here invents a value, and the token file carries no expression.
 
-  A.10.1 requires three layers, in order, and the order is the whole mechanism:
+  Three layers, in order (A.10.1):
 
   1. **Primitives in the theme layer**, where they generate utilities. Under
      Tailwind's own namespaces, so `--color-grey-03` yields `bg-grey-03` and the one
-     `--spacing` base yields the entire spacing scale — which is also why A.4.1's
-     "a density change is one number" needs no second token set.
+     `--spacing` base yields the entire spacing scale.
   2. **Semantic and context values outside the theme layer**, on the root and on
      context scopes, so they can be rebound at runtime. This is where the five
      modifiers land, each as an attribute selector.
   3. **Semantic names registered in the theme layer as references** to those runtime
-     variables, with the `inline` keyword. A.10.1: "Without it the build copies the
-     value at compile time and the runtime rebinding in layer 2 silently has no
-     effect. The failure mode is that the context attribute does nothing, with no
-     error."
+     variables, with the `inline` keyword. Without it the build copies the value at
+     compile time, and the rebinding in layer 2 has no effect.
 
-  The consequence A.10.1 states, and the reason a value is cheap to try: "one
-  attribute on the document root reassigns the whole spacing scale, the whole type
-  scale and the whole palette with no rebuild."
+  One stylesheet is emitted. `far` is a resolver context emitted into it (A.10.3).
 
-  A.10.3 settles that there is one stylesheet and not two: `far` "needs no second
-  artefact and no second carrier. It is a resolver context like the other four,
-  emitted into the same stylesheet." The deployment ships no client of its own, so
-  there is nowhere else for a definition to go.
-
-  A CSS variable's name is a mechanical rendering of the token's path and never a
-  second vocabulary: `sys.color.border.component` becomes
-  `--sys-color-border-component`. A prettier parallel name would be one more thing
-  to keep in step, which is what A.1.4 and A.11 exist to prevent.
+  A CSS variable's name is a mechanical rendering of the token's path:
+  `sys.color.border.component` becomes `--sys-color-border-component`.
   """
 
   alias Pluteus.Design.Faces
   alias Pluteus.Design.Tokens
 
-  # A.10.2: breakpoints are literal and not variables, because a custom property is
-  # not a legal value in a media query condition. Tailwind substitutes these into the
-  # media queries it generates, so declaring them here keeps them literal where it
-  # counts. The `far` context has none — a single-column, shelf-based layout — which
-  # is a layout question rather than a token one.
+  # A.10.2: breakpoints are literal, not variables, since a custom property is not a
+  # legal value in a media query condition. The `far` context has none.
   @breakpoints [{"sm", "40rem"}, {"md", "48rem"}, {"lg", "64rem"}, {"xl", "80rem"}]
 
-  # Which Tailwind namespace each primitive category belongs in, so that declaring it
-  # generates utilities — A.10.1's layer 1 is explicit that primitives do. That
-  # utilities exist for them is not permission to use them: A.1.4 confines templates,
-  # component code and component styles to `sys`, and the lint A.1.5 requires is what
-  # enforces it. A category absent here is emitted under its own path and generates
-  # nothing, which is right for a value no utility should exist for.
+  # The Tailwind namespace each primitive category generates utilities in (A.10.1).
+  # Templates, component code and component styles use `sys` only (A.1.4), enforced by
+  # the lint in A.1.5. A category absent here is emitted under its own path and generates
+  # no utility.
   @namespaces %{
     "grey" => "color",
     "hue" => "color",
@@ -60,46 +42,33 @@ defmodule Pluteus.Design.Build do
     "space" => "spacing"
   }
 
-  # The media feature each context answers to, where one exists. A person who has
-  # asked their system for a light theme, more contrast or less motion has already
-  # said so, and the interface must honour it before any script runs — so each
-  # context is emitted a second time under its query, guarded by the absence of the
-  # resolved attribute. Once a script has resolved the modifier the attribute is
-  # present, the query stops applying, and the recorded choice wins.
+  # The media feature each context answers to. Each such context is emitted a second
+  # time under its query, guarded by the absence of the resolved attribute. Once a
+  # script has resolved the modifier, the attribute is present and the query no longer
+  # applies.
   #
-  # `density` and `distance` have no media feature. There is no system signal for how
-  # far away a person is sitting, which is why A.1.6 leaves both to be chosen.
+  # `density` and `distance` have no media feature.
   @queries %{
     {"theme", "light"} => "(prefers-color-scheme: light)",
     {"contrast", "more"} => "(prefers-contrast: more)",
     {"motion", "reduced"} => "(prefers-reduced-motion: reduce)"
   }
 
-  # A.2.7: under forced colours the semantic tier is rebound once to system colour keywords,
-  # in their defined pairs, and every component follows with no work of its own. A keyword
-  # is not a value the token format can hold — its colour is the person's, chosen outside
-  # the page — so the binding is an expression of the build's, keyed by role.
+  # A.2.7: under forced colours each colour role is rebound to a system colour keyword,
+  # in the pair the role is drawn in. A ground takes the keyword of its ink's pair. The
+  # binding is keyed by role, since a keyword is not a token value.
   #
-  # Each role takes the keyword of the pair it is drawn in, and a ground takes the keyword
-  # its ink's pair names. A surface and a subtle fill both carry `on.surface` ink, so both
-  # are Canvas under CanvasText — a subtle fill bound to ButtonFace would sit under an ink
-  # bound to CanvasText, which is no pair at all; the browser's own mapping already draws a
-  # native button as ButtonFace, from its element. A solid and its ink are Highlight and
-  # HighlightText, and A.6 names two more — a boundary binds to ButtonBorder and a focus
-  # indicator to Highlight. A class or status colour is a solid with an `on` pair and is
-  # also drawn as an ink on a surface, so it takes CanvasText with Canvas for its own ink:
-  # the Canvas pair either way round. What tells the classes and the statuses apart under
-  # forced colours is the glyph and the words each already carries (A.2.6, §17.9).
+  # A surface and a subtle fill are Canvas, with CanvasText ink. A solid and its ink are
+  # Highlight and HighlightText. A boundary binds to ButtonBorder and a focus indicator to
+  # Highlight (A.6). A class or status colour is a solid with an `on` pair and is also an
+  # ink on a surface: it takes CanvasText, with Canvas for its own ink. The glyph and the
+  # words each carries tell classes and statuses apart under forced colours (A.2.6,
+  # §17.9).
   #
-  # A class, status or solid role is a ground and an ink at once, which no single keyword
-  # can be under the browser's backplate: a forced-colours browser keeps a system colour an
-  # author states, and draws a Canvas plate behind text, so Canvas ink on a CanvasText solid
-  # vanishes into its own plate. So whatever is drawn on such a solid opts out of the
-  # adjustment (`forced-color-adjust-none`) and renders the pair as bound, light on dark,
-  # with no plate — tiers_test.exs asserts every one does.
+  # A class, status or solid role is a ground and an ink at once. Whatever is drawn on
+  # such a solid sets `forced-color-adjust-none` and renders the pair as bound.
   #
-  # Every colour role is bound, and the build raises on one this does not name, so a role
-  # added to the token file cannot reach forced colours as the author's colour by omission.
+  # Every colour role is bound, and the build raises on one this does not name.
   @forced %{
     "sys.color.border.component" => "ButtonBorder",
     "sys.color.border.component-strong" => "ButtonBorder",
@@ -134,9 +103,8 @@ defmodule Pluteus.Design.Build do
     "sys.color.surface.subtle" => "Canvas"
   }
 
-  # A.3.4's measure. Its unit is not one the format's dimension type admits, and a
-  # measure is a maximum width rather than a spacing step, so it belongs in the
-  # namespace that yields `max-w-` and not the one every other `sys.size` role goes to.
+  # A.3.4's measure. Its unit is not one the dimension type admits, and it is a maximum
+  # width (`max-w-`), not a spacing step.
   @measure "sys.size.measure"
 
   @doc """
@@ -179,11 +147,7 @@ defmodule Pluteus.Design.Build do
   end
 
   @doc """
-  Writes the stylesheet where Tailwind's input imports it from.
-
-  Under `assets/css/` rather than `priv/`, because Tailwind's watcher rebuilds from
-  what it can see there, which is what makes editing a value a live change rather
-  than a rebuild.
+  Writes the stylesheet where Tailwind's input imports it from, under `assets/css/`.
   """
   @spec write!() :: Path.t()
   def write! do
@@ -243,10 +207,8 @@ defmodule Pluteus.Design.Build do
     """
   end
 
-  # The locals a role's metrics are applied over are that role's own. Adjusting a serif
-  # face's metrics onto Arial would render the reading face as a sans and take precedence
-  # over the Georgia that sits later in `sys.type.family.serif`, so each role names the
-  # faces a desktop and the container are actually likely to hold for it.
+  # The locals a role's metrics are applied over are that role's own: each names the faces
+  # a desktop and the container are likely to hold.
   defp locals("sans") do
     ~s|local("Arial"), local("Helvetica Neue"), local("Liberation Sans"), local("DejaVu Sans")|
   end
@@ -261,9 +223,7 @@ defmodule Pluteus.Design.Build do
     if percentage == Float.round(percentage), do: "#{round(percentage)}%", else: "#{percentage}%"
   end
 
-  # An axis bound arrives from the manifest as a float because that is what the face
-  # declares; CSS takes a weight as a number, and 100.0 is not one a stylesheet should
-  # carry.
+  # An axis bound arrives from the manifest as a float and is written as an integer.
   defp bound(number) when is_float(number), do: number |> round() |> Integer.to_string()
   defp bound(number) when is_integer(number), do: Integer.to_string(number)
 
@@ -317,10 +277,8 @@ defmodule Pluteus.Design.Build do
 
     breaks = Enum.map(@breakpoints, fn {name, at} -> "  --breakpoint-#{name}: #{at};" end)
 
-    # Tailwind's own theme is cleared first, so the only names a utility can be built
-    # from are the design language's. A.1.4 confines templates to `sys` and the lint
-    # A.1.5 requires is what enforces that; this is why a template reaching for a
-    # colour the language does not hold finds no utility to reach with.
+    # Tailwind's own theme is cleared first, so only the design language's names generate
+    # utilities. The lint in A.1.5 enforces that templates use `sys`.
     reset = [
       "  /* Tailwind's default theme, cleared: A.1.4 admits no third vocabulary. */",
       "  --*: initial;",
@@ -355,8 +313,8 @@ defmodule Pluteus.Design.Build do
     block(":root", root ++ declarations)
   end
 
-  # Layer 2's context scopes. An attribute on the document root, outside the region
-  # the server patches, so it survives navigation (A.10.1).
+  # Layer 2's context scopes, on the document root, outside the region the server
+  # patches (A.10.1).
   defp contexts do
     Enum.map_join(Tokens.overrides(), "\n", fn {modifier, name} ->
       context(modifier, name) <> preference(modifier, name)
@@ -367,16 +325,15 @@ defmodule Pluteus.Design.Build do
     block(~s(:root[data-#{modifier}="#{name}"]), overrides(name))
   end
 
-  # The same context under its media feature, for a person whose system already
-  # carries the preference and whose browser has no script to resolve it.
+  # The same context under its media feature, for when no script has resolved it.
   defp preference(modifier, name) do
     case @queries[{modifier, name}] do
       nil ->
         ""
 
       query ->
-        # A colour is two declarations in one string — the sRGB fallback then the OKLCH —
-        # so the nesting is applied per line rather than per declaration.
+        # A colour is two declarations in one string (sRGB fallback, then OKLCH), so the
+        # nesting is applied per line.
         declarations =
           overrides(name)
           |> Enum.join("\n")
@@ -395,32 +352,24 @@ defmodule Pluteus.Design.Build do
       |> Enum.sort()
       |> Enum.map(fn {path, token} -> declaration(path, token, name) end)
 
-    # A.3.3: `far` changes the root size, which is not a token because the anchor the
-    # whole rem scale resolves against cannot itself be expressed in rem.
+    # A.3.3: `far` changes the root size, which is not a token: the anchor cannot itself be
+    # expressed in rem.
     extra = if name == "far", do: ["  --root-size: 32px;"], else: []
 
     extra ++ declarations
   end
 
-  # A.3.6 makes the theme long-form text is read in a choice of its own, so a person may
-  # read light prose on a dark interface. Each theme context is therefore emitted against
-  # a region as well as against the document root, with the same values read from the same
-  # file: the ramp a region carries is the one the root would carry under that theme.
+  # Each theme context is emitted against a reading region as well as against the document
+  # root, with the same values read from the same file (A.3.6).
   #
-  # A descendant of `:root` rather than a bare attribute, so a region outweighs the theme
-  # the root carries — at equal specificity the root's context would win on source order
-  # for whichever of the two came last.
+  # A descendant of `:root`, so a region outweighs the theme the root carries.
   #
-  # A.2.3 makes dark the theme the language is authored in: it overrides nothing, so its
-  # region block is every value another theme reassigns, put back to what the token file
-  # authored.
+  # Dark overrides nothing (A.2.3). Its region block restores every value another theme
+  # reassigns, to what the token file authored.
   #
-  # A theme moves the primitives, and a region restating the primitives alone moves nothing
-  # anyone sees: a custom property's `var()` is resolved on the element that declares it, so
-  # a role declared on the root names the root's primitive however the region below rebinds
-  # it. So each region restates every colour role as well, which resolves them against the
-  # region's own ramp — and a context that moves a role, as `contrast: more` does, is
-  # restated against regions too, or a region would quietly drop it.
+  # Each region restates every colour role, so the roles resolve against the region's own
+  # ramp: a custom property's `var()` resolves on the element that declares it. Contexts
+  # that move a role, such as `contrast: more`, are restated against regions too.
   defp reading_themes do
     roles = colour_declarations(Tokens.all())
 
@@ -476,8 +425,7 @@ defmodule Pluteus.Design.Build do
     |> Enum.map(fn {path, token} -> declaration(path, token, context) end)
   end
 
-  # Every path any theme context reassigns, which is what a region returning to the
-  # authored theme has to state.
+  # Every path a theme context reassigns.
   defp themed_paths do
     for {"theme", name} <- Tokens.overrides(),
         {path, _token} <- Tokens.all(name),
@@ -494,11 +442,10 @@ defmodule Pluteus.Design.Build do
     |> Enum.map(fn {path, token} -> declaration(path, token) end)
   end
 
-  # A.2.7's rebinding, after every context and region so it is the last word on each role.
-  # Each selector is one class step heavier than the heaviest that rebinds a role where it
-  # applies — `:root[data-contrast]` on the root, `:root[data-contrast] [data-reading-theme]`
-  # in a region — so a person who has asked for more contrast, or for a reading theme, and
-  # whose system forces colours gets the system's colours there too.
+  # A.2.7's rebinding comes after every context and region, so it is the last word on each
+  # role. Each selector is one class step heavier than the heaviest that rebinds a role
+  # where it applies: `:root[data-contrast]` on the root, and
+  # `:root[data-contrast] [data-reading-theme]` in a region.
   defp forced do
     declarations =
       forced_colours()
@@ -522,8 +469,7 @@ defmodule Pluteus.Design.Build do
         do: path
   end
 
-  # Layer 3. The `inline` keyword is load-bearing: without it the value is copied at
-  # compile time and layer 2's rebinding silently does nothing.
+  # Layer 3. Registered with `inline`: without it layer 2's rebinding has no effect.
   defp registrations do
     declarations =
       "sys"
@@ -544,10 +490,8 @@ defmodule Pluteus.Design.Build do
       "  --spacing: var(--sys-spacing-base);"
     ]
 
-    # A.4.2's target floors and A.4.1's control height, in the namespace that gives
-    # them utilities. Without this a component reaching a target floor has to write the
-    # variable out by hand, and A.4.2's minimum becomes something each one remembers
-    # rather than something it asks for by name.
+    # A.4.2's target floors and A.4.1's control height, in the namespace that gives them
+    # utilities.
     sizes =
       [
         "",
@@ -561,8 +505,7 @@ defmodule Pluteus.Design.Build do
         end)
 
     # A.4.4's inset, registered so a surface's outermost element asks for its edge by
-    # name. It is in layer 3 because `distance` rebinds it, so the same template
-    # reaches the television's figures without knowing which surface it is on.
+    # name. `distance` rebinds it, so it is registered in layer 3.
     insets =
       [
         "",
@@ -573,8 +516,7 @@ defmodule Pluteus.Design.Build do
           "  --spacing-#{name}: var(#{variable(path)});"
         end)
 
-    # A measure is a maximum width, so it is registered in the namespace that yields
-    # `max-w-measure` rather than among the spacing scale.
+    # A measure is a maximum width, registered in the namespace that yields `max-w-measure`.
     measure = [
       "",
       "  /* A.3.4's measure, so long-form text asks for its column by name. */",
@@ -617,12 +559,10 @@ defmodule Pluteus.Design.Build do
 
   defp colour?(path, token), do: Tokens.typed(path, token) == "color"
 
-  # A CSS name is a mechanical rendering of a token's path. A primitive is rendered
-  # into the Tailwind namespace its category maps to, because that is what makes a
-  # utility exist for it; the category stays in the name unless the namespace already
-  # says it, so `base.space.200` is `--spacing-200` and `base.grey.01` is
-  # `--color-grey-01`. A semantic keeps its whole path, so a reader can see which
-  # token a variable came from without a table.
+  # A primitive is rendered into the Tailwind namespace its category maps to. The category
+  # stays in the name unless the namespace already says it, so `base.space.200` is
+  # `--spacing-200` and `base.grey.01` is `--color-grey-01`. A semantic keeps its whole
+  # path.
   @doc """
   The CSS custom property a token path is emitted as.
 
@@ -642,13 +582,11 @@ defmodule Pluteus.Design.Build do
     end
   end
 
-  # One token as one or two declarations. A reference becomes a `var()` of the
-  # primitive it names, which is what keeps layer 2 rebindable: rebinding the
-  # primitive moves every role that points at it.
+  # One token as one or two declarations. A reference becomes a `var()` of the primitive
+  # it names.
   #
-  # An authored colour becomes two declarations, the sRGB fallback then the OKLCH.
-  # A.2.1 requires both be authored and forbids the build computing either, so both
-  # reach the stylesheet and a renderer that cannot read OKLCH keeps the first.
+  # An authored colour becomes two declarations, the sRGB fallback then the OKLCH (A.2.1).
+  # A renderer that cannot read OKLCH keeps the first.
   defp declaration(path, token, context \\ "tokens") do
     name = variable(path)
 
@@ -664,11 +602,8 @@ defmodule Pluteus.Design.Build do
     end
   end
 
-  # A.3.4's measure is the one value in the language whose unit the format cannot carry:
-  # the dimension type admits `px` and `rem` only, and a measure in `ch` is a count of
-  # zero-advances rather than a distance. It is authored as that count and the unit
-  # applied here, against the path rather than inferred from the type, so no other
-  # number acquires a unit by being one.
+  # A.3.4's measure is authored as a count of zero-advances (`ch`), because the dimension
+  # type admits `px` and `rem` only. The unit is applied here, against the path.
   defp bare_unit(@measure), do: "ch"
   defp bare_unit(_path), do: ""
 
