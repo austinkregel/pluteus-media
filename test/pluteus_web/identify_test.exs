@@ -3,10 +3,8 @@ defmodule PluteusWeb.IdentifyTest do
   Who a rendered request is from, on a surface where refusing is not the only answer
   available.
 
-  The design language and §4.4's question are the household's, so those pages answer a
-  request that carries no identity at all. What must not follow from that is a forged or
-  misconfigured proxy header being read as an absent one, which would hand an anonymous
-  render to whoever guessed the header's name.
+  The design language pages answer a request that carries no identity. A present but wrong
+  proxy secret is refused, not read as an absent one.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -21,9 +19,7 @@ defmodule PluteusWeb.IdentifyTest do
       assert conn.status == 200
       assert is_nil(conn.assigns.principal)
 
-      # No attribute at all, so `localStorage` and the stylesheet's media queries are
-      # what decide — which is the household-public behaviour, not a degradation of the
-      # signed-in one.
+      # No attribute is set, so `localStorage` and the stylesheet's media queries decide.
       refute html_response(conn, 200) =~ "data-stored"
     end
   end
@@ -40,9 +36,7 @@ defmodule PluteusWeb.IdentifyTest do
     end
 
     test "the proxy's own secret naming nobody is refused", %{conn: conn} do
-      # The request came through the proxy and the proxy named no identity, which is the
-      # proxy configured wrongly rather than a household-public request. Rendering it
-      # would make a broken deployment look like a working one.
+      # The request came through the proxy, and the proxy named no identity.
       conn = conn |> via_proxy() |> get("/design")
 
       assert conn.status == 401
