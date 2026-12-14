@@ -3,8 +3,8 @@ defmodule PluteusWeb.FindingsLive do
   What a stage could not do, or would not guess about ([spec-04] §9, [spec-10] §16.1), and
   the pairs of holdings nobody has decided (spec-03 §8.3).
 
-  A finding is the household's rather than a principal's, so this is one list and every
-  member sees the same one. Clearing is attributed to whoever cleared it.
+  Findings belong to the household: one list, and every member sees the same one. Clearing
+  is attributed to whoever cleared it.
 
   A pair nobody has decided is a card. "Decide how" opens the levels inside it, each said
   in the words of what the two are and described by what deciding it would do, with the
@@ -18,19 +18,16 @@ defmodule PluteusWeb.FindingsLive do
   decision exactly (`Pluteus.Dedup.redecide/4`): the two separated again, or joined at
   another level, or kept under the other name.
 
-  The other findings are grouped by what went wrong, because a pass that could not do one
-  thing to two hundred files records two hundred findings of one shape, and a list of them
-  in order would bury the other two.
+  Other findings are grouped by what went wrong and by the stage that raised them, one card
+  per group.
 
-  Files not checked within their interval are one card of their own (spec-03 §5.3): not
-  a finding anybody clears, since what ends it is a check, and "Verify now" queues one
-  for each. The card is drawn again as each check finishes.
+  Files not checked within their interval are one card (spec-03 §5.3). It is not cleared;
+  "Verify now" queues a check for each file. The card is drawn again as each check finishes.
 
   Files a check found damaged are a card for each outcome: changed since they arrived;
-  changed in a library root's folders without their size or time changing, which a
-  program that rewrote them may have done; and not readable at all. Nothing here repairs
-  one (spec-03 §5.4). The card says where each is kept, so a person can restore it from
-  the backup copy, and "Check again" asks whether that worked.
+  changed in a library root's folders without their size or time changing; and not readable
+  at all. Nothing here repairs one (spec-03 §5.4). The card says where each is kept, and
+  "Check again" checks it once more.
   """
 
   use PluteusWeb, :surface
@@ -78,8 +75,7 @@ defmodule PluteusWeb.FindingsLive do
      |> gathered()}
   end
 
-  # A pair raised from a selection arrives naming itself, and opens on its levels: the
-  # person came here to decide it.
+  # A pair given in the params opens its levels.
   @impl Phoenix.LiveView
   def handle_params(%{"pair" => id}, _uri, socket) do
     card = card!(socket, id)
@@ -94,12 +90,9 @@ defmodule PluteusWeb.FindingsLive do
   @impl Phoenix.LiveView
   def handle_info({:checked, _asset}, socket), do: {:noreply, gathered(socket)}
 
-  # §5.2's states in its two groups, each with A.8.8's marker, assembled here because A.9.5
-  # admits no glyph name built in a template: a name assembled at render time is invisible
-  # to the stylesheet's build and yields an element with no rule at all.
-  #
-  # *Held* leads, because the other seven are each a way of not being it, and carries no
-  # marker (A.8.8).
+  # The §5.2 states in their two groups, each with its A.8.8 marker. Marker names are built
+  # here rather than in a template: a glyph name assembled at render time is missing from the
+  # stylesheet build and has no rule (A.9.5). *Held* comes first and has no marker (A.8.8).
   defp vocabulary do
     markers =
       Map.new(Glyphs.markers(), fn {state, _contour, _field, _mark} ->
@@ -130,9 +123,7 @@ defmodule PluteusWeb.FindingsLive do
     end
   end
 
-  # Every finding of one kind at one stage, cleared together: what clearing does is the
-  # same for each, so a person who has understood one has understood them all. All of them
-  # or none, so a failure part way does not leave the card saying fewer than it held.
+  # Clears every finding in the group in one transaction, so a failure part way clears none.
   def handle_event("clear-group", %{"key" => key}, socket) do
     group =
       Enum.find(socket.assigns.groups, &(&1.key == key)) ||
@@ -153,8 +144,8 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
 
-  # A check queued for each file not already being checked. The worker admits one check
-  # per file at a time, so one already waiting is the check asked for.
+  # Queues a check for each file not already being checked. The worker runs one check per
+  # file at a time.
   def handle_event("verify-now", _params, %{assigns: %{unverified: %{to_check: []}}}),
     do: raise(ArgumentError, "every file this surface names is being checked already")
 
@@ -167,8 +158,7 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
 
-  # A damaged file checked again, once a person has restored it or made its storage
-  # reachable. Only the outcomes this surface shows, and only files not already waiting.
+  # Checks again the files of a damage outcome this surface shows, except any already waiting.
   def handle_event("check-again", %{"kind" => kind}, socket) do
     damage =
       Enum.find(socket.assigns.damaged, &(Atom.to_string(&1.kind) == kind)) ||
@@ -186,7 +176,7 @@ defmodule PluteusWeb.FindingsLive do
     end
   end
 
-  # An equation's report seen: the equation stands, and nothing more is asked about it.
+  # Clears an equation's report; the equation stands.
   def handle_event("seen", %{"id" => id}, socket) do
     %{finding: finding} = equation!(socket, id)
     {:ok, _cleared} = Ingest.clear_finding(finding.id, socket.assigns.principal_id)
@@ -194,8 +184,8 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> assign(:announcement, "Cleared.")}
   end
 
-  # The levels open with nothing chosen for a pair nobody has decided, and with matching's
-  # own decision chosen for an equation (`PluteusWeb.Deciding.open/2`).
+  # Opens the levels with nothing chosen for a pair, and with matching's decision chosen for an
+  # equation (`PluteusWeb.Deciding.open/2`).
   def handle_event("decide-how", %{"id" => id}, socket) do
     card = card!(socket, id)
     principal = socket.assigns.principal_id
@@ -224,7 +214,7 @@ defmodule PluteusWeb.FindingsLive do
      end)}
   end
 
-  # An equation's decision is replaced and its report cleared in the one transaction.
+  # Clears an equation's report when its decision is made.
   def handle_event("decide", %{"pair" => id} = params, socket) do
     card = card!(socket, id)
     principal = socket.assigns.principal_id
@@ -241,7 +231,7 @@ defmodule PluteusWeb.FindingsLive do
     socket |> card!(id) |> Deciding.distinct(socket.assigns.principal_id) |> decided(socket, id)
   end
 
-  # What a decision did, said once it is done: the card has left, and this says where to.
+  # Removes the card's decision panel and shows what the decision did.
   defp decided({:ok, notice}, socket, id) do
     {:noreply,
      socket
@@ -277,7 +267,7 @@ defmodule PluteusWeb.FindingsLive do
     equated_pairs =
       Map.new(Repo.all(from c in Candidate, where: c.id in ^equated_ids), &{&1.id, &1})
 
-    # Every card at once, so where each half is held is read once for the whole page.
+    # The cards for every pair and equation are built in one call.
     cards =
       (undecided ++ Enum.map(equated_ids, &Map.fetch!(equated_pairs, &1)))
       |> Pairs.cards(profile)
@@ -313,12 +303,9 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   # The files whose latest check found them damaged, one card per outcome: each with the
-  # holding it belongs to and where it is kept, and which a check is already waiting for.
-  #
-  # A file in a library root whose bytes changed is a card apart from one in storage the
-  # deployment owns: its size and modification time are as recorded, or it would not have
-  # been checked, so a tool that rewrote it and set its time back is as likely as damage
-  # (spec-03 §5.4), and what may be done about it differs.
+  # holding it belongs to, where it is kept, and whether a check is already waiting for it.
+  # The rewritten outcome is a mismatched file in a library root, whose size and modification
+  # time are as recorded (spec-03 §5.4).
   defp damaged do
     found = Assets.findings()
     held = found |> Enum.map(& &1.digital_item_id) |> Enum.uniq() |> Affects.items()
@@ -363,9 +350,8 @@ defmodule PluteusWeb.FindingsLive do
     }
   end
 
-  # Newest first within a group, and the fullest group first: what a person is being
-  # asked to look at is whatever there is most of. A group is one kind at one stage, which
-  # is what decides the words it is said in and what clearing it does.
+  # Findings are newest first within a group, and groups are largest first. A group is one kind
+  # at one stage.
   defp grouped(findings, affects) do
     findings
     |> Enum.group_by(&{&1.stage, &1.kind})
@@ -386,8 +372,7 @@ defmodule PluteusWeb.FindingsLive do
     |> Enum.sort_by(& &1.count, :desc)
   end
 
-  # Every holding a finding affects, by the name it is known by and the address it opens
-  # at, resolved for the page rather than per finding.
+  # The name and address of every holding a finding affects, resolved in one pass.
   defp holdings(affected_lists, profile) do
     works =
       for affected <- affected_lists, {:holding, work} <- affected, uniq: true, do: work
@@ -512,7 +497,7 @@ defmodule PluteusWeb.FindingsLive do
   defp counted(1, one, _many), do: "one #{one}"
   defp counted(count, _one, many), do: "#{Words.number(count)} #{many}"
 
-  # Each kind is a clause of its own, so they are set apart by commas before the last.
+  # Clauses are joined with commas, and the last with ", and".
   defp said_together([one]), do: one
 
   defp said_together(clauses),
@@ -522,8 +507,7 @@ defmodule PluteusWeb.FindingsLive do
   attr :deciding, :map, default: nil
   attr :principal_name, :any, required: true
 
-  # One card for a pair nobody has decided and for an equation matching made. Open, it
-  # carries the strong edge, because it is where the page's one decision is being made.
+  # One card for an undecided pair or an equation. An open card has the strong border.
   defp pair(assigns) do
     assigns = assign(assigns, :equation?, not is_nil(assigns.card.candidate.decision))
 
@@ -665,8 +649,8 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # §5.2's eight states, each with its marker (A.8.8). *Held* has none, and its row keeps the
-  # marker's width empty so the names line up.
+  # The §5.2 states with their A.8.8 markers. *Held* has none; its row keeps the marker's width
+  # empty.
   attr :states, :list, required: true
 
   defp vocabulary(assigns) do
@@ -703,13 +687,12 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # As many of what a group affects as its card names before the rest are one press on.
+  # The number of affected holdings a group card names before the rest are behind one control.
   @named 5
 
-  # A.9.3's finding: what was attempted, what happened, what it affects and what may be
-  # done. One card per kind at a stage, because a pass that could not do one thing to two
-  # hundred files is one thing to understand; each finding stays reachable beneath it, with
-  # what was recorded, since that is the part a person reporting it needs.
+  # A.9.3 finding card: what was attempted, what happened, what it affects and what may be
+  # done. One card per kind at a stage; each finding stays reachable beneath it, with what was
+  # recorded.
   attr :group, :map, required: true
   attr :holdings, :map, required: true
 
@@ -808,10 +791,8 @@ defmodule PluteusWeb.FindingsLive do
   defp times(1), do: "finding"
   defp times(_many), do: "findings"
 
-  # A.9.3's finding for files not checked within their interval: the scheduled check that
-  # has not reached them, how many and since when, the holdings they belong to, and the one
-  # thing that ends it. Not checked is not damaged (§16.3), so it carries the overdue glyph
-  # rather than the warning triangle a failure carries.
+  # A.9.3 finding for files not checked within their interval. Not checked is not damaged
+  # (§16.3), so it carries the overdue glyph rather than the warning triangle.
   attr :unverified, :map, required: true
   attr :holdings, :map, required: true
 
@@ -948,10 +929,9 @@ defmodule PluteusWeb.FindingsLive do
   defp checking_said(checking, _files),
     do: "#{Words.capitalized(Words.number(checking))} of them are being checked now."
 
-  # A.9.3's finding for files a check found damaged, one card per outcome. Each file is
-  # named by the holding it belongs to and by where it is kept, because recovering it is a
-  # person putting the backup copy back in that place (spec-03 §5.4); nothing here writes
-  # over it. Damage carries the error glyph and hue the rows' badge does.
+  # A.9.3 finding for files a check found damaged, one card per outcome. Each file is named by
+  # its holding and by where it is kept (spec-03 §5.4); nothing here writes over it. Damage
+  # carries the error glyph and hue.
   attr :damage, :map, required: true
   attr :holdings, :map, required: true
 
