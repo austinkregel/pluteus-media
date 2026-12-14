@@ -570,9 +570,17 @@ defmodule Pluteus.Ingest.Registry do
   A root a format writes for more than one kind of thing is told apart by the fields it
   carries, which the rule names. A document carrying none of them states what the holding
   is called and decides no category.
+
+  `fields_as` is the names the document's fields are read under, where they differ from
+  the names it writes: an album document's `title` is the album's.
   """
   @spec sidecar_document(String.t() | nil, map()) ::
-          %{describes: :holding | :whole, category: String.t() | nil} | nil
+          %{
+            describes: :holding | :whole,
+            category: String.t() | nil,
+            fields_as: %{String.t() => String.t()}
+          }
+          | nil
   def sidecar_document(root, fields \\ %{})
 
   def sidecar_document(nil, _fields), do: nil
@@ -583,7 +591,11 @@ defmodule Pluteus.Ingest.Registry do
         nil
 
       rule ->
-        %{describes: describes(rule["describes"]), category: decides(rule, fields)}
+        %{
+          describes: describes(rule["describes"]),
+          category: decides(rule, fields),
+          fields_as: Map.get(rule, "fields_as", %{})
+        }
     end
   end
 
