@@ -889,6 +889,22 @@ correct; interpolating one draws a shape the audio does not have.
 | Extracted text | normalised text, the substrate for search and for anchors |
 | Word positions | per-word regions on a scan, for overlay and correspondence |
 | Position list | an exhaustive integer index over a publication |
+| Text track | the cues of one subtitle track of a moving image, or of a subtitle file held beside it, as [WEBVTT] |
+
+A text track is a presentation asset per track, addressed by the track's place
+among the file's subtitle tracks. A bitmap track has none (§17.4). It keeps each
+cue's words, times and place in the picture, and its bold, italic and underline.
+It drops the faces, sizes and colours the file asks for, which are the person's
+to set (§17.4), and drawings, which are not words. Its times are the file's own,
+which need not begin at nought. Cues in an encoding the file does not state are
+not guessed at: the track is recorded as unreadable, saying why.
+
+A script may typeset one line as many events: a letter or a syllable each, in
+layers, or one for every frame of a movement. Such a line is one cue, showing
+from its first piece to its last. The script states no spaces for it, so a space
+is read where the gap between two pieces is wider than the letters around it
+account for, by the presentation registry's `letter_widths`. Text at a point
+showing for under a fifth of a second is dropped.
 
 A position list exists because reflowable text has no stable coordinate until
 a viewport exists. It is what makes "a third of the way through" answerable
@@ -1314,9 +1330,13 @@ carry it, and §18.6 keeps it off the television.
 
 A text track MUST carry a classification from §20's registry — captions,
 subtitles, SDH, forced, commentary, unknown — derived from container flags
-where present, with the derivation's source recorded. The picker MUST show the
-classification beside the language, MUST NOT merge distinct classifications of
-one language, and MUST show unknown as unknown rather than guessing.
+where present, with the derivation's source recorded. A subtitle file held
+beside its video has no container, and its name states the same things after the
+video's: `film.en.forced.srt` is English and forced. The first mark naming a
+language is the language, and §20's registry holds the marks that are flags. The
+picker MUST show the classification beside the language, MUST NOT merge distinct
+classifications of one language, and MUST show unknown as unknown rather than
+guessing.
 
 These are different products under one language label. A person who cannot hear,
 offered "English" and given a plain subtitle track, loses every cue the plot
@@ -1326,6 +1346,19 @@ A bitmap subtitle track produces no text. It MUST be labelled as image-based,
 MUST NOT count toward any conformance claim, and MUST NOT be burned into a
 rendition as its only presentation, since that removes the ability to turn it
 off.
+
+**The track in use** is the one the person chose. Until they choose, it is the
+first in the language they prefer subtitles in, or in any where they prefer none,
+taking a track carrying every line before a forced one or a commentary, and then
+one the file marks default before one it does not. A choice carries to the next
+holding played in the same player, where that holding has a track in the same
+language with the same title and flags.
+
+**Whether it is shown** is the person's setting: off, on, or only where the audio
+is foreign. Audio is foreign where its language is not the one they prefer
+subtitles in, or names in where they prefer none, or the deployment's own where
+they prefer neither. Audio in a language nothing recorded is not called foreign.
+Where the setting and what is shown differ, the surface MUST say why.
 
 **[I]** Caption presentation MUST be adjustable by the person, persisted per
 principal (§14.5), and previewed against real content. **[C]** Where a client's
@@ -1690,7 +1723,8 @@ built, and no code path may supply a value a registry omits.**
 | browse modes | the modes of §9.2 and the default and bounding facets of each (§9.3) |
 | category presentation | per spec-04 §6.3 category: the primary surface, the selectors honoured, and the presentation assets required (§12.1) |
 | seek granularities | the small and large position steps of §12.3 |
-| text track classifications | the values of §17.4 |
+| text track classifications | the values of §17.4, the container flags that establish each, and the marks in a subtitle file's name that stand for a flag |
+| languages | each language's tag, the codes a container may name it by, and what it is called |
 | caption presentation | per property of §17.4's caption styling: the values it admits and its default, at least the face, the size, the ground and the edge |
 | accessibility affordances and hazards | the vocabularies of §17.3 |
 | absence field names | the fields an absence assertion may be about, which spec-02 §6.5 requires be drawn from a registry |
@@ -1914,6 +1948,8 @@ An implementation conforms if it satisfies all of the following.
 - **[UAX9]** Unicode Consortium, *Unicode Standard Annex #9: Unicode
   Bidirectional Algorithm*. §2.4's explicit directional isolates are how §7
   sets a nomen's direction from its own script.
+- **[WEBVTT]** W3C, *WebVTT: The Web Video Text Tracks Format*, Candidate
+  Recommendation Draft, for the file §11.5's text track is written as.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
 
 ### 23.2 Informative
