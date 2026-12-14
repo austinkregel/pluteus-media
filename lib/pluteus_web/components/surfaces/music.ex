@@ -5,9 +5,9 @@ defmodule PluteusWeb.Surfaces.Music do
 
   A release is drawn as §8.4's bands in their order — what it is and who made it, what
   can be done with it, the cover, the facts, the tracks, what has been said about it —
-  with the cover placed beside the first three by the grid rather than by the document,
-  so a reader meets the name before the picture. What plays it is the chrome's own
-  transport, which is why audio outlives moving to another surface and a film does not.
+  with the cover placed beside the first three by the grid, not by the document. What
+  plays it is the chrome's own transport: audio continues across a move to another
+  surface, and a film does not.
 
   Pressing a track fills the queue from the release and moves it to that track. Playing
   track four of a release carried by one file is a range-limited play of that file, which
@@ -190,8 +190,8 @@ defmodule PluteusWeb.Surfaces.Music do
     )
   end
 
-  # The label and the date the line shows as the tags gave them; a name is matching's as
-  # often as the tags', so it is said only once the household has corrected it.
+  # The label and the date the line shows as the tags gave them. A name is said only once
+  # the household has corrected it.
   defp stated(corrected, release) do
     shown =
       Enum.filter([:issuer, :issued], fn
@@ -358,8 +358,8 @@ defmodule PluteusWeb.Surfaces.Music do
         "border-[length:var(--sys-border-width-hairline)] border-border-strong"
       ]}
     >
-      <%!-- §17.1: a release whose source bytes are not held is data loss, said where what
-            it is held as would have gone, and for a release held in part, how much. --%>
+      <%!-- §17.1: a release whose source bytes are not held is said where what it is held as
+            would have gone. For a release held in part, how much. --%>
       <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
         <dt class="text-body-sm text-on-surface-muted">Held as</dt>
         <dd :if={@release.held_as != []} class="text-body-md text-on-surface-strong">
@@ -395,8 +395,8 @@ defmodule PluteusWeb.Surfaces.Music do
 
   attr :identified_by, :any, required: true
 
-  # An answer waiting on a person is a value pending a decision rather than an absence, and
-  # it is decided where the findings are.
+  # An answer waiting on a person is a value pending a decision, not an absence. It is
+  # decided on the findings surface.
   defp matched(%{identified_by: :candidate} = assigns) do
     ~H"""
     <.link navigate={~p"/findings"} class="underline underline-offset-4">
@@ -435,8 +435,7 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # A clause per scheme MusicBrainz answers and no catch-all, so a scheme the corpus comes
-  # to answer reaches a person in words rather than as the registry's key.
+  # A clause per scheme MusicBrainz answers, with no catch-all.
   defp scheme("musicbrainz_disc"), do: "Disc ID"
   defp scheme("musicbrainz_release"), do: "Release identifier"
   defp scheme("musicbrainz_release_group"), do: "Release identifier"
@@ -546,8 +545,7 @@ defmodule PluteusWeb.Surfaces.Music do
   attr :playing, :boolean, required: true
   attr :named_by, :any, required: true
 
-  # A track there is nothing to play of says why in its row, in words, rather than being a
-  # press that does nothing or a row told apart by colour alone (§17.9).
+  # A track with nothing to play says why in its row, in words (§17.9).
   defp track(%{refused: refusal} = assigns) when not is_nil(refusal) do
     ~H"""
     <div
