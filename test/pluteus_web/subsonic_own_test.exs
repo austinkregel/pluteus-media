@@ -133,6 +133,61 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
+  describe "reportPlayback records where the key's principal's player is" do
+    test "each state as it is reported, and nothing once it has stopped", context do
+      song = "mediaId=#{context.so_what}&mediaType=song&ignoreScrobble=true"
+
+      ok(context, "reportPlayback?#{song}&positionMs=0&state=starting")
+      assert [%{state: :starting, playback_rate: 1.0}] = Consumption.now_playing(context.ada.id)
+
+      ok(context, "reportPlayback?#{song}&positionMs=100&state=playing&playbackRate=2")
+
+      assert [%{state: :playing, position_ms: 100, playback_rate: 2.0, device_id: device}] =
+               Consumption.now_playing(context.ada.id)
+
+      assert device == context.device
+
+      ok(context, "reportPlayback?#{song}&positionMs=300&state=stopped")
+      assert Consumption.now_playing(context.ada.id) == []
+      assert Events.for_principal(context.ada.id) == []
+    end
+
+    test "a submission leaves a reported timeline standing", context do
+      song = "mediaId=#{context.so_what}&mediaType=song&ignoreScrobble=true"
+      ok(context, "reportPlayback?#{song}&positionMs=100&state=playing")
+      ok(context, "scrobble?id=#{context.so_what}&submission=true")
+
+      assert [%{state: :playing}] = Consumption.now_playing(context.ada.id)
+      assert [%{type: "played"}] = Events.for_principal(context.ada.id)
+    end
+
+    test "a report missing something is 10, one saying nonsense 0, of nothing held 70",
+         context do
+      song = "mediaId=#{context.so_what}&mediaType=song"
+
+      assert code(context, "reportPlayback?mediaId=#{context.so_what}") == 10
+      assert code(context, "reportPlayback?#{song}&positionMs=1") == 10
+      assert code(context, "reportPlayback?#{song}&state=playing") == 10
+      assert code(context, "reportPlayback?#{song}&positionMs=1&state=humming") == 0
+      assert code(context, "reportPlayback?#{song}&positionMs=-1&state=playing") == 0
+
+      assert code(context, "reportPlayback?#{song}&positionMs=1&state=playing&playbackRate=0") ==
+               0
+
+      assert code(
+               context,
+               "reportPlayback?mediaId=#{context.so_what}&mediaType=podcast&positionMs=1&state=playing"
+             ) == 70
+
+      assert code(
+               context,
+               "reportPlayback?mediaId=#{UUIDv7.generate()}&mediaType=song&positionMs=1&state=playing"
+             ) == 70
+
+      assert Consumption.now_playing(context.ada.id) == []
+    end
+  end
+
   describe "playlists" do
     test "created, listed, read, edited by shown position and deleted", context do
       created =
