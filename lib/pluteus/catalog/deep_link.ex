@@ -2,20 +2,16 @@ defmodule Pluteus.Catalog.DeepLink do
   @moduledoc """
   Serializes an address onto an entity URI, and reads one back (§9).
 
-  The query string carries the selector. §9.2 makes that REQUIRED: a fragment
-  never reaches the server, so carrying the range there forecloses every
-  server-side use of it — a link preview, a thumbnail at the linked moment,
-  handing the range to a pipeline. The query form is a superset, since a client
-  reads it just as readily.
+  The query string carries the selector (§9.2). A fragment is not sent to the server, so
+  the selector must be in the query for a server to read it.
 
   [MEDIA-FRAGS] supplies the `t` and `xywh` dimensions and the `&`-separated
   name-value grammar. Text position, text quote and page have no form there and
   use dimension names defined by this system in the same grammar.
 
-  Two of that grammar's defaults are unusable here. A bare `xywh` is pixel
-  coordinates, and `t` accepts an `smpte` basis counted in frames; §8.4 forbids
-  both because neither survives a re-encode. A link carrying either is refused
-  rather than reinterpreted.
+  Two of that grammar's defaults are refused here: a bare `xywh`, which is pixel
+  coordinates, and a `t` with an `smpte` basis, which is counted in frames. §8.4 forbids
+  both. A link carrying either is refused.
   """
 
   alias Pluteus.Catalog.Address
