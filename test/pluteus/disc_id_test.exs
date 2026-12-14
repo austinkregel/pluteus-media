@@ -3,9 +3,8 @@ defmodule Pluteus.DiscIdTest do
   A cue sheet yields a disc table of contents, which hashes to the disc ID MusicBrainz
   holds for the disc (spec-05 §9.1, criterion 32).
 
-  The IDs are the ones the publisher and libdiscid publish beside their inputs, so what is
-  under test is agreement with them and not with this module's own reading of the
-  algorithm.
+  The IDs are the ones the publisher and libdiscid publish beside their inputs, so the
+  module is checked against them and not against its own reading of the algorithm.
   """
 
   use ExUnit.Case, async: true
