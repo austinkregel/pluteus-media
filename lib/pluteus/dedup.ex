@@ -3,24 +3,19 @@ defmodule Pluteus.Dedup do
   Finds what may be held twice, and records what a person decides about it
   (spec-03 §8).
 
-  Detection produces candidates, and decides one kind of them itself: two agents
-  of exactly one name, below. Every other pair it raises waits for a person, and
-  a pair raised before is left exactly as it stands, so a person's decision
-  survives every later run.
+  Detection produces candidates. It decides one kind itself: two agents of exactly
+  one name (below). Every other pair waits for a person. A pair raised before is
+  left as it stands.
 
   A pair is one row whatever raised it, and a decided pair is never raised again
-  ([spec-05] §8.5). The index on the pair is what holds that, so a signal added
-  later inherits the rule rather than having to honour it.
+  ([spec-05] §8.5). The unique index on the pair enforces this.
 
-  Byte identity is not duplication. The acquired original and its backup copy
-  are byte-identical by design, so two assets sharing a digest are a candidate
-  only when they realize different digital items.
+  Two assets sharing a digest are a candidate only when they realize different
+  digital items. The acquired original and its backup copy are byte-identical.
 
-  Two of §8.2's three signals are detected: a shared digest and a shared
-  external identifier. Perceptual hashing is not, since nothing here computes
-  one; the signal is accepted so that candidates from it can be recorded once
-  something does. A member may propose a pair no signal found, as two scans of
-  one letter, which differ in every byte, require.
+  Two of §8.2's three signals are detected: a shared digest and a shared external
+  identifier. Perceptual hashing is not detected: nothing here computes one. A
+  member may propose a pair no signal found.
 
   Two records of agents are a pair too, decided as *same agent* (`Pluteus.Dedup.Agents`).
   A member raises one from an agent's page. Detection pairs an agent a source identifies
@@ -82,8 +77,8 @@ defmodule Pluteus.Dedup do
   end
 
   # spec-05 §10: an identified agent and one known only by name, of exactly one name, are
-  # one agent, decided as the System, which is what their page says with "Not right?".
-  # A pair decided before, either way, is not open and is left as it stands.
+  # decided as one agent, by the System. A decided pair is not open and is left as it
+  # stands.
   defp join_shared_names(now) do
     system = Principals.system!().id
 
@@ -100,11 +95,8 @@ defmodule Pluteus.Dedup do
     :ok
   end
 
-  # A pair sharing both its bytes and an identifier is found by both queries, and
-  # keyed on the pair those two rows collide inside one statement. Taking the
-  # first decides which signal is recorded rather than leaving it to the
-  # order the database happens to resolve a conflict in, and digest comes first
-  # because bytes are the stronger evidence.
+  # A pair found by more than one query keeps the first signal in this order: digest,
+  # external identifier, shared name.
   defp found_pairs do
     Enum.uniq_by(digest_pairs() ++ identifier_pairs() ++ Agents.shared_name_pairs(), fn
       {left_id, right_id, _signal} ->
@@ -117,15 +109,11 @@ defmodule Pluteus.Dedup do
 
   The pair is stored in identifier order whichever way round it is given.
 
-  A pair already decided is refused with the decision it carries, because a
-  decided pair is settled and re-raising it is how a correction mechanism becomes
-  something people turn off ([spec-05] §8.5). A pair a signal has already raised
-  and nobody has decided answers with that row: it is the one place the pair
-  appears, and a member pointing at it has not failed at anything.
+  A pair already decided is refused with the decision it carries ([spec-05] §8.5). A
+  pair a signal has raised and nobody has decided answers with that row.
 
   The pair is two holdings or two agents. Two agents that could not be one whichever
-  were kept are refused with the reason (`Pluteus.Dedup.Agents.refused_either_way/2`),
-  since a pair raised that no decision but *distinct* could answer asks nothing.
+  is kept are refused with the reason (`Pluteus.Dedup.Agents.refused_either_way/2`).
   """
   @spec propose(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Candidate.t()} | {:error, term()}
@@ -141,10 +129,8 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # A pair names two holdings, digital items or manifestations, from which every level of a
-  # holding is reached, or two agents. A pair of works, of a holding and an agent, or of
-  # anything else, could never be decided, so it is refused rather than accepted and
-  # left to raise when someone tries.
+  # A pair is two holdings (digital items or manifestations) or two agents. Any other
+  # pair is refused.
   defp decidable(left_id, right_id) do
     case {Agents.agent?(left_id), Agents.agent?(right_id)} do
       {true, true} ->
@@ -187,8 +173,8 @@ defmodule Pluteus.Dedup do
     |> Repo.insert()
   end
 
-  # The levels of a holding, and the one level of an agent: every one of them moves
-  # something, records what it moved, and is reversed by putting that back.
+  # The levels of a holding, and the one level of an agent. Each moves something and
+  # records what it moved.
   @levels ~w(same_holding same_manifestation same_expression same_work)a
   @sameness @levels ++ [:same_agent]
 
@@ -204,15 +190,12 @@ defmodule Pluteus.Dedup do
 
   Every level is carried out with the decision, in one transaction. Each moves
   children under the surviving res and recycles whichever of the res they left is
-  holding nothing, attributed to the deciding principal. None purges and none
-  deletes an asset (§8.3), so every level stays reversible for spec-01 §14.1's
-  window, and what each moved is recorded on the pair, which is what `redecide/4`
-  reverses.
+  holding nothing, attributed to the deciding principal. No asset is purged or deleted
+  (§8.3, spec-01 §14.1). What each level moved is recorded on the pair, for
+  `redecide/4` to reverse.
 
   The survivor is the half of the pair named `:kept`, which a decision at a level of
-  sameness requires: the one thing the two become carries the survivor's name, and
-  which name that is belongs to whoever decides. Matching keeps the half whose
-  identifier was minted first.
+  sameness requires. Matching keeps the half whose identifier was minted first.
 
   `:same_holding` names two digital items, and a pair with a manifestation for either half
   is refused saying which. The other one's assets are moved under the kept one, and the
@@ -233,21 +216,16 @@ defmodule Pluteus.Dedup do
   `:same_work` is the level above it, and is carried out the same way one level
   up: the other one's expressions are realized under the kept one's work, and the
   work they left is recycled if it is holding nothing. **Both expressions
-  remain**, because that is the whole of what this decision says — a live
-  recording and a studio recording of one song realize one work and are not one
-  realization, and two dumps of one game stand in the same relation (spec-04
-  §6.9). A pair that is also one expression is decided `:same_expression`; there
-  is no decision that splits an expression back apart.
+  remain** (spec-04 §6.9). A pair that is also one expression is decided
+  `:same_expression`; there is no decision that splits an expression back apart.
 
   `:same_agent` names two records of agents, and is the one level a pair of agents is
   decided at: every reference to the other record moves to the kept one, and the other
   is recycled (`Pluteus.Dedup.Agents.merge/4`, which says what it refuses).
 
-  `:distinct` carries nothing out. The row is the whole of it, and it is what
-  keeps the pair from being raised again (§8.3, [spec-05] §8.5).
+  `:distinct` carries nothing out. The pair is not raised again (§8.3, [spec-05] §8.5).
 
-  A pair already decided is refused with the decision it carries: a decision is
-  changed by `redecide/4`, which reverses what the first one moved.
+  A pair already decided is refused with the decision it carries. `redecide/4` changes it.
 
   Options:
 
@@ -263,12 +241,10 @@ defmodule Pluteus.Dedup do
   end
 
   @doc """
-  Changes a decision already made (§8.3, [spec-10] §15.4): what it moved goes back
-  exactly — what it recycled is restored at its original identifiers, what it moved
-  returns to where it was, and credits it carried are removed — and the pair is
-  decided anew, in one transaction. Taking `:distinct` is how a person says a
-  decision matching made was wrong; any level of sameness is how they say what the
-  two are instead.
+  Changes a decision already made (§8.3, [spec-10] §15.4). What the first decision
+  moved is restored: recycled res at their original identifiers, moved children back
+  where they were, and credits it carried removed. The pair is then decided anew, in
+  one transaction.
 
   A decision about where a work was made is reconsidered by `reconsider/1`, which
   restores what matching had recorded, and is not changed here.
@@ -290,23 +266,18 @@ defmodule Pluteus.Dedup do
   goes with it, and what moves, with each credit a decision would carry named by the
   expression it goes to, its name and its role.
 
-  The decision is carried out and rolled back, so what is described is exactly what
-  deciding does, and a level the pair does not admit is refused with the reason
-  deciding would give. Nothing the rolled-back decision made is named by its
-  identifier, since none of it exists.
+  The decision is carried out and rolled back. A level the pair does not admit is
+  refused with the reason deciding would give. Nothing the rolled-back decision made
+  is named by its identifier.
 
   A pair already decided is planned as `redecide/4` would change it: the first decision
-  is put back and the level taken anew, so a person saying a decision is not right is
-  told what each other answer would do before choosing one.
+  is put back and the level taken anew.
 
-  `going` is everything the bin would hold, each with its kind, where `binned` is only
-  the root of each recycling: a recycled work takes its expressions with it, and a
-  person is told about both.
+  `going` is everything the bin would hold, each with its kind. `binned` is only the
+  root of each recycling: a recycled work takes its expressions with it.
 
-  The writes are attributed to the principal the plan is for, as deciding's would be
-  (spec-06 §6.2), inside the transaction that is rolled back, so the attribution goes
-  with everything else. A caller asking what a decision would do has therefore set no
-  actor of its own, and needs none.
+  The writes are attributed to the principal the plan is for (spec-06 §6.2), inside the
+  transaction that is rolled back.
   """
   @spec plan(Ecto.UUID.t(), level(), Ecto.UUID.t(), keyword()) ::
           {:ok, %{String.t() => term()}} | {:error, term()}
@@ -371,8 +342,7 @@ defmodule Pluteus.Dedup do
   defp locked!(candidate_id),
     do: Repo.one!(from c in Candidate, where: c.id == ^candidate_id, lock: "FOR UPDATE")
 
-  # The decision is written before anything moves, so the database refuses one the pair
-  # does not admit while nothing has; what it moved is written once it has moved.
+  # The decision is written before anything moves. What it moved is written afterwards.
   defp decided!(%Candidate{decision: nil} = candidate, decision, principal_id, opts) do
     now = Keyword.get(opts, :now, DateTime.utc_now())
     pending = if decision in @sameness, do: %{}, else: nil
@@ -415,10 +385,8 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # A member accepting where a photograph was taken asserts it: the association is the
-  # household's own, and no later answer from a gazetteer replaces it ([spec-05] §8.7).
-  # Matching's own coarser answer is what the member has just answered more finely, so it
-  # goes; nothing a member wrote is touched.
+  # A member accepting a place: the association is the household's own ([spec-05] §8.7).
+  # Only automatic associations to the captured work are removed.
   defp carry_out(:place_of_capture, candidate, _opts, _principal_id, _now) do
     %{place: place, captured: captured} = place_and_captured!(candidate)
     refinement = Refinements.name!("place-of-capture")
@@ -435,9 +403,7 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # The row records it and there is nothing to move. Stated rather than left to a
-  # catch-all, so a level added to the vocabulary without a clause here raises
-  # instead of recording a decision it did not carry out.
+  # The row records it and there is nothing to move. Each level has its own clause.
   defp carry_out(:distinct, _candidate, _opts, _principal_id, _now), do: nil
 
   defp halves(%Candidate{left_id: kept, right_id: other}, kept), do: {:ok, {kept, other}}
@@ -480,8 +446,7 @@ defmodule Pluteus.Dedup do
             where: a.refinement == ^refinement and a.provenance == :automatic
         )
 
-      # A pair already raised — a proposal of this very place from an earlier match — is
-      # the one decided; one pair, one row.
+      # A pair already raised is the one decided.
       pair =
         Repo.get_by(Candidate, left_id: left, right_id: right) ||
           %Candidate{}
@@ -559,8 +524,7 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # The pair is stored in identifier order, so which one is the place is read from the
-  # res rather than from the position.
+  # Which half is the place is read from the res kind.
   defp place_and_captured!(%Candidate{left_id: left, right_id: right}) do
     case {Repo.get!(Res, left).kind, Repo.get!(Res, right).kind} do
       {:place, _other} -> %{place: left, captured: right}
@@ -568,9 +532,8 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # Each level answers what it moved, which is what puts it back: the res kept at the
-  # level, what moved under it and from where, and the recyclings now holding whatever the
-  # decision emptied.
+  # Each level returns what it moved: the res kept at the level, what moved under it and
+  # from where, and the recyclings holding what the decision emptied.
   defp resolve(:same_holding, kept, other, principal_id, now) do
     with {:ok, kept} <- holding_of(kept, :kept),
          {:ok, losing} <- holding_of(other, :other) do
@@ -578,10 +541,8 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # §8.3 moves *children* under the surviving res, and a manifestation's children
-  # are its digital items and its items alike. Leaving the items behind would keep
-  # the losing manifestation live, so two rows would survive a decision that says
-  # they are one.
+  # §8.3 moves children under the surviving res. A manifestation's children are its
+  # digital items and its items.
   defp resolve(:same_manifestation, kept, other, principal_id, now) do
     kept = manifestation_of!(kept)
     losing = manifestation_of!(other)
@@ -657,8 +618,7 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # What a pair's halves are is what each is a manifestation of: a commentary riding in
-  # one is a work of its own, and a decision about the two says nothing about it.
+  # Counts the content expressions a manifestation embodies.
   defp one_expression(manifestation_id, half) do
     case {Catalog.content_expressions_in(manifestation_id), half} do
       {[expression], _half} -> {:ok, expression}
@@ -676,9 +636,8 @@ defmodule Pluteus.Dedup do
     |> Enum.uniq()
   end
 
-  # Every expression the pair's other half embodies is realized under the surviving
-  # work. The expressions themselves are untouched: §8.3's *same work* says the two
-  # realize one creation and says nothing about the realizations being one.
+  # Every expression the other half embodies is realized under the surviving work. The
+  # expressions themselves are not changed (§8.3).
   defp realize_under(work_id, expressions, principal_id, now) do
     moving = expressions |> Enum.reject(&(&1.work_id == work_id)) |> Map.new(&{&1.id, &1.work_id})
 
@@ -703,12 +662,8 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # A work gathers every performance of a song, a cover among them (spec-01 §6.4), and
-  # placement credits a track's performers on its work. The work an expression is moved
-  # out of is recycled once it holds nothing, which would leave its performers credited on
-  # a res nobody reaches and the performance reading as the surviving work's. So what the
-  # work it left credited goes with each expression, credited on it, and the copies made
-  # are recorded so that putting the decision back removes exactly them.
+  # Copies the credits of the work each expression leaves onto that expression. The
+  # copies are recorded, so putting the decision back removes exactly them.
   defp carry_credits(moving) do
     for {expression, work} <- Enum.sort(moving),
         credit <- Repo.all(from c in Credit, where: c.work_id == ^work, order_by: c.id) do
@@ -728,8 +683,7 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # The recyclings made, so that what a decision put in the bin is what putting it back
-  # restores.
+  # Recycles each res and returns the recycling ids.
   defp recycle_each(res_ids, principal_id, now) do
     Enum.reduce_while(res_ids, {:ok, []}, fn res_id, {:ok, made} ->
       case Lifecycle.recycle(res_id, principal_id, now: now) do
@@ -739,10 +693,10 @@ defmodule Pluteus.Dedup do
     end)
   end
 
-  # The aggregates selecting the expression a manifestation leaves are read before it
-  # leaves: each one's arrangement, and whether it selects the survivor too, in which case
-  # its selection of the one left goes rather than moving. Where the expression is still
-  # embodied elsewhere nothing selecting it changes, and nothing is recorded.
+  # The aggregations selecting an expression are read before it leaves: each one's
+  # arrangement, and whether it also selects the kept expression, in which case its
+  # selection of the emptied one is dropped rather than moved. Where the expression is
+  # still embodied elsewhere, nothing selecting it changes.
   defp move_under(manifestation_id, from, expression_id, principal_id, now) do
     {:ok, _} = Catalog.embody(expression_id, manifestation_id)
 
@@ -820,8 +774,7 @@ defmodule Pluteus.Dedup do
     :ok
   end
 
-  # What each level moved returns to where it was. The recyclings are restored first, so
-  # everything put back is put back under a live res.
+  # Returns what each level moved. Recyclings are restored before this runs.
   defp put_back(:same_agent, moved), do: Agents.put_back(moved)
 
   defp put_back(:same_holding, %{"holding" => holding, "assets" => assets}) do
@@ -919,10 +872,8 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # *same holding* is about the digital item itself, so unlike `manifestation_of!`
-  # there is nothing to reach up to. A half that is a manifestation names a level it does
-  # not have, which is refused saying which half, as every other level's refusal does: a
-  # surface asking what each level would do is told this one cannot be done.
+  # Same holding applies to a digital item. A manifestation half is refused, naming the
+  # half.
   defp holding_of(res_id, half) do
     case {Repo.get!(Res, res_id), half} do
       {%Res{kind: :digital_item}, _half} -> {:ok, res_id}
@@ -931,10 +882,9 @@ defmodule Pluteus.Dedup do
     end
   end
 
-  # Recycling does not delete rows, so a holding just recycled is still returned
-  # by `digital_items_of/1`; `going` is what has already gone. On the
-  # *same manifestation* path it is empty, because the exemplars moved rather than
-  # went.
+  # Recycling does not delete rows, so a recycled holding is still returned by
+  # `digital_items_of/1`; `going` lists what has already gone. On the same manifestation
+  # path `going` is empty.
   defp recycle_emptied_manifestation(manifestation_id, going, principal_id, now) do
     if holds_nothing?(manifestation_id, going) do
       with {:ok, manifestation} <- recycle_each([manifestation_id], principal_id, now),
@@ -953,9 +903,8 @@ defmodule Pluteus.Dedup do
     holdings -- going == [] and Catalog.items_of(manifestation_id) == []
   end
 
-  # Embodiments are not deleted here, unlike on the *same expression* path where a
-  # manifestation moves: this manifestation is going into the bin, and spec-01
-  # §14.3 restores what it held, so removing the link would restore it detached.
+  # Embodiments are kept: the manifestation goes into the bin, and removing its links
+  # would restore it detached (spec-01 §14.3).
   defp emptied_expressions(manifestation_id) do
     manifestation_id
     |> Catalog.expressions_in()
@@ -973,19 +922,16 @@ defmodule Pluteus.Dedup do
   def open, do: Repo.all(from c in Candidate, where: is_nil(c.decision))
 
   @doc """
-  Every pair of holdings or of agents nobody has decided, oldest first: what [spec-10]
-  §16.1 asks a person to decide on the findings surface.
+  Every pair of holdings or of agents nobody has decided, oldest first ([spec-10] §16.1).
 
-  A place proposed for a work is not among them. It is decided where the work is shown
-  ([spec-10] §15.4), as taken there or not, and is not a question of whether two things
-  are one.
+  A place proposed for a work is not among them; it is decided where the work is shown
+  ([spec-10] §15.4).
   """
   @spec undecided() :: [Candidate.t()]
   def undecided, do: Repo.all(from c in undecided_pairs(), order_by: [c.detected_at, c.id])
 
   @doc """
-  How many pairs nobody has decided, which the findings link counts with the findings
-  themselves.
+  How many pairs nobody has decided.
   """
   @spec undecided_count() :: non_neg_integer()
   def undecided_count, do: Repo.aggregate(undecided_pairs(), :count)
@@ -1011,14 +957,11 @@ defmodule Pluteus.Dedup do
     )
   end
 
-  # A name in a scheme is an identifier (spec-01 §4.3), and §4.3 tolerates two
-  # things carrying the same one, which is what makes it a candidate and not a
-  # fact.
+  # A name in a scheme is an external identifier (spec-01 §4.3).
   #
-  # Only a pair a decision can name is raised: two digital items or manifestations,
-  # as a member's proposal must be. Two expressions or two works carrying one identifier
-  # are equated by matching itself where [spec-05] §8.4 allows it, through a pair of the
-  # manifestations embodying them, and a pair of them raised here could never be decided.
+  # Only pairs a decision can name are raised: two digital items or two manifestations.
+  # Two expressions or two works sharing an identifier are equated by matching
+  # ([spec-05] §8.4).
   defp identifier_pairs do
     decidable = [:digital_item, :manifestation]
 
