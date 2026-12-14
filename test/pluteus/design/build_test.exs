@@ -1,12 +1,9 @@
 defmodule Pluteus.Design.BuildTest do
   @moduledoc """
-  Annex A.10: what the generated stylesheet must be shaped like for a context to do
-  anything at all.
+  Annex A.10: the shape the generated stylesheet must have for a context to take effect.
 
-  A.10.1 names its own failure mode — "the context attribute does nothing, with no
-  error" — which is precisely the kind that no amount of looking at a screen finds.
-  So the layers, their order, and the `inline` keyword are asserted rather than
-  eyeballed.
+  A.10.1 names the failure mode "the context attribute does nothing, with no error". The
+  layers, their order and the `inline` keyword are asserted.
   """
 
   use ExUnit.Case, async: true
@@ -136,11 +133,8 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "A.4.2's targets, the control height and A.4.4's inset are utilities", %{css: css} do
-      # A floor a component has to write out by hand is a floor each one remembers
-      # rather than asks for, so the sizes are registered in the namespace that
-      # generates width and height utilities. In layer 3, because `density` rebinds the
-      # control height and `distance` the inset, and a layer 1 copy would follow
-      # neither.
+      # The sizes are registered in the namespace that generates width and height utilities,
+      # in layer 3, where `density` rebinds the control height and `distance` the inset.
       inline = scope(css, "@theme inline")
 
       spaced =
@@ -161,9 +155,8 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "the measure is registered as a width and not as a spacing step", %{css: css} do
-      # A.3.4's measure is a maximum width, so it is the one `sys.size` role outside the
-      # spacing namespace: registered where it yields `max-w-measure`, which is what a
-      # column of long-form text actually asks for.
+      # A.3.4's measure is a maximum width. It is the one `sys.size` role outside the spacing
+      # namespace, registered where it yields `max-w-measure`.
       inline = scope(css, "@theme inline")
 
       assert inline =~ "--container-measure: var(--sys-size-measure);"
@@ -171,15 +164,13 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "the measure carries the unit the token file cannot hold", %{css: css} do
-      # The format's dimension type admits px and rem only, so the measure is authored
-      # as the count of zero-advances it is and the build applies `ch`.
+      # The format's dimension type admits px and rem only, so the build applies `ch`.
       assert css =~ "--sys-size-measure: 55ch;"
     end
 
     test "a colour carries its sRGB fallback before its OKLCH", %{css: css} do
-      # A.2.1 requires both be authored and forbids the build computing either. In CSS
-      # that is two declarations, the fallback first, so a renderer that cannot read
-      # OKLCH keeps the one it can.
+      # A.2.1 requires both be authored. In CSS these are two declarations, the sRGB fallback
+      # first, since a renderer that cannot read OKLCH keeps the one it can.
       assert css =~ "--color-grey-01: #101113;\n  --color-grey-01: oklch(0.178 0.004 264);"
     end
   end
@@ -192,9 +183,7 @@ defmodule Pluteus.Design.BuildTest do
       end
 
       # A default is what the root already carries, so the modifier naming it would
-      # reassign nothing. Stated per modifier rather than by the context's name alone,
-      # since the same name is meaningful on a region the root's theme has to be
-      # overridden inside of.
+      # reassign nothing. Stated per modifier.
       for {modifier, default} <- [
             {"theme", "dark"},
             {"contrast", "normal"},
@@ -233,8 +222,8 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "a context that moves a role moves it inside a reading region too", %{css: css} do
-      # `contrast: more` moves roles rather than primitives, and a region restating the
-      # authored roles would undo it inside the region unless the context follows it there.
+      # `contrast: more` moves roles, not primitives. A region restating the authored roles
+      # undoes it unless the context applies inside the region too.
       more = scope(css, ~s(:root[data-contrast="more"] [data-reading-theme]))
 
       assert more =~ "--sys-color-on-surface-muted: var(--color-grey-12);"
@@ -311,9 +300,8 @@ defmodule Pluteus.Design.BuildTest do
 
   describe "A.10.2. Breakpoints are literal" do
     test "the four near breakpoints are declared, and far has none", %{css: css} do
-      # A custom property is not a legal value in a media query condition, and a
-      # root-size change cannot move a rem breakpoint under any arrangement — which is
-      # why `far` has no breakpoints rather than doubled ones.
+      # A custom property is not a legal value in a media query condition. A root-size change
+      # does not move a rem breakpoint, so `far` has no breakpoints.
       for {name, at} <- [{"sm", "40rem"}, {"md", "48rem"}, {"lg", "64rem"}, {"xl", "80rem"}] do
         assert css =~ "--breakpoint-#{name}: #{at};"
       end
