@@ -4,29 +4,23 @@ defmodule PluteusWeb.CoreComponents do
   vocabulary.
 
   A.1.4 confines a template to the `sys` tier, so every class here names a semantic
-  role and never a ramp step: `bg-fill-subtle`, not `bg-grey-03`. The utilities exist
-  because `mix design.build` registers each role in Tailwind's theme layer, and the
-  primitives generate utilities too — that they exist is not permission to use them.
+  role and never a ramp step: `bg-fill-subtle`, not `bg-grey-03`. `mix design.build`
+  registers each role in Tailwind's theme layer.
 
   A.9.5 governs how a variant is chosen. A variant set is enumerated, and an
-  unmapped variant raises rather than resolving to a default, so a typo is an error
-  at the call site instead of a control that renders in the wrong emphasis. Where a
-  set can be checked at compile time it is, through `attr`'s `values`, which
-  `warnings_as_errors` turns into a build failure.
+  unmapped variant raises. Where a set can be checked at compile time it is, through
+  `attr`'s `values`, which `warnings_as_errors` turns into a build failure.
 
-  ## The emphasis ladder, and why no control is a coloured button
+  ## The emphasis ladder
 
-  A.11 fixes the emphasis vocabulary as `subtle` / bare / `strong` / `solid`, and
-  A.2.6 spends saturation on the class and status colours alone — so emphasis is
-  carried by the neutral ramp, weight and a boundary, and there is no brand-coloured
-  primary action anywhere in the interface.
+  A.11 fixes the emphasis vocabulary as `subtle` / bare / `strong` / `solid`. A.2.6
+  limits saturation to the class and status colours. Emphasis is carried by the neutral
+  ramp, weight and a boundary.
 
-  What a solid fill is for is a measurement rather than a preference. Against
-  `sys.color.on.fill` a solid rung reaches 4.27:1 in the dark theme and 4.96:1 in
-  the light, and no step of the ramp reaches 4.5:1 on either — the midpoint of a
-  neutral ramp is the worst case for both polarities. So a solid fill carries a
-  glyph, a badge or a meter, and a control with a word in it is built from
-  `fill.subtle`, where the surface's own ink reaches 13.71:1 and 14.41:1.
+  Against `sys.color.on.fill` a solid rung reaches 4.27:1 in the dark theme and 4.96:1
+  in the light. No step of the ramp reaches 4.5:1 on either. A solid fill carries a
+  glyph, a badge or a meter. A control with a word in it is built from `fill.subtle`,
+  where the surface's own ink reaches 13.71:1 and 14.41:1.
 
   ## What belongs here
 
@@ -44,17 +38,12 @@ defmodule PluteusWeb.CoreComponents do
 
   # A.4.3's component border, as the one width a control's edge is drawn at. The
   # `length:` hint is needed because Tailwind cannot tell a width from a colour when
-  # the value is a variable. Functions rather than module attributes because inside a
-  # HEEx template `@name` means an assign, so an attribute would silently render
-  # nothing; the returned string is still a complete literal, which is what A.9.5
-  # requires — a name assembled at run time produces no rule at all.
+  # the value is a variable. The returned string is a complete literal (A.9.5): a name
+  # assembled at run time produces no rule.
   defp edge, do: "border-[length:var(--sys-border-width-component)]"
 
-  # A.4.2's touch floor: targets are sized for the coarsest pointer present, and the
-  # media features that would say which pointer that is are unreliable in exactly the
-  # hybrid cases that matter, so nothing is sized to a finer one by default. A remote
-  # surface takes `min-h-target-remote`, which is why the floor is asked for by name
-  # rather than written as a number each control remembers.
+  # A.4.2's touch floor, sized for the coarsest pointer present. A remote surface takes
+  # `min-h-target-remote`.
   defp target, do: "min-h-target-touch"
 
   @doc """
@@ -373,11 +362,9 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  # An input is something a person operates, so it takes a fill rather than a
-  # surface, and the ring comes from app.css's one `:focus-visible` rule rather than
-  # from each field remembering it. A subtle fill is one tone step from the surface it
-  # sits on, so the edge is the only thing that says where the field is, and A.6 gives
-  # an edge that carries something the strong border.
+  # An input takes a fill rather than a surface. The focus ring comes from app.css's
+  # `:focus-visible` rule. A subtle fill is one tone step from the surface it sits on, so
+  # the edge is what marks the field.
   defp field_classes do
     [
       "w-full rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
