@@ -62,6 +62,13 @@ defmodule Pluteus.Analysis do
   def tools, do: config(:tools)
 
   @doc """
+  The names of the tools producing a type of body, in the order a query prefers them
+  (spec-09 §10.1). A type the deployment has not ordered raises.
+  """
+  @spec preferred(String.t()) :: [String.t()]
+  def preferred(body_type), do: Map.fetch!(config(:preferred), body_type)
+
+  @doc """
   Asks a tool what it is and records its version the first time it is seen.
   """
   @spec describe(module()) :: {:ok, map()} | {:error, :transient | :permanent, term()}
