@@ -62,10 +62,9 @@ defmodule Pluteus.Administration do
   @doc """
   Maps a further `(issuer, subject)` onto a principal (spec-06 §3.3).
 
-  This grants whoever holds the new identity the principal's whole history, so
-  who may do it is narrow. An Administrator may map onto anyone. A Member may
-  map onto itself only while it is authenticated, now, through a mapping it
-  already has — the case of preparing for a provider migration. Nobody else may.
+  Grants the principal's whole history to whoever holds the new identity. An
+  Administrator may map onto anyone. A Member may map onto itself only while it is
+  authenticated, now, through a mapping it already has. Others may not.
   `authenticated_as` is the identity the actor's current request arrived under.
   """
   @spec add_identity(
@@ -114,9 +113,8 @@ defmodule Pluteus.Administration do
   end
 
   @doc """
-  Empties another principal's deletion before its window closes. It destroys
-  the window that makes the recycle bin a safety net, which is why only an
-  Administrator may (spec-01 §14.1).
+  Empties another principal's deletion before its window closes, destroying the
+  window. Only an Administrator may (spec-01 §14.1).
   """
   @spec empty_deletion(Principal.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, map()} | {:error, term()}
