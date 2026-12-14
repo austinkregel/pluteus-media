@@ -8,10 +8,9 @@ defmodule Pluteus.Analysis.Signal do
   recording of any length is measured in bounded memory, since no family holds
   more than a window of samples, and loudness holds one mean square per 100 ms.
 
-  Samples are mono floats in [-1, 1]. A measurement that is undefined for the
-  samples given — the level of silence, the loudness of a signal entirely below
-  the absolute gate — is absent from the result rather than given a stand-in
-  value.
+  Samples are mono floats in [-1, 1]. A measurement undefined for the samples given (the
+  level of silence, the loudness of a signal entirely below the absolute gate) is absent
+  from the result.
   """
 
   @window 2048
