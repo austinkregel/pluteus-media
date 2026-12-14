@@ -56,6 +56,35 @@ defmodule Pluteus.Catalog.GroupingTest do
     end
   end
 
+  describe "A recording on two releases" do
+    # The work is a member of both, so only the copy says which release it is on.
+    test "each copy is carried by the release it is on, with that release's members" do
+      %{release: release, sides: [first, second]} = a_release(["So What", "Freddie"])
+      %{release: compilation, medium: medium} = a_release(["Blue Train"])
+
+      {:ok, %{manifestation: again}} =
+        Catalog.add_manifestation(
+          Catalog.expressions_in(second) |> hd() |> Map.fetch!(:id),
+          "again"
+        )
+
+      {:ok, _} = Catalog.add_manifestation_part(medium, again.id, 2)
+
+      assert Grouping.carrying(second) == %{grouping: release, members: [first, second]}
+
+      assert %{grouping: ^compilation, members: [_blue_train, carried]} =
+               Grouping.carrying(again.id)
+
+      assert carried == again.id
+    end
+
+    test "a release is carried by nothing" do
+      %{manifestation: manifestation} = a_release(["So What"])
+
+      assert Grouping.carrying(manifestation) == nil
+    end
+  end
+
   describe "A holding that is neither a grouping nor a member" do
     test "carries no members and is a member of nothing" do
       {:ok, %{work: work}} = Catalog.create_work("Harbour at dawn")
@@ -77,18 +106,26 @@ defmodule Pluteus.Catalog.GroupingTest do
     {:ok, %{manifestation: medium}} = Catalog.add_manifestation(expression.id, "disc 1")
     {:ok, _} = Catalog.add_manifestation_part(manifestation.id, medium.id, 1)
 
-    tracks =
-      for {title, position} <- Enum.zip(titles, positions) do
-        {:ok, %{work: track, expression: recording, manifestation: side}} =
-          Catalog.create_work(title)
+    {tracks, sides} =
+      Enum.unzip(
+        for {title, position} <- Enum.zip(titles, positions) do
+          {:ok, %{work: track, expression: recording, manifestation: side}} =
+            Catalog.create_work(title)
 
-        {:ok, _} = Catalog.add_manifestation_part(medium.id, side.id, position)
-        {:ok, _} = Catalog.aggregate(expression.id, recording.id)
+          {:ok, _} = Catalog.add_manifestation_part(medium.id, side.id, position)
+          {:ok, _} = Catalog.aggregate(expression.id, recording.id)
 
-        track.id
-      end
+          {track.id, side.id}
+        end
+      )
 
-    %{release: work.id, tracks: tracks}
+    %{
+      release: work.id,
+      manifestation: manifestation.id,
+      medium: medium.id,
+      tracks: tracks,
+      sides: sides
+    }
   end
 
   # spec-01 §12.1's aggregate "with no such structure, such as a sequence the household
