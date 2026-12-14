@@ -4,9 +4,7 @@ defmodule Pluteus.Television.Registry do
   television contract.
 
   §18.1's projected API version is §20's too, and `projected_api_version/0` raises where
-  the registry holds none. That string is a behaviour switch in the client rather than
-  decoration, so a value supplied in the registry's place would make the client behave as
-  though the deployment answered endpoints it does not.
+  the registry holds none. The client's behaviour depends on this string.
   """
 
   alias Pluteus.Registry
@@ -16,8 +14,8 @@ defmodule Pluteus.Television.Registry do
   @doc """
   The endpoint groups the deployment projects (§18.2).
 
-  Playback negotiation is where spec-08 §14.1's rendition endpoints are reached, so they
-  are that group rather than one of their own.
+  Playback negotiation reaches spec-08 §14.1's rendition endpoints, which belong to that
+  group.
   """
   @spec projected_endpoints() :: [String.t()]
   def projected_endpoints, do: Map.fetch!(fetch("projected_endpoints"), "groups")
