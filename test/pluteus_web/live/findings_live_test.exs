@@ -2,11 +2,9 @@ defmodule PluteusWeb.FindingsLiveTest do
   @moduledoc """
   The findings surface ([spec-10] §16.1), and the vocabulary it carries.
 
-  §16.1 puts a failure where it can be seen rather than in a log, and §5.2 fixes what a
-  surface may say about a value that is not there. The vocabulary is on this surface
-  because this is where a person comes when something is not as they expected, and the
-  difference between *nobody looked* and *a tool tried and could not* is the difference
-  between waiting and acting.
+  §16.1 shows a failure on the surface, not only in a log. §5.2 fixes what a surface may
+  say about a value that is not there, and tells *nobody looked* apart from *a tool tried
+  and could not*.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -226,8 +224,7 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
   end
 
-  # spec-03 §5.3: unverified is not corrupt, it is not knowing, and not knowing is the
-  # state that silently becomes loss. It is one card, ended by a check rather than cleared.
+  # spec-03 §5.3: unverified is not corrupt. The files are one card, ended by a check.
   describe "spec-03 §5.3. Files not checked within their interval" do
     test "the card says how many, since when, and which holdings, and the page counts them",
          %{conn: conn} do
