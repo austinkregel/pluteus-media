@@ -73,8 +73,7 @@ defmodule PluteusWeb.Live.IdentityTest do
     end
 
     test "the dead render stands on the session alone", %{conn: conn, work: work} do
-      # A dead render has no connect info at all, which is why the hook has a clause for
-      # its absence rather than treating it as a socket that failed to identify.
+      # A dead render has no connect info at all. The hook has a clause for its absence.
       assert conn |> asking() |> get("/works/#{work.id}") |> html_response(200) =~ "Kind of Blue"
     end
   end
@@ -82,8 +81,7 @@ defmodule PluteusWeb.Live.IdentityTest do
   defp asking(conn), do: put_req_header(conn, "accept", "text/html")
 
   # The mount raises inside the LiveView's own process, so the connect exits rather than
-  # raising here. The message is what the assertion is about: a refusal that named the
-  # wrong reason would pass a looser check.
+  # raising here.
   defp refused(conn) do
     {{%RuntimeError{message: message}, _stacktrace}, _call} = catch_exit(live(conn))
 
