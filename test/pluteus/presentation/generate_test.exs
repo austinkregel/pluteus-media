@@ -129,8 +129,8 @@ defmodule Pluteus.Presentation.GenerateTest do
       assert second.ordinal == 1
       assert second.width > 0
 
-      # The key is the subject, the profile and the page, so one archive yields an
-      # artefact per page rather than one that is whichever page was asked for first.
+      # The key is the subject, the profile and the page. One archive yields an artefact
+      # per page.
       {:ok, third} = Generate.run(subject, "image-640", 2)
       on_exit(fn -> Storage.delete(third.location) end)
 
@@ -150,8 +150,7 @@ defmodule Pluteus.Presentation.GenerateTest do
       assert detail.pages == 1
     end
 
-    # A holding carried by one file is that file, whole. Asking for its fourth page is
-    # asking for something it does not have rather than for the file again.
+    # A holding carried by one file is that file, whole, and has no pages.
     test "a holding that is not a container has no second page", %{inbox: inbox} do
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.jpg" => media!(:jpeg)})
 
@@ -357,12 +356,9 @@ defmodule Pluteus.Presentation.GenerateTest do
 
       subjects = Map.new(placed, &{&1.media_class, manifestation_of(&1)})
 
-      # A registry entry nothing can make is a name a surface may ask for and never be
-      # answered, so a profile added to §20 with no generator fails here rather than
-      # answering 202 for ever. One applicable subject each is enough to prove the
-      # dispatch reaches a generator, and a refusal for any other reason proves it too:
-      # the tiling profile refuses a small image for being under the threshold, which
-      # only a generator can decide.
+      # Each profile is run against one subject of its class. A profile with no generator
+      # fails here. A refusal for another reason, such as a small image under the tiling
+      # threshold, is only possible once a generator runs.
       for profile <- Registry.profiles() do
         name = Map.fetch!(profile, "name")
         classes = Enum.map(Map.fetch!(profile, "classes"), &String.to_existing_atom/1)
@@ -413,15 +409,13 @@ defmodule Pluteus.Presentation.GenerateTest do
 
   describe "the encoder is the one applying the turn" do
     test "ffmpeg decodes a tagged image already turned", %{inbox: inbox} do
-      # This is the fact the generator rests on, asserted directly so that an encoder
-      # which stopped autorotating fails here and names why, rather than filling a
-      # library with sideways thumbnails.
+      # ffmpeg applies the stored EXIF orientation when it decodes a tagged image.
       [photo] = ingest!(inbox, %{"photos/holiday/turned.jpg" => oriented_jpeg(6)})
       master = Normalize.master_of(photo.digital_item_id)
 
       {:ok, probe} = Probe.probe(master.location)
 
-      # The probe reports what is stored, which is the untuned shape.
+      # The probe reports the stored dimensions, before the turn.
       assert Streams.dimensions(probe) == {64, 48}
 
       # The derivative is the turned one, and nothing in the filter chain turns it.
