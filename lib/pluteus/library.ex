@@ -3,23 +3,18 @@ defmodule Pluteus.Library do
   The library roots: directories the household keeps media in, which the deployment
   catalogues where they lie and never writes to ([spec-04] §4.7).
 
-  A root is configuration — a name, the path it is mounted at, and the verification
-  interval its assets take ([spec-03] §5.3) — and its name is what an asset records
-  alongside its path, so a root's mount point can move without a single record
-  changing.
+  A root is configuration: a name, the path it is mounted at, and the verification
+  interval its assets take ([spec-03] §5.3). An asset records the root's name alongside
+  its path.
 
   ## Mounted, or not read
 
-  An unmounted share is an empty directory, and a pass that read one would find every
-  holding in it gone. So a root is read only while its `.pluteus/mount-check` file is
-  there, which the household places: the deployment writes nothing in a root, and a
-  deployment that placed its own sentinel would be answering the question by asking
-  itself.
+  An unmounted share is an empty directory. So a root is read only while its
+  `.pluteus/mount-check` file is there. The household places that file; the deployment
+  writes nothing in a root.
 
-  Primary storage and the inbox are checked before the application starts, since
-  nothing works without them. A root is checked by the pass about to read it, because
-  one share coming back late from a power cut is no reason for the whole catalogue to
-  be unreachable.
+  Primary storage and the inbox are checked before the application starts. A root is
+  checked by the pass about to read it.
   """
 
   alias Pluteus.Storage.Mount
@@ -44,8 +39,7 @@ defmodule Pluteus.Library do
 
   Raises for a root configured wrongly — a name that is not a plain lowercase word, a
   relative path, an interval that is not a positive number of seconds, or a name or a
-  path given twice — since a root misread is a library catalogued under the wrong name
-  or not at all.
+  path given twice.
   """
   @spec roots() :: [Root.t()]
   def roots do
@@ -64,8 +58,7 @@ defmodule Pluteus.Library do
   end
 
   @doc """
-  The root a name stands for. A name no root carries is a record naming a library the
-  deployment no longer knows of, and raises rather than being read from nowhere.
+  The root a name stands for. Raises when no configured root carries the name.
   """
   @spec root!(String.t()) :: Root.t()
   def root!(name) do
