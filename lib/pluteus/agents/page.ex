@@ -95,8 +95,9 @@ defmodule Pluteus.Agents.Page do
   end
 
   @doc """
-  Every holding of the agent's that plays, in the order Play plays them: each kind in the
-  order the page draws the kinds, and within one, oldest first.
+  Every holding of the agent's that the transport plays, in the order Play plays them: each
+  kind in the order the page draws the kinds, and within one, oldest first. A film is not
+  among them, since the transport has no picture to show it on.
   """
   @spec playable(map()) :: [Ecto.UUID.t()]
   def playable(%{groups: groups}) do
@@ -143,9 +144,13 @@ defmodule Pluteus.Agents.Page do
       standing: assets |> Map.get(id, []) |> Assets.standing(),
       length_ms: length_ms(under),
       playing?: playing != nil and Enum.any?(under, &(&1.manifestation_id == playing)),
-      plays?: category == nil or Surfaces.plays?(category)
+      plays?: category == nil or sounds?(category)
     }
   end
+
+  # What the transport plays through one after another, which is what Play and Shuffle fill
+  # it with. A film plays and is watched, on a surface with a picture.
+  defp sounds?(category), do: Surfaces.plays?(category) and not Surfaces.watched?(category)
 
   # A recorded date begins with its year where it has one; a date known only to a decade
   # or a season does not, and is shown as recorded and ordered with the undated.
