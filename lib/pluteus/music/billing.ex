@@ -14,6 +14,7 @@ defmodule Pluteus.Music.Billing do
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.Expression
+  alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
   alias Pluteus.Music.Artist
   alias Pluteus.Music.Shelf
@@ -69,6 +70,80 @@ defmodule Pluteus.Music.Billing do
       {artist, Enum.map(pairs, &elem(&1, 1))}
     end)
     |> Enum.sort_by(fn {artist, _album_ids} -> {String.downcase(artist.name), artist.id} end)
+  end
+
+  @doc """
+  Every artist the songs are by, each with the identifiers of the albums its songs are on
+  in the order the tracks are given, by name.
+  """
+  @spec performers([Shelf.track()], %{Ecto.UUID.t() => [Artist.t()]}) ::
+          [{Artist.t(), [Ecto.UUID.t()]}]
+  def performers(tracks, by_song) do
+    by_album = Enum.group_by(tracks, & &1.album_id, &by_song[&1.id])
+
+    tracks
+    |> Enum.map(& &1.album_id)
+    |> Enum.uniq()
+    |> artists(Map.new(by_album, fn {album_id, songs} -> {album_id, together(songs)} end))
+  end
+
+  @doc """
+  The places on live albums of the songs by any of the agents given, ordered by song and
+  then by album, with who each song is by.
+  """
+  @spec songs_by([Ecto.UUID.t()], Profile.t()) ::
+          {[Shelf.track()], %{Ecto.UUID.t() => [Artist.t()]}}
+  def songs_by(agent_ids, profile) do
+    placed = agent_ids |> performing() |> Shelf.placed()
+    %{songs: by_song} = of([], placed, profile)
+    by_one? = fn track -> Enum.any?(by_song[track.id], &(&1.id in agent_ids)) end
+
+    {Enum.filter(placed, by_one?), by_song}
+  end
+
+  # What embodies a work or a recording crediting one of the agents as its artist. A
+  # recording with credits of its own may be by others than its work is.
+  defp performing([]), do: []
+
+  defp performing(agent_ids) do
+    credited =
+      Repo.all(
+        from c in Credit.in_force(),
+          where: c.role == :artist and c.agent_id in ^agent_ids,
+          select: {c.work_id, c.expression_id}
+      )
+
+    works = for {work_id, nil} <- credited, do: work_id
+    recordings = for {nil, expression_id} <- credited, do: expression_id
+
+    Repo.all(
+      from e in Embodiment,
+        join: x in Expression,
+        on: x.id == e.expression_id,
+        where: not e.augmentation,
+        where: x.work_id in ^works or x.id in ^recordings,
+        distinct: true,
+        select: e.manifestation_id
+    )
+  end
+
+  @doc """
+  The agents a credit in force names by the name given, or that carry it as any of their
+  names, ignoring case.
+  """
+  @spec called(String.t()) :: [Ecto.UUID.t()]
+  def called(name) do
+    Repo.all(
+      from c in Credit.in_force(),
+        left_join: n in Nomen,
+        on: n.res_id == c.agent_id,
+        where: c.role in [:artist, :album_artist] and not is_nil(c.agent_id),
+        where:
+          fragment("lower(?) = lower(?)", c.name, ^name) or
+            fragment("lower(?) = lower(?)", n.nomen_string, ^name),
+        distinct: true,
+        select: c.agent_id
+    )
   end
 
   defp together(artists), do: artists |> Enum.concat() |> Enum.uniq_by(& &1.id)
