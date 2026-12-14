@@ -2,9 +2,8 @@ defmodule Pluteus.PlaybackTest do
   @moduledoc """
   What playing a holding acts on (spec-10 criterion 40, §8.1; spec-04 §6.4).
 
-  Built through the real pipeline rather than by assembling rows, because what is under
-  test is that the bytes placement wrote and the region it recorded are what a client is
-  pointed at. A fixture that set the extent itself would assert agreement with itself.
+  Built through the real pipeline, so the bytes placement wrote and the region it recorded
+  are what a client is pointed at.
   """
 
   use Pluteus.DataCase, async: true
@@ -35,8 +34,8 @@ defmodule Pluteus.PlaybackTest do
   describe "40. A track of a release held in one file plays as a region of it" do
     test "each track resolves to the release's own bytes, with its recorded bounds",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # The criterion's own point: nothing is cut, so both tracks name one asset and
-      # differ only in where they begin and end.
+      # Nothing is cut, so both tracks name one asset and differ only in where they begin
+      # and end.
       %{tracks: [so_what, freddie]} = a_release_in_one_file(inbox)
 
       assert {:ok, first} = Playback.for_work(so_what, principal.id, profile)
@@ -409,10 +408,9 @@ defmodule Pluteus.PlaybackTest do
 
   describe "§13.3. Playing something resumes where this principal left it" do
     test "the position is the one reported, not the beginning", %{principal: principal} do
-      # §13.2 tracks nothing under ten minutes for this category, and the figure it
-      # measures against is the recorded extent rather than the file, so this is built
-      # from the catalog: what is under test is where a queue starts, not what a probe
-      # read.
+      # §13.2 tracks nothing under ten minutes for this category, and measures against the
+      # recorded extent rather than the file. The holding is built from the catalog with a
+      # recorded extent that long.
       %{work: work, manifestation: manifestation} = a_long_audiobook()
       device = a_device(principal)
 
