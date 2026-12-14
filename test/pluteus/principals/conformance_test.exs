@@ -244,6 +244,7 @@ defmodule Pluteus.Principals.ConformanceTest do
       for {function, arity} <- Pluteus.Events.__info__(:functions), arity > 0 do
         assert function in [
                  :for_principal,
+                 :last_recorded,
                  :play_count,
                  :plays,
                  :positions_for,
