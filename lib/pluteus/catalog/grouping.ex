@@ -80,6 +80,37 @@ defmodule Pluteus.Catalog.Grouping do
     end
   end
 
+  @doc """
+  The grouping whose manifestation carries this one as a part, however deep, with the
+  manifestations it carries in order, or nil where this is no part of another.
+
+  What a member is reached through where one recording is on two releases: the work belongs
+  to both, and only the manifestation says which of them this copy of it is on. The members
+  are that copy's own, since a release held in two copies carries each track in both.
+  """
+  @spec carrying(Ecto.UUID.t()) :: %{grouping: Ecto.UUID.t(), members: [Ecto.UUID.t()]} | nil
+  def carrying(manifestation_id) do
+    case outermost(manifestation_id) do
+      ^manifestation_id -> nil
+      outermost -> %{grouping: work_embodied_by(outermost), members: leaves_under(outermost)}
+    end
+  end
+
+  @doc """
+  Whether everything carrying this manifestation as a part says where it goes.
+
+  An episode nothing numbered joins its series with no position. It is listed after the
+  numbered ones in the order it was recorded, which is an order to draw a list in and says
+  nothing of what comes before what.
+  """
+  @spec numbered?(Ecto.UUID.t()) :: boolean()
+  def numbered?(manifestation_id) do
+    not Repo.exists?(
+      from p in ManifestationPart,
+        where: p.part_id == ^manifestation_id and is_nil(p.position)
+    )
+  end
+
   # The manifestation a work is the work *of*: the one it embodies that is no part of
   # another. A release embodies its media as well as the release itself, and the media are
   # parts, so taking any embodiment would make a release the work of its own disc.
@@ -175,20 +206,24 @@ defmodule Pluteus.Catalog.Grouping do
   # inspiration, so the containment is at manifestation level and nowhere else.
   defp enclosing(work_id) do
     with manifestation_id when is_binary(manifestation_id) <- any_manifestation(work_id),
-         outermost when outermost != manifestation_id <- outermost(manifestation_id) do
-      Repo.one(
-        from b in Embodiment,
-          join: x in Expression,
-          on: x.id == b.expression_id,
-          where: b.manifestation_id == ^outermost,
-          where: x.work_id != ^work_id,
-          order_by: x.work_id,
-          limit: 1,
-          select: x.work_id
-      )
+         outermost when outermost != manifestation_id <- outermost(manifestation_id),
+         grouping when grouping != work_id <- work_embodied_by(outermost) do
+      grouping
     else
       _no_enclosing_manifestation -> nil
     end
+  end
+
+  defp work_embodied_by(manifestation_id) do
+    Repo.one(
+      from b in Embodiment,
+        join: x in Expression,
+        on: x.id == b.expression_id,
+        where: b.manifestation_id == ^manifestation_id,
+        order_by: x.work_id,
+        limit: 1,
+        select: x.work_id
+    )
   end
 
   defp any_manifestation(work_id) do
