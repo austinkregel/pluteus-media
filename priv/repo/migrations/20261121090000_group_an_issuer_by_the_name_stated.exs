@@ -7,13 +7,11 @@ defmodule Pluteus.Repo.Migrations.GroupAnIssuerByTheNameStated do
     # find the same one. A container names its label and nothing else, so the key is the
     # name as stated, in normal form C.
     #
-    # A table of its own rather than the artist keys: a label and an artist sharing a name
-    # are two agents unless something says they are one, and a shared key would make them
-    # one by construction.
+    # Held apart from the artist keys: a label and an artist sharing a name are two agents.
     #
-    # Recorded by ingest outside the catalog, as the release, artist and time-span keys
-    # are. The key is unique, so two placements naming one label serialize on it and join
-    # one agent. The reference is to res, which survives a purge as a tombstone.
+    # Recorded by ingest outside the catalog. The key is unique, so two placements naming
+    # one label serialize on it and join one agent. The reference is to res, which survives
+    # a purge as a tombstone.
     create table(:issuer_keys, primary_key: false) do
       add :key, :text, primary_key: true
       add :issuer_id, references(:res, type: :uuid, on_delete: :nothing)
