@@ -7,10 +7,8 @@ defmodule Pluteus.Music.Release do
   what its bytes are held as, how the household's MusicBrainz copy identified it, how
   loud it was measured to be, and whether its bytes are still the bytes recorded.
 
-  The tracks are grouped by the medium they are on and numbered as the medium numbers
-  them, not by their place in a queue: a release held from its twelfth track onward
-  starts at twelve. Each carries the place it takes in the queue playing the release
-  fills, which is what pressing it moves to.
+  The tracks are grouped by medium and numbered as the medium numbers them, not by queue
+  position. Each carries its place in the queue that playing the release fills.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -86,8 +84,7 @@ defmodule Pluteus.Music.Release do
   defp held(%Album{original: nil, songs: songs}), do: Enum.count(songs, & &1.original)
   defp held(%Album{songs: songs}), do: length(songs)
 
-  # Why each track there is nothing to play of cannot be played, keyed by track: a surface
-  # says so in the row rather than offering a press that does nothing (§5.2, §17.3).
+  # Why each track cannot be played, keyed by track (§5.2, §17.3).
   defp refused(songs) do
     for song <- songs,
         {:error, refusal} <- [Playback.for_manifestation(song.id)],
@@ -95,11 +92,10 @@ defmodule Pluteus.Music.Release do
         do: {song.id, refusal}
   end
 
-  # The year the release was issued, as its songs' pages and its tile say it. spec-04
-  # records the date a container states on the manifestation the container carries, which
-  # for a release held as a file per track is each track, so the release's own year is the
-  # one its tracks state. Tracks that state different years are each said, rather than one
-  # chosen for the rest.
+  # The year the release was issued. spec-04 records the date a container states on the
+  # manifestation it carries; for a release held as a file per track that is each track, so
+  # the release's year is the one its tracks state. Tracks stating different years are each
+  # said.
   defp issued(%Album{id: id, songs: songs}) do
     case Reading.stated(id) do
       nil ->
@@ -117,9 +113,8 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The date the release is dated by, as stated, which is what correcting it starts from:
-  # its own, or the one its tracks all state. Tracks that state different dates are each
-  # said, since no one of them is the release's.
+  # The date the release is dated by, as stated: its own, or the one its tracks all state.
+  # Tracks that state different dates are each said.
   defp dated(%Album{id: id, songs: songs}) do
     case Reading.stated(id) do
       nil ->
@@ -134,8 +129,8 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The labels that issued it (LRM-R7), by the names they are known by, a label a member
-  # named outranking the one its tags named.
+  # The labels that issued it (LRM-R7), by the names they are known by. A label a member
+  # named outranks the one its tags name.
   defp issuers(release_id, profile) do
     agents = Catalog.in_force(release_id, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
@@ -155,12 +150,10 @@ defmodule Pluteus.Music.Release do
   end
 
   # What members wrote about the release, on the release itself or on its work, oldest
-  # first, each with who wrote it. spec-02 §10 makes an annotation household-visible, so
-  # the author is shown; a principal with no person of its own has no name to show, and a
-  # person resolution names nothing displayable is named by §6.3's composed name.
+  # first, each with who wrote it (spec-02 §10). A principal with no person has no name. A
+  # person that resolution names nothing for is named by §6.3's composed name.
   #
-  # An assertion about a field's absence is authored too, but it is the field's state and
-  # is said in the field's place (§5.2), not here as something written.
+  # Assertions of a field's absence are excluded: they are said in the field's place (§5.2).
   defp notes(target_ids, profile) do
     authored =
       target_ids
@@ -215,8 +208,7 @@ defmodule Pluteus.Music.Release do
           loudness_lufs: Music.measure(by_tool, "loudness_lufs")
         }
 
-        # Every tool whose body supplied one of the figures shown, so each is labelled by
-        # what computed it and nothing is credited to a tool whose figures are not here.
+        # Each tool whose body supplied a shown figure is labelled.
         shown = ~w(tempo_bpm key_pitch_class loudness_lufs)
 
         by =
@@ -224,8 +216,7 @@ defmodule Pluteus.Music.Release do
               Enum.any?(shown, &Map.has_key?(body, &1)),
               do: "#{tool} #{version}"
 
-        # Bodies carrying none of the figures a person reads leave nothing to show, and a
-        # card of only a tool's name would be a card about nothing.
+        # Nil where no tool's body carries a shown figure.
         if by == [], do: nil, else: Map.put(figures, :by, by)
     end
   end
@@ -245,15 +236,15 @@ defmodule Pluteus.Music.Release do
     |> Enum.map(fn [first | _rest] = on_it -> %{disc: first.disc, songs: on_it} end)
   end
 
-  # Where each track sits in the queue playing this release fills, so a press moves the
-  # queue to the track pressed rather than to whichever track has that number.
+  # Where each track sits in the queue that playing this release fills. A press moves the
+  # queue to the track pressed.
   defp queued_at(work_id, principal_id, profile) do
     {entries, _index} = Playback.queue_for(work_id, principal_id, profile)
 
     entries |> Enum.with_index() |> Map.new(fn {entry, index} -> {entry.res_id, index} end)
   end
 
-  # Linked at the page of the kind each is, which is why the kinds are read.
+  # Each artist is linked at the page of its kind.
   defp artists(artists) do
     kinds =
       Repo.all(from r in Res, where: r.id in ^Enum.map(artists, & &1.id), select: {r.id, r.kind})
@@ -263,8 +254,7 @@ defmodule Pluteus.Music.Release do
         do: %{id: artist.id, name: artist.name, kind: Map.fetch!(kinds, artist.id)}
   end
 
-  # The whole release's length, which is only a length where every track's is known: a
-  # sum over the tracks that were measured would be a figure for a shorter release.
+  # The release's length, given only where every track's is known.
   defp length_ms(songs) do
     lengths = Enum.map(songs, &song_ms/1)
 
@@ -286,10 +276,9 @@ defmodule Pluteus.Music.Release do
 
   defp originals(%Album{original: original}), do: [original]
 
-  # What the bytes arrived as, once per format in the household's word for it, with the
-  # figures that tell two copies apart: the bit depth and sampling rate of a format that
-  # keeps every sample, and the bit rate of one that does not. A lossy format's rate
-  # differs from file to file, so its files are said as the range they span.
+  # What the bytes arrived as, once per format, with the figures that tell two copies apart:
+  # the bit depth and sampling rate of a format that keeps every sample, and the bit rate of
+  # one that does not. A lossy format's rate is given as the range its files span.
   defp held_as(%Album{original: nil, songs: songs}) do
     songs
     |> Enum.filter(& &1.original)
@@ -314,9 +303,7 @@ defmodule Pluteus.Music.Release do
     said
   end
 
-  # Bytes nothing has read yet have no stream to describe. Bytes that were read and carry
-  # no audio are not a track of a release, and that raises rather than being described
-  # as a format with nothing more to say about it.
+  # Bytes nothing has read yet have no stream. Bytes that were read and carry no audio raise.
   defp audio_stream(nil), do: %{}
 
   defp audio_stream(probe) do
@@ -385,10 +372,10 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The release's own measurement where its bytes are one file, which analysis measures as
-  # a whole. A release held as a file per track has no loudness of its own — integrated
-  # loudness is gated over the signal, so it is not a figure the tracks' figures add up
-  # to — and what there is to say is the range its tracks were measured across.
+  # A release in one file has its own measurement, which analysis takes as a whole. A
+  # release held as a file per track has no loudness of its own: integrated loudness is
+  # gated over the signal, so the tracks' figures do not add up to it. The range its tracks
+  # were measured across is given instead.
   defp loudness(%Album{original: nil, songs: songs}) do
     measured =
       songs
