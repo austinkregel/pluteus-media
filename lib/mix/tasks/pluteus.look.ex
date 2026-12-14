@@ -100,8 +100,8 @@ defmodule Mix.Tasks.Pluteus.Look do
 
     said = Browser.console(browser)
 
-    # A page that logged nothing is worth saying so about: the absence is the finding
-    # where a surface was expected to complain and did not.
+    # A page that logged nothing is reported as such: the absence matters where a surface
+    # was expected to complain and did not.
     if said == [] do
       Mix.shell().info("logged  nothing")
     else
