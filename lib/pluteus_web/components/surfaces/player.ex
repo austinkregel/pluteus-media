@@ -18,6 +18,7 @@ defmodule PluteusWeb.Surfaces.Player do
   alias Pluteus.Playback
   alias Pluteus.Presentation.Geometry
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.NextMember
   alias PluteusWeb.Settings
   alias PluteusWeb.Surfaces.Medium
 
@@ -32,6 +33,20 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :made, :list, default: []
   attr :alternatives, :map, default: nil
   attr :poster, :string, default: nil
+
+  attr :res, :string,
+    default: nil,
+    doc: "the manifestation being played, which a position is reported against"
+
+  attr :kept?, :boolean,
+    required: true,
+    doc: "whether this browser is a device a position can be kept for"
+
+  attr :stopped, :map, default: nil, doc: "where this person stopped, from `Events.Stopped`"
+  attr :starting?, :boolean, default: false, doc: "whether a person asked for it to play"
+  attr :waiting, :string, default: nil, doc: "why the browser did not start playing"
+  attr :offering, :map, default: nil, doc: "the next member being offered, or nil"
+  attr :offer_seconds, :integer, default: nil
 
   def surface(assigns) do
     assigns =
@@ -54,15 +69,76 @@ defmodule PluteusWeb.Surfaces.Player do
 
       <div class="flex flex-1 flex-col lg:flex-row">
         <div class="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
-          <.picture playable={@playable} reserved={@reserved} name={@name} poster={@poster} />
+          <%!-- What goes full screen: the picture with its controls and the offer over it,
+                since a picture alone leaves a person nothing to pause it with. --%>
+          <div
+            id="player-stage"
+            class={[
+              "flex min-w-0 flex-col gap-3",
+              "[&:fullscreen]:justify-center [&:fullscreen]:bg-surface-base"
+            ]}
+          >
+            <.picture playable={@playable} reserved={@reserved} name={@name} poster={@poster} />
 
-          <Medium.controls
-            :if={match?({:ok, _ready}, @playable)}
-            medium="player-medium"
+            <div class={[
+              "flex flex-col gap-3",
+              "in-[:fullscreen]:absolute in-[:fullscreen]:inset-x-0 in-[:fullscreen]:bottom-0",
+              "in-[:fullscreen]:p-4"
+            ]}>
+              <NextMember.offer
+                :if={@offering}
+                id="player-offer"
+                name={@offering.name}
+                seconds={@offer_seconds}
+                missing={@offering.missing}
+                take="offer-take"
+                cancel="offer-cancel"
+              />
+
+              <%!-- Keyed by what it plays, so the next episode's controls are sent whole. They
+                    hold their own elements and no patch reaches inside them, so a patch
+                    sending only what differs from the last episode's would leave the rest of
+                    the new ones empty. --%>
+              <Medium.controls
+                :for={res <- if(match?({:ok, _ready}, @playable), do: [@res], else: [])}
+                :key={res}
+                medium="player-medium"
+                res={res}
+                parts={elem(@playable, 1).parts}
+                from={elem(@playable, 1).from_ms}
+                to={elem(@playable, 1).to_ms}
+                at={if @stopped, do: @stopped.position, else: 0}
+                starting?={@starting?}
+                extent={@extent}
+                marks={Medium.marks(@streams.chapters, @extent)}
+                trickplay={@trickplay}
+              />
+            </div>
+          </div>
+
+          <p
+            :if={@waiting}
+            id="player-waiting"
+            role="status"
+            class="text-body-sm text-on-surface-strong"
+          >
+            {@waiting}
+          </p>
+
+          <.resuming
+            :if={@stopped && match?({:ok, _ready}, @playable)}
+            res={@res}
+            stopped={@stopped}
             extent={@extent}
-            marks={Medium.marks(@streams.chapters, @extent)}
-            trickplay={@trickplay}
           />
+
+          <p
+            :if={!@kept? && match?({:ok, _ready}, @playable)}
+            id="player-unkept"
+            class="text-body-sm text-on-surface-muted"
+          >
+            This browser is not one of your devices, so where you stop is not kept.
+          </p>
 
           <.delivery :if={match?({:ok, _ready}, @playable)} playable={@playable} />
           <.stopped :if={@refusal} refusal={@refusal} />
@@ -73,6 +149,55 @@ defmodule PluteusWeb.Surfaces.Player do
     </div>
     """
   end
+
+  # The medium opens where the person stopped, so play carries on from there. What this says
+  # is where that is and which device it came from, and beside it the beginning. Where this
+  # browser was further on than the device it came from, opening there goes backwards, which
+  # §13.3 has said rather than done silently, and the further place is one press away.
+  attr :res, :string, required: true
+  attr :stopped, :map, required: true
+  attr :extent, :any, required: true
+
+  defp resuming(assigns) do
+    ~H"""
+    <div id="player-resume" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <%!-- Written compactly and kept from the formatter: a line break beside the position is
+            a space before the comma that follows it. --%>
+      <p
+        id="player-resume-said"
+        class="text-body-sm text-on-surface-muted"
+        phx-no-format
+      >You stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.position)}</span>, on {Calendar.strftime(@stopped.at, "%-d %B %Y")} {on(@stopped.on)}<span :if={@extent}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@extent - @stopped.position, 0))}</span> left</span><span :if={@stopped.was_at}>. This browser had reached <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.was_at)}</span></span></p>
+
+      <.button
+        :if={@stopped.was_at}
+        type="button"
+        id="player-further"
+        phx-click={sent_to(@res, @stopped.was_at)}
+        aria-label={"Go to #{Medium.in_words(@stopped.was_at)}"}
+        variant="subtle"
+      >
+        Go there
+      </.button>
+
+      <.button
+        type="button"
+        id="player-from-start"
+        phx-click={sent_to(@res, 0)}
+        variant="subtle"
+      >
+        From the beginning
+      </.button>
+    </div>
+    """
+  end
+
+  # The element is where the position is, so the hook holding it is told where to go.
+  defp sent_to(res, position),
+    do: JS.dispatch("player:go", to: "#player-transport-#{res}", detail: %{to: position})
+
+  defp on(:this), do: "on this browser"
+  defp on(label), do: "on #{label}"
 
   attr :playable, :any, required: true
   attr :reserved, :any, required: true
@@ -104,20 +229,23 @@ defmodule PluteusWeb.Surfaces.Player do
       class={[
         "relative w-full overflow-hidden rounded-md",
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
-        "bg-surface-base"
+        "bg-surface-base",
+        "in-[:fullscreen]:aspect-auto! in-[:fullscreen]:h-full in-[:fullscreen]:border-0"
       ]}
       style={box(@reserved)}
     >
       <%!-- §11.3's key frame stands in the picture until the medium plays, so the
             surface shows what the holding looks like before anybody presses anything.
-            Absent where none is derived yet: the element then shows what it decodes. --%>
+            Absent where none is derived yet: the element then shows what it decodes.
+
+            The controls' hook gives the element its source, since which file that is
+            follows from where in the holding it opens. --%>
       <video
         id="player-medium"
         preload="metadata"
         aria-label={@name}
         poster={@poster}
         class="size-full"
-        src={~p"/assets/#{first_part(@playable).asset_id}/content"}
       >
       </video>
     </div>
