@@ -45,12 +45,11 @@ defmodule Pluteus.BrowseTest do
       # catalogue's, the bytes it takes and when the first of it arrived, how many of it
       # nothing credits, a distribution per narrowable axis, this principal's own looking
       # and the works it names, the overdue holdings, the undated ones, the unkinded ones
-      # and the undecided pairs. Resolving a set of names is itself bounded in three, and
-      # the page resolves two — the entries and the agents they credit — so the list
-      # describes what the queries are for rather than giving one phrase per query.
+      # and the undecided pairs. Resolving a set of names is bounded in three; the page
+      # resolves two, the entries and the agents they credit.
       #
-      # More than thirty fails and reports the number. An axis costs one query however many
-      # values it offers, and a row costs none.
+      # The bound is thirty. An axis costs one query however many values it offers, and a
+      # row costs none.
       holdings(5, "photograph")
 
       assert cost(principal) <= 30, "a render now costs #{cost(principal)} queries"
