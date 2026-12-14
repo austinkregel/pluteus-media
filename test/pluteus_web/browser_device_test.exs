@@ -28,8 +28,7 @@ defmodule PluteusWeb.BrowserDeviceTest do
     end
 
     test "the credential holds no app password, so none can reach it", %{conn: conn} do
-      # A browser authenticates through the proxy. An app password on its credential would
-      # be a second way in that nobody made and nobody could revoke knowingly.
+      # A browser authenticates through the proxy.
       get(conn, ~p"/everything")
 
       assert [%DeviceCredential{password_digest: nil, password_sealed: nil, revoked_at: nil}] =
