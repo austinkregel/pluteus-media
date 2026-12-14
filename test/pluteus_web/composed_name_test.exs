@@ -166,8 +166,7 @@ defmodule PluteusWeb.ComposedNameTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # The composed name is the surface's own rather than a field of the res, so
-      # it is present exactly where there is one.
+      # The composed name is the surface's own, not a field of the res.
       assert body["name"] == %{"state" => "held", "value" => "Kind of Blue"}
       refute Map.has_key?(body, "composed_name")
     end
@@ -178,8 +177,8 @@ defmodule PluteusWeb.ComposedNameTest do
       {:ok, %{address: address}} =
         Catalog.create_address(manifestation.id, %{selector_type: :page, page_number: 42})
 
-      # §6.3 leaves resolution's contract untouched: the composed name is what the
-      # surface shows instead, not a name resolution learned to return.
+      # §6.3: resolution does not return a composed name. The surface shows the composed
+      # name instead.
       assert_raise Resolution.NoNomenError, fn ->
         Resolution.resolve(address.id, %Profile{})
       end
