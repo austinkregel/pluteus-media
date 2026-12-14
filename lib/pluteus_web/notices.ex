@@ -85,8 +85,7 @@ defmodule PluteusWeb.Notices do
           "in continuous integration, vendored so that validation reaches no network.",
       licence:
         "The published schema files carry no licence, copyright or rights statement, " <>
-          "and none accompanied them at the URLs recorded in their SOURCES.json. " <>
-          "That is stated here as what is known rather than assumed from elsewhere."
+          "and none accompanied them at the URLs recorded in their SOURCES.json."
     }
   ]
 
