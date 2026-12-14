@@ -2,10 +2,9 @@ defmodule Pluteus.Catalog.WorkTypesTest do
   @moduledoc """
   spec-01 §6.5 and §17: which attributes are significant per category of work.
 
-  §17 names this registry as seed data and §6.5 carries its table. What is asserted here is
-  that the table is the spec's, that every category placement can record has a type, and
-  that a type or a category the registry omits raises rather than yielding a distance
-  computed over nothing.
+  §17 names this registry as seed data and §6.5 carries its table. The table is the
+  spec's, every category placement can record has a type, and a type or a category the
+  registry omits raises rather than yielding a distance computed over nothing.
   """
 
   use ExUnit.Case, async: true
