@@ -2,27 +2,24 @@ defmodule PluteusWeb.Live.Identity do
   @moduledoc """
   Establishes the principal a LiveView is rendering for, on both of its mounts.
 
-  There are two, and they have different evidence. The dead render is the request's,
-  which `PluteusWeb.ForwardAuth` has already established, and it carries the principal
-  in the session. The connected mount is a socket, whose only identity is the proxy's
-  headers, so it establishes the principal again from those.
+  There are two mounts, with different evidence. The dead render's principal is the
+  request's, established by `PluteusWeb.ForwardAuth` and carried in the session. The
+  connected mount is a socket, whose only identity is the proxy's headers, so the
+  principal is established again from those.
 
-  Where the two disagree the mount raises, because the alternative is one document
-  showing one principal's page over another principal's connection — and spec-10 §14.3
-  makes that the thing a surface may never do.
+  Where the two disagree the mount raises. A page of one principal is not shown over
+  another principal's connection (spec-10 §14.3).
 
-  Declared by `PluteusWeb.surface/0` rather than in a `live_session`, so it runs however
-  the surface was rendered. `PluteusWeb.EntityLive` is `live_render`ed from a controller
-  and belongs to no live session; declaring the hook in the module it is used from is
-  what gives it the same contract as a surface reached by a `live` route.
+  Declared by `PluteusWeb.surface/0`, not in a `live_session`, so it runs however the
+  surface is rendered. `PluteusWeb.EntityLive` is `live_render`ed from a controller and
+  belongs to no live session.
 
-  A LiveView nested inside a surface does not declare it: it has no connection of its
-  own to establish anything against.
+  A LiveView nested inside a surface does not declare it. It has no connection of its
+  own.
 
-  A session carrying no principal raises rather than mounting anonymously. Every
-  surface spec-10 §9 names is the requesting principal's, and the two household-public
-  pages — the design language and §4.4's question — are rendered by a controller and
-  mount nothing.
+  A session carrying no principal raises. Every surface in spec-10 §9 is the requesting
+  principal's. The two household-public pages (the design language and §4.4's question)
+  are rendered by a controller and mount nothing.
   """
 
   import Phoenix.Component, only: [assign: 3]
@@ -39,8 +36,7 @@ defmodule PluteusWeb.Live.Identity do
     {:cont, assign(socket, :principal_id, established!(socket, held))}
   end
 
-  # A dead render has no connect info, so the session's principal stands: the request it
-  # came from passed through forward authentication to get here.
+  # A dead render has no connect info, so the session's principal stands.
   defp established!(socket, held) do
     case get_connect_info(socket, :x_headers) do
       nil ->
