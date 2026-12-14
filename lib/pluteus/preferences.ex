@@ -2,17 +2,12 @@ defmodule Pluteus.Preferences do
   @moduledoc """
   What a principal has chosen about how things are shown to them (spec-10 §14.5).
 
-  Every function here takes the principal whose preferences they are, and there is
-  none that answers another's. §14.5 puts these with consumption data rather than
-  with the catalog — "they disclose a disability as directly as a play history
-  discloses a taste" — and §21 states they "are not household-visible", so the
-  absence of a function that reads across principals is the guarantee rather than a
-  check inside one.
+  Every function here takes the principal whose preferences they are. No function
+  reads across principals. §14.5 puts these with consumption data, not the catalog, and
+  §21 makes them not household-visible.
 
-  A principal who has set nothing is answered the registry's defaults, so a caller
-  never distinguishes unset from default and no surface has to carry a fallback of
-  its own. `forget/2` returns a preference to its default by removing the row, which
-  is why setting a value to its default and forgetting it are the same state.
+  A principal who has set nothing is answered the registry's defaults. `forget/2` returns
+  a preference to its default by removing the row.
   """
 
   import Ecto.Query
@@ -67,8 +62,7 @@ defmodule Pluteus.Preferences do
   @doc """
   Sets several preferences, or none of them.
 
-  All or nothing because a client sends a set and a partial write would leave a
-  person looking at half of what they asked for with nothing saying which half.
+  All or nothing: a failure writes none of them.
   """
   @spec set_many(Ecto.UUID.t(), %{String.t() => String.t()}) ::
           {:ok, %{String.t() => String.t()}} | {:error, String.t(), Ecto.Changeset.t()}
