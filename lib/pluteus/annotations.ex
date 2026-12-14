@@ -9,10 +9,8 @@ defmodule Pluteus.Annotations do
   regenerable by construction, go with their target, and are superseded by a
   newer run of the same tool over the same input.
 
-  Supersession is decided by derivation identity alone (spec-02 §5.2). A
-  confidence score in a body is never consulted: scores are not comparable
-  across tools, often not across versions of one, and rarely calibrated.
-  Superseded annotations are kept and identifiable rather than deleted.
+  Supersession is decided by derivation identity alone (spec-02 §5.2). A confidence
+  score in a body is never consulted. Superseded annotations are kept and identifiable.
 
   Authored annotations are household-visible, as names are (spec-01 §7.3), so
   nothing here filters by who is asking.
@@ -150,15 +148,10 @@ defmodule Pluteus.Annotations do
   end
 
   @doc """
-  The current derived annotations of one type on any of many targets, as a query, for a
-  reader wanting a part of each body rather than the whole of it.
+  The current derived annotations of one type on any of many targets, as a query.
 
-  Which derivation is current is decided among the runs over the same inputs as
-  the targets asked about, rather than among every run the deployment has ever
-  recorded. The answer is the same either way — a run over other bytes could
-  never supersede one of these — and the difference is what it costs: deciding
-  it over the whole table reads and orders every derivation held, on a page that
-  asked about the sixty rows it is drawing.
+  Which derivation is current is decided among the runs over the same inputs as the
+  targets asked about.
   """
   @spec current([Ecto.UUID.t()], String.t()) :: Ecto.Query.t()
   def current(target_ids, body_type) do
@@ -276,8 +269,8 @@ defmodule Pluteus.Annotations do
   The regions the current run of a tool produced that contain the instant an
   authored address begins at.
 
-  spec-02 §3.3 makes this a query rather than a stored reference, so that a
-  re-segmentation moves the answer without ever moving what the person said.
+  spec-02 §3.3: this is a query, not a stored reference. A re-segmentation moves the answer
+  without moving the authored address.
   """
   @spec covering(Address.t(), String.t()) :: [Address.t()]
   def covering(%Address{selector_type: type} = authored, tool)
@@ -300,13 +293,10 @@ defmodule Pluteus.Annotations do
   @doc """
   Assembles named measurements into a vector for distance computation.
 
-  The layout — which names, in what order, over what range, at what weight — is
-  the assembling component's and nobody else's (spec-02 §6.3). It is applied to
-  the stored body, so changing it never reads the media again (§7). An array
-  measurement contributes its elements in index order. A name the layout asks
-  for and the body lacks raises: a missing measurement is meant to be visible.
-  A measurement the layout does not ask for is ignored, so adding one to a body
-  is an additive change.
+  The layout is the assembling component's (spec-02 §6.3). It is applied to the stored body,
+  and the media is not read (§7). An array measurement contributes its elements in index
+  order. Raises if the layout names a measurement the body lacks. Measurements the layout
+  does not name are ignored.
   """
   @spec assemble(map(), [{String.t(), number(), number(), number()}]) :: [float()]
   def assemble(body, layout) do
@@ -400,8 +390,7 @@ defmodule Pluteus.Annotations do
       where: d.input_id in subquery(from(a in among, select: a.input_id))
   end
 
-  # Validated before the lookup, so a missing version is refused as input
-  # rather than reaching a query that cannot compare against nil.
+  # Validates the version before the lookup.
   defp tool_version(repo, tool, version) do
     with %Ecto.Changeset{valid?: true} = changeset <-
            ToolVersion.changeset(%ToolVersion{}, %{tool: tool, version: version}),
