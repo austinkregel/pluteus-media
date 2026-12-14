@@ -205,10 +205,7 @@ defmodule Pluteus.Ingest.NormalizationTest do
   describe "28. A holding carried by several files holds the role per part" do
     test "every part of a reading takes a master of its own", %{inbox: inbox} do
       # The constraint counts within `(digital item, part sequence)`, so a reading in
-      # several files is permitted a master for each. Asked of the holding rather than
-      # of the part, the second file is judged against the first file's master, found to
-      # need no format it does not already have, and left with none of its own — so
-      # nothing could be played or served from it.
+      # several files has a master for each.
       [first, second] = a_reading_in_two_parts(inbox)
 
       assert first.digital_item_id == second.digital_item_id
@@ -286,11 +283,8 @@ defmodule Pluteus.Ingest.NormalizationTest do
       assert Normalize.normalize_due(standard(@eight_bit)) == []
     end
 
-    # A finding that names no digital item is about something else — a derivative that
-    # could not be made is recorded against the subject it was for — so it blocks
-    # nothing. One of them in the same stage would otherwise put a NULL inside the
-    # `NOT IN` that excludes blocked items, which is NULL for every row: the stage would
-    # do nothing at all for the whole household and say nothing about it.
+    # A finding that names no digital item blocks nothing. A NULL inside a `NOT IN` list
+    # matches no rows.
     test "a finding naming no digital item blocks nobody", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
 
