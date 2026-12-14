@@ -280,7 +280,7 @@ defmodule PluteusWeb.TransportTest do
 
     # The entity URI still answers both representations, but the fork is a plug now, so
     # the page it leaves unanswered is a route of this live session and reaching it is a
-    # navigation. A page load here is what used to stop the music.
+    # navigation. A page load would stop the music.
     test "opening a holding is a navigation, so it keeps playing", %{conn: conn} do
       a_release(conn)
 
