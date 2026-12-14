@@ -3,48 +3,36 @@ defmodule PluteusWeb.Icon do
   The glyph, drawn inline from the vendored set (Annex A.8).
 
   A.8.1 requires icons be "inline vectors taking their colour from the text colour,
-  for A.2.7's reason". The reason is that forced colours overrides `background-color`,
-  so a glyph carried as a background — a masked element, which is how an icon font or a
-  CSS-generated set draws one — renders as nothing for exactly the people most likely to
-  be in that mode, with nothing anywhere to report it. It is the same class of failure
-  as a focus ring carried only by a shadow. An inline vector painted with `currentColor`
-  inherits whatever colour the mode substitutes.
+  for A.2.7's reason". Forced colours override `background-color` (A.2.7), so a glyph
+  carried as a background renders as nothing. An inline vector painted with `currentColor`
+  takes the colour the mode substitutes.
 
   ## The drawing decides the size
 
-  A.8.2 binds one variant to each size band, and the name's own suffix selects it, so
-  `class` never sets a size: there is no pairing for a caller to get wrong because
-  there is no second thing to pass. `size` reaches A.8.2's television figures, 80 px
-  minimum and 96 preferred, and only the 24 grid admits them — a 56 px glyph at three
-  metres subtends 41 arcminutes, optically a 22 px browser icon, so ordered by what the
-  eye receives the television sits with the small icons while taking the largest
-  drawing.
+  A.8.2 binds one variant to each size band. The name's suffix selects it, and `class`
+  never sets a size. `size` reaches A.8.2's television figures, 80 px minimum and 96
+  preferred; only the 24 grid admits them.
 
   ## The vocabulary is what is vendored
 
-  The names come from `Pluteus.Design.Icons`, and the drawings are read at compile time
-  from what `mix icons.vendor` wrote. So the set that exists is the set a template may
-  name, which closes A.9.5 twice: a literal name outside it fails to compile, and a
-  name arriving as a value raises at the call site.
+  The names come from `Pluteus.Design.Icons`. The drawings are read at compile time from
+  what `mix icons.vendor` wrote. A literal name outside the set fails to compile. A name
+  arriving as a value raises at the call site (A.9.5).
 
   ## A glyph that points along the line turns with it
 
-  A.8.9's glyphs are drawn mirrored in a right-to-left document, by the name alone, so a
-  template cannot reach for a traversal chevron and forget that it points.
+  Glyphs that point along the line are mirrored in a right-to-left document, by name
+  (A.8.9).
   """
   use Phoenix.Component
 
   alias Pluteus.Design.Glyphs
   alias Pluteus.Design.Icons
 
-  # The vendored vocabulary is what is on disk, not what `Icons.inventory/0` declares.
-  # The two must agree and a test says so, but the dependency has to run this way round:
-  # the vendor task compiles the app before it fetches anything, so a module that
-  # insisted on a declared name would refuse to compile until the file existed and the
-  # task could never be the thing that put it there.
+  # The vocabulary is what is vendored on disk, not what `Icons.inventory/0` declares. A
+  # test checks that the two agree.
   #
-  # Read at compile time so rendering is no file read, and registered as external
-  # resources so re-vendoring recompiles this module.
+  # Read at compile time, so rendering reads no file. Each is an external resource.
   @paths (for {suffix, {grid, _dimension}} <- Icons.bands(),
               path <- Path.wildcard(Path.join([Icons.root(), grid, "*.svg"])) do
             {"hero-" <> Path.basename(path, ".svg") <> suffix, path, grid}
@@ -54,11 +42,8 @@ defmodule PluteusWeb.Icon do
     @external_resource path
   end
 
-  # The wildcard above is evaluated once, so a drawing added since this module was last
-  # compiled matches nothing and registers no resource of its own: a glyph vendored
-  # after the fact would be absent from the vocabulary with nothing to say so. The
-  # manifest is rewritten by every run of the vendor task, so depending on it is what
-  # makes a new drawing recompile this module rather than needing to be remembered.
+  # The manifest is rewritten by every run of the vendor task, so a new drawing recompiles
+  # this module.
   @external_resource Path.join(Icons.root(), "SOURCES.json")
 
   @vendored (for {name, path, grid} <- @paths, into: %{} do
@@ -69,9 +54,7 @@ defmodule PluteusWeb.Icon do
                {name, %{inner: inner, view_box: view_box, paint: paint}}
              end)
 
-  # The drawn set has no files: A.8.5 makes each grid its own geometry rather than a
-  # transform of another, so the geometry is the artefact and a generated file beside it
-  # would be a second copy to keep in step.
+  # The drawn set has no files. Each grid is its own geometry (A.8.5).
   @ours (for {name, glyph, box} <- Icons.drawn(), into: %{} do
            grid = if box == 24, do: "24/outline", else: "#{box}/solid"
            {view_box, paint} = Map.fetch!(Icons.paint(), grid)
