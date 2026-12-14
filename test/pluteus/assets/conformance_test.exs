@@ -620,8 +620,7 @@ defmodule Pluteus.Assets.ConformanceTest do
   # res, recycles only what is left holding nothing, purges nothing, and deletes
   # no asset.
   #
-  # Quoted here rather than in the describe because ExUnit bounds a test's
-  # computed name, which includes its describe, at 255 characters.
+  # ExUnit bounds a test's computed name, which includes its describe, at 255 characters.
   describe "13. The two lower levels move children under the survivor and recycle what emptied" do
     setup %{letter: letter, principal: principal} do
       {:ok, %{work: rescan_work, expression: rescan_expression, manifestation: rescan}} =
