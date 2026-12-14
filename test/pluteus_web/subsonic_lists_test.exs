@@ -167,6 +167,47 @@ defmodule PluteusWeb.SubsonicListsTest do
       assert ids(context, "recent") == [context.loose, context.album]
     end
 
+    test "an artist's top songs are those the principal played, the most played first", context do
+      for _ <- 1..3,
+          do: {:ok, _} = Consumption.played(context.other.id, context.tv, context.freddie)
+
+      assert top_songs(context, %{"id" => context.artist_id}) == []
+
+      play = fn song, at ->
+        {:ok, _} = Consumption.played(context.ada.id, context.phone, song, at)
+      end
+
+      play.(context.freddie, ~U[2026-09-01 10:00:00Z])
+      play.(context.so_what, ~U[2026-09-02 10:00:00Z])
+
+      # Played as often, the one played last is first.
+      assert top_songs(context, %{"id" => context.artist_id}) ==
+               [context.so_what, context.freddie]
+
+      play.(context.freddie, ~U[2026-09-01 11:00:00Z])
+
+      assert top_songs(context, %{"id" => context.artist_id}) ==
+               [context.freddie, context.so_what]
+
+      assert top_songs(context, %{"artist" => String.upcase(context.artist)}) ==
+               [context.freddie, context.so_what]
+
+      assert top_songs(context, %{"id" => context.artist_id, "count" => "1"}) ==
+               [context.freddie]
+
+      # An identifier is read where a name is given too.
+      assert top_songs(context, %{"id" => context.artist_id, "artist" => "Nobody"}) ==
+               [context.freddie, context.so_what]
+    end
+
+    test "top songs of a name nobody carries are none, and of an unknown identifier 70",
+         context do
+      assert top_songs(context, %{"artist" => "Nobody at all"}) == []
+      assert error(context, "getTopSongs", %{"id" => UUIDv7.generate()}) == 70
+      assert error(context, "getTopSongs", %{"id" => context.album}) == 70
+      assert error(context, "getTopSongs", %{}) == 10
+    end
+
     test "now playing is the principal's own sessions", context do
       :ok = Consumption.playing(context.other.id, context.tv, context.freddie)
       assert call(context, "getNowPlaying", %{})["nowPlaying"] == %{"entry" => []}
@@ -181,6 +222,30 @@ defmodule PluteusWeb.SubsonicListsTest do
                {context.so_what, context.ada.username, player, "phone"}
 
       assert is_integer(player), "a player's id is an int, not #{inspect(player)}"
+
+      for field <- ~w(state positionMs playbackRate), do: refute(Map.has_key?(entry, field))
+    end
+
+    test "a player that reports its timeline is shown where it is", context do
+      call(context, "reportPlayback", %{
+        "mediaId" => context.so_what,
+        "mediaType" => "song",
+        "positionMs" => "250",
+        "state" => "paused",
+        "playbackRate" => "1.5"
+      })
+
+      assert [entry] = call(context, "getNowPlaying", %{})["nowPlaying"]["entry"]
+
+      assert {entry["id"], entry["state"], entry["positionMs"], entry["playbackRate"]} ==
+               {context.so_what, "paused", 250, 1.5}
+    end
+
+    test "a player long silent is not playing anything now", context do
+      hours_ago = DateTime.add(DateTime.utc_now(), -2, :hour)
+      :ok = Consumption.playing(context.ada.id, context.phone, context.so_what, hours_ago)
+
+      assert call(context, "getNowPlaying", %{})["nowPlaying"] == %{"entry" => []}
     end
 
     test "starred lists hold the principal's own artists, albums and songs", context do
@@ -283,6 +348,8 @@ defmodule PluteusWeb.SubsonicListsTest do
   defp song_ids(context, endpoint, key, params) do
     (call(context, endpoint, params)[key]["song"] || []) |> Enum.map(& &1["id"])
   end
+
+  defp top_songs(context, params), do: song_ids(context, "getTopSongs", "topSongs", params)
 
   defp search(context, query, params \\ %{}) do
     call(context, "search3", Map.put(params, "query", query))["searchResult3"]
