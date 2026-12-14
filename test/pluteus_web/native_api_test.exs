@@ -118,8 +118,8 @@ defmodule PluteusWeb.NativeApiTest do
       principal: principal
     } do
       # §6.1: a range is satisfied by a tag more specific than itself. `en-GB` is not
-      # held here, so a principal asking for `en` is answered the `en` name: basic
-      # filtering rather than equality is what the stored range goes through.
+      # held here, so a principal asking for `en` is answered the `en` name. The stored range
+      # goes through basic filtering.
       {:ok, _set} = Preferences.set(principal.id, "language", "en")
 
       assert %{"name" => %{"value" => "Symphony"}} =
@@ -150,8 +150,7 @@ defmodule PluteusWeb.NativeApiTest do
     end
 
     test "the assigner stays the principal's own person", %{conn: conn, work: work} do
-      # §7.4 holds the assigner in the profile too, and takes it from the principal
-      # rather than from anything stored.
+      # §7.4 holds the assigner in the profile too, taken from the principal.
       conn = get(conn, "/works/#{work.id}")
 
       assert Native.profile(conn).assigner_id == conn.assigns.principal.person_id
