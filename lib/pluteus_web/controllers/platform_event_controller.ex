@@ -1,18 +1,14 @@
 defmodule PluteusWeb.PlatformEventController do
   @moduledoc """
-  `GET /platform-events` (spec-07 §4.1): what happened to the holdings, which
-  spec-01 §11.2 makes visible to the household and spec-06 §6.4 names among the
-  three things a member contributes that the household sees by design.
+  `GET /platform-events` (spec-07 §4.1) lists what happened to the holdings
+  (spec-01 §11.2, spec-06 §6.4).
 
-  Every member sees every one of them, including those the System principal
-  recorded, so the answer is not scoped by the requesting principal — which is the
-  criterion, not an oversight.
+  Every member is shown every event, including those the System principal recorded.
+  The answer is not scoped by the requesting principal.
 
-  `/platform-events` rather than `/events`: spec-01 §11.3 forbids the two classes
-  of §11.2 to share a representation, and a path that reads as covering events in
-  general would invite the consumption class into it. There is no
-  route for the consumption class, which each principal reaches only through its
-  own surfaces.
+  Spec-01 §11.3 forbids the two classes in §11.2 sharing a representation. This route
+  serves only the first; the consumption class has no route, and each principal
+  reaches it through its own surfaces.
   """
 
   use PluteusWeb, :controller
@@ -40,10 +36,8 @@ defmodule PluteusWeb.PlatformEventController do
     }
   end
 
-  # Named rather than carried as one of two fields with the other null: spec-01
-  # §11.1's "a file arriving" precedes anything catalogued, so `acquired` is about
-  # an acquisition and everything after placement is about a res. A client reading
-  # the kind knows which resource the identifier belongs to.
+  # An event with no res names its acquisition; any other names the res (spec-01 §11.1).
+  # The `kind` says which resource the `id` belongs to.
   defp subject(%{res_id: nil, acquisition_id: id}), do: %{"kind" => "acquisition", "id" => id}
   defp subject(%{res_id: id}), do: %{"kind" => "res", "id" => id}
 end
