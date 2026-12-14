@@ -1885,6 +1885,215 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
   end
 
+  describe "§6.4. Tracks naming an album and no album artist are grouped by their directory" do
+    test "one album in one directory is one release, whoever its artists are", %{inbox: inbox} do
+      [first, second] =
+        ingest!(inbox, %{
+          "Mixtape/01.flac" => media!(:flac, tags: song("Mixtape", 1, "Miles Davis")),
+          "Mixtape/02.flac" =>
+            media!(:flac, frequency: 500, tags: song("Mixtape", 2, "Alice Coltrane"))
+        })
+
+      assert release_of(first) == release_of(second)
+      assert names(release_of(first)) == ["Mixtape"]
+    end
+
+    test "two albums in one directory are two releases", %{inbox: inbox} do
+      [first, second] =
+        ingest!(inbox, %{
+          "Songs/01.flac" => media!(:flac, tags: song("Kind of Blue", 1, "Miles Davis")),
+          "Songs/02.flac" =>
+            media!(:flac, frequency: 500, tags: song("Bitches Brew", 1, "Miles Davis"))
+        })
+
+      refute release_of(first) == release_of(second)
+    end
+
+    test "one album title in two directories is two releases", %{inbox: inbox} do
+      [first, second] =
+        ingest!(inbox, %{
+          "Miles Davis/Live/01.flac" => media!(:flac, tags: song("Live", 1, "Miles Davis")),
+          "Alice Coltrane/Live/02.flac" =>
+            media!(:flac, frequency: 500, tags: song("Live", 2, "Alice Coltrane"))
+        })
+
+      refute release_of(first) == release_of(second)
+    end
+
+    test "files in the inbox's own directory are not grouped by it", %{inbox: inbox} do
+      [first, second] = ungrouped_songs!(inbox)
+
+      refute release_of(first) == release_of(second)
+    end
+
+    test "every order of the same files gives the same releases", %{inbox: inbox} do
+      partitions =
+        for {order, run} <- Enum.with_index(permutations(["a", "b", "c"])) do
+          files = %{
+            "a" => media!(:flac, frequency: 300 + run, tags: song("Mixtape", 1, "Miles Davis")),
+            "b" => media!(:flac, frequency: 400 + run, tags: song("Mixtape", 2, "Can")),
+            "c" => media!(:flac, frequency: 500 + run, tags: song("Other", 3, "Can"))
+          }
+
+          dir = "run-#{run}"
+          for {name, bytes} <- files, do: drop!(inbox, "#{dir}/#{name}.flac", bytes)
+          acquire_settled!(inbox, DateTime.add(@t0, run * 3_600))
+
+          for name <- order do
+            :placed = Place.place(hd(Ingest.acquisitions_from("#{dir}/#{name}.flac")))
+          end
+
+          ["a", "b", "c"]
+          |> Enum.group_by(&release_of(hd(Ingest.acquisitions_from("#{dir}/#{&1}.flac"))))
+          |> Map.values()
+          |> Enum.sort()
+        end
+
+      assert [[["a", "b"], ["c"]]] = Enum.uniq(partitions)
+    end
+  end
+
+  describe "§6.4. A track alone on its release is moved to the one its evidence names" do
+    test "the first track's release becomes it, the others join, and a second run changes nothing",
+         %{inbox: inbox} do
+      [first, second] = inbox |> ungrouped_songs!() |> filed_in("Mixtape")
+      kept = release_of(first)
+      emptied = release_of(second)
+      [label] = issued_by(emptied)
+
+      assert Place.regroup(first) == :became
+      assert Place.regroup(second) == :joined
+
+      assert release_of(first) == kept
+      assert release_of(second) == kept
+
+      assert [%{position: 1, part_id: medium}] = Catalog.parts_of(kept)
+
+      assert Enum.map(Catalog.parts_of(medium), &{&1.position, &1.part_id}) ==
+               [{1, manifestation_of(first)}, {2, manifestation_of(second)}]
+
+      [album] = Catalog.expressions_in(kept)
+
+      assert [_, _] =
+               Repo.all(from a in Aggregation, where: a.aggregating_expression_id == ^album.id)
+
+      assert issued_by(kept) == [label]
+      refute match?({:live, _}, Lifecycle.state(emptied))
+      assert {:live, _} = Lifecycle.state(work_of(second))
+      assert {:live, _} = Lifecycle.state(second.id)
+
+      writes = Repo.aggregate("catalog_writes", :count)
+      assert Place.regroup(first) == :unchanged
+      assert Place.regroup(second) == :unchanged
+      assert Repo.aggregate("catalog_writes", :count) == writes
+    end
+
+    test "a later file joins the release the others were moved to", %{inbox: inbox} do
+      [first, second] = inbox |> ungrouped_songs!() |> filed_in("Mixtape")
+      Enum.each([first, second], &Place.regroup/1)
+
+      [third] =
+        ingest!(
+          inbox,
+          %{
+            "Mixtape/03.flac" => media!(:flac, frequency: 700, tags: song("Mixtape", 3, "Can"))
+          },
+          DateTime.add(@t0, 3_600)
+        )
+
+      assert release_of(third) == release_of(first)
+    end
+
+    test "the cover beside them is linked to it and its finding cleared", %{inbox: inbox} do
+      drop!(inbox, "cover.jpg", media!(:jpeg))
+      songs = ungrouped_songs!(inbox)
+      [cover] = Ingest.acquisitions_from("cover.jpg")
+
+      assert [%{kind: "companion_describes_several_releases", cleared_at: nil}] =
+               Ingest.findings_for_acquisition(cover.id)
+
+      [first, second, cover] = filed_in(songs ++ [cover], "Mixtape")
+      Enum.each([first, second], &Place.regroup/1)
+      Place.link_companions(first.root, "Mixtape")
+
+      assert Catalog.associated(manifestation_of(cover), "cover-art-of") == [release_of(first)]
+
+      assert Enum.all?(Ingest.findings_for_acquisition(cover.id), & &1.cleared_at)
+    end
+
+    test "a cover on the release left empty is moved with the track", %{inbox: inbox} do
+      [first, second] = inbox |> ungrouped_songs!() |> filed_in("Mixtape")
+      [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)}, later())
+      cover = manifestation_of(photo)
+
+      for track <- [first, second],
+          do: {:ok, _} = Catalog.associate(cover, release_of(track), "cover-art-of", :automatic)
+
+      Enum.each([first, second], &Place.regroup/1)
+
+      assert Catalog.associated(cover, "cover-art-of") == [release_of(first)]
+    end
+
+    test "a track whose place is taken stays on its own release", %{inbox: inbox} do
+      [first, second] =
+        inbox
+        |> ingest!(%{
+          "01.flac" => media!(:flac, tags: song("Mixtape", 1, "Miles Davis")),
+          "02.flac" => media!(:flac, frequency: 500, tags: song("Mixtape", 1, "Can"))
+        })
+        |> filed_in("Mixtape")
+
+      own = release_of(second)
+
+      assert Place.regroup(first) == :became
+      assert Place.regroup(second) == :position_taken
+      assert release_of(second) == own
+      assert {:live, _} = Lifecycle.state(own)
+    end
+
+    test "a release in one file is left as it is", %{inbox: inbox} do
+      [album] =
+        inbox
+        |> ingest!(%{
+          "album.flac" => media!(:flac, duration: 4, tags: song("Mixtape", 1, "Can")),
+          "album.cue" => """
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              INDEX 01 00:00:00
+          """
+        })
+        |> Enum.filter(&(&1.media_class == :audio))
+        |> filed_in("Mixtape")
+
+      assert Place.regroup(album) == :unchanged
+    end
+  end
+
+  defp song(album, track, artist),
+    do: %{"album" => album, "track" => "#{track}", "artist" => artist}
+
+  defp ungrouped_songs!(inbox) do
+    inbox
+    |> ingest!(%{
+      "01.flac" =>
+        media!(:flac, tags: Map.put(song("Mixtape", 1, "Miles Davis"), "label", "Columbia")),
+      "02.flac" =>
+        media!(:flac,
+          frequency: 500,
+          tags: Map.put(song("Mixtape", 2, "Alice Coltrane"), "label", "Columbia")
+        )
+    })
+    |> Enum.filter(&(&1.media_class == :audio))
+  end
+
+  defp filed_in(acquisitions, directory) do
+    for acquisition <- acquisitions do
+      acquisition |> Ecto.Changeset.change(inbox_directory: directory) |> Repo.update!()
+    end
+  end
+
+  defp later, do: DateTime.add(@t0, 3_600)
+
   describe "15. Placements with one grouping key make one release" do
     test "a track finds the release another placement committed under its key",
          %{inbox: inbox} do
@@ -2475,10 +2684,56 @@ defmodule Pluteus.Ingest.PlacementTest do
       expressions = Catalog.expressions_in(manifestation_of(film))
       [%Expression{work_id: work_id} | _] = expressions
 
-      assert names(work_id) == ["Stalker (fre)"]
+      assert names(work_id) == ["Stalker"]
+      assert names(manifestation_of(film)) == ["Stalker"]
 
       assert expressions |> Enum.flat_map(&names(&1.id)) |> Enum.sort() ==
                ["Stalker (eng)", "Stalker (fre)"]
+    end
+
+    test "a commentary's language names its expression and not its work", %{inbox: inbox} do
+      bytes = media!(:film, audio: [{"rus", "flac", nil}, {"eng", "aac", "comment"}])
+      [film] = ingest!(inbox, %{"movies/Stalker.mkv" => bytes})
+
+      [commentary] =
+        film
+        |> manifestation_of()
+        |> Catalog.expressions_in()
+        |> Enum.reject(&(&1.work_id == work_of(film)))
+
+      assert names(commentary.work_id) == ["Stalker, commentary"]
+      assert names(commentary.id) == ["Stalker, commentary (eng)"]
+    end
+
+    test "a language placement gave a work and its release is taken off, and no other name is",
+         %{inbox: inbox} do
+      bytes = media!(:film, audio: [{"rus", "flac", nil}, {"eng", "aac", "comment"}])
+      [film] = ingest!(inbox, %{"movies/Stalker.mkv" => bytes})
+      manifestation = manifestation_of(film)
+      expressions = Catalog.expressions_in(manifestation)
+      %{work_id: commentary} = Enum.find(expressions, &(&1.work_id != work_of(film)))
+
+      rename!(work_of(film), "Stalker (rus)")
+      rename!(manifestation, "Stalker (rus)")
+      rename!(commentary, "Stalker, commentary (eng)")
+
+      {:ok, _} =
+        Catalog.create_nomen(%{
+          res_id: work_of(film),
+          nomen_string: "Stalker (rus)",
+          provenance: :local
+        })
+
+      assert Place.retitle(film) == :retitled
+
+      assert Enum.sort(names(work_of(film))) == ["Stalker", "Stalker (rus)"]
+      assert names(manifestation) == ["Stalker"]
+      assert names(commentary) == ["Stalker, commentary"]
+
+      assert expressions |> Enum.flat_map(&names(&1.id)) |> Enum.sort() ==
+               ["Stalker (rus)", "Stalker, commentary (eng)"]
+
+      assert Place.retitle(film) == :unchanged
     end
 
     test "a downmix of one language is not a second expression", %{inbox: inbox} do
@@ -2647,6 +2902,11 @@ defmodule Pluteus.Ingest.PlacementTest do
   end
 
   defp names(res_id), do: Enum.map(Catalog.nomens_for(res_id), & &1.nomen_string)
+
+  defp rename!(res_id, name) do
+    [nomen] = Catalog.nomens_for(res_id)
+    nomen |> Ecto.Changeset.change(nomen_string: name) |> Repo.update!()
+  end
 
   defp stored_but_unidentified!(inbox_path, bytes) do
     id = UUIDv7.generate()
