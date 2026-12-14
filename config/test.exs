@@ -16,17 +16,14 @@ config :pluteus, Pluteus.Repo,
   database: "pluteus_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: 32,
-  # Ingest keys what it records by inbox path, and many tests drop a file at the
-  # same relative path into inboxes of their own. Each sandboxed test holds its
-  # rows uncommitted, so a second test writing the same key waits until the
-  # first finishes; ingest tests run for many seconds, and the wait outlasts the
-  # default statement timeout without anything being wrong.
+  # Ingest keys what it records by inbox path, and tests drop files at the same relative
+  # path. Each sandboxed test holds its rows uncommitted, so a second test writing the same
+  # key waits until the first finishes. A wait can exceed the default statement timeout.
   timeout: 120_000,
-  # A sandboxed test shares its one connection with every process it starts — a page and
-  # the player inside it among them — so each waits its turn. DBConnection drops a request
-  # once waits have stayed above `queue_target` for a whole `queue_interval`, which with
-  # thirty-two tests running is ordinary load rather than anything stuck. A request
-  # waiting on a held lock is the statement `timeout` above, not this.
+  # A sandboxed test shares its one connection with every process it starts, including a
+  # page and the player inside it, so each waits its turn. DBConnection drops a request once
+  # waits have stayed above `queue_target` for a whole `queue_interval`. A request waiting
+  # on a held lock is bounded by the statement `timeout` above.
   queue_target: 5_000,
   queue_interval: 10_000
 
@@ -60,13 +57,12 @@ config :pluteus, Pluteus.Corpus, directory: Path.expand("../tmp/corpora/test", _
 
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
-# The endpoint runs no listener of its own. A browser-driven test serves it through
-# `Pluteus.Proxy`, which is one listener running the endpoint's own pipeline behind the
-# headers the authenticating proxy would have set — so there is one connection, and the
-# live socket upgrades on it rather than being carried across a second.
+# The endpoint runs no listener of its own. Browser-driven tests serve it through
+# `Pluteus.Proxy`, a listener that runs the endpoint's pipeline behind the headers the
+# authenticating proxy sets. The live socket upgrades on that connection.
 #
-# `check_origin: false` because that listener answers on a loopback address and a port,
-# and the configured url is a bare host; the socket would otherwise refuse its own page.
+# `check_origin` is off: the test listener answers on a loopback address and port, not on
+# the configured url's host.
 config :pluteus, PluteusWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
   secret_key_base: "tFUMUMAbmai5feQMvsNvsIqf4Mqvm77mvGgpG59V9D8TES9OgtfXVSpxhHhB/5fY",
@@ -87,12 +83,10 @@ config :phoenix_live_view,
 config :phoenix,
   sort_verified_routes_query_params: true
 
-# Stored bytes live under the repository's ignored tmp directory, which the
-# container sees through the bind mount.
+# Stored bytes live under the repository's tmp/storage/test directory.
 config :pluteus, Pluteus.Storage, root: Path.expand("../tmp/storage/test", __DIR__)
 
-# A small ceiling and a short idle period, so a test can reach both bounds with a
-# handful of artefacts rather than with five gigabytes of them.
+# byte_ceiling is in bytes. idle_seconds is one hour.
 config :pluteus, Pluteus.Presentation,
   byte_ceiling: 10_000,
   idle_seconds: 3_600,
