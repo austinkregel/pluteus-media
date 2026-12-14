@@ -118,8 +118,8 @@ defmodule PluteusWeb.NativeApiTest do
       principal: principal
     } do
       # §6.1: a range is satisfied by a tag more specific than itself. `en-GB` is not
-      # held here, so a principal asking for `en` is answered the `en` name; the point is
-      # that basic filtering rather than equality is what the stored range goes through.
+      # held here, so a principal asking for `en` is answered the `en` name: basic
+      # filtering rather than equality is what the stored range goes through.
       {:ok, _set} = Preferences.set(principal.id, "language", "en")
 
       assert %{"name" => %{"value" => "Symphony"}} =
