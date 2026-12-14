@@ -2,10 +2,8 @@ defmodule PluteusWeb.Members do
   @moduledoc """
   §8.4's band 5 for a work that gathers others: a series, a comic series, a podcast.
 
-  The members are listed in the order the serial's own manifestation arranges them, and
-  the number on each row is that arrangement rather than a property of the member — a
-  source that numbers them differently records its own identifier and renumbers nothing
-  (spec-01 §5.4).
+  The members are listed in the order the serial's manifestation arranges them. The
+  number on each row is that arrangement, not a property of the member (spec-01 §5.4).
 
   A serial numbered within seasons is listed season by season (§8.3), each under its own
   heading, and each member by its number within its season.
@@ -239,10 +237,9 @@ defmodule PluteusWeb.Members do
 
   @doc """
   Where a row goes: the surface §12.1 presents that kind of holding on, and the holding's
-  own page where its category is presented by a page rather than by a surface.
+  own page where its category is presented by a page.
 
-  A clause per segment and no catch-all, as `PluteusWeb.EntityLive` has, because a route
-  is verified against the router only where it is written out.
+  A clause per segment, with no catch-all.
   """
   @spec path(map()) :: String.t()
   def path(%{work_id: id, category: category}) when is_binary(id) and is_binary(category) do
@@ -261,8 +258,7 @@ defmodule PluteusWeb.Members do
 
   attr :number, :any, required: true
 
-  # A member the serial does not number carries no number: §5.4 makes the figure an
-  # arrangement, and one invented here would be this deployment numbering what it holds.
+  # A member the serial does not number carries no number (§5.4).
   defp ordinal(assigns) do
     ~H"""
     <span class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted">
@@ -272,8 +268,7 @@ defmodule PluteusWeb.Members do
   end
 
   # What is known about the member beside its name: when it was issued, how long it is,
-  # and how far into it this principal is. Each is left out where nothing recorded it
-  # rather than drawn as a dash.
+  # and how far into it this principal is. Each is left out where nothing recorded it.
   defp beneath(member) do
     [member.issued, reached(member)]
     |> Enum.reject(&is_nil/1)
