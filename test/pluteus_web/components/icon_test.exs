@@ -4,9 +4,9 @@ defmodule PluteusWeb.IconTest do
 
   A.8.1's reason for inline vectors is a silent failure: forced colours overrides
   `background-color`, so a masked element draws nothing for exactly the people most
-  likely to be in that mode, and nothing anywhere reports it. So what is asserted here
-  is the mechanism — `currentColor`, the right viewBox for the grid, and one drawing
-  per band — rather than that the output looks right.
+  likely to be in that mode, and nothing anywhere reports it. So the mechanism is
+  checked — `currentColor`, the right viewBox for the grid, and one drawing per band —
+  rather than how the output looks.
   """
 
   use ExUnit.Case, async: true
