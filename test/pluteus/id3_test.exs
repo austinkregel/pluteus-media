@@ -3,8 +3,8 @@ defmodule Pluteus.Id3Test do
   An MP3's ID3v2 tag is read for the frames ffprobe leaves out: the recording identifier
   Picard keeps in `UFID`, and the ISRC in `TSRC` (spec-05 §9.1).
 
-  Each tag is built here byte by byte as [ID3v2.3] and [ID3v2.4] lay it out, so what is
-  under test is the format and not a tagger's habits.
+  Each tag is built byte by byte as [ID3v2.3] and [ID3v2.4] lay it out, so the format is
+  exercised and not a tagger's habits.
   """
 
   use ExUnit.Case, async: true
