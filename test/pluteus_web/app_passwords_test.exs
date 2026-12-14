@@ -507,7 +507,7 @@ defmodule PluteusWeb.AppPasswordsTest do
       assert Principals.credential_on(ada.id, narrowed.device.id).granted == [:read_catalog]
       assert refusal(conn, "scrobble", narrowed.password) == 50
 
-      # And the surface reports the grant rather than the new role.
+      # The surface reports the grant.
       user =
         subsonic(conn, "getUser", %{"username" => ada.username}, %{
           "apiKey" => narrowed.password
