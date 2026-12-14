@@ -94,8 +94,7 @@ defmodule Pluteus.Presentation.EvictionTest do
       {:ok, _} =
         Repo.insert(EvictionRun.started_changeset(%{started_at: DateTime.add(@now, -7_201)}))
 
-      # A pass that crashed halfway is visible as this rather than inferred from a
-      # disk filling up.
+      # A pass that crashed halfway leaves its run unfinished.
       assert [%{finished_at: nil}] = Repo.all(EvictionRun)
       assert Eviction.overdue?(@now)
     end
@@ -222,8 +221,6 @@ defmodule Pluteus.Presentation.EvictionTest do
 
       Eviction.run(@now)
 
-      # An exemption would be an unbounded set. This returns on the next pass over
-      # the holdings that need it.
       assert Presentation.get(context.manifestation.id, "image-160") == nil
       refute Storage.exists?(held.location)
     end
