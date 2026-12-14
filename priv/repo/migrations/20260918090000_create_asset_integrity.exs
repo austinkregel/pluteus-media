@@ -6,10 +6,9 @@ defmodule Pluteus.Repo.Migrations.CreateAssetIntegrity do
   @outcomes ~w(verified mismatched unreadable)
 
   def change do
-    # spec-01 §5.5 lets one asset carry several roles where they coincide on one
-    # byte sequence, and forbids duplicating bytes to give each role an asset of
-    # its own. A lossy record is its own normalized master (spec-03 §4.2), so it
-    # is Acquired and Normalized at once, in one row, over one file.
+    # spec-01 §5.5: one asset may carry several roles where they coincide on one byte
+    # sequence. A lossy record is its own normalized master (spec-03 §4.2), so it has the
+    # Acquired and Normalized roles in one row.
     create table(:asset_roles, primary_key: false) do
       add :asset_id, references(:assets, type: :uuid, on_delete: :delete_all),
         primary_key: true,
@@ -27,10 +26,8 @@ defmodule Pluteus.Repo.Migrations.CreateAssetIntegrity do
              check: in_list("role_class", @role_classes)
            )
 
-    # Dropped by name rather than left to the column drop: Postgres removes a
-    # check constraint and an index along with the column they read, which would
-    # leave the migration that created them unable to drop them on the way back
-    # down.
+    # Postgres removes a check constraint and an index along with the column they read,
+    # so both are dropped by name first.
     execute(
       "DROP INDEX assets_role_class_index",
       "CREATE INDEX assets_role_class_index ON assets (role_class)"
@@ -46,8 +43,7 @@ defmodule Pluteus.Repo.Migrations.CreateAssetIntegrity do
       remove :role_class, :string
       remove :role, :string
 
-      # spec-03 §3.2's required record. Nothing is defaulted: an asset whose
-      # size or digest is unknown is an asset the household cannot check.
+      # spec-03 §3.2's required record. No default is set.
       add :size, :bigint, null: false
       add :digest, :text, null: false
       add :digest_algorithm, :string, null: false
@@ -55,13 +51,11 @@ defmodule Pluteus.Repo.Migrations.CreateAssetIntegrity do
       # spec-03 §6. Determined by inspecting the bytes, not the extension.
       add :format, :string, null: false
 
-      # Whether the bytes already discarded information. spec-03 §4.2 turns on
-      # it: lossy essence must not be re-encoded, because there is no fidelity
-      # left to preserve and re-encoding only compounds generation loss.
+      # Whether the bytes already discarded information. Lossy essence must not be
+      # re-encoded (spec-03 §4.2).
       add :essence, :string, null: false
 
-      # Nullable, and null means never verified — which spec-03 §5.3 reports as
-      # unverified rather than treating as a fresh asset.
+      # Nullable: null means never verified, which spec-03 §5.3 reports as unverified.
       add :verified_at, :utc_datetime_usec
       add :verification_interval_seconds, :bigint, null: false
     end
@@ -74,9 +68,7 @@ defmodule Pluteus.Repo.Migrations.CreateAssetIntegrity do
              check: "verification_interval_seconds > 0"
            )
 
-    # spec-03 §5.2. Every attempt is recorded, whether it succeeded or not: a
-    # pass that fails to run is itself a finding, and is invisible where only
-    # successes are kept.
+    # spec-03 §5.2. Every attempt is recorded, whether it succeeded or not.
     create table(:verifications, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :asset_id, references(:assets, type: :uuid, on_delete: :nothing), null: false
