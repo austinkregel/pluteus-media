@@ -1,30 +1,24 @@
 defmodule Pluteus.Ingest.Category do
   @moduledoc """
-  What a file is, decided from evidence and from nothing else (spec-04 §6.3).
+  The category of a file, decided from its evidence (spec-04 §6.3).
 
-  Five statements, nearest first, and the first that decides is the answer.
+  The first of these that states a category is the answer, nearest first:
 
-  A file's own container speaks about itself. A document a media manager wrote beside it
-  is a record somebody kept about it. Where a household filed it is coarser than either,
-  and a recording tagged as a podcast sitting under the television directory is still a
-  podcast. Then the format, which is a statement about every file of that format rather
-  than about this one: an EPUB is a book. Then the broad class, which decides only where
-  it means one kind of thing — software is a game and a package is an archive of pages,
-  while video, audio and image each cover several and decide nothing.
+    1. Tags in the file's streams or container.
+    2. A document a media manager wrote beside the file.
+    3. The directory the file is filed in.
+    4. The file's format, which applies to every file of that format.
+    5. The broad class, where the registry maps it to a category.
 
-  **Where none of them decides, nothing is.** A category nobody stated is not a video of
-  a birthday, and recording a guess with the same provenance as a determination leaves
-  nothing — not the catalog, not a surface, not a member looking at it — able to tell the
-  two apart. The file stays where the household put it until something says what it is,
-  which §6.2's correction then outranks the way it outranks any other automatic
-  assignment.
+  When none of them states a category, the category is `nil`, and the file is not
+  taken (spec-04 §4.3). A person's correction outranks an automatic assignment
+  (spec-04 §6.2).
 
-  A companion is decided by what it is: §4.6 makes a companion's category its kind, which
-  identification has already established from the file itself.
+  A companion's category is its kind (spec-04 §4.6), which identification establishes
+  from the file itself.
 
-  This runs while the file is where it was put, because the documents beside it are the
-  evidence: in the inbox before §4.3 moves it out, or in the library root it is adopted in
-  and stays in (§4.8).
+  This runs while the file is where it was put: in the inbox before it is moved
+  (§4.3), or in the library root it is adopted into (§4.8).
   """
 
   alias Pluteus.Ingest.Registry
