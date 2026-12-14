@@ -172,7 +172,7 @@ defmodule Pluteus.Browser do
   Evaluates JavaScript in the page and answers with what it returned.
 
   The script's own `return` is what comes back, so a measurement is taken in the page
-  rather than inferred from its markup — which is the point of driving a browser at all.
+  rather than inferred from its markup.
   """
   @spec evaluate(t(), String.t(), [term()]) :: term()
   def evaluate(%{session: session}, script, arguments \\ []) do
