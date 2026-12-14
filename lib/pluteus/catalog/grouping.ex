@@ -50,7 +50,6 @@ defmodule Pluteus.Catalog.Grouping do
   relation carrying the order names one manifestation per member, so no expression is
   selected for it.
   """
-  """
   @spec member_manifestations_of(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def member_manifestations_of(work_id) do
     case own_manifestation(work_id) do
