@@ -3,10 +3,8 @@ defmodule Pluteus.RegistriesTest do
   spec-10 criterion 46: every registry §20 names is populated, and no code path
   supplies a value a registry omits.
 
-  §20 names twenty registries across five groups. This file asserts each seeded
-  one resolves through an accessor rather than merely existing in a file, and
-  names the ones that do not yet, so the criterion's state is readable in one
-  place.
+  §20 names twenty registries across five groups. Each seeded one resolves through an
+  accessor, and the unseeded ones are listed.
   """
 
   use ExUnit.Case, async: true
@@ -270,9 +268,8 @@ defmodule Pluteus.RegistriesTest do
   test "the registries §20 names that are not yet seeded" do
     unseeded = ~w(projected_api_version)
 
-    # Criterion 46 is met when this list is empty. Seeding one deletes its line
-    # and adds a describe block above, so the criterion's state is never inferred
-    # from a count.
+    # Criterion 46 is met when this list is empty. Seeding one deletes its line and adds a
+    # describe block above. The state is read from the list, not from a count.
     assert [_ | _] = unseeded
 
     refute "image_profiles" in unseeded
