@@ -3,18 +3,15 @@ defmodule PluteusWeb.DeviceController do
   The credentials a principal holds on devices, and their app passwords
   (spec-07 §3.2, spec-06 §4), reached only through forward authentication.
 
-  What is listed and revoked is a credential, not a device: §4.1 lets a device
-  hold one per principal and [spec-10] criterion 55 requires each be revocable
-  without disturbing another principal's enrolment on the same screen. So the
-  resource keeps its `/devices` path, which spec-07 §4.1 names, and each entry
-  names its device and what that credential grants.
+  The listed and revoked item is a credential, one per principal on each device
+  (spec-07 §4.1). Each is revocable without disturbing another principal's
+  enrolment on the same screen ([spec-10] criterion 55). The resource is served at
+  `/devices`, and each entry names its device and what that credential grants.
 
   Creating one answers with the app password, and no other request does.
 
-  A second principal enrols on a device that already exists by naming it rather
-  than labelling it again: the label is the device's, and a label given alongside a
-  device is two conflicting statements about one screen's name, which is refused
-  rather than resolved.
+  A second principal enrols on an existing device by naming its `device_id`. A
+  request that gives both a `device_id` and a `label` is refused.
   """
 
   use PluteusWeb, :controller
@@ -57,7 +54,7 @@ defmodule PluteusWeb.DeviceController do
   end
 
   # Without a `principal_id` the principal revokes its own credential. Naming
-  # another's is the Administrator power §6.1's row carries, and `revoke_credential`
+  # another principal's requires the Administrator power (§6.1); `revoke_credential`
   # refuses it to anyone else.
   def delete(conn, %{"id" => id} = params) do
     actor = conn.assigns.principal
@@ -104,8 +101,6 @@ defmodule PluteusWeb.DeviceController do
     })
   end
 
-  # The grant is shown, because a credential refused an operation is only legible
-  # to whoever enrolled the device if they can see what it was given.
   defp present(credential) do
     %{
       "id" => credential.device_id,
