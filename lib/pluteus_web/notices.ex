@@ -4,21 +4,10 @@ defmodule PluteusWeb.Notices do
   obliges; and the published data the household holds a copy of, credited as its terms
   oblige.
 
-  Annex A.8.1 states the obligation for the glyph set in full: "The copyright notice
-  and permission notice MUST travel with the vendored copies and with any glyph derived
-  from them. The notice lives beside the vendored files and in the interface's
-  third-party notices." Beside the files is `priv/icons/heroicons/LICENSE`; this is the
-  other half.
-
-  Only material that is **vendored** is listed. A dependency resolved by the build is
-  fetched by whoever builds, and its licence travels in its own package; what is
-  committed here is redistributed by this repository and so carries the obligation
-  here.
-
-  Each notice is read from the file that states it, at compile time, so it cannot drift
-  from the copy it describes and so it survives into a release where `assets/` does
-  not. Where a source states no licence, that is recorded as what is known rather than
-  filled in from somewhere else.
+  Required by [spec-10] Annex A.8.1 and [spec-05] §6.4. Only vendored material is listed:
+  a dependency the build fetches carries its licence in its own package. Each licence is
+  read at compile time from the file that states it, and a source that states none is
+  recorded as stating none.
   """
 
   alias Pluteus.Corpus
@@ -43,8 +32,8 @@ defmodule PluteusWeb.Notices do
              source: Faces.repository_url(face),
              vendored: "priv/fonts/#{Faces.file(face)}",
              what:
-               "The #{Faces.role_name(face)} A.3.5 self-hosts, instanced to the weight " <>
-                 "and optical-size axes and subsetted to Latin.",
+               "The #{Faces.role_name(face)}, instanced to the weight and optical-size axes " <>
+                 "and subsetted to Latin.",
              licence: File.read!(Faces.licence_path(face))
            }
          end)
@@ -59,9 +48,7 @@ defmodule PluteusWeb.Notices do
       version: Icons.version(),
       source: "https://github.com/tailwindlabs/heroicons",
       vendored: "priv/icons/heroicons",
-      what:
-        "The glyph set spec-10 Annex A.8.1 names, at the three grids A.8.2's ladder " <>
-          "binds to its size bands.",
+      what: "The icons, at 16, 20 and 24 pixels.",
       licence: File.read!(@heroicons_licence)
     },
     %{
@@ -80,9 +67,7 @@ defmodule PluteusWeb.Notices do
       version: "2025.10",
       source: "https://www.designtokens.org/",
       vendored: "priv/design/schemas/dtcg/2025.10",
-      what:
-        "The JSON Schemas A.1.1 pins and requires the token file validate against " <>
-          "in continuous integration, vendored so that validation reaches no network.",
+      what: "The JSON Schemas the design tokens are validated against.",
       licence:
         "The published schema files carry no licence, copyright or rights statement, " <>
           "and none accompanied them at the URLs recorded in their SOURCES.json."
