@@ -3,17 +3,12 @@ defmodule Pluteus.Repo.Migrations.CreateNomens do
 
   def change do
     create table(:nomens, primary_key: false) do
-      # A nomen is itself a res (spec-01 §7.1), so its identifier is a row in
-      # `res` rather than an independent key space. That is what lets a nomen
-      # carry nomens of its own.
+      # A nomen is itself a res (spec-01 §7.1), so its identifier is a row in `res`.
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
-      # LRM-R13 is 1 to M and a nomen is the appellation of exactly one res
-      # (§6.1), so the relation is keyed here rather than on the res.
+      # LRM-R13 is 1 to M: a nomen is the appellation of exactly one res (§6.1).
       #
-      # Deletion does not cascade. §14 routes removal through a recycle bin, and
-      # a foreign key that quietly deletes names alongside the thing they name
-      # would bypass it without reporting anything.
+      # Deletion does not cascade. Removal goes through the recycle bin (§14).
       add :res_id, references(:res, type: :uuid, on_delete: :nothing), null: false
 
       # §7.3: null denotes the household's shared vocabulary, which is the
