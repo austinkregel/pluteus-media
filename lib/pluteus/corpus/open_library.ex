@@ -50,8 +50,7 @@ defmodule Pluteus.Corpus.OpenLibrary do
     {"redirect", ["ADD PRIMARY KEY (key)"]}
   ]
 
-  # Records read per task: enough that a task's cost is its records rather than its
-  # scheduling, few enough that every core has work until the end.
+  # Records read per task.
   @chunk 5_000
 
   @typedoc "The step a run took, where the import is not yet whole."
@@ -142,10 +141,8 @@ defmodule Pluteus.Corpus.OpenLibrary do
   # Each chunk of records read on a core of its own; the rows come back to be written by
   # the one process holding the files.
   #
-  # A record that cannot be read raises in its task, and the exception is carried back and
-  # raised again here, in the import's own process: a task's crash would otherwise reach
-  # the import as an exit, which the job's isolation does not record as a finding against
-  # the corpus the way it records every other failure of an import.
+  # A record that cannot be read raises in its task. The exception is carried back and
+  # raised again here, in the import's own process.
   defp in_parallel(lines, read_chunk) do
     lines
     |> Stream.chunk_every(@chunk)
