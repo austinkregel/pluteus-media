@@ -24,9 +24,10 @@ defmodule PluteusWeb.Subsonic.Own do
   alias PluteusWeb.Subsonic.Response
   alias PluteusWeb.Subsonic.Shape
 
-  @endpoints ~w(star unstar setRating scrobble getPlaylists getPlaylist createPlaylist
-                updatePlaylist deletePlaylist getPlayQueue savePlayQueue getPlayQueueByIndex
-                savePlayQueueByIndex getBookmarks createBookmark deleteBookmark getUser)
+  @endpoints ~w(star unstar setRating scrobble reportPlayback getPlaylists getPlaylist
+                createPlaylist updatePlaylist deletePlaylist getPlayQueue savePlayQueue
+                getPlayQueueByIndex savePlayQueueByIndex getBookmarks createBookmark
+                deleteBookmark getUser)
 
   @behaviour PluteusWeb.Subsonic.Surface
 
@@ -99,6 +100,32 @@ defmodule PluteusWeb.Subsonic.Own do
       end)
 
       :ok
+    end
+  end
+
+  # `ignoreScrobble` is a client that says with `scrobble` what it played; without it the
+  # deployment decides from how much was heard. The household holds no podcasts, so a
+  # report about one names nothing here.
+  defp answer("reportPlayback", conn) do
+    with {:ok, id} <- Request.id(conn, "mediaId"),
+         {:ok, "song"} <- Request.one_of(conn, "mediaType", ~w(song podcast)),
+         {:ok, position} <- Request.integer(conn, "positionMs", nil, 0..9_223_372_036_854_775_807),
+         {:ok, position} <- present(position, "positionMs"),
+         {:ok, state} <- Request.one_of(conn, "state", ~w(starting playing paused stopped)),
+         {:ok, rate} <- Request.positive(conn, "playbackRate", 1.0),
+         {:ok, ignored} <- Request.boolean(conn, "ignoreScrobble", false),
+         {:ok, duration_s} <- length_of(id) do
+      Consumption.report_playback(principal_id(conn), conn.assigns.device.id, %{
+        res_id: id,
+        duration_ms: duration_s && duration_s * 1000,
+        state: String.to_existing_atom(state),
+        position_ms: position,
+        playback_rate: rate,
+        count: not ignored
+      })
+    else
+      {:ok, "podcast"} -> Request.not_found(Request.optional(conn, "mediaId"))
+      error -> error
     end
   end
 
@@ -358,6 +385,14 @@ defmodule PluteusWeb.Subsonic.Own do
   end
 
   defp live(ids), do: ids |> Shelf.placed() |> MapSet.new(& &1.id)
+
+  # How long a live song is in seconds, or nil where its file does not say.
+  defp length_of(id) do
+    case Shelf.placed([id]) do
+      [] -> Request.not_found(id)
+      [track | _others] -> {:ok, Shelf.described([track])[id].duration_s}
+    end
+  end
 
   # The live songs the entries name, each with the album it is on, keyed by song.
   defp visible_songs(conn, entries) do
