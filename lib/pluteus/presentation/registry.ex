@@ -38,7 +38,7 @@ defmodule Pluteus.Presentation.Registry do
   def profiles do
     image_profiles() ++
       [placeholder_profile(), tiling(), trickplay(), key_frame(), waveform_overview()] ++
-      waveform_detail() ++ text_profiles()
+      waveform_detail() ++ text_profiles() ++ [text_track()]
   end
 
   @doc """
@@ -139,6 +139,33 @@ defmodule Pluteus.Presentation.Registry do
 
   @spec text_profiles() :: [map()]
   def text_profiles, do: fetch("text_profiles")
+
+  @doc """
+  One subtitle track as WebVTT (spec-10 §11.5). The ordinal of the artefact is the track's
+  place among the file's subtitle tracks.
+  """
+  @spec text_track() :: map()
+  def text_track, do: fetch("text_track")
+
+  @doc """
+  How far each letter advances, as a proportion of the type size, and how far any letter
+  not listed does.
+  """
+  @spec letter_widths() :: %{letters: %{String.t() => float()}, any_other: float()}
+  def letter_widths do
+    %{"widths" => widths, "any_other" => other} = fetch("letter_widths")
+
+    %{
+      letters:
+        for(
+          {width, letters} <- widths,
+          letter <- String.graphemes(letters),
+          into: %{},
+          do: {letter, String.to_integer(width) / 1_000}
+        ),
+      any_other: other / 1_000
+    }
+  end
 
   @doc """
   The most characters a page of plain text holds, which is what divides a text that has
