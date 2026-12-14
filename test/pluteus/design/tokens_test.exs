@@ -3,10 +3,9 @@ defmodule Pluteus.Design.TokensTest do
   Annex A's own numbers, under continuous integration.
 
   A.1.1, A.2.6, A.3.2 and A.2.4 each require a figure be checked in CI rather than
-  asserted in prose, and this is where that happens. The point is not to stop a
-  value changing — Annex A holds that every value is a starting value maintained as
-  a registry — but to make a change that breaks a published guarantee say so, with
-  the number, rather than being discovered on a television.
+  asserted in prose. A value may change — Annex A holds that every value is a
+  starting value maintained as a registry — but a change that breaks a published
+  guarantee fails with the number, rather than being discovered on a television.
   """
 
   use ExUnit.Case, async: true
@@ -142,7 +141,7 @@ defmodule Pluteus.Design.TokensTest do
 
     test "no name carries a context" do
       # Rule 1, for the context names that are unambiguous in this vocabulary.
-      # `full` is excluded deliberately: it names a radius that is fully round and a
+      # `full` is excluded: it names a radius that is fully round and a
       # duration that is a full transition, neither of which is the motion context of
       # the same English word. `surface` is excluded because rule 4's own example
       # contains it — rule 1 forbids naming *which* surface, not the word.
@@ -209,8 +208,8 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "contrast introduces no colour of its own" do
-      # The whole point of the remap: `more` moves which step a role resolves to and
-      # every value it reaches already exists in the ramp.
+      # Under `more`, the remap moves which step a role resolves to, and every value it
+      # reaches already exists in the ramp.
       for {_path, token} <- Tokens.all("more") do
         assert is_binary(token["$value"]) and String.starts_with?(token["$value"], "{base.grey.")
       end
@@ -606,7 +605,7 @@ defmodule Pluteus.Design.TokensTest do
 
     test "55ch counts to approximately 65 characters of prose" do
       # A.3.4: "The character count is what matters and MUST be verified by counting
-      # when the face changes." The count is taken here from the advances the vendor
+      # when the face changes." The count is taken from the advances the vendor
       # task read out of the file that is served, so re-vendoring re-counts rather than
       # leaving a figure that was true of some earlier face.
       measure = Tokens.resolve!("sys.size.measure")
@@ -713,7 +712,7 @@ defmodule Pluteus.Design.TokensTest do
   # A theme overrides some primitives and leaves the rest, so a primitive it names comes
   # from the theme and one it does not keeps the value it already has. That is the
   # resolver's own composition rather than a lookup falling back: the inks are
-  # deliberately not theme-scoped, because a theme-following ink would be near-white on a
+  # not theme-scoped, because a theme-following ink would be near-white on a
   # mid-red in one theme and near-black on it in the other.
   defp in_theme(dotted, theme) do
     path = primitive(dotted)
