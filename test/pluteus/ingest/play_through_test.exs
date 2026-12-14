@@ -86,6 +86,35 @@ defmodule Pluteus.Ingest.PlayThroughTest do
     end
   end
 
+  describe "a FLAC whose padding is too long to state its length" do
+    setup do
+      {bytes, sound_from} = overpadded!(media!(:flac, tags: tags(1), duration: 8))
+      %{bytes: bytes, sound_from: sound_from}
+    end
+
+    test "holding all of its sound, it is misplaced and not short",
+         %{music: music, bytes: bytes, sound_from: sound_from} do
+      misplaced = adopted!(music, "#{@relative}.flac", bytes)
+
+      assert [{misplaced.id, :misplaced}] == PlayThrough.pass()
+
+      assert [%Finding{kind: "recording_sound_misplaced", detail: detail}] = found(misplaced)
+      assert detail["decoded_ms"] == 0
+      assert detail["sound_from"] == sound_from
+      assert_in_delta detail["sound_ms"], 8_000, 100
+    end
+
+    test "having lost its end as well, it is short",
+         %{music: music, bytes: bytes, sound_from: sound_from} do
+      kept = sound_from + div(byte_size(bytes) - sound_from, 2)
+      short = adopted!(music, "#{@relative}.flac", binary_part(bytes, 0, kept))
+
+      assert [{short.id, :short}] == PlayThrough.pass()
+      assert [%Finding{kind: "recording_cut_short", detail: detail}] = found(short)
+      refute Map.has_key?(detail, "sound_from")
+    end
+  end
+
   describe "a file that states no length" do
     test "an estimate is not compared with, so a second cover at its end is no finding",
          %{music: music} do
@@ -253,6 +282,23 @@ defmodule Pluteus.Ingest.PlayThroughTest do
 
   defp finding!(acquisition, kind),
     do: Enum.find(Ingest.findings_for_acquisition(acquisition.id), &(&1.kind == kind))
+
+  # A FLAC given a last block of padding 16 MiB longer than the length it states, and where
+  # its sound then begins.
+  defp overpadded!(<<"fLaC", blocks::binary>>) do
+    {blocks, sound} = unended(blocks, <<>>)
+    stated = 100
+    padding = :binary.copy(<<0>>, stated + 0x1000000)
+    head = "fLaC" <> blocks <> <<1::1, 1::7, stated::24>> <> padding
+    {head <> sound, byte_size(head)}
+  end
+
+  # Its blocks with none marked as the last, and the sound after them.
+  defp unended(<<last::1, type::7, length::24, rest::binary>>, before) do
+    <<body::binary-size(^length), rest::binary>> = rest
+    blocks = before <> <<0::1, type::7, length::24>> <> body
+    if last == 1, do: {blocks, rest}, else: unended(rest, blocks)
+  end
 
   defp half(bytes), do: binary_part(bytes, 0, div(byte_size(bytes), 2))
 
