@@ -7,40 +7,29 @@ defmodule Pluteus.Publication do
   the container, which names the package; the package, whose spine is the reading order;
   and each document the spine names.
 
-  The divisions are the spine's own documents. §20 holds no page length for text, and the
-  publication is already divided by whoever made it — a document each for the cover, the
-  foreword, each chapter — so a reader stepping through them steps through the book's own
-  parts rather than through a length this deployment chose.
+  The divisions are the spine's own documents.
 
   **Every document is somebody else's XML**, so `Pluteus.Xml` governs each parse: nothing
   a document names is opened, an entity is not expanded into more than it is, and each
-  read is bounded in bytes and in time. A document that is not well-formed is refused
-  naming the entry rather than contributing whatever parsed before the error, because
-  half a chapter read as the whole of it is a book with a hole in it that nothing says is
-  there.
+  read is bounded in bytes and in time. A document that is not well-formed is refused,
+  naming the entry.
   """
 
   alias Pluteus.Archive
   alias Pluteus.Storage
   alias Pluteus.Xml
 
-  # EPUB requires the `mimetype` entry be first in the archive and stored uncompressed, so
-  # what it says is readable from the archive's head alone. Where its content begins is the
-  # entry's own header's answer rather than a fixed offset: the header is 30 bytes and then
-  # states how long the name and the extra field after it are, and a writer that emits an
-  # extra field would move everything after it.
+  # The EPUB `mimetype` entry is first in the archive and stored uncompressed. Its content
+  # begins where the local file header's stated name and extra-field lengths place it.
   @signature "application/epub+zip"
   @name "mimetype"
 
-  # Far more than the 38 bytes a header and that name take, so an extra field no writer
-  # has yet emitted does not read as a publication that is not one.
+  # The bytes read from the archive's head.
   @head 1_024
 
   @container "META-INF/container.xml"
 
-  # A container or a package document states structure and is small; a document of the
-  # publication is prose and is not. Neither is an image, which is why neither ceiling is
-  # the archive's own.
+  # Container and package documents are small. Documents of the publication are prose.
   @structure 2_000_000
   @content 16_000_000
 
@@ -53,9 +42,7 @@ defmodule Pluteus.Publication do
   @doc """
   Whether the bytes at a location are a publication of this kind.
 
-  Read from the archive's own head rather than from the name, which spec-04 §4.5 forbids
-  consulting: the container states what it is in a fixed place and that statement is the
-  evidence.
+  Read from the archive's head, not its name (spec-04 §4.5).
   """
   @spec publication?(String.t()) :: boolean()
   def publication?(location) do
@@ -101,7 +88,7 @@ defmodule Pluteus.Publication do
         }
 
   @doc """
-  The identifiers the publication's package document states, in the order it states them.
+  The identifiers the publication's package document states, in document order.
   """
   @spec identifiers(String.t()) :: {:ok, [stated_identifier()]} | {:error, refusal()}
   def identifiers(location) do
@@ -112,10 +99,9 @@ defmodule Pluteus.Publication do
   end
 
   @doc """
-  The identifiers a package document read on its own states — the `metadata.opf` a
-  library manager writes beside a book — refused where its root is not a package, since
-  a document of another kind states no publication's identifiers. `name` says which
-  document it is in a refusal.
+  The identifiers a package document states when read on its own, such as a `metadata.opf`
+  beside a book. Refused where its root is not a package. `name` names the document in a
+  refusal.
   """
   @spec package_identifiers(binary(), String.t()) ::
           {:ok, [stated_identifier()]} | {:error, refusal()}
@@ -146,8 +132,8 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # A `dc:identifier` is read whole, its text gathered until it ends. A `meta` refining
-  # one names it by `#id`, and its text is the type.
+  # A `dc:identifier`'s text is gathered until it ends. A `meta` refining one names it by
+  # `#id`, and its text is the type.
   defp identifying({:startElement, @dublin_core, ~c"identifier", _qname, attributes}, _, read) do
     open = %{
       kind: :identifier,
@@ -192,8 +178,7 @@ defmodule Pluteus.Publication do
 
   defp identifying(_event, _location, read), do: read
 
-  # The container names the package document and nothing else is read from it. A
-  # publication may declare several renditions; the first is the one it opens with.
+  # The first rootfile named by the container is the package document.
   defp package(location) do
     with {:ok, bytes} <- entry(location, @container, @structure),
          {:ok, named} <- parse(bytes, @container, &rootfile/3, []) do
@@ -211,9 +196,8 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # The spine names items by identifier and the manifest says where each one is, so an
-  # identifier the manifest does not carry names nothing — which is the publication
-  # contradicting itself rather than a document that is merely absent.
+  # The spine names items by identifier and the manifest gives each one's href. A spine
+  # identifier the manifest does not carry is refused as `names_no_item`.
   defp ordered(%{items: items, spine: spine}, package) do
     Enum.reduce_while(Enum.reverse(spine), {:ok, []}, fn id, {:ok, so_far} ->
       case Map.fetch(items, id) do
@@ -227,9 +211,8 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # An href is relative to the package document and may carry a fragment, which names a
-  # place inside a document rather than a document. Resolved against the archive's root so
-  # that a `..` cannot reach outside it.
+  # An href is relative to the package document. Its fragment is dropped. The result is
+  # resolved against the archive root, so `..` cannot reach outside the archive.
   defp beside(package, href) do
     path = href |> URI.parse() |> Map.get(:path) |> URI.decode()
 
@@ -262,10 +245,7 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # Prose and a listing are tidied differently and sit beside each other, so each run of
-  # one kind is finished before the next begins: collapsing a listing's indentation would
-  # change what the code means, and keeping prose's would print the document's own
-  # indentation as though the author had meant it.
+  # Each run of prose or of a listing is tidied separately.
   defp assembled(chunks) do
     chunks
     |> Enum.reverse()
@@ -323,23 +303,15 @@ defmodule Pluteus.Publication do
 
   defp package_of(_event, _location, read), do: read
 
-  # What is in `head` is about the document and what is in a script or a stylesheet is
-  # not prose, so neither reaches the text. Counted rather than flagged, because one may
-  # hold another and a flag cleared by the inner one would let the rest of the outer one
-  # through.
+  # Elements whose text is not prose. Counted, so nested ones close correctly.
   @hidden ~w(head script style)
 
-  # Where a passage of prose ends. HTML has no character for it — the layout is the
-  # renderer's — so what stands for one here is the flow content the publication is
-  # written in, and an inline element inside it leaves the passage alone. A blank line
-  # rather than a break, because the text is read as it is written: two paragraphs run
-  # together by a single newline read as one. A `br` is the one break inside a passage,
-  # and is written where it opens.
+  # Block elements end a passage of prose, and a blank line is written where one ends. An
+  # inline element does not end it. A `br` is a line break within a passage.
   @ends_a_line ~w(p div li h1 h2 h3 h4 h5 h6 tr blockquote pre figcaption
                   td th section article dd dt caption)
 
-  # A listing is written the way it runs, so what is inside one is kept exactly: its line
-  # breaks are the code's and its indentation is the code's meaning.
+  # Text inside `pre` is kept as written.
   @verbatim "pre"
 
   defp written({:startElement, _uri, name, _qname, _attributes}, _location, state) do
@@ -371,18 +343,14 @@ defmodule Pluteus.Publication do
   defp written({:characters, written}, _location, %{skipping: 0} = state),
     do: push(state, as_written(state, written))
 
-  # The whitespace between two elements is text the document wrote, and a parser that
-  # offers it separately is still offering it: inside a listing it is the line breaks and
-  # the indentation, and in prose it is the space between two words an element divided.
+  # Whitespace between elements is text, which the parser reports separately.
   defp written({:ignorableWhitespace, written}, _location, %{skipping: 0} = state),
     do: push(state, as_written(state, written))
 
   defp written(_event, _location, state), do: state
 
-  # In prose, any run of the whitespace HTML names — space, tab, line feed, carriage
-  # return, form feed — is one space between two words, wherever the source broke its
-  # lines; the line breaks prose has are the elements'. A no-break space is a character
-  # the author chose and is not among them. In a listing every character is the author's.
+  # In prose, a run of space, tab, line feed, carriage return or form feed is one space. A
+  # no-break space is kept. In a listing every character is kept.
   defp as_written(%{verbatim: 0}, written),
     do: String.replace(to_string(written), ~r/[ \t\n\r\f]+/, " ")
 
@@ -393,9 +361,8 @@ defmodule Pluteus.Publication do
 
   defp push(state, written), do: %{state | text: [{:verbatim, written} | state.text]}
 
-  # The spaces left either side of an element's line break are dropped, and a run of
-  # blank lines is one paragraph break however many elements ended at once. In a listing
-  # nothing is collapsed, because every space in it is the author's.
+  # Spaces around a line break are dropped, and a run of blank lines becomes one paragraph
+  # break. Listings are not collapsed.
   defp tidied(text, :verbatim), do: String.normalize(text, :nfc)
 
   defp tidied(text, :flowed) do
