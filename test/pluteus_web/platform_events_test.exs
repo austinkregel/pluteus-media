@@ -64,8 +64,8 @@ defmodule PluteusWeb.PlatformEventsTest do
       assert answer.(context.ada_subject) == answer.(context.bo_subject)
     end
 
-    test "a client key does not reach it", %{conn: conn, ada_subject: ada_subject} do
-      minted =
+    test "an app password does not reach it", %{conn: conn, ada_subject: ada_subject} do
+      %{"app_password" => password} =
         conn
         |> through_proxy(ada_subject)
         |> post("/devices", %{"label" => "a television"})
@@ -73,7 +73,7 @@ defmodule PluteusWeb.PlatformEventsTest do
 
       assert conn
              |> via_proxy()
-             |> get("/platform-events", %{"apiKey" => minted["key"]})
+             |> get("/platform-events", %{"apiKey" => password})
              |> response(401)
     end
   end
