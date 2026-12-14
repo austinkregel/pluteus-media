@@ -72,9 +72,7 @@ if config_env() == :prod do
     # pool_count: 4,
     socket_options: maybe_ipv6
 
-  # Required rather than defaulted to the catalogue's. The queue is separated so that its
-  # polling does not share a pool with what a person is waiting for, and a deployment that
-  # left this unset would get that sharing back without being told.
+  # Required: there is no fallback to the catalogue's database.
   jobs_database_url =
     System.get_env("JOBS_DATABASE_URL") ||
       raise """
@@ -89,9 +87,7 @@ if config_env() == :prod do
     log: false,
     socket_options: maybe_ipv6
 
-  # Required for the reason the queue's is: the corpora are kept off the catalogue's server
-  # so a bulk import does not compete with a person's request, and a deployment that
-  # pointed this at the catalogue would undo that without being told.
+  # Required: there is no fallback to the catalogue's database.
   corpus_database_url =
     System.get_env("CORPUS_DATABASE_URL") ||
       raise """
