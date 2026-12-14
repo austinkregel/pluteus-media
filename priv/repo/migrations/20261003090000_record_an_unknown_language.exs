@@ -1,17 +1,14 @@
 defmodule Pluteus.Repo.Migrations.RecordAnUnknownLanguage do
   use Ecto.Migration
 
-  # spec-01 §7.2. A nomen's language takes three values and an implementation
-  # MUST distinguish all three: a language, absent, or unknown. Null is absent,
-  # never unknown, so unknown needs a column of its own.
+  # spec-01 §7.2: a nomen's language takes three values, which an implementation MUST
+  # distinguish: a language, absent, or unknown. Null is absent, so unknown is held in
+  # its own column.
   #
-  # Unknown is a fact about provenance rather than about display — it is the
-  # state a name arrives in from a source that stated no language ([spec-05]
-  # §8.1) — and resolution treats it as no language, which is why nothing here
-  # indexes it.
+  # Unknown is the state a name arrives in from a source that stated no language
+  # ([spec-05] §8.1). Resolution treats it as no language.
   #
-  # `false` is what §7.2 already says the existing rows mean: no code path sets
-  # a nomen's language, so every one of them is null, and a null is absent.
+  # Existing rows default to `false`: their language is null, which is absent (§7.2).
   def change do
     alter table(:nomens) do
       add :language_unknown, :boolean, null: false, default: false
