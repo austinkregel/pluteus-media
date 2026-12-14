@@ -2,9 +2,9 @@ defmodule PluteusWeb.SearchLiveTest do
   @moduledoc """
   The search surface as a person meets it ([spec-10] §9.5, criteria 13, 14 and 52).
 
-  What a search reaches and in what order is asserted in `Pluteus.Browse.SearchTest`.
-  What is asserted here is the surface: that it is reached from every mode with the facet
-  set intact, that it is a page of its own, and that each row says what §6.2 says it must.
+  What a search reaches and in what order is covered in `Pluteus.Browse.SearchTest`.
+  The surface is reached from every mode with the facet set intact, is a page of its
+  own, and each row says what §6.2 says it must.
   """
 
   use PluteusWeb.ConnCase, async: true
