@@ -82,10 +82,8 @@ defmodule Pluteus.Browse do
   @doc """
   How many entries a surface shows at first, and how many more each step adds.
 
-  A surface widens its window from the start rather than moving it along (spec-10 §17.6):
-  every entry shown is read again in its mode's order, so a holding arriving between two
-  steps is placed where it belongs, and nothing is skipped or shown twice the way an offset
-  would skip or repeat it.
+  A surface widens its window from the start (spec-10 §17.6). Every entry shown is read
+  again in its mode's order.
   """
   @spec window() :: pos_integer()
   def window, do: @window
@@ -93,15 +91,12 @@ defmodule Pluteus.Browse do
   @doc """
   Everything a browse surface renders from.
 
-  `entries` is bounded by `limit` because a surface shows a window and not a catalog. The
-  total beside it is of the whole query and `catalogue` is of the mode with nothing
-  narrowing it, so a narrowed surface can say how much of the whole it is showing without
-  reading either.
+  `entries` is bounded by `limit`. The total beside it is of the whole query and
+  `catalogue` is of the mode with nothing narrowing it.
 
-  The names come through resolution under the requesting principal's own profile, which
-  is what keeps a member's private label for a holding from being shown to another as its
-  name. They are resolved for the page rather than per row: a query per row is a cost that
-  grows.
+  Names are resolved under the requesting principal's own profile, so a member's private
+  label for a holding is not shown to another. They are resolved once for the page, not
+  per row.
   """
   @spec surface(Query.t(), Ecto.UUID.t(), Profile.t(), pos_integer()) :: surface()
   def surface(%Query{} = query, principal_id, %Profile{} = profile, limit \\ @window) do
@@ -259,18 +254,14 @@ defmodule Pluteus.Browse do
     )
   end
 
-  # What is held, which is the bytes of every asset kept rather than of what arrived: a
-  # re-encoded master and the original it was made from are both on the disk, and a
-  # figure that counted one of them would not be the size of the thing it names.
-  # Postgres sums a bigint into a numeric, which arrives as a decimal, so the figure is
-  # brought back to a count of bytes rather than divided as one and raising.
+  # What is held: the bytes of every asset kept, including both a re-encoded master and its
+  # original. Postgres sums a bigint into a numeric, which arrives as a Decimal, and is
+  # converted to an integer here.
   defp bytes(nil), do: 0
   defp bytes(%Decimal{} = total), do: Decimal.to_integer(total)
   defp bytes(total) when is_integer(total), do: total
 
-  # A res carrying no nomen this profile may see is absent from resolution rather than
-  # present with nothing, and a work carries a name at commit, so a row with
-  # no name here is a broken invariant and not a case to render around.
+  # A res carrying no nomen this profile may see is absent from resolution.
   defp named([], _profile), do: %{}
 
   defp named(entries, profile) do
@@ -282,11 +273,9 @@ defmodule Pluteus.Browse do
   # The axes whose values are identifiers: an agent and a place.
   @identified ~w(person place)
 
-  # A facet value that is an identifier reaches a person as the name it is known by: each
-  # agent or place the axis offers, and each the query is narrowed by, since the chip that
-  # removes a narrowing names it whether or not the axis still offers it. The names come
-  # through resolution under the requesting principal's own profile, for the same reason a
-  # row's do. The absence is not an identifier, and the surface says it in words.
+  # Identifier facet values are shown by name: each agent or place the axis offers, and each
+  # the query is narrowed by. Names are resolved under the requesting principal's own
+  # profile. The absence is not an identifier and is said in words.
   defp labelled(facets, query, profile) do
     ids =
       @identified
@@ -312,9 +301,8 @@ defmodule Pluteus.Browse do
   defp offered_on({:available, values}), do: Enum.map(values, &elem(&1, 0))
   defp offered_on(_nothing_identified), do: []
 
-  # Which of spec-01 §3.1's three agent kinds each credited agent is, which is what its
-  # address is built from: an artist, a person and a collective agent are three paths.
-  # Only where the axis offers somebody, so a surface that credits nobody pays nothing.
+  # The kind of each credited agent (spec-01 §3.1), from which its address is built. Empty
+  # unless the axis offers somebody.
   defp kinded(facets) do
     case facets["person"] do
       {:available, [_one | _more] = values} ->
@@ -327,11 +315,10 @@ defmodule Pluteus.Browse do
     end
   end
 
-  # Who a holding is by. A holding with no credit says nothing rather than saying so twice:
-  # the kind is already beside it.
+  # Who a holding is by. A holding with no credit says nothing.
   #
-  # Credits are ordered by role and position, which is the order placement wrote them in,
-  # so an album artist leads the track artists it gathers.
+  # Credits are ordered by role and position, as placement wrote them, so an album artist
+  # leads the track artists it gathers.
   defp credited([], _profile), do: %{}
 
   defp credited(entries, profile) do
@@ -360,14 +347,13 @@ defmodule Pluteus.Browse do
   # The effective category, through the subquery a narrowing and a count also read.
   defp categorised(entries), do: Entries.categories_of(entries)
 
-  # The manifestation an entry is carried by, which is what an image profile is asked
-  # for against. A photograph wears no cover: the photograph is the picture, so a grid
-  # of them asks the holding itself rather than a companion (§12.2).
+  # The manifestation an entry is carried by, which an image profile is asked of. A
+  # photograph has no companion cover; its holding is asked instead (§12.2).
   defp borne([]), do: %{}
 
   defp borne(entries) do
-    # One per entry, by identifier, so a work embodied twice answers the same way on
-    # every render rather than drawing a different picture each time.
+    # One per entry, by identifier, so a work embodied twice gives the same answer on every
+    # render.
     Repo.all(
       from x in Expression,
         join: e in Embodiment,
@@ -380,12 +366,8 @@ defmodule Pluteus.Browse do
     |> Map.new()
   end
 
-  # What a household calls the format of the bytes behind an entry, where every asset
-  # under it agrees on one. Two editions of one book resolve to one name and sit beside
-  # each other saying the same thing, and this is what tells them apart.
-  #
-  # Where an entry's assets disagree — a release of FLAC and MP3 — there is no one
-  # format to name and the row says nothing rather than naming the first one found.
+  # The format of the bytes behind an entry, where every asset under it agrees on one.
+  # Where an entry's assets disagree, the row names no format.
   defp formatted([]), do: %{}
 
   defp formatted(entries) do
