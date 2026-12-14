@@ -3,8 +3,8 @@ defmodule Pluteus.Events.Continuity do
   Which of the positions a principal holds for one res a surface shows
   ([spec-10] §13.3).
 
-  Two devices reporting different positions for one principal and one res is the
-  ordinary case. Reports fall into two tiers:
+  Two devices may report different positions for one principal and one res. Reports
+  fall into two tiers:
 
   - A session that was playing and is still reporting speaks for the present.
   - A paused session, and a playing session gone quiet beyond the reporting
@@ -14,12 +14,9 @@ defmodule Pluteus.Events.Continuity do
   tier the greatest `{reported_at, sequence}` wins; the sequence separates two
   reports of one session that share a reporting time.
 
-  A report is ranked by the time it was made, so one flushed from an offline queue
-  carries the time and sequence it was made with and is weighed against its
-  contemporaries rather than against the moment it arrived.
+  A report is ranked by the time it was made, not the time it arrived.
 
-  Nothing here reads the database, so the rule can be exercised over reports built
-  in a test rather than over rows.
+  Nothing here reads the database.
   """
 
   alias Pluteus.Continuity.Registry
@@ -47,8 +44,7 @@ defmodule Pluteus.Events.Continuity do
   @doc """
   Whether a report has stopped speaking for the present.
 
-  Only a playing session can: a paused one was never claiming to be where the
-  person is now, so it has nothing to go stale.
+  Only a playing session can go idle.
   """
   @spec idle?(report(), DateTime.t()) :: boolean()
   def idle?(%{playing: false}, _now), do: false
@@ -73,13 +69,10 @@ defmodule Pluteus.Events.Continuity do
     end
   end
 
-  # Greater sorts first. The tier leads, then the reporting time, then the sequence
-  # for a tie inside one microsecond, then the device so that two devices reporting
-  # identically still answer the same way on every call.
+  # Greater sorts first: tier, then reporting time, then sequence, then device.
   #
-  # The time is a plain integer because a `%DateTime{}` in a tuple is compared in
-  # Erlang term order, which walks a struct's keys alphabetically and so weighs the
-  # day before the year.
+  # The time is a plain integer: a `%DateTime{}` in a tuple compares by its struct keys,
+  # not by time.
   defp rank(%{reported_at: reported_at, sequence: sequence} = report, now) do
     speaking_for_now = report.playing and not idle?(report, now)
 
