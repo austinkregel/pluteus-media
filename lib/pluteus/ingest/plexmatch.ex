@@ -11,12 +11,12 @@ defmodule Pluteus.Ingest.Plexmatch do
       Episode: S14E01: Season 14/King of the Hill - S14E01 - Return of the King.mkv
 
   An `Episode` line names a file **by path relative to the directory the match file sits
-  in**, which is what lets one document at the top of a show speak for every season under
-  it. Its season and episode are stated rather than inferred, and a line stating a season
-  and no episode states only the season.
+  in**, so one document at the top of a show covers every season under it. Its season and
+  episode are the ones the line states, and a line stating a season and no episode states
+  only the season.
 
-  Nothing here is guessed. A line that is not of this shape is not a member, and a file
-  the document does not name is a file the document says nothing about.
+  A line that is not of this shape is not a member. A file the document does not name is
+  one the document says nothing about.
   """
 
   @typedoc """
@@ -36,8 +36,7 @@ defmodule Pluteus.Ingest.Plexmatch do
   @doc """
   Reads a match file.
 
-  A file carrying none of this shape reads as no fields and no members, which is what a
-  document that states nothing is.
+  A file with none of this shape reads as no fields and no members.
   """
   @spec read(binary()) :: t()
   def read(bytes) when is_binary(bytes) do
@@ -51,7 +50,6 @@ defmodule Pluteus.Ingest.Plexmatch do
     %{fields: fields(stated), members: for({:member, member} <- stated, do: member)}
   end
 
-  # A field appearing more than once keeps the first, as a document's fields do.
   defp fields(stated) do
     Enum.reduce(stated, %{}, fn
       {:field, {name, value}}, carried -> Map.put_new(carried, name, value)
@@ -62,8 +60,7 @@ defmodule Pluteus.Ingest.Plexmatch do
   @doc """
   Which member of a match file names the given path, or nil.
 
-  The path is the one the file sits at relative to the match file's own directory, which
-  is how the document writes it.
+  The path is relative to the match file's own directory.
   """
   @spec member_at(t(), String.t()) :: map() | nil
   def member_at(%{members: members}, path) do
@@ -79,7 +76,7 @@ defmodule Pluteus.Ingest.Plexmatch do
     end
   end
 
-  # An episode line carries a member rather than a value: `S14E01: <path>`.
+  # An episode line carries a member: `S14E01: <path>`.
   defp named("episode", rest), do: member(rest)
   defp named("", _rest), do: nil
   defp named(name, value), do: {:field, {name, value}}
@@ -101,8 +98,8 @@ defmodule Pluteus.Ingest.Plexmatch do
   defp numbered(marker),
     do: Regex.named_captures(~r/^s(?<season>\d+)(e(?<episode>\d+))?$/i, marker)
 
-  # A line stating a season and no episode states only the season, and the capture that
-  # did not take part comes back empty rather than absent.
+  # A line stating a season and no episode states only the season. An empty episode
+  # capture is read as nil.
   defp numeral(""), do: nil
   defp numeral(digits), do: String.to_integer(digits)
 end
