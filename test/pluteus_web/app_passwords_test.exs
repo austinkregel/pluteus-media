@@ -353,6 +353,7 @@ defmodule PluteusWeb.AppPasswordsTest do
                %{"name" => "indexBasedQueue", "versions" => [1]},
                %{"name" => "playbackReport", "versions" => [1]},
                %{"name" => "songLyrics", "versions" => [1]},
+               %{"name" => "sonicSimilarity", "versions" => [1]},
                %{"name" => "topSongsByArtistId", "versions" => [1]}
              ]
     end
