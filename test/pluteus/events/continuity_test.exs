@@ -1,7 +1,6 @@
 defmodule Pluteus.Events.ContinuityTest do
   @moduledoc """
-  [spec-10] §13.3's conflict rule and §13.2's thresholds. Both are pure, so these
-  exercise them over reports built in this module.
+  [spec-10] §13.3's conflict rule and §13.2's thresholds.
 
   Asserts spec-10 criteria 31 and 32.
   """
@@ -79,7 +78,6 @@ defmodule Pluteus.Events.ContinuityTest do
     end
 
     test "furthest-position-wins does not hold" do
-      # The report furthest through does not win.
       near_the_end = report(device: "phone", ago: 9_000, position: 9_000_000, playing: false)
       where_they_are = report(device: "television", ago: 0, position: 120_000, playing: true)
 
@@ -149,9 +147,8 @@ defmodule Pluteus.Events.ContinuityTest do
     end
 
     test "an extent nobody recorded keeps nothing rather than being treated as long enough" do
-      # §8.4's figure is recorded where a probe reads one and left where it does not, so
-      # a holding without one is a state the catalog admits. Both the floor and the
-      # ceiling are measured against it. Without it the result is :unmeasured.
+      # §8.4's figure is recorded where a probe reads one and left where it does not.
+      # Without it the result is :unmeasured.
       assert Thresholds.weigh("film", 600_000, nil) == :unmeasured
       assert Thresholds.weigh("comic_issue", 20, nil) == :unmeasured
     end
