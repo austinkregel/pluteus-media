@@ -2,9 +2,8 @@ defmodule Pluteus.Events.Event do
   @moduledoc """
   A descriptive record of something a principal did.
 
-  §11.1 gives events no notion of current state, so questions of editability do
-  not arise. Play count is a count over these; resume position is not, and lives
-  in its own table because it is state rather than history.
+  Events have no current state (§11.1). Play count is a count over these; resume
+  position is not.
 
   `type` is seed data (§11.3).
   """
