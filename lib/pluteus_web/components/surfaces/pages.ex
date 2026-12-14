@@ -5,16 +5,13 @@ defmodule PluteusWeb.Surfaces.Pages do
   One page at a time, each a graded width of the archive's own entry, offered at every
   width §20 holds so that a browser takes the one its own pixels ask for (§11.1).
 
-  §12.3's position is counted in pages, which is the unit §20 holds this medium's seek
-  granularity in and the unit placement measured the holding in — so the slider runs
-  over what the catalogue says is there rather than over what has been made so far, and
-  a page that is not there yet is still a page a person can turn to.
+  §12.3's position is counted in pages (§20). The slider runs over the pages the catalogue
+  says are there, not those made so far. A page not yet made can still be turned to.
 
-  §11.2's box is reserved before the page arrives, at the shape a width of that page was
-  measured in where one has been made and §20's figure for the category where none has.
-  A page nobody has made yet, one a tool tried and could not read, and a holding with no
-  bytes to make one from are three different facts (§5.2), and none of them is a failure
-  of this surface (§11.6).
+  §11.2's box is reserved before the page arrives, at the measured shape of a width of
+  that page where one has been made, and at §20's figure for the category where none has.
+  A page nobody has made, a page a tool could not read, and a holding with no bytes are
+  three different states (§5.2). None is a failure of this surface (§11.6).
   """
 
   use PluteusWeb, :html
@@ -159,9 +156,8 @@ defmodule PluteusWeb.Surfaces.Pages do
     """
   end
 
-  # §5.2's absences other than a failure, said about the page rather than about what was
-  # run over it. A clause each and no catch-all, so a state added to the vocabulary is
-  # worded here rather than reaching a person as nothing at all.
+  # §5.2's absences other than a failure, said about the page. A clause each, with no
+  # catch-all.
   defp missing("not_held"), do: "No file is held for this, so there is no page to show."
   defp missing("not_yet_examined"), do: "This page is being made."
 
