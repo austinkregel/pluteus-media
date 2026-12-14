@@ -2,10 +2,8 @@ defmodule PluteusWeb.EntityLiveTest do
   @moduledoc """
   An entity's page as a person reaches it (spec-10 §8.4, §9.1, §10.1).
 
-  Built on a placed album rather than on rows assembled for the test. The page renders the
-  representation of what ingest wrote: a holding with a credit, a date and a file reaches
-  relations that a holding built by hand does not, and those are the relations a page
-  links to.
+  Built on a placed album. The page renders what ingest wrote: a holding with a credit, a
+  date and a file reaches relations that a holding built by hand does not.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -74,10 +72,8 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "a kind is never rebuilt from a string the request carried" do
-      # An atom built from a string exists only where something has already built it, so
-      # the answer would depend on what the virtual machine has loaded rather than on the
-      # vocabulary — which is a page that works until the module holding that literal
-      # happens not to be loaded first.
+      # An atom built from a string exists only once something has created it, so a lookup
+      # this way depends on what is loaded.
       source = File.read!("lib/pluteus_web/live/entity_live.ex")
 
       refute source =~ "to_existing_atom",
@@ -103,9 +99,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
   describe "§8.4. Every res the page relates to is linked at the address it has" do
     test "an album links to the artist it credits", %{conn: conn, album: album} do
-      # The artist is a res of its own and the one kind a row may leave, being an agent
-      # of an undetermined one of the two. A page that could not address it raised
-      # rather than rendering, and every album credits one.
+      # The artist is a res of its own. Every album credits one.
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
       assert body =~ "/artists/"
@@ -122,9 +116,8 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "it links to what realizes it", %{conn: conn, album: album} do
-      # A kind with no path raises rather than leaving one link out. The page builds every
-      # related address at once, so one such kind takes the whole page down. A work relates
-      # to its expressions; what embodies those is related to them and not to it.
+      # The page builds every related address at once, so a kind with no path raises. A work
+      # relates to its expressions; what embodies those is related to them, not to the work.
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
       assert body =~ "/expressions/"
@@ -433,14 +426,13 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
       refute has_element?(live, "#entity-members", "2003")
 
-      # The held episode states no season, so it is set apart from the last season rather
-      # than read as one of its episodes.
+      # The held episode states no season, so it is listed under "In no season".
       assert has_element?(live, "#entity-season-none", "In no season")
       assert has_element?(live, ~s|[aria-labelledby="entity-season-none"]|, "101 - Pilot")
     end
 
-    # A gap twenty-seven rows long is one gap: a run not held is one row saying how many,
-    # with A.8.8's marker, and a single one keeps its own row and name.
+    # A run of episodes not held is one row, with A.8.8's marker. A single one keeps its
+    # own row and name.
     test "a run of episodes not held is one row saying how many, with the not-held marker",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
@@ -454,8 +446,7 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#entity-members", "Episode 3")
     end
 
-    # §5.3 names a res nothing can show a name for by §6.3's composed name, and the row
-    # says that is what it is rather than presenting it as the episode's name.
+    # §6.3: a res with no name is shown by its composed name, and the row says so.
     test "an episode with no name this profile may see carries a composed one, said to be one",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
@@ -503,9 +494,8 @@ defmodule PluteusWeb.EntityLiveTest do
       refute body =~ ~s|id="entity-members"|
     end
 
-    # A release arranges the media it was pressed on, not its tracks, so a band built
-    # from that arrangement would report every disc of a set as a thing nobody holds.
-    # What a release gathers is drawn on the surface §12.1 gives it.
+    # A release arranges the media it was pressed on, not its tracks. What a release
+    # gathers is drawn on the surface §12.1 gives it.
     test "a release carries no such band, because what it arranges is not its tracks",
          %{conn: conn, album: album} do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
@@ -516,8 +506,8 @@ defmodule PluteusWeb.EntityLiveTest do
 
   describe "§10.1. Every res the model admits has an address" do
     test "every kind that names a subtype is served under a path" do
-      # The tripwire. A kind added to the model and not to the table is not a missing
-      # link: every related address is built at once, so it is a page that raises.
+      # A kind added to the model without a path makes the page raise, since every related
+      # address is built at once.
       for kind <- Res.kinds() -- Native.addressless() do
         assert Map.has_key?(Native.paths(), kind),
                "a res of kind #{kind} can be held and cannot be addressed"
@@ -525,7 +515,7 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "the kinds §9.1 says answer with an interface are the ones that do" do
-      # §9.1 names agents rather than the kinds an agent may be, and there are three.
+      # §9.1 names three kinds of agent.
       for kind <- ~w(person collective_agent artist)a do
         assert Native.negotiates?(kind), "#{kind} is an agent and answers no interface"
       end
@@ -690,8 +680,8 @@ defmodule PluteusWeb.EntityLiveTest do
       )
   end
 
-  # Read from the relation Recently added orders by, rather than from the clock the
-  # fixture ran under, since the day is whatever placement released the files on.
+  # Read from the relation Recently added orders by. The day is the one placement released
+  # the files on.
   defp arrival_day(work_id) do
     Repo.one!(
       from a in subquery(Entries.arrival_days()),
