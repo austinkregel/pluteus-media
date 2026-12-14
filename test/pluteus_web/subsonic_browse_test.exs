@@ -148,6 +148,16 @@ defmodule PluteusWeb.SubsonicBrowseTest do
       assert Enum.all?(album["child"], &(&1["isDir"] == false))
     end
 
+    test "an album's genre is the first any of its songs names", context do
+      album = call(context, "getAlbum", %{"id" => context.album})["album"]
+
+      assert album["genre"] == "Modal"
+      assert album["genres"] == [%{"name" => "Modal"}, %{"name" => "Jazz"}]
+
+      {:ok, _} = Lifecycle.recycle(context.so_what, Principals.system!().id)
+      assert call(context, "getAlbum", %{"id" => context.album})["album"]["genre"] == "Jazz"
+    end
+
     test "a song, and the genres its probe names", context do
       song = call(context, "getSong", %{"id" => context.freddie})["song"]
       assert {song["title"], song["album"]} == {"Freddie Freeloader", "Kind of Blue"}
