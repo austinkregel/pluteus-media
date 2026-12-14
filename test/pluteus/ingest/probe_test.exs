@@ -26,7 +26,12 @@ defmodule Pluteus.Ingest.ProbeTest do
   test "a file ffprobe reads without complaint logs nothing" do
     path = written!(media!(:flac, []), ".flac")
 
-    assert {{:ok, %{"streams" => [_audio]}}, ""} = with_log(fn -> Probe.probe_file(path) end)
+    {read, log} = with_log(fn -> Probe.probe_file(path) end)
+
+    assert {:ok, %{"streams" => [_audio]}} = read
+
+    # A capture holds what every process logs meanwhile, and the probe's line names its file.
+    refute log =~ path
   end
 
   test "a file ffprobe cannot read answers with what ffprobe said, and nothing else" do
