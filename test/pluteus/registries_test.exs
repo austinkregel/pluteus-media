@@ -103,8 +103,7 @@ defmodule Pluteus.RegistriesTest do
   end
 
   test "no code path supplies a value a registry omits" do
-    # Each accessor that answers per key raises rather than returning nil, so a
-    # caller cannot proceed on a value the seed does not hold.
+    # Each per-key accessor raises when the key is not in the registry.
     assert_raise KeyError, fn -> Presentation.Registry.assumed_aspect_ratio("hologram") end
     assert_raise KeyError, fn -> Continuity.Registry.resume_threshold("hologram") end
     assert_raise KeyError, fn -> Continuity.Registry.backwards_threshold(:furlong) end
@@ -113,8 +112,7 @@ defmodule Pluteus.RegistriesTest do
 
   describe "the surfaces of §6, §9, §12 and §17" do
     test "the ordering nomen has a scheme of its own, which nothing generates" do
-      # §6.4. An ordering nomen is a nomen rather than a reading derived from one, so the
-      # scheme exists and no ingest path writes it.
+      # §6.4. No ingest path writes the ordering scheme.
       assert Surfaces.ordering_scheme() == "ordering"
       assert Surfaces.ordering_scheme() in Surfaces.nomen_schemes()
     end
@@ -183,8 +181,7 @@ defmodule Pluteus.RegistriesTest do
     end
 
     test "a video game's surface offers no player" do
-      # §12.1. The deployment runs no emulator, so the surface says so rather than
-      # offering a control with nothing behind it (§17.2).
+      # §12.1. The deployment runs no emulator. The surface says so (§17.2).
       held = Surfaces.category_presentation("video_game")
 
       assert held["primary_surface"] == "its entity page, and no player"
@@ -250,17 +247,15 @@ defmodule Pluteus.RegistriesTest do
     end
 
     test "a television holds a credential per principal, not one per device" do
-      # §18.3 establishes a person rather than a device, and spec-06 §4.1 lets one device
-      # hold several credentials, each separately revocable.
+      # §18.3 establishes a person. spec-06 §4.1 lets one device hold several credentials,
+      # each separately revocable.
       assert Television.credentials_per_device() == "several"
       assert Television.credential_kind() == "client_key"
       assert Television.enrolment() == "oidc_device_authorization_grant"
     end
 
     test "the projected API version is never supplied in the registry's place" do
-      # §18.1 makes the string a behaviour switch in the client, so a code path answering
-      # where the registry does not would make it behave as though the deployment
-      # answered endpoints it does not.
+      # §18.1 makes the string a behaviour switch in the client.
       assert_raise KeyError, fn -> Television.projected_api_version() end
     end
   end
@@ -268,16 +263,14 @@ defmodule Pluteus.RegistriesTest do
   test "the registries §20 names that are not yet seeded" do
     unseeded = ~w(projected_api_version)
 
-    # Criterion 46 is met when this list is empty. Seeding one deletes its line and adds a
-    # describe block above. The state is read from the list, not from a count.
+    # Criterion 46 is met when this list is empty.
     assert [_ | _] = unseeded
 
     refute "image_profiles" in unseeded
     refute "absence_field_names" in unseeded
     refute "design_language_tokens" in unseeded
 
-    # §17.4's amendment made caption presentation one of §20's, and it was already carried,
-    # so it joins the seeded side rather than this list.
+    # §17.4 places caption presentation among §20's registries.
     refute "caption_presentation" in unseeded
   end
 end
