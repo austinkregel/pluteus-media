@@ -4,13 +4,10 @@ defmodule Pluteus.Sets do
   Sets mode, §8.3's arrangement).
 
   A set is a work whose expression aggregates others (LRM-R25): it selects and arranges
-  them, and they do not become part of it. Each member keeps the place its arrangement
-  gives it, so a member added goes after the last one, and the order several are added in
-  is the order they were given in. A holding already in the set keeps the place it has.
+  them, and they do not become part of it. A member added goes after the last one, in the
+  order given. A holding already in the set keeps its place.
 
-  A holding is put in a set as its one expression. A work realized by several — a song
-  with a live recording beside the studio one — does not say which of them belongs in the
-  set, so it is refused saying so rather than having one chosen for it.
+  A holding is put in a set as its one expression. A work realized by several is refused.
 
   A new set is made the way every work is (spec-01 §6.2: a work, its expression and a
   manifestation together), named by the household, and filled in the same transaction.
