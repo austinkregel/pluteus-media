@@ -10,10 +10,9 @@ defmodule Pluteus.Repo.Migrations.CreateTrackAddressesAndManifestationParts do
   @content ~w(expression manifestation item digital_item)
   @carrier ~w(manifestation item digital_item)
 
-  # spec-01 §8.5. A temporal or spatiotemporal selector may also target a
-  # reified track address, which is how one region of one stream is addressed.
-  # That the targeted address is a track is checked by trigger, since it is a
-  # fact about another row.
+  # spec-01 §8.5. A temporal or spatiotemporal selector may also target a reified track
+  # address. The trigger `address_targets_a_track` checks that the targeted address is a
+  # track.
   @levels [
     {"temporal", @content ++ ["address"]},
     {"spatiotemporal", @content ++ ["address"]},
@@ -44,10 +43,8 @@ defmodule Pluteus.Repo.Migrations.CreateTrackAddressesAndManifestationParts do
   def up do
     replace_check(:assets, :essence_must_be_known, in_list("essence", @essences))
 
-    # spec-01 §8.5 and spec-04 §6.5. A stream is named by what survives
-    # normalization: its kind, language, disposition and channel layout, and its
-    # ordinal among streams alike in all four. There is no column for its index
-    # in the container or its codec, since normalization may change either.
+    # spec-01 §8.5 and spec-04 §6.5. A stream is named by its kind, language, disposition,
+    # channel layout and ordinal. There is no column for its container index or its codec.
     alter table(:addresses) do
       add :stream_kind, :string
       add :stream_language, :string
@@ -81,8 +78,8 @@ defmodule Pluteus.Repo.Migrations.CreateTrackAddressesAndManifestationParts do
              check: "stream_ordinal IS NULL OR stream_ordinal >= 1"
            )
 
-    # One address per stream of a carrier. Placement running again finds the
-    # address it made rather than making another.
+    # One address per stream of a carrier. Placement running again finds the existing
+    # address.
     execute """
     CREATE UNIQUE INDEX addresses_one_per_stream_index
       ON addresses (target_id, stream_kind, stream_language, stream_disposition,
@@ -114,8 +111,7 @@ defmodule Pluteus.Repo.Migrations.CreateTrackAddressesAndManifestationParts do
 
     # LRM-R26, whole-part between manifestations: a release and its media, a
     # medium and its tracks. The position is the arrangement of spec-01 §12.1,
-    # unique within its whole. Uniqueness is checked at commit, so a reorder is
-    # one grouped update rather than a sequence that must dodge its own rows.
+    # unique within its whole. Uniqueness is checked at commit.
     create table(:manifestation_parts, primary_key: false) do
       add :whole_id, references(:manifestations, type: :uuid, on_delete: :nothing), null: false
       add :part_id, references(:manifestations, type: :uuid, on_delete: :nothing), null: false
