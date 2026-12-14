@@ -453,7 +453,7 @@
   },
 
   "text_track_classifications": {
-    "for": "The classifications of §17.4. These are different products under one language label: a person who cannot hear, offered English and given a plain subtitle track, loses every cue the plot turns on. A track whose classification no container flag establishes is `unknown`, which the picker shows as unknown rather than guessing. `of_disposition` is the flags that establish one, keyed by the probe's own disposition name, and every one a stream carries is said. No flag establishes `subtitles`, translation rather than transcription, so it is never read from bytes. `named` is what the picker calls each.",
+    "for": "The classifications of §17.4. These are different products under one language label: a person who cannot hear, offered English and given a plain subtitle track, loses every cue the plot turns on. A track whose classification no container flag establishes is `unknown`, which the picker shows as unknown rather than guessing. `of_disposition` is the flags that establish one, keyed by the probe's own disposition name, and every one a stream carries is said. No flag establishes `subtitles`, translation rather than transcription, so it is never read from bytes. `named` is what the picker calls each. `file_marks` is the flags a media manager writes into the name of a subtitle file after its language, as in `film.en.forced.srt`, each with the disposition it stands for.",
     "known": [
       "captions",
       "subtitles",
@@ -468,6 +468,13 @@
       "hearing_impaired": "sdh",
       "forced": "forced",
       "comment": "commentary"
+    },
+    "file_marks": {
+      "cc": "captions",
+      "default": "default",
+      "forced": "forced",
+      "hi": "hearing_impaired",
+      "sdh": "hearing_impaired"
     },
     "named": {
       "captions": "Captions",
