@@ -2,19 +2,16 @@ defmodule Pluteus.Catalog.WorkTypes do
   @moduledoc """
   Which attributes are significant per category of work (spec-01 §6.5, §17).
 
-  LRM §5.6 requires the implementation to say which they are, and §6.5 carries the table.
-  They measure distance from the canonical form and do nothing else: they order competing
-  expressions of one work (§8.6), and where a work has one expression in one manifestation
-  §6.5's automatic promotion applies and they never discriminate.
+  These are the attributes LRM §5.6 requires the implementation to name, from the table
+  in §6.5. They measure distance from the canonical form, and order competing
+  expressions of one work (§8.6).
 
-  A work's type is its own categorization scheme. [ANNEX-A] §A.9 reads LRM §4.2.3 as
-  permitting several independent schemes on one entity, so this is not a re-reading of the
-  category placement records — `of_category/1` maps one onto the other as a default, which
-  spec-04 §6.2 leaves a member free to correct.
+  A work's type is its own categorization scheme ([ANNEX-A] §A.9, LRM §4.2.3).
+  `of_category/1` maps a placement category onto a type as a default, which a member
+  may correct (spec-04 §6.2).
 
-  Three types correspond to no category placement produces and are reached only by that
-  correction. §6.5 authored personal record for a relative's letters, which no ingest path
-  yields.
+  Three types correspond to no category placement produces. They are reached only by a
+  member's correction.
   """
 
   alias Pluteus.Registry
@@ -36,8 +33,7 @@ defmodule Pluteus.Catalog.WorkTypes do
   @doc """
   The attributes that are significant for a type of work.
 
-  A type the registry does not name raises, rather than ordering expressions by an empty
-  set and calling the result a distance.
+  Raises where the registry does not name the type.
   """
   @spec attributes(String.t()) :: [String.t()]
   def attributes(type) do
@@ -78,9 +74,8 @@ defmodule Pluteus.Catalog.WorkTypes do
   @doc """
   The type of work a category of work belongs to.
 
-  A category the registry does not map raises. Placement records a category from evidence
-  or from the broad class (spec-04 §6.3), so a category reaching this without a type is a
-  registry that has fallen behind the one placement draws from.
+  Raises where the registry does not map the category. Categories come from evidence or
+  the broad class (spec-04 §6.3).
   """
   @spec of_category(String.t()) :: String.t()
   def of_category(category), do: registry() |> Map.fetch!("of_category") |> Map.fetch!(category)
