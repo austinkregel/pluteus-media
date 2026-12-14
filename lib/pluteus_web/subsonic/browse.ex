@@ -33,8 +33,8 @@ defmodule PluteusWeb.Subsonic.Browse do
   @spec endpoints() :: [String.t()]
   def endpoints, do: @endpoints
 
-  # Everything here reads the catalog and nothing else. `getCoverArt` serves a
-  # catalog image rather than a rendition, which spec-07 §6.7 puts in retrieval.
+  # Every operation here reads the catalog. `getCoverArt` serves a catalog image;
+  # renditions are in retrieval (spec-07 §6.7).
   @impl true
   @spec operations(String.t()) :: [atom()]
   def operations(endpoint) when endpoint in @endpoints, do: [:read_catalog]
@@ -102,10 +102,9 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # What the catalog holds about a release: its description companion as the
-  # notes, and the MusicBrainz release its tracks are tagged with. Image URLs
-  # are not given, since they would have to carry the client's key; a client
-  # asks getCoverArt by the album's coverArt.
+  # Notes come from the release's description companion; the MusicBrainz identifier from
+  # its tracks' tags. No image URLs are given: a client asks getCoverArt by the album's
+  # coverArt.
   defp answer("getAlbumInfo2", conn) do
     with {:ok, album} <- album(conn) do
       notes =
@@ -236,15 +235,12 @@ defmodule PluteusWeb.Subsonic.Browse do
 
   # --- Cover art (§6.4) ---------------------------------------------------------
 
-  # The cover-art companion linked to the release, or else the picture embedded
-  # in the first of the songs that carries one. `songs` reads them under a profile, and is
-  # asked only where there is no companion.
+  # The cover-art companion linked to the release, or else the picture embedded in the
+  # first song that carries one. `songs` is asked only where there is no companion.
   #
-  # §6.7's integer `size` is the one dimension any surface accepts, and [spec-10]
-  # §11.1 has it accepted by translation rather than by widening: it maps to the
-  # smallest profile at or above it, and the response names what it served. A client
-  # here has no retry affordance and cannot read a 202, so the artefact is generated
-  # while it waits rather than queued behind it.
+  # The integer `size` (§6.7) maps to the smallest profile at or above it (spec-10 §11.1),
+  # and the response names the profile served. The artefact is generated while the request
+  # waits; no 202 is returned here.
   defp cover(conn, album_id, songs) do
     case Music.companion(album_id, "cover_art") do
       nil ->
@@ -276,8 +272,7 @@ defmodule PluteusWeb.Subsonic.Browse do
         )
 
       :none ->
-        # Nothing could be made of these bytes. The cover as stored is still the
-        # cover, and §17.1 makes the absence of a derivative not an error.
+        # No derivative could be made. The stored cover is served (§17.1).
         ContentController.serve(conn, asset)
     end
   end
@@ -295,9 +290,8 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # A size that is not a positive integer names no width, and the default profile
-  # answers. §6.7 does not make a malformed size an error, and refusing one would
-  # deny a client its cover over a query string it can no longer change.
+  # A size that is not a positive integer names no width, and the default profile answers
+  # (§6.7).
   defp requested_width(nil), do: nil
 
   defp requested_width(size) when is_binary(size) do
