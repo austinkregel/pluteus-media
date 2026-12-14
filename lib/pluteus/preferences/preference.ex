@@ -2,22 +2,16 @@ defmodule Pluteus.Preferences.Preference do
   @moduledoc """
   One preference a principal holds (spec-10 §14.5).
 
-  §14.5 makes these that principal's and not another's: "A principal's caption
-  styling, motion preference, contrast preference, text size and described-audio
-  default are that principal's and MUST NOT be visible to another. They are not
-  consumption data, but they disclose a disability as directly as a play history
-  discloses a taste." §21 restates it — "per principal and are not
-  household-visible".
+  Each preference belongs to one principal and is not visible to another (spec-10 §14.5,
+  §21).
 
-  The key is half the primary key, so a principal holds each preference once and
-  setting it again replaces it. A row exists only where a principal has set
-  something: the registry holds the defaults, so an unset preference is an absent
-  row rather than a row carrying a default, and nothing has to tell the two apart.
+  The key is half the primary key, so setting a preference again replaces it. A row exists
+  only where a principal has set something; an unset preference is an absent row, and the
+  registry holds the defaults.
 
-  The key's domain is the `preference_key_is_known` check in the database. The
-  value's is the registry's, because it differs per key and one column cannot hold
-  a domain per key — so `Pluteus.Preferences.Registry.admits?/2` is what refuses a
-  value, and `changeset/2` is the only way in.
+  The key's domain is the `preference_key_is_known` check in the database. The value's
+  domain is the registry's, checked by `Pluteus.Preferences.Registry.admits?/2`.
+  `changeset/2` is the only way in.
   """
 
   use Ecto.Schema
@@ -43,8 +37,7 @@ defmodule Pluteus.Preferences.Preference do
   @doc """
   A preference a principal sets.
 
-  An unknown key is refused before its value is looked at, because a value's domain
-  is the key's and there is none to check it against.
+  An unknown key is refused before its value is looked at.
   """
   def changeset(preference, attrs) do
     preference
