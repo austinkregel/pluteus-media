@@ -10,7 +10,7 @@ defmodule Pluteus.Serials do
 
   A member the household does not hold is a member all the same. §5.2 makes *not held* a
   state of a res the catalog records, and a list that left those out would show a run of
-  episodes with no gap in it — the gap is the thing a person is looking for.
+  episodes with no gap in it.
 
   What a principal has watched is that principal's own (§14.3), so it is read for the one
   asking and never composed across the household.
@@ -140,8 +140,7 @@ defmodule Pluteus.Serials do
   defp seasoned(position, stride) when position < stride, do: {nil, position}
   defp seasoned(position, stride), do: {div(position, stride), rem(position, stride)}
 
-  # What each member is, so a surface listing them can send a person where that kind of
-  # holding is presented. One query for the whole list, since a category is recorded on
+  # What each member is. One query for the whole list, since a category is recorded on
   # the work and every member has one.
   defp categories(works) do
     ids = works |> Map.values() |> Enum.uniq()
@@ -154,9 +153,9 @@ defmodule Pluteus.Serials do
     end
   end
 
-  # A member's correction over an automatic assignment over a seeded one (§7.5), which is
-  # what `Catalog.category_of/2` answers for one res: taking whichever row came back first
-  # would say a corrected holding is still what placement guessed.
+  # A member's correction over an automatic assignment over a seeded one (§7.5), as
+  # `Catalog.category_of/2` answers for one res. The row is chosen by rank, not by the
+  # order the rows come back in.
   defp effective(categories, scheme) do
     categories
     |> Enum.filter(&(&1.scheme == scheme))
@@ -170,10 +169,9 @@ defmodule Pluteus.Serials do
   defp value(nil), do: nil
   defp value(category), do: category.value
 
-  # A member is named by its own work where it has one, since that is what a person
-  # follows, and by §6.3's composed name where resolution answers none. Which of the two
-  # it was is carried, because §5.2 has the surface say that a name is absent rather than
-  # presenting a composed one as though the thing were called that.
+  # A member is named by its own work where it has one, and by §6.3's composed name where
+  # resolution answers none. Which of the two it was is carried, so that a surface can say
+  # a name is absent (§5.2) rather than present a composed one as the thing's name.
   defp named([], _works, _profile), do: %{}
 
   defp named(ids, works, profile) do
