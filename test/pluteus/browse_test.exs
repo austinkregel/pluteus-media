@@ -2,11 +2,8 @@ defmodule Pluteus.BrowseTest do
   @moduledoc """
   What a render of a browse surface costs.
 
-  §9.3 requires every facet value's count be recomputed on every render, which makes the
-  cost of a render the thing most likely to decide whether the surface is usable at all.
-  A surface asking a query per facet value, or per row, is correct on a household of
-  three holdings and unusable on one of thirty thousand — and nothing about what it
-  displays would differ, so no test of its output could catch it.
+  §9.3 requires every facet value's count be recomputed on every render, so the number of
+  queries a render makes is asserted directly.
 
   Not async: the repo's telemetry is process-wide, so a test running beside this would
   put its own queries in the stream being counted.
@@ -39,8 +36,8 @@ defmodule Pluteus.BrowseTest do
              "a render cost #{small} queries over 3 holdings and #{larger} over 43"
     end
 
-    test "the cost is stated, so a change to it has to be meant", %{principal: principal} do
-      # Twenty-nine as measured: the entries, their names, what each of them is, what
+    test "a render makes no more queries than the bound", %{principal: principal} do
+      # A render queries the entries, their names, what each of them is, what
       # carries it and at what shape, what it is held as, how much
       # it gathers, who it credits and the cover it wears, the query's total and the whole
       # catalogue's, the bytes it takes and when the first of it arrived, how many of it
@@ -50,10 +47,8 @@ defmodule Pluteus.BrowseTest do
       # the page resolves two — the entries and the agents they credit — so the list
       # describes what the queries are for rather than giving one phrase per query.
       #
-      # A bound rather than that exact figure, since a query added for a reason is not a
-      # defect. What would be is one creeping in unnoticed, which this catches by failing
-      # with the new number. An axis costs one query however many values it offers, and a
-      # row costs none, which are the properties the assertions above hold.
+      # More than thirty fails and reports the number. An axis costs one query however many
+      # values it offers, and a row costs none.
       holdings(5, "photograph")
 
       assert cost(principal) <= 30, "a render now costs #{cost(principal)} queries"
