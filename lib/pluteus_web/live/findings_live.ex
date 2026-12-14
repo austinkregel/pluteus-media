@@ -1263,9 +1263,10 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # What playing a recording through found ([spec-04] §5.4): the two lengths, what its bytes
-  # show, and what the decoder complained of.
-  @played_through ~w(recording_cut_short recording_partly_unwritten)
+  # What playing a recording through found ([spec-04] §5.4): the two lengths, where its sound
+  # is if the file does not lead to it, what its bytes show, and what the decoder complained
+  # of.
+  @played_through ~w(recording_cut_short recording_partly_unwritten recording_sound_misplaced)
 
   defp played_through?(%Finding{kind: kind}), do: kind in @played_through
 
@@ -1308,8 +1309,14 @@ defmodule PluteusWeb.FindingsLive do
 
     said = if detail["said"], do: [{"ffmpeg said", detail["said"]}], else: []
 
-    [{"Length stated", states}, {"Length played", Medium.clock(plays)}] ++ said
+    [{"Length stated", states}, {"Length played", Medium.clock(plays)}] ++
+      sound_found(detail) ++ said
   end
+
+  defp sound_found(%{"sound_from" => from, "sound_ms" => length}),
+    do: [{"Sound found", "#{Medium.clock(length)}, after the first #{Words.figures(from)} bytes"}]
+
+  defp sound_found(_where_the_file_says), do: []
 
   attr :bytes, :map, required: true
 
