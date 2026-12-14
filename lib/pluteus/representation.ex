@@ -5,22 +5,14 @@ defmodule Pluteus.Representation do
   identifiers of what it is related to by each relationship, what its kind
   records of its own, and its lifecycle state.
 
-  A representation names related res by identifier and never embeds one. A
-  related res may be recycled or purged, and an embedded copy would carry its
-  state stale; a client that needs it asks for it, and learns where it stands.
+  A representation names related res by identifier and does not embed them.
 
-  **Every field carries a value and a state** (spec-07 §4.1), and a field is never
-  carried by its omission. `Pluteus.Representation.Field` is the term and
-  `Pluteus.Representation.Absence` decides which of spec-10 §5.2's states a field
-  with no value is in.
+  **Every field carries a value and a state** (spec-07 §4.1). `Pluteus.Representation.Field`
+  holds the term, and `Pluteus.Representation.Absence` decides which of spec-10 §5.2's
+  states a field with no value is in.
 
-  `related` and `own` are namespaces rather than fields: they carry no state of
-  their own, and every leaf inside them carries one. Field names are flat and
-  unique within a kind, so an absence asserted about `creators` needs no path.
-
-  The envelope — the identifier, the kind and the lifecycle state — is not a field
-  and carries no state. Each is a property of the row's existence rather than
-  something the household may or may not know.
+  `related` and `own` are namespaces: their leaves carry state, they do not. The envelope
+  (identifier, kind and lifecycle state) carries no state.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -67,9 +59,7 @@ defmodule Pluteus.Representation do
   @doc """
   The representations of many live res, in the order given.
 
-  The evidence spec-10 §5.2 reads and the derived measurements it reports are
-  gathered once for the whole page, so a collection costs a bounded number of
-  queries for them however many res it holds.
+  Evidence and measurements are gathered once for the whole list.
   """
   @spec of_many([Res.t()], Profile.t()) :: [map()]
   def of_many(res_list, %Profile{} = profile) do
@@ -78,16 +68,13 @@ defmodule Pluteus.Representation do
     measurements = Annotations.current_by_tool(res_ids, @measurements)
     categories = Catalog.categories_of_many(res_ids)
 
-    # [spec-10] §11.2 requires a visual res's dimensions in this call, so a surface
-    # can reserve a box before it asks for any bytes. Where no probe has run the ratio
-    # to reserve is §20's for the category, which lives on the work (spec-04 §6.3), so
-    # the work is reached for the whole page at once.
+    # The dimensions are in this call (§11.2). Where no probe has run, the ratio to
+    # reserve is §20's for the category of the work (spec-04 §6.3).
     geometry = Geometry.for_res(res_ids)
     works = Catalog.works_of_many(res_ids)
     work_categories = Catalog.categories_of_many(Map.values(works))
 
-    # Both reads are per profile: §7.3 makes a non-null assigner a name specific to
-    # that agent, so one person's word for a thing never reaches another.
+    # Names are resolved per profile (§7.3).
     resolved = Resolution.resolve_many(res_ids, profile)
     nomens = Resolution.visible_many(res_ids, profile)
 
@@ -133,17 +120,15 @@ defmodule Pluteus.Representation do
     |> put_reserved_ratio(context)
   end
 
-  # §6.3 makes the composed name the surface's own rather than a field of the res,
-  # so it carries no state and the key is present exactly where there is one.
+  # The composed name carries no state (§6.3). The key is present where one is composed.
   defp put_composed_name(representation, nil), do: representation
 
   defp put_composed_name(representation, composed),
     do: Map.put(representation, "composed_name", composed)
 
-  # §11.2's ratio to reserve, which is the surface's own like the composed name: the
-  # measured one where the bytes have been probed, and §20's for the category where
-  # they have not. It carries no state. It is always answerable, because a tile with no
-  # ratio collapses to nothing.
+  # The ratio to reserve (§11.2): the measured one where the bytes have been probed, and
+  # §20's for the category otherwise. It carries no state. The key is absent where
+  # `Geometry.reserve/2` returns nil.
   defp put_reserved_ratio(representation, context) do
     case Geometry.reserve(context.geometry, context.work_category) do
       nil -> representation
@@ -205,7 +190,7 @@ defmodule Pluteus.Representation do
         field(ids(from p in WorkPart, where: p.part_id == ^id, select: p.whole_id), context,
           as: "wholes"
         ),
-      # spec-01 §6.3's place of capture: where the work was made, a person's first.
+      # Where the work was made (spec-01 §6.3).
       "place_of_capture" =>
         field(Enum.map(Places.captured(id), & &1.place_id), context, as: "place_of_capture")
     }
@@ -313,10 +298,8 @@ defmodule Pluteus.Representation do
         Field.held(Repo.one(from a in Asset, where: a.id == ^id, select: a.digital_item_id))
     }
 
-  # spec-01 §3.1's three agent kinds. An artist is an agent of an undetermined one of the
-  # other two, which is what a credit read from a container names, so it answers for the
-  # same relations: a surface that showed a person's work and not an artist's would show
-  # nothing for almost every agent this deployment holds.
+  # spec-01 §3.1's agent kinds. An artist answers for the same relations as a person or a
+  # collective agent.
   defp related(%Res{kind: kind, id: id}, context)
        when kind in [:person, :collective_agent, :artist] do
     %{
@@ -353,9 +336,7 @@ defmodule Pluteus.Representation do
           select: %{"class" => r.role_class, "role" => r.role}
       )
 
-    # `location` is absent from the wire: spec-03 §10 asks that an
-    # asset's location not be exposed on a reachable surface, and spec-10 §5.2
-    # lets the deployment say which fields it carries.
+    # `location` is not carried (spec-03 §10).
     %{
       "size" => Field.held(asset.size),
       "digest" => Field.held(asset.digest),
@@ -420,10 +401,7 @@ defmodule Pluteus.Representation do
   end
 
   defp own(%Res{kind: :manifestation}, context) do
-    # The registry names which of a kind's fields a deriving tool answers for, and
-    # where in its body the measurement sits (spec-10 §20). Read from that tool's body
-    # alone: another tool deriving the same body type over the same bytes is not the one
-    # the field is answered by.
+    # Each field's measurement is read from the tool the registry names for it (spec-10 §20).
     for descriptor <- Pluteus.Representation.Registry.derived_fields(:manifestation), into: %{} do
       name = descriptor["name"]
       %{"tool" => tool, "key" => key} = descriptor["derived"]
@@ -438,11 +416,8 @@ defmodule Pluteus.Representation do
     Field.of(value, absent(context, options[:as], options[:otherwise] || :not_yet_examined))
   end
 
-  # spec-01 §7.2 settles a null language rather than leaving it open: the name
-  # belongs to no language in the relevant sense. So the absence is established
-  # by the record, and a state saying nobody has looked would be false. Unknown
-  # is the third value, carried beside the null. A person's own assertion about
-  # the field outranks both, which `Absence.state/3` applies.
+  # A null language is known-absent (spec-01 §7.2), or unknown where `language_unknown` is
+  # set. A person's assertion about the field outranks both (`Absence.state/3`).
   defp language_absence(%Nomen{language_unknown: true}), do: :unknown
   defp language_absence(%Nomen{language_unknown: false}), do: :known_absent
 
@@ -458,8 +433,7 @@ defmodule Pluteus.Representation do
     %{"tool" => derivation.tool_version.tool, "version" => derivation.tool_version.version}
   end
 
-  # The credits in force, so a client is told who the interface says made a work: a role a
-  # member corrected carries what the member said and not the tags' credits beside it.
+  # The credits in force.
   defp credits(work_id),
     do:
       Repo.all(
@@ -470,11 +444,8 @@ defmodule Pluteus.Representation do
 
   defp ids(query), do: Repo.all(query)
 
-  # What a credit names, which since spec-04 §6.9 is a work or an expression: an author
-  # is credited on the text and a narrator on the reading of it, and both are credits of
-  # the same agent. Each is listed as the res the credit names rather than resolved to
-  # one level, because which of the two it is, is the fact the credit records. Only a
-  # credit in force relates the agent to it.
+  # What a credit names: a work or an expression (spec-04 §6.9), listed as named. Only a
+  # credit in force is listed.
   defp credited_as(agent_id) do
     ids(
       from c in Credit.in_force(),
