@@ -4,23 +4,16 @@ defmodule Pluteus.Browse do
   @moduledoc """
   What a browse surface needs to render, assembled in one call.
 
-  Its own context rather than part of `Pluteus.Catalog`, because it reaches across
-  catalog, custody, ingest and consumption: what is held, what is overdue for
-  verification, what is undecided, and what the requesting principal has looked at. None
-  of those belong to the others.
+  It reads across catalog, custody, ingest and consumption: what is held, what is overdue
+  for verification, what is undecided, and what the requesting principal has looked at.
 
   ## One call, a fixed number of queries
 
-  Every facet value's count is recomputed on every render, so the cost of a
-  render is the thing most likely to decide whether the surface is usable at all. A
-  surface that asked per facet value, or per row, would be correct on a household of
-  three holdings and unusable on one of thirty thousand — and the difference would not
-  show up in any test of what it displays.
+  Every facet value's count is recomputed on every render.
 
   So the number of queries a gateway costs is fixed: it does not grow with the catalog,
   with how many values a facet offers, or with how many rows are shown. A test asserts
-  that by counting the queries against a small catalog and against a larger one, which is
-  how the property is held rather than claimed.
+  that by counting the queries against a small catalog and against a larger one.
   """
 
   alias Pluteus.Browse.Alike
@@ -105,8 +98,8 @@ defmodule Pluteus.Browse do
 
   The names come through resolution under the requesting principal's own profile, which
   is what keeps a member's private label for a holding from being shown to another as its
-  name. They are resolved for the page rather than per row, which is the same reason the
-  counts are: a query per row is a cost that grows.
+  name. They are resolved for the page rather than per row: a query per row is a cost that
+  grows.
   """
   @spec surface(Query.t(), Ecto.UUID.t(), Profile.t(), pos_integer()) :: surface()
   def surface(%Query{} = query, principal_id, %Profile{} = profile, limit \\ @window) do
@@ -155,9 +148,8 @@ defmodule Pluteus.Browse do
   Every holding a query holds, with what a page listing all of them draws of each: its
   name, its kind, its date, its cover and what it bears.
 
-  None of a browse surface's facets, figures or window: a page that is one agent's work
-  narrows by nothing, so counting what each narrowing would leave is work it would throw
-  away, and on a catalogue of tens of thousands it is most of that page's time.
+  Computes none of a browse surface's facets, figures or window: the page narrows by
+  nothing.
   """
   @spec holdings(Query.t(), Ecto.UUID.t(), Profile.t()) :: %{
           entries: [Ecto.UUID.t()],
@@ -225,14 +217,11 @@ defmodule Pluteus.Browse do
   # Two count the query and the third counts the mode unnarrowed — the figure a narrowed
   # surface says it is a part of. The narrowing stays in what the query counts over rather
   # than becoming a fourth condition, so a facet leaving a tenth of the holdings leaves a
-  # tenth of the rows to count. Sharing one derivation between the two sets instead was
-  # measured and is slower: it buys the unnarrowed surface three milliseconds and costs a
-  # narrowed one eighteen, because what the sharing needs is a barrier the narrowing then
-  # cannot be pushed through.
+  # tenth of the rows to count. The two sets keep separate derivations, since a shared one
+  # is a barrier the narrowing cannot be pushed through.
   #
   # The last two count other things: the bytes on the disk and the earliest arrival. They
-  # ride along because they are figures of the same surface and a round trip of their own
-  # costs more than stating them here does.
+  # are read in this same query.
   defp figures(%Query{} = query) do
     whole = from w in Entries.selected(Query.unnarrowed(query)), select: count(w.id)
     credited = Entries.credited_works()
@@ -319,9 +308,8 @@ defmodule Pluteus.Browse do
     end
   end
 
-  # Who a holding is by. The first fact a person looks for in a list of music, and a
-  # holding carrying none says nothing rather than saying so twice — the kind is already
-  # beside it.
+  # Who a holding is by. A holding with no credit says nothing rather than saying so twice:
+  # the kind is already beside it.
   #
   # Credits are ordered by role and position, which is the order placement wrote them in,
   # so an album artist leads the track artists it gathers.
@@ -398,9 +386,8 @@ defmodule Pluteus.Browse do
     |> Map.new(fn {id, format} -> {id, IngestRegistry.format_name(format)} end)
   end
 
-  # When each entry was issued, as the container stated it. The earliest where a work
-  # answers for several, because a reissue states a date of its own and what a person
-  # looking at a list wants beside the name is when the thing first came out.
+  # When each entry was issued, as the container stated it. Where a work answers for
+  # several, the earliest is shown, since a reissue states a date of its own.
   defp dated([]), do: %{}
 
   defp dated(entries) do
