@@ -249,30 +249,76 @@ defmodule Pluteus.Playback do
   @spec queue_for(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
           {[Consumption.entry()], non_neg_integer()}
   def queue_for(work_id, principal_id, %Profile{} = profile) do
-    case Grouping.member_manifestations_of(work_id) do
+    case members(work_id, principal_id, profile) do
       [] -> from_its_grouping(work_id, principal_id, profile)
       members -> {entries(members, work_id), 0}
     end
   end
 
+  # The grouping this copy is on, before any the work is arranged in: a recording on two
+  # releases is played from the one whose file the selection gave, and a track somebody
+  # also put in a set is played from its release.
   defp from_its_grouping(work_id, principal_id, profile) do
-    case Grouping.grouping_of(work_id) do
+    mine = own_manifestation!(work_id, principal_id, profile)
+
+    case Grouping.carrying(mine) || arranging(work_id, principal_id, profile) do
       nil ->
-        {[%{res_id: own_manifestation!(work_id, principal_id, profile), queued_from: nil}], 0}
+        {[%{res_id: mine, queued_from: nil}], 0}
 
-      grouping ->
-        members = Grouping.member_manifestations_of(grouping)
-        mine = own_manifestation!(work_id, principal_id, profile)
-
+      %{grouping: grouping, members: members} ->
         {entries(members, grouping), at(members, mine, grouping)}
     end
   end
 
-  # Through §8.1's selection, which is where a work with several expressions is decided.
-  defp own_manifestation!(work_id, principal_id, profile) do
+  defp arranging(work_id, principal_id, profile) do
+    case Grouping.grouping_of(work_id) do
+      nil -> nil
+      grouping -> %{grouping: grouping, members: members(grouping, principal_id, profile)}
+    end
+  end
+
+  # A grouping whose own file structure carries its members names their manifestations. One
+  # that only arranges them — a set the household made — names works, and which copy of
+  # each is played is the selection's answer, as it is for any work. A release in a set
+  # contributes its tracks, as it does on its own.
+  #
+  # Two sets may each hold the other, so one met again inside itself adds nothing: what it
+  # holds is already in the walk.
+  defp members(work_id, principal_id, profile, within \\ []) do
+    case Grouping.member_manifestations_of(work_id) do
+      [] ->
+        for member <- Grouping.members_of(work_id),
+            member not in [work_id | within],
+            manifestation <- played_as(member, [work_id | within], principal_id, profile),
+            do: manifestation
+
+      manifestations ->
+        manifestations
+    end
+  end
+
+  defp played_as(work_id, within, principal_id, profile) do
+    case members(work_id, principal_id, profile, within) do
+      [] -> [own_manifestation!(work_id, principal_id, profile)]
+      members -> members
+    end
+  end
+
+  @doc """
+  The manifestation playing a work plays, under the requesting principal's own selection.
+
+  What a position is recorded against ([spec-01] §8.4), so a surface holding its own
+  medium and the queue's transport report about the same res.
+  """
+  @spec manifestation_for(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: Ecto.UUID.t() | nil
+  def manifestation_for(work_id, principal_id, %Profile{} = profile) do
     selected = Selection.for_principal(work_id, principal_id, profile)
 
-    embodied_by(selected.expression.id) ||
+    embodied_by(selected.expression.id)
+  end
+
+  defp own_manifestation!(work_id, principal_id, profile) do
+    manifestation_for(work_id, principal_id, profile) ||
       raise ArgumentError, "#{work_id} resolves to an expression embodying no manifestation"
   end
 
@@ -475,6 +521,58 @@ defmodule Pluteus.Playback do
   @spec next_after(current()) :: queued() | nil
   def next_after(%{queue: queue, index: index}), do: Enum.at(queue, index + 1)
 
+  @typedoc """
+  The member that comes after one in the grouping both belong to, and how many between
+  them there is nothing to play of.
+  """
+  @type following :: %{
+          work_id: Ecto.UUID.t(),
+          name: String.t(),
+          category: String.t() | nil,
+          missing: non_neg_integer()
+        }
+
+  @doc """
+  The next member after a work that can be played, or nil where there is none.
+
+  §12.4's question for a surface that holds its own medium and plays outside the queue. A
+  run of episodes with a gap in it offers the one after the gap and says how many were
+  passed over, since offering it without a word would present it as the next one.
+
+  Nothing follows an episode its series does not number, nor does one of those follow
+  another: which comes after which is something nobody has recorded, and the order they are
+  listed in is not an answer to it.
+  """
+  @spec following(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: following() | nil
+  def following(work_id, principal_id, %Profile{} = profile) do
+    {entries, index} = queue_for(work_id, principal_id, profile)
+    [%{res_id: mine} | later] = Enum.drop(entries, index)
+
+    {missing, rest} =
+      Enum.split_while(later, &match?({:error, _refusal}, for_manifestation(&1.res_id)))
+
+    with [%{res_id: next} | _further] <- rest,
+         true <- ordered?(mine, next) do
+      work = Catalog.work_of(next)
+
+      %{
+        work_id: work,
+        name: named(Resolution.visible_many([next], profile), next, profile),
+        category: Catalog.category_of(work, Place.category_scheme()),
+        missing: length(missing)
+      }
+    else
+      _nothing_known_to_follow -> nil
+    end
+  end
+
+  # A set arranges everything in it, so only what a grouping carries as parts can be
+  # without a place.
+  defp ordered?(mine, next) do
+    Grouping.carrying(mine) == nil or
+      (Grouping.numbered?(mine) and Grouping.numbered?(next))
+  end
+
   defp resumed(principal_id, res_id) do
     case Events.resume_position(principal_id, res_id) do
       nil ->
@@ -514,9 +612,7 @@ defmodule Pluteus.Playback do
   @spec for_work(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
           {:ok, playable()} | {:error, refusal()}
   def for_work(work_id, principal_id, %Profile{} = profile) do
-    selected = Selection.for_principal(work_id, principal_id, profile)
-
-    case embodied_by(selected.expression.id) do
+    case manifestation_for(work_id, principal_id, profile) do
       nil -> {:error, {:holds_no_file, work_id}}
       manifestation_id -> for_manifestation(manifestation_id)
     end
