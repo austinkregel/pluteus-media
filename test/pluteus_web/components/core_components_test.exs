@@ -27,7 +27,7 @@ defmodule PluteusWeb.CoreComponentsTest do
     test "a labelled control is built from the subtle rung and not the solid one" do
       # The measurement behind it: no step of the ramp reaches 4.5:1 against a solid
       # fill's ink in both themes, so a solid fill is a field for a glyph. If `strong`
-      # ever gains a solid fill this fails, which is the point.
+      # ever gains a solid fill this fails.
       assert button("strong") =~ "bg-fill-subtle"
       refute button("strong") =~ "bg-fill-solid"
       assert button("solid") =~ "bg-fill-solid"
