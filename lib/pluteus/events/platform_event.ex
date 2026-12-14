@@ -11,7 +11,7 @@ defmodule Pluteus.Events.PlatformEvent do
   these and not a consumption event; spec-06 §6.4 requires that be visible, which
   is why the column is here.
 
-  There is no principal-scoping column, and that absence is the point: criterion 42
+  There is no principal-scoping column: criterion 42
   forbids a platform event to carry, or be combined into, what any principal
   consumed, and a table with nothing to scope by cannot be combined into it.
 
