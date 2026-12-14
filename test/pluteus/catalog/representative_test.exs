@@ -3,9 +3,9 @@ defmodule Pluteus.Catalog.RepresentativeTest do
   spec-01 §6.5: what a work is taken to be inherently, what an expression is, and the
   promotion LRM §5.6 grounds.
 
-  The attributes order competing expressions and do nothing else, so what is asserted here
-  is that an attribute the work's type does not name cannot be stored, and that the
-  promotion's condition is checked rather than assumed.
+  The attributes order competing expressions and do nothing else: an attribute the
+  work's type does not name cannot be stored, and the promotion's condition is checked
+  rather than assumed.
   """
 
   use Pluteus.DataCase, async: true
