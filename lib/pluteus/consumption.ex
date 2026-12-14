@@ -1,8 +1,8 @@
 defmodule Pluteus.Consumption do
   @moduledoc """
   Each principal's own consumption data beyond its events: stars, ratings,
-  playlists, the play queue, bookmarks and what it is playing now (spec-07
-  §6.5, §6.6).
+  dismissals from Continue, playlists, the play queue, bookmarks and what it is
+  playing now (spec-07 §6.5, §6.6).
 
   spec-06 §6.3 forbids one principal observing another's consumption through
   any surface. As in `Pluteus.Events`, that is a property of this module's
@@ -15,6 +15,7 @@ defmodule Pluteus.Consumption do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Pluteus.Consumption.Dismissal
   alias Pluteus.Consumption.NowPlaying
   alias Pluteus.Consumption.Playlist
   alias Pluteus.Consumption.PlaylistEntry
@@ -104,6 +105,37 @@ defmodule Pluteus.Consumption do
         from r in Rating,
           where: r.principal_id == ^principal_id and r.res_id in ^res_ids,
           select: {r.res_id, r.rating}
+      )
+    )
+  end
+
+  # Dismissals from Continue
+
+  @doc """
+  Dismisses a res from the principal's Continue list at `now`. Dismissing a res
+  already dismissed replaces its time with `now`.
+  """
+  @spec dismiss(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
+          {:ok, Dismissal.t()} | {:error, Ecto.Changeset.t()}
+  def dismiss(principal_id, res_id, now \\ DateTime.utc_now()) do
+    %Dismissal{}
+    |> Dismissal.changeset(%{principal_id: principal_id, res_id: res_id, dismissed_at: now})
+    |> Repo.insert(
+      on_conflict: {:replace, [:dismissed_at, :updated_at]},
+      conflict_target: [:principal_id, :res_id]
+    )
+  end
+
+  @doc """
+  When the principal dismissed each of `res_ids` from Continue, for those it has dismissed.
+  """
+  @spec dismissed_at(Ecto.UUID.t(), [Ecto.UUID.t()]) :: %{Ecto.UUID.t() => DateTime.t()}
+  def dismissed_at(principal_id, res_ids) do
+    Map.new(
+      Repo.all(
+        from d in Dismissal,
+          where: d.principal_id == ^principal_id and d.res_id in ^res_ids,
+          select: {d.res_id, d.dismissed_at}
       )
     )
   end
