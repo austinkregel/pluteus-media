@@ -5,7 +5,7 @@ defmodule Pluteus.Corpus.ImdbTest do
   each one under (spec-05 §5.7).
 
   Against a real HTTP server on this host laid out as the publisher serves the files,
-  because what is under test is what it states and what the fetch makes of it.
+  so the fetch acts on what it states.
 
   A verified snapshot is imported whole or not at all (spec-05 §5.7, §9.2). Not async:
   an import exchanges the `imdb` schema itself, which no other test may be reading at the
