@@ -2,20 +2,18 @@ defmodule PluteusWeb.IiifController do
   @moduledoc """
   A tiled image, under the [IIIF-IMAGE] URL grammar ([spec-10] §11.2).
 
-  Adopting the grammar is what makes the client off-the-shelf: a deep-zoom viewer that
-  already speaks it needs no knowledge of this deployment beyond the identifier. The
-  grammar's own paths are the route, so `{region}/{size}/{rotation}/{quality}.{format}`
-  is read from the path rather than from a query string.
+  A deep-zoom viewer that speaks the grammar needs only the identifier. The grammar's
+  paths are the route: `{region}/{size}/{rotation}/{quality}.{format}` is read from the
+  path.
 
   **The information document is the contract.** It names the identifier, the tile size,
   the scale factors and the compliance level, and a client asks for nothing the document
-  did not offer. `vips` writes a level 0 pyramid — only the tiles it generated are
-  addressable — and the deployment declares `regionByPct` and `sizeByW` as extra
-  features rather than claiming level 1, because the rest of level 1 is not offered and
-  claiming it would be a promise.
+  did not offer. `vips` writes a level 0 pyramid: only the tiles it generated are
+  addressable. The information document declares `regionByPct` and `sizeByW` as extra
+  features and does not claim level 1.
 
-  The pyramid is a presentation asset like any other, so it is generated on demand,
-  evicted under §11.6's bound, and its absence is not an error.
+  The pyramid is a presentation asset, generated on demand and evicted under §11.6's
+  bound. Its absence is not an error.
   """
 
   use PluteusWeb, :controller
@@ -56,8 +54,7 @@ defmodule PluteusWeb.IiifController do
           |> send_resp(200, bytes)
 
         {:error, :no_such_tile} ->
-          # Level 0 offers exactly the tiles the pyramid holds. A request for another is
-          # not a missing artefact; it is outside what the information document offered.
+          # Level 0 offers exactly the tiles the pyramid holds; any other is not found.
           Native.not_found(conn)
       end
     else
@@ -94,9 +91,8 @@ defmodule PluteusWeb.IiifController do
 
   defp held(subject_id), do: Presentation.get(subject_id, profile())
 
-  # The absence of a pyramid is answered the way every other absence is (§11.6): queued
-  # where there are bytes to build one from, and stated where there are not or where a
-  # tool tried to build one and could not.
+  # The absence of a pyramid is answered under §11.6: 202 when a build is queued, 204 when
+  # there is nothing to generate or the attempt failed.
   defp awaited(conn, id) do
     {:ok, subject_id} = Ecto.UUID.cast(id)
     conn = put_resp_header(conn, "presentation-profile", profile())
@@ -108,8 +104,6 @@ defmodule PluteusWeb.IiifController do
     end
   end
 
-  # The grammar's rotation and quality are fixed by what the pyramid holds, so a request
-  # naming others is refused rather than answered with something else.
   defp within(region, size, params) do
     rotation = Map.get(params, "rotation", "0")
     quality = Map.get(params, "quality", "default.jpg")
@@ -121,14 +115,12 @@ defmodule PluteusWeb.IiifController do
     end
   end
 
-  # A percentage region is the one form §11.2 requires be accepted, and the deep link's
-  # spelling of it is translated rather than stored (spec-01 §8.4).
+  # Percentage regions are accepted under §11.2. `percent:` is the deep-link spelling
+  # (spec-01 §8.4).
   defp translated("percent:" <> _rest = region), do: Tiles.pct(region)
   defp translated(region), do: region
 
-  # The image service's own base URL, which a client resolves every tile against. It is
-  # built from the kind and the identifier rather than read off the request, so that
-  # `info.json` and a tile answer with the same one.
+  # The image service's base URL, which a client resolves every tile against.
   defp identifier(conn, id) do
     path = Map.fetch!(Native.paths(), conn.assigns.kind)
 
