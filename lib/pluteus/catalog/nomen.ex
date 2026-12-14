@@ -3,13 +3,11 @@ defmodule Pluteus.Catalog.Nomen do
   A designation and the res it refers to, held as an entity in its own right.
 
   Names carry attributes a string cannot: the scheme they belong to, the script
-  they are written in, who assigned them, the context they are used in. An ISBN
-  and a title differ only in scheme, which is why spec-01 §4.3 routes external
-  identifiers through here instead of adding an identifier column somewhere.
+  they are written in, who assigned them, the context they are used in. External
+  identifiers are held here (spec-01 §4.3).
 
   Nothing enforces uniqueness on `nomen_string` and `scheme` together. Two
-  entities carrying the same external identifier is a condition §4.3 requires
-  the catalog to tolerate, not an error.
+  entities may carry the same external identifier (§4.3).
 
   `provenance` records which layer a name belongs to. Seeded names are replaced
   wholesale by an upgrade; automatic ones are replaced by the next match; local
@@ -19,19 +17,15 @@ defmodule Pluteus.Catalog.Nomen do
   a transliteration, an abbreviation, a shortened form. The database will only
   accept a derivation between two names of the same res.
 
-  `assigner_id` carries LRM-R14, `Agent assigned Nomen`, and so accepts only a
-  person or a collective agent. It is not a principal: §10.1 keeps the two
-  apart, and a person who names things in this household without ever logging
-  in has to be recordable.
+  `assigner_id` carries LRM-R14, `Agent assigned Nomen`, and accepts only a
+  person or a collective agent. It is not a principal (§10.1).
 
   `language` takes three values and §7.2 requires all three be distinguishable:
-  a language, absent, or unknown. A null is **absent** — the name belongs to no
-  language in the relevant sense — so unknown is carried by `language_unknown`
-  beside it, and the two cannot both hold. Unknown is the state a name arrives
-  in from a source that stated no language ([spec-05] §8.1), which is what keeps
-  a source's silence from being read as a claim. It is a fact about provenance
-  and not about display: resolution treats unknown and absent alike, because a
-  filter cannot match what nobody has established ([spec-10] §6.1).
+  a language, absent, or unknown. A null is **absent**: the name belongs to no
+  language in the relevant sense. Unknown is carried by `language_unknown`
+  beside it, and the two cannot both hold. A name from a source that stated no
+  language is unknown ([spec-05] §8.1). Resolution treats unknown and absent
+  alike ([spec-10] §6.1).
   """
 
   use Ecto.Schema
@@ -99,10 +93,9 @@ defmodule Pluteus.Catalog.Nomen do
   Builds a changeset for a nomen.
 
   `language` and `assigner_id` are not required. A null language means the name
-  genuinely belongs to no language (§7.2) rather than one nobody has established,
-  which `language_unknown` carries; and a null assigner means the household's shared
-  vocabulary rather than one person's (§7.3). None of them may be inferred when
-  missing.
+  belongs to no language (§7.2); `language_unknown` carries a language nobody has
+  established. A null assigner means the household's shared vocabulary (§7.3).
+  Neither is inferred when missing.
   """
   def changeset(nomen, attrs) do
     nomen
