@@ -74,8 +74,8 @@ defmodule Pluteus.Presentation.MovingImageTest do
 
     test "it is bounded at both ends, so a short clip does not take frame zero",
          %{inbox: inbox} do
-      # `moving/0` is a one-second clip. A tenth of a second is inside the minimum, so
-      # the position is clamped rather than being a tenth of nothing.
+      # `moving/0` is a one-second clip. A tenth of a second is inside the minimum, so the
+      # position is clamped.
       made = made!(a_film(inbox), "keyframe")
       declared = Registry.key_frame()
 
@@ -107,9 +107,7 @@ defmodule Pluteus.Presentation.MovingImageTest do
     test "the index says how many frames the sheet actually holds", %{inbox: inbox} do
       made = made!(a_film(inbox, duration: 45, name: "home video/party.mkv"), "trickplay-320")
 
-      # A client goes from a time to a tile with the interval and the frame count; a
-      # count it had to infer from the image's size would be a guess. Forty-five
-      # seconds at ten-second intervals is four.
+      # Forty-five seconds at ten-second intervals is four frames.
       assert made.descriptor["frames"] == 4
 
       assert made.descriptor["frames"] <=
@@ -182,8 +180,7 @@ defmodule Pluteus.Presentation.MovingImageTest do
 
       GeneratePresentationAsset.queue_at_ingest(manifestation.id)
 
-      # The jobs are queued and each cancels itself, because what applies is decided in
-      # one place rather than two that could disagree. Nothing is written.
+      # The queued jobs each cancel themselves. Nothing is written.
       Oban.drain_queue(queue: :presentation)
 
       assert Presentation.for_subject(manifestation.id) == []
