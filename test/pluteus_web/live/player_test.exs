@@ -2,9 +2,6 @@ defmodule PluteusWeb.PlayerTest do
   @moduledoc """
   Watching something on the player (spec-10 §12.4, §13): where a person is in it, where
   they are taken back to, what finishing it does, and what follows it.
-
-  The element that plays is the browser's, so what it reports is sent here the way its hook
-  sends it. What the hook does with what the page gives it is the browser tests' to assert.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -29,8 +26,7 @@ defmodule PluteusWeb.PlayerTest do
   # Long enough for §13.2 to keep a position in, which a fixture's own second is not.
   @half_an_hour 1_800_000
 
-  # One browser throughout, as the cookie it was enrolled with makes it: each request without
-  # one is a browser nobody has met.
+  # A request without the device cookie enrols another browser.
   setup %{conn: conn} do
     _system = Principals.system!()
     subject = a_subject()
@@ -78,8 +74,6 @@ defmodule PluteusWeb.PlayerTest do
       refute has_element?(live, "#player-further")
     end
 
-    # §13.3: a resume that goes back further than the threshold is stated rather than done
-    # silently, and the place it would otherwise have lost is one press away.
     test "another device's earlier position is said to be one, with how far this one had got",
          %{conn: conn, inbox: inbox, subject: subject} do
       %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
@@ -144,7 +138,7 @@ defmodule PluteusWeb.PlayerTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
       reached(live, 600_000)
 
-      # The credits, which are past the ceiling and still playing, and then the end.
+      # Two reports past §13.2's ceiling, and then the end.
       reached(live, @half_an_hour - 30_000)
       reached(live, @half_an_hour - 20_000)
       finished(live)
@@ -248,7 +242,6 @@ defmodule PluteusWeb.PlayerTest do
       assert offer =~ "102 - Square Peg"
       refute offer =~ "second"
 
-      # The preference says so on a browser whose system does not.
       {:ok, _set} = Preferences.set(principal(subject).id, "motion", "reduced")
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
@@ -280,7 +273,6 @@ defmodule PluteusWeb.PlayerTest do
   end
 
   describe "§12.4. A run of episodes with a gap in it" do
-    # The one after the gap is what can be watched next, and it is said not to be the next.
     test "offers the one after it, and says one was passed over",
          %{conn: conn, inbox: inbox} do
       %{episodes: [first, _third]} = a_series(inbox, ["101 - Pilot.mkv", "103 - Square Peg.mkv"])
@@ -301,8 +293,6 @@ defmodule PluteusWeb.PlayerTest do
       assert has_element?(live, "#player-offer-missing", "The one before it cannot be played.")
     end
 
-    # Filed under a series and numbered by nothing, so which comes after which is not
-    # recorded and the order they are listed in is no answer.
     test "offers nothing after an episode nobody numbered", %{conn: conn, inbox: inbox} do
       prefix = unique_prefix()
 
@@ -321,8 +311,6 @@ defmodule PluteusWeb.PlayerTest do
   end
 
   describe "Starting, as a person asked for it" do
-    # The address a person is left at does not ask again, so going back to it or opening it
-    # later is not pressing play.
     test "play pressed elsewhere opens the player starting, at its own plain address",
          %{conn: conn, inbox: inbox} do
       drop!(inbox, "#{unique_prefix()}/movies/Duck and Cover (1951).mkv", media!(:film))
