@@ -24,6 +24,7 @@ defmodule Pluteus.PlaybackTest do
   alias Pluteus.Playback
   alias Pluteus.PrincipalFixtures
   alias Pluteus.Principals
+  alias Pluteus.Sets
 
   setup do
     {:ok, principal} = Principals.create_principal(%{role: "member"})
@@ -134,6 +135,99 @@ defmodule Pluteus.PlaybackTest do
 
       assert {[%{res_id: ^manifestation, queued_from: nil}], 0} =
                Playback.queue_for(reading, principal.id, profile)
+    end
+  end
+
+  describe "§8.3, §12.3. What a set plays" do
+    # A set arranges works and carries no file, so which copy of each is played is the
+    # selection's answer.
+    test "playing the set plays its members in the order it arranges them",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      [first, second] = readings(inbox, 2)
+      {:ok, set} = Sets.make(principal.id, "Bedtime", [second.work, first.work])
+
+      assert {entries, 0} = Playback.queue_for(set, principal.id, profile)
+
+      assert Enum.map(entries, & &1.res_id) == [second.manifestation, first.manifestation]
+      assert Enum.all?(entries, &(&1.queued_from == set))
+    end
+
+    test "playing a holding kept in a set carries on through the set",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      [first, second] = readings(inbox, 2)
+      {:ok, set} = Sets.make(principal.id, "Bedtime", [first.work, second.work])
+      device = a_device(principal)
+
+      :ok = Playback.play(principal.id, device, second.work, profile)
+      showing = Playback.current(principal.id, profile)
+
+      assert showing.res_id == second.manifestation
+      assert showing.index == 1
+      assert Enum.all?(showing.queue, &(&1.queued_from == set))
+    end
+
+    test "a release in a set plays as its tracks, and a track of it from its release",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{release: release, tracks: [_first, freddie], sides: sides} = a_release_in_one_file(inbox)
+      %{work: reading, manifestation: read} = a_reading(inbox, [%{"track" => "1"}])
+      {:ok, set} = Sets.make(principal.id, "An evening", [reading, release])
+
+      assert {entries, 0} = Playback.queue_for(set, principal.id, profile)
+      assert Enum.map(entries, & &1.res_id) == [read | sides]
+
+      {:ok, _set} = Sets.make(principal.id, "Favourites", [freddie])
+
+      assert {entries, 1} = Playback.queue_for(freddie, principal.id, profile)
+      assert Enum.map(entries, & &1.res_id) == sides
+      assert Enum.all?(entries, &(&1.queued_from == release))
+    end
+
+    test "two sets each holding the other play each thing in them once",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      [first, second] = readings(inbox, 2)
+      {:ok, inner} = Sets.make(principal.id, "Inner", [first.work])
+      {:ok, outer} = Sets.make(principal.id, "Outer", [inner, second.work])
+      {:ok, %{added: [^outer]}} = Sets.add(principal.id, inner, [outer])
+
+      assert {entries, 0} = Playback.queue_for(outer, principal.id, profile)
+      assert Enum.map(entries, & &1.res_id) == [first.manifestation, second.manifestation]
+    end
+  end
+
+  describe "§12.4. What follows a holding, for a surface playing outside the queue" do
+    test "is the next member, by name and kind, or nothing after the last",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{tracks: [first, second]} = a_release_in_one_file(inbox)
+
+      assert Playback.following(first, principal.id, profile) == %{
+               work_id: second,
+               name: "Freddie Freeloader",
+               category: "music_recording",
+               missing: 0
+             }
+
+      assert Playback.following(second, principal.id, profile) == nil
+    end
+
+    test "passes over a member nobody holds a file for, and counts it",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      [first, second] = readings(inbox, 2)
+
+      {:ok, %{work: lost}} =
+        Catalog.create_work(%{nomen_string: "A tape nobody kept", provenance: :automatic})
+
+      {:ok, _set} = Sets.make(principal.id, "Bedtime", [first.work, lost.id, second.work])
+      second_work = second.work
+
+      assert %{work_id: ^second_work, missing: 1} =
+               Playback.following(first.work, principal.id, profile)
+    end
+
+    test "is nothing for a holding that is a member of nothing",
+         %{inbox: inbox, principal: principal, profile: profile} do
+      %{work: reading} = a_reading(inbox, [%{"track" => "1"}])
+
+      assert Playback.following(reading, principal.id, profile) == nil
     end
   end
 
@@ -469,6 +563,11 @@ defmodule Pluteus.PlaybackTest do
       tracks: Enum.map(parts, &work_of_manifestation(&1.part_id)),
       sides: Enum.map(parts, & &1.part_id)
     }
+  end
+
+  # Several readings, each a book of its own.
+  defp readings(inbox, count) do
+    for number <- 1..count, do: a_reading(inbox, [%{"album" => "Book #{number}"}])
   end
 
   defp a_reading(inbox, parts, opts \\ []) do
