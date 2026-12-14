@@ -3,9 +3,7 @@ defmodule Pluteus.Ingest.FindingWords do
   What each kind of finding is said as: a heading, what was being attempted, what
   happened, and what may be done about it (the findings registry).
 
-  A kind the registry does not name raises rather than being said as its raw name: a
-  finding a person cannot read is a finding nobody acts on, and a stage that records a new
-  kind has to say what it means before the surface can show it.
+  A kind the registry does not name raises.
   """
 
   alias Pluteus.Ingest.Finding
