@@ -2,11 +2,8 @@ defmodule Pluteus.Consumption.PlayQueueEntry do
   @moduledoc """
   One place in a principal's play queue.
 
-  `queued_from` is the grouping the entry came in with, which [spec-10] §12.3 requires be
-  recorded rather than inferred: a track reached from its release, from a sequence the
-  household composed and on its own are three different answers, and the res alone cannot
-  tell them apart. It is nil for an entry queued on its own, which is what there is to
-  record about one.
+  `queued_from` is the grouping the entry came in with ([spec-10] §12.3). It is nil for an
+  entry queued on its own.
   """
 
   use Ecto.Schema
