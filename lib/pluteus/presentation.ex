@@ -150,10 +150,14 @@ defmodule Pluteus.Presentation do
   end
 
   defp failures(subject_ids, profiles, ordinal) do
+    from f in failures(subject_ids, profiles),
+      where: fragment("(?->>'ordinal')::integer", f.detail) == ^ordinal
+  end
+
+  defp failures(subject_ids, profiles) do
     from f in Finding,
       where: f.input_id in ^subject_ids and is_nil(f.cleared_at),
       where: fragment("?->>'profile'", f.detail) in ^profiles,
-      where: fragment("(?->>'ordinal')::integer", f.detail) == ^ordinal,
       where: f.tool_version_id in ^current_tool_versions(profiles)
   end
 
@@ -234,6 +238,30 @@ defmodule Pluteus.Presentation do
       ),
       &{&1.profile, &1}
     )
+  end
+
+  @doc """
+  One profile's artefacts of a subject: those held, keyed by ordinal, and the ordinals a
+  tool tried to make and could not.
+  """
+  @spec ordinals(Ecto.UUID.t(), String.t()) :: %{
+          held: %{non_neg_integer() => Asset.t()},
+          failed: MapSet.t(non_neg_integer())
+        }
+  def ordinals(subject_id, profile) do
+    held =
+      Repo.all(
+        from p in current([profile]),
+          where: p.subject_id == ^subject_id and p.profile == ^profile
+      )
+
+    failed =
+      Repo.all(
+        from f in failures([subject_id], [profile]),
+          select: fragment("(?->>'ordinal')::integer", f.detail)
+      )
+
+    %{held: Map.new(held, &{&1.ordinal, &1}), failed: MapSet.new(failed)}
   end
 
   @doc """
