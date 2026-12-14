@@ -1,32 +1,21 @@
 defmodule Pluteus.Principals.DeviceCredential do
   @moduledoc """
-  What a principal holds on a device, and what it lets that device do
-  (spec-06 §4.1, §4.2).
+  What a principal holds on a device (spec-06 §4.1, §4.2).
 
-  §4.1 permits a device to hold a credential for more than one principal, each
-  separately revocable: revoking one leaves the others, and no credential is
-  reachable by the principal of another. The key is the pair, so that is what
-  "separately" means here — a row per principal per device, which is also the unit
+  A device may hold a credential for more than one principal, each separately
+  revocable. The key is the pair: one row per principal per device, which is the unit
   [spec-10] criterion 55 requires be revocable.
 
-  §4.1 states the cost rather than concealing it: a device holding several
-  credentials is an ambient session for the people enrolled on it. A deployment
-  may instead hold one at a time and re-run enrolment on a switch, which is slower
-  and honest; which it does is a deployment decision that spec-10 §18.3 records.
+  A device holding several credentials is an ambient session for the people enrolled on
+  it (§4.1). Whether a deployment holds one at a time is recorded in spec-10 §18.3.
 
   `password_digest` and `password_sealed` are the credential's app password, as a digest
   and encrypted (`Pluteus.Principals.AppPassword`, spec-07 §3.2). A credential holds both
   or neither: a browser's holds neither, and neither does a revoked one.
 
-  `granted` is §4.2's recorded grant, "a subset of the principal's role (§6.1)",
-  which "MUST NOT be widened by the principal's role changing afterwards". Four
-  things hold that, none of them a check a caller could forget: the column is NOT
-  NULL with no default, so there is no state meaning *ask the role*;
-  `Pluteus.Authorization.granted?/2` takes no principal, so no code path could
-  consult a role to answer; `revocation_changeset/2` is the only update and does
-  not cast it; and a trigger refuses to change it. The set of names it may hold
-  excludes administration and identity mapping outright, so §4.2's prohibition on
-  granting those is the column's domain rather than a rule anyone applies.
+  `granted` is the grant recorded for this credential (§4.2) and is not widened when the
+  principal's role changes. `revocation_changeset/2` does not cast it. The vocabulary
+  (`@grants`) excludes administration and identity mapping.
   """
 
   use Ecto.Schema
@@ -36,17 +25,9 @@ defmodule Pluteus.Principals.DeviceCredential do
   alias Pluteus.Principals.Device
   alias Pluteus.Principals.Principal
 
-  # spec-07 §3.4, spec-06 §4.2 and spec-10 §18.3 state one grant in the same
-  # words: reading the catalog, streaming, and writing its own principal's
-  # consumption. `own_consumption` covers reading it as well as writing it,
-  # following §6.1's Member row, which is one clause — a television must read its
-  # own resume position to offer continuing, and a name covering only the write
-  # would leave that unclassifiable.
-  #
-  # The vocabulary is this column's domain, which the `grant_is_grantable` check states
-  # in the database. Administration and identity
-  # mapping are absent from it, so §4.2's prohibition on granting them is that
-  # domain rather than a rule anyone applies.
+  # spec-07 §3.4, spec-06 §4.2 and spec-10 §18.3 name the same grants. `own_consumption`
+  # covers reading and writing the principal's own consumption (§6.1). The
+  # `grant_is_grantable` check states this vocabulary in the database.
   @grants ~w(read_catalog stream own_consumption)a
 
   @primary_key false
@@ -76,9 +57,8 @@ defmodule Pluteus.Principals.DeviceCredential do
   @doc """
   A credential a principal takes on a device.
 
-  `granted` has no default: §4.2 makes a recorded grant a property of every
-  credential, so a caller meaning "everything this role permits" says so with
-  `Pluteus.Authorization.grantable_to/1`.
+  `granted` has no default. Use `Pluteus.Authorization.grantable_to/1` for everything the
+  role permits.
   """
   def changeset(credential, attrs) do
     credential
@@ -100,11 +80,7 @@ defmodule Pluteus.Principals.DeviceCredential do
   end
 
   @doc """
-  Revoking one credential, which leaves every other on the device usable and forgets
-  the app password this one held.
-
-  `granted` is not castable: widening a grant would need a
-  function that does not exist.
+  Revokes one credential and clears its app password. `granted` is not castable.
   """
   def revocation_changeset(credential, attrs) do
     credential
