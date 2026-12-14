@@ -52,7 +52,7 @@ defmodule PluteusWeb.Pairs do
 
   # What goes into the bin with those because it is part of them (`Pluteus.Lifecycle`'s
   # closure): a res's names, a file's stored bytes, the addresses into it and what tools
-  # derived from it. Named here rather than left to fall through, so a kind recycling
+  # derived from it. Each is listed rather than left to fall through, so a kind recycling
   # comes to take that is neither raises instead of going unsaid.
   @carried_along [:nomen, :asset, :address, :annotation]
 
