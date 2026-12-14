@@ -349,7 +349,10 @@ defmodule Pluteus.IngestFixtures do
       streams `audio:` lists as `{language, codec, disposition}`; by default
       Russian FLAC and an English AAC commentary. `track_titles:` gives the
       audio streams their own titles, in the same order, and `duration:` is
-      how many seconds it runs, one unless it says
+      how many seconds it runs, one unless it says. `subtitles:` are its subtitle
+      streams as `{language, disposition, script}`, each script an ASS or SubRip file's
+      text, or `:pictures` for a PGS stream. `starting_at:` is the second its
+      timestamps begin at, nought unless it says
     * `:film_remuxed` — the default `:film` remuxed with its streams in
       reverse order and its audio re-encoded to PCM, as a normalization might
     * `:ffv1` — lossless video with no audio
@@ -440,10 +443,13 @@ defmodule Pluteus.IngestFixtures do
       ["-c:a", "aac"] ++ every_key ++ tags(opts[:tags] || %{})
   end
 
-  defp args(:film, opts, _dir) do
+  defp args(:film, opts, dir) do
     audio = Keyword.get(opts, :audio, [{"rus", "flac", nil}, {"eng", "aac", "comment"}])
     titles = Keyword.get(opts, :track_titles, [])
     duration = Keyword.get(opts, :duration, 1)
+
+    {subtitle_inputs, subtitle_streams} =
+      subtitles(Keyword.get(opts, :subtitles, []), dir, length(audio) + 1)
 
     inputs =
       audio
@@ -464,7 +470,13 @@ defmodule Pluteus.IngestFixtures do
       end)
 
     moving(opts) ++
-      inputs ++ maps ++ ["-c:v", "libx264", "-pix_fmt", "yuv420p"] ++ streams ++ ["-shortest"]
+      inputs ++
+      subtitle_inputs ++
+      maps ++
+      ["-c:v", "libx264", "-pix_fmt", "yuv420p"] ++
+      streams ++
+      subtitle_streams ++
+      ["-t", "#{duration}", "-output_ts_offset", "#{Keyword.get(opts, :starting_at, 0)}"]
   end
 
   defp args(:film_remuxed, _opts, dir) do
@@ -516,6 +528,42 @@ defmodule Pluteus.IngestFixtures do
 
   defp tags(tags),
     do: Enum.flat_map(tags, fn {key, value} -> ["-metadata", "#{key}=#{value}"] end)
+
+  # The inputs holding each script, and the output options mapping and describing each
+  # stream. `input` is the number the first of these inputs takes.
+  defp subtitles(scripts, dir, input) do
+    {inputs, streams} =
+      scripts
+      |> Enum.with_index()
+      |> Enum.map(fn {{language, disposition, script}, index} ->
+        {name, bytes, codec} = subtitle(script)
+        path = Path.join(dir, "subtitles-#{index}.#{name}")
+        File.write!(path, bytes)
+
+        {["-i", path],
+         ["-map", "#{input + index}", "-c:s:#{index}", codec] ++
+           ["-metadata:s:s:#{index}", "language=#{language}"] ++
+           ["-disposition:s:#{index}", disposition || "0"]}
+      end)
+      |> Enum.unzip()
+
+    {Enum.concat(inputs), Enum.concat(streams)}
+  end
+
+  defp subtitle(:pictures), do: {"sup", pgs(), "copy"}
+  defp subtitle("[Script Info]" <> _ = script), do: {"ass", script, "copy"}
+  defp subtitle(script), do: {"srt", script, "srt"}
+
+  # Two display sets, each clearing the picture: a presentation composition of no objects
+  # on a 64 by 48 picture, and the segment that ends the set.
+  defp pgs do
+    for {at, number} <- [{0, 0}, {45_000, 1}], into: <<>> do
+      composition = <<64::16, 48::16, 0x10, number::16, 0x80, 0, 0, 0>>
+
+      <<"PG", at::32, 0::32, 0x16, byte_size(composition)::16, composition::binary>> <>
+        <<"PG", at::32, 0::32, 0x80, 0::16>>
+    end
+  end
 
   defp track_title(_index, nil), do: []
   defp track_title(index, title), do: ["-metadata:s:a:#{index}", "title=#{title}"]
