@@ -2,14 +2,12 @@ defmodule PluteusWeb.TransportLive do
   @moduledoc """
   The player, as a LiveView of its own ([spec-10] §12.3).
 
-  Rendered sticky, so it is not torn down and remounted when a surface around it is: a
-  media element that is replaced stops, and a player that stops when a person opens a
-  holding is not a player.
+  Rendered sticky, so it is not torn down or remounted when a surface around it changes.
+  A replaced media element stops playback.
 
   It owns the queue's current entry and what the client is doing with it. A surface that
-  starts something says so on the principal's own topic rather than handing this state
-  down, because the queue outlives any one surface and is shared with every other device
-  the principal plays on.
+  starts something announces it on the principal's topic, which every device the principal
+  plays on receives.
   """
   use PluteusWeb, :live_view
 
@@ -40,9 +38,7 @@ defmodule PluteusWeb.TransportLive do
   @doc """
   Tells this principal's player to go to a position in what it is carrying.
 
-  A person pressing a chapter is asking to be taken there, which is not the same act as
-  a session reporting where it has reached: §13.2's thresholds are about what a report
-  may move, and nothing here is a report.
+  Seeking is a person's request. It is not a session report (§13.2).
   """
   @spec seek(Ecto.UUID.t(), non_neg_integer()) :: :ok
   def seek(principal_id, position_ms) do
@@ -52,18 +48,15 @@ defmodule PluteusWeb.TransportLive do
   @doc """
   The topic this player and the surface beside it in one browser tab speak on.
 
-  A tab's LiveViews share its one connection, and the connection is what tells this tab's
-  player from another's: a principal's topic reaches every device they play on, and a
-  device's would reach every tab open on it. A surface subscribed here hears
-  `{:sounding, res_id | nil}` — what this tab's player is playing now, or nothing while
-  it is paused or carrying nothing — each time that changes.
+  A tab's LiveViews share one connection, which identifies the tab. A surface subscribed
+  here receives `{:sounding, res_id | nil}` on each change: what this tab's player is
+  sounding, or nil while it is paused or carrying nothing.
   """
   @spec tab(pid()) :: String.t()
   def tab(connection), do: "transport-tab:#{inspect(connection)}"
 
   @doc """
-  Asks the player in this tab to say what it is sounding, which a surface opened after
-  it started does not otherwise hear until it next changes.
+  Asks the player in this tab to report what it is sounding.
   """
   @spec ask(pid()) :: :ok
   def ask(connection) do
@@ -130,8 +123,7 @@ defmodule PluteusWeb.TransportLive do
     """
   end
 
-  # A principal who revoked this browser's enrolment has it stay revoked: nothing plays
-  # here and no position is recorded.
+  # A revoked enrolment plays nothing and records no position.
   attr :device, :string, required: true
 
   defp revoked(assigns) do
@@ -155,8 +147,7 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, assign(socket, :playing?, not socket.assigns.playing?)}
   end
 
-  # §12.3's speed, held as the principal's own so every device and every book plays at it.
-  # A value the registry does not offer is a request nothing here drew, and is refused.
+  # Speed is the principal's preference (§12.3). A value the registry does not offer raises.
   def handle_event("transport-speed", %{"speed" => speed}, socket) do
     {:ok, _held} = Preferences.set(socket.assigns.principal_id, "playback_speed", speed)
 
@@ -179,8 +170,8 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, jumped(socket, String.to_integer(index))}
   end
 
-  # §13.1. The bar is not re-rendered for a report: the element is where the position is
-  # while something plays, and a patch would move it.
+  # §13.1. The bar is not re-rendered for a report, since the element holds the position
+  # while something plays.
   def handle_event("transport-position", %{"res" => res_id, "position_ms" => position}, socket) do
     reported(socket, res_id, position)
     reached(socket, position)
@@ -198,8 +189,8 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, socket |> assign(:playing?, false) |> showing() |> offer(still?)}
   end
 
-  # Taking it is the person asking, which is the one path on which audio begins at the
-  # end of an entry: the interval running out advances the queue and leaves it paused.
+  # Taking the offer is the only path on which audio begins at the end of an entry. When
+  # the interval runs out, the queue advances and stays paused.
   def handle_event("transport-offer-take", _params, socket) do
     advanced = socket |> cancel_offer() |> then(&jumped(&1, &1.assigns.showing.index + 1))
 
@@ -210,8 +201,7 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, cancel_offer(socket)}
   end
 
-  # The element could not start, and says why: a gesture refused, a source it will not
-  # decode and an aborted load are different facts.
+  # The element could not start. `why` is the element's reason.
   def handle_event("transport-refused", %{"why" => why}, socket) do
     {:noreply,
      socket
@@ -224,8 +214,8 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, socket |> assign(:playing?, true) |> showing()}
   end
 
-  # The element is where the position is, so this moves the position the element is told
-  # to be at and the hook takes it there. Nothing is carried, so there is nowhere to go.
+  # Moves the position the element is told to be at; the hook seeks it there. With nothing
+  # carried, there is nothing to seek.
   def handle_info({:seek, _position_ms}, %{assigns: %{showing: nil}} = socket),
     do: {:noreply, socket}
 
@@ -245,8 +235,8 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, assign(socket, :playing?, false)}
   end
 
-  # Every picture's attempt ending is announced to every bar, and only the thumbnail's own
-  # changes what this one draws.
+  # Every picture attempt is announced to every bar; only this bar's own thumbnail changes
+  # what it draws.
   def handle_info({:presentation, subject}, %{assigns: %{cover: %{subject: subject}}} = socket),
     do: {:noreply, covered(socket)}
 
@@ -262,8 +252,7 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, socket |> assign(:offer_seconds, socket.assigns.offer_seconds - 1) |> tick_offer()}
   end
 
-  # After every render, so every path that starts, pauses, moves or empties the player is
-  # told by the one place that draws it, and only when what it is sounding has changed.
+  # After every render. Tells the tab what is sounding when that changes.
   defp told(socket) do
     now = sounding(socket.assigns)
 
@@ -300,15 +289,14 @@ defmodule PluteusWeb.TransportLive do
   defp covered(%{assigns: %{showing: showing}} = socket),
     do: assign(socket, :cover, Pictures.of([{:cover, showing.cover}], "image-320")[:cover])
 
-  # The element is where the position is while something plays, and a report from it
-  # moves nothing here, so the position this renders goes stale as it plays. What the
-  # element is told to follow is therefore the count of the times this has moved it — an
-  # entry taken up, a chapter pressed — and not the position: a render for any other
-  # reason, a pause or a refusal, then leaves it where it is.
+  # While something plays, the element holds the position, and reports from it do not
+  # update the position rendered here. The element follows `moved`, the count of times this
+  # LiveView has moved it (an entry taken up, a chapter pressed). Other renders leave it
+  # where it is.
   defp moved(socket), do: update(socket, :moved, &(&1 + 1))
 
-  # Another of the principal's devices may have changed the queue between a render and a
-  # press. No catch-all, so a refusal added later surfaces.
+  # The queue may have changed on another device between a render and a press. No
+  # catch-all: a refusal added later raises.
   defp jumped(socket, index) do
     case Playback.jump(socket.assigns.principal_id, socket.assigns.device_id, index) do
       :ok ->
@@ -324,8 +312,8 @@ defmodule PluteusWeb.TransportLive do
     end
   end
 
-  # §13.2's own refusals are the pass's to make, so each outcome is carried rather than
-  # matched on. A browser with no enrolment has no device to key either by.
+  # §13.2's refusals are returned as the outcome. Without an enrolment there is no device id,
+  # and nothing is recorded.
   defp reached(%{assigns: %{device_id: nil}}, _position), do: :no_device
 
   defp reached(socket, position) do
