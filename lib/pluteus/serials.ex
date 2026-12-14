@@ -130,15 +130,18 @@ defmodule Pluteus.Serials do
     end
   end
 
-  # The season a member is in and its number within it, from the one integer placement
-  # arranges it by: the season times the serial's stride, and the episode added. A figure
-  # below the stride is a number placement stored with no season beside it, so it is no
-  # season's — and season nought, where a source states one, is not told apart from it,
-  # since the arrangement is the same integer either way.
-  defp seasoned(nil, _stride), do: {nil, nil}
-  defp seasoned(position, nil), do: {nil, position}
-  defp seasoned(position, stride) when position < stride, do: {nil, position}
-  defp seasoned(position, stride), do: {div(position, stride), rem(position, stride)}
+  @doc """
+  The season a member is in and its number within it, from the one integer placement
+  arranges it by: the season times the serial's stride, and the episode added.
+
+  A figure below the stride is in no season. Season nought is not told apart from it.
+  """
+  @spec seasoned(non_neg_integer() | nil, pos_integer() | nil) ::
+          {pos_integer() | nil, non_neg_integer() | nil}
+  def seasoned(nil, _stride), do: {nil, nil}
+  def seasoned(position, nil), do: {nil, position}
+  def seasoned(position, stride) when position < stride, do: {nil, position}
+  def seasoned(position, stride), do: {div(position, stride), rem(position, stride)}
 
   # What each member is. One query for the whole list, since a category is recorded on
   # the work and every member has one.
