@@ -48,10 +48,8 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 
-/* A.5: the ring is drawn with `outline` and never `box-shadow`, which computes to
- * `none` under forced colours — a shadow-only ring vanishes for exactly the people
- * most likely to be in that mode. Applied once here so that every focusable inherits
- * it rather than each component remembering to. */
+/* A.5: the ring is drawn with `outline`, since `box-shadow` computes to `none` under
+ * forced colours. */
 :focus-visible {
   outline: var(--sys-border-focus-width) solid var(--sys-color-focus-ring);
   outline-offset: var(--spacing-025);
