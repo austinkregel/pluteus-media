@@ -248,10 +248,7 @@ defmodule Pluteus.Storage do
   @doc """
   Removes the bytes at a location in primary storage.
 
-  Returns the file system's answer rather than raising, because a caller
-  removing several may need to report every one that failed rather than stop
-  at the first. A location in a library root raises instead: nothing the
-  deployment does removes a file there, so asking to is a defect in the caller.
+  Returns the file system's result. A location in a library root raises.
   """
   @spec delete(String.t()) :: :ok | {:error, File.posix()}
   def delete(location), do: location |> owned_path!() |> File.rm()
