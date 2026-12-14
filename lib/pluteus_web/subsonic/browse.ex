@@ -11,7 +11,7 @@ defmodule PluteusWeb.Subsonic.Browse do
 
   alias Pluteus.Ingest.Streams
   alias Pluteus.Music
-  alias Pluteus.Music.Album
+  alias Pluteus.Music.Shelf
   alias Pluteus.Music.Song
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Generate
@@ -53,63 +53,52 @@ defmodule PluteusWeb.Subsonic.Browse do
     do: {:ok, "musicFolders", %{"musicFolder" => [@folder]}}
 
   defp answer("getIndexes", conn) do
-    library = Music.library(Request.profile(conn))
-    context = Shape.context(conn, Shape.ids(library))
-
     {:ok, "indexes",
      %{
-       "lastModified" => last_modified(library),
+       "lastModified" => last_modified(),
        "ignoredArticles" => "",
-       "index" => Shape.index(Music.artists(library), &Shape.artist(&1, &2, context))
+       "index" => artists_index(conn)
      }}
   end
 
-  defp answer("getArtists", conn) do
-    library = Music.library(Request.profile(conn))
-    context = Shape.context(conn, Shape.ids(library))
-
-    {:ok, "artists",
-     %{
-       "ignoredArticles" => "",
-       "index" => Shape.index(Music.artists(library), &Shape.artist(&1, &2, context))
-     }}
-  end
+  defp answer("getArtists", conn),
+    do: {:ok, "artists", %{"ignoredArticles" => "", "index" => artists_index(conn)}}
 
   defp answer("getArtist", conn) do
-    with {:ok, {artist, albums, context}} <- artist(conn) do
+    with {:ok, {artist, album_ids}} <- artist(conn) do
+      {albums, context} = albums(conn, artist, album_ids)
+
       {:ok, "artist",
        artist
-       |> Shape.artist(albums, context)
-       |> Map.put("album", Enum.map(albums, &Shape.album(&1, context, false)))}
+       |> Shape.artist(album_ids, context)
+       |> Map.put("album", Enum.map(albums, &Shape.album(&1, context)))}
     end
   end
 
   defp answer("getArtistInfo2", conn) do
-    with {:ok, {artist, _albums, _context}} <- artist(conn) do
+    with {:ok, {artist, _album_ids}} <- artist(conn) do
       {:ok, "artistInfo2", %{"musicBrainzId" => artist.musicbrainz_id}}
     end
   end
 
+  # The identifier is an album's or an artist's.
   defp answer("getMusicDirectory", conn) do
-    with {:ok, id} <- Request.required(conn, "id") do
-      case artist(conn) do
-        {:ok, {artist, albums, context}} ->
-          {:ok, "directory",
-           %{
-             "id" => artist.id,
-             "name" => artist.name,
-             "child" => Enum.map(albums, &Shape.album_child(&1, artist.id, context))
-           }}
+    with {:error, 70, _message} <- album_directory(conn),
+         {:ok, {artist, album_ids}} <- artist(conn) do
+      {albums, context} = albums(conn, artist, album_ids)
 
-        {:error, _code, _message} ->
-          album_directory(conn, id)
-      end
+      {:ok, "directory",
+       %{
+         "id" => artist.id,
+         "name" => artist.name,
+         "child" => Enum.map(albums, &Shape.album_child(&1, artist.id, context))
+       }}
     end
   end
 
   defp answer("getAlbum", conn) do
     with {:ok, album} <- album(conn) do
-      {:ok, "album", Shape.album(album, Shape.context(conn, Shape.ids([album])), true)}
+      {:ok, "album", Shape.album_with_songs(album, Shape.context(conn, Shape.ids(album)))}
     end
   end
 
@@ -135,14 +124,12 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  defp answer("getGenres", conn) do
-    library = Music.library(Request.profile(conn))
+  defp answer("getGenres", _conn) do
+    tracks = Shelf.tracks(Shelf.album_ids())
+    described = Shelf.described(tracks)
 
     genres =
-      for album <- library,
-          song <- album.songs,
-          genre <- Music.genres(song),
-          do: {genre, album.id}
+      for track <- tracks, genre <- described[track.id].genres, do: {genre, track.album_id}
 
     {:ok, "genres",
      %{
@@ -162,11 +149,10 @@ defmodule PluteusWeb.Subsonic.Browse do
 
   defp answer("getCoverArt", conn) do
     with {:ok, id} <- Request.id(conn, "id") do
-      profile = Request.profile(conn)
-
-      case Music.album(id, profile) do
-        %Album{} = album -> cover(conn, album, album.songs)
-        nil -> song_cover(conn, id, profile)
+      case {Shelf.albums_among([id]), Shelf.placed([id])} do
+        {[album_id], _} -> cover(conn, album_id, &Music.album(album_id, &1).songs)
+        {[], [%{album_id: album_id} | _]} -> cover(conn, album_id, &[elem(Music.song(id, &1), 0)])
+        {[], []} -> Request.not_found(id)
       end
     end
   end
@@ -187,15 +173,23 @@ defmodule PluteusWeb.Subsonic.Browse do
 
   defp artist(conn) do
     with {:ok, id} <- Request.required(conn, "id") do
-      case find_artist(Music.library(Request.profile(conn)), id) do
-        {artist, albums} -> {:ok, {artist, albums, Shape.context(conn, Shape.ids(albums))}}
+      case Music.artist(id, Request.profile(conn)) do
         nil -> Request.not_found(id)
+        found -> {:ok, found}
       end
     end
   end
 
-  defp find_artist(library, id),
-    do: Enum.find(Music.artists(library), fn {artist, _albums} -> artist.id == id end)
+  # An artist's albums, with what the principal did with them and with the artist.
+  defp albums(conn, artist, album_ids) do
+    {Music.listings(album_ids, Request.profile(conn)),
+     Shape.context(conn, [artist.id | album_ids])}
+  end
+
+  defp artists_index(conn) do
+    artists = Music.artists(Request.profile(conn))
+    Shape.index(artists, Shape.context(conn, for({artist, _ids} <- artists, do: artist.id)))
+  end
 
   defp album(conn) do
     with {:ok, id} <- Request.id(conn, "id") do
@@ -215,46 +209,47 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  defp album_directory(conn, id) do
+  defp album_directory(conn) do
     with {:ok, album} <- album(conn) do
-      context = Shape.context(conn, Shape.ids([album]))
+      context = Shape.context(conn, Shape.ids(album))
+      listing = Music.listing(album)
 
       {:ok, "directory",
        %{
          "id" => album.id,
          "name" => album.name,
          "parent" => album.artists |> List.first() |> then(&(&1 && &1.id)),
-         "child" => Enum.map(album.songs, &Shape.song(&1, album, context))
+         "child" => Enum.map(album.songs, &Shape.song(&1, listing, context))
        }}
-    end
-    |> case do
-      {:error, 70, _message} -> Request.not_found(id)
-      other -> other
     end
   end
 
-  defp last_modified(library) do
-    library
-    |> Enum.flat_map(&[&1.created | Enum.map(&1.songs, fn song -> song.created end)])
-    |> Enum.max(DateTime, fn -> ~U[1970-01-01 00:00:00Z] end)
-    |> DateTime.to_unix(:millisecond)
+  # When the last album or song was added, and the epoch for a library holding none.
+  defp last_modified do
+    album_ids = Shelf.album_ids()
+
+    case Shelf.last_created(album_ids ++ Enum.map(Shelf.tracks(album_ids), & &1.id)) do
+      nil -> 0
+      at -> DateTime.to_unix(at, :millisecond)
+    end
   end
 
   # --- Cover art (§6.4) ---------------------------------------------------------
 
   # The cover-art companion linked to the release, or else the picture embedded
-  # in the first of the songs that carries one.
+  # in the first of the songs that carries one. `songs` reads them under a profile, and is
+  # asked only where there is no companion.
   #
   # §6.7's integer `size` is the one dimension any surface accepts, and [spec-10]
   # §11.1 has it accepted by translation rather than by widening: it maps to the
   # smallest profile at or above it, and the response names what it served. A client
   # here has no retry affordance and cannot read a 202, so the artefact is generated
   # while it waits rather than queued behind it.
-  defp cover(conn, %Album{} = album, songs) do
-    case Music.companion(album.id, "cover_art") do
+  defp cover(conn, album_id, songs) do
+    case Music.companion(album_id, "cover_art") do
       nil ->
-        case Enum.find_value(songs, &embedded_picture/1) do
-          nil -> Request.not_found(album.id)
+        case conn |> Request.profile() |> songs.() |> Enum.find_value(&embedded_picture/1) do
+          nil -> Request.not_found(album_id)
           {media_type, bytes} -> send_picture(conn, media_type, bytes)
         end
 
@@ -315,13 +310,6 @@ defmodule PluteusWeb.Subsonic.Browse do
   defp requested_width(size) when is_integer(size) and size > 0, do: size
   defp requested_width(_not_a_width), do: nil
 
-  defp song_cover(conn, id, profile) do
-    case Music.song(id, profile) do
-      {song, album} -> cover(conn, album, [song])
-      nil -> Request.not_found(id)
-    end
-  end
-
   # The attached picture is copied out of the acquired original as it is
   # stored, not re-encoded.
   defp embedded_picture(%Song{original: nil}), do: nil
@@ -363,7 +351,7 @@ defmodule PluteusWeb.Subsonic.Browse do
 
   defp release_identifier(album) do
     Enum.find_value(album.songs, fn song ->
-      song.probe |> Streams.tags() |> Streams.release_identifiers() |> List.first()
+      song.tags |> Streams.release_identifiers() |> List.first()
     end)
   end
 
