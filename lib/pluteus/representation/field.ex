@@ -11,8 +11,6 @@ defmodule Pluteus.Representation.Field do
 
   A state that is not `held` carries no `value` key at all. Rendering an absence as
   a default, a zero, an epoch date or an empty string is forbidden (spec-10 §5.3).
-
-  The term is the map the JSON encoder emits.
   """
 
   @states ~w(
