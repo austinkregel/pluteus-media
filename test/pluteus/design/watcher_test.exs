@@ -1,17 +1,11 @@
 defmodule Pluteus.Design.WatcherTest do
   @moduledoc """
-  What makes a token value cheap to try, and the one thing that would quietly stop it
-  being so.
+  Changes to the token files on disk reach the stylesheet. The token values are maintained
+  as spec-10 §20's registry (Annex A.10.1). `Pluteus.Design.Tokens` holds each document in
+  `:persistent_term` for the life of the node, so a rebuild forgets it first.
 
-  Annex A calls its values "starting values, maintained as spec-10 §20's registry", and
-  A.10.1's whole consequence is that changing one needs no rebuild. That only holds if
-  a change on disk reaches the stylesheet, and `Pluteus.Design.Tokens` holds each
-  document in `:persistent_term` for the life of the node — so a rebuild that did not
-  forget first would regenerate the values already in memory and write the stylesheet it
-  already had, with nothing anywhere to say the edit had been ignored.
-
-  These run against the real token file, so they restore it, and they are synchronous
-  because the cache they clear is global.
+  Runs against the real token file and restores it. Runs synchronously, as the cache it
+  clears is global.
   """
 
   use ExUnit.Case, async: false
@@ -76,8 +70,6 @@ defmodule Pluteus.Design.WatcherTest do
 
   describe "The watcher runs where it can write and nowhere else" do
     test "it is off unless configured on" do
-      # A release replaces `priv`, and there is no `assets/` there to write into. The
-      # watcher is off by default and dev turns it on.
       refute Keyword.fetch!(Application.fetch_env!(:pluteus, Pluteus.Design.Watcher), :start)
     end
   end
