@@ -64,7 +64,7 @@ defmodule Pluteus.Presentation.Generate do
 
   # The version of each family's algorithm. Failures are recorded against it (spec-04 §9).
   @versions %{
-    waveform: "1",
+    waveform: "2",
     trickplay: "1",
     pyramid: "1",
     key_frame: "1",
@@ -175,7 +175,7 @@ defmodule Pluteus.Presentation.Generate do
   # The picture is copied out of the file as stored, then encoded as any still is. Its
   # orientation is read from its own bytes.
   defp picture(subject_id, source) do
-    with {:ok, probe} <- probed(source),
+    with {:ok, probe} <- probed(source.location),
          %{} = stream <- Streams.attached_picture(probe) || {:error, "picture_not_held", %{}} do
       at = Presentation.location_for(subject_id, scratch("picture"), 0, stream["codec_name"])
       target = Storage.path(at)
@@ -193,8 +193,8 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  defp probed(source) do
-    case Probe.probe(source.location) do
+  defp probed(location) do
+    case Probe.probe(location) do
       {:ok, probe} -> {:ok, probe}
       {:error, reason} -> {:error, "source_unprobeable", %{reason: inspect(reason)}}
     end
@@ -318,11 +318,10 @@ defmodule Pluteus.Presentation.Generate do
   defp waveform(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     location = working(subject_id, declared, 0, "json")
-    duration_ms = duration_of(source.location)
 
-    points = Waveform.points(declared, duration_ms)
-
-    with {:ok, peaks} <- Waveform.peaks(source.location, points, sample_rate(declared)),
+    with {:ok, duration_ms} <- duration_of(source.location),
+         points = Waveform.points(declared, duration_ms),
+         {:ok, peaks} <- Waveform.peaks(source.location, points, sample_rate(declared)),
          descriptor = waveform_descriptor(declared, duration_ms, peaks),
          :ok <- write(location, Jason.encode!(%{"resolution" => descriptor, "peaks" => peaks})),
          {:ok, measured} <- measure(location) do
@@ -340,9 +339,10 @@ defmodule Pluteus.Presentation.Generate do
   defp key_frame(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     location = working(subject_id, declared, 0, "jpg")
-    at_ms = frame_position(declared, duration_of(source.location))
 
-    with :ok <- still_at(source.location, location, declared, at_ms),
+    with {:ok, duration_ms} <- duration_of(source.location),
+         at_ms = frame_position(declared, duration_ms),
+         :ok <- still_at(source.location, location, declared, at_ms),
          {:ok, measured} <- measure(location),
          {:ok, {width, height}} <- dimensions_of(location) do
       record(subject_id, declared, source, location, measured, %{
@@ -364,15 +364,14 @@ defmodule Pluteus.Presentation.Generate do
   defp trickplay(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     location = working(subject_id, declared, 0, "jpg")
-    duration_ms = duration_of(source.location)
     interval_ms = Map.fetch!(declared, "frame_interval_ms")
     columns = Map.fetch!(declared, "tile_columns")
     rows = Map.fetch!(declared, "tile_rows")
 
-    frames = div(duration_ms, interval_ms)
-
     # A recording shorter than one interval has no frames at that interval, and is refused.
-    with true <- frames > 0,
+    with {:ok, duration_ms} <- duration_of(source.location),
+         frames = div(duration_ms, interval_ms),
+         true <- frames > 0,
          :ok <- sheet(source.location, location, declared, frames),
          {:ok, measured} <- measure(location),
          {:ok, {width, height}} <- dimensions_of(location) do
@@ -416,7 +415,7 @@ defmodule Pluteus.Presentation.Generate do
   end
 
   defp subtitle_tracks(source) do
-    with {:ok, probe} <- probed(source) do
+    with {:ok, probe} <- probed(source.location) do
       tracks =
         probe
         |> Map.fetch!("streams")
@@ -562,7 +561,8 @@ defmodule Pluteus.Presentation.Generate do
   end
 
   # Where the source states a quarter turn, the derivative's long axis must be the
-  # other one. A square source says nothing either way and is not checked.
+  # other one. A square source says nothing either way and is not checked. A probe reports
+  # the dimensions as stored, before any orientation is applied.
   defp turned(source, dimensions, orientation) do
     if Orientation.turns?(orientation),
       do: exchanged(source, dimensions, orientation),
@@ -570,10 +570,11 @@ defmodule Pluteus.Presentation.Generate do
   end
 
   defp exchanged(source, {width, height}, orientation) do
-    case stored_dimensions(source) do
-      nil -> :ok
-      {same, same} -> :ok
-      stored -> compare(stored, {width, height}, orientation)
+    with {:ok, probe} <- probed(source) do
+      case Streams.dimensions(probe) do
+        {same, same} -> :ok
+        stored -> compare(stored, {width, height}, orientation)
+      end
     end
   end
 
@@ -587,14 +588,6 @@ defmodule Pluteus.Presentation.Generate do
        }}
     else
       :ok
-    end
-  end
-
-  # A probe reports the dimensions as stored, before any orientation is applied.
-  defp stored_dimensions(location) do
-    case Probe.probe(location) do
-      {:ok, probe} -> Streams.dimensions(probe)
-      {:error, _unprobeable} -> nil
     end
   end
 
@@ -706,18 +699,13 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # Returns 0 where the container states no duration or cannot be probed. §11.4's point
-  # count and §11.3's interval are measured along the duration.
+  # Zero where the container states no duration.
   defp duration_of(location) do
-    case Probe.probe(location) do
-      {:ok, probe} ->
-        case get_in(probe, ["format", "duration"]) do
-          nil -> 0
-          _stated -> Streams.duration_ms(probe)
-        end
-
-      {:error, _unprobeable} ->
-        0
+    with {:ok, probe} <- probed(location) do
+      case get_in(probe, ["format", "duration"]) do
+        nil -> {:ok, 0}
+        _stated -> {:ok, Streams.duration_ms(probe)}
+      end
     end
   end
 
