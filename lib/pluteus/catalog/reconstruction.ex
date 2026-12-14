@@ -4,8 +4,8 @@ defmodule Pluteus.Catalog.Reconstruction do
   (spec-03 §4.3): the digest of bytes reconstructed from the recompression,
   computed here and found equal to the original's.
 
-  It references res rather than assets. The original's asset row is purged when
-  its window closes, and this record is what shows the discard was earned.
+  It references res, not assets. The original's asset row is purged when its window
+  closes.
   """
 
   use Ecto.Schema
