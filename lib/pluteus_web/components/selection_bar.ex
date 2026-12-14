@@ -56,7 +56,7 @@ defmodule PluteusWeb.SelectionBar do
   end
 
   # What an open panel states about the selection is read when it opens and again when the
-  # selection under it changes, so it is never about holdings no longer selected.
+  # selection changes.
   defp opened(socket, :maker) do
     case socket.assigns.maker do
       {:ok, %{role: role}} ->
@@ -583,8 +583,7 @@ defmodule PluteusWeb.SelectionBar do
   defp holdings_said(1), do: "1 holding"
   defp holdings_said(count), do: "#{count} holdings"
 
-  # A count of the people found, which the offer to add someone new is not one of: it is
-  # said after them, as the last thing the down arrow reaches.
+  # The offer to add someone new is not one of the people found. It is said after them.
   defp found_words("", _found, _offers), do: "Type a name to find who is known by it."
 
   defp found_words(_term, [], [_new]),
