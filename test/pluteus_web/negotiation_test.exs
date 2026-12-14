@@ -3,8 +3,8 @@ defmodule PluteusWeb.NegotiationTest do
   One address, two representations: spec-07 §4.1 and criterion 24, spec-10 §10.1 and
   §9.1.
 
-  §4.1 negotiates on the presence of `text/html` and not on a preference list, so most of
-  what is asserted here is what does *not* answer with the interface.
+  §4.1 negotiates on the presence of `text/html` and not on a preference list, so a
+  request that only accepts `*/*` is not answered with the interface.
   """
 
   use PluteusWeb.ConnCase, async: true
