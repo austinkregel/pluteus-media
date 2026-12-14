@@ -138,6 +138,36 @@ defmodule PluteusWeb.SubsonicBrowseTest do
       assert album_id == context.album
     end
 
+    test "an artist credited on songs alone has the albums holding them, and is found, starred and listed",
+         context do
+      name = "Cannonball Adderley #{System.unique_integer([:positive])}"
+
+      %Credit{agent_id: id} =
+        credit!(work_of(context.freddie), :artist, name, :automatic, 2)
+
+      artist = call(context, "getArtist", %{"id" => id})["artist"]
+      assert {artist["name"], artist["albumCount"]} == {name, 1}
+      assert Enum.map(artist["album"], & &1["id"]) == [context.album]
+
+      directory = call(context, "getMusicDirectory", %{"id" => id})["directory"]
+      assert Enum.map(directory["child"], & &1["id"]) == [context.album]
+
+      found = call(context, "search3", %{"query" => name})["searchResult3"]
+      assert Enum.map(found["artist"], & &1["id"]) == [id]
+      assert Enum.map(found["song"], & &1["id"]) == [context.freddie]
+
+      call(context, "star", %{"artistId" => id})
+      starred = call(context, "getStarred2", %{})["starred2"]["artist"]
+      assert [%{"id" => ^id, "starred" => _}] = starred
+
+      listed =
+        for index <- call(context, "getArtists", %{})["artists"]["index"],
+            artist <- index["artist"],
+            do: artist["id"]
+
+      refute id in listed
+    end
+
     test "the directories are artists, their albums, and the albums' songs", context do
       artist = call(context, "getMusicDirectory", %{"id" => context.artist_id})["directory"]
       assert [%{"id" => album_id, "isDir" => true}] = artist["child"]
