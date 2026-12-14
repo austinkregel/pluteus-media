@@ -4,9 +4,8 @@ defmodule PluteusWeb.BrowserDeviceTest do
 
   A position, a queue and an event are keyed by device, and the composite foreign key
   admits only a device the principal holds a credential on, so the interface can record
-  nothing about where anybody is until this has answered. What is asserted here is that it
-  answers once per browser profile, that two principals sharing one are one screen, and
-  that a revocation stays done.
+  nothing about where anybody is until this has answered. It answers once per browser
+  profile, two principals sharing one are one screen, and a revocation stays done.
   """
 
   use PluteusWeb.ConnCase, async: true
