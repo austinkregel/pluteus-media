@@ -1,0 +1,38 @@
+{
+  "sound": {
+    "pluteus-native": [
+      {
+        "weight": 1.0,
+        "scale": "linear",
+        "measures": [
+          "mfcc_02", "mfcc_03", "mfcc_04", "mfcc_05", "mfcc_06", "mfcc_07",
+          "mfcc_08", "mfcc_09", "mfcc_10", "mfcc_11", "mfcc_12", "mfcc_13"
+        ]
+      },
+      {
+        "weight": 0.5,
+        "scale": "logarithmic",
+        "measures": ["spectral_centroid_hz", "spectral_rolloff_hz", "spectral_flux"]
+      },
+      {
+        "weight": 0.5,
+        "scale": "linear",
+        "measures": ["loudness_lufs", "rms_dbfs", "peak_dbfs"]
+      },
+      {
+        "weight": 0.3,
+        "scale": "linear",
+        "measures": [
+          "chroma_c", "chroma_c_sharp", "chroma_d", "chroma_d_sharp", "chroma_e", "chroma_f",
+          "chroma_f_sharp", "chroma_g", "chroma_g_sharp", "chroma_a", "chroma_a_sharp", "chroma_b"
+        ]
+      }
+    ]
+  },
+
+  "components": { "most": 5, "separation": 0.45, "steadying": 10 },
+
+  "same_song": { "under_one_name": 0.95, "under_any_name": 0.999 },
+
+  "radio": { "artist_share": 0.2 }
+}
