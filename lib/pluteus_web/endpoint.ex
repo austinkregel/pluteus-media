@@ -20,14 +20,13 @@ defmodule PluteusWeb.Endpoint do
     websocket: [connect_info: [:x_headers, session: @session_options]],
     longpoll: [connect_info: [:x_headers, session: @session_options]]
 
-  # spec-07 §5.2. Only the `x-` headers reach a socket, which is where the
-  # proxy's secret and identity travel.
+  # Only `x-` headers reach a socket (spec-07 §5.2).
   socket "/socket", PluteusWeb.ClientSocket,
     websocket: [connect_info: [:x_headers]],
     longpoll: false
 
-  # The vendored faces, from where the vendor task writes them rather than from a copy
-  # under priv/static. One set of bytes, beside the licences that must travel with them.
+  # Vendored faces, served from where the vendor task writes them. Their licences travel
+  # beside them.
   plug Plug.Static,
     at: "/fonts",
     from: {:pluteus, "priv/fonts"},
