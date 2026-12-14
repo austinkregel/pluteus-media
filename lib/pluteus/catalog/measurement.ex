@@ -5,9 +5,7 @@ defmodule Pluteus.Catalog.Measurement do
 
   Only `Pluteus.Catalog.measure/1` and, for a file in a library root,
   `Pluteus.Catalog.measure_in_place/2` build one. Reading a large file takes as
-  long as the file is large, so a caller that is about to open a transaction
-  measures first and hands the measurement in, rather than holding the
-  transaction open while the bytes are read.
+  long as the file is large, so a caller measures before it opens a transaction.
   """
 
   @enforce_keys [:location, :size, :digest, :digest_algorithm, :format]
