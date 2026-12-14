@@ -3,14 +3,12 @@ defmodule Pluteus.Ingest.Container do
   Separates what a container holds into its content and the documents that describe it
   (spec-04 §5.3, criterion 35).
 
-  A metadata document the registry names is not content: it states facts about the
-  container, is read at identification as an embedded tag, and is never a holding. A
-  document the registry does not name is content, and then the ordinary rule decides
-  whether a surface could render it.
+  A metadata document the registry names is not content. It is read at identification as
+  embedded tags and is never a holding. A document the registry does not name is content,
+  and the ordinary rule decides whether a surface can render it.
 
-  Identification takes the class and the tags from this division and placement counts the
-  pages from it. A document the registry names is not a page, so the page count is the
-  content's length and not the number of entries.
+  Identification takes the class and the tags from this division. Placement counts pages
+  from the content. A metadata document is not a page.
   """
 
   alias Pluteus.Archive
@@ -30,9 +28,7 @@ defmodule Pluteus.Ingest.Container do
 
   @typedoc """
   Why a container could not be read: the archive refused, or a document the registry
-  named could not be parsed. A document that claims to describe the container and cannot
-  be read is not a condition to carry on past — the entry is named so a person can see
-  which one.
+  named could not be parsed. The entry is named in the error.
   """
   @type refusal :: Archive.refusal() | {:document_unreadable, String.t(), term()}
 
@@ -69,8 +65,8 @@ defmodule Pluteus.Ingest.Container do
   defp documents(path, candidates) do
     Enum.reduce_while(candidates, {:ok, [], %{}}, fn candidate, {:ok, named, tags} ->
       case classify(path, candidate) do
-        # Where two documents name one field, the one the container lists first keeps it,
-        # which is the same rule `Document.fields/1` applies within one document.
+        # Where two documents name one field, the earlier one in the container keeps it, as
+        # in `Document.fields/1`.
         {:document, fields} ->
           {:cont, {:ok, named ++ [candidate], Map.merge(fields, tags)}}
 
@@ -83,8 +79,8 @@ defmodule Pluteus.Ingest.Container do
     end)
   end
 
-  # The entry is read once and the same bytes answer both questions, since the root
-  # element that names it a document is in the bytes that would be parsed anyway.
+  # The entry is read once. Its root element decides whether it is a document, and the same
+  # bytes are parsed for its fields.
   defp classify(path, entry) do
     case Archive.read_file(path, entry, Registry.container_document_ceiling()) do
       {:ok, bytes} -> interpret(entry, bytes)
