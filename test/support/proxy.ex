@@ -7,32 +7,22 @@ defmodule Pluteus.Proxy do
   cannot — so a surface is unreachable without something in front of it doing that job.
   `nginx/dev.conf` is that something in development, and this is it for a test.
 
-  **It is not an authentication bypass, and there is none.** It asserts an identity the
-  way the development proxy does, by setting the two headers `PluteusWeb.ForwardAuth`
-  reads, and the application is unchanged: no test-env branch in `lib/`, no config a
-  deployment could set to the same effect. What reaches the endpoint is indistinguishable
-  from what reaches it in production: a test that authenticated some other way would
-  exercise a request nobody ever makes.
+  It asserts an identity the way the development proxy does, by setting the two headers
+  `PluteusWeb.ForwardAuth` reads, and the application is unchanged: no test-env branch in
+  `lib/`, no config a deployment could set to the same effect. What reaches the endpoint is
+  indistinguishable from what reaches it in production.
 
-  ## Why it wraps rather than forwards
+  ## Wiring
 
-  `nginx` cannot do this job for a test. It is a container of its own and reaches the
-  application by the hostname `app`, which belongs to the long-running service; the
-  container a test runs in has no such alias, so nothing outside it can route to its
-  endpoint.
-
-  Everything is therefore inside one container — the browser, its driver, and this — and
-  with that true the simplest arrangement is not a proxy at all. This is a plug in front
-  of the endpoint's own pipeline, served by one listener. Nothing re-issues the request,
-  so nothing has to carry a WebSocket upgrade across a second connection: the live socket
-  upgrades on the only connection there is.
+  `nginx` runs in its own container and reaches the application as `app`, a name the test
+  container does not have. The browser, its driver and this plug are all inside the test
+  container. The plug sits in front of the endpoint's own pipeline, served by one listener.
+  Requests are not re-issued, so the live socket upgrades on the only connection there is.
 
   ## Who it says you are
 
-  The same cookie the development proxy reads, so the two behave alike and a test choosing
-  a principal does it the way a person does in a browser. A request that names nobody is
-  the default subject rather than an anonymous one, because the proxy this stands for
-  never forwards a request it has not authenticated.
+  The same cookie the development proxy reads, so a test choosing a principal does it the
+  way a person does in a browser. A request that names nobody is the default subject.
   """
 
   @behaviour Plug
@@ -79,9 +69,8 @@ defmodule Pluteus.Proxy do
     conn = Plug.Conn.fetch_cookies(conn)
 
     conn
-    # Set rather than added, as the development proxy sets them: a header a browser sent
-    # under the same name is replaced and never arrives twice, which the deployment reads
-    # as no identity at all rather than as one.
+    # Set rather than added: a header a browser sent under the same name is replaced, and
+    # never arrives twice. The deployment reads two as no identity at all.
     |> Plug.Conn.put_req_header(
       Keyword.fetch!(config, :secret_header),
       Keyword.fetch!(config, :secret)
