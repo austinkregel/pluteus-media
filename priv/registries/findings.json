@@ -15,7 +15,8 @@
     "beside": "Putting a document beside the file, or moving it into a folder that says what it is, answers it; the next pass reads that.",
     "library": "It is tried again on every pass over the library's folders. Clearing it records that you have seen it.",
     "gone": "It is resolved on its own when the file comes back, turns up elsewhere in the library's folders, or a new copy is filed where it was. Clearing it records that you have seen it, and the item stays as it is.",
-    "whole_copy": "Filing a whole copy in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is."
+    "whole_copy": "Filing a whole copy in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is.",
+    "corrected_copy": "Filing a corrected file in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is."
   },
   "of_kind": {
     "analysis_failed": {
@@ -317,6 +318,12 @@
       "attempted": "Playing a recording through to its end",
       "happened": "Long stretches of the file hold only zeros, which is what a download that never finished leaves. The file does not say how long the recording should be, so how much is missing is not known. The file itself is unchanged, and it stays where it is.",
       "remedy": "whole_copy"
+    },
+    "recording_sound_misplaced": {
+      "title": "A recording is whole, but its file does not lead to its sound",
+      "attempted": "Playing a recording through to its end",
+      "happened": "None of the sound is missing. The file leaves more empty space before the sound than it is able to state, so a player that goes by the file looks in the wrong place and plays nothing or only part of it. A program that edits tags can leave a file like this. The file itself is unchanged, and it stays where it is.",
+      "remedy": "corrected_copy"
     },
     "response_refused": {
       "title": "A measuring tool's answer was not accepted",
