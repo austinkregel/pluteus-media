@@ -1,11 +1,10 @@
 defmodule PluteusWeb.CoreComponentsTest do
   @moduledoc """
-  Annex A.9.5's loud variants, and the measurement that decides how a control is built.
+  Annex A.9.5's variants.
 
-  A.9.5 names a failure that produces no error: a class name assembled at run time is
-  invisible to the CSS build and generates no rule, so the element renders unstyled
-  rather than wrongly styled. The variant set is therefore enumerated and an unmapped
-  one raises.
+  A class name assembled at run time is invisible to the CSS build, so it generates no
+  rule and the element renders unstyled (A.9.5). The variant set is enumerated, and an
+  unmapped variant raises.
   """
 
   use ExUnit.Case, async: true
