@@ -1,10 +1,6 @@
 defmodule PluteusWeb.Browser.ReachingASurfaceTest do
   @moduledoc """
-  A browser reaching a surface.
-
-  Asserted before the obligations it is there to assert, because each of those is a claim
-  about a patched live document and none of them means anything if the page never arrived
-  or the socket never upgraded.
+  A browser reaching a surface. The page arrives and the socket upgrades to a WebSocket.
   """
 
   use PluteusWeb.BrowserCase
