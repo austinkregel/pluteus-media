@@ -2,36 +2,28 @@ defmodule Pluteus.Design.Glyph do
   @moduledoc """
   The geometry a drawn glyph is built from (Annex A.8.4).
 
-  A.8.4 gives four construction rules, and they are here as code rather than as
-  guidance because three of the four are the kind of thing an eye does not catch:
+  A.8.4 gives four construction rules, enforced here:
 
   - **Radii sit on a 0.375 grid at 24 and a 0.25 grid at 20 and 16.** Every radius
-    passed through here is snapped to its grid's atom, so a value off the grid cannot
-    reach a path.
-  - **No vertex is sharp, and the arc is authored into the path** rather than left to
-    `stroke-linejoin`. A rounded join scales with the stroke and an authored arc does
-    not, so the same drawing would be a different shape at each grid. `corner/3` is
-    what authors them, including on a diagonal.
-  - **A bar is a stadium** — a closed shape whose terminals are geometry, not a line
-    with a round cap. `bar/5` is the only way to draw one and it always closes.
-  - **A dot is a zero-length segment**, which renders as a dot exactly one stroke wide
-    under a round cap. A small circle has its interior swallowed by its own stroke.
+    passed through here is snapped to its grid's atom.
+  - **No vertex is sharp, and the arc is authored into the path**, not left to
+    `stroke-linejoin`. `polygon/3` authors one at every vertex.
+  - **A bar is a stadium**: a closed shape whose terminals are geometry, not a line
+    with a round cap. `bar/7` draws one, and it always closes.
+  - **A dot is a zero-length segment**, which renders as a dot one stroke wide under a
+    round cap.
 
   ## Two renderings of one drawing
 
-  A.8.1 draws the 24 grid as an outline and the 20 and 16 grids as solids, and A.8.5
-  makes the solid form of a line figure "its stroke outlined into a ribbon of 1.5
-  units, not a second drawing". So a shape that reads as a frame is a stroked outline
-  at 24 and a ribbon at the small grids, and `ribbon/2` is what turns one into the
-  other. A shape that reads as a mark is filled at the small grids and outlined at 24,
-  which is the same path either way.
+  A.8.1 draws the 24 grid as an outline and the 20 and 16 grids as solids. A.8.5 makes
+  the solid form of a line figure its stroke outlined into a ribbon of 1.5 units.
+  `ribbon/2` joins an outer and an inner outline. A mark is filled at the small grids and
+  outlined at 24; the path is the same.
 
-  A hole is a subpath wound the other way, which is what `reverse: true` produces.
-  Winding rather than `fill-rule` because a hole inside a hole is then still a hole.
+  A hole is a subpath wound the other way, which `reverse: true` produces.
 
-  Every number is in the grid's own units. Nothing here scales a drawing: A.8.5 makes
-  reduction a re-expression, so each grid states its own geometry and this module only
-  guarantees that what each states is drawn the way A.8.4 says.
+  Every number is in the grid's own units. Nothing here scales a drawing: each grid
+  states its own geometry.
   """
 
   # The radius atom per grid, which A.8.4 puts at about 1.5% of the box.
@@ -47,8 +39,7 @@ defmodule Pluteus.Design.Glyph do
   Snaps a radius to its grid's atom.
 
   A.8.4 puts outer rects at 1.875 or 2.25 and interior features between 0.375 and
-  0.75, all of which are multiples of the 24 grid's atom — so snapping is what makes
-  those figures the only ones expressible rather than merely the recommended ones.
+  0.75, all multiples of the 24 grid's atom.
   """
   @spec snap(number(), pos_integer()) :: float()
   def snap(radius, box) do
@@ -96,13 +87,9 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   A circle, clockwise, or counter-clockwise as a hole.
 
-  Two half arcs rather than four quarters, because a circle has no corner to author
-  and fewer segments is fewer places for a rounding difference to show.
+  Two half arcs.
 
-  Its radius is snapped like every other. A.8.4 puts every radius on the grid without
-  distinguishing a corner from a circle, and the stricter reading is also the simpler
-  one: one rule, no exception to remember, and a test that can check every arc in a
-  drawing rather than only the ones it can tell are corners.
+  Its radius is snapped like every other (A.8.4).
   """
   @spec circle(number(), number(), number(), pos_integer(), keyword()) :: String.t()
   def circle(cx, cy, radius, box, opts \\ []) do
@@ -120,17 +107,15 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   A bar as a stadium: a closed shape of `thickness`, its terminals in the geometry.
 
-  Axis-aligned only, which is every bar the inventory needs, and a stadium is then a
-  rounded rectangle whose radius is half its thickness. A diagonal bar would need the
-  caps rotated and nothing draws one, so it raises rather than being approximated.
+  An axis-aligned bar is a rounded rectangle whose radius is half its thickness. Any
+  other bar is a stadium with arc caps.
   """
   @spec bar(number(), number(), number(), number(), number(), pos_integer(), keyword()) ::
           String.t()
   def bar(x1, y1, x2, y2, thickness, box, opts \\ []) do
     half = thickness / 2
 
-    # An axis-aligned stadium is a rounded rectangle, which is the simpler statement of
-    # the same shape and the one whose radius `rect/7` already snaps.
+    # An axis-aligned stadium is a rounded rectangle, whose radius `rect/7` snaps.
     cond do
       y1 == y2 -> rect(min(x1, x2), y1 - half, abs(x2 - x1), thickness, half, box, opts)
       x1 == x2 -> rect(x1 - half, min(y1, y2), thickness, abs(y2 - y1), half, box, opts)
@@ -138,9 +123,8 @@ defmodule Pluteus.Design.Glyph do
     end
   end
 
-  # Two parallel edges and a semicircular cap at each end. The caps are geometry rather
-  # than a round linecap, per A.8.4: a cap scales with the stroke and a drawn terminal
-  # holds its shape at every grid.
+  # Two parallel edges and a semicircular cap at each end, as geometry (A.8.4), not a
+  # round linecap.
   defp stadium(x1, y1, x2, y2, half, box, opts) do
     r = snap(half, box)
     {ux, uy} = unit(x2 - x1, y2 - y1)
@@ -171,33 +155,24 @@ defmodule Pluteus.Design.Glyph do
   end
 
   @doc """
-  A dot: a zero-length segment, which A.8.4 requires in place of a small circle.
+  A dot: a zero-length segment, as A.8.4 requires in place of a small circle.
 
-  Under a round cap this renders as a dot exactly one stroke-width across. A circle of
-  the same size has its interior swallowed by its own stroke and closes up, which is
-  the failure A.8.4 names.
+  Under a round cap it renders as a dot one stroke-width across.
   """
   @spec dot(number(), number()) :: String.t()
   def dot(x, y), do: join([move(x, y), "h.008v.008h-.008Z"])
 
   @doc """
-  The ribbon form of a closed outline: the shape itself, and the shape inset by
-  `width`, wound the other way.
-
-  A.8.5's rule for a line figure at a solid grid. The inset is taken by the caller,
-  because insetting a shape is a property of that shape rather than of a ribbon — a
-  rectangle insets its radius with its edges and a circle does not.
+  The ribbon form of a closed outline: an outer shape and an inner shape, wound the other
+  way (A.8.5). The inset is taken by the caller.
   """
   @spec ribbon(String.t(), String.t()) :: String.t()
   def ribbon(outer, inner), do: outer <> " " <> inner
 
   @doc """
-  A rounded rectangle inset by `width`, as the inner edge of a ribbon.
+  A rounded rectangle inset by `by`, as the inner edge of a ribbon.
 
-  The radius shrinks with the edge so the ribbon holds one thickness all the way
-  round, and never below the grid's atom — A.8.5 has relative radii hold or grow as a
-  drawing shrinks, so an inner corner that tightened to a point would be the one place
-  the rule was broken.
+  The radius shrinks with the edge and never falls below the grid's atom.
   """
   @spec inset(number(), number(), number(), number(), number(), number(), pos_integer()) ::
           String.t()
@@ -217,14 +192,8 @@ defmodule Pluteus.Design.Glyph do
   A closed polygon whose every vertex carries an authored arc.
 
   `points` are `{x, y, radius}` in order, and the radius is snapped to the grid. The
-  turn direction at each vertex is read from the edges meeting there, so a concave
-  corner arcs inward and a convex one outward with no caller saying which — which is
-  what makes this the way to draw a shape with a notch in it.
-
-  A notch is the reason this exists rather than two overlapping shapes. Two holes that
-  overlap wind to minus one, which is inside under the nonzero rule, so the overlap
-  fills back in: a directional cross punched as two crossing bars comes out as a
-  square with four stubs. One polygon has no overlap to get wrong.
+  turn direction at each vertex is read from the edges meeting there: a concave corner
+  arcs inward and a convex one outward.
   """
   @spec polygon([{number(), number(), number()}], pos_integer(), keyword()) :: String.t()
   def polygon(points, box, opts \\ []) do
@@ -251,8 +220,7 @@ defmodule Pluteus.Design.Glyph do
 
     [{{fx, fy}, first_r, first_sweep, {f2x, f2y}} | rest] = segments
 
-    # The move already sits on the first tangent point, so the first segment is its arc
-    # alone. A.8.4 reserves a zero-length segment for a dot.
+    # The move sits on the first tangent point, so the first segment is its arc alone.
     body =
       Enum.map_join(rest, "", fn {{ax, ay}, r, sweep, {bx, by}} ->
         line(ax, ay) <> arc(r, sweep, bx, by)
@@ -264,9 +232,7 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   A sheet with one folded corner, at the top right.
 
-  The fold introduces two 45-degree turns, and A.8.4 admits no sharp vertex, so both
-  arc like every other corner — which is the whole reason this is a silhouette rather
-  than a rectangle with a line drawn across it.
+  The fold's two 45-degree turns arc like every other corner (A.8.4).
   """
   @spec sheet(
           number(),
@@ -298,9 +264,8 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   A sheet's ribbon form: the silhouette, and the silhouette inset, wound the other way.
 
-  Every edge moves in by `by`, and the fold's diagonal moves perpendicular — so the
-  fold's leg shrinks by `by·(2 − √2)` rather than by `by`, and an inner fold computed
-  as `fold - by` would leave the diagonal out of parallel with the outer one.
+  Every edge moves in by `by`. The fold's leg shrinks by `by·(2 − √2)`, so the inner
+  diagonal stays parallel to the outer one.
   """
   @spec sheet_ribbon(
           number(),
@@ -331,8 +296,7 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   A directional cross: a plus of arm half-length `arm` and half-thickness `thickness`.
 
-  Twelve vertices, the eight tips convex and the four inner corners concave, all
-  arced. One polygon rather than two bars, for the winding reason `polygon/3` gives.
+  Twelve vertices: the eight tips convex and the four inner corners concave, all arced.
   """
   @spec plus(number(), number(), number(), number(), pos_integer(), keyword()) :: String.t()
   def plus(cx, cy, arm, thickness, box, opts \\ []) do
@@ -362,9 +326,8 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   An arc of a circle, as an open stroked path.
 
-  For a sound wave and the like, where the mark is the arc rather than a region. Only
-  meaningful on the outline grid and as a ribbon at the solid grids, so a caller at a
-  solid grid passes it through `wave/6` instead.
+  For a sound wave and the like, where the mark is the arc rather than a region. A caller
+  at a solid grid uses `wave/7`.
   """
   @spec arc_between(number(), number(), number(), number(), number()) :: String.t()
   def arc_between(cx, cy, r, from, to) do
@@ -378,9 +341,7 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   An arc given thickness, as a closed ribbon between two radii.
 
-  What an arc becomes at a solid grid: A.8.5 restates a feature too thin to survive as
-  a region, and an open stroked path has nothing to survive with when the grid is
-  filled rather than stroked.
+  The arc at a solid grid, as a region of `thickness` between two radii (A.8.5).
   """
   @spec wave(number(), number(), number(), number(), number(), number(), keyword()) ::
           String.t()
@@ -433,8 +394,7 @@ defmodule Pluteus.Design.Glyph do
       else: {dx / length, dy / length}
   end
 
-  # Four decimals is finer than any grid here and keeps a path from carrying a float's
-  # full tail, which would make two identical shapes look different in a diff.
+  # Values are written to four decimals.
   defp n(value) do
     rounded = Float.round(value * 1.0, 4)
 
