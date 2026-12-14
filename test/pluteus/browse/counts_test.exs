@@ -2,11 +2,7 @@ defmodule Pluteus.Browse.CountsTest do
   @moduledoc """
   Criterion 23: every facet value carries a count computed against the current query.
 
-  Every count here is checked against what selecting it actually leaves the surface
-  holding, rather than against a number written into the test. A count compared to a
-  fixture asserts that the arithmetic has not changed; a count compared to its own
-  consequence asserts the thing §9.3 asks for, which is that the number is not a false
-  statement about what selecting it will do.
+  Every count here is checked against what selecting it leaves the surface holding (§9.3).
   """
 
   use Pluteus.DataCase, async: true
@@ -33,9 +29,8 @@ defmodule Pluteus.Browse.CountsTest do
     end
 
     test "with a value selected on the same axis, each count is still what it gives" do
-      # The case the arithmetic is most likely to get wrong: selecting a second value on
-      # an axis widens it, so the count must exceed what is currently held rather than
-      # narrow it.
+      # Selecting a second value on an axis widens it, so the count exceeds what is
+      # currently held.
       assert_counts_hold(%{"category" => "photograph"})
     end
 
@@ -228,8 +223,7 @@ defmodule Pluteus.Browse.CountsTest do
     end
 
     test "an inert axis says the holdings do not state it, not that nothing is held" do
-      # Reporting an empty facet would say the household holds nothing made anywhere,
-      # which is a different and false claim. So the reason's subject is the holdings.
+      # The reason's subject is the holdings.
       {:ok, query} = Query.parse("everything", %{})
 
       for axis <- Surfaces.facets() -- Entries.narrowable_axes() do
