@@ -1,14 +1,12 @@
 defmodule PluteusWeb.RenderedContextsTest do
   @moduledoc """
-  What the document root says about a principal's contexts, and what it deliberately
-  does not.
+  What the document root says about a principal's contexts, and what it does not.
 
   spec-10 §14.5 makes a motion, contrast, text-size, caption and described-audio
   preference that principal's and "MUST NOT be visible to another"; §21 adds that they
-  "are not household-visible". Two of them were kept in `localStorage`, which on a
-  household browser is one store shared by everyone who uses it — so what is asserted
-  here is that a principal's own intents come from the server, and that nothing of one
-  principal's reaches another's render.
+  "are not household-visible". `localStorage` on a household browser is one store shared
+  by everyone who uses it — so a principal's own intents come from the server, and
+  nothing of one principal's reaches another's render.
 
   Annex A.10.1 requires the resolved value and the intent both be recorded, "so that
   'follow the system' is a third state rather than a lost one", and the generated
