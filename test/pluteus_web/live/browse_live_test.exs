@@ -207,6 +207,20 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, ~s|button[phx-value-res="#{document}"]|)
     end
 
+    # The bar beneath the page has no picture, so a film it carried would be heard and not
+    # seen.
+    test "playing a film opens the player and starts it there, not in the bar",
+         %{conn: conn} do
+      film = named("Duck and Cover", "film")
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=film")
+
+      assert {:error, {:live_redirect, %{to: to}}} =
+               live |> element(~s|button[phx-value-res="#{film}"]|) |> render_click()
+
+      assert to == ~p"/works/#{film}/play?playing=true"
+    end
+
     # §12.1 puts a photograph on a grid rather than in a list, and the tile leads to the
     # viewer rather than to the entity page, since the picture is what was pressed.
     test "narrowing to a photograph renders a grid of tiles", %{conn: conn} do
