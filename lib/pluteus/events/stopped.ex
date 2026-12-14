@@ -3,13 +3,11 @@ defmodule Pluteus.Events.Stopped do
   Where a principal stopped in a res, as a surface resuming it says it ([spec-10] §13.3).
 
   The position is the one `Pluteus.Events.resume_position/2` answers, of the several the
-  principal's devices may hold. The device it came from is said as this one or by the label
-  it was enrolled under, which is a display string and never an identifier.
+  principal's devices may hold. `on` is the device it came from: `:this`, or the label it
+  was enrolled under.
 
-  Where the device asking was further on than the position that wins, resuming moves it
-  backwards, and past the threshold the registry names a surface has to say so. What it
-  says is here: how far this device had reached, since the winning position is already
-  given with where it came from.
+  `was_at` is how far the device asking had reached, where resuming would move it
+  backwards by more than the registry's threshold. A surface has to state such a move.
   """
 
   alias Pluteus.Events
