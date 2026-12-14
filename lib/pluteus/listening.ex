@@ -2,18 +2,15 @@ defmodule Pluteus.Listening do
   @moduledoc """
   A reading as the surface it is listened to on reads it ([spec-10] §12.1).
 
-  A chapter is a region of the reading and not a holding of its own (spec-04 §6.9), so it
-  is a temporal address on the manifestation: no work, no manifestation, no digital item.
-  Placement records what the container declared and nothing else, so a reading whose
-  container declares none has none, and this answers with none rather than dividing it
-  somewhere this deployment chose.
+  A chapter is a region of the reading, not a holding of its own (spec-04 §6.9): a
+  temporal address on the manifestation. A reading whose container declares no chapters
+  has none.
 
-  A chapter the container titled is named by that title. One it did not is named by
-  §6.3's composed name, which terminates in a noun — never in a number made up here.
+  A chapter the container titled is named by that title. Otherwise it is named by §6.3's
+  composed name.
 
-  Who a reading credits is two facts and not one: spec-04 §6.9 credits the author on the
-  text and the narrator on the reading of it, which is why a credit is read here from
-  both levels and kept in its role rather than flattened into a list of names.
+  A reading credits the author on the text and the narrator on the reading (spec-04 §6.9).
+  Credits are read from both levels and kept in their roles.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -41,8 +38,7 @@ defmodule Pluteus.Listening do
   @doc """
   The chapters of one reading, in the order they are read in.
 
-  Ordered by where each begins, because the order a container declares them in is the
-  container's and a list a person reads along has to be the reading's.
+  Ordered by where each begins.
   """
   @spec chapters(Ecto.UUID.t(), Profile.t()) :: [chapter()]
   def chapters(manifestation_id, %Profile{} = profile) do
@@ -67,8 +63,7 @@ defmodule Pluteus.Listening do
   @doc """
   Who the reading credits, in each role it credits them in.
 
-  A role nobody is credited in is absent rather than present and empty, and an agent
-  credited twice in one role is named once.
+  A role nobody is credited in is absent. An agent credited twice in one role is named once.
   """
   @spec credited(Ecto.UUID.t(), Profile.t()) :: [%{role: atom(), names: [String.t()]}]
   def credited(work_id, %Profile{} = profile) do
@@ -104,8 +99,7 @@ defmodule Pluteus.Listening do
   end
 
   # The name the container gave, where it gave one, and §6.3's composed name where it
-  # did not. Both are resolved for the whole list at once, since a reading of forty
-  # chapters is forty names and not forty queries.
+  # did not. Resolved for the whole list at once.
   defp named([], _profile), do: %{}
 
   defp named(regions, profile) do
