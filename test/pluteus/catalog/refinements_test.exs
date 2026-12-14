@@ -3,9 +3,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
   spec-01 §6.3: LRM-R33 and LRM-R35 MUST be refined, and the registry carries the
   refinements a document in this series cites and no others.
 
-  A registry of relations nobody writes is the failure §6.3 names outright — "a
-  refinement nothing writes is a row that only looks like coverage" — so the registry
-  holds the cited refinements and no candidate LRM merely mentions.
+  The registry holds the cited refinements and no candidate LRM merely mentions (§6.3).
   """
 
   use Pluteus.DataCase, async: true
@@ -16,9 +14,8 @@ defmodule Pluteus.Catalog.RefinementsTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.Registry
 
-  # Every refinement a document in this series cites, with the relation its citation
-  # refines. Written out rather than read from the module, so this is a second statement
-  # of the vocabulary and not the same list checked against itself.
+  # Every refinement a document in this series cites, with the relation it refines. Written
+  # out here, not read from the module.
   #
   # spec-01 §6.3 and §7.5 account for six. spec-04 cites ten more: nine refining LRM-R1
   # — §4.6 makes each companion link "an association refining LRM-R1 whose type names the
@@ -55,9 +52,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
     end
 
     test "none of LRM's further candidates is carried" do
-      # §6.3 lists these and declines every one: "None is carried until something writes
-      # it." They are the set most likely to be added for completeness, which is the
-      # thing the section forbids.
+      # §6.3: "None is carried until something writes it."
       for candidate <- ~w(
             time-of-work-conception
             time-of-work-creation
@@ -84,8 +79,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
     end
 
     test "both relations §6.3 makes a MUST have at least one refinement" do
-      # The MUST is on refining them. A relation with an entry in the table and none in
-      # the registry would be the obligation stated and unmet.
+      # The MUST is on refining them: each relation needs at least one refinement.
       assert Refinements.of_relation("LRM-R33") != []
       assert Refinements.of_relation("LRM-R35") != []
     end
@@ -95,8 +89,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
     test "an unshipped refinement raises rather than being recorded" do
       # §6.3: "A relation written before its refinement existed is untyped, and stays
       # untyped. Nothing recorded which kind it would have been, so nothing can classify
-      # it afterwards." So the row is not one to repair later — its meaning is already
-      # gone, which is why this refuses instead of writing.
+      # it afterwards."
       %{local: subject, seeded: object} = two_res()
 
       assert_raise ArgumentError, ~r/not an association refinement this release ships/, fn ->
@@ -158,9 +151,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
   describe "spec-04 §4.6. Every companion kind has the refinement its link needs" do
     test "each kind the ingest registry names resolves to a shipped refinement" do
       # A companion's link is an association refining LRM-R1 "whose type names the
-      # relation", so the two registries have to agree: a companion kind added without
-      # its refinement would place the companion and then refuse the link, part way
-      # through placing the file.
+      # relation"; the two registries must agree.
       for kind <- Registry.companion_kinds() do
         assert Refinements.known?(Place.companion_link(kind))
       end
@@ -173,8 +164,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
 
   describe "§17. The vocabulary lives in one place" do
     test "the same-thing link resolves through the registry" do
-      # §17 makes the refinements seed data, so the string a release may rename lives in
-      # the file rather than in a module beside it.
+      # §17: the refinements are seed data.
       assert Association.same_thing() == "same-thing"
       assert Refinements.known?(Association.same_thing())
     end
