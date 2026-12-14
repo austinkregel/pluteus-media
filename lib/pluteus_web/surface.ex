@@ -5,8 +5,8 @@ defmodule PluteusWeb.Surface do
   §4.4 requires a surface be declared, forbids inferring one, and leaves it undetermined
   where the device has declared none.
 
-  The declaration belongs to the device. The browser profile is the device here, and the
-  declaration is a cookie in it, which the server reads before anything is rendered.
+  The declaration belongs to the device. It is a cookie in the browser profile, which the
+  server reads before anything is rendered.
 
   A cookie carrying a context `distance` does not declare leaves the surface undetermined.
   """
@@ -19,8 +19,7 @@ defmodule PluteusWeb.Surface do
 
   @cookie "pluteus_surface"
 
-  # Three years. §4.4 makes the declaration a property of the device rather than of a
-  # visit, and a principal may change it in one interaction whenever they like.
+  # Cookie lifetime in seconds: three years.
   @age 94_608_000
 
   @impl Plug
@@ -42,10 +41,8 @@ defmodule PluteusWeb.Surface do
   @doc """
   Sends a device that has declared no surface to declare one, carrying where it was going.
 
-  §4.4 leaves the surface undetermined where no declaration exists and has the deployment
-  ask before it renders: "It does not choose." So this is what every rendered surface does
-  in place of rendering, and it is one function because a second spelling of the return
-  path is a second way for a person to lose their place.
+  Redirects a device with no declared surface to the declaration page, carrying the
+  requested path. §4.4: "It does not choose."
   """
   @spec ask(Plug.Conn.t()) :: Plug.Conn.t()
   def ask(conn) do
