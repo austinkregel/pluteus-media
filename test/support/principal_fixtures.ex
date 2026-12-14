@@ -2,10 +2,10 @@ defmodule Pluteus.PrincipalFixtures do
   @moduledoc """
   Devices and the credentials principals hold on them (spec-06 §4.1).
 
-  `Pluteus.Principals` gives a credential's grant no default, deliberately: §4.2
-  makes a recorded grant a property of every credential, so a caller has to say
-  what it is granting. A test that is not about narrowing wants everything the
-  vocabulary holds, and says so once here rather than in every setup.
+  `Pluteus.Principals` gives a credential's grant no default: §4.2 makes a recorded
+  grant a property of every credential, so a caller has to say what it is granting.
+  A test that is not about narrowing wants everything the vocabulary holds, which
+  these fixtures grant.
 
   `a_narrowed_credential/3` is the other case, and the one criterion 19 needs:
   spec-07 §4.3 gives `POST /devices` no grant parameter, so a strict subset is
