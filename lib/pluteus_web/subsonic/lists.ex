@@ -32,11 +32,9 @@ defmodule PluteusWeb.Subsonic.Lists do
 
   @behaviour PluteusWeb.Subsonic.Surface
 
-  # These order by the requesting principal's own consumption — highest, frequent,
-  # recent, starred — or report their own sessions, so they need it granted as well
-  # as the catalog. `getAlbumList` is classified by that widest reading rather than
-  # by its `type` parameter, since making the answer depend on a parameter would
-  # make authorization depend on validation order.
+  # These order by the principal's own consumption or report its own sessions, so they
+  # also need `own_consumption`. `getAlbumList` is classified by its widest reading, not by
+  # its `type` parameter.
   @consumption ~w(getAlbumList getAlbumList2 getTopSongs getNowPlaying getStarred getStarred2)
 
   @impl true
@@ -251,8 +249,7 @@ defmodule PluteusWeb.Subsonic.Lists do
 
     by_match? = fn artists -> Enum.any?(artists, &(&1.id in matched)) end
 
-    # A person searching for a band means its records, not only whatever happens
-    # to carry the band's name in its own title.
+    # Albums by a matching artist are included, not only those whose title matches.
     {Enum.filter(album_ids, &(&1 in matched or by_match?.(by_album[&1]))),
      Enum.filter(
        tracks,
@@ -260,8 +257,7 @@ defmodule PluteusWeb.Subsonic.Lists do
      ), Enum.filter(artists, fn {artist, _album_ids} -> artist.id in matched end)}
   end
 
-  # An artist matches by any name it carries, and by the name the credit
-  # states, which is what a release says however the artist is catalogued.
+  # An artist matches by any name it carries, and by the name a credit states.
   defp artist_matches?(%{id: id, name: name}, named, query) do
     id in named or String.contains?(String.downcase(name), String.downcase(query))
   end
@@ -397,8 +393,7 @@ defmodule PluteusWeb.Subsonic.Lists do
     Enum.filter(res_ids, &(&1 in live))
   end
 
-  # The tracks whose files name the genre and a year in the range, each where it is asked
-  # for.
+  # Tracks whose genre is `genre`, when given, and whose year is in the range, when given.
   defp tagged(tracks, nil, nil, nil), do: tracks
 
   defp tagged(tracks, genre, from_year, to_year) do
