@@ -17,10 +17,9 @@
       // attribute written after the first paint is a flash of the wrong theme.
       //
       // A browser refusing site data throws on the first read here and nothing below
-      // runs. That is the intended behaviour: what the server rendered stays on the
-      // root, and where it rendered nothing the generated stylesheet's
-      // `prefers-color-scheme`, `prefers-contrast` and `prefers-reduced-motion` queries
-      // are what answers, which is why they exist.
+      // runs: what the server rendered stays on the root, and where it rendered nothing
+      // the generated stylesheet's `prefers-color-scheme`, `prefers-contrast` and
+      // `prefers-reduced-motion` queries are what answers, which is why they exist.
       //
       // Where the server named a principal's intent, that is what this follows.
       // `localStorage` is then the carrier for a page with nobody signed in and for
