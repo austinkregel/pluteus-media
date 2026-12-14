@@ -3,9 +3,8 @@ defmodule PluteusWeb.BrowseLiveTest do
   The first rendered browse mode (spec-10 §9.2, §9.3, §14.1, §17.3).
 
   The surface's own arithmetic is asserted in `Pluteus.BrowseTest` and the modules under
-  it. On the page, the counts are shown, an axis which cannot answer says why rather than
-  appearing empty, the modes without a surface cannot be followed, and everything in the
-  rail is reachable at phone width.
+  it. On the page, the counts are shown. An axis that cannot answer says why. Modes without
+  a surface cannot be followed. Everything in the rail is reachable at phone width.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -54,10 +53,9 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert to == "/works/#{work}"
     end
 
-    # Following it here is a fresh request rather than the socket message a browser sends,
-    # because the harness re-establishes the connection — so what this covers is that the
-    # row leads somewhere that renders, not the navigation a person makes. The session a
-    # navigation actually mounts from is asserted in `PluteusWeb.EntityLiveTest`.
+    # Following the row here is a fresh request, not the socket message a browser sends.
+    # This covers that the row leads somewhere that renders. The session a navigation
+    # mounts from is asserted in `PluteusWeb.EntityLiveTest`.
     test "a holding reached that way answers for its own kind", %{conn: conn} do
       work = holding("television_series")
 
@@ -154,10 +152,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "/everything?category=photograph"
     end
 
-    # §9.5 has a surface say which order it is in, and it says it of the search surface:
-    # a result carries no figure, so an unexplained order there reads as a ranking nobody
-    # can check. A door band is ordered too, and every door prints the count it is ordered
-    # on, so what the order is made of is readable from the doors themselves.
+    # §9.5: a surface states its order. Each door prints the count it is ordered on.
     test "the doors stand in the order of the counts they carry", %{conn: conn} do
       for _each <- 1..3, do: holding("photograph")
       holding("document")
@@ -171,8 +166,7 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     test "an empty catalogue says so rather than drawing an empty band", %{conn: conn} do
-      # Every band, not one: a band that drops its empty rendering draws a heading over
-      # nothing, which reads as a surface still loading rather than one with no answer.
+      # Every band renders its empty state.
       {:ok, _live, html} = live(conn, ~p"/everything")
 
       assert html =~ "Nothing is held, so there are no kinds to go by."
@@ -220,8 +214,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert to == ~p"/works/#{film}/play?playing=true"
     end
 
-    # §12.1 puts a photograph on a grid rather than in a list, and the tile leads to the
-    # viewer rather than to the entity page, since the picture is what was pressed.
+    # §12.1 puts a photograph on a grid. The tile leads to the viewer, not the entity page.
     test "narrowing to a photograph renders a grid of tiles", %{conn: conn} do
       photo = named("A photograph", "photograph")
 
@@ -231,8 +224,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute html =~ ~s|href="/works/#{photo}"|
     end
 
-    # §12.1 calls it a justified grid: a tile takes the width its own shape asks for, so
-    # a row fills the page and everything in it stands the same height. The shape is
+    # §12.1: a justified grid, where a tile takes the width its shape asks for. The shape is
     # §20's figure for the category where nothing has measured the bytes (criterion 28).
     test "a tile is as wide as the shape its box reserves", %{conn: conn} do
       for _each <- 1..3, do: named("A photograph", "photograph")
@@ -243,8 +235,8 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "aspect-ratio: 1.5"
     end
 
-    # A day a household browses is photographs and home video together: one grid, told
-    # apart by glyph, each still opened where its own category is presented.
+    # Photographs and home video share one grid, told apart by glyph. Each tile opens where
+    # its own category is presented.
     test "photographs and home video are one grid, each tile opening where its kind is presented",
          %{conn: conn} do
       photo = named("A photograph", "photograph")
@@ -271,8 +263,7 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     # A.9.3: a tile carries its absence state. A date nothing records and a shape nothing
-    # measured are each said, under A.8.8's marker, rather than left for the reserved box
-    # to pass off as the picture's own.
+    # measured are each said, under A.8.8's marker.
     test "a tile says what it does not hold, under the marker for its state", %{conn: conn} do
       photo = named("A photograph", "photograph")
 
@@ -676,8 +667,8 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#narrowed-place-#{michigan}", "Michigan")
     end
 
-    # Who made something is answered by the people a holding credits; the holdings
-    # crediting nobody are no answer to it.
+    # Who made something is answered by the people a holding credits. The holdings
+    # crediting nobody are not an answer.
     test "the holdings crediting nobody are not offered as a narrowing", %{conn: conn} do
       holding("photograph")
       credited = holding("album")
@@ -793,9 +784,8 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, ~s|#tab-more a#tab-sets[aria-current="page"]|)
     end
 
-    # §9.2 makes a mode a way of looking rather than a filter, so Sets shows what gathers
-    # others and nothing else — and the count beside it has to be of that, because a
-    # count taken against the whole catalogue would promise holdings Sets does not show.
+    # §9.2: a mode is a way of looking. Sets shows what gathers others, and the count beside
+    # it counts only those.
     test "Sets holds what gathers others, and says so", %{conn: conn} do
       release = a_release()
       letter = named("A letter", "document")
@@ -807,11 +797,10 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "of 1 holding"
     end
 
-    # §9.2 makes People the agents a household's holdings credit, and an agent is a res:
-    # pressing one opens the page that is about them rather than a list narrowed by them.
+    # §9.2: People are the agents a household's holdings credit. Pressing one opens the page
+    # about them.
     test "People lists the agents, each at its own address", %{conn: conn} do
-      # A credit is written by placement and nowhere else, so this is a placed release
-      # rather than rows assembled here: what the mode lists is what ingest recorded.
+      # A credit is written by placement only, so this uses a placed release.
       MusicFixtures.library!()
 
       {:ok, _live, html} = live(conn, ~p"/people")
@@ -1151,8 +1140,8 @@ defmodule PluteusWeb.BrowseLiveTest do
     manifestation.id
   end
 
-  # Who raised the pair is immaterial to the door, which counts every pair still open,
-  # so this takes a principal of its own rather than the one the proxy vouched for.
+  # The door counts every pair still open, whoever raised it. This takes a principal of its
+  # own, not the one the proxy vouched for.
   defp an_open_candidate do
     {:ok, principal} = Principals.create_principal(%{role: "member"})
 
