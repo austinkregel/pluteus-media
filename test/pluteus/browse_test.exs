@@ -11,6 +11,8 @@ defmodule Pluteus.BrowseTest do
 
   use Pluteus.DataCase, async: false
 
+  import Pluteus.ConsumptionFixtures
+
   alias Pluteus.Browse
   alias Pluteus.Browse.Query
   alias Pluteus.Catalog
@@ -92,6 +94,16 @@ defmodule Pluteus.BrowseTest do
              "narrowing cost #{narrowed - bare} extra queries"
     end
 
+    test "Continue costs the same however much has been left off", %{principal: principal} do
+      left_off(principal, 1)
+      one = continued_cost(principal)
+
+      left_off(principal, 10)
+      many = continued_cost(principal)
+
+      assert many == one, "Continue cost #{one} queries for one entry and #{many} for eleven"
+    end
+
     test "a search costs the same however many holdings it reaches", %{principal: principal} do
       # Every result is ordered before the page is taken, since §6.4 orders by a name only
       # resolution decides; resolution over a set is bounded, so the count holds anyway.
@@ -151,6 +163,20 @@ defmodule Pluteus.BrowseTest do
     {:ok, query} = Query.parse("everything", params)
 
     queries_during(fn -> Browse.surface(query, principal.id, %Profile{}, limit) end) |> length()
+  end
+
+  defp continued_cost(principal) do
+    {:ok, query} = Query.parse("continue", %{})
+
+    queries_during(fn -> Browse.surface(query, principal.id, %Profile{}) end) |> length()
+  end
+
+  # Films left part way through.
+  defp left_off(principal, count) do
+    for number <- 1..count do
+      %{work: film, device: device} = resumable_work!(principal.id, "Film #{number}")
+      position!(principal.id, film.id, device.id)
+    end
   end
 
   defp searched_cost(principal, term) do
