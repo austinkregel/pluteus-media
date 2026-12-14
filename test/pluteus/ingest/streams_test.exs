@@ -3,9 +3,7 @@ defmodule Pluteus.Ingest.StreamsTest do
   Reading a container's own tags: which of a probe's tags are the file's, and the date
   among them.
 
-  The reading is pure, so it is exercised directly rather than through a placed file:
-  what matters is which values are a date and which are not, and a file carrying each
-  would say the same thing more slowly.
+  The reading is pure, so these tests call it directly, without a placed file.
   """
 
   use ExUnit.Case, async: true
