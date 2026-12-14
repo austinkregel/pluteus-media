@@ -10,11 +10,10 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
   the words. So the obligation is about the DOM and not about the string, and the only
   instrument that sees it is one watching the document.
 
-  That is what a `MutationObserver` is. Asserting the text instead would pass while the
-  region was being torn out and rebuilt on every patch, which is the fault being guarded
-  against.
+  A `MutationObserver` watches the document. The text alone would be the same while the
+  region was torn out and rebuilt on every patch.
 
-  Both halves are asserted together, because either alone is passed by a region that never
+  Both halves are checked together, because either alone is passed by a region that never
   changes at all: the first clearing must reach the region, and the second must not.
   """
 
