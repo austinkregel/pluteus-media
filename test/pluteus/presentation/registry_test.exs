@@ -4,8 +4,8 @@ defmodule Pluteus.Presentation.RegistryTest do
   requires a surface to ask within.
 
   Criterion 46 asks that every registry §20 names be populated and that no code
-  path supply a value a registry omits. This file asserts the profile half of it
-  and names what is still unseeded.
+  path supply a value a registry omits. Every profile §20 names is populated, and the
+  unseeded registries are listed.
   """
 
   use ExUnit.Case, async: true
