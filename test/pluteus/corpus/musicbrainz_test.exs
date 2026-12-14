@@ -5,8 +5,7 @@ defmodule Pluteus.Corpus.MusicBrainzTest do
   whole or not at all.
 
   Against a real HTTP server on this host laid out as the publisher lays out its full
-  exports, because what is under test is what a publisher states and what the fetch makes
-  of it.
+  exports, so the fetch acts on what a publisher states.
 
   Not async: an import exchanges the `musicbrainz` schema itself, which no other test may
   be reading at the time.
