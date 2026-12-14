@@ -5,12 +5,10 @@ defmodule Pluteus.Corpus do
 
   A snapshot is begun when its files start arriving, verified once every file agrees with
   what its publisher stated, and imported once its data is what lookups read. The snapshot
-  in use is the latest one imported, so a fetch that fails or a file that does not verify
-  leaves the household with the corpus it already had rather than with none.
+  in use is the latest one imported. A fetch that fails or a file that does not verify
+  leaves the previous snapshot in use.
 
-  A refusal is a finding as well as a state. spec-05 §12 requires a stage that cannot
-  complete to record why where a person can see it, and the snapshot row is in a database
-  no surface reads.
+  A refusal is recorded as a finding as well as a state (spec-05 §12).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -43,8 +41,7 @@ defmodule Pluteus.Corpus do
   @doc """
   The snapshot of a corpus begun for the date its publisher states, made where none is.
 
-  A fetch that runs twice for one date meets the row the first one made, so an
-  interrupted fetch resumes against the same snapshot rather than beginning another.
+  A second fetch for one date finds the row the first one made.
   """
   @spec begin(String.t(), Date.t()) :: Snapshot.t()
   def begin(corpus, %Date{} = stated_on) do
