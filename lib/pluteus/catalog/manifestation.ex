@@ -2,9 +2,8 @@ defmodule Pluteus.Catalog.Manifestation do
   @moduledoc """
   The set of carriers sharing one content and one production plan.
 
-  A manifestation embodies expressions through `Pluteus.Catalog.Embodiment`
-  rather than owning them. That relation is many-to-many, which is what makes an
-  aggregate expressible: one container offering several parallel expressions.
+  A manifestation embodies expressions through `Pluteus.Catalog.Embodiment`.
+  The relation is many-to-many: one container may offer several parallel expressions.
   """
 
   use Ecto.Schema
