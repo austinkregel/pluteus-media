@@ -3,9 +3,8 @@ defmodule PluteusWeb.Browser.PlacesTest do
   [spec-10] §9.2's Places as a browser draws it: the map is the land, and each place of
   capture is on it where the gazetteer the household holds says it is.
 
-  What is asserted is the drawing, which no rendered markup carries: that the frame holds
-  land rather than open sea, and that a place's marker lies inside the map rather than
-  off its edge, where a projection got wrong would put it.
+  Asserts the drawing, which rendered markup does not carry: the frame holds land, and a
+  place's marker lies inside the map.
   """
 
   use PluteusWeb.BrowserCase
