@@ -2,18 +2,14 @@ defmodule Pluteus.Serials do
   @moduledoc """
   What a serial work gathers, as the surface listing it reads ([spec-10] §8.4, §12.1).
 
-  spec-01 §5.4 puts the two halves of a serial at different levels: an issue's work is
-  connected to the serial's work by inspiration, and where it sits is an arrangement of
-  the serial's own manifestation rather than a property of the issue. The order here is
-  therefore the arrangement's, and a member the serial does not number follows the ones
-  it does rather than being given a number to sort by.
+  An issue's work is connected to the serial's work by inspiration (spec-01 §5.4). Order
+  is the serial's arrangement of its own manifestation. A member the serial does not
+  number follows the ones it does.
 
-  A member the household does not hold is a member all the same. §5.2 makes *not held* a
-  state of a res the catalog records, and a list that left those out would show a run of
-  episodes with no gap in it.
+  A member the household does not hold is listed, in the state *not held* (§5.2).
 
-  What a principal has watched is that principal's own (§14.3), so it is read for the one
-  asking and never composed across the household.
+  What a principal has watched is that principal's own (§14.3). It is read for the
+  principal asking and never composed across the household.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -173,8 +169,7 @@ defmodule Pluteus.Serials do
   defp value(category), do: category.value
 
   # A member is named by its own work where it has one, and by §6.3's composed name where
-  # resolution answers none. Which of the two it was is carried, so that a surface can say
-  # a name is absent (§5.2) rather than present a composed one as the thing's name.
+  # resolution answers none. Which of the two it was is carried (§5.2).
   defp named([], _works, _profile), do: %{}
 
   defp named(ids, works, profile) do
