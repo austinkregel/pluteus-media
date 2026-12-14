@@ -2,16 +2,11 @@ defmodule PluteusWeb.Browser.FocusTest do
   @moduledoc """
   Criterion 41's first obligation: every focusable carries the identity restoration needs.
 
-  [spec-10] §17.7 states it and names where the rest is kept — "hold this in the client
-  hook that records the identity, which is the assertion point." The hook is `Focus` in
-  `assets/js/app.js`, mounted on the shell so its walk can cross between the chrome and
-  the surface.
+  [spec-10] §17.7. The hook is `Focus` in `assets/js/app.js`, mounted on the shell.
 
-  The hook records `event.target.id` and `restore()` opens with `if (!this.remembered)
-  return`, so a focusable without an id is remembered as nothing and restored to nothing.
-  Everything else §17.7 asks for rests on this. It is checked against a rendered document
-  rather than markup: what counts is what the browser finds focusable, not what a
-  template appears to emit.
+  The hook records `event.target.id`, and `restore()` returns early when nothing is
+  remembered. A focusable without an id is remembered as nothing. The test checks a
+  rendered document, so it finds what the browser finds focusable.
   """
 
   use PluteusWeb.BrowserCase
@@ -118,11 +113,10 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "an element that survives a patch keeps focus", %{principal: principal} do
-      # Focus in the chrome, the patch in the surface: §17.7's walk has to cross between
-      # them, which is why the hook is mounted on the shell that holds both.
+      # Focus is in the chrome and the patch is in the surface. The hook is mounted on the
+      # shell that holds both.
       #
-      # The click is dispatched rather than performed, because a real one would move focus
-      # to the chip and the question is what happens to focus that is somewhere else.
+      # The click is dispatched, not performed, so focus does not move to the chip.
       holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
@@ -181,8 +175,7 @@ defmodule PluteusWeb.Browser.FocusTest do
 
     test "a route change away from the pressed element moves focus on rather than losing it",
          %{principal: principal} do
-      # The row a person pressed belongs to the surface they left, so the page they arrive
-      # on cannot hold it, and focus has to land on something there rather than the body.
+      # The pressed row belongs to the surface left, which the arriving page does not contain.
       work = holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
@@ -202,8 +195,7 @@ defmodule PluteusWeb.Browser.FocusTest do
 
       Browser.focus(browser, "#mode-everything")
 
-      # The socket dropped and joined again, as it is when a server restarts or a network
-      # blinks. The view rejoins and is rendered afresh.
+      # The socket disconnects and reconnects. The view rejoins and is rendered afresh.
       Browser.evaluate(browser, "window.liveSocket.disconnect(); return true;")
       Browser.await(browser, "return !window.liveSocket.main.isConnected()")
       Browser.evaluate(browser, "window.liveSocket.connect(); return true;")
@@ -213,10 +205,8 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "the identity is the thing addressed, not where it sits", %{principal: principal} do
-      # §17.7 asks for an identity derived from content. An id counted off the page
-      # would, after a removal, name whatever moved up into it.
-      # A document rather than a photograph, because §12.1 draws photographs as a
-      # justified grid and the row is what carries an identity derived from the holding.
+      # §17.7 asks for an identity derived from content. A document is used, since §12.1
+      # draws photographs in a justified grid.
       work = holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
