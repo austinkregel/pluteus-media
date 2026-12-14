@@ -136,8 +136,8 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
       timestamps(type: :utc_datetime_usec)
     end
 
-    # spec-06 §6.6. Who did what to whom and when, and whether it worked. There
-    # is deliberately no column that could carry what anyone consumed.
+    # spec-06 §6.6. Who did what to whom and when, and whether it worked. The table
+    # has no column that could carry what anyone consumed.
     create table(:audit_records, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :actor_id, references(:principals, type: :uuid, on_delete: :nothing), null: false
