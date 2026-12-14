@@ -31,10 +31,10 @@ defmodule PluteusWeb.Router do
   end
 
   # Every surface spec-10 §9 names is the requesting principal's own, so identity is
-  # required here rather than attached where the proxy happened to name one: §9.2's
+  # required rather than attached where the proxy happened to name one: §9.2's
   # Continue is a principal's resume list and §14.1 makes every surface state who it is
   # acting as. `ForwardAuth` refuses a request carrying no principal, which `Identify`
-  # on the `:browser` pipeline deliberately does not, because the design language and
+  # on the `:browser` pipeline does not, because the design language and
   # §4.4's question are the household's.
   #
   # Unlike `:api` this answers only HTML: a browse mode is not a res and has no
@@ -180,7 +180,7 @@ defmodule PluteusWeb.Router do
   end
 
   # §9.1's entity URIs. The kind is fixed by the path, so an identifier
-  # belonging to another kind is not found here rather than redirected.
+  # belonging to another kind is not found rather than redirected.
   scope "/", PluteusWeb do
     pipe_through :api
 
@@ -255,8 +255,8 @@ defmodule PluteusWeb.Router do
 
     # [spec-10] §14.5's preferences, which are the requesting principal's and no
     # other's. The path carries no principal, so there is no request that names
-    # another's and none to refuse — which spec-07 §4.5 makes the point: a refusal
-    # would itself confirm what it refused.
+    # another's and none to refuse, as spec-07 §4.5 requires: a refusal would itself
+    # confirm what it refused.
     get "/preferences", PreferenceController, :index
     put "/preferences", PreferenceController, :update
   end
