@@ -19,7 +19,7 @@ defmodule Pluteus.Presentation.Asset do
 
   The profile is checked against §20's registry rather than a database vocabulary,
   because the registry is seed data a release replaces (spec-01 §17). A profile the
-  registry does not name is refused here rather than stored and served later under a
+  registry does not name is refused rather than stored and served later under a
   name nothing can resolve.
   """
 
