@@ -3,9 +3,8 @@ defmodule PluteusWeb.FindingsPairsTest do
   A pair of holdings nobody has decided is a card on the findings surface, decided there at
   the level a person chooses, keeping the name they choose ([spec-10] §16.1, spec-03 §8.3).
 
-  Each level is said in the words of what the two are and described by what deciding it
-  would do, and a level the pair does not admit is refused with its reason, so the
-  assertions are about those words as much as about the decision recorded.
+  Each level is said in the words of what the two are, and described by what deciding it
+  would do. A level the pair does not admit is refused with its reason.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -54,8 +53,8 @@ defmodule PluteusWeb.FindingsPairsTest do
     %{work: work.id, manifestation: manifestation.id, holding: holding.id}
   end
 
-  # The pair is stored in identifier order, so which half is offered first is read back
-  # rather than assumed from the order the songs were made in.
+  # The pair is stored in identifier order, so which half is offered first is read from the
+  # pair.
   defp halves(pair, context) do
     by_holding = Map.new([context.studio, context.live], &{&1.holding, &1})
 
