@@ -9,7 +9,7 @@ defmodule PluteusWeb.PresentationController do
   client that treated any of them as a failure would be reading a status code, not a
   story the deployment tells about itself.
 
-  The order refusals are taken in is deliberate:
+  The refusals are taken in this order:
 
   1. **A dimension parameter is refused first**, before the profile is even looked
      up, so `?width=700` on a profile that exists is refused rather than quietly
