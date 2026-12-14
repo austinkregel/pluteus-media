@@ -3,17 +3,13 @@ defmodule Pluteus.Authorization do
   What a principal may do beyond being a member (spec-06 §6.1), and what a
   credential on a device may do within that (§4.2).
 
-  Who may use the deployment at all is the identity provider's decision, made
-  before a request arrives. Every member may read and write the catalog, as
-  peers: nobody owns a work, and an Administrator holds no more authority over
-  what the household holds than a Member does. The Administrator's additional
-  powers act on principals and devices.
+  Who may use the deployment at all is the identity provider's decision, made before a
+  request arrives. Every member may read and write the catalog. Nobody owns a work, and an
+  Administrator has no more authority over the catalog than a Member does. The
+  Administrator's additional powers act on principals and devices.
 
-  Two questions, over two subjects. `may?/2` asks what a *principal*
-  may do and takes one. `granted?/2` asks what a *credential* may do and takes no
-  principal at all — which is how §4.2's "MUST NOT be widened by the principal's
-  role changing afterwards" is structural: there is no code path by which a current
-  role could reach the answer.
+  `may?/2` asks what a *principal* may do and takes one. `granted?/2` asks what a
+  *credential* may do and takes no principal, so a role cannot reach its answer (§4.2).
   """
 
   alias Pluteus.Principals.DeviceCredential
@@ -24,17 +20,13 @@ defmodule Pluteus.Authorization do
     empty_anothers_deletion
   )a
 
-  # The vocabulary belongs to the column it constrains, so it is read from there
-  # rather than restated: one list, and the database's `grant_is_grantable` check
-  # says the same thing in SQL.
+  # Read from the column it constrains. The database's `grant_is_grantable` check constrains
+  # the same column.
   @grants DeviceCredential.grantable()
 
-  # §4.2: "A narrowed credential MUST NOT grant any operation in §6.1's
-  # Administrator row, and MUST NOT grant identity mapping (§3.3), whatever its
-  # principal's role", and spec-10 §18.3 adds the catalog writes of §15. None of
-  # them is in `@grants`, so a credential cannot record one; these clauses are what
-  # make the refusal the credential's own answer rather than a consequence of
-  # routing.
+  # §4.2: a narrowed credential MUST NOT grant any operation in §6.1's Administrator row,
+  # or identity mapping (§3.3), whatever its principal's role. spec-10 §18.3 adds the
+  # catalog writes of §15. Neither set is in `@grants`, and the clauses below refuse both.
   @denied ~w(add_identity_to_self write_catalog)a
 
   @doc """
@@ -66,11 +58,8 @@ defmodule Pluteus.Authorization do
   Takes no principal: a role cannot reach this answer, so a grant cannot widen when a
   role changes (§4.2).
 
-  The administrative and identity-mapping operations answer `false` outright,
-  because no grant may name one. An operation outside both sets raises: a caller
-  asking whether a credential grants something nobody has classified has found a
-  gap in the classification, and answering `false` would hide it while answering
-  `true` would open it.
+  The administrative and identity-mapping operations answer `false`. An operation outside
+  both sets raises, since nobody has classified it.
   """
   @spec granted?(DeviceCredential.t(), atom()) :: boolean()
   def granted?(%DeviceCredential{granted: granted}, operation) when operation in @grants,
