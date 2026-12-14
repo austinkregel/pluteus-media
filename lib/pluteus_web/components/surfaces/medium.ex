@@ -359,8 +359,7 @@ defmodule PluteusWeb.Surfaces.Medium do
   @doc """
   Where each chapter begins, as a share of the whole.
 
-  Nothing is placed against a length nobody recorded, since that would be a position
-  this deployment invented.
+  Nothing is placed against a length nobody recorded.
   """
   @spec marks([map()], non_neg_integer() | nil) :: [float()]
   def marks(_chapters, nil), do: []
