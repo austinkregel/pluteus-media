@@ -142,8 +142,8 @@ defmodule Pluteus.Representation do
 
   # §11.2's ratio to reserve, which is the surface's own like the composed name: the
   # measured one where the bytes have been probed, and §20's for the category where
-  # they have not. It carries no state, because it is always answerable — that is the
-  # whole point of it, since a tile with no ratio collapses to nothing.
+  # they have not. It carries no state. It is always answerable, because a tile with no
+  # ratio collapses to nothing.
   defp put_reserved_ratio(representation, context) do
     case Geometry.reserve(context.geometry, context.work_category) do
       nil -> representation
@@ -353,7 +353,7 @@ defmodule Pluteus.Representation do
           select: %{"class" => r.role_class, "role" => r.role}
       )
 
-    # `location` is deliberately absent from the wire: spec-03 §10 asks that an
+    # `location` is absent from the wire: spec-03 §10 asks that an
     # asset's location not be exposed on a reachable surface, and spec-10 §5.2
     # lets the deployment say which fields it carries.
     %{
