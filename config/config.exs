@@ -26,7 +26,9 @@ config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo"
 # recursive queries over what holds what are estimated at hundreds of times the rows they
 # return, so they cross it every time, and compiling took half a second or more of an
 # artist page's queries that run in a third of that without. Compiling changes no answer.
-config :pluteus, Pluteus.Repo, parameters: [jit: "off"]
+#
+# The types are Postgres's own and pgvector's, which spec-09 §10.2's vectors are held as.
+config :pluteus, Pluteus.Repo, parameters: [jit: "off"], types: Pluteus.PostgresTypes
 
 # Background work. Concurrency is set here and nowhere else: a worker never
 # spawns its own pool. Verification reads whole files, so two at a time keeps
@@ -57,7 +59,8 @@ config :pluteus, Oban,
     analysis: 2,
     presentation: 2,
     corpora: 1,
-    matching: 1
+    matching: 1,
+    similarity: 1
   ],
   # Finished jobs are kept a week for inspection, then pruned. Nothing is known
   # only to a job: a failure a person must act on is a finding.
@@ -82,6 +85,9 @@ config :pluteus, Oban,
       {"* * * * *", Pluteus.Workers.PlaceAcquisitions},
       {"* * * * *", Pluteus.Workers.NormalizeHoldings},
       {"*/5 * * * *", Pluteus.Workers.ScheduleAnalysis},
+      # spec-09 §10.2: the index follows what has been measured, and a pass that finds
+      # nothing new measured writes nothing.
+      {"8-59/10 * * * *", Pluteus.Workers.IndexSound},
       {"*/10 * * * *", Pluteus.Workers.ResolveCredits},
       {"30 4 * * *", Pluteus.Workers.FindStrayBytes},
       # spec-03 §5.2: verification is scheduled, not incidental.
@@ -171,9 +177,13 @@ config :pluteus, Pluteus.Presentation,
 
 # spec-04 §8. The deriving tools that run, and the wire schema versions a tool
 # response may carry.
+#
+# spec-09 §10.1. For each type of body more than one tool produces, the tools in the order
+# a query prefers them.
 config :pluteus, Pluteus.Analysis,
   tools: [Pluteus.Analysis.Native, Pluteus.Analysis.Sidecar],
-  schema_versions: [1]
+  schema_versions: [1],
+  preferred: %{"measurements" => ["pluteus-native", "pluteus-sidecar"]}
 
 # Beat tracking and constant-Q analysis of a long recording take a while; the
 # timeout bounds one request, and a timeout is a transient failure.
