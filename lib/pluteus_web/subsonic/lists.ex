@@ -3,7 +3,7 @@ defmodule PluteusWeb.Subsonic.Lists do
   The list and search endpoints of spec-07 §6.3.
 
   Every list that orders by consumption — `highest`, `frequent`, `recent`,
-  `starred`, `getStarred`, `getNowPlaying` — reads only the requesting
+  `starred`, `getStarred`, `getTopSongs`, `getNowPlaying` — reads only the requesting
   principal's own stars, ratings, plays and sessions (§6.5). No list is
   ordered or counted by anyone else's.
 
@@ -13,6 +13,7 @@ defmodule PluteusWeb.Subsonic.Lists do
   """
 
   alias Pluteus.Consumption
+  alias Pluteus.Consumption.NowPlaying
   alias Pluteus.Events
   alias Pluteus.Music
   alias Pluteus.Music.Billing
@@ -26,8 +27,8 @@ defmodule PluteusWeb.Subsonic.Lists do
   @folder "1"
   @played "played"
 
-  @endpoints ~w(getAlbumList getAlbumList2 getRandomSongs getSongsByGenre getNowPlaying
-                getStarred getStarred2 search2 search3)
+  @endpoints ~w(getAlbumList getAlbumList2 getRandomSongs getSongsByGenre getTopSongs
+                getNowPlaying getStarred getStarred2 search2 search3)
 
   @behaviour PluteusWeb.Subsonic.Surface
 
@@ -36,7 +37,7 @@ defmodule PluteusWeb.Subsonic.Lists do
   # as the catalog. `getAlbumList` is classified by that widest reading rather than
   # by its `type` parameter, since making the answer depend on a parameter would
   # make authorization depend on validation order.
-  @consumption ~w(getAlbumList getAlbumList2 getNowPlaying getStarred getStarred2)
+  @consumption ~w(getAlbumList getAlbumList2 getTopSongs getNowPlaying getStarred getStarred2)
 
   @impl true
   @spec endpoints() :: [String.t()]
@@ -111,6 +112,28 @@ defmodule PluteusWeb.Subsonic.Lists do
     end
   end
 
+  # The artist's songs the principal has played, the most played first and, of those played
+  # as often, the one played last. `id` takes the place of `artist` where both are given. A
+  # name is every artist's that carries it.
+  defp answer("getTopSongs", conn) do
+    with {:ok, count} <- Request.integer(conn, "count", 50, 0..500),
+         {:ok, artist_ids} <- named_artists(conn) do
+      tracks = Music.tracks_by(artist_ids, Request.profile(conn))
+      plays = Events.plays(conn.assigns.principal.id, Enum.map(tracks, & &1.id), @played)
+
+      top =
+        tracks
+        |> Enum.filter(&Map.has_key?(plays, &1.id))
+        |> Enum.sort_by(fn %{id: id} ->
+          {times, last} = plays[id]
+          {-times, -DateTime.to_unix(last, :microsecond), id}
+        end)
+        |> Enum.take(count)
+
+      {:ok, "topSongs", %{"song" => shape_songs(conn, top)}}
+    end
+  end
+
   defp answer("getNowPlaying", conn) do
     principal_id = conn.assigns.principal.id
     playing = Consumption.now_playing(principal_id)
@@ -120,14 +143,20 @@ defmodule PluteusWeb.Subsonic.Lists do
     now = DateTime.utc_now()
 
     entries =
-      for session <- playing, {song, album} <- List.wrap(songs[session.res_id]) do
+      for session <- playing,
+          {song, album} <- List.wrap(songs[session.res_id]),
+          duration_ms <- [song.duration_s && song.duration_s * 1000],
+          not NowPlaying.over?(session, now, duration_ms) do
         song
         |> Shape.song(album, context)
         |> Map.merge(%{
           "username" => conn.assigns.principal.username,
-          "minutesAgo" => div(DateTime.diff(now, session.started_at), 60),
+          "minutesAgo" => div(DateTime.diff(now, session.updated_at), 60),
           "playerId" => devices[session.device_id].player_number,
-          "playerName" => devices[session.device_id].label
+          "playerName" => devices[session.device_id].label,
+          "state" => session.state && Atom.to_string(session.state),
+          "positionMs" => NowPlaying.position_ms(session, now, duration_ms),
+          "playbackRate" => session.playback_rate
         })
       end
 
@@ -138,10 +167,9 @@ defmodule PluteusWeb.Subsonic.Lists do
     starred = Enum.map(Consumption.starred(conn.assigns.principal.id), & &1.res_id)
     profile = Request.profile(conn)
     context = Shape.context(conn, starred)
-    artists = Map.new(Music.artists(profile), fn {artist, _ids} = entry -> {artist.id, entry} end)
 
     found = %{
-      artists: for(id <- starred, entry = artists[id], do: entry),
+      artists: Music.artists_among(starred, profile),
       albums: Music.listings(live_in_order(starred), profile),
       songs: Music.songs(starred, profile)
     }
@@ -192,17 +220,24 @@ defmodule PluteusWeb.Subsonic.Lists do
     end
   end
 
-  defp matching("", profile) do
-    album_ids = Shelf.album_ids()
-    by_album = Billing.of_albums(album_ids, profile)
-    {album_ids, Shelf.tracks(album_ids), Billing.artists(album_ids, by_album)}
-  end
-
+  # The albums, songs and artists matching, the artists by name: those albums are by, and
+  # those credited on songs alone with the albums holding them.
   defp matching(query, profile) do
     album_ids = Shelf.album_ids()
     tracks = Shelf.tracks(album_ids)
     %{albums: by_album, songs: by_song} = Billing.of(album_ids, tracks, profile)
 
+    artists =
+      (Billing.artists(album_ids, by_album) ++ Billing.performers(tracks, by_song))
+      |> Enum.uniq_by(fn {artist, _album_ids} -> artist.id end)
+      |> Enum.sort_by(fn {artist, _album_ids} -> {String.downcase(artist.name), artist.id} end)
+
+    matching(query, {album_ids, tracks, artists}, by_album, by_song)
+  end
+
+  defp matching("", everything, _by_album, _by_song), do: everything
+
+  defp matching(query, {album_ids, tracks, artists}, by_album, by_song) do
     credited = [by_album, by_song] |> Enum.flat_map(&Map.values/1) |> Enum.concat() |> Enum.uniq()
 
     named =
@@ -222,10 +257,7 @@ defmodule PluteusWeb.Subsonic.Lists do
      Enum.filter(
        tracks,
        &(&1.id in matched or by_match?.(by_song[&1.id]) or by_match?.(by_album[&1.album_id]))
-     ),
-     album_ids
-     |> Billing.artists(by_album)
-     |> Enum.filter(fn {artist, _album_ids} -> artist.id in matched end)}
+     ), Enum.filter(artists, fn {artist, _album_ids} -> artist.id in matched end)}
   end
 
   # An artist matches by any name it carries, and by the name the credit
@@ -340,6 +372,24 @@ defmodule PluteusWeb.Subsonic.Lists do
   end
 
   # --- Common -------------------------------------------------------------------
+
+  defp named_artists(conn) do
+    case Request.optional(conn, "id") do
+      nil ->
+        with {:ok, name} <- Request.required(conn, "artist"), do: {:ok, Billing.called(name)}
+
+      id ->
+        artist_of_id(conn, id)
+    end
+  end
+
+  defp artist_of_id(conn, id) do
+    with {:ok, uuid} <- Request.uuid(id) do
+      if Music.artist(uuid, Request.profile(conn)),
+        do: {:ok, [uuid]},
+        else: Request.not_found(id)
+    end
+  end
 
   # The live albums among the res given, in the order given.
   defp live_in_order(res_ids) do
