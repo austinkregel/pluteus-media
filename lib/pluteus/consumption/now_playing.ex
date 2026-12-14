@@ -1,14 +1,14 @@
 defmodule Pluteus.Consumption.NowPlaying do
   @moduledoc """
-  What a principal is playing now on one of its devices. State, not history: it is
-  replaced as the client moves on, and is never an event (spec-07 §6.5).
+  What a principal is playing now on one of its devices (spec-07 §6.5). It is replaced
+  as the client reports, and is never an event.
 
   A player that reports its timeline has a `state`, with the position and rate it last
   reported, and `updated_at` is when. Between reports the position is worked out from
   those. One that says only what it plays has none of the three.
 
-  `listened_ms` is how much of the recording has played in this session, which a seek does
-  not add to, and `counted` is whether the session has been recorded as a play.
+  `listened_ms` is how much of the recording has played in this session; a seek does not
+  add to it. `counted` is whether the session has been recorded as a play.
   """
 
   use Ecto.Schema
