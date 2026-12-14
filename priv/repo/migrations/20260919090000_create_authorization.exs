@@ -187,9 +187,8 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
              check: in_list("agent_kind", @agent_kinds)
            )
 
-    # spec-06 §6.2: every catalog write records the acting principal. The actor
-    # is set for the transaction as `pluteus.actor`; a write with none, or by a
-    # guest, is refused rather than recorded against nobody.
+    # spec-06 §6.2: every catalog write records the acting principal. The actor is set for
+    # the transaction as `pluteus.actor`. A write with no actor, or by a guest, is refused.
     create table(:catalog_writes) do
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing), null: false
       add :table_name, :string, null: false
