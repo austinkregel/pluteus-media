@@ -8,6 +8,7 @@ defmodule Pluteus.ConsumptionTest do
 
   alias Pluteus.Catalog
   alias Pluteus.Consumption
+  alias Pluteus.Consumption.NowPlaying
   alias Pluteus.Events
   alias Pluteus.Lifecycle
   alias Pluteus.PrincipalFixtures
@@ -51,6 +52,8 @@ defmodule Pluteus.ConsumptionTest do
              rate: 3,
              ratings: 2,
              reached: 3,
+             report_playback: 3,
+             report_playback: 4,
              save_play_queue: 5,
              star: 2,
              star: 3,
@@ -359,6 +362,123 @@ defmodule Pluteus.ConsumptionTest do
       assert event.device_id == devices["phone"]
       assert Events.play_count(ada.id, b, "played") == 1
       assert Events.play_count(bo.id, b, "played") == 0
+    end
+  end
+
+  describe "a player's timeline" do
+    setup %{ada: ada, devices: devices, songs: [song, next | _]} do
+      began = ~U[2026-09-01 10:00:00.000000Z]
+
+      # A report of `song`, three minutes long, `seconds` after the session began.
+      report = fn seconds, state, position_s, changes ->
+        playback =
+          Map.merge(
+            %{
+              res_id: song,
+              duration_ms: 180_000,
+              state: state,
+              position_ms: position_s * 1000,
+              playback_rate: 1.0,
+              count: true
+            },
+            Map.new(changes)
+          )
+
+        Consumption.report_playback(
+          ada.id,
+          devices["phone"],
+          playback,
+          DateTime.add(began, seconds, :second)
+        )
+      end
+
+      position = fn seconds ->
+        [session] = Consumption.now_playing(ada.id)
+        NowPlaying.position_ms(session, DateTime.add(began, seconds, :second), 180_000)
+      end
+
+      %{song: song, next: next, began: began, report: report, position: position}
+    end
+
+    test "moves at its rate while playing, and stands still otherwise", context do
+      :ok = context.report.(0, :starting, 0, [])
+      assert context.position.(20) == 0
+
+      :ok = context.report.(20, :playing, 0, playback_rate: 1.5)
+      assert context.position.(30) == 15_000
+
+      :ok = context.report.(30, :paused, 15, [])
+      assert context.position.(60) == 15_000
+
+      :ok = context.report.(60, :playing, 170, [])
+      assert context.position.(90) == 180_000
+    end
+
+    test "counts as a play once half of it has been heard, dated when it began",
+         %{ada: ada, song: song, began: began} = context do
+      :ok = context.report.(0, :starting, 0, [])
+      :ok = context.report.(0, :playing, 0, [])
+      :ok = context.report.(80, :paused, 80, [])
+      assert Events.for_principal(ada.id) == []
+
+      :ok = context.report.(200, :playing, 80, [])
+      :ok = context.report.(215, :playing, 95, [])
+
+      assert [%{res_id: ^song, type: "played", occurred_at: ^began}] =
+               Events.for_principal(ada.id)
+
+      :ok = context.report.(300, :stopped, 180, [])
+      assert [_once] = Events.for_principal(ada.id)
+      assert Consumption.now_playing(ada.id) == []
+    end
+
+    test "counts four minutes of a recording of any length", %{ada: ada} = context do
+      for {seconds, plays} <- [{239, 0}, {240, 1}] do
+        :ok = context.report.(0, :starting, 0, duration_ms: nil)
+        :ok = context.report.(0, :playing, 0, duration_ms: nil)
+        :ok = context.report.(seconds, :stopped, seconds, duration_ms: nil)
+        assert length(Events.for_principal(ada.id)) == plays
+      end
+    end
+
+    test "a seek is not listening", %{ada: ada} = context do
+      :ok = context.report.(0, :playing, 0, [])
+      :ok = context.report.(5, :playing, 170, [])
+      :ok = context.report.(10, :stopped, 175, [])
+      assert Events.for_principal(ada.id) == []
+    end
+
+    test "a client that says itself what it played is not counted", %{ada: ada} = context do
+      :ok = context.report.(0, :playing, 0, count: false)
+      :ok = context.report.(170, :stopped, 170, count: false)
+      assert Events.for_principal(ada.id) == []
+    end
+
+    test "starting again, another recording, and a long silence each begin a session",
+         %{ada: ada, next: next} = context do
+      :ok = context.report.(0, :playing, 0, [])
+      :ok = context.report.(80, :starting, 0, [])
+      :ok = context.report.(80, :playing, 0, [])
+      :ok = context.report.(100, :stopped, 20, [])
+      assert Events.for_principal(ada.id) == []
+
+      :ok = context.report.(200, :playing, 0, [])
+      :ok = context.report.(280, :playing, 0, res_id: next)
+      assert [%{res_id: ^next, listened_ms: 0}] = Consumption.now_playing(ada.id)
+
+      # The recording the player moved on from is not the one it is told has stopped.
+      :ok = context.report.(281, :stopped, 80, [])
+      assert [%{res_id: ^next}] = Consumption.now_playing(ada.id)
+
+      # Three minutes to play, then half an hour.
+      [session] = Consumption.now_playing(ada.id)
+      half_an_hour_on = DateTime.add(session.updated_at, 180 + 1800, :second)
+      refute NowPlaying.over?(session, half_an_hour_on, 180_000)
+      assert NowPlaying.over?(session, DateTime.add(half_an_hour_on, 1, :second), 180_000)
+      refute NowPlaying.over?(session, DateTime.add(half_an_hour_on, 1, :second), nil)
+
+      :ok = context.report.(280 + 1981, :stopped, 180, res_id: next)
+      assert Events.for_principal(ada.id) == []
     end
   end
 
