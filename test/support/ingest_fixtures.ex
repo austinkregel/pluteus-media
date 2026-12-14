@@ -24,13 +24,10 @@ defmodule Pluteus.IngestFixtures do
   A fresh, empty inbox, removed when the test exits.
 
   The name carries the run as well as the test. `System.unique_integer/1` is unique
-  within one virtual machine and starts low in the next, so a run that was killed
-  before its `on_exit` could fire leaves directories a later run takes the names of —
-  and an inbox holding another run's files is acquired along with this test's own,
-  which is a test failing somewhere far from the run that caused it.
+  within one virtual machine and starts low in the next, so a run killed before its
+  `on_exit` fires can leave directories that a later run takes the names of.
 
-  `mkdir!` rather than `mkdir_p!` for the inbox itself, so a name that is somehow
-  still taken raises here instead of being quietly ingested.
+  `mkdir!` is used for the inbox itself, so a name that is still taken raises here.
   """
   @spec inbox!() :: Path.t()
   def inbox! do
@@ -76,9 +73,8 @@ defmodule Pluteus.IngestFixtures do
   Repo's timeout is longer than a test's, so a slow test holding a common path does not
   fail — it makes some other test using that path fail instead, somewhere else.
 
-  One prefix per set rather than one per file, so files dropped together keep the
-  relative order their names give them, and a directory's companions still share a
-  directory.
+  One prefix per set, so files dropped together keep the relative order their names give
+  them, and a directory's companions share a directory.
   """
   @spec unique_prefix() :: String.t()
   def unique_prefix, do: "t#{System.unique_integer([:positive])}"
@@ -88,10 +84,9 @@ defmodule Pluteus.IngestFixtures do
 
   Four magic bytes and a twelve-byte header, then the one program and one character bank
   the header declares, filled with `fill`. Two dumps built from different fills differ in
-  every byte of their content while identifying as one format, which is the shape spec-04
-  criterion 40 turns on: nothing in the bytes says the two are one game.
+  every byte of their content and identify as one format (spec-04 criterion 40).
 
-  Nobody's game, and no emulator's: the banks hold no instructions.
+  The banks hold no instructions.
   """
   @spec ines_rom(binary()) :: binary()
   def ines_rom(fill) when byte_size(fill) == 1 do
@@ -105,8 +100,8 @@ defmodule Pluteus.IngestFixtures do
 
   `entries` are `{name, bytes}` pairs, so a caller decides what the archive holds: pages
   alone for a comic, something unrenderable for an archive that is not one. Built here
-  rather than committed, because `:zip.create/3` writes the format — unlike RAR, which
-  nothing in Debian main writes and which `test/support/fixtures/comic.cbr` therefore is.
+  with `:zip.create/3`. The RAR fixture, `test/support/fixtures/comic.cbr`, is committed,
+  since nothing in Debian main writes that format.
   """
   @spec cbz([{String.t(), binary()}]) :: binary()
   def cbz(entries) do
@@ -149,8 +144,8 @@ defmodule Pluteus.IngestFixtures do
   @doc """
   A comic's metadata document, stating the fields given.
 
-  The elements are written in the capitalization the format uses, so that the reader's
-  folding of a field's name is exercised rather than assumed.
+  The elements are written in the capitalization the format uses, so the reader's folding
+  of a field's name is exercised.
   """
   @spec comic_info(keyword()) :: binary()
   def comic_info(fields) do
@@ -267,29 +262,20 @@ defmodule Pluteus.IngestFixtures do
   One placement pass over an inbox whose files are all expected to be placed,
   raising where an acquisition was left unplaced and naming why.
 
-  Every stage of ingest reports a failure the same way: it records a finding and
-  leaves the holding where it was. That is what the stage is supposed to do — one
-  file nobody can identify must not stop the pass — but it means a test whose
-  setup half failed carries on against a catalog missing a holding, and fails
-  later somewhere that cannot say why. An unidentified file is the worst of
-  these, because the placement pass never reaches it at all: it takes only what
-  is identified, so the pass reports nothing about the file and it is simply
-  absent from everything the test goes on to read.
+  Every stage of ingest reports a failure by recording a finding and leaving the holding
+  where it was. An unidentified file is not placed, and the pass reports nothing about it.
 
-  What is asserted is that no acquisition is left behind, which is the condition
-  a test depends on and which a finding recorded about something else does not
-  disturb: a companion that could not be linked is placed, and says so in its
-  own state. A test that means to leave a holding unplaced calls
-  `Pluteus.Ingest.Place.place_due/1` and reads the outcome itself.
+  What is asserted is that no acquisition is left behind: a companion that could not be
+  linked is placed, and says so in its own state. A test that means to leave a holding
+  unplaced calls `Pluteus.Ingest.Place.place_due/1` and reads the outcome itself.
   """
   @spec place_all!(Path.t()) :: [{Ecto.UUID.t(), term()}]
   def place_all!(inbox) do
     outcomes = Place.place_due(inbox)
 
-    # A file the deployment looked at and could not say the category of was never taken
-    # (spec-04 §6.3): it is still in the inbox, waiting for a person rather than for a
-    # stage, and its finding says so. That is an outcome a test may mean, so it is not a
-    # holding left behind.
+    # A file the deployment examined and could not say the category of is not taken
+    # (spec-04 §6.3). It stays in the inbox, and its finding says so. It is not a holding
+    # left behind.
     examined =
       from f in Ingest.Finding,
         where: f.stage == :examine and is_nil(f.cleared_at),
@@ -500,9 +486,8 @@ defmodule Pluteus.IngestFixtures do
   defp args(:png, opts, _dir), do: still(opts)
   defp args(:jpeg, opts, _dir), do: still(opts)
 
-  # Just past [spec-10] §20's sixteen-megapixel threshold, which is where a graded
-  # profile set gives way to a tiled pyramid. Just past rather than well past, because
-  # every pixel of it is encoded, decoded and then tiled by whatever uses it.
+  # Just past [spec-10] §20's sixteen-megapixel threshold, where a graded profile set gives
+  # way to a tiled pyramid.
   defp args(:large_still, _opts, _dir),
     do: ["-f", "lavfi", "-i", "testsrc=size=4100x4000", "-frames:v", "1"]
 
@@ -575,8 +560,7 @@ defmodule Pluteus.IngestFixtures do
   defp track_title(index, title), do: ["-metadata:s:a:#{index}", "title=#{title}"]
 
   # A JPEG embedded as the file's own cover: the input, the streams mapped into the output
-  # with the picture marked as attached rather than as video, and the index the next input
-  # takes.
+  # with the picture marked as attached, and the index the next input takes.
   defp picture(nil, _dir), do: {[], [], 1}
 
   defp picture(true, dir) do
@@ -587,8 +571,8 @@ defmodule Pluteus.IngestFixtures do
      ["-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic"], 2}
   end
 
-  # Chapters travel in a metadata file rather than on the command line, so they are
-  # written beside the output and read back in as the input `input` numbers.
+  # Chapters travel in a metadata file, written beside the output and read back in as the
+  # input `input` numbers.
   defp chapters(chapters, dir, input \\ 1)
 
   defp chapters(nil, _dir, _input), do: []
@@ -642,8 +626,7 @@ defmodule Pluteus.IngestFixtures do
   @doc """
   A scan: dark words on white paper, large enough for OCR to read.
 
-  Rendered rather than drawn, so the test exercises the reader on real glyph shapes
-  rather than on text the fixture also wrote out.
+  The words are rendered.
   """
   @spec words_on_paper(String.t()) :: binary()
   def words_on_paper(words \\ "Dear Ada") do
