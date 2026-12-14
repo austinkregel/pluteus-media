@@ -3,13 +3,12 @@ defmodule PluteusWeb.Surfaces.Viewer do
   The viewer: the surface one photograph is looked at on ([spec-10] §12.1).
 
   The picture takes the page and its facts sit beside it. §11.2's box is reserved at the
-  ratio the bytes were measured at, so the page does not move under a person while the
-  image arrives.
+  ratio the bytes were measured at.
 
-  The image is asked for by profile at the manifestation's own address (§11.1), which is
-  why the surface holds a manifestation rather than bytes. Until the widest width is held
-  the box carries the state the picture is in (§5.2), and the widths the browser may
-  choose among are only those held.
+  The image is asked for by profile at the manifestation's own address (§11.1). The
+  surface holds a manifestation, not bytes. Until the widest width is held, the box
+  carries the state the picture is in (§5.2). The browser chooses among only the widths
+  held.
   """
 
   use PluteusWeb, :html
@@ -123,8 +122,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  # The graded widths held, so a browser takes the one its own pixels and density ask for
-  # rather than the largest there is, and never one that would answer with nothing.
+  # The graded widths held. A browser takes the one its own pixels and density ask for.
   defp srcset(borne, widths) do
     Enum.map_join(widths, ", ", fn profile ->
       "#{~p"/manifestations/#{borne}/presentation/#{profile["name"]}"} #{profile["width"]}w"
