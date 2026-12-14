@@ -3,10 +3,7 @@ defmodule PluteusWeb.BrowserCase do
   A test that drives a real browser at a real surface.
 
   [spec-10] §17.7 names four obligations "broken by that mechanism and by nothing else,
-  and invisible to automated checks" — the mechanism being the patched live document. A
-  dead render is an automated check. What this is for is the handful of things that are
-  only true, or only false, in a browser: where focus lands after a patch, what a live
-  region says the second time, and whether a collection moves as its images arrive.
+  and invisible to automated checks", where the mechanism is the patched live document.
 
   ## One sandbox, shared with everything the browser reaches
 
@@ -16,11 +13,10 @@ defmodule PluteusWeb.BrowserCase do
   committed, and when the test ends it is rolled back together with everything the browser
   did. Nothing is left in the database for the next test that counts something to find.
 
-  That is why a browser-driven test must run alone. Shared mode hands every process one
-  connection, so two tests holding it at once would each see the other's rows — and this
-  refuses an async test rather than letting that happen quietly.
+  Shared mode gives every process one connection, so two such tests at once would see each
+  other's rows. An async test is refused.
 
-  ## Nothing is bypassed to get in
+  ## Identity
 
   The browser reaches the interface through `Pluteus.Proxy`, which asserts an identity the
   way the deployment's own reverse proxy does and is the only thing that may. There is no
@@ -69,10 +65,8 @@ defmodule PluteusWeb.BrowserCase do
   @doc """
   A browser open on a path, as the proxy's principal on a declared surface.
 
-  Closed when the test ends, whether or not it passed: a session left open holds a
-  browser, and a run of them would hold one each. It closes before the sandbox does,
-  because callbacks run last-registered first, so no live view is left querying a
-  connection that has gone.
+  Closed when the test ends, whether or not it passed. It closes before the sandbox does,
+  because callbacks run last-registered first.
   """
   @spec open!(String.t(), keyword()) :: Pluteus.Browser.t()
   def open!(path, options \\ []) do
@@ -90,10 +84,7 @@ defmodule PluteusWeb.BrowserCase do
   @doc """
   Every focusable in the shell that carries no id, described well enough to find it.
 
-  [spec-10] §17.7's first obligation, and one stated in one place because it has to be
-  asked of every state a surface can be in rather than of one page: a control that renders
-  only when something is queued, or only for a kind that plays, is unidentified on exactly
-  the pages a test about something else never opens.
+  [spec-10] §17.7's first obligation. It is asked of every state a surface can be in.
   """
   @spec unidentified(Pluteus.Browser.t()) :: [String.t()]
   def unidentified(browser) do
