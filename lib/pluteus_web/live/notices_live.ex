@@ -2,15 +2,8 @@ defmodule PluteusWeb.NoticesLive do
   @moduledoc """
   The third-party notices, and the published data the household holds a copy of.
 
-  Annex A.8.1 puts half of the glyph set's licence obligation beside the vendored files
-  and the other half "in the interface's third-party notices", and a publisher whose data
-  is held may require its credit be shown where the data is used ([spec-05] §6.4). So this
-  is a surface of the interface, reached from the chrome on every other one, rather than a
-  page beside it.
-
-  It is in the same live session as every other surface, so reaching it is a live
-  navigation and what is playing keeps playing. The notices are the household's rather
-  than a principal's, and every member is shown the same ones.
+  Required by [spec-10] Annex A.8.1 and [spec-05] §6.4. It is in the same live session as
+  every other page, so what is playing keeps playing. Every member is shown the same notices.
   """
 
   use PluteusWeb, :surface
@@ -51,9 +44,7 @@ defmodule PluteusWeb.NoticesLive do
         <.header>
           Third-party notices
           <:subtitle>
-            The material vendored into this repository, and what each one's licence requires.
-            A dependency the build resolves is not listed: its licence travels in its own
-            package, while what is committed here is redistributed by this repository.
+            Third-party material included with Pluteus, and its licences.
           </:subtitle>
         </.header>
 
@@ -88,8 +79,7 @@ defmodule PluteusWeb.NoticesLive do
           <.header>
             Data held locally
             <:subtitle>
-              Published data this household keeps a copy of, so that what it is asked never
-              leaves the house. Each is credited as its publisher's terms require.
+              Published data this household keeps a copy of.
             </:subtitle>
           </.header>
 
