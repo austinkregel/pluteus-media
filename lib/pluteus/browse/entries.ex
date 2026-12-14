@@ -47,9 +47,9 @@ defmodule Pluteus.Browse.Entries do
 
   import Ecto.Query
 
+  alias Pluteus.Browse.Continue
   alias Pluteus.Browse.Query
   alias Pluteus.Browse.Search
-  alias Pluteus.Catalog
   alias Pluteus.Catalog.Aggregation
   alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Category
@@ -59,10 +59,10 @@ defmodule Pluteus.Browse.Entries do
   alias Pluteus.Catalog.Expression
   alias Pluteus.Catalog.ManifestationPart
   alias Pluteus.Catalog.Nomen
+  alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Work
-  alias Pluteus.Events
   alias Pluteus.Events.Event
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Place
@@ -155,37 +155,21 @@ defmodule Pluteus.Browse.Entries do
   defp selects("places", _browse), do: base()
   defp selects("sets", _browse), do: from(w in base(), where: exists(aggregates()))
 
-  # §13.4's continue list, and §14.3's rule about it: one principal's, never composed
-  # with another's. The positions are resolved first because §13.3 decides which of a
-  # res's reports stands, and that is an ordering no query expresses; what is left is a
-  # set of works, which both the rows and every count are then taken over.
-  #
+  # One principal's, never composed with another's (§13.4, §14.3).
+  defp selects("continue", %Query{} = browse) do
+    from w in base(), where: w.id in ^continued(browse)
+  end
+
   # A query carrying no principal raises rather than answering.
-  defp selects("continue", %Query{principal_id: nil}) do
+  defp continued(%Query{principal_id: nil}) do
     raise ArgumentError, "Continue is one principal's own, and this query names none"
   end
 
-  defp selects("continue", %Query{principal_id: principal_id}) do
-    from w in base(), where: w.id in ^resumed(principal_id)
+  defp continued(%Query{continued: nil, principal_id: principal_id, profile: profile}) do
+    principal_id |> Continue.entries(profile || %Profile{}) |> Enum.map(& &1.holding)
   end
 
-  @doc """
-  The works a principal has somewhere to return to in, most recently left off first.
-
-  A position is reported against whatever a session was playing — a track, a copy — and
-  what a surface lists is holdings, so each is resolved to the work that presents it.
-  Two positions in one release are one entry, kept where the later of them put it.
-  """
-  @spec resumed(Ecto.UUID.t()) :: [Ecto.UUID.t()]
-  def resumed(principal_id) do
-    positions = Events.resumable(principal_id)
-    of_work = positions |> Enum.map(& &1.res_id) |> Catalog.works_of_many()
-
-    positions
-    |> Enum.map(&of_work[&1.res_id])
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
-  end
+  defp continued(%Query{continued: holdings}), do: holdings
 
   @doc """
   How many works a query holds.
@@ -200,12 +184,11 @@ defmodule Pluteus.Browse.Entries do
   """
   @spec ids(Query.t(), pos_integer()) :: [Ecto.UUID.t()]
   def ids(%Query{mode: "continue"} = browse, limit) do
-    # The order is §13.3's answer about each res, which no query expresses: what is in
-    # the database is every report, and which of them stands is decided by playing,
-    # recency and sequence together.
-    left_off = browse.principal_id |> resumed() |> Enum.with_index() |> Map.new()
+    # Most recently left off first, by the report of each res that §13.3 lets stand.
+    holdings = continued(browse)
+    left_off = holdings |> Enum.with_index() |> Map.new()
 
-    browse
+    %{browse | continued: holdings}
     |> selected()
     |> narrow(browse)
     |> select([work: w], w.id)
