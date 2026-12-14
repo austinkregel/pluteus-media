@@ -912,6 +912,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
 
       assert exported == [
                for_principal: 1,
+               last_recorded: 2,
                play_count: 3,
                plays: 3,
                positions_for: 2,
