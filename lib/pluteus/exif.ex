@@ -1,18 +1,13 @@
 defmodule Pluteus.Exif do
   @moduledoc """
-  Reads what a still image's EXIF states about it: the TIFF structure inside a JPEG's APP1
-  segment, or a TIFF file's own.
+  Reads the EXIF of a still image: the TIFF structure inside a JPEG's APP1 segment, or a
+  TIFF file's own.
 
-  **Absent and malformed are different answers.** An image carrying no EXIF, or EXIF with
-  no block for what was asked, states nothing, and that is the ordinary case: `:none`. One
-  whose block is there but cannot be read is `{:error, why}`, because a coordinate that
-  was written and then lost is not the same as one that was never written, and a caller
-  deciding where a photograph was taken must be able to tell them apart. A caller for whom
-  the difference does not matter discards it itself.
+  An image with no EXIF, or with EXIF that has no block for what was asked, yields `:none`.
+  A block that is present but cannot be read yields `{:error, why}`.
 
-  Only the head of a file is read. A JPEG's APP1 segment is at most 64 KiB and sits before
-  the image data, so anything EXIF states is within it; an offset reaching past what was
-  read is an error saying so rather than a silence.
+  Only the head of a file is read. A JPEG's APP1 segment is at most 64 KiB and precedes
+  the image data. An offset past the bytes read yields `{:error, {:truncated, _}}`.
   """
 
   @head_bytes 65_536
@@ -123,9 +118,8 @@ defmodule Pluteus.Exif do
     end
   end
 
-  # Degrees, minutes and seconds as three rationals, and a reference saying which
-  # hemisphere. A coordinate with no reference does not say which side of the equator or
-  # the meridian it is on, so it is not a coordinate.
+  # Degrees, minutes and seconds as three rationals, with a reference giving the hemisphere.
+  # A coordinate without a reference is malformed.
   defp coordinate(tiff, gps, tag, ref_tag, signs, bound, name) do
     with {:ok, entry} <- required(gps, tag, name),
          {:ok, ref_entry} <- required(gps, ref_tag, name),
@@ -203,8 +197,7 @@ defmodule Pluteus.Exif do
   defp header({:ok, _no_tiff_header}), do: {:error, {:malformed, :tiff_header}}
   defp header(other), do: other
 
-  # Walking the marker segments to APP1. Image data begins at SOS, so anything not found
-  # by then is not there.
+  # Walks the JPEG marker segments to APP1. Scanning stops at SOS, where image data begins.
   defp app1(<<0xFF, 0xDA, _::binary>>), do: :none
   defp app1(<<0xFF, 0xD9, _::binary>>), do: :none
   defp app1(<<0xFF, 0xFF, rest::binary>>), do: app1(<<0xFF, rest::binary>>)
