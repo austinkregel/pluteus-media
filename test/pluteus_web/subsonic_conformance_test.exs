@@ -28,7 +28,7 @@ defmodule PluteusWeb.SubsonicConformanceTest do
   setup %{conn: conn} do
     library = MusicFixtures.library!()
 
-    %{"key" => key} =
+    %{"app_password" => key} =
       conn
       |> through_proxy("ada@example.test")
       |> post("/devices", %{"label" => "Symfonium"})
