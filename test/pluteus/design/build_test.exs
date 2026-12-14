@@ -296,8 +296,8 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "theme rebinds primitives and contrast rebinds roles", %{css: css} do
-      # The two do different things on purpose, and resolving contrast after theme is
-      # what lets `more` pick a further step of whichever ramp theme chose.
+      # Resolving contrast after theme is what lets `more` pick a further step of
+      # whichever ramp theme chose.
       light = scope(css, ~s(:root[data-theme="light"]))
       more = scope(css, ~s(:root[data-contrast="more"]))
 
