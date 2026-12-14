@@ -4,12 +4,11 @@ defmodule Pluteus.Repo.Migrations.CreatePrincipalsAndEvents do
   @agent_kinds ~w(person collective_agent)
 
   def change do
-    # §10.1. A principal is an identity that uses the system, which LRM §2.1
-    # places outside the model — so this is not a res. It carries §4.1's
-    # identifier format all the same, because every identifier here does.
+    # §10.1. A principal is an identity that uses the system. LRM §2.1 places it outside
+    # the model, so it is not a res. It carries §4.1's identifier format.
     #
-    # `role` has no check constraint: §17 makes the role set seed data, and the
-    # permissions each role carries are normative in spec-06 rather than here.
+    # `role` has no check constraint: the role set is seed data (§17). Role permissions
+    # are in spec-06.
     create table(:principals, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :role, :string, null: false
@@ -44,9 +43,7 @@ defmodule Pluteus.Repo.Migrations.CreatePrincipalsAndEvents do
     create unique_index(:principals, [:person_id])
 
     # §10.1. `sub` is unique only within an issuer, so the key is the composite.
-    # It is a row rather than two columns on the principal because an issuer
-    # change is then a write here and nothing else: every reference in the
-    # system is to the principal's own identifier.
+    # Every reference in the system is to the principal's own identifier.
     create table(:principal_identities, primary_key: false) do
       add :id, :uuid, primary_key: true
 
@@ -78,9 +75,8 @@ defmodule Pluteus.Repo.Migrations.CreatePrincipalsAndEvents do
     create index(:events, [:principal_id, :occurred_at])
     create index(:events, [:res_id])
 
-    # §11.1 separates resume position from event history: it is current state,
-    # not a record of something that happened. The principal is half the key
-    # because §11.2 stores progress against the principal who authenticated.
+    # §11.1: resume position is current state, not an event. The principal is half the key
+    # (§11.2).
     create table(:resume_positions, primary_key: false) do
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing),
         primary_key: true,
@@ -97,10 +93,8 @@ defmodule Pluteus.Repo.Migrations.CreatePrincipalsAndEvents do
 
     create constraint(:resume_positions, :position_is_not_negative, check: "position_ms >= 0")
 
-    # LRM-R14 is `Agent assigned Nomen`. The column has always pointed at res,
-    # which admits a place or a time-span as an assigner. §10.1 keeps principals
-    # out of it: the assigner is the agent, and an agent holding no login is one
-    # the model must still accept.
+    # LRM-R14 is `Agent assigned Nomen`. The assigner is a person or a collective agent
+    # (§10.1). An agent holding no login is accepted.
     alter table(:nomens) do
       add :assigner_kind, :string
     end
