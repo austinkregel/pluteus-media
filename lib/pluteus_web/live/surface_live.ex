@@ -2,18 +2,14 @@ defmodule PluteusWeb.SurfaceLive do
   @moduledoc """
   The surface a holding's category is presented on ([spec-10] §12.1).
 
-  A player for a film, a reader for an ebook, a viewer for a photograph. §12.1 gives
-  each category one of these and they are whole screens rather than a band of §8.4's
-  entity page, so §10.1 addresses them beneath the res: `/works/{id}/play`.
+  A player for a film, a reader for an ebook, a viewer for a photograph. §12.1 gives each
+  category one of these, and §10.1 addresses them beneath the work: `/works/{id}/play`.
 
-  Addressed under the work because a category is the work's. The surface answers no
-  representation — the entity URI keeps spec-07 §4.1's contract and stays the carrier
-  of a deep link — so there is nothing to negotiate here and this is a `live` route,
-  which is also what lets the player survive moving between holdings.
+  The surface answers no representation. The entity URI keeps the contract in spec-07 §4.1
+  and carries deep links. This is a `live` route.
 
-  Which component a path reaches is the registry's answer and not this module's: a
-  category whose surface is not the one asked for is not found, rather than shown
-  something else.
+  The registry names the surface a path reaches. A category whose surface is not the one
+  asked for is not found.
   """
 
   use PluteusWeb, :surface
@@ -96,9 +92,8 @@ defmodule PluteusWeb.SurfaceLive do
      |> declined()}
   end
 
-  # A person who pressed play somewhere else arrives asking for this to start, and the
-  # address they are left at does not say so: opening it again, or going back to it, is not
-  # pressing play.
+  # A `playing` param starts playback once connected, and is removed by a patch. The address
+  # without it does not start playback.
   @impl Phoenix.LiveView
   def handle_params(%{"id" => id, "playing" => _asked} = params, _uri, socket) do
     if connected?(socket) do
@@ -122,9 +117,8 @@ defmodule PluteusWeb.SurfaceLive do
      |> reading(params["held"])}
   end
 
-  # What belongs to the holding rather than to the page is put back when the page moves to
-  # another holding, as a player does from one episode to the next. The same holding's
-  # address changing — another copy of it, say — leaves all of it where it is.
+  # Holding state is reset when the page moves to another holding. A change of copy of the same
+  # holding keeps it.
   defp arrived(%{assigns: %{work: %{id: id}}} = socket, %{id: id} = work),
     do: assign(socket, work: work, refusal: nil)
 
@@ -142,8 +136,7 @@ defmodule PluteusWeb.SurfaceLive do
     |> declined()
   end
 
-  # The subtitle track a person chose on the holding the page is leaving, or on one before it,
-  # so the next episode opens with the same one where it has it.
+  # The subtitle track chosen before this holding, found among the current tracks by key.
   defp liked(%{chosen: %{subtitle: key}, subtitles: %{tracks: tracks}}) when is_binary(key),
     do: Enum.find(tracks, &(&1.key == key))
 
@@ -186,8 +179,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, put_flash(socket, :error, unenrolled())}
   end
 
-  # Filled from the release and moved to the entry pressed, so what plays is the queue
-  # the chrome's transport carries rather than a second medium on this page.
+  # Fills the queue from the release and moves it to the entry pressed. Playback is the
+  # transport's queue.
   def handle_event("play-entry", %{"index" => index}, socket) do
     %{principal_id: principal, device_id: device, profile: profile, work: work} = socket.assigns
 
@@ -217,8 +210,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, put_flash(socket, :error, unenrolled())}
   end
 
-  # Put after whatever is already queued, leaving what is playing where it is. The
-  # transport is told so its queue shows what was added.
+  # Appends to the queue without changing what is playing, and tells the transport so its
+  # queue shows the addition.
   def handle_event("queue-release", _params, socket) do
     %{principal_id: principal, device_id: device, profile: profile, work: work} = socket.assigns
 
@@ -231,15 +224,10 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # §15.1, §15.2: a reading's name, credits, publisher and date, and a release's name,
-  # label and date, are corrected where they are shown, as one field each, drafted here
-  # and written only when recorded. The draft holds what the page said when it opened, so
-  # what is recorded is what changed.
-  #
-  # The household's values are recorded beside the tags', which stay: a local value
-  # outranks them and replaces nothing (spec-01 §7.4). A correction carries no assigner,
-  # because one with an assigner is that person's alone (spec-01 §7.3) and a correction
-  # is everyone's; who made it is the change feed's record, as for every catalog write.
+  # Corrects a reading's name, credits, publisher and date, or a release's name, label and
+  # date, one field each (§15.1, §15.2). The draft holds what the page showed when it opened,
+  # and only changed fields are recorded. Household values are recorded beside the tags' and
+  # outrank them (spec-01 §7.4). A correction has no assigner (spec-01 §7.3).
   def handle_event("correct", _params, socket) do
     {:noreply,
      assign(socket, correcting: draft(kind(socket.assigns), socket.assigns), recorded: nil)}
@@ -249,9 +237,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, assign(socket, :correcting, nil)}
   end
 
-  # The fields typed into, kept as typed, and each list of agents asked who is known by
-  # what has been typed so far. The form sends every field it draws, so one missing is a
-  # request this form did not make, and raises.
+  # Keeps the fields as typed, and searches each agent list by what has been typed. A missing
+  # field raises.
   def handle_event("draft", params, %{assigns: %{correcting: draft}} = socket) do
     find = Map.fetch!(params, "find")
 
@@ -288,8 +275,8 @@ defmodule PluteusWeb.SurfaceLive do
      })}
   end
 
-  # Only what the list offered is taken: an agent it found, or the name typed as someone
-  # new. Anything else sent is not something this surface offered, and raises.
+  # Takes only what the list offered: an agent it found, or the typed name as someone new.
+  # Anything else raises.
   def handle_event("draft-add", %{"field" => key} = params, socket) do
     field = Correction.agent_field!(kind(socket.assigns), key)
     draft = socket.assigns.correcting
@@ -340,7 +327,7 @@ defmodule PluteusWeb.SurfaceLive do
          |> corrected()
          |> acknowledged("Recorded #{Correction.fields_in_words(kind, fields)}. #{kept}")}
 
-      # Said where it was refused, and announced aloud, not only beside the field.
+      # A refusal is said beside its fields and announced.
       {:error, refused} ->
         said =
           Corrections.fields()
@@ -376,10 +363,7 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, put_flash(socket, :error, unenrolled())}
   end
 
-  # Pressing a chapter is asking to be taken there, so the reading is started and the
-  # player is sent to where the chapter begins. The queue is filled first, because the
-  # position is a position in what the player is carrying and a player carrying nothing
-  # has nowhere to be taken to.
+  # Starts the reading and seeks to the chapter's start within the queue.
   def handle_event("chapter", %{"index" => index}, socket) do
     %{principal_id: principal, device_id: device, profile: profile, work: work} = socket.assigns
     chapter = Enum.at(socket.assigns.chapters, String.to_integer(index))
@@ -401,9 +385,7 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, put_flash(socket, :error, unenrolled())}
   end
 
-  # The one alternative to resuming: the reading started, and the player sent to where it
-  # begins. Told where to be rather than reported to have got there, for the reason a
-  # chapter is.
+  # Starts the reading and seeks to its beginning.
   def handle_event("from-start", _params, socket) do
     %{principal_id: principal, device_id: device, profile: profile, work: work} = socket.assigns
 
@@ -424,15 +406,13 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, assign(socket, :rail_collapsed, not socket.assigns.rail_collapsed)}
   end
 
-  # §16.1 puts a failure on the surface it happened on. Whether the bytes play is the
-  # browser's answer and nothing on this side can establish it, so what is shown is what
-  # the element reported, in words for a surface rather than the element's code (§8.5).
+  # A failure is shown on the surface it happened on (§16.1). Whether the bytes play is the
+  # browser's report, so the message is what the element reported, in words (§8.5).
   def handle_event("medium-refused", %{"code" => code} = reported, socket) do
     {:noreply, assign(socket, :refusal, %{said: Player.refusal(code), detail: reported["said"]})}
   end
 
-  # What the browser said when it was asked to start. A browser that plays nothing until a
-  # person presses something on this page is waiting rather than failing.
+  # A browser that plays nothing until a person presses something on this page is waiting.
   def handle_event("medium-not-started", %{"cause" => "NotAllowedError"}, socket) do
     {:noreply, assign(socket, :waiting, "This browser is waiting for you to press Play.")}
   end
@@ -445,16 +425,15 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, put_flash(socket, :error, "This browser would not go full screen: #{why}")}
   end
 
-  # §13.1. The element is where the position is, so nothing it reports is drawn here: the
-  # page would be moving the thing that told it where it was.
+  # Records the element's position (§13.1). The waiting message is cleared once it plays.
   def handle_event("medium-position", %{"position_ms" => position, "playing" => playing?}, socket) do
     reported(socket, position, playing?)
 
     {:noreply, if(playing?, do: assign(socket, :waiting, nil), else: socket)}
   end
 
-  # The end is the catalogue's figure for it, which is what finishing is measured against
-  # (§13.2), and where the element stopped for a holding nothing measured.
+  # The end is the catalogue's extent for the holding (§13.2), or the element's position where
+  # the holding has none.
   def handle_event("medium-finished", %{"position_ms" => position, "still" => still?}, socket) do
     at =
       case Addressing.get_extent(socket.assigns.res, :millisecond) do
@@ -467,8 +446,7 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, offered(socket, still?)}
   end
 
-  # Taking the offer is the person asking, so that one starts. The interval running out is
-  # not, so it is opened and waits.
+  # A taken offer starts playback. An offer opened by the interval running out waits.
   def handle_event("offer-take", _params, socket), do: {:noreply, moved_on(socket, true)}
   def handle_event("offer-cancel", _params, socket), do: {:noreply, declined(socket)}
 
@@ -480,10 +458,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, at(socket, String.to_integer(to))}
   end
 
-  # A setting is the principal's own (§14.5), so one is written as soon as it is pressed
-  # and read back from the store rather than held in this socket: a second surface open
-  # on the same holding is set the same way. One handler serves every surface: what a
-  # control carries is the key. A key no surface offers raises.
+  # Writes the principal's setting (§14.5) and reads it back from the store. A key no surface
+  # offers raises.
   def handle_event("prefer", %{"key" => key, "value" => value}, socket) do
     unless key in Settings.settable() do
       raise "#{key} is not a setting any surface offers"
@@ -497,10 +473,8 @@ defmodule PluteusWeb.SurfaceLive do
      |> subtitled()}
   end
 
-  # [spec-10] §15.4: a candidate's decision is made where the candidate is shown. Only a
-  # place proposed for this holding is decided here, and only as proposed or as distinct
-  # (spec-03 §8.3); anything else sent is not something this surface offered, and raises.
-  # The decision is the principal's, attributed as every catalog write is.
+  # Decides a place proposed for this holding, as taken here or as distinct (spec-03 §8.3,
+  # [spec-10] §15.4). Anything else raises. The decision is attributed to the principal.
   def handle_event("decide-place", %{"candidate" => id, "decision" => decision}, socket) do
     %{principal_id: principal, work: work} = socket.assigns
     chosen = Map.fetch!(%{"taken-here" => :place_of_capture, "not-here" => :distinct}, decision)
@@ -514,8 +488,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, placed(socket, "Recorded.")}
   end
 
-  # §15.1: a place matching recorded is correctable where it is shown. Only an automatic
-  # place of this holding is offered; anything else sent raises.
+  # Rejects a place matching recorded for this holding (§15.1). Only an automatic place is
+  # accepted; anything else raises.
   def handle_event("reject-place", %{"place" => place_id}, socket) do
     %{principal_id: principal, work: work} = socket.assigns
 
@@ -532,8 +506,7 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, placed(socket, "Recorded.")}
   end
 
-  # §15.4: a decision about where a holding was taken is undone where it is shown. Only a
-  # decision about this holding is offered; anything else sent raises.
+  # Undoes a place decision for this holding (§15.4). Anything else raises.
   def handle_event("reconsider-place", %{"candidate" => id}, socket) do
     %{principal_id: principal, work: work} = socket.assigns
 
@@ -546,10 +519,9 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, placed(socket, "Undone.")}
   end
 
-  # The text is made from the bytes on demand, so a reading opened before anything had
-  # read it arrives while the job is still running. The surface asks again rather than
-  # leaving a person to reload: a reading that fails records a finding, which is a state
-  # of its own and ends the asking.
+  # The text is made from the bytes on demand, so a reading may arrive while the job is still
+  # running. The surface asks again. A reading that fails records a finding, which ends the
+  # asking.
   @impl Phoenix.LiveView
   def handle_info(:read_again, socket) do
     {:noreply, reading(socket, socket.assigns.reader.copy.id)}
@@ -559,8 +531,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, socket |> assign(:looking, false) |> opened()}
   end
 
-  # Every attempt ending is announced to every page, and only the pictures and the subtitles
-  # this one draws change what it shows.
+  # Each attempt that ends is announced to every page. This page redraws only the pictures and
+  # subtitles it draws.
   def handle_info({:presentation, subject}, socket) do
     cond do
       subject in pictured(socket.assigns) ->
@@ -574,15 +546,13 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # What the player in this tab is playing now, or nothing while it is paused, so a
-  # reading's primary action pauses the reading that is playing rather than starting it
-  # again.
+  # The res the player in this tab is playing, or nil while paused. A reading's primary action
+  # pauses it rather than starting it again.
   def handle_info({:sounding, res_id}, socket) do
     {:noreply, assign(socket, :sounding, res_id)}
   end
 
-  # A tick of an offer that has since been declined, or of the one before this one, is
-  # counted against nothing.
+  # A tick for an offer that was declined, or for an earlier offer, is ignored.
   def handle_info({:offer_tick, offer}, %{assigns: %{offer: offer}} = socket) do
     case socket.assigns.offer_seconds do
       1 -> {:noreply, moved_on(socket, false)}
@@ -592,10 +562,9 @@ defmodule PluteusWeb.SurfaceLive do
 
   def handle_info({:offer_tick, _another}, socket), do: {:noreply, socket}
 
-  # A position is recorded against the device reporting it, so a browser that is none keeps
-  # none, which the player says beneath the picture. One too near the beginning or the end to
-  # keep is the thresholds' answer (§13.2); a report the catalogue refuses is not, and
-  # raises.
+  # Records a position against the device reporting it. A browser with no device records
+  # nothing, and the player says so beneath the picture. A position the thresholds discard is
+  # not kept (§13.2). Any other result raises.
   defp reported(%{assigns: %{device_id: nil}}, _position, _playing?), do: :ok
 
   defp reported(%{assigns: assigns}, position, playing?) do
@@ -616,7 +585,7 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # §12.4: only where a next member exists and this person has not turned the offer off.
+  # Offers the next member (§12.4) where one exists and the person has not turned the offer off.
   defp offered(socket, still?) do
     %{principal_id: principal, work: work, profile: profile} = socket.assigns
 
@@ -644,9 +613,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp declined(socket), do: assign(socket, offer: nil, offering: nil, offer_seconds: nil)
 
-  # Another holding a player presents is moved to within this page, which keeps the element
-  # and so keeps full screen. Anything else a grouping may hold next is on a surface of its
-  # own.
+  # The next holding opens within this page when a player presents it, and otherwise is
+  # navigated to on its own surface.
   defp moved_on(%{assigns: %{offering: next}} = socket, starts?) do
     if Surfaces.watched?(next.category) do
       socket
@@ -658,9 +626,8 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # Clamped on the way in, so a copy of two pages is never open at the three hundredth
-  # and a position pressed twice at the end stays at the end. Only the two page-turning
-  # surfaces have a clause here; any other raises.
+  # Clamps the position to the copy's divisions or pages. Only the two page-turning surfaces
+  # have a clause; any other raises.
   defp at(%{assigns: %{surface: "reader"}} = socket, division) do
     at = division |> max(0) |> min(divisions(socket.assigns.reader.reading) - 1)
 
@@ -677,10 +644,8 @@ defmodule PluteusWeb.SurfaceLive do
   defp divisions({:absent, _state}), do: 1
   defp divisions({:absent, _state, _why}), do: 1
 
-  # The four refusals, in the order the facts arrive. An identifier that is not one
-  # names nothing; a work that is not held names nothing; one that was held and is not
-  # stays refused rather than becoming someone else's; and a category presented
-  # somewhere else is not presented here.
+  # Refusals for a holding, in order: an identifier that is not one; a recycled or purged
+  # work; a work not held.
   defp held!(id) do
     with {:ok, uuid} <- Ecto.UUID.cast(id),
          {:live, %{kind: :work} = work} <- Lifecycle.state(uuid) do
@@ -752,7 +717,7 @@ defmodule PluteusWeb.SurfaceLive do
     |> assign_new(:rail_collapsed, fn -> narrow?(surface) end)
   end
 
-  # What the player's positions are recorded against, and where this person stopped.
+  # The res the player's positions are recorded against, and where the person stopped in it.
   defp watched(%{assigns: %{surface: "player"}} = socket) do
     %{work: work, principal_id: principal, device_id: device, profile: profile} = socket.assigns
     res = Playback.manifestation_for(work.id, principal, profile)
@@ -805,8 +770,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp carried_over(socket), do: socket
 
-  # Which subtitle track is in use and whether it is shown, which follow from what this
-  # person chose, what they prefer and the audio playing.
+  # Which subtitle track is in use and whether it is shown, from the person's choice, their
+  # preferences and the audio playing.
   defp subtitled(%{assigns: %{subtitles: subtitles, preferences: preferences} = assigns} = socket) do
     in_use = Subtitles.in_use(subtitles.tracks, assigns.chosen.subtitle, preferences)
     audio = heard(assigns.carries.audio, assigns.chosen.audio)
@@ -819,8 +784,8 @@ defmodule PluteusWeb.SurfaceLive do
     })
   end
 
-  # The language of the audio playing: the track the file marks default, or its first, which
-  # is the one a browser plays.
+  # The language of the audio playing: the default track the file marks, or the first, which
+  # is what a browser plays.
   defp heard(tracks, key) do
     playing =
       Enum.find(tracks, &(Integer.to_string(&1.index) == key)) ||
@@ -829,12 +794,8 @@ defmodule PluteusWeb.SurfaceLive do
     playing && playing.language
   end
 
-  # What the reader needs and no other surface pays for: which copy is being read, its
-  # text, what people have marked in it, and how this principal has asked to be read to.
-  #
-  # The copy is named by the surface's own parameter rather than by an address of its
-  # own, so a copy named and not held is not found — the same answer as a work nobody
-  # holds, since both name something the household does not have.
+  # The reader's data: the copies held, the one read, its text, its marks and its credits. The
+  # copy is named by the surface's parameter; a named copy that is not held is not found.
   defp reading(%{assigns: %{surface: "reader"}} = socket, named) do
     copies = Reading.copies(socket.assigns.work.id)
     copy = copy!(copies, named)
@@ -855,9 +816,7 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp reading(socket, _named), do: assign(socket, :reader, nil)
 
-  # What a reading carries across a patch: where in it a person is. Moving to another
-  # copy keeps it, since a person who was ten pages in is ten pages into the book rather
-  # than into one file of it.
+  # The reader's position, kept across a patch and across a move to another copy.
   defp opened do
     %{
       copy: nil,
@@ -898,9 +857,8 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # Nothing has read the text out of these bytes yet, so this asks for it and comes back
-  # to look. The division is clamped on arrival, since a copy of two pages cannot be open
-  # at the three hundredth.
+  # Asks for the text of a reading not yet examined, and checks again after two seconds. The
+  # division is clamped first.
   defp awaited(socket) do
     socket = at(socket, socket.assigns.reader.division)
 
@@ -924,11 +882,8 @@ defmodule PluteusWeb.SurfaceLive do
   defp narrow?("transport and queue"), do: false
   defp narrow?("transport and chapter list"), do: false
 
-  # §11.1's graded widths of the page being read, and §11.2's box.
-  #
-  # Widths not yet made are queued and the surface looks again, so a page arrives without
-  # anybody reloading. The page after this one is asked for as well, so turning to it finds
-  # it already made.
+  # The page's graded widths (§11.1). Widths not yet made are queued and the surface looks
+  # again. The next page is asked for too.
   defp opened(%{assigns: %{surface: "page reader", pages: pages, borne: borne}} = socket)
        when is_integer(pages) and is_binary(borne) do
     page = socket.assigns.page
@@ -951,12 +906,9 @@ defmodule PluteusWeb.SurfaceLive do
     |> assign_new(:looking, fn -> false end)
   end
 
-  # What the chapter list needs: how the container says the reading is divided, who it
-  # credits in which role, and the cover it is known by.
-  #
-  # §11.2's box is the cover's: a reading has no shape of its own, so the box takes the
-  # cover's where there is one and the figure §20 names for the category where there is
-  # not.
+  # What the chapter list needs: how the container divides the reading, who credits it in which
+  # role, and its cover. The box is the cover's (§11.2), or the figure §20 names for the
+  # category where there is no cover.
   defp listening(%{assigns: %{surface: "transport and chapter list"}} = socket) do
     %{work: work, profile: profile, borne: borne, category: category} = socket.assigns
     cover = borne && covered(borne, work.id)
@@ -977,8 +929,7 @@ defmodule PluteusWeb.SurfaceLive do
     |> assign(:cover, nil)
   end
 
-  # What the household corrected of a release, which is recorded on the release's own
-  # manifestation as a reading's is on the one carrying it.
+  # The household's corrections of a release, recorded on the release's own manifestation.
   defp release_corrected(%{assigns: %{release: %{album: album}, work: work}} = socket) do
     corrected = Corrections.corrected(work.id, album.id)
 
@@ -987,9 +938,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp release_corrected(%{assigns: %{release: nil}} = socket), do: socket
 
-  # Who wrote and read it, what is known of its bytes and where the principal stopped. A
-  # reading nothing carries has no bytes and nowhere to have stopped, which is the
-  # refusal's to say.
+  # Who wrote and read the reading, what is known of its bytes, and where the principal stopped.
+  # Nil when no manifestation carries the reading.
   defp listened(%{assigns: %{borne: nil}}), do: nil
 
   defp listened(%{assigns: assigns}) do
@@ -1005,8 +955,7 @@ defmodule PluteusWeb.SurfaceLive do
   defp chaptered(nil, _profile), do: []
   defp chaptered(borne, profile), do: Listening.chapters(borne, profile)
 
-  # What is corrected on this surface: a reading, or a release. No other surface draws
-  # the form, so a correction asked of one raises here.
+  # The kind of correction this surface makes: a reading or a release. Any other surface raises.
   defp kind(%{surface: "transport and chapter list"}), do: :reading
   defp kind(%{surface: "transport and queue", release: %{}}), do: :release
 
@@ -1027,8 +976,7 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # What the page says now, which the draft starts from and is compared with: a field the
-  # draft still says the same of is not recorded.
+  # The page's current values, which the draft starts from. Only changed fields are recorded.
   defp draft(:reading, %{name: name, reading: reading, work: work}) do
     values = %{
       author: agents_in(reading, :author),
@@ -1039,8 +987,8 @@ defmodule PluteusWeb.SurfaceLive do
     drafted(:reading, name, values, Corrections.date(work.id) || "", %{})
   end
 
-  # A release whose tracks state different dates has no one date for the field to begin
-  # from, and says so beneath it rather than that the tags state none.
+  # A release whose tracks give several dates starts with no date, and the several dates are
+  # kept for the page to show beneath the field.
   defp draft(:release, %{name: name, release: release}) do
     {issued, several} =
       case release.dated do
@@ -1122,9 +1070,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp acknowledged(socket, said), do: assign(socket, recorded: said, announcement: said)
 
-  # §17.7: what a field finding someone found is said through the shell's live region,
-  # which is rendered unconditionally, rather than one drawn with the form. Only the field
-  # typed into speaks; a change to any other field says nothing of it.
+  # Field findings are said through the shell's live region, which every page renders (§17.7).
+  # Only the field typed into speaks.
   defp found_said(socket, ["find", key], draft) do
     kind = kind(socket.assigns)
     field = Correction.agent_field!(kind, key)
@@ -1136,10 +1083,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp found_said(socket, [other], _draft) when other in ["name", "issued"], do: socket
 
-  # The cover a reading is known by: a cover held beside it, or else the picture its own
-  # file carries (spec-07 §6.4 answers a cover the same two ways). Where the cover's width
-  # is not made yet it is made while the page waits, as spec-07's cover art is: a page
-  # cannot retry an image that answered 202, and one picture is quick to scale.
+  # The cover a reading is known by: a cover held beside it, or else the picture its own file
+  # carries (spec-07 §6.4). A cover width not yet made is generated while the page waits.
   @cover_profile "image-640"
 
   defp covered(borne, work_id) do
@@ -1167,9 +1112,7 @@ defmodule PluteusWeb.SurfaceLive do
     }
   end
 
-  # One look pending at a time, so turning several pages while the first is still being
-  # made does not leave a look in flight for each of them. A page a tool tried and could
-  # not make ends the looking, because nothing about it will change on another look.
+  # One look is pending at a time. A page a tool could not make ends the looking.
   defp looking(socket, {:absent, "not_yet_examined"}) do
     if connected?(socket) and not socket.assigns.looking do
       Process.send_after(self(), :page_again, 2_000)
@@ -1181,9 +1124,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp looking(socket, _made_or_absent_for_good), do: assign(socket, :looking, false)
 
-  # How many pages there are to turn, which placement counted from the archive's own
-  # entries (spec-01 §8.4). Nil where nothing counted them: §12.3's position is against
-  # the whole, so a holding with no figure has nowhere to be in it.
+  # The number of pages, from the archive's extent for the page (spec-01 §8.4). Nil when no
+  # extent is recorded.
   defp paged("page reader", borne) when is_binary(borne) do
     case Addressing.get_extent(borne, :page) do
       nil -> nil
@@ -1193,10 +1135,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp paged(_another_surface, _borne), do: nil
 
-  # §11.3's trickplay: the frames a person scrubbing is shown, as one sprite with the
-  # figures needed to find a frame in it. Asked for where it is not held yet, so the
-  # second visit has it; the first shows none rather than a broken picture, because an
-  # absent artefact is a state and not a failure (§11.6).
+  # The trickplay sprite and the figures needed to find a frame in it (§11.3). Requested when
+  # not held, and nil until it is held (§11.6).
   defp trickplay("player", borne) when is_binary(borne) do
     profile = Registry.trickplay()
 
@@ -1219,8 +1159,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp trickplay(_another_surface, _borne), do: nil
 
-  # §11.3's key frame, which the picture shows until the medium plays. Asked for where it
-  # is not held yet, as trickplay is, and absent until it is.
+  # The key frame the picture shows until the medium plays (§11.3). Requested when not held,
+  # and nil until it is held.
   defp poster("player", borne) when is_binary(borne) do
     profile = Map.fetch!(Registry.key_frame(), "name")
 
@@ -1236,8 +1176,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp poster(_another_surface, _borne), do: nil
 
-  # Who made the holding and when the copy being played was issued, each only where it is
-  # recorded. Only the player's band says it; the chapter list says its credits by role.
+  # The makers and the issue statement of the copy, each where recorded. Only the player shows
+  # them.
   defp made("player", work_id, borne, profile) do
     makers =
       work_id
@@ -1252,9 +1192,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp made(_another_surface, _work_id, _borne, _profile), do: []
 
-  # §8.1: the alternatives are reachable in one action from where the primary action is,
-  # and that action states how many there are. The other versions are listed on the
-  # holding's own page, so the door leads there.
+  # The alternatives, reached from the primary action (§8.1), which states their count. The
+  # versions are listed on the holding's own page.
   defp alternatives(surface, work_id, principal_id, profile)
        when surface in ["player", "transport and queue"] do
     case Selection.for_principal(work_id, principal_id, profile) do
@@ -1265,9 +1204,7 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp alternatives(_another_surface, _work_id, _principal_id, _profile), do: nil
 
-  # What the queue surface shows of a release: everything §8.4's bands hold, read once
-  # for the page. A recording is played from the same surface and is no release, so it
-  # has none, and the surface lists the queue it fills.
+  # The release the queue surface shows, with its bands (§8.4). A recording is no release.
   defp released("transport and queue", work_id, principal_id, profile) do
     case Pluteus.Music.album_of_work(work_id, profile) do
       nil -> nil
@@ -1277,9 +1214,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp released(_another_surface, _work_id, _principal_id, _profile), do: nil
 
-  # What a tool computed of the track the transport is carrying, where that track is on
-  # this release. Read again whenever the track changes, so the card describes what is
-  # playing rather than what was playing when the page opened.
+  # The measurement of the track the transport carries, when that track is on this release.
+  # Read again when the track changes.
   defp measuring(%{assigns: %{release: %{queued_at: queued_at}, playing: playing}} = socket)
        when is_map_key(queued_at, playing) do
     assign(socket, :measured, Release.measured(playing))
@@ -1287,16 +1223,14 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp measuring(socket), do: assign(socket, :measured, nil)
 
-  # A release's cover held beside it, at the width its band draws, with the state it is
-  # in until that width is made.
+  # The release's cover at the width its band draws, with its state until that width is made.
   defp release_covered(%{assigns: %{release: %{cover: cover}}} = socket) when is_binary(cover),
     do: assign(socket, :release_cover, Pictures.of([{:cover, cover}], "image-640")[:cover])
 
   defp release_covered(socket), do: assign(socket, :release_cover, nil)
 
-  # A photograph at the widest width the viewer draws, and the graded widths held of it
-  # for the browser to choose among. Nil where no file is held: a manifestation the
-  # household describes and holds no bytes for has nothing to draw (spec-01 §5.2).
+  # The viewer's picture at this profile, with the graded widths held of it. Nil where no file
+  # is held (spec-01 §5.2).
   @viewed_profile "image-2048"
 
   defp viewed(%{assigns: %{surface: "viewer in a justified grid", borne: borne}} = socket)
@@ -1332,8 +1266,8 @@ defmodule PluteusWeb.SurfaceLive do
   defp picture_of(:viewed, %{picture: picture}), do: picture
   defp picture_of(_key, picture), do: picture
 
-  # The manifestation the holding is carried by, which is the address an image profile
-  # is asked for at (§11.1).
+  # The manifestation the holding is carried by. Image profiles are requested at its address
+  # (§11.1).
   defp borne(work_id) do
     with [expression | _rest] <- Catalog.expressions_of(work_id),
          [manifestation | _more] <- Catalog.manifestations_of(expression.id) do
@@ -1343,12 +1277,8 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # What the catalog holds about the holding, said as the representation already says it,
-  # and only where a surface shows it.
-  #
-  # A field nobody has looked at is left out rather than said as a blank — §5.2's absence
-  # states are the entity page's to report, and this surface is the medium's. The name is
-  # left out too, since the band above already carries it.
+  # The held fields of the representation, except the name, for the viewer. Fields not held are
+  # left out; the entity page reports their absence states.
   defp facts("viewer in a justified grid", work, profile) do
     for {field, %{"state" => "held", "value" => value}} <- Representation.of(work, profile),
         field != "name",
@@ -1358,12 +1288,9 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp facts(_another_surface, _work, _profile), do: []
 
-  # Where a photograph was taken, said by the names of the place and of every place
-  # containing it, so a region reads as a region ([spec-10] §5.3), each name a list item
-  # of its own so its direction is its own (§7). Every value here is correctable from
-  # where it is shown (§15.1, §15.4): a place matching recorded can be said to be wrong, a
-  # proposal taken or declined, and any decision undone. Where no place is recorded the
-  # field's state is said instead (§5.2). Only the viewer shows it.
+  # Where a photograph was taken, said by the names of the place and of every place containing
+  # it, each name a list item (spec-10 §5.3, §7). Each value is correctable where it is shown
+  # (§15.1, §15.4). Where no place is recorded, the field's state is said (§5.2).
   defp place("viewer in a justified grid", work_id, assigns) do
     captured = Places.captured(work_id)
     proposed = Places.proposed(work_id)
@@ -1403,23 +1330,20 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp place(_another_surface, _work_id, _assigns), do: nil
 
-  # §15.2: an accepted correction is acknowledged visibly — the panel says what is now
-  # recorded, a declined place included — and in words the chrome's live region announces.
+  # The accepted correction is acknowledged in the panel and announced (§15.2).
   defp placed(socket, acknowledgement) do
     socket
     |> assign(:place, place(socket.assigns.surface, socket.assigns.work.id, socket.assigns))
     |> assign(:announcement, acknowledgement)
   end
 
-  # The state the representation reports for a work's place of capture where none is
-  # recorded: the same field, in the same words, as every other surface says it.
+  # The state the representation reports for a work's place of capture where none is recorded.
   defp absence(work, profile) do
     %{"state" => state} = Representation.of(work, profile)["related"]["place_of_capture"]
     state
   end
 
-  # [spec-10] §5.3: a res resolution returns no displayable name for is named by §6.3's
-  # composed name, never left out and never a crash.
+  # A res with no displayable name is named by its composed name (spec-10 §5.3, §6.3).
   defp named_or_composed(ids, profile) do
     resolved = Resolution.resolve_many(ids, profile)
     unnamed = Enum.reject(ids, &Map.has_key?(resolved, &1))
@@ -1438,9 +1362,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp said_field(field), do: field |> String.replace("_", " ") |> String.capitalize()
 
-  # A release is its tracks, so what a transport plays through is the queue the work
-  # resolves to. A holding that is a member of nothing is a queue of one. Only the surface
-  # listing it pays for it: an episode's would be every episode of its series.
+  # The queue a transport plays through: the queue the work resolves to. A holding that is a
+  # member of nothing is a queue of one. Built only for the surface that lists the queue.
   defp queued("transport and queue", work_id, principal_id, profile) do
     {entries, _index} = Playback.queue_for(work_id, principal_id, profile)
     names = entries |> Enum.map(& &1.res_id) |> Resolution.resolve_many(profile)
@@ -1525,8 +1448,7 @@ defmodule PluteusWeb.SurfaceLive do
     """
   end
 
-  # Matched on the surface §12.1 names, not on the path it is addressed at: a path carries
-  # several surfaces, and an album and a film share one while sharing nothing else. A
+  # Matched on the surface §12.1 names, not on the path: one path carries several surfaces. A
   # surface the registry names that nothing here renders fails here.
   attr :surface, :string, required: true
   attr :work, :map, required: true
