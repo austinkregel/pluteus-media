@@ -2,9 +2,9 @@ defmodule PluteusWeb.SurfaceLiveTest do
   @moduledoc """
   The surface a holding's category is presented on (spec-10 §12.1, §10.1, §11.2).
 
-  What is asserted here is the boundary rather than the drawing: that a path beneath a
-  res reaches the surface its category names and nothing else, that the four refusals
-  are refusals, and that a player reserves a box before any byte of the medium arrives.
+  A path beneath a res reaches the surface its
+  category names and nothing else, the four refusals are refusals, and a player reserves
+  a box before any byte of the medium arrives.
   """
 
   use PluteusWeb.ConnCase, async: true
