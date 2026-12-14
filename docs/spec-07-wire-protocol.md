@@ -461,6 +461,13 @@ says which principal acts without ambiguity, and a client that cannot be
 configured without filling a password field would otherwise be shut out over a
 value this deployment never reads.
 
+**`getOpenSubsonicExtensions` MUST be answered to a client that has not signed
+in**, and a credential sent with it is not read. [OPENSUBSONIC] requires it, and
+it is how a client learns which ways of signing in there are. It says what the
+deployment implements and nothing about what it holds or for whom. It is the
+only endpoint so answered, and the request MUST still have come through the
+proxy.
+
 **A client that is a page in a browser, at another address, MUST be able to read
 the answers.** Every response on this surface allows every origin, and an
 `OPTIONS` request is answered without a credential. It MUST NOT allow credentials
@@ -692,7 +699,8 @@ missing. The native API (§4.5) is where the difference is told.
     consumption.
 14. Every OpenSubsonic response carries `openSubsonic: true`, its `type` and
     `serverVersion`, in XML by default and JSON on `f=json`.
-15. `getOpenSubsonicExtensions` advertises exactly the extensions of §6.2.
+15. `getOpenSubsonicExtensions` advertises exactly the extensions of §6.2, and
+    alone of the surface's endpoints is answered without a credential.
 16. An endpoint not provided answers error 0 naming it, never an empty success.
 17. An album is a release, a song a track, and an artist the agent a credit
     names, which any principal may star and rate whether or not it has been
