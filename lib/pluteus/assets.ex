@@ -124,13 +124,11 @@ defmodule Pluteus.Assets do
   # (spec-06 §6.1). In the same transaction as the verification, so the log and the
   # feed cannot disagree about whether a check happened.
   #
-  # Only a successful check. A mismatch or an unreadable asset is a finding, which
-  # §9 gives its own surface, and announcing one as an event would put a failure
-  # among the records of things that worked.
+  # Only a successful check is announced. A mismatch or an unreadable asset is a finding,
+  # which §9 gives its own surface.
   #
-  # Read from the recorded row rather than from the argument, so an outcome the
-  # store rejects fails the insert before reaching here. The clauses are exhaustive
-  # over the three §4 names and carry no catch-all, so a fourth raises.
+  # Reads the outcome from the recorded row. The clauses cover the three §4 names and no
+  # others, so any other name raises.
   defp announce(:verified, asset_id, occurred_at),
     do:
       PlatformEvents.record(
@@ -349,16 +347,11 @@ defmodule Pluteus.Assets do
   def unverified(now \\ DateTime.utc_now()), do: Repo.all(unverified_query(now))
 
   @doc """
-  The same selection, unrun, for a caller that needs to count it or join it rather than
-  read it.
-
-  One definition of overdue: a second one written beside this is how a surface comes to
-  disagree with the pass that does the work.
+  The same selection, unrun, for counting or joining.
   """
   #
-  # A file a library root no longer holds at its path is not checked: whatever maintains
-  # the root took it away, and reading the path would report as damage what is a removal
-  # ([spec-04] §4.9). An asset's identifier is its acquisition's.
+  # A file a library root no longer holds at its path is not checked. It is a removal, not
+  # damage ([spec-04] §4.9). An asset's identifier is its acquisition's.
   @spec unverified_query(DateTime.t()) :: Ecto.Query.t()
   def unverified_query(now \\ DateTime.utc_now()) do
     from a in Asset,
@@ -459,10 +452,8 @@ defmodule Pluteus.Assets do
   end
 
   @doc """
-  Queues a check of each asset's bytes now, rather than when the schedule next reaches
-  it. An asset whose check is already waiting or running is not queued twice: the
-  worker admits one at a time per asset, and the one already queued is the check asked
-  for.
+  Queues a check of each asset's bytes now. An asset whose check is already waiting or
+  running is not queued twice. The worker admits one check per asset at a time.
   """
   @spec check_now([Ecto.UUID.t()]) :: :ok
   def check_now(asset_ids) do
@@ -476,9 +467,8 @@ defmodule Pluteus.Assets do
   The assets among those given whose check is waiting or running: a check is queued for
   it and no outcome has been recorded since it was.
 
-  The outcome is what ends it rather than the job's own state, because the worker says a
-  check finished as soon as it records the outcome, before the queue marks the job done;
-  a surface answering that message reads the outcome, not the queue.
+  The outcome ends a check, not the job's state. The worker reports a check finished when
+  it records the outcome, before the queue marks the job done.
   """
   @spec checking([Ecto.UUID.t()]) :: MapSet.t(Ecto.UUID.t())
   def checking([]), do: MapSet.new()
