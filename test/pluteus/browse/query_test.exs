@@ -3,8 +3,8 @@ defmodule Pluteus.Browse.QueryTest do
   What a browse surface is showing, and how a narrowing is added, removed and linked to
   (spec-10 §9.2, §9.3, §9.4).
 
-  Pure, so it is exercised directly: the catalog decides what a query *holds* and this
-  decides what the query *is*, and the second is where a wrong answer would be silent.
+  Pure: the catalog decides what a query *holds*, and this module decides what the query
+  *is*.
   """
 
   use ExUnit.Case, async: true
@@ -82,15 +82,13 @@ defmodule Pluteus.Browse.QueryTest do
     end
 
     test "one bad value refuses the request rather than narrowing by the rest" do
-      # Narrowing by the half that parsed would answer a question nobody asked.
+      # The whole request is refused; the valid value narrows nothing.
       assert {:error, {:unknown_category, _one}} =
                Query.parse("everything", %{"category" => "document,sculpture"})
     end
 
     test "an axis nothing narrows by is refused rather than carried" do
-      # A query carrying one would reach the narrowing and raise there, which on a
-      # rendered surface is a crash and not an answer. What a query can express is what
-      # an address can ask for.
+      # Refused at parse, before any narrowing.
       assert {:error, {:inert_axis, "language"}} =
                Query.parse("everything", %{"language" => "en"})
     end
@@ -101,8 +99,8 @@ defmodule Pluteus.Browse.QueryTest do
     end
 
     test "an axis's absence is a value of it, a category's among them" do
-      # A category is refused against its closed vocabulary, and the absence is the one
-      # value outside it that names something: the holdings no kind is recorded for.
+      # A category is checked against its closed vocabulary. `none` names the holdings with
+      # no kind recorded.
       assert {:ok, %{facets: %{"category" => ["none"], "place" => ["none"]}}} =
                Query.parse("everything", %{"category" => "none", "place" => "none"})
     end
@@ -131,8 +129,8 @@ defmodule Pluteus.Browse.QueryTest do
     end
 
     test "an identifier-valued axis is not bounded by any registry" do
-      # No registry knows the household's own people and places. An identifier naming
-      # nothing selects nothing, which is an empty surface rather than a bad request.
+      # No registry bounds identifiers. An identifier naming nothing selects nothing: the
+      # surface is empty.
       id = "01a10000-0000-7000-8000-000000000000"
 
       assert {:ok, query} = Query.parse("everything", %{"person" => id})
