@@ -19,6 +19,7 @@ defmodule PluteusWeb.Transport do
   alias Pluteus.Preferences.Registry, as: PreferencesRegistry
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
+  alias PluteusWeb.NextMember
   alias PluteusWeb.Picture
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
@@ -41,7 +42,9 @@ defmodule PluteusWeb.Transport do
     default: nil,
     doc: "the next member being offered at the end, or nil"
 
-  attr :offer_seconds, :integer, default: 0, doc: "how long the offer has left"
+  attr :offer_seconds, :integer,
+    default: nil,
+    doc: "how long the offer has left, or nil where it waits to be taken"
 
   def bar(assigns) do
     assigns =
@@ -73,7 +76,14 @@ defmodule PluteusWeb.Transport do
         playing?={@playing?}
       />
 
-      <.offer :if={@offering} next={@offering} seconds={@offer_seconds} />
+      <NextMember.offer
+        :if={@offering}
+        id="transport-offer"
+        name={@offering.name}
+        seconds={@offer_seconds}
+        take="transport-offer-take"
+        cancel="transport-offer-cancel"
+      />
 
       <.queue :if={@queue_open?} showing={@showing} />
 
@@ -529,50 +539,6 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # §12.4's offer: a visible interval before it acts, cancellable, and no audio begins
-  # unasked.
-  attr :next, :map, required: true
-  attr :seconds, :integer, required: true
-
-  defp offer(assigns) do
-    ~H"""
-    <div
-      id="transport-offer"
-      class={[
-        "flex items-center gap-3 rounded-md px-3 py-2",
-        "border-[length:var(--sys-border-width-component)] border-border-strong",
-        "bg-surface-overlay"
-      ]}
-    >
-      <span class="grow truncate text-body-sm text-on-surface-strong">
-        Next: <bdi>{@next.name}</bdi>, in {@seconds} {if @seconds == 1,
-          do: "second",
-          else: "seconds"}
-      </span>
-
-      <.button
-        type="button"
-        id="transport-offer-take"
-        phx-click="transport-offer-take"
-        variant="strong"
-        class="shrink-0"
-      >
-        Play it now
-      </.button>
-
-      <.button
-        type="button"
-        id="transport-offer-cancel"
-        phx-click="transport-offer-cancel"
-        variant="bare"
-        class="shrink-0"
-      >
-        Stop here
-      </.button>
-    </div>
-    """
-  end
-
   attr :showing, :map, required: true
 
   defp queue(assigns) do
@@ -628,13 +594,7 @@ defmodule PluteusWeb.Transport do
   defp refusal(%{playable: {:error, refusal}}), do: Playback.why(refusal)
   defp refusal(%{playable: {:ok, _playable}}), do: nil
 
-  defp parts(%{playable: {:ok, %{parts: parts}}}) do
-    Jason.encode!(
-      for part <- parts do
-        %{src: ~p"/assets/#{part.asset_id}/content", duration_ms: part.duration_ms}
-      end
-    )
-  end
+  defp parts(%{playable: {:ok, %{parts: parts}}}), do: Medium.sources(parts)
 
   defp from(%{playable: {:ok, %{from_ms: from}}}), do: from
   defp to(%{playable: {:ok, %{to_ms: to}}}), do: to
