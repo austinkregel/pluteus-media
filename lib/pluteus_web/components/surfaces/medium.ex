@@ -2,9 +2,6 @@ defmodule PluteusWeb.Surfaces.Medium do
   @moduledoc """
   What every surface holding a medium of its own carries: the band naming the holding,
   and §12.3's controls.
-
-  Shared so a player and a transport agree on what a seek step is and what a position
-  reads as. §12.3 asks the same of both.
   """
 
   use PluteusWeb, :html
@@ -16,17 +13,13 @@ defmodule PluteusWeb.Surfaces.Medium do
   @doc """
   The kind, the name, what distinguishes the holding, and a way back.
 
-  Back is the browser's own history rather than a link to one surface: a person reached
-  this from wherever they reached it from, and a link that guessed would take them
-  somewhere they had not been.
+  Back is the browser's own history, so it returns a person to whichever surface they came
+  from.
 
   `said` is the line beneath the name — who made it, when, how long it runs — each part
   present only where something recorded it. `alternatives` is §8.1's door to the other
-  versions, which the surface carrying the primary action has to carry too, with the count
-  stated; it is absent where there are none. `about` is the address of the holding's own
-  page — its facts, credits, copies and notes — for a surface whose page is not where a
-  person lands, and it sits quiet beside the versions because using the holding is what
-  the surface is for.
+  versions, with their count, and is absent where there are none. `about` is the address of
+  the holding's own page: its facts, credits, copies and notes.
   """
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -124,14 +117,13 @@ defmodule PluteusWeb.Surfaces.Medium do
 
   The position slider sits outside the toolbar (A.9.4): a slider consumes the arrow keys
   a toolbar navigates with. Each control is disabled until the hook reaches the medium
-  and enables it, so one that cannot act never looks as though it can (§17.3).
+  and enables it (§17.3).
 
-  Identified by the res it plays, so a page moving from one episode to the next gets
-  controls of that episode's own rather than the last one's with its length and its frames
-  still on them, while the element and the stage around it stay where they are.
+  The element's id carries the res it plays, so moving to the next episode replaces the
+  controls and leaves the medium and the stage in place.
 
-  The parts travel as data because a holding in several files is one sequence: a position
-  is against the whole, which no single source can express.
+  `parts` is every file of the holding in order, since a position is against the whole
+  sequence.
   """
   attr :medium, :string, required: true
   attr :res, :string, required: true, doc: "the manifestation a position is reported against"
@@ -361,8 +353,7 @@ defmodule PluteusWeb.Surfaces.Medium do
   @doc """
   A length said the way the client says it, so the two drawings agree.
 
-  Hours where there are hours: a reading of three hours said in minutes alone is a
-  figure nobody reads as a time.
+  Hours are shown when the length has any.
   """
   @spec clock(non_neg_integer() | nil) :: String.t()
   def clock(nil), do: "--:--"
@@ -381,9 +372,9 @@ defmodule PluteusWeb.Surfaces.Medium do
   defp pad(figure), do: figure |> to_string() |> String.pad_leading(2, "0")
 
   @doc """
-  A length said in words, for where it is heard rather than read: "1 hour 12 minutes 40
-  seconds". A clock's figures are announced as figures, and "1:12:40" heard is not a time.
-  Said the way the client says it, so a render and a patch agree.
+  A length said in words, for a screen reader: "1 hour 12 minutes 40 seconds". A clock's
+  figures are announced as figures. Said the way the client says it, so a render and a
+  patch agree.
   """
   @spec in_words(non_neg_integer()) :: String.t()
   def in_words(milliseconds) do
