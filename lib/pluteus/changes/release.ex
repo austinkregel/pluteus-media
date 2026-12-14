@@ -4,7 +4,7 @@ defmodule Pluteus.Changes.Release do
 
   A write's number is taken from a sequence when its row is written, and
   transactions commit in their own order. Reading every committed number would
-  let a client pass a lower number still in flight, and never see it.
+  let a client pass a lower number still in flight.
 
   The release is two readings in order. First the highest number allocated,
   `n`; then a fresh transaction identifier, `x`. A transaction that took a
@@ -13,8 +13,7 @@ defmodule Pluteus.Changes.Release do
   oldest transaction still running is no older than `x`, every one of them has
   committed or failed, and `n` is released.
 
-  A transaction left open holds the release back until it ends. That delays
-  the feed; it never lets it skip.
+  A transaction left open holds the release back until it ends.
   """
 
   use GenServer
@@ -35,8 +34,7 @@ defmodule Pluteus.Changes.Release do
 
   @impl GenServer
   def init(opts) do
-    # A stop then waits for the reading under way, rather than killing the
-    # process while it holds a connection.
+    # Traps exits, so a stop waits for the reading in progress.
     Process.flag(:trap_exit, true)
 
     interval =
