@@ -38,7 +38,7 @@ ranking states what it could not compare on.
 - The terms gate: what a derived body may be computed from
 - Regions as the unit of comparison
 - Where signal comes from: derived, imported, catalog
-- The component set, over a principal's preferences and over an agent
+- The component set, over a principal's preferences, an agent and a release
 - Set generation: coherence, duration, sequence, and where a generated set goes
 - Search: matching, fusion, and attribution
 - Selection among competing bodies, which spec-02 §5.2 defers here
@@ -290,7 +290,9 @@ The tools are spec-04 §8's, and their measurement names are that document's.
 | document, ebook | a text embedding per passage | a `text_position` or `text_quote` address per passage |
 | audiobook, podcast | a transcript, a text embedding per passage, a neural audio embedding | the manifestation, and a `temporal` address per passage |
 | comic issue | an image embedding per page, a transcript where the lettering is legible | a `page` address per page |
-| agent | a component set (§7.3) over the regions of everything credited to it | the agent |
+
+An agent and a release carry no derived body of their own. What each is like is
+a component set (§7.3), fitted over the bodies above when it is asked for.
 
 A software holding carries no derived body: spec-04 §5.3 gives it no streams and
 nothing decodes it into anything a measurement is about. It is ranked on catalog
@@ -404,12 +406,19 @@ inverse-variance weight vector, fitted by clustering the vectors it is fitted
 over.** Each component is a coherent region, and is the scope argument §8 takes.
 
 The number of components is fitted rather than fixed, bounded below by one and
-above by the count §18's registry names.
+above by the count §18's registry names. More than one is fitted only where the
+groups stand as far apart as that registry requires.
+
+A weight is the variance of a measure across the whole index over its variance
+within the component. A component of few vectors has a variance that says little,
+so **its variance MUST be averaged with the index's own**, the index counting
+for as many vectors as the registry names.
 
 | Fitted over | Is | Reads consumption |
 | --- | --- | --- |
 | a principal's preferred region vectors | that principal's **taste model** | yes |
-| the region vectors of everything credited to an agent | that agent's component set | no |
+| the vectors of everything credited to an agent | that agent's component set | no |
+| the vectors of what a release carries | that release's component set | no |
 
 **Two component sets are near where any component of one is near a component of
 the other.** An artist with a folk record and an electronic record is near folk
@@ -418,8 +427,13 @@ comparison.
 
 A taste model is that principal's own consumption data, held where spec-01 §11.2
 holds the rest of it. A principal is not a res (spec-01 §10.1), so a taste model
-is not an annotation. An agent's component set is a derived annotation on the
-agent, is household-wide, and is similarity rather than recommendation.
+is not an annotation. The component set of an agent or a release is
+household-wide, and is similarity rather than recommendation.
+
+**The component set of an agent or a release is fitted when it is asked for,
+over the index that answers, and MUST NOT be stored as an annotation.** Its
+centres are coordinates of that index and mean nothing in another (§10.2), and
+they move whenever the index is rebuilt.
 
 ### 7.4 The cold start is a real state
 
@@ -596,6 +610,16 @@ used.
 The same binds regions: two segmenters' regions over one manifestation are two
 sets of regions, and an index mixing them measures distances between coordinates
 from different frames.
+
+Where the ordered tool has an index at more than one version, a query is
+answered from the one that holds the most, and from the newer where two hold as
+many. An index that has stopped answering is removed.
+
+**An index of engineered measurements is drawn from the layout §18's registry
+names for the tool.** Each measure is expressed as its distance from the mean of
+everything indexed, in standard deviations, multiplied by the layout's weight,
+and the whole is scaled to unit length. A layout, a measurement or a holding
+that changes is a reason to build the index again.
 
 **Re-derivation runs one body type at a time**, which bounds the cost of the
 second index to one duplicate rather than a duplicate of every index.
@@ -826,9 +850,15 @@ meaning — that the server does not compute similarity at all — and MUST NOT 
 returned for a res carrying no body**, which §11.3 governs. This deployment
 computes similarity, so it never answers `-1`.
 
+`similarity` is `(1 + c) / 2`, where `c` is the cosine between the two songs'
+vectors in the index that answers.
+
 `findSonicPath` states which of the two readings its `similarity` carries: it is
 the distance from `startSongId`, so a path reads as a monotonic departure rather
-than a sequence of unrelated hops.
+than a sequence of unrelated hops. The songs between are those nearest evenly
+spaced points on the arc from one end to the other, ordered by that distance,
+and **none MUST be further from the start than the end is**. Where either end
+carries no body there is no path, and the answer is empty.
 
 spec-07 §6.3's **Browsing** group gains two endpoints:
 
@@ -836,6 +866,15 @@ spec-07 §6.3's **Browsing** group gains two endpoints:
 | --- | --- | --- |
 | `getSimilarSongs` | `id` — an artist, an album or a song — and `count` (default 50) | a song's own bodies, or the component set of an artist or album |
 | `getSimilarSongs2` | `id` — an artist — and `count` (default 50) | that agent's component set |
+
+These two answer songs to play after the one named. After an artist or an album
+the answer may hold its own songs; after a song it does not hold that song. No
+artist is given more of the answer than §18's registry allows.
+
+**All four answer one song once.** Another recording of a work already in the
+answer is passed over, and so is a copy that matching has not yet joined to it:
+one whose vector is as near as §18's registry sets for two songs of one name, or
+for two of any name.
 
 All four read no consumption, so all four cache household-wide and answer
 identically for every principal.
@@ -909,8 +948,8 @@ following.
     onto its regions.
 22. A star on an artist, an album or a work contributes a component set or a
     resolved expression's vector, and is not discarded.
-23. An agent's component set is a derived annotation on the agent and reads no
-    consumption.
+23. The component set of an agent or a release is fitted over the index that
+    answers when it is asked for, is stored nowhere, and reads no consumption.
 24. A candidate is admitted to a set only while set variance stays under the
     threshold, and the duration target never admits one that breaks it.
 25. A generated set does not cross categories.
@@ -1056,7 +1095,10 @@ path may supply a value a registry omits.**
 | tool terms | per tool: the code licence, the weights licence, the obligations each places on the deployment, and what acquiring it discloses (§4.3), each recorded with the URL it was read from and the date it was read |
 | source terms for computation | per source: which of §4.1's kinds its terms are, and whether the deployment meets them |
 | descriptive corpora | which of spec-05 §5.5's corpora carry descriptive signal worth holding, and for what (§5.2) |
-| component bounds | the largest number of components a set may be fitted to, and the minimum preference count below which a taste model is not fitted (§7.3, §7.4) |
+| component bounds | the largest number of components a set may be fitted to, how far apart groups stand before they are fitted separately, how many vectors the index counts for in a component's variance, and the minimum preference count below which a taste model is not fitted (§7.3, §7.4) |
+| sound layouts | per tool: the measures an index of its measurements holds, in order, and for each its weight and whether it is read on a linear or a logarithmic scale (§10.2) |
+| one song | the similarity at which two songs of one name are the same song, and that at which two of any name are (§15.2) |
+| radio | the largest share of an answer any one artist is given (§15.2) |
 
 A licence name alone is not a record of a term. A project's own summary page and
 the licence distributed with its weights disagree often enough that the registry
