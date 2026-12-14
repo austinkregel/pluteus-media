@@ -384,10 +384,8 @@ defmodule Pluteus.Bulk do
     end
   end
 
-  # Each correction is its own transaction inside this one, so the first refusal rolls the
-  # whole selection back and none of it is written, the kept change with it. What each
-  # field said before and after is read inside the same transaction, so it is what this
-  # change replaced and left.
+  # Each correction runs inside this transaction, so a refusal rolls back the whole
+  # selection. What each field said before and after is read inside the same transaction.
   defp all_or_nothing(principal_id, address, said, corrections) do
     Actor.as(principal_id, fn ->
       Repo.transaction(fn ->
