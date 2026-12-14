@@ -33,9 +33,8 @@ defmodule PluteusWeb.Native do
   @default_limit 50
   @maximum_limit 500
 
-  # [spec-10] §9.1's kinds. It names agents rather than the kinds an agent may be, and
-  # there are three: a person, a collective agent, and an artist — which spec-01 §3.1
-  # makes an agent of an undetermined one of the two, and which a credit names.
+  # The kinds answered with the interface (spec-10 §9.1). `artist` is an agent whose type,
+  # person or collective agent, is undetermined (spec-01 §3.1).
   @interface_kinds ~w(
     work expression manifestation item digital_item
     person collective_agent artist place time_span address
@@ -44,9 +43,7 @@ defmodule PluteusWeb.Native do
   @doc """
   Every res kind the native API serves, with the path it is served under.
 
-  Total over the kinds that name a subtype, because §10.1 gives every res an address and
-  a surface builds every related address at once: one kind with no path takes a whole page
-  down rather than leaving one link out of it.
+  Covers every kind that names a subtype. Each has an address (§10.1).
   """
   @spec paths() :: %{atom() => String.t()}
   def paths, do: @paths
@@ -54,11 +51,8 @@ defmodule PluteusWeb.Native do
   @doc """
   The kind an entity URI's path segments name, or nil where they name no entity URI.
 
-  §9.1 fixes a kind by its path, so this is where a request's kind comes from — the
-  segment read against the table above, which answers with the kind's own atom. Nothing
-  reconstructs it from a string: an atom built from request data exists only if something
-  else has already built it, which makes the answer depend on what the virtual machine
-  happens to have loaded rather than on the vocabulary.
+  §9.1 fixes a kind by its path. The segment is matched against the table above, and the
+  kind's atom is returned. No atom is built from the string.
   """
   @spec kind_at([String.t()]) :: atom() | nil
   def kind_at([path, _id]) do
@@ -81,8 +75,7 @@ defmodule PluteusWeb.Native do
   @doc """
   The path segments §12.1's primary surfaces are addressed at, beneath a work.
 
-  Delegated so the router builds its routes from the registry that decides which
-  category is presented where, rather than from a list beside them that could drift.
+  Delegated to `Pluteus.Surfaces.Registry`, from which the router builds its routes.
   """
   @spec surfaces() :: [String.t()]
   defdelegate surfaces(), to: Pluteus.Surfaces.Registry
@@ -90,9 +83,8 @@ defmodule PluteusWeb.Native do
   @doc """
   The one kind that is served under no path.
 
-  `res` is the identifier space itself and names no subtype, so there is no row it
-  addresses. Named rather than left as a gap in `paths/0`, so that a kind added to the
-  model and not to the table is a failure and not a silent omission.
+  `res` is the identifier space and names no subtype, so no row is addressed by it. It is
+  named here rather than left out of `paths/0`.
   """
   @spec addressless() :: [atom()]
   def addressless, do: [:res]
@@ -100,9 +92,8 @@ defmodule PluteusWeb.Native do
   @doc """
   Whether a kind answers with the interface where a request asks for one ([spec-10] §9.1).
 
-  A nomen, an annotation and an asset do not, per §9.1 and spec-03 §10. Each stays
-  reachable as the representation whatever was asked for, and appears in the interface as
-  part of the res it belongs to.
+  A nomen, an annotation and an asset do not (§9.1, spec-03 §10). Each is reachable as its
+  representation, and appears in the interface as part of the res it belongs to.
   """
   @spec negotiates?(atom()) :: boolean()
   def negotiates?(kind), do: kind in @interface_kinds
@@ -112,12 +103,11 @@ defmodule PluteusWeb.Native do
   principal's own person as assigner, where it has one, and the language range that
   principal holds, unless the request names `language` or `assigner`.
 
-  §7.4 makes the profile per principal and persisted, and a request's own narrowing
-  one request's: naming `language` here changes nothing the principal has stored.
+  The profile is per principal and persisted. A request's narrowing lasts for that request
+  only: naming `language` changes nothing stored (§7.4).
 
-  The value the domain reserves for narrowing nothing becomes a nil language, which is
-  what `Pluteus.Catalog.Profile` means by no preference. A request may name it too, so
-  a client can ask for the unnarrowed resolution whatever the principal holds.
+  The value the domain reserves for narrowing nothing becomes a nil language, which
+  `Pluteus.Catalog.Profile` reads as no preference. A request may name it.
 
   A request naming `language` with no value asks for the deployment's own language,
   which the registry states.
@@ -130,9 +120,8 @@ defmodule PluteusWeb.Native do
     }
   end
 
-  # §7.4's stored range applies where the request does not name a language. Naming it
-  # empty asks to be narrowed and names no range to narrow by, so the deployment's own
-  # language answers.
+  # The stored range applies where no language is named (§7.4). An empty name gets the
+  # deployment's own language.
   defp language(conn) do
     named =
       case Map.fetch(conn.params, "language") do
