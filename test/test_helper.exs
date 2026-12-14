@@ -21,7 +21,7 @@ case Pluteus.Repo.get_by(Pluteus.Principals.Principal, role: "system") do
   _system -> :ok
 end
 
-# Placement takes the probe's tool-version row before anything else, deliberately: two
+# Placement takes the probe's tool-version row before anything else: two
 # placements contending for it is what makes one release out of two tracks arriving
 # together (spec-04 §6.4). Under the sandbox no test's transaction ever commits, so the
 # first placing test to insert that row holds it for its whole duration and every other
