@@ -3,9 +3,9 @@ defmodule Pluteus.Matching.Equation do
   Two res matching concludes are one (spec-05 §8.4), equated through spec-03 §8.3's
   operation, reported, and reversible.
 
-  **The operation is the one a member's decision carries out.** Two expressions, or two
-  works, cannot be a pair a decision names, so the pair is the manifestations embodying
-  them: the earliest-minted of each. It is raised proposing the level the shared
+  **The operation is the one a member's decision carries out.** A decision names
+  manifestations, not expressions or works, so the pair is the earliest-minted manifestation
+  embodying each. It is raised proposing the level the shared
   identifier is at, and decided as proposed by the System principal, keeping the half
   whose identifier was minted first. The decision moves the other one's children under it
   and recycles what it leaves holding nothing, and records on the pair what it moved.
@@ -15,8 +15,7 @@ defmodule Pluteus.Matching.Equation do
   decided at a level is not decided again.
 
   The equation is reported as a finding against the holding whose evidence keyed the
-  match, since a change to the catalog's shape that nobody is told about is
-  indistinguishable from a defect (§8.4). A member reverses it with
+  match (§8.4). A member reverses it with
   `Pluteus.Dedup.redecide/4`, which restores exactly what it moved, at the original
   identifiers, and records what the member says the two are instead.
   """
@@ -90,7 +89,7 @@ defmodule Pluteus.Matching.Equation do
   end
 
   defp report!(record, equated) do
-    # It stands until a person has seen it: no later pass records it again.
+    # Permanent: no later pass records it again.
     Ingest.record_finding(%{
       stage: :match,
       kind: "equated",
