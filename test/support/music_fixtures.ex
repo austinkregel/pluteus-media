@@ -48,10 +48,8 @@ defmodule Pluteus.MusicFixtures do
     release = Ecto.UUID.generate()
     artist = "Miles Davis #{System.unique_integer([:positive])}"
     # And the date. Placement holds the row for the date a file states until its
-    # transaction ends, so two writers stating one date queue rather than make two spans
-    # of it — and a test's transaction lasts the whole test, so every library stating one
-    # date would queue behind whichever test placed it first. A day of its own within the
-    # year keeps the year every test reads and gives each library a row of its own.
+    # transaction ends. A day of its own within 1959 keeps the year every test reads and
+    # gives each library a row of its own.
     issued = Date.add(~D[1959-01-01], rem(System.unique_integer([:positive]), 365))
 
     files = %{
