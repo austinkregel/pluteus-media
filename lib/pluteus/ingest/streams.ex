@@ -8,8 +8,7 @@ defmodule Pluteus.Ingest.Streams do
 
   @key {__MODULE__, :ffprobe_version}
 
-  # A player's preference among streams, which muxers rewrite freely. It is not
-  # part of what a stream is, so it does not name one.
+  # Dispositions that identify no stream: a player's preference, which muxers rewrite freely.
   @unstable_dispositions ["default"]
 
   @doc """
@@ -17,13 +16,11 @@ defmodule Pluteus.Ingest.Streams do
   the registry says keeps its tags on the audio stream, those of its first audio
   stream. The container's win where both carry a key.
 
-  Only such a format's stream is read. Elsewhere a stream's tags describe the stream:
-  a Matroska track's title is a label such as "French (France)", and read as the
-  file's it would name the holding.
+  Only such a format's stream is read. Elsewhere a stream's tags describe that stream,
+  not the file.
 
-  Keys and values are in Unicode normal form C. Taggers differ in whether
-  "é" is one code point or "e" and a combining accent, and two files naming
-  one album must compare equal whichever wrote them.
+  Keys and values are in Unicode normal form C, since taggers store "é" as one code point
+  or as a combining sequence.
   """
   @spec tags(map() | nil) :: map()
   def tags(nil), do: %{}
@@ -91,15 +88,10 @@ defmodule Pluteus.Ingest.Streams do
   The date a container states, at the precision it states it: a year, a year and a
   month, or a day.
 
-  The precision is kept rather than filled out. A container stating `2019` says the
-  year and nothing about the month, and a date completed to January would say
-  something the file does not. A value carrying a time of day is read to the day,
-  which is as fine as the thing being dated gets.
+  The precision is kept: a container stating `2019` gives the year alone. A value carrying
+  a time of day is read to the day.
 
-  Only [RFC3339]'s ordering is read. A tagger writing `04/05/2019` has stated a
-  date whose field order its own form does not fix, and the three readings of it
-  are a year apart or a month apart; none is preferred here. Such a value gives no
-  date, as a vinyl side's `A1` gives no position.
+  Only [RFC3339]'s ordering is read. Other orderings, such as `04/05/2019`, give no date.
   """
   @spec date(map(), [String.t()]) :: String.t() | nil
   def date(tags, keys) do
@@ -132,8 +124,7 @@ defmodule Pluteus.Ingest.Streams do
 
   @doc """
   The MusicBrainz release identifiers a file carries, distinct. Taggers write
-  them under different keys, and ffprobe joins repeated values with `;`, so a
-  file tagged twice can carry two.
+  them under different keys, and ffprobe joins repeated values with `;`.
   """
   @spec release_identifiers(map()) :: [String.t()]
   def release_identifiers(tags) do
@@ -147,9 +138,8 @@ defmodule Pluteus.Ingest.Streams do
   @doc """
   The pixel dimensions of a file's first visual stream, or nil where it has none.
 
-  A still image is one video stream to a probe, so this answers a photograph and a
-  film alike. Cover art embedded beside audio is an attached picture and is passed
-  over: its dimensions are the artwork's, not the holding's ([spec-10] §11.2).
+  A still image is one video stream to a probe, so this answers for a photograph as for a
+  film. Attached pictures are passed over ([spec-10] §11.2).
   """
   @spec dimensions(map() | nil) :: {pos_integer(), pos_integer()} | nil
   def dimensions(nil), do: nil
@@ -187,10 +177,8 @@ defmodule Pluteus.Ingest.Streams do
   The chapters a container declares, each with its title and its range in
   milliseconds ([spec-10] §11.3).
 
-  A chapter list needs no presentation asset and §20 names no profile for one, because
-  the probe already reads it: it is the container's own metadata rather than something
-  derived from the bytes. A container declaring none has none, which is what §11.3's
-  "where present" means.
+  The probe reads the chapter list from the container's own metadata. A container declaring
+  none has none (§11.3, "where present").
   """
   @spec chapters(map() | nil) :: [map()]
   def chapters(nil), do: []
@@ -220,9 +208,7 @@ defmodule Pluteus.Ingest.Streams do
   @doc """
   The container's duration in milliseconds, or nil where it states none.
 
-  A still image is a container with no duration — ffprobe's format block simply has no
-  such field for a JPEG — and spec-01 §8.4 makes the figure the holding's rather than
-  something to supply: a photograph is not zero milliseconds long.
+  A still image has no duration field (spec-01 §8.4).
   """
   @spec duration_ms(map()) :: non_neg_integer() | nil
   def duration_ms(probe) do
@@ -244,9 +230,7 @@ defmodule Pluteus.Ingest.Streams do
   @doc """
   The `track` selector for each content stream (spec-01 §8.5): kind, language,
   the dispositions that say what the stream is, channel count, and an ordinal
-  among streams alike in all four. Neither index nor codec enters into it, so
-  the same stream is named the same way after normalization reorders or
-  re-encodes the container.
+  among streams alike in all four. Index and codec are not part of it.
   """
   @spec track_selectors([map()]) :: [map()]
   def track_selectors(content_streams) do
