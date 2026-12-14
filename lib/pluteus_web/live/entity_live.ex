@@ -1375,7 +1375,7 @@ defmodule PluteusWeb.EntityLive do
   defp why(%{digital_item: nil}),
     do: "No file is held for this."
 
-  defp why(%{}), do: "Nothing has said what kind of thing this is, so nothing presents it."
+  defp why(%{}), do: "No kind is recorded for this."
 
   # §8.5 keeps the model's words out of a control's name, so the verb follows the noun band 1
   # said rather than the kind.
