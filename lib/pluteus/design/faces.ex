@@ -3,29 +3,19 @@ defmodule Pluteus.Design.Faces do
   The self-hosted faces: where they come from, what is kept of them, and where the
   vendored files live (Annex A.3.5).
 
-  One module rather than three, for the reason `Pluteus.Design.Icons` is one: the vendor
-  task writes the files, the stylesheet build emits their `@font-face` rules, and
-  `PluteusWeb.Notices` states their licences. A family name or a path spelled differently
-  in any of them is a mismatch nothing would report.
+  The vendor task writes the files, the stylesheet build emits their `@font-face` rules,
+  and `PluteusWeb.Notices` states their licences.
 
-  **A.3.5 makes subsetting the larger saving.** Measured there, a Latin subset against an
-  unsubset variable face differed roughly sevenfold — several times what variability
-  saves — and it requires the subset be chosen for the coverage the household holds,
-  because a catalogue's names are the worst case for it. The coverage here is Latin: over
-  this library's 9586 names there are 77 distinct codepoints, 76 of them Basic Latin and
-  the other a right single quote.
+  **Subsetting** (A.3.5). The coverage here is Latin: over this library's 9586 names
+  there are 77 distinct codepoints, 76 of them Basic Latin and the other a right single
+  quote.
 
-  A name outside that subset is still displayed rather than dropped. §6.1 selects nomens
-  across languages and §6.4 forbids generating a transliteration, so spec-10 §7 expects a
-  name in another script to appear; it falls to the chain in `sys.type.family.*`, which is
-  what the vertical-metric override exists to keep from moving the line box.
+  A name outside that subset is still displayed. It falls to the chain in
+  `sys.type.family.*` (spec-10 §7).
 
   **Only the axes a property can reach are kept.** A.3.5 sets weight with the weight
-  property and never with raw variation settings, because variation settings have no
-  per-axis cascade and a utility setting one axis silently resets the others. So `wght`
-  stays, `opsz` stays because A.3.5 pins optical size to the apparent size at `far`, and
-  every other axis is instanced away at its default — which is most of Roboto Flex's
-  thirteen.
+  property, not raw variation settings. `wght` and `opsz` are kept, and every other axis
+  is instanced away at its default.
   """
 
   @doc """
@@ -38,9 +28,8 @@ defmodule Pluteus.Design.Faces do
   Each face: the family a stylesheet names it by, the upstream it is pinned to, the axes
   kept, and the `sys.type.family` role it serves.
 
-  `subset` is the family's own, because the two faces do different work: the interface
-  face carries every name in the catalogue, and the reading face carries long-form text
-  and a scan's transcript.
+  `subset` is the family's own: the interface face carries every name in the catalogue,
+  and the reading face carries long-form text and a scan's transcript.
   """
   @spec all() :: [map()]
   def all do
@@ -88,8 +77,7 @@ defmodule Pluteus.Design.Faces do
   @doc """
   The path a stylesheet fetches a face from.
 
-  Served by the endpoint's static plug, so it is a path under `/fonts` rather than the
-  file's place on disk.
+  Served by the endpoint's static plug under `/fonts`, not from the file's place on disk.
   """
   @spec served(map()) :: String.t()
   def served(face), do: "/fonts/#{file(face)}"
@@ -97,10 +85,8 @@ defmodule Pluteus.Design.Faces do
   @doc """
   The codepoints kept, as `pyftsubset` takes them.
 
-  The two ranges Google Fonts publishes as `latin` and `latin-ext`, unioned. Latin alone
-  would drop an accented name — a household acquires one the day it acquires a record by
-  Dvořák — and the pair is what absorbs the European names a catalogue actually holds
-  without reaching a second script.
+  The two ranges Google Fonts publishes as `latin` and `latin-ext`, unioned. This keeps
+  accented European names without reaching a second script.
   """
   @spec latin() :: String.t()
   def latin do
@@ -119,16 +105,13 @@ defmodule Pluteus.Design.Faces do
 
   @doc """
   What the vendor task recorded: each face's own axis ranges, vertical metrics and glyph
-  advances, read from the vendored file rather than declared in code.
+  advances, read from the vendored file.
 
   The stylesheet's `font-weight` range, its optical-size range and the fallback's metric
-  overrides all come from this, so no figure in the emitted CSS is one anybody typed.
+  overrides come from this.
 
-  The advances are what A.3.4's measure is counted from. It fixes the measure at `55ch`
-  and requires the character count that yields be verified by counting when the face
-  changes; `ch` is the zero glyph's advance, so the count follows from the three figures
-  here and `tokens_test.exs` computes it. Re-vendoring re-measures, which is what makes
-  the verification hold rather than having been done once.
+  The advances are what A.3.4's measure is counted from: `ch` is the zero glyph's
+  advance. Re-vendoring re-measures them.
   """
   @spec manifest() :: map()
   def manifest do
@@ -157,10 +140,8 @@ defmodule Pluteus.Design.Faces do
   @doc """
   The vendored licence file for a face, relative to `root/0`.
 
-  A.8.1 requires the notice travel with the copies, so each face's own licence is
-  vendored beside it and `PluteusWeb.Notices` states it. The name is prefixed with the
-  face's id because the two upstreams give their licence files different names and one
-  of them could as easily have given them the same.
+  Each face's licence is vendored beside it, so the notice travels with the copies
+  (A.8.1), and `PluteusWeb.Notices` states it. The name is prefixed with the face's id.
   """
   @spec licence_file(map()) :: String.t()
   def licence_file(%{id: id, licence: licence}), do: "#{id}-#{Path.basename(licence)}"
