@@ -1,30 +1,14 @@
 defmodule Pluteus.Presentation.Orientation do
   @moduledoc """
-  The orientation a still image states about itself, and the filter that applies it
+  The orientation a still image states about itself, and the check on its application
   ([spec-10] §11.2, criterion 29).
 
-  **Every derivative has its orientation applied and its metadata removed.** A
-  derivative that asks its consumer to rotate it will be displayed rotated: a web
-  page honours EXIF on an `<img>` and a canvas does not, a thumbnail in a grid is
-  drawn by whichever of those the surface reached for, and the same bytes then appear
-  the right way up in one place and on their side in another.
+  Every derivative has its orientation applied and its metadata removed
+  (`-map_metadata -1`), so no consumer rotates it again. ffmpeg applies a JPEG's EXIF
+  orientation on input; `-noautorotate` turns that off, and no filter is added for it.
 
-  **ffmpeg applies a JPEG's EXIF orientation itself**, on input: a 64 by 48 image
-  stating `Orientation = 6` decodes as 48 by 64, and `-noautorotate` is what turns
-  that off. So no filter is added for it, and adding one turns the image twice.
-
-  What this is for is the other half of the criterion and the check on the first. The
-  derivative must carry no orientation of its own, or a consumer that honours EXIF
-  turns it again — `-map_metadata -1` discharges that, and `of/1` is how a test reads
-  the result back. And `turns?/1` says whether a stated orientation should have
-  exchanged the dimensions, so that the turn is verified rather than trusted: a
-  future encoder that stopped autorotating would otherwise produce sideways thumbnails
-  silently, which is exactly what this criterion exists to prevent.
-
-  An image stating no orientation, or stating one this cannot parse, is treated as
-  upright. That is the ordinary case rather than a failure: most images carry no EXIF
-  at all, and a truncated APP1 segment in a file that otherwise decodes is not a
-  reason to refuse to make a thumbnail of it.
+  `of/1` reads the stated orientation back from bytes. `turns?/1` says whether that
+  orientation exchanges width and height, which the derivative is checked against.
   """
 
   alias Pluteus.Exif
@@ -37,7 +21,7 @@ defmodule Pluteus.Presentation.Orientation do
 
   @doc """
   The orientation these bytes state, from 1 to 8, or nil where they state none or state
-  one that cannot be read.
+  one that cannot be read. nil is treated as upright.
   """
   @spec of(binary()) :: 1..8 | nil
   def of(bytes) when is_binary(bytes) do
