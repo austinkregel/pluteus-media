@@ -7,8 +7,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   Shuffle across everything that plays, the photograph's place, the facts of the whole
   body of work, the holdings grouped by what each is, the holdings beside them, and what
   the household has written
-  — with the photograph placed beside the first three by the grid rather than by the
-  document, so a reader meets the name before the picture.
+  — with the photograph placed beside the first three by the grid, not by the document.
 
   Each holding links to the surface it is presented on, and says on itself what the
   household knows of its bytes (§16.2) and whether it is what is playing, so neither has
@@ -223,8 +222,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   @doc """
   The word an agent's kind is said by.
 
-  A clause per agent kind spec-01 §3.1 names and no catch-all, so a kind the catalogue
-  gains reaches a person in words rather than as the model's own atom.
+  A clause per agent kind spec-01 §3.1 names, with no catch-all.
   """
   @spec kind_word(:artist | :person | :collective_agent) :: String.t()
   def kind_word(:artist), do: "Artist"
@@ -308,8 +306,8 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §8.4's band 3. Nothing the deployment runs looks for a photograph of an agent, so the
-  # place says so in words (§5.3) rather than standing empty.
+  # §8.4's band 3. Nothing the deployment runs looks for a photograph of an agent. The
+  # place says so in words (§5.3).
   defp photograph(assigns) do
     ~H"""
     <div
@@ -519,8 +517,7 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §16.3: a holding nobody knows to be intact says so on itself; a sound one carries
-  # nothing, since a badge on every tile would make the exception invisible.
+  # §16.3: a holding not known to be intact says so on itself. A sound one carries nothing.
   attr :standing, :map, required: true
 
   defp standing_badge(%{standing: %{state: :verified}} = assigns), do: ~H""
@@ -548,9 +545,8 @@ defmodule PluteusWeb.Surfaces.Agent do
   # §8.4's band 6: a door to the holdings beside these ones, each saying how many others it
   # leads to. Absent where nothing is beside them.
   #
-  # The other groups held are the groups MusicBrainz has narrowed an artist to, and an
-  # artist nothing has narrowed is not known to be one. So on an artist the door is shown
-  # shut, carrying why, rather than counting groups it cannot be said to be among.
+  # An artist's other groups are those MusicBrainz has narrowed it to. An artist nothing
+  # has narrowed is shown with the door shut, and why.
   attr :connections, :list, required: true
   attr :kind, :atom, required: true
 
