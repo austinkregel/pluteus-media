@@ -5,8 +5,8 @@ defmodule Pluteus.Design.ColourTest do
 
   A.2.5 pins APCA at `0.0.98G-4g` as implemented in `apca-w3` 0.1.9, and A.2.4's
   four floors are measured with it. An implementation that disagreed with the pinned
-  one would move every floor silently, so it is calibrated here against the figures
-  the annex publishes rather than assumed correct.
+  one would move every floor silently, so it is checked here against the figures the
+  annex publishes.
   """
 
   use ExUnit.Case, async: true
@@ -75,10 +75,8 @@ defmodule Pluteus.Design.ColourTest do
     end
 
     test "APCA gives step 12 Lc 95.4, where the annex says 95.5" do
-      # A discrepancy of 0.1, recorded rather than rounded away. Both figures are far
-      # above A.2.4's Lc 75 body-text floor, so nothing rests on it; but A.2.5 pins
-      # the instrument, so the prose should be re-read off the pinned package rather
-      # than this assertion bent to match the prose.
+      # The annex gives 95.5. The pinned package measures 95.4. Both are far above A.2.4's
+      # Lc 75 body-text floor.
       measured = Colour.lc(Colour.from_hex(@step_12), Colour.from_hex(@step_02))
 
       assert_in_delta measured, 95.4, 0.05
@@ -88,8 +86,8 @@ defmodule Pluteus.Design.ColourTest do
     test "A.6's border and surface ratios come out as the annex measured them" do
       steps = ~w(#101113 #18191c #202226 #26292d #2c2f34) |> Enum.map(&Colour.from_hex/1)
 
-      # Step 03 on step 02: the 1.10:1 that is why a tonal step cannot carry a
-      # boundary, and therefore why A.6 requires a border on a significant edge.
+      # Step 03 on step 02: 1.10:1. A tonal step cannot carry a boundary; A.6 requires a
+      # border on a significant edge.
       assert_in_delta Colour.contrast_ratio(
                         Colour.from_hex("#202226"),
                         Colour.from_hex(@step_02)
