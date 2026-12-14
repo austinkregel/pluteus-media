@@ -7,8 +7,8 @@ defmodule PluteusWeb.Subsonic.Own do
   Every operation reads or writes only the requesting principal's data.
   Another principal's playlist answers error 70, as if it did not exist, and
   a playlist is never public: asking for one to be is error 50. What a client
-  reports is recorded against its key's device, by identifier, and shown by
-  the device's label.
+  reports is recorded against its app password's device, by identifier, and shown
+  by the device's label.
 
   A song that is later recycled or purged stays where a playlist, queue or
   bookmark named it, and is left out of what is shown. The positions a client
@@ -210,7 +210,7 @@ defmodule PluteusWeb.Subsonic.Own do
          for bookmark <- bookmarks, song = songs[bookmark.res_id], song do
            %{
              "position" => bookmark.position,
-             "username" => principal_id(conn),
+             "username" => username(conn),
              "comment" => bookmark.comment,
              "created" => Shape.timestamp(bookmark.inserted_at),
              "changed" => Shape.timestamp(bookmark.updated_at),
@@ -264,7 +264,7 @@ defmodule PluteusWeb.Subsonic.Own do
 
       {:ok, "user",
        %{
-         "username" => conn.assigns.principal.id,
+         "username" => username(conn),
          "scrobblingEnabled" => own_consumption,
          "adminRole" => false,
          "settingsRole" => false,
@@ -411,7 +411,7 @@ defmodule PluteusWeb.Subsonic.Own do
       "id" => playlist.id,
       "name" => playlist.name,
       "comment" => playlist.comment,
-      "owner" => principal_id(conn),
+      "owner" => username(conn),
       "public" => false,
       "songCount" => length(shown),
       "duration" => shown |> Enum.map(&(&1.duration_s || 0)) |> Enum.sum(),
@@ -454,7 +454,7 @@ defmodule PluteusWeb.Subsonic.Own do
         %{
           key => value,
           "position" => queue.position_ms,
-          "username" => principal_id(conn),
+          "username" => username(conn),
           "changed" => Shape.timestamp(queue.updated_at),
           "changedBy" => device_label(conn, queue.changed_by_device_id),
           "entry" =>
@@ -546,8 +546,9 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  defp own(conn, username) do
-    if username == principal_id(conn),
+  # An app asks under the username as a person typed it, whatever its case.
+  defp own(conn, asked) do
+    if String.downcase(asked) == String.downcase(username(conn)),
       do: :ok,
       else: {:error, 50, "Only the requesting principal's own data is served"}
   end
@@ -560,6 +561,7 @@ defmodule PluteusWeb.Subsonic.Own do
   defp put_present(map, key, value), do: Map.put(map, key, value)
 
   defp principal_id(conn), do: conn.assigns.principal.id
+  defp username(conn), do: conn.assigns.principal.username
 
   defp device_label(conn, device_id) do
     conn
