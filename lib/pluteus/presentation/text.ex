@@ -2,24 +2,14 @@ defmodule Pluteus.Presentation.Text do
   @moduledoc """
   A publication's words, and where they sit ([spec-10] §11.5).
 
-  Three artefacts from one reading. **Extracted text** is the substrate for search and
-  for anchoring an annotation to a phrase. **Word positions** are the per-word regions
-  that let a scan be overlaid with its own transcript, so a person can point at a word
-  in the image. A **position list** is an exhaustive integer index over the publication.
+  Three artefacts from one reading. **Extracted text** is the text of the publication.
+  **Word positions** are the per-word regions of a page. A **position list** is an
+  integer index of character offsets over the publication.
 
-  The position list exists because reflowable text has no stable coordinate until a
-  viewport exists. Without it, "a third of the way through" is a question about the
-  reader's font size rather than about the book, and the answer changes when the reader
-  changes the size. With it, the question is about an index the publication carries.
+  Text taken from the file and text taken by OCR are different operations. The artefact
+  records which was used in its `source`.
 
-  Where the text is in the file it is read from the file, and where it is in the pixels
-  it is read by OCR. Those are different operations with different reliability, and the
-  artefact records which was used: a transcript nobody can tell was guessed is worse
-  than one labelled as guessed.
-
-  **Regions are percentages, never pixels.** spec-01 §8.4 forbids pixel offsets as an
-  addressing basis because they do not survive a re-encode, and a word's box is a region
-  in exactly that sense.
+  **Regions are percentages, never pixels** (spec-01 §8.4).
   """
 
   alias Pluteus.Presentation.Registry
@@ -42,13 +32,10 @@ defmodule Pluteus.Presentation.Text do
   end
 
   @doc """
-  Where the lines of a text read by a reader end.
+  Whether the lines of a reading are set or flowing.
 
-  A plain text's lines end where the file ended them, a scan's where the page did, and
-  `pdftotext -layout` keeps each page's lines as they are set: those lines are **set**,
-  and breaking one again leaves a fragment. A publication's lines end where its elements
-  do, each a paragraph or a break its author wrote, and the text between them **flows**
-  to whatever width it is read at.
+  A plain text, a scan or a PDF has set lines, which end where the source ended them. A
+  publication's lines end at its elements, and the text between them flows.
   """
   @spec lines(String.t()) :: :set | :flowing
   def lines("file"), do: :set
@@ -56,10 +43,7 @@ defmodule Pluteus.Presentation.Text do
   def lines("tesseract"), do: :set
   def lines("epub"), do: :flowing
 
-  # A publication with no readable text has no extracted text, and an empty artefact
-  # standing for one is the mistake criterion 9 names in the other direction: nothing
-  # is written to stand for what is not there. A photograph OCRs to nothing, which is
-  # the true answer about a photograph.
+  # Empty text is refused as `text_not_found`.
   defp some_text({:ok, %{text: ""}}), do: {:error, "text_not_found", %{characters: 0}}
   defp some_text(read), do: read
 
@@ -79,9 +63,6 @@ defmodule Pluteus.Presentation.Text do
       {:plain, _path} ->
         {:error, "text_has_no_layout", %{reason: "plain text has no page"}}
 
-      # Where the words sit is the reader's answer rather than the publication's: the
-      # text reflows to whatever it is read on, which is what §11.5's position list
-      # exists for.
       {:publication, _held} ->
         {:error, "text_has_no_layout", %{reason: "a reflowable publication has no page"}}
 
@@ -93,9 +74,7 @@ defmodule Pluteus.Presentation.Text do
   @doc """
   The index that makes a position in a publication answerable without a viewport.
 
-  The offsets each page begins at, in characters, and the total. A surface wanting a
-  third of the way through multiplies the total and finds the page whose offset it falls
-  in; neither number moves when a reader changes the font size.
+  The offset in characters at which each page begins, and the total length.
   """
   @spec position_list(String.t(), atom()) ::
           {:ok, map()} | {:error, String.t(), map()}
@@ -109,10 +88,7 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # PRONOM's PDF identifiers are what placement recorded, but the reader is chosen from
-  # the broad class and the format together: a document may be a PDF, a publication of
-  # several documents or plain text, and an image's text is in its pixels whatever
-  # encoded them.
+  # A PDF is recognised by its header. Otherwise the reader is chosen by the broad class.
   defp reader(location, class) do
     path = Storage.path(location)
 
@@ -158,8 +134,7 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # The publication's own documents, kept apart by the page break a reader divides on, so
-  # a publication divided into chapters by whoever made it is read in those chapters.
+  # Each of the publication's divisions is one page.
   defp from_publication(held) do
     case Publication.divisions(held) do
       {:ok, divisions} ->
@@ -183,11 +158,9 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # A plain text has no divisions of its own, so it is divided where its paragraphs end
-  # into pages of no more than the registry's figure, with the page break a reader
-  # divides on. A paragraph longer than a page is divided where its own lines end, and a
-  # line longer than a page is a page of its own. Nothing is cut inside a line, and the
-  # blank lines a page ends on give way to the break.
+  # A plain text is divided into pages of no more than the registry's character count.
+  # Division is at paragraph ends, or at line ends for a paragraph longer than a page. A
+  # line longer than a page is a page of its own.
   defp paged(text) do
     limit = Registry.plain_text_page()
 
@@ -225,8 +198,7 @@ defmodule Pluteus.Presentation.Text do
     |> Enum.map(&Enum.join/1)
   end
 
-  # §11.5's normalised text: one newline convention and normal form C, so that a phrase
-  # a person searched for matches a phrase the file spells the other way.
+  # §11.5's normalised text: one newline convention and Unicode normal form C.
   defp normalise(text) do
     text
     |> String.replace("\r\n", "\n")
@@ -241,8 +213,8 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # poppler writes one `page` element per page and one `word` per word, each with its
-  # box in points. The page's own size is what turns those into percentages.
+  # poppler writes one `page` element per page and one `word` per word, each with its box
+  # in points. The page size converts them to percentages.
   defp parse_bbox(xml) do
     pages = Regex.scan(~r/<page width="([\d.]+)" height="([\d.]+)">(.*?)<\/page>/s, xml)
 
@@ -352,8 +324,7 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # The offsets are cumulative character counts, so the list is exhaustive over the
-  # publication: every position in the text falls between two of them.
+  # The offsets are cumulative character counts.
   defp index(pages, source) do
     {offsets, total} =
       Enum.map_reduce(pages, 0, fn page, offset ->
@@ -395,13 +366,9 @@ defmodule Pluteus.Presentation.Text do
     value
   end
 
-  # poppler and tesseract both write their complaints to standard error and their answer
-  # to standard output, so the two are kept apart: a syntax warning about a trailer is
-  # not part of a publication's text.
+  # Standard error is not captured; standard output is the result.
   #
-  # tesseract is built against OpenMP and will otherwise take a thread per core. The
-  # queue that runs it already bounds how many readings happen at once, and the two
-  # bounds multiplied leave nothing for the deployment to answer requests on.
+  # OMP_THREAD_LIMIT is set to 2 for every reader.
   defp run(command, args) do
     case System.cmd(command, args, stderr_to_stdout: false, env: [{"OMP_THREAD_LIMIT", "2"}]) do
       {output, 0} ->
