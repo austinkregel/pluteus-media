@@ -83,6 +83,21 @@ defmodule Pluteus.Events do
   end
 
   @doc """
+  When one principal last did one type of thing, for each res they did it to.
+  """
+  @spec last_recorded(Ecto.UUID.t(), String.t()) :: %{Ecto.UUID.t() => DateTime.t()}
+  def last_recorded(principal_id, type) do
+    Map.new(
+      Repo.all(
+        from e in Event,
+          where: e.principal_id == ^principal_id and e.type == ^type,
+          group_by: e.res_id,
+          select: {e.res_id, max(e.occurred_at)}
+      )
+    )
+  end
+
+  @doc """
   Records how far through something a principal is, on one of its devices.
 
   Takes the session's own facts and nothing else: the device, the position and its
