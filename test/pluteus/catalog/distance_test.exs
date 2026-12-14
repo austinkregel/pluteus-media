@@ -2,9 +2,8 @@ defmodule Pluteus.Catalog.DistanceTest do
   @moduledoc """
   spec-01 §6.5's measure of distance from the canonical form.
 
-  Pure, so every case is a struct rather than a row: the ordering's determinism is a
-  property of the function and §7.4 rests on it, so it is asserted where nothing else can
-  influence the answer.
+  Pure: every case is a struct. §7.4 rests on the ordering's determinism, which is asserted
+  here.
   """
 
   use ExUnit.Case, async: true
@@ -38,8 +37,7 @@ defmodule Pluteus.Catalog.DistanceTest do
     end
 
     test "nearness is not measured, only difference" do
-      # A rule that measured the gap would have to be written per attribute type and could
-      # say nothing about a key or a language, so 1.85 and 2.35 are equally far from 1.78.
+      # Nearness is not measured. 1.85 and 2.35 are equally far from 1.78.
       canonical = work(%{"aspect_ratio" => 1.78})
 
       near = expression("a", %{"aspect_ratio" => 1.85})
