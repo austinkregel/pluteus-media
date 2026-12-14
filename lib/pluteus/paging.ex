@@ -2,11 +2,10 @@ defmodule Pluteus.Paging do
   @moduledoc """
   A container of pages as the surface that turns them reads it ([spec-10] §12.1).
 
-  A page is an artefact of the holding like any other, identified by the ordinal §11.6
-  keys a derivative on, and it is made at each of §20's graded widths so that a browser
-  takes the one its own pixels ask for rather than the widest there is (§11.1). Which
-  widths are there is therefore what a page consists of here, and the shape they were
-  measured at is what §11.2's box is reserved with.
+  A page is an artefact of the holding, identified by the ordinal §11.6 keys a derivative
+  on. It is made at each of §20's graded widths (§11.1). The widths are what a page
+  consists of here, and the shape each was measured at is what §11.2's box is reserved
+  with.
 
   **An absence is a state and not an error** (§11.6). A page nothing has made yet, one
   whose entry a tool tried to read and could not, and a holding with no bytes to make
@@ -55,15 +54,11 @@ defmodule Pluteus.Paging do
   @doc """
   Asks for the widths of one page that are not held yet.
 
-  Queued rather than made here: extracting an entry from an archive and encoding it
-  takes longer than a surface may wait, and the job's uniqueness is what keeps two
-  people reading the same issue from encoding one page twice. A holding whose widths
-  are all there asks for nothing, and one with no bytes to make them from can ask for
-  nothing.
+  Queued, not made here. A holding whose widths are all there, or which has no bytes to
+  make them from, asks for nothing.
 
-  A page a tool tried and could not read is not asked for again: the same entry at the
-  same version gives the same answer, so a person clearing the finding, or a new version
-  of the tool, is what says to try once more.
+  A page a tool tried and could not read is not asked for again, until its finding is
+  cleared or the tool's version changes.
   """
   @spec ask(Ecto.UUID.t(), non_neg_integer()) ::
           :held | :queued | :nothing_to_generate | :attempted_failed
@@ -77,20 +72,15 @@ defmodule Pluteus.Paging do
   end
 
   @doc """
-  The shape to reserve a page's box at: the one a width of it was measured in, and
-  §20's figure for the category where none of them has been made (§11.2).
-
-  A page's own shape rather than the holding's, because a holding of pages has no one
-  shape: a comic drawn for a screen is far taller than one scanned from paper, and the
-  figure §20 names for the category is what stands in until a page says otherwise.
+  The shape to reserve a page's box at: the one a width of it was measured in, or §20's
+  figure for the category where none has been made (§11.2).
   """
   @spec reserve(opened(), String.t() | nil) :: float() | nil
   def reserve({:shown, [%{aspect_ratio: aspect_ratio} | _rest]}, _category), do: aspect_ratio
   def reserve({:absent, _state}, category), do: Geometry.reserve(nil, category)
   def reserve({:absent, _state, _why}, category), do: Geometry.reserve(nil, category)
 
-  # A page any width of which could not be made ends the asking for every width of it:
-  # each is encoded from the same entry, which gave the same answer to all of them.
+  # A failed page ends the asking for every width of it.
   defp asked(subject_id, page, missing) do
     if Presentation.failed?(subject_id, widths(), page) do
       :attempted_failed
@@ -101,11 +91,9 @@ defmodule Pluteus.Paging do
     end
   end
 
-  # The width each page was measured at rather than the width its profile names, since
-  # a profile is a ceiling and a page narrower than it comes out at its own width. Two
-  # profiles that capped at the same width are the same picture, so only the narrower of
-  # them is offered: a browser given the same image twice would choose between them on
-  # a figure that says nothing.
+  # The width each page was measured at, not the width its profile names: a profile is a
+  # ceiling, and a page narrower than it comes out at its own width. Profiles that yield the
+  # same width are offered once.
   defp held(subject_id, page) do
     made = Presentation.for_ordinal(subject_id, page)
 
