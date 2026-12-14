@@ -1,8 +1,7 @@
 defmodule PluteusWeb.WriteController do
   @moduledoc """
-  The native API's writes (spec-07 §4.3). Each goes through the operation the
-  deployment's own code uses, attributed to the requesting principal, and adds
-  none of its own.
+  The native API's writes (spec-07 §4.3). Each calls the operation the deployment's
+  own code uses, attributed to the requesting principal.
   """
 
   use PluteusWeb, :controller
@@ -23,8 +22,8 @@ defmodule PluteusWeb.WriteController do
     res_id nomen_string language language_unknown script scheme context_of_use
   )a
 
-  # A request names a level as a string; the atom is looked up in the vocabulary that
-  # owns it rather than made from what was sent.
+  # A level is named as a string and looked up among the candidate decisions. No atom is
+  # made from the request.
   @decisions Map.new(Candidate.decisions(), &{Atom.to_string(&1), &1})
 
   {earlier, [last]} = Enum.split(Enum.map(Candidate.decisions(), &Atom.to_string/1), -1)
@@ -70,9 +69,9 @@ defmodule PluteusWeb.WriteController do
   def annotate(conn, _params),
     do: Native.invalid(conn, "an annotation needs a target_id, body_type and body")
 
-  # spec-01 §6.5's attributes, revised rather than replaced: the attributes named are set,
-  # the rest kept, and a null removes the one it names. The work's type bounds which may
-  # be named and what values a closed one takes, and a refusal names which.
+  # Revises the attributes named (spec-01 §6.5): named attributes are set, others are
+  # kept, and null removes the one it names. The work's type bounds which attributes may
+  # be named and the values a closed one takes; a refusal names which.
   def revise_attributes(conn, %{"id" => id, "attributes" => attributes})
       when is_map(attributes) do
     kind = conn.assigns.kind
@@ -90,7 +89,7 @@ defmodule PluteusWeb.WriteController do
   defp held(%Work{representative_attributes: attributes}), do: attributes
   defp held(%Expression{significant_attributes: attributes}), do: attributes
 
-  # spec-03 §8.3's member proposal: a pair no signal raised, put forward for a decision.
+  # A member proposes a pair no signal raised (spec-03 §8.3).
   def propose(conn, %{"left_id" => left_id, "right_id" => right_id}) do
     principal_id = conn.assigns.principal.id
 
@@ -131,8 +130,8 @@ defmodule PluteusWeb.WriteController do
     end)
   end
 
-  # A principal empties its own deletions; another's is an Administrator's
-  # operation, audited (spec-06 §6.1).
+  # Another principal's deletion is emptied as an Administrator operation, audited
+  # (spec-06 §6.1).
   def empty(conn, %{"id" => id}) do
     principal = conn.assigns.principal
 
