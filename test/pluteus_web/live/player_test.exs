@@ -8,23 +8,17 @@ defmodule PluteusWeb.PlayerTest do
 
   import Ecto.Query, only: [from: 2]
   import Pluteus.IngestFixtures
+  import Pluteus.SeriesFixtures
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Addressing
-  alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Events
-  alias Pluteus.Ingest
-  alias Pluteus.Ingest.Normalize
-  alias Pluteus.Ingest.Place
   alias Pluteus.Preferences
   alias Pluteus.PrincipalFixtures
   alias Pluteus.Principals
   alias Pluteus.Principals.DeviceCredential
   alias Pluteus.Repo
   alias PluteusWeb.Device
-
-  # Long enough for §13.2 to keep a position in, which a fixture's own second is not.
-  @half_an_hour 1_800_000
 
   # A request without the device cookie enrols another browser.
   setup %{conn: conn} do
@@ -45,7 +39,7 @@ defmodule PluteusWeb.PlayerTest do
   describe "§13.1, §13.3. The player opens where the person stopped" do
     test "nothing reported opens at the beginning and says nothing of stopping",
          %{conn: conn, inbox: inbox} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
 
@@ -56,7 +50,7 @@ defmodule PluteusWeb.PlayerTest do
 
     test "a position the player reported is where it opens, said with how much is left",
          %{conn: conn, inbox: inbox} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
       reached(live, 600_000)
@@ -76,7 +70,7 @@ defmodule PluteusWeb.PlayerTest do
 
     test "another device's earlier position is said to be one, with how far this one had got",
          %{conn: conn, inbox: inbox, subject: subject} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
       reached(live, 1_200_000, false)
@@ -110,7 +104,7 @@ defmodule PluteusWeb.PlayerTest do
 
     test "a browser that is no device of theirs says that nothing is kept",
          %{conn: conn, inbox: inbox, subject: subject, device: device} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       principal = principal(subject)
 
@@ -133,14 +127,14 @@ defmodule PluteusWeb.PlayerTest do
   describe "§13.2. Playing to the end finishes it" do
     test "it is recorded as finished once, and nothing offers to go back to it",
          %{conn: conn, inbox: inbox, subject: subject} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
       reached(live, 600_000)
 
       # Two reports past §13.2's ceiling, and then the end.
-      reached(live, @half_an_hour - 30_000)
-      reached(live, @half_an_hour - 20_000)
+      reached(live, half_an_hour() - 30_000)
+      reached(live, half_an_hour() - 20_000)
       finished(live)
 
       principal = principal(subject)
@@ -156,7 +150,7 @@ defmodule PluteusWeb.PlayerTest do
 
     test "watched again, it is finished again",
          %{conn: conn, inbox: inbox, subject: subject} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
 
@@ -171,7 +165,7 @@ defmodule PluteusWeb.PlayerTest do
 
   describe "§12.4. At the end of an episode the next is offered" do
     setup %{inbox: inbox} do
-      a_series(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
+      series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
     end
 
     test "by name, with how long the offer stands", %{conn: conn, episodes: [first, _second]} do
@@ -275,7 +269,7 @@ defmodule PluteusWeb.PlayerTest do
   describe "§12.4. A run of episodes with a gap in it" do
     test "offers the one after it, and says one was passed over",
          %{conn: conn, inbox: inbox} do
-      %{episodes: [first, _third]} = a_series(inbox, ["101 - Pilot.mkv", "103 - Square Peg.mkv"])
+      %{episodes: [first, _third]} = series!(inbox, ["101 - Pilot.mkv", "103 - Square Peg.mkv"])
 
       {:ok, %{manifestation: between}} =
         Catalog.create_work(%{nomen_string: "Not held", provenance: :automatic})
@@ -299,8 +293,8 @@ defmodule PluteusWeb.PlayerTest do
       for name <- ["Pilot.mkv", "Square Peg.mkv"],
           do: drop!(inbox, "#{prefix}/TV/Pinwheel/#{name}", media!(:film))
 
-      for episode <- placed(inbox) do
-        {:ok, _extent} = Addressing.record_extent(episode.res, :millisecond, @half_an_hour)
+      for episode <- placed!(inbox) do
+        {:ok, _extent} = Addressing.record_extent(episode.res, :millisecond, half_an_hour())
 
         {:ok, live, _html} = live(conn, ~p"/works/#{episode.work}/play")
         finished(live)
@@ -314,7 +308,7 @@ defmodule PluteusWeb.PlayerTest do
     test "play pressed elsewhere opens the player starting, at its own plain address",
          %{conn: conn, inbox: inbox} do
       drop!(inbox, "#{unique_prefix()}/movies/Duck and Cover (1951).mkv", media!(:film))
-      [film] = placed(inbox)
+      [film] = placed!(inbox)
 
       {:ok, browse, _html} = live(conn, ~p"/everything?category=film")
 
@@ -333,7 +327,7 @@ defmodule PluteusWeb.PlayerTest do
 
     test "a browser waiting for a press says so, and stops saying it once it plays",
          %{conn: conn, inbox: inbox} do
-      %{episodes: [first | _rest]} = a_series(inbox, ["101 - Pilot.mkv"])
+      %{episodes: [first | _rest]} = series!(inbox, ["101 - Pilot.mkv"])
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
 
@@ -377,46 +371,5 @@ defmodule PluteusWeb.PlayerTest do
       Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
       subject
     )
-  end
-
-  # Episodes a match file names and numbers, in their order, each with the length an episode
-  # has. A name begins with its season and its number, as a household writes them.
-  defp a_series(inbox, file_names) do
-    prefix = unique_prefix()
-
-    for name <- file_names,
-        do: drop!(inbox, "#{prefix}/Season 01/#{name}", media!(:film))
-
-    numbered =
-      for <<season::binary-size(1), episode::binary-size(2), _rest::binary>> = name <- file_names,
-          do: "Episode: S0#{season}E#{episode}: Season 01/#{name}\n"
-
-    drop!(inbox, "#{prefix}/.plexmatch", "Title: Pinwheel\nYear: 1982\n#{numbered}")
-
-    episodes = placed(inbox)
-
-    for %{work: work, res: res} <- episodes do
-      "television_episode" = Catalog.category_of(work, Place.category_scheme())
-      {:ok, _extent} = Addressing.record_extent(res, :millisecond, @half_an_hour)
-    end
-
-    %{episodes: episodes}
-  end
-
-  # What was dropped, placed and normalized, by the order of its paths.
-  defp placed(inbox) do
-    ids = inbox |> acquire_settled!() |> acquired()
-    place_all!(inbox)
-    Normalize.normalize_due()
-
-    ids
-    |> Enum.map(&Ingest.get_acquisition!/1)
-    |> Enum.filter(&(&1.media_class == :video))
-    |> Enum.sort_by(& &1.inbox_path)
-    |> Enum.map(fn acquisition ->
-      res = Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
-
-      %{work: Catalog.work_of(res), res: res}
-    end)
   end
 end
