@@ -1,34 +1,24 @@
 defmodule Pluteus.Catalog.Resolution do
   @moduledoc """
-  Chooses the one name a res is shown under, at the render boundary.
+  Chooses the one name a res is shown under.
 
-  The ordering is total, so the same res and profile yield the same nomen on
-  every call. Preferences that tie fall through to the identifier, which never
-  changes — without that last step the same item could appear under different
-  labels between two page loads.
+  The ordering is total: the same res and profile yield the same nomen on every
+  call. Ties fall through to the identifier.
 
-  Nothing here writes. §7.4 confines resolution to output, leaving search free
-  to match against every name a res carries rather than only the chosen one.
+  Nothing here writes. Resolution is output only (§7.4).
 
-  **Language narrows the candidates before the ordering chooses among them**, per
-  [spec-10] §6.1, which adopts [IIIF-PRES] §4.4's selection as a filter. That
-  inverts the precedence §7.4 describes, where a personal nomen comes first and
-  language is a later tiebreak: a name in a language the person cannot read is
-  not a better answer for being personal.
+  Language narrows the candidates before the ordering chooses among them
+  ([spec-10] §6.1, [IIIF-PRES] §4.4).
 
   The profile carries a language *range* and a nomen a language *tag*, matched by
-  [RFC4647] §3.3.1 basic filtering — see `matches?/2`. The filter is applied in
-  `choose/2` rather than in the query, because a range matches a tag by its subtag
-  boundaries and pushing that into SQL would trade a readable rule for a `LIKE`.
+  [RFC4647] §3.3.1 basic filtering (see `matches?/2`). The filter is applied in
+  `choose/2`.
 
-  Two res linked as one thing (§7.5) resolve over the names of both, so a
-  household row and the seed a later release ships for the same concept answer
-  alike, and the local name wins by the rule that makes a correction outrank a
-  shipped name.
+  Two res linked as one thing (§7.5) resolve over the names of both. Among them, a
+  local name ranks above a shipped one.
 
-  A name deleted on its own is not shown (§14). A name that went into the
-  recycle bin with the res it names still is, because the bin has to label what
-  it holds. The same holds across a §7.5 link: while one of the pair is in the
+  A name deleted on its own is not shown (§14). A name in the recycle bin with the
+  res it names is still shown. Across a §7.5 link, while one of the pair is in the
   bin, the other answers for itself.
   """
 
@@ -50,9 +40,8 @@ defmodule Pluteus.Catalog.Resolution do
   @doc """
   The name to show for one res.
 
-  Raises when the res carries no nomen. §7.4 requires resolution to always
-  return one, so the absence is a broken invariant rather than a case for the
-  caller to handle.
+  Raises `NoNomenError` when the res carries no visible nomen. §7.4 requires
+  resolution to return one.
   """
   @spec resolve(Ecto.UUID.t(), Profile.t()) :: Nomen.t()
   def resolve(res_id, %Profile{} = profile) do
@@ -69,8 +58,7 @@ defmodule Pluteus.Catalog.Resolution do
   @doc """
   The name to show for each of many res, as a map keyed by res identifier.
 
-  A res carrying no visible nomen is absent from the result rather than present
-  with a nil value.
+  A res carrying no visible nomen is absent from the result.
   """
   @spec resolve_many([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => Nomen.t()}
   def resolve_many(res_ids, %Profile{} = profile) do
@@ -97,12 +85,10 @@ defmodule Pluteus.Catalog.Resolution do
   The nomens each of many res carries that a profile may see, keyed by res
   identifier. A res carrying none is absent.
 
-  §7.3 makes a non-null assigner a name specific to that agent, so a profile sees
-  the household's shared vocabulary and its own person's variants on it, and
-  nobody else's. One person's word for a thing stays with that person.
+  A profile sees the household's shared vocabulary and its own person's variants,
+  and no one else's (§7.3).
 
-  Unlike `resolve_many/2` this does not follow §7.5's links: these are the nomens
-  the res itself carries, which is what a representation reports.
+  Unlike `resolve_many/2`, this does not follow §7.5's links.
   """
   @spec visible_many([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => [Nomen.t()]}
   def visible_many(res_ids, %Profile{} = profile) do
@@ -115,10 +101,8 @@ defmodule Pluteus.Catalog.Resolution do
   @doc """
   Picks one nomen from a set, independently of the order they arrive in.
 
-  Separated from the query because that independence is the whole of §7.4's
-  determinism requirement, and a database returns rows in whatever order suits
-  its plan. Every preference can tie; the identifier cannot, so the ordering is
-  total and the same set always yields the same answer.
+  The answer does not depend on the order of the set (§7.4). Ties are broken by
+  the identifier, so the ordering is total.
 
   [spec-10] §6.1's language filter narrows the set first, and the ordering chooses
   within what survives.
@@ -154,9 +138,7 @@ defmodule Pluteus.Catalog.Resolution do
   `en` is matched by `en-GB` and `en-GB` is not matched by `en`. A range is
   satisfied by a tag more specific than itself and never by one less specific.
 
-  Case is ignored, because [RFC5646] §2.1 makes a tag case-insensitive and the
-  conventional casing of a script or region subtag is a convention rather than
-  part of the tag's identity.
+  Case is ignored ([RFC5646] §2.1).
   """
   @spec matches?(String.t() | nil, String.t() | nil) :: boolean()
   def matches?(nil, _range), do: false
@@ -169,22 +151,18 @@ defmodule Pluteus.Catalog.Resolution do
     tag == range or String.starts_with?(tag, range <> "-")
   end
 
-  # Clause 3, which applies only where every candidate carries a language. Clause
-  # 4 takes the untagged names wherever any exist, which is the household's
-  # commonest shape because §7.2 leaves its own vocabulary untagged.
+  # Clause 3 applies only where every candidate carries a language. Clause 4 takes
+  # the untagged names wherever any exist.
   #
-  # [IIIF-PRES] leaves this choice of language to the client. §6.1 does not,
-  # because §7.4 requires the same res and profile to resolve alike across calls:
-  # the language is that of the nomen the ordering would select, so the choice is
-  # as total as the ordering is.
+  # The language is that of the nomen the ordering would select (§6.1;
+  # [IIIF-PRES] leaves this choice to the client).
   defp one_language(tagged) do
     chosen = Enum.min_by(tagged, &rank/1).language
 
     Enum.filter(tagged, &(&1.language == chosen))
   end
 
-  # One hop only. §7.5 describes a local row and a seed standing for one thing,
-  # which is a pair; a chain of them is not a shape the section contemplates.
+  # One hop only: a same-thing link pairs two res (§7.5).
   defp same_thing_groups(res_ids) do
     links =
       Repo.all(
@@ -236,15 +214,13 @@ defmodule Pluteus.Catalog.Resolution do
   A query over nomens narrowed to the ones a profile may see (§7.3): the names a source
   gave, the household's, and its own person's variants on them.
 
-  The one statement of that rule, which a search also reads: a name matching for a
-  member it is not visible to would show that member another's word for a thing.
+  Search reads this same rule.
 
-  A source's names are every profile's to see, because a source is an organization
-  naming the thing for everyone, and the household's own names refine them rather than
-  replace them. A person's variant is that person's alone.
+  A source's names are visible to every profile. A person's variant is visible only
+  to that person.
 
   A profile naming no assigner sees no person's variants. The two clauses are separate
-  because SQL equality against NULL is never true, so one query cannot serve both cases.
+  because SQL equality against NULL is never true.
   """
   @spec assigned_for(Ecto.Queryable.t(), Profile.t()) :: Ecto.Query.t()
   def assigned_for(query, %Profile{assigner_id: nil}) do
@@ -258,25 +234,13 @@ defmodule Pluteus.Catalog.Resolution do
           n.assigner_id in subquery(sources())
   end
 
-  # The collective agents that are sources (spec-05 §3.1), each recorded once with the
-  # source it is.
+  # The collective agents that are sources (spec-05 §3.1).
   defp sources, do: from(s in "source_agents", select: s.agent_id)
 
-  # Lower sorts first. Every component is decided by data already on the row, so
-  # the comparison is stable across calls and across processes.
+  # Lower sorts first. Each component is read from the row.
   #
-  # Language is not a component. [spec-10] §6.1's filter decides the question
-  # before the ordering runs, so every candidate reaching here stands in the same
-  # relation to the profile's language. As a tiebreak it would also contradict
-  # Profile: under a profile naming no language it would score an untagged nomen
-  # above a tagged one, preferring the names a nil language does not ask for.
-  #
-  # A name comes before an identifier. An external identifier is a nomen (§4.3), and an
-  # agent placed from a tagged file carries its MusicBrainz identifier beside the name it
-  # was credited by, both written by one placement and so of one layer and provenance:
-  # without this the identifier's own row id would decide whether the agent is shown as
-  # its name or as a code, which is §7.4's label fabricated from an identifier that was
-  # never a name. A res carrying only identifiers is still shown by one.
+  # A nomen with no scheme ranks before one with a scheme (an external identifier,
+  # §4.3). A res carrying only identifiers is still shown by one.
   defp rank(nomen) do
     {
       if(is_nil(nomen.scheme), do: 0, else: 1),
@@ -286,10 +250,8 @@ defmodule Pluteus.Catalog.Resolution do
     }
   end
 
-  # §7.3: a person's own word first, then the household's, then the name a source gave
-  # it, which the household's refines. A source is a collective agent (spec-05 §3.1) and a
-  # person's variant is a person's, so the assigner's kind says which a name is, and the
-  # choice needs nothing beyond the names themselves.
+  # §7.3 order: a person's own word, then the household's, then a source's name. The
+  # assigner's kind says which a name is (a source is a collective agent, spec-05 §3.1).
   defp layer(%Nomen{assigner_id: nil}), do: 1
   defp layer(%Nomen{assigner_kind: :collective_agent}), do: 2
   defp layer(%Nomen{}), do: 0
