@@ -15,18 +15,29 @@ defmodule PluteusWeb.Surfaces.Player do
   use PluteusWeb, :html
 
   alias Pluteus.Ingest.Registry
+  alias Pluteus.Languages
   alias Pluteus.Playback
+  alias Pluteus.Playback.Subtitles
   alias Pluteus.Presentation.Geometry
+  alias Pluteus.Presentation.Registry, as: Profiles
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.Native
   alias PluteusWeb.NextMember
   alias PluteusWeb.Settings
   alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
 
   attr :work, :map, required: true
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :playable, :any, required: true
+  attr :carries, :map, required: true, doc: "what the medium carries, from `Playback.medium/1`"
   attr :chosen, :map, required: true
+
+  attr :subtitles, :map,
+    required: true,
+    doc: "the subtitle `tracks`, the one `in_use`, and whether it is `shown` and why"
+
   attr :preferences, :map, required: true
   attr :refusal, :any, default: nil
   attr :trickplay, :any, default: nil
@@ -52,7 +63,6 @@ defmodule PluteusWeb.Surfaces.Player do
     assigns =
       assigns
       |> assign(:reserved, reserved(assigns.playable, assigns.category))
-      |> assign(:streams, streams(assigns.playable))
       |> assign(:extent, extent(assigns.playable))
 
     assigns = assign(assigns, :said, said(assigns.made, assigns.extent))
@@ -77,7 +87,14 @@ defmodule PluteusWeb.Surfaces.Player do
               "[&:fullscreen]:justify-center [&:fullscreen]:bg-surface-base"
             ]}
           >
-            <.picture playable={@playable} reserved={@reserved} name={@name} poster={@poster} />
+            <.picture
+              playable={@playable}
+              reserved={@reserved}
+              name={@name}
+              poster={@poster}
+              subtitles={@subtitles}
+              preferences={@preferences}
+            />
 
             <div class={[
               "flex flex-col gap-3",
@@ -108,8 +125,9 @@ defmodule PluteusWeb.Surfaces.Player do
                 at={if @stopped, do: @stopped.position, else: 0}
                 starting?={@starting?}
                 extent={@extent}
-                marks={Medium.marks(@streams.chapters, @extent)}
+                marks={Medium.marks(@carries.chapters, @extent)}
                 trickplay={@trickplay}
+                subtitles={toggled(@subtitles)}
               />
             </div>
           </div>
@@ -142,7 +160,12 @@ defmodule PluteusWeb.Surfaces.Player do
           <.stopped :if={@refusal} refusal={@refusal} />
         </div>
 
-        <.beside streams={@streams} chosen={@chosen} preferences={@preferences} />
+        <.beside
+          carries={@carries}
+          chosen={@chosen}
+          subtitles={@subtitles}
+          preferences={@preferences}
+        />
       </div>
     </div>
     """
@@ -199,6 +222,8 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :reserved, :any, required: true
   attr :name, :string, required: true
   attr :poster, :string, default: nil
+  attr :subtitles, :map, required: true
+  attr :preferences, :map, required: true
 
   defp picture(%{playable: {:error, _refusal}} = assigns) do
     ~H"""
@@ -219,6 +244,15 @@ defmodule PluteusWeb.Surfaces.Player do
   end
 
   defp picture(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :track,
+        if(match?(%{state: {:held, _cues}}, assigns.subtitles.in_use),
+          do: assigns.subtitles.in_use
+        )
+      )
+
     ~H"""
     <div
       id="player-picture"
@@ -239,10 +273,102 @@ defmodule PluteusWeb.Surfaces.Player do
         poster={@poster}
         class="size-full"
       >
+        <track
+          :if={@track}
+          id={cue_track(@track)}
+          kind="subtitles"
+          src={cues_at(@track)}
+          srclang={if @track.language, do: Languages.canonical(@track.language), else: "und"}
+          label={named(@track)}
+        />
       </video>
+
+      <%!-- The cues, drawn by the Captions hook in the person's settings and on the dark
+            ramp in every theme. --%>
+      <div
+        id="player-captions-shown"
+        phx-hook="Captions"
+        data-medium="player-medium"
+        data-source={first_source(@playable)}
+        data-track={@track && cue_track(@track)}
+        data-shown={to_string(match?({:shown, _why}, @subtitles.shown))}
+        data-ink={ink(@preferences)}
+        data-reading-theme="dark"
+        class="pointer-events-none absolute inset-0"
+        style={"--caption-size: calc(max(0.875rem, 5cqh) * #{@preferences["caption_size"]} / 100)"}
+      >
+        <div
+          id="player-captions-cues"
+          phx-update="ignore"
+          class={[
+            "absolute overflow-hidden text-center leading-tight whitespace-pre-line",
+            "text-on-surface-strong [container-type:size]"
+          ]}
+        >
+          <div data-cues="top" class="absolute inset-x-[4%] top-[4%] flex flex-col items-center">
+          </div>
+          <div
+            data-cues="bottom"
+            class="absolute inset-x-[4%] flex flex-col-reverse items-center"
+          >
+          </div>
+          <div data-cues="placed"></div>
+        </div>
+      </div>
     </div>
     """
   end
+
+  defp cue_track(track), do: "player-cues-#{track.key}"
+
+  defp cues_at(track) do
+    profile = Map.fetch!(Profiles.text_track(), "name")
+
+    "/#{Native.paths()[:manifestation]}/#{track.subject}/presentation/#{profile}/#{track.ordinal}"
+  end
+
+  defp first_source(playable), do: ~p"/assets/#{first_part(playable).asset_id}/content"
+
+  # How the glyphs of a caption are drawn (§17.4). The edge separates a glyph from the
+  # picture, so it is drawn only where the ground does not already.
+  defp ink(preferences) do
+    ground = preferences["caption_ground"]
+
+    Enum.join(
+      [
+        "inline-block max-w-full px-[0.4em] py-[0.1em] [font-size:var(--caption-size)]",
+        "[unicode-bidi:plaintext] [overflow-wrap:anywhere]",
+        face(preferences["caption_face"]),
+        ground(ground),
+        if(ground == "solid", do: "", else: edge(preferences["caption_edge"]))
+      ],
+      " "
+    )
+  end
+
+  defp face("sans"), do: "font-sans"
+  defp face("serif"), do: "font-serif"
+  defp face("mono"), do: "font-mono"
+
+  defp ground("solid"), do: "bg-surface-base"
+  defp ground("translucent"), do: "bg-surface-base/75"
+  defp ground("none"), do: ""
+
+  defp edge("none"), do: ""
+
+  defp edge("outline"),
+    do:
+      "[paint-order:stroke_fill] [-webkit-text-stroke:0.14em_var(--sys-color-surface-base)] " <>
+        "[stroke-linejoin:round]"
+
+  defp edge("shadow"),
+    do:
+      "[text-shadow:0_0.05em_0.15em_var(--sys-color-surface-base),0_0_0.3em_var(--sys-color-surface-base)]"
+
+  # What the transport's subtitles button does: turn them off, turn them on, or nothing,
+  # where there are none to show.
+  defp toggled(%{in_use: nil}), do: "none"
+  defp toggled(%{shown: {shown, _why}}), do: Atom.to_string(shown)
 
   # The stored bytes, under the media type they are served as. Whether the browser plays
   # them is known only where it reports a failure, so nothing is claimed about it.
@@ -283,12 +409,17 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  attr :streams, :map, required: true
+  attr :carries, :map, required: true
   attr :chosen, :map, required: true
+  attr :subtitles, :map, required: true
   attr :preferences, :map, required: true
 
   defp beside(assigns) do
-    assigns = assign(assigns, :captions, Settings.keys(:captions))
+    assigns =
+      assign(assigns,
+        captions: Settings.keys(:captions),
+        said: shown_said(assigns.subtitles, assigns.preferences)
+      )
 
     ~H"""
     <aside
@@ -311,32 +442,42 @@ defmodule PluteusWeb.Surfaces.Player do
         >
           Subtitles are shown
         </h2>
-        <Settings.control
-          key="subtitle_visibility"
-          value={@preferences["subtitle_visibility"]}
-          prefix="subtitle_"
-        />
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-2">
+            <Settings.control
+              key="subtitle_visibility"
+              value={@preferences["subtitle_visibility"]}
+              prefix="subtitle_"
+            />
+            <p :if={@said} id="player-shown-said" class="text-body-sm text-on-surface-muted">
+              {@said}
+            </p>
+          </div>
+          <Settings.control
+            key="subtitle_language"
+            value={@preferences["subtitle_language"]}
+            prefix="subtitle_"
+          />
+        </div>
       </section>
 
       <.choice
         id="player-subtitles"
         kind="subtitle"
         heading="Subtitles"
-        tracks={@streams.subtitle}
-        chosen={@chosen.subtitle}
+        options={Enum.map(@subtitles.tracks, &option/1)}
+        chosen={@subtitles.in_use && @subtitles.in_use.key}
       />
 
       <.choice
         id="player-audio"
         kind="audio"
         heading="Audio"
-        tracks={@streams.audio}
-        chosen={@chosen.audio}
+        options={Enum.map(@carries.audio, &option/1)}
+        chosen={@chosen.audio || default(@carries.audio)}
       />
 
-      <%!-- §17.4: caption presentation is adjustable and kept per principal. The spec names
-            none of its properties; the ones drawn are `Settings.keys(:captions)`, and §20
-            gives their values. --%>
+      <%!-- §17.4: caption presentation is adjustable and kept per principal. --%>
       <section id="player-captions" aria-labelledby="player-captions-heading">
         <h2
           id="player-captions-heading"
@@ -360,24 +501,18 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :id, :string, required: true
   attr :kind, :string, required: true
   attr :heading, :string, required: true
-  attr :tracks, :list, required: true
+  attr :options, :list, required: true
   attr :chosen, :any, required: true
 
   # A.9.3: a track is a value, so the tracks are a listbox and each one an option rather
   # than a button. The heading names the list, and nothing else does, so a screen reader
   # meets "Audio" once.
   #
-  # A.8.3: a state that exists is marked. Until a person chooses, the track in use is the
-  # one the container marks default, so that one is drawn as chosen; where none is marked,
-  # nothing is. The list is one tab stop, on the chosen option or else the first, and the
-  # Listbox hook moves it with focus.
+  # The track in use is drawn as chosen, whether or not a person chose it. The list is one
+  # tab stop, on the chosen option or else the first, and the Listbox hook moves it with
+  # focus.
   defp choice(assigns) do
-    chosen = assigns.chosen || default_index(assigns.tracks)
-
-    assigns =
-      assigns
-      |> assign(:chosen, chosen)
-      |> assign(:stop, chosen || first_index(assigns.tracks))
+    assigns = assign(assigns, :stop, assigns.chosen || first_key(assigns.options))
 
     ~H"""
     <section id={@id}>
@@ -385,10 +520,10 @@ defmodule PluteusWeb.Surfaces.Player do
         {@heading}
       </h2>
 
-      <p :if={@tracks == []} class="mt-2 text-body-sm text-on-surface-muted">None held.</p>
+      <p :if={@options == []} class="mt-2 text-body-sm text-on-surface-muted">None held.</p>
 
       <ul
-        :if={@tracks != []}
+        :if={@options != []}
         id={"#{@id}-options"}
         role="listbox"
         aria-labelledby={"#{@id}-heading"}
@@ -396,26 +531,32 @@ defmodule PluteusWeb.Surfaces.Player do
         class="mt-2 flex flex-col gap-1"
       >
         <li
-          :for={track <- @tracks}
-          id={"#{@id}-#{track.index}"}
+          :for={option <- @options}
+          id={"#{@id}-#{option.key}"}
           role="option"
-          aria-selected={to_string(track.index == @chosen)}
-          tabindex={if track.index == @stop, do: "0", else: "-1"}
-          phx-click="choose-track"
+          aria-selected={to_string(option.key == @chosen)}
+          aria-disabled={option.unusable? && "true"}
+          tabindex={if option.key == @stop, do: "0", else: "-1"}
+          phx-click={!option.unusable? && "choose-track"}
           phx-value-kind={@kind}
-          phx-value-index={track.index}
+          phx-value-key={option.key}
           class={[
             "flex min-h-target-touch w-full cursor-default items-center gap-2 rounded-md px-3 py-1",
-            "hover:bg-fill-subtle-strong",
-            track.index == @chosen && "bg-fill-subtle"
+            !option.unusable? && "hover:bg-fill-subtle-strong",
+            option.key == @chosen && "bg-fill-subtle"
           ]}
         >
           <span class="flex min-w-0 grow flex-col">
-            <span class="truncate text-body-sm text-on-surface-strong">{named(track)}</span>
-            <span class="truncate text-caption text-on-surface-muted">{described(track)}</span>
+            <span class={[
+              "text-body-sm",
+              if(option.unusable?, do: "text-on-surface-muted", else: "text-on-surface-strong")
+            ]}>
+              {option.named}
+            </span>
+            <span class="text-caption wrap-anywhere text-on-surface-muted">{option.described}</span>
           </span>
           <.icon
-            :if={track.index == @chosen}
+            :if={option.key == @chosen}
             name="hero-check-circle-mini"
             class="shrink-0 text-on-surface-strong"
           />
@@ -425,19 +566,66 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  defp first_index([]), do: nil
-  defp first_index([track | _rest]), do: track.index
+  defp first_key([]), do: nil
+  defp first_key([option | _rest]), do: option.key
 
-  defp default_index(tracks) do
+  # A subtitle track, or an audio one, as an option of its list.
+  defp option(%{state: _cues} = track) do
+    %{
+      key: track.key,
+      named: named(track),
+      described: described(track),
+      unusable?: not Subtitles.showable?(track)
+    }
+  end
+
+  defp option(%{kind: "audio"} = track) do
+    %{
+      key: Integer.to_string(track.index),
+      named: named(track),
+      described: described(track),
+      unusable?: false
+    }
+  end
+
+  # The audio track in use until a person chooses: the one the container marks default.
+  defp default(tracks) do
     case Enum.find(tracks, & &1.default?) do
       nil -> nil
-      track -> track.index
+      track -> Integer.to_string(track.index)
     end
   end
 
+  # What the switch comes to for this holding: why subtitles are shown or are not, where the
+  # switch itself does not say it.
+  defp shown_said(%{shown: {:hidden, :off}}, _preferences), do: nil
+  defp shown_said(%{shown: {:hidden, :nothing}, tracks: []}, _preferences), do: nil
+
+  defp shown_said(%{shown: {:hidden, :nothing}} = subtitles, preferences) do
+    language = preferences["subtitle_language"]
+
+    if Enum.any?(subtitles.tracks, &Subtitles.showable?/1),
+      do: "None are shown, because none here are in #{Languages.name(language)}.",
+      else: "None are shown, because none here can be."
+  end
+
+  defp shown_said(%{shown: {:hidden, :unknown}}, _preferences),
+    do: "None are shown, because nothing records which language the audio is in."
+
+  defp shown_said(%{shown: {:hidden, :familiar}, audio: audio}, _preferences),
+    do: "None are shown, because the audio is in #{Languages.name(audio)}."
+
+  defp shown_said(%{in_use: %{state: :unread}}, _preferences),
+    do: "They are shown once they have been read from the file."
+
+  defp shown_said(%{shown: {:shown, :foreign}, audio: audio}, _preferences),
+    do: "They are shown, because the audio is in #{Languages.name(audio)}."
+
+  defp shown_said(%{shown: {:shown, :on}}, _preferences), do: nil
+
   # §17.4: the language, then the kind of track: the classification a subtitle track's
   # flags establish, or what an audio track's flags say it is.
-  defp named(%{kind: "subtitle"} = track) do
+  defp named(%{state: _cues} = track) do
     Enum.join(
       [
         spoken(track)
@@ -456,13 +644,15 @@ defmodule PluteusWeb.Surfaces.Player do
   # A language nothing recorded is said as that rather than guessed from the file's
   # order: spec-01 §7.2 forbids inferring one.
   defp spoken(%{language: nil}), do: "A language nothing recorded"
-  defp spoken(%{language: language}), do: language
+  defp spoken(%{language: language}), do: Languages.name(language)
 
-  # Image-based subtitle tracks cannot be searched or restyled. An audio track's codec is
-  # named in the household's words for it (§8.5).
-  defp described(%{kind: "subtitle"} = track) do
+  # The title tells apart two tracks in one language, as does the count of lines: a track
+  # of signs has few. An audio track's codec is named in the household's words (§8.5).
+  defp described(%{state: state} = track) do
     [
-      Surfaces.image_subtitle?(track.codec) && "Image-based — cannot be searched",
+      track.title && Words.isolated(track.title),
+      track.file && Words.isolated(track.file),
+      read(state),
       track.default? && "the default track"
     ]
     |> Enum.reject(&(&1 in [nil, false]))
@@ -471,6 +661,7 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp described(%{kind: "audio"} = track) do
     [
+      track.title && Words.isolated(track.title),
       Surfaces.audio_codec_name(track.codec),
       track.channel_layout,
       track.default? && "the default track"
@@ -487,8 +678,11 @@ defmodule PluteusWeb.Surfaces.Player do
     Geometry.reserve(nil, category)
   end
 
-  defp streams({:ok, playable}), do: Playback.medium(playable)
-  defp streams({:error, _refusal}), do: %{audio: [], subtitle: [], chapters: []}
+  defp read({:held, 1}), do: "1 line"
+  defp read({:held, cues}), do: "#{Words.figures(cues)} lines"
+  defp read(:unread), do: "being read from the file"
+  defp read(:failed), do: "could not be read from the file"
+  defp read(:pictures), do: "image-based, so it cannot be searched or shown here"
 
   # The end of the region where the holding is carried by part of a larger medium, and
   # of the whole otherwise.
@@ -515,8 +709,7 @@ defmodule PluteusWeb.Surfaces.Player do
   @doc """
   What a media element's own error code says, in words.
 
-  Codes 1 to 4 are the ones a media element defines. Any other code gets a sentence that
-  says the browser's reason cannot be read.
+  Codes 1 to 4 are the ones a media element defines. Any other says only that it stopped.
   """
   @spec refusal(integer() | nil) :: String.t()
   def refusal(1), do: "Playing this was stopped before it finished."
@@ -524,6 +717,5 @@ defmodule PluteusWeb.Surfaces.Player do
   def refusal(3), do: "This browser could not decode what was sent."
   def refusal(4), do: "This browser does not play what this is held as."
 
-  def refusal(_unmet),
-    do: "This browser stopped playing it, and said why in a way nothing here reads."
+  def refusal(_undefined), do: "This browser stopped playing it."
 end
