@@ -41,10 +41,8 @@ defmodule Pluteus.Browse.Entries do
   `Pluteus.Catalog.category_of/2` prefers a local assignment to an automatic one and an
   automatic one to a seed, so a work corrected by a member carries two category rows.
   Matching either would put that work under two categories, and the facet counts would
-  stop summing to the total, which is a false statement about what selecting one does. So
-  narrowing and
-  counting share one subquery that takes the effective row per work, and neither is free
-  to decide it separately.
+  add up to more than the total. Narrowing and counting share one subquery that takes the
+  effective row per work, and neither decides it separately.
   """
 
   import Ecto.Query
@@ -77,9 +75,7 @@ defmodule Pluteus.Browse.Entries do
   @doc """
   Every work a browse surface may list, before any narrowing.
 
-  A recycled or purged work is not listed. That rule is the same one an entity page
-  answers for, and it lives here rather than beside each surface so there is one
-  statement of what the catalog currently holds.
+  A recycled or purged work is not listed. An entity page answers to the same rule.
   """
   @spec base() :: Ecto.Query.t()
   def base do
@@ -150,8 +146,8 @@ defmodule Pluteus.Browse.Entries do
     browse |> selected() |> narrow(browse) |> select([work: w], w.id) |> Repo.all()
   end
 
-  # A clause per mode and no catch-all, so a mode the registry names and nothing selects
-  # fails here rather than answering with the whole catalogue under its name.
+  # A mode the registry names and nothing here selects fails here rather than answering
+  # with the whole catalogue under its name.
   defp selects("everything", _browse), do: base()
   defp selects("recently_added", _browse), do: base()
   defp selects("time", _browse), do: base()
@@ -164,8 +160,7 @@ defmodule Pluteus.Browse.Entries do
   # res's reports stands, and that is an ordering no query expresses; what is left is a
   # set of works, which both the rows and every count are then taken over.
   #
-  # A query carrying no principal raises rather than answering, because the one thing
-  # this mode must never do is show a surface composed from somebody else's reading.
+  # A query carrying no principal raises rather than answering.
   defp selects("continue", %Query{principal_id: nil}) do
     raise ArgumentError, "Continue is one principal's own, and this query names none"
   end
@@ -229,8 +224,7 @@ defmodule Pluteus.Browse.Entries do
     |> Repo.all()
   end
 
-  # Recently added is the one mode whose order is its whole point: what arrived most
-  # recently, by when the file was released into the inbox rather than by when the
+  # Recently added orders by when the file was released into the inbox, not by when the
   # catalogue got round to placing it. Everywhere else the order is the identifier,
   # which for a UUIDv7 is the order the household acquired things in and is stable
   # under paging.
@@ -245,7 +239,7 @@ defmodule Pluteus.Browse.Entries do
 
   @doc """
   When each work's files arrived. A release read from twelve files arrived when the last
-  of them did, because that is when the household had it.
+  of them did.
 
   The files are wherever the bytes are: on the manifestations the work answers for, its
   own and those of the tracks it aggregates, and on every part beneath them, since a
@@ -389,9 +383,8 @@ defmodule Pluteus.Browse.Entries do
   @doc """
   The decade each work's date falls in, from the date its container stated.
 
-  A work carries as many as its manifestations were issued in, which is why this is a
-  set rather than a column: a first pressing and a reissue are one work in two decades,
-  and both are true.
+  A work carries as many as its manifestations were issued in, so this is a set rather
+  than a column: a first pressing and a reissue put one work in two decades.
 
   The decade is the stated date's first three digits, so a date stated only to the year
   lands in a decade as surely as one stated to the day.
@@ -478,9 +471,9 @@ defmodule Pluteus.Browse.Entries do
   @doc """
   The works the people band reaches: every entry some credit names.
 
-  What makes a count of the rest sound. Read through `creditors/0` rather than from
-  `credits` directly, so a holding excluded by this is exactly a holding that band left
-  out — and because that function already drops a credit carrying no work. `work_id` is
+  Read through `creditors/0` rather than from `credits` directly, so a holding excluded by
+  this is exactly a holding that band left out, since that function already drops a credit
+  carrying no work. `work_id` is
   nullable since a credit may name an expression, and one null inside `NOT IN` makes the
   whole predicate null, so taken from the column a band would silently report none.
   """
@@ -552,10 +545,8 @@ defmodule Pluteus.Browse.Entries do
   entry is a work, so what they have looked at is the works their own events reach:
   directly, through an expression, through a manifestation embodying one, or through a
   digital item carrying that manifestation. Those are `Pluteus.Catalog.works_of_many/1`'s
-  four hops, said as a set rather than as a map — which is the difference that tells
-  where a manifestation embodies expressions of two works. A map answers with one of
-  them because a map holds one value per key; here both were looked at, since the person
-  played the bytes and both works answer for them.
+  four hops, kept as a set rather than a map, so a manifestation embodying expressions of
+  two works counts for both. The person played the bytes, and both works answer for them.
 
   Over this principal's history alone, which is what keeps the question theirs (§14.3).
   """
@@ -597,10 +588,9 @@ defmodule Pluteus.Browse.Entries do
   @doc """
   The value an axis carries for a work that records nothing on it.
 
-  An absence is a value of its own axis rather than a filter beside them, because that is
-  what a person reading the axis is asking: the decades and Undated are the answers to
-  when something was made, and a narrowing to the 1940s or Undated is both at once. The
-  token is one no axis's own vocabulary admits — a decade ends in `s`, a person and a
+  An absence is a value of its own axis rather than a filter beside them: the decades and
+  Undated answer the same question, when something was made. The token is one no axis's
+  own vocabulary admits — a decade ends in `s`, a person and a
   place are identifiers, and no category is called this.
   """
   @spec none() :: String.t()
@@ -625,22 +615,15 @@ defmodule Pluteus.Browse.Entries do
   @doc """
   Each axis's values with how many of its own selection carry them.
 
-  Counted over distinct works, because an axis a work carries twice — two manifestations
-  issued in one decade — is one holding to a person looking at the number.
+  Counted over distinct works: a work carried twice on an axis, such as two manifestations
+  issued in one decade, counts once.
 
   **Every axis reads one derivation of the mode's selection.** An axis's counts are taken
-  over the selection with that axis's own narrowing lifted, so the three differ in what
-  narrows them and agree in what they narrow *from* — and what they narrow from is the
-  expensive half, since deciding which works the catalog currently holds reads the recycle
-  bin, the aggregating relation, the part relation and the companion kinds. Asked per axis
-  that work is done once per axis, and the cost a surface pays for naming a third facet is
-  a third derivation of a set that did not change between them.
-
-  So the selection is a common table expression the branches read, materialized rather
-  than left to the planner: with it stated once, deriving it once is a property of the
-  query rather than a choice something downstream could make differently. What a render
-  costs then follows from how many facets a surface *has* rather than from how many it
-  offers values on.
+  over the selection with that axis's own narrowing lifted. The axes differ in what narrows
+  them and agree in what they narrow *from*. Deriving that selection is the expensive part,
+  so it is stated once as a materialized common table expression that the branches read.
+  What a render costs then follows from how many facets a surface *has*, not from how many
+  it offers values on.
   """
   @spec distributions([String.t()], Query.t()) :: %{String.t() => %{String.t() => integer()}}
   def distributions([], _browse), do: %{}
@@ -670,7 +653,7 @@ defmodule Pluteus.Browse.Entries do
 
   # The selection an axis's own counts are taken over: the query with that axis lifted,
   # less what it already holds. Read from the selection the branches share rather than
-  # derived again, which is the whole point of the expression above.
+  # derived again.
   defp narrowed(axis, browse) do
     selection = narrow(from(l in @live, as: :work), Query.without(browse, axis))
 
