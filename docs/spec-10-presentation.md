@@ -1714,6 +1714,8 @@ built, and no code path may supply a value a registry omits.**
 | reporting interval | the heartbeat, which §13.3's idle rule is measured against |
 | backwards threshold | how far a resume may move backwards before §13.3 requires it be stated |
 | inactivity period | after which a shared surface returns to the choice of principal (§14.2) |
+| session silence | how long after its recording would have ended a player that says nothing more is still taken to be playing it (spec-07 §6.5) |
+| what counts as a play | the proportion of a recording, or the length of it, a person hears before the deployment records a play (spec-07 §6.5) |
 
 **Presentation (§6, §9, §12, §17)**
 
