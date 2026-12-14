@@ -21,7 +21,7 @@ defmodule PluteusWeb.SubsonicListsTest do
   setup %{conn: conn} do
     library = MusicFixtures.library!()
 
-    %{"key" => key, "device" => %{"id" => phone}} =
+    %{"app_password" => key, "device" => %{"id" => phone}} =
       conn
       |> through_proxy(@subject)
       |> post("/devices", %{"label" => "phone"})
@@ -178,7 +178,7 @@ defmodule PluteusWeb.SubsonicListsTest do
       player = Repo.get!(Device, context.phone).player_number
 
       assert {entry["id"], entry["username"], entry["playerId"], entry["playerName"]} ==
-               {context.so_what, context.ada.id, player, "phone"}
+               {context.so_what, context.ada.username, player, "phone"}
 
       assert is_integer(player), "a player's id is an int, not #{inspect(player)}"
     end
