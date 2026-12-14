@@ -204,7 +204,7 @@ defmodule Pluteus.Browse.ContinueTest do
       assert said == %{
                work: second.work,
                category: "television_episode",
-               name: "102 - Square Peg (rus)",
+               name: "102 - Square Peg",
                place: {:numbered, 1, 2},
                missing: 0,
                position: 600_000,
