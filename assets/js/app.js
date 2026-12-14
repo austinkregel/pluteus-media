@@ -234,6 +234,29 @@ const Listbox = {
   }
 }
 
+// A button that copies the field its `data-copies` names, and says so in the element its
+// `data-says` names. Browsers give a page the clipboard only over HTTPS or on localhost, so
+// on any other page the field's own selection is copied.
+const Copy = {
+  mounted() {
+    this.el.addEventListener("click", () => {
+      const field = document.getElementById(this.el.dataset.copies)
+      const says = document.getElementById(this.el.dataset.says)
+
+      field.select()
+      this.copied(field).then(
+        () => { says.textContent = "Copied" },
+        (error) => { says.textContent = `Not copied: ${error.message}` }
+      )
+    })
+  },
+
+  async copied(field) {
+    if (navigator.clipboard) return navigator.clipboard.writeText(field.value)
+    if (!document.execCommand("copy")) throw new Error("this browser does not allow it here")
+  }
+}
+
 // A waveform artefact is a peak array rather than a picture, so band 3 draws it. The ink
 // comes from the computed colour, which follows the theme and survives forced colours.
 const Waveform = {
@@ -1378,7 +1401,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, Captions, Finder, Focus, Listbox, MediaSession, Player, Waveform},
+  hooks: {...colocatedHooks, Captions, Copy, Finder, Focus, Listbox, MediaSession, Player, Waveform},
 })
 
 // Show progress bar on live navigation and form submits.
