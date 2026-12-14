@@ -2,14 +2,12 @@ defmodule PluteusWeb.Browser.ReflowTest do
   @moduledoc """
   The interface is complete at 320 CSS pixels ([spec-10] §4.2, through WCAG 2.2 §1.4.10).
 
-  The shell is `overflow-hidden`, so a control laid out past the viewport's edge is not
-  scrolled to: it is cut off, and nothing reaches it. The one exception is a container
-  that scrolls along that axis itself — the tab bar, which carries every mode and scrolls
-  rather than choosing four of them — where an element beyond the edge is one swipe away.
+  The shell is `overflow-hidden`, so a control past the viewport's edge is cut off. The
+  exception is a container that scrolls along that axis itself, such as the tab bar, where
+  an element beyond the edge is one swipe away.
 
-  So what is measured is every element in the shell that ends past the edge with no
-  scrolling container between it and the shell, against a release actually playing, which
-  is when the transport draws all of its controls.
+  Measured: every element in the shell that ends past the edge, with no scrolling container
+  between it and the shell. A release is playing, so the transport draws all its controls.
   """
 
   use PluteusWeb.BrowserCase
@@ -39,9 +37,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
   };
   const named = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() +
     (e.closest("[id]") ? " in #" + e.closest("[id]").id : "");
-  // Text hidden from sight and kept for a screen reader is clipped to one pixel by design:
-  // it is laid out at its full length, which a sighted reader never sees and a screen
-  // reader reads whole, so it is not cut off from anyone.
+  // Sr-only text is laid out at full length and is excluded below.
   const drawn = [...shell.querySelectorAll("*")].filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" &&
