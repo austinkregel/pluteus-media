@@ -118,9 +118,8 @@ defmodule PluteusWeb.Transport do
           </span>
         </span>
 
-        <%!-- Below the breakpoint the volume stays on the line with what is playing, and the
-              controls and the speed each take a line of their own after it: a line of
-              controls that fits whole, rather than one control left alone on a line. --%>
+        <%!-- Below the breakpoint the volume stays on the line with what is playing. The
+              controls and the speed each take a line of their own after it. --%>
         <div class="max-sm:order-1 max-sm:w-full">
           <.controls
             showing={@showing}
@@ -150,10 +149,9 @@ defmodule PluteusWeb.Transport do
     if Surfaces.spoken_word?(category), do: speed, else: "1"
   end
 
-  # §12.3: chosen without dragging, so a group of choices rather than a slider. Native
-  # radios (A.2.7): the browser makes the group one tab stop and moves the choice with the
-  # arrow keys, forced colours draws which is checked from the element itself, and the
-  # house ring marks the focused one. Each label is the whole target.
+  # §12.3: chosen without dragging, as a group of choices. Native radios (A.2.7): the
+  # browser makes the group one tab stop and moves the choice with the arrow keys. Forced
+  # colours draw which is checked from the element itself. Each label is the whole target.
   attr :speed, :string, required: true
 
   defp speed(assigns) do
@@ -162,8 +160,7 @@ defmodule PluteusWeb.Transport do
 
     ~H"""
     <form id="transport-speed" phx-change="transport-speed">
-      <%!-- Wraps, so at 320px the choices go to a second line rather than past an edge
-            the shell clips and nothing scrolls to. --%>
+      <%!-- Wraps at 320px: the choices go to a second line. --%>
       <fieldset class="flex flex-wrap items-center gap-1">
         <legend class="sr-only">Playback speed</legend>
         <span aria-hidden="true" class="me-1 text-body-sm text-on-surface-muted">Speed</span>
@@ -574,8 +571,7 @@ defmodule PluteusWeb.Transport do
   end
 
   # A queue may hold one track twice, so an entry is named by its res and by which
-  # appearance of it this is. Counted from the queue's own order rather than taken from
-  # the index, so removing another entry leaves this one's identity where it was.
+  # appearance of it this is. Counted from the queue's own order, not the index.
   defp appearances(queue) do
     {entries, _seen} =
       queue
@@ -646,21 +642,17 @@ defmodule PluteusWeb.Transport do
     end
   end
 
-  # Hours where there are hours, said as the medium's own surfaces say them: a reading of
-  # three hours said in minutes alone is a figure nobody reads as a time.
+  # Hours where there are hours, as the medium's own surfaces say them.
   defp clock(milliseconds), do: Medium.clock(milliseconds)
 
   defp seconds(milliseconds), do: div(milliseconds, 1000)
 
-  # Wraps, so at 320px its buttons go to a second line rather than past an edge the shell
-  # clips and nothing scrolls to.
-  # No gap below the breakpoint: every control is a 48px target with its own padding, and
-  # the gaps are what pushed the last of them past a phone's width onto a line alone.
+  # Wraps at 320px: the buttons go to a second line.
+  # No gap below the breakpoint: every control is a 48px target with its own padding.
   defp toolbar, do: "flex flex-wrap items-center gap-0 sm:gap-1"
 
-  # The touch floor: A.4.2 sizes for the coarsest pointer present, and §4.2 puts a phone
-  # in scope. The engaged rung is the strong one because the bar is a raised surface, and
-  # A.2.2 gives that surface and a resting fill the same ramp step.
+  # The touch floor (A.4.2, §4.2). The engaged rung is the strong one. A.2.2 gives a raised
+  # surface and a resting fill the same ramp step.
   defp control do
     [
       "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
