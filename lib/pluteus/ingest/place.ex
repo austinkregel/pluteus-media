@@ -29,8 +29,13 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Addressing
+  alias Pluteus.Catalog.Aggregation
   alias Pluteus.Catalog.Asset
+  alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.DigitalItem
+  alias Pluteus.Catalog.Expression
+  alias Pluteus.Catalog.ManifestationPart
+  alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Representative
   alias Pluteus.Consumption.PlayQueue
@@ -1603,8 +1608,146 @@ defmodule Pluteus.Ingest.Place do
         evidence = [album, album_artist, tags["date"], Streams.disc_total(tags)]
         {:ok, "tags:" <> Jason.encode!(evidence)}
 
+      [] when is_binary(album) and acquisition.inbox_directory != "." ->
+        evidence = [acquisition.root, acquisition.inbox_directory, album]
+        {:ok, "folder:" <> Jason.encode!(evidence)}
+
       [] ->
-        {:ok, "single:" <> acquisition.id}
+        {:ok, alone(acquisition)}
+    end
+  end
+
+  # The key of a release that holds one file and no other.
+  defp alone(acquisition), do: "single:" <> acquisition.id
+
+  @doc """
+  Moves a track on a release of its own into the release its evidence names (§6.4).
+
+  Where that release does not exist, the track's own becomes it. Where it does, the
+  track takes its place there and the release left empty is recycled. A track whose
+  release holds anything else, or whose evidence names none, stays where it is, and so
+  does one whose place is taken.
+  """
+  @spec regroup(Acquisition.t()) :: :became | :joined | :unchanged | :position_taken
+  def regroup(%Acquisition{state: :placed, media_class: :audio} = acquisition) do
+    tags = embedded_tags(acquisition)
+    alone = alone(acquisition)
+
+    with {:ok, key} when key != alone <- release_key(acquisition, tags),
+         %ReleaseKey{} = own <- Repo.get(ReleaseKey, alone),
+         %{} = place <- only_track(acquisition, own) do
+      Actor.as(Principals.system!().id, fn -> regroup(acquisition, tags, key, own, place) end)
+    else
+      _stays -> :unchanged
+    end
+  end
+
+  defp regroup(acquisition, tags, key, own, place) do
+    case release_holding(key) do
+      nil ->
+        {1, _} =
+          Repo.update_all(from(k in ReleaseKey, where: k.key == ^own.key),
+            set: [key: key, updated_at: DateTime.utc_now()]
+          )
+
+        :became
+
+      release ->
+        medium = medium_for(release, place.disc, release_name(acquisition, tags))
+
+        if occupant(medium, place.position) do
+          :position_taken
+        else
+          move(own, place, release, medium)
+          :ok = record_carrier(acquisition, medium)
+          :joined
+        end
+    end
+  end
+
+  # Where the track is, if it is live and the release it is on holds nothing else.
+  defp only_track(acquisition, own) do
+    with %DigitalItem{manifestation_id: track} <-
+           Repo.get(DigitalItem, acquisition.digital_item_id),
+         true <- live?(track) and live?(own.release_manifestation_id),
+         [%{whole_id: medium, position: position}] <- Catalog.wholes_of(track),
+         [%{whole_id: release, position: disc}] when release == own.release_manifestation_id <-
+           Catalog.wholes_of(medium),
+         [_track] <- Catalog.parts_of(medium),
+         [_medium] <- Catalog.parts_of(release) do
+      %{track: track, medium: medium, position: position, disc: disc}
+    else
+      _elsewhere -> nil
+    end
+  end
+
+  defp release_holding(key) do
+    case Repo.one(from k in ReleaseKey, where: k.key == ^key, lock: "FOR UPDATE") do
+      nil ->
+        nil
+
+      held ->
+        if live?(held.release_manifestation_id) do
+          %{
+            manifestation_id: held.release_manifestation_id,
+            expression_id: held.release_expression_id
+          }
+        else
+          Repo.delete!(held)
+          nil
+        end
+    end
+  end
+
+  defp move(own, place, release, medium) do
+    {1, _} =
+      Repo.delete_all(
+        from p in ManifestationPart,
+          where: p.whole_id == ^place.medium and p.part_id == ^place.track
+      )
+
+    {:ok, _} = Catalog.add_manifestation_part(medium, place.track, place.position)
+
+    reselect(own.release_expression_id, release.expression_id)
+    reassociate(own.release_manifestation_id, release.manifestation_id)
+
+    %Expression{work_id: work_id} = Repo.get!(Expression, own.release_expression_id)
+    {:ok, _} = Lifecycle.recycle(work_id, Principals.system!().id)
+  end
+
+  defp reselect(from, to) do
+    moving = selected_by(from)
+    Repo.delete_all(from a in Aggregation, where: a.aggregating_expression_id == ^from)
+
+    for recording <- moving -- selected_by(to),
+        do: {:ok, _} = Catalog.aggregate(to, recording)
+  end
+
+  defp selected_by(expression_id) do
+    Repo.all(
+      from a in Aggregation,
+        where: a.aggregating_expression_id == ^expression_id,
+        select: a.aggregated_expression_id
+    )
+  end
+
+  # What was said of the one release is said of the other: who issued it, and the cover
+  # found beside it.
+  defp reassociate(from, to) do
+    now = DateTime.utc_now()
+
+    for {end_moved, other_end} <- [subject_id: :object_id, object_id: :subject_id] do
+      held =
+        from h in Association,
+          where: field(h, ^end_moved) == ^to,
+          where: h.refinement == parent_as(:moving).refinement,
+          where: field(h, ^other_end) == field(parent_as(:moving), ^other_end)
+
+      moving =
+        from a in Association, as: :moving, where: field(a, ^end_moved) == ^from
+
+      Repo.delete_all(from a in moving, where: exists(held))
+      Repo.update_all(moving, set: [{end_moved, to}, updated_at: now])
     end
   end
 
@@ -1704,7 +1847,7 @@ defmodule Pluteus.Ingest.Place do
     name = cue.title || release_name(acquisition, tags)
 
     release =
-      release_for("single:" <> acquisition.id, name, tags, separator(acquisition))
+      release_for(alone(acquisition), name, tags, separator(acquisition))
 
     medium = medium_for(release, 1, name)
     duration_ms = Streams.duration_ms(acquisition.probe)
@@ -1780,7 +1923,10 @@ defmodule Pluteus.Ingest.Place do
       |> Enum.uniq()
 
     {:ok, %{work: work, expression: expression, manifestation: manifestation}} =
-      Catalog.create_work(automatic(expression_name(name, List.first(languages))))
+      Catalog.create_work(
+        automatic(name),
+        automatic(expression_name(name, List.first(languages)))
+      )
 
     categorize(work.id, acquisition)
     position_within(within, work.id, manifestation.id)
@@ -1803,7 +1949,8 @@ defmodule Pluteus.Ingest.Place do
       {:ok, _} =
         Catalog.create_work_embodied_in(
           manifestation.id,
-          automatic(expression_name("#{name}, commentary", stream["language"]))
+          automatic(commentary_name(name)),
+          automatic(expression_name(commentary_name(name), stream["language"]))
         )
     end
 
@@ -1816,6 +1963,46 @@ defmodule Pluteus.Ingest.Place do
 
   defp expression_name(name, nil), do: name
   defp expression_name(name, language), do: "#{name} (#{language})"
+
+  defp commentary_name(name), do: "#{name}, commentary"
+
+  @doc """
+  Takes the language off the names placement gave a container's works and its
+  manifestation. The names of its expressions keep theirs, and so does any name
+  placement did not write.
+  """
+  @spec retitle(Acquisition.t()) :: :retitled | :unchanged | :purged
+  def retitle(%Acquisition{state: :placed, media_class: :video} = acquisition) do
+    case Repo.get(DigitalItem, acquisition.digital_item_id) do
+      nil -> :purged
+      item -> Actor.as(Principals.system!().id, fn -> retitle(acquisition, item) end)
+    end
+  end
+
+  defp retitle(acquisition, %DigitalItem{manifestation_id: manifestation_id}) do
+    works = manifestation_id |> Catalog.expressions_in() |> Enum.map(& &1.work_id)
+
+    wrong =
+      for %{"language" => language} when is_binary(language) <- acquisition.streams,
+          name <- [title(acquisition), commentary_name(title(acquisition))],
+          into: %{},
+          do: {expression_name(name, language), name}
+
+    named =
+      Repo.all(
+        from n in Nomen,
+          where: n.res_id in ^[manifestation_id | works],
+          where: n.provenance == :automatic and n.nomen_string in ^Map.keys(wrong)
+      )
+
+    for nomen <- named,
+        do:
+          nomen
+          |> Ecto.Changeset.change(nomen_string: wrong[nomen.nomen_string])
+          |> Repo.update!()
+
+    if named == [], do: :unchanged, else: :retitled
+  end
 
   # --- Companions (§4.6) ------------------------------------------------------------
 
@@ -1884,6 +2071,7 @@ defmodule Pluteus.Ingest.Place do
       case described_by(companion, media) do
         {:ok, object} ->
           {:ok, _} = Catalog.associate(subject, object, refinement, :automatic)
+          clear_findings(companion, "companion_describes_several_releases")
 
         :none ->
           :ok
@@ -2035,10 +2223,19 @@ defmodule Pluteus.Ingest.Place do
   end
 
   defp record_finding_once(acquisition, kind, detail) do
-    open =
-      from f in Finding,
-        where: f.acquisition_id == ^acquisition.id and f.kind == ^kind and is_nil(f.cleared_at)
+    unless Repo.exists?(open_findings(acquisition, kind)),
+      do: record_finding(acquisition, kind, detail)
+  end
 
-    unless Repo.exists?(open), do: record_finding(acquisition, kind, detail)
+  defp clear_findings(acquisition, kind) do
+    for finding <- Repo.all(open_findings(acquisition, kind)),
+        do: {:ok, _} = Ingest.clear_finding(finding.id, Principals.system!().id)
+
+    :ok
+  end
+
+  defp open_findings(acquisition, kind) do
+    from f in Finding,
+      where: f.acquisition_id == ^acquisition.id and f.kind == ^kind and is_nil(f.cleared_at)
   end
 end
