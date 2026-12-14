@@ -148,8 +148,8 @@ defmodule PluteusWeb.ChangeFeedTest do
       {:ok, theirs} = connect_as("other-" <> subject)
       {:ok, _reply, _channel} = subscribe_and_join(theirs, PrincipalChannel, other_topic)
 
-      # A position is weighed against its category ([spec-10] §13.2), so it is
-      # reported against a categorized work rather than a bare res.
+      # A position is weighed against its category ([spec-10] §13.2). It is reported against
+      # a categorized work.
       resumable =
         Actor.as(principal.id, fn -> ConsumptionFixtures.resumable_work!(principal.id) end)
 
@@ -313,9 +313,8 @@ defmodule PluteusWeb.ChangeFeedTest do
 
     Repo.query!("DELETE FROM events WHERE principal_id = $1", [id])
 
-    # The credential goes before the device: the device is shared and outlives any
-    # one principal's enrolment on it (spec-06 §4.1), so it is removed only once
-    # nothing references it.
+    # Credentials are deleted before devices. A device is shared (spec-06 §4.1) and is
+    # removed only once no credential references it.
     Repo.query!("DELETE FROM device_credentials WHERE principal_id = $1", [id])
 
     Repo.query!("""
@@ -323,10 +322,8 @@ defmodule PluteusWeb.ChangeFeedTest do
       (SELECT 1 FROM device_credentials c WHERE c.device_id = devices.id)
     """)
 
-    # These tests commit for real, so they clean up after themselves rather than
-    # rolling back. A work is five rows, two links, a category and an extent, every
-    # one of them keyed on a res identifier about to be removed, so each goes before
-    # its res does.
+    # These tests commit for real, so they delete what they create. Each row is keyed on
+    # a res identifier, so each goes before its res.
     {:ok, _} =
       Actor.as(principal_id, fn ->
         Repo.delete_all(from e in Extent, where: e.res_id in ^res_ids)
