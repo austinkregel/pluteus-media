@@ -67,5 +67,9 @@
 
   "inactivity_period_ms": 1800000,
 
-  "next_member_offer_ms": 10000
+  "next_member_offer_ms": 10000,
+
+  "session_silence_ms": 1800000,
+
+  "counts_as_a_play": { "proportion": 0.5, "milliseconds": 240000 }
 }
