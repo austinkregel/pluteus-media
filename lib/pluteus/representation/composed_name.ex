@@ -28,13 +28,14 @@ defmodule Pluteus.Representation.ComposedName do
   """
 
   alias Pluteus.Annotations.Annotation
+  alias Pluteus.Browse.Entries
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.WorkCreator
-  alias Pluteus.Ingest.Place
   alias Pluteus.Repo
 
   import Ecto.Query, only: [from: 2]
@@ -88,16 +89,18 @@ defmodule Pluteus.Representation.ComposedName do
   @doc """
   A composed name for each of the given res, keyed by identifier.
 
-  The agents every res is related to are named in one pass, so composing a page of
-  them costs a bounded number of queries however many there are.
+  What each res belongs to, what that is, and the agents it is related to are each read
+  for all of them at once, so composing a page of them costs a bounded number of queries
+  however many there are.
   """
   @spec for_many([Res.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
   def for_many([], _profile), do: %{}
 
   def for_many(res_list, %Profile{} = profile) do
-    works = Map.new(res_list, &{&1.id, Catalog.work_of(&1.id)})
-    agents = agents_of(works)
     targets = targets_of(res_list)
+    works = works_of(res_list, targets)
+    categories = res_list |> Enum.map(&(works[&1.id] || &1.id)) |> Entries.categories_of()
+    agents = agents_of(works)
 
     named =
       Resolution.resolve_many(
@@ -106,7 +109,8 @@ defmodule Pluteus.Representation.ComposedName do
       )
 
     Map.new(res_list, fn res ->
-      {res.id, compose(res, works[res.id], Map.get(agents, res.id, []), targets[res.id], named)}
+      category = categories[works[res.id] || res.id]
+      {res.id, compose(res, category, Map.get(agents, res.id, []), targets[res.id], named)}
     end)
   end
 
@@ -131,7 +135,7 @@ defmodule Pluteus.Representation.ComposedName do
   @spec category_noun(String.t() | nil) :: String.t() | nil
   def category_noun(category), do: Map.get(@category_nouns, category)
 
-  defp compose(%Res{kind: kind} = res, work_id, agent_ids, target_id, named)
+  defp compose(%Res{kind: kind} = res, category, agent_ids, target_id, named)
        when kind in [:address, :annotation] do
     # A region and a note are identified by what they are about, so the thing they
     # are about is the clause that carries them.
@@ -142,28 +146,21 @@ defmodule Pluteus.Representation.ComposedName do
       end
 
     [preposition(kind), about]
-    |> clause(head(res, work_id))
+    |> clause(head(res, category))
     |> with_agents(agent_ids, named)
     |> sentence()
   end
 
-  defp compose(%Res{} = res, work_id, agent_ids, _target_id, named) do
+  defp compose(%Res{} = res, category, agent_ids, _target_id, named) do
     res
-    |> head(work_id)
+    |> head(category)
     |> with_agents(agent_ids, named)
     |> sentence()
   end
 
   # The head is the category's noun where the res has one, and its kind's
   # otherwise. §6.3's example opens "A photograph", which is the category.
-  defp head(%Res{kind: kind} = res, work_id) do
-    category = category_of(res, work_id)
-
-    category_noun(category) || noun(kind)
-  end
-
-  defp category_of(%Res{id: id}, nil), do: Catalog.category_of(id, Place.category_scheme())
-  defp category_of(_res, work_id), do: Catalog.category_of(work_id, Place.category_scheme())
+  defp head(%Res{kind: kind}, category), do: category_noun(category) || noun(kind)
 
   defp preposition(:address), do: "of"
   defp preposition(:annotation), do: "on"
@@ -203,6 +200,30 @@ defmodule Pluteus.Representation.ComposedName do
   defp sentence(<<first::utf8, rest::binary>>),
     do: String.upcase(<<first::utf8>>) <> rest <> "."
 
+  # The work each res belongs to, or nil where it belongs to none, as `Catalog.work_of/1`
+  # answers it: a region belongs to its target's, and a note to none.
+  #
+  # A region's target may be an address itself, which is then a track and addresses the
+  # thing that carries it (`Pluteus.Catalog.Address`), so a second reading reaches the end.
+  defp works_of(res_list, targets) do
+    regions = for %Res{kind: :address, id: id} <- res_list, do: Map.fetch!(targets, id)
+    tracks = address_targets(regions)
+
+    reached =
+      Map.new(res_list, fn
+        %Res{kind: :address, id: id} ->
+          target = Map.fetch!(targets, id)
+          {id, Map.get(tracks, target, target)}
+
+        %Res{id: id} ->
+          {id, id}
+      end)
+
+    works = reached |> Map.values() |> Enum.uniq() |> Catalog.works_of_many()
+
+    Map.new(reached, fn {id, carrier} -> {id, works[carrier]} end)
+  end
+
   # A work's creators and the agents credited on it in force, which is what §6.3 reaches
   # for, so a name composed for a client says who the interface says. Both are gathered
   # for the whole page at once.
@@ -232,14 +253,21 @@ defmodule Pluteus.Representation.ComposedName do
     end)
   end
 
+  # What each region is of and each note is on.
   defp targets_of(res_list) do
-    for %Res{kind: kind, id: id} <- res_list, kind in [:address, :annotation], into: %{} do
-      {id, target_of(kind, id)}
-    end
+    regions = for %Res{kind: :address, id: id} <- res_list, do: id
+    notes = for %Res{kind: :annotation, id: id} <- res_list, do: id
+
+    Map.merge(address_targets(regions), annotation_targets(notes))
   end
 
-  defp target_of(:address, id), do: Catalog.get_address(id).target_id
+  defp address_targets([]), do: %{}
 
-  defp target_of(:annotation, id),
-    do: Repo.one(from a in Annotation, where: a.id == ^id, select: a.target_id)
+  defp address_targets(ids),
+    do: Map.new(Repo.all(from a in Address, where: a.id in ^ids, select: {a.id, a.target_id}))
+
+  defp annotation_targets([]), do: %{}
+
+  defp annotation_targets(ids),
+    do: Map.new(Repo.all(from a in Annotation, where: a.id in ^ids, select: {a.id, a.target_id}))
 end
