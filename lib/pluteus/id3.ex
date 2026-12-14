@@ -3,36 +3,24 @@ defmodule Pluteus.Id3 do
   Reads the frames of an MP3's leading ID3v2 tag, versions 2.2, 2.3 and 2.4 ([ID3v2.2],
   [ID3v2.3], [ID3v2.4]).
 
-  ffprobe passes a tag's text frames on as tags, and leaves out the binary ones. The one
-  that matters here is `UFID`, where a tagger keeps the identifier it gave the recording:
-  Picard writes the MusicBrainz recording identifier there and nowhere else, under the
-  owner `http://musicbrainz.org` (spec-05 §9.1). `TSRC`, the ISRC, is read here too, so
-  that an MP3's identifiers are read from the frames that carry them whatever ffprobe
-  names them.
+  `UFID` frames are read. Picard stores the MusicBrainz recording identifier in them under
+  the owner `http://musicbrainz.org` (spec-05 §9.1). `TSRC` (ISRC) is also read.
 
-  **Absent and unreadable are different answers.** A file with no ID3v2 tag at its head
-  states nothing: `:none`. A tag that is there and cannot be read is `{:error, why}`.
+  A file with no ID3v2 tag at its head yields `:none`. A tag that is present but cannot be
+  read yields `{:error, why}`.
 
-  **Only what the format defines exactly is read.** Unsynchronisation — over the whole tag
-  in 2.2 and 2.3, frame by frame in 2.4 — is undone, and a 2.4 frame's data length
-  indicator is stepped over. A frame that is compressed, encrypted or carries a group
-  identifier is listed as `:unsupported` rather than decoded, and asking for one is an
-  error naming it, so a frame this module cannot read is never mistaken for one the tag
-  does not carry. A 2.2 tag marked compressed is unsupported as a whole, as its document
-  directs a reader to ignore one.
+  Unsynchronisation is undone, and a 2.4 frame's data length indicator is skipped. A frame
+  that is compressed, encrypted or carries a group identifier is `:unsupported`, and asking
+  for one is an error naming it. A 2.2 tag marked compressed is unsupported as a whole.
 
-  A 2.2 tag names its frames with three characters, and the frames asked for here are
-  found under either name: `UFI` for `UFID`, `TRC` for `TSRC`.
+  In a 2.2 tag the frames are named `UFI` for `UFID` and `TRC` for `TSRC`. Both names are
+  read.
 
-  **A frame is listed under the identifier it carries.** The format allows capital letters
-  and digits, and taggers write others — `Date` is one found in the wild — while giving the
-  frame a size that reads correctly. Such a frame is listed as it is, since its
-  identifier does not affect where the next frame begins. One whose identifier is not
-  printable text at all means the frames are no longer being read where they begin, and
-  is an error.
+  A frame is listed under the identifier it carries, including identifiers outside capital
+  letters and digits. An identifier that is not printable ASCII is an error.
 
-  An appended tag, after the audio and marked by a footer, is not read: the tag is read
-  from the head of the file, where taggers put it.
+  An appended tag, after the audio and marked by a footer, is not read. Only the tag at the
+  head of the file is read.
   """
 
   import Bitwise
@@ -53,8 +41,8 @@ defmodule Pluteus.Id3 do
           | {:unsupported, String.t()}
 
   @doc """
-  How many bytes from the head of a file the leading tag occupies, read from the tag's
-  first ten bytes: what to read before `frames/1` can read the whole of it.
+  How many bytes from the head of a file the leading tag occupies, read from its first
+  ten bytes.
   """
   @spec tag_bytes(binary()) :: {:ok, pos_integer()} | :none | {:error, unreadable()}
   def tag_bytes(<<"ID3", _major, _revision, _flags, size::binary-4, _rest::binary>>) do
@@ -170,8 +158,7 @@ defmodule Pluteus.Id3 do
     end
   end
 
-  # The first flag byte is the frame's status — whether to keep it when the tag or file is
-  # altered, and whether it is read-only — which says nothing about how to read it.
+  # The first flag byte is the frame status. The body is read using the second flag byte.
   defp read_frames(
          <<id::binary-4, size::binary-4, _status, format, rest::binary>>,
          major,
@@ -223,9 +210,8 @@ defmodule Pluteus.Id3 do
   defp drop_length(<<_length::binary-4, data::binary>>), do: data
   defp drop_length(_short), do: :unsupported
 
-  # Unsynchronisation inserts a zero byte after every $FF that could be read as the start
-  # of a frame sync, and after every $FF already followed by one; removing the zero after
-  # every $FF undoes both.
+  # Unsynchronisation inserts a zero byte after each $FF followed by a byte whose top three
+  # bits are set, or by a zero byte. Removing the zero after every $FF reverses it.
   defp resynchronised(:unsupported), do: :unsupported
   defp resynchronised(bytes), do: :binary.replace(bytes, <<0xFF, 0x00>>, <<0xFF>>, [:global])
 
