@@ -2,11 +2,10 @@ defmodule Pluteus.Annotations.ToolVersion do
   @moduledoc """
   One build of one deriving tool.
 
-  spec-02 §4.2 requires `version` to distinguish any two builds that could
-  produce different numbers for the same input, which is why it is not a
-  semantic version chosen by hand and why its string carries no order.
-  `sequence` supplies the order: the order in which this system first recorded
-  each build. "Newer" in supersession and "before version X" both mean it.
+  spec-02 §4.2: `version` distinguishes any two builds that could produce different numbers
+  for the same input. Its string carries no order. `sequence` supplies the order in which
+  this system first recorded each build. "Newer" in supersession and "before version X"
+  both mean it.
   """
 
   use Ecto.Schema
