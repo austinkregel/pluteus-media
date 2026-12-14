@@ -3,39 +3,30 @@ defmodule Pluteus.Archive do
   Lists what an archive holds and reads one entry out of it, with `bsdtar`
   (spec-04 §5.3, [spec-10] §12.1).
 
-  Top-level rather than under `Pluteus.Ingest`, because both ends of the system need it:
-  identification corroborates a comic archive from its entries, and §12.1's page reader
-  extracts page *n* to make an image profile. The presentation layer must not reach into
-  ingest to do that.
+  Identification corroborates a comic archive from its entries, and §12.1's page reader
+  extracts page *n* to make an image profile.
 
   **A container's bytes say nothing about what it holds.** A `.cbz` identifies as
-  `x-fmt/263`, which is any ZIP, and a `.cbr` as `fmt/613`, which is any RAR. So the format
-  cannot say a file is a comic, and mapping either to a class would make every archive in
-  the house one. What the entries are is the only evidence there is.
+  `x-fmt/263`, which is any ZIP, and a `.cbr` as `fmt/613`, which is any RAR. The entries
+  are the only evidence of what an archive holds.
 
-  The entries are read by name, which is weaker than reading bytes and is what is
-  available: identifying 200 entries by their content means extracting 200 files, and
-  §4.5's prohibition is on consulting a *holding's* name for its own format rather than on
-  reading the names an archive states about itself.
+  The entries are read by name. §4.5 prohibits consulting a *holding's* name for its own
+  format; the names an archive states about itself are read.
 
-  This parses arbitrary bytes from the inbox in a child process of the application, as
-  probing and identification do, so spec-04 §11 governs it. An archive from the inbox may
-  declare any number of entries of any length, so `bsdtar`'s output is read through a port
-  under a byte ceiling and a deadline, and the ceiling refuses it while it is still
-  arriving rather than once it is all in memory.
+  This parses arbitrary bytes from the inbox in a child process of the application
+  (spec-04 §11). `bsdtar`'s output is read through a port under a byte ceiling and a
+  deadline, and the ceiling refuses output while it is still arriving.
   """
 
   alias Pluteus.Storage
 
-  # Beyond this an archive is not a comic whatever its entries say, and reading further
-  # buys nothing. The longest comic in a household is a few hundred pages.
+  # Archives declaring more entries than this are refused.
   @entry_ceiling 5_000
 
-  # One listing line is a path, and a path is bounded by the filesystem's own limit.
+  # Bytes of listing output: 5,000 paths of up to 4,096 bytes each.
   @listing_ceiling 5_000 * 4_096
 
-  # Long enough for a spinning disk to seek through a large archive's directory, short
-  # enough that an archive crafted to make `bsdtar` wait does not hold the stage forever.
+  # Milliseconds before `bsdtar` is abandoned.
   @deadline 30_000
 
   @typedoc """
@@ -50,16 +41,12 @@ defmodule Pluteus.Archive do
 
   @doc """
   The names an archive holds, excluding the directories it declares.
-
-  A directory is not an entry anyone can read: the owner's own `.cbz` holds `images/`
-  alongside its pages, and counting it would make a 200-page comic 201 pages long.
   """
   @spec entries(String.t()) :: {:ok, [String.t()]} | {:error, refusal()}
   def entries(location), do: location |> Storage.path() |> entries_file()
 
   @doc """
-  The same, of an archive read where it lies rather than at a location: a file still in
-  the inbox is not the deployment's yet and has none.
+  The same, for an archive at a path.
   """
   @spec entries_file(Path.t()) :: {:ok, [String.t()]} | {:error, refusal()}
   def entries_file(path) do
@@ -83,16 +70,13 @@ defmodule Pluteus.Archive do
   @doc """
   The bytes of one entry, refused where it is longer than `limit`.
 
-  The limit is the caller's because what is too long depends on what the entry is for: a
-  metadata document that will be parsed is a few kilobytes, and a page that will be
-  re-encoded is megabytes. An entry that exceeds it is refused rather than truncated,
-  since half a document is not a document.
+  The limit is the caller's. An entry longer than it is refused, not truncated.
   """
   @spec read(String.t(), String.t(), pos_integer()) :: {:ok, binary()} | {:error, refusal()}
   def read(location, entry, limit), do: read_file(Storage.path(location), entry, limit)
 
   @doc """
-  The same, of an archive read where it lies rather than at a location.
+  The same, for an archive at a path.
   """
   @spec read_file(Path.t(), String.t(), pos_integer()) :: {:ok, binary()} | {:error, refusal()}
   def read_file(path, entry, limit), do: bounded(["-xOf", path, entry], limit)
