@@ -101,6 +101,17 @@ defmodule Pluteus.Continuity.RegistryTest do
     assert Registry.inactivity_period_ms() > Registry.reporting_interval_ms()
   end
 
+  test "a play is a stated proportion of a recording, or a stated length of it" do
+    assert %{"proportion" => proportion, "milliseconds" => enough} = Registry.counts_as_a_play()
+    assert proportion > 0 and proportion <= 1
+    assert is_integer(enough) and enough > 0
+  end
+
+  test "a silent player is taken to be playing for a stated time after its recording ends" do
+    assert is_integer(Registry.session_silence_ms())
+    assert Registry.session_silence_ms() > Registry.reporting_interval_ms()
+  end
+
   defp thresholds do
     for category <- Registry.categories(), into: %{} do
       {category, Registry.resume_threshold(category)}
