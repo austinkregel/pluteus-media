@@ -22,6 +22,13 @@ defmodule Pluteus.Ingest.PlayThrough do
   padding of the tag at a file's head is zeros too, and is not counted. Uncompressed sound
   holds zeros wherever it is silent, so one that states no length says nothing either way.
 
+  ## Sound its file does not lead to
+
+  A FLAC can hold all of its sound where its header does not say it is
+  (`Pluteus.Ingest.FlacBlocks`). Nothing of it plays and nothing of it is missing, so one
+  found short is decoded from where its sound is, and is said to be misplaced where that
+  plays for the stated length.
+
   Due work is found from recorded state: every recording nothing has been decoded from,
   with no uncleared finding at this stage holding it back.
   """
@@ -34,6 +41,7 @@ defmodule Pluteus.Ingest.PlayThrough do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FlacBlocks
   alias Pluteus.Ingest.Forensics
   alias Pluteus.Ingest.Streams
   alias Pluteus.Ingest.WaveHeader
@@ -63,6 +71,7 @@ defmodule Pluteus.Ingest.PlayThrough do
 
     * `:whole` — it plays for as long as it says
     * `:short` — less of it plays than it says there is, its end missing or parts of it
+    * `:misplaced` — all of it is there, and its file does not lead to it
     * `:unwritten` — it states no length, and part of it was never written
     * `:unstated` — it states no length, and nothing says it is not whole
     * `{:not_played, why}` — the file is not the one on record, so nothing was recorded
@@ -70,6 +79,7 @@ defmodule Pluteus.Ingest.PlayThrough do
   @type outcome ::
           :whole
           | :short
+          | :misplaced
           | :unwritten
           | :unstated
           | {:not_played, atom()}
@@ -164,17 +174,31 @@ defmodule Pluteus.Ingest.PlayThrough do
     stated_ms = stated_ms(acquisition, path, said)
     bytes = if suspect?(stated_ms, decoded_ms), do: Forensics.examine(path)
 
+    misplaced =
+      if stated_ms != nil and short?(stated_ms, decoded_ms), do: misplaced(path, stated_ms)
+
     %{
       decoded_ms: decoded_ms,
       stated_ms: stated_ms,
       bytes: bytes,
+      misplaced: misplaced,
       complaints: complaints(said),
-      outcome: outcome(acquisition, stated_ms, decoded_ms, bytes)
+      outcome:
+        if(misplaced, do: :misplaced, else: outcome(acquisition, stated_ms, decoded_ms, bytes))
     }
   end
 
   defp suspect?(nil, _decoded_ms), do: true
   defp suspect?(stated_ms, decoded_ms), do: short?(stated_ms, decoded_ms)
+
+  # Where all of the stated sound is, if it is somewhere the file does not lead to. A file
+  # can have lost its end as well, and is then short as any other is.
+  defp misplaced(path, stated_ms) do
+    if from = FlacBlocks.sound_beyond(path) do
+      {sound_ms, _said} = decode!(path, ["-skip_initial_bytes", "#{from}", "-f", "flac"])
+      if not short?(stated_ms, sound_ms), do: %{from: from, ms: sound_ms}
+    end
+  end
 
   defp outcome(acquisition, nil, _decoded_ms, bytes) do
     if bytes["empty"] >= @unwritten_bytes and not uncompressed?(acquisition),
@@ -212,12 +236,14 @@ defmodule Pluteus.Ingest.PlayThrough do
   # before it, so a gap in the file's own timestamps is not counted as sound. Progress is
   # written to a file of its own, so what ffmpeg says is all there is on its output. ffmpeg
   # fails a file most of whose frames are damaged, and how much of one plays is the question
-  # here, so no share of them is too many.
-  defp decode!(path) do
+  # here, so no share of them is too many. `reading` is how the file is to be read, where
+  # that is not how it says to.
+  defp decode!(path, reading \\ []) do
     progress = Path.join(System.tmp_dir!(), "play-#{UUIDv7.generate()}.txt")
 
     args =
       ~w(-nostdin -nostats -loglevel level+warning -max_error_rate 1 -threads 1) ++
+        reading ++
         ["-i", path, "-map", "0:a:0", "-af", "asetpts=N/SR/TB"] ++
         ["-progress", progress, "-f", "null", "-"]
 
@@ -284,6 +310,8 @@ defmodule Pluteus.Ingest.PlayThrough do
           "stated_ms" => heard.stated_ms,
           "decoded_ms" => heard.decoded_ms,
           "bytes" => heard.bytes,
+          "sound_from" => heard.misplaced[:from],
+          "sound_ms" => heard.misplaced[:ms],
           "said" => heard.complaints
         }
         |> Map.reject(fn {_key, value} -> value in [nil, ""] end)
@@ -291,6 +319,7 @@ defmodule Pluteus.Ingest.PlayThrough do
   end
 
   defp kind(:short), do: "recording_cut_short"
+  defp kind(:misplaced), do: "recording_sound_misplaced"
   defp kind(:unwritten), do: "recording_partly_unwritten"
 
   @doc """
