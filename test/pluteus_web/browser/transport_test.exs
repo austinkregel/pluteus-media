@@ -2,9 +2,9 @@ defmodule PluteusWeb.Browser.TransportTest do
   @moduledoc """
   The transport as a browser plays through it ([spec-10] §12.3).
 
-  What is asserted here is what the hook draws as the element plays and what reaches the
-  element from the page beside it, neither of which a rendered page carries: the server
-  renders the bar once and the client moves it.
+  The hook draws the bar as the element plays and passes on what reaches the element from
+  the page beside it; a rendered page carries neither: the server renders the bar once and
+  the client moves it.
   """
 
   use PluteusWeb.BrowserCase
