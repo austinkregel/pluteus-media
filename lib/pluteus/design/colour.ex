@@ -4,22 +4,17 @@ defmodule Pluteus.Design.Colour do
   need (A.2.1, A.2.4, A.2.5).
 
   A.2.5 pins both: the APCA algorithm at `0.0.98G-4g` as implemented in `apca-w3`
-  0.1.9, and WCAG 2's relative-luminance formula as the conformance floor. Two
-  instruments rather than one, because A.2.4 is explicit that "the WCAG 2 formula
-  is known to overstate contrast between dark colours and this interface is
-  dark-first", while §1.4.3 and §1.4.11 are what conformance is claimed against.
+  0.1.9, and WCAG 2's relative-luminance formula as the conformance floor. The
+  conformance claims are made against WCAG 2 (§1.4.3, §1.4.11).
 
-  **This is an implementation of a pinned algorithm, not a choice of algorithm.**
-  It is calibrated against the two figures the annex publishes — step 11 at Lc 60.5
-  and step 12 at Lc 95.5 against step 02 — which is what `colour_test.exs` asserts
-  before anything else trusts it. A.2.4 records that the four floors "are the
-  deployment's own, informed by APCA, and are not a conformance claim against it",
-  because APCA's thresholds are not published in a versioned normative document.
+  The APCA algorithm is the pinned one (A.2.5). It is calibrated against the two figures
+  the annex publishes: step 11 at Lc 60.5 and step 12 at Lc 95.5 against step 02. A.2.4
+  records that the four floors are the deployment's own, informed by APCA, and are not a
+  conformance claim against it.
 
   Colour is authored in OKLCH with an sRGB fallback, never computed by the build
-  (A.2.1). These conversions exist to *check* the authored pairs agree and to
-  derive the contexts the annex leaves to derivation, not to generate the values a
-  person reads.
+  (A.2.1). These conversions check the authored pairs and derive the contexts the annex
+  leaves to derivation.
   """
 
   @typedoc "Red, green and blue, each 0 to 255."
@@ -28,10 +23,8 @@ defmodule Pluteus.Design.Colour do
   @doc """
   An OKLCH triple as sRGB, and whether it fell inside the gamut.
 
-  Lightness is 0 to 1, chroma is absolute, hue is degrees. A colour outside sRGB
-  is reported rather than silently clipped, because A.2.1 requires gamut mapping to
-  reduce chroma at constant lightness and hue — which `fit_chroma/3` does — and a
-  clipped channel changes hue as well as chroma.
+  Lightness is 0 to 1, chroma is absolute, hue is degrees. A colour outside sRGB is
+  reported as `:out_of_gamut`. Gamut mapping is `fit_chroma/3` (A.2.1).
   """
   @spec oklch(float(), float(), float()) :: {srgb(), :in_gamut | :out_of_gamut}
   def oklch(lightness, chroma, hue) do
@@ -56,9 +49,7 @@ defmodule Pluteus.Design.Colour do
   The largest chroma at this lightness and hue that stays inside sRGB, at most
   `chroma`.
 
-  A.2.1: "Gamut mapping MUST reduce chroma at constant lightness and hue." Reducing
-  lightness instead would break A.2.6's invariant, which is that one lightness
-  across every hue holds measured contrast roughly constant.
+  Reduces chroma at constant lightness and hue (A.2.1).
   """
   @spec fit_chroma(float(), float(), float()) :: float()
   def fit_chroma(lightness, chroma, hue) do
@@ -81,8 +72,8 @@ defmodule Pluteus.Design.Colour do
   @doc """
   APCA lightness contrast, `Lc`, of text on a background.
 
-  Signed in the algorithm and returned as a magnitude here, because A.2.4's floors
-  are stated as magnitudes and polarity is carried by which argument is which.
+  Signed in the algorithm, returned as a magnitude here. Polarity is carried by argument
+  order.
   """
   @spec lc(srgb(), srgb()) :: float()
   def lc(text, background) do
@@ -136,8 +127,7 @@ defmodule Pluteus.Design.Colour do
   defp transfer(u) when u <= 0.0031308, do: 12.92 * u
   defp transfer(u), do: 1.055 * :math.pow(u, 1 / 2.4) - 0.055
 
-  # [WCAG22]'s own decoding, which is the sRGB piecewise transfer function and not
-  # APCA's simple power curve. The two instruments do not share this step.
+  # [WCAG22]'s decoding: the sRGB piecewise transfer function, not APCA's power curve.
   defp relative_luminance({r, g, b}) do
     0.2126 * decode(r) + 0.7152 * decode(g) + 0.0722 * decode(b)
   end
@@ -148,7 +138,7 @@ defmodule Pluteus.Design.Colour do
   end
 
   # APCA 0.98G-4g. The coefficients, exponents, scale and offsets are the pinned
-  # algorithm's; none of them is a value this deployment chose.
+  # algorithm's.
   defp apca_luminance({r, g, b}) do
     0.2126729 * :math.pow(r / 255, 2.4) +
       0.7151522 * :math.pow(g / 255, 2.4) +
@@ -158,7 +148,7 @@ defmodule Pluteus.Design.Colour do
   defp soft_clamp_black(y) when y < 0.022, do: y + :math.pow(0.022 - y, 1.414)
   defp soft_clamp_black(y), do: y
 
-  # Light text on a dark background, which is this interface's ordinary case.
+  # Light text on a dark background.
   defp sapc(text_y, background_y) when background_y < text_y do
     contrast = (:math.pow(background_y, 0.65) - :math.pow(text_y, 0.62)) * 1.14
 
