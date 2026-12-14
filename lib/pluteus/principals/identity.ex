@@ -1,12 +1,8 @@
 defmodule Pluteus.Principals.Identity do
   @moduledoc """
-  The `(issuer, subject)` composite an OIDC provider knows a principal by.
-
-  §10.1 forbids keying on `subject` alone, which is unique only within its
-  issuer. It also forbids keying anything else on the composite: every reference
-  in the system is to the principal's own identifier, which is why an issuer
-  changing — a provider migration, a realm rename, a move off a hosted provider
-  — is a write to this table and nothing more.
+  The `(issuer, subject)` composite an OIDC provider knows a principal by (§10.1). A
+  `subject` is unique only within its issuer, so the pair is keyed. Every other reference
+  in the system is to the principal's own identifier.
   """
 
   use Ecto.Schema
