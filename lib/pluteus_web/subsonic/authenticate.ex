@@ -1,23 +1,25 @@
 defmodule PluteusWeb.Subsonic.Authenticate do
   @moduledoc """
-  Authenticates a request on the OpenSubsonic surface by client key
+  Authenticates a request on the OpenSubsonic surface by app password
   (spec-07 §3.2, §6.1).
 
   The request must first have come through the proxy; nothing else about it is
   read until then. A client asking for a protocol newer than this server speaks
-  is answered 30 before its credential is read: what it would do with the answer
-  is not this server's to guess.
+  is answered 30 before its credential is read.
 
-  A key may arrive in an `X-API-Key` header instead of the query string, which
-  keeps it out of the access logs §8 warns of. A header is unambiguous, so a
-  username or password the client sent beside it is ignored rather than
-  refused: a client with no field for a key, and no way to leave its password
-  field empty, is otherwise shut out over a value this deployment never reads.
+  An app password is accepted in each place the protocol has for one:
 
-  Otherwise, in this order: a password or a salted token is refused with error
-  42, since the deployment holds no password to check one against; `u` given
-  with `apiKey` with error 43; no key with error 10; and a key no device holds,
-  whose device is revoked, or whose principal is retired, with error 44.
+  - in an `X-API-Key` header, where anything else the client sent to authenticate
+    with is ignored, since some clients cannot leave those fields empty;
+  - as `apiKey`, with no username beside it;
+  - as `p` with the username as `u`, written out or in hexadecimal after `enc:`;
+  - as `t`, which is `md5(password + salt)`, with the salt as `s` and the username
+    as `u`.
+
+  Two of them at once answer error 43 and none of them error 10. A key that is no
+  app password answers 44, and a username and app password that do not belong
+  together answer 40, which clients take as the cue to ask for them again. A
+  revoked app password, and one whose principal is retired, answer the same.
   """
 
   @behaviour Plug
@@ -75,43 +77,69 @@ defmodule PluteusWeb.Subsonic.Authenticate do
     case get_req_header(conn, "x-api-key") do
       [key] -> {:key, key}
       [] -> offered(conn.params)
-      _several -> {:refuse, 43, "Multiple conflicting authentication mechanisms provided"}
+      _several -> conflicting()
     end
   end
 
-  defp offered(params) do
-    cond do
-      Map.has_key?(params, "p") or Map.has_key?(params, "t") ->
-        {:refuse, 42, "Provided authentication mechanism not supported: use apiKey"}
+  defp offered(%{"apiKey" => key} = params) do
+    if Enum.any?(~w(u p t s), &Map.has_key?(params, &1)),
+      do: conflicting(),
+      else: {:key, key}
+  end
 
-      Map.has_key?(params, "u") and Map.has_key?(params, "apiKey") ->
-        {:refuse, 43, "Multiple conflicting authentication mechanisms provided"}
+  defp offered(%{"p" => _, "t" => _}), do: conflicting()
 
-      Map.has_key?(params, "apiKey") ->
-        {:key, params["apiKey"]}
+  defp offered(%{"u" => username, "p" => password}),
+    do: {:username, username, {:password, written_out(password)}}
 
-      true ->
-        {:refuse, 10, "Required parameter is missing: apiKey"}
+  defp offered(%{"u" => username, "t" => token, "s" => salt}),
+    do: {:username, username, {:token, token, salt}}
+
+  defp offered(%{"u" => _, "t" => _}), do: missing("s")
+  defp offered(%{"u" => _}), do: missing("p")
+  defp offered(%{"p" => _}), do: missing("u")
+  defp offered(%{"t" => _}), do: missing("u")
+  defp offered(_params), do: missing("u")
+
+  # A value after `enc:` that is not hexadecimal is taken as written, since a password
+  # may begin with those characters.
+  defp written_out("enc:" <> hexadecimal = password) do
+    case Base.decode16(hexadecimal, case: :mixed) do
+      {:ok, written} -> written
+      :error -> password
     end
   end
+
+  defp written_out(password), do: password
+
+  defp conflicting, do: {:refuse, 43, "Multiple conflicting authentication mechanisms provided"}
+
+  defp missing(parameter), do: {:refuse, 10, "Required parameter is missing: #{parameter}"}
 
   defp authenticate(conn, {:refuse, code, message}), do: refuse(conn, code, message)
 
-  # A key names one credential, and the request acts as that credential's
-  # principal and no other (spec-07 §3.3, §3.4). The credential is assigned
-  # because what the request may do is recorded on it (spec-06 §4.2), and a
-  # revoked one is refused whatever else its device holds (§4.1).
   defp authenticate(conn, {:key, key}) do
-    case Principals.for_key(key) do
-      {:ok, %{principal: principal, device: device, credential: credential}} ->
-        conn
-        |> assign(:principal, principal)
-        |> assign(:device, device)
-        |> assign(:credential, credential)
-
-      {:error, :invalid_key} ->
-        refuse(conn, 44, "Invalid API key")
+    case Principals.for_app_password(key) do
+      {:ok, signed_in} -> acting_as(conn, signed_in)
+      {:error, :invalid} -> refuse(conn, 44, "Invalid API key")
     end
+  end
+
+  defp authenticate(conn, {:username, username, proof}) do
+    case Principals.for_username(username, proof) do
+      {:ok, signed_in} -> acting_as(conn, signed_in)
+      {:error, :invalid} -> refuse(conn, 40, "Wrong username or password")
+    end
+  end
+
+  # An app password names one credential, and the request acts as that credential's
+  # principal and no other (spec-07 §3.3). What the request may do is recorded on the
+  # credential (spec-06 §4.2).
+  defp acting_as(conn, %{principal: principal, device: device, credential: credential}) do
+    conn
+    |> assign(:principal, principal)
+    |> assign(:device, device)
+    |> assign(:credential, credential)
   end
 
   defp refuse(conn, code, message), do: conn |> Response.error(code, message) |> halt()
