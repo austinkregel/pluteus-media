@@ -31,12 +31,14 @@ defmodule Pluteus.Presentation.Generate do
   alias Pluteus.Ingest.Registry, as: Formats
   alias Pluteus.Ingest.Streams
   alias Pluteus.Presentation
+  alias Pluteus.Presentation.Cues
   alias Pluteus.Presentation.Orientation
   alias Pluteus.Presentation.Registry
   alias Pluteus.Presentation.Text
   alias Pluteus.Presentation.Tiles
   alias Pluteus.Presentation.Waveform
   alias Pluteus.Storage
+  alias Pluteus.Surfaces.Registry, as: Surfaces
 
   # ffmpeg takes a thread per core by default. The queue that runs generation already
   # bounds how many of these happen at once, and a derivative of one still image has no
@@ -83,7 +85,8 @@ defmodule Pluteus.Presentation.Generate do
     pyramid: "1",
     key_frame: "1",
     image: "1",
-    text: "4"
+    text: "4",
+    text_track: "2"
   }
 
   @doc """
@@ -106,13 +109,14 @@ defmodule Pluteus.Presentation.Generate do
   # The family is read off what the profile declares about itself rather than from its
   # name, so a registry that renames a profile does not need this to change. A waveform
   # states a point count or a rate, a key frame states where to take it, a sheet states
-  # its tiling, and an image states only a width. The three text artefacts are one
-  # reading of the publication, told apart by name.
+  # its tiling, a text track states the format of its cues, and an image states only a
+  # width. The three text artefacts are one reading of the publication, told apart by name.
   defp family(%{"points" => _}), do: :waveform
   defp family(%{"points_per_second" => _}), do: :waveform
   defp family(%{"tile_columns" => _}), do: :trickplay
   defp family(%{"tile_size" => _}), do: :pyramid
   defp family(%{"proportion" => _}), do: :key_frame
+  defp family(%{"cue_format" => _}), do: :text_track
   defp family(%{"width" => _}), do: :image
   defp family(%{"name" => "text-extracted"}), do: {:text, :extracted}
   defp family(%{"name" => "text-word-positions"}), do: {:text, :word_positions}
@@ -125,9 +129,10 @@ defmodule Pluteus.Presentation.Generate do
       :trickplay -> trickplay(subject_id, declared, source)
       :pyramid -> pyramid(subject_id, declared, source)
       :key_frame -> key_frame(subject_id, declared, source)
-      # The one family a page may be asked for: a graded width of page *n*. The others
-      # are of the holding and have no page, so an ordinal reaches them and they ignore it.
+      # An ordinal is a page of an image and a track of a file's subtitles. The other
+      # families are of the whole holding and take none.
       :image -> image(subject_id, declared, source, ordinal)
+      :text_track -> text_track(subject_id, declared, source, ordinal)
       {:text, artefact} -> text(subject_id, declared, source, artefact)
       nil -> {:refused, :no_generator}
     end
@@ -431,6 +436,151 @@ defmodule Pluteus.Presentation.Generate do
     else
       false -> {:refused, :shorter_than_one_interval}
       {:error, kind, detail} -> failed(subject_id, profile, 0, location, kind, detail)
+    end
+  end
+
+  # §11.5. The ordinal is the track's place among every subtitle track the file carries,
+  # tracks of pictures included.
+  defp text_track(subject_id, declared, %Asset{} = source, ordinal) do
+    case subtitle_tracks(source) do
+      {:ok, tracks} ->
+        case Enum.find(tracks, &(&1.ordinal == ordinal)) do
+          nil ->
+            {:refused, :no_such_track}
+
+          %{pictures?: true} ->
+            {:refused, :track_of_pictures}
+
+          asked ->
+            others = unread(subject_id, declared, source, List.delete(tracks, asked))
+            lifted(subject_id, declared, source, asked, others)
+        end
+
+      {:error, kind, detail} ->
+        untracked(subject_id, declared, ordinal, kind, detail)
+    end
+  end
+
+  defp subtitle_tracks(source) do
+    with {:ok, probe} <- probed(source) do
+      tracks =
+        probe
+        |> Map.fetch!("streams")
+        |> Enum.filter(&(&1["codec_type"] == "subtitle"))
+        |> Enum.with_index(fn stream, ordinal ->
+          codec = Map.fetch!(stream, "codec_name")
+
+          %{
+            ordinal: ordinal,
+            index: Map.fetch!(stream, "index"),
+            codec: codec,
+            pictures?: Surfaces.image_subtitle?(codec)
+          }
+        end)
+
+      {:ok, tracks}
+    end
+  end
+
+  # Finding one track reads the whole file, so every text track neither held nor failed is
+  # read in the same pass.
+  defp unread(subject_id, declared, source, tracks) do
+    %{held: held, failed: failed} =
+      Presentation.ordinals(subject_id, Map.fetch!(declared, "name"))
+
+    Enum.reject(tracks, fn %{ordinal: ordinal} = track ->
+      track.pictures? or MapSet.member?(failed, ordinal) or
+        (is_map_key(held, ordinal) and Presentation.current?(held[ordinal], source.digest))
+    end)
+  end
+
+  # ffmpeg stops at the first track it cannot read, so where a pass over several fails the
+  # one asked for is read by itself.
+  defp lifted(subject_id, declared, source, asked, others) do
+    scripts =
+      for track <- [asked | others],
+          do: {track, working(subject_id, declared, track.ordinal, "ass")}
+
+    lifted =
+      with :ok <- lift(subject_id, source, scripts) do
+        for {track, script} <- scripts,
+            do: converted(subject_id, declared, source, track, script)
+      end
+
+    for {_track, script} <- scripts, do: Storage.delete(script)
+
+    case lifted do
+      [made | _others] -> made
+      {:error, _, _} when others != [] -> lifted(subject_id, declared, source, asked, [])
+      {:error, kind, detail} -> untracked(subject_id, declared, asked.ordinal, kind, detail)
+    end
+  end
+
+  defp untracked(subject_id, declared, ordinal, kind, detail) do
+    location = working(subject_id, declared, ordinal, "vtt")
+    failed(subject_id, Map.fetch!(declared, "name"), ordinal, location, kind, detail)
+  end
+
+  # An SSA or ASS track is copied, which keeps its header. Any other codec is written as ASS.
+  # Times are the file's own, as a browser's are: a file may not begin at nought.
+  defp lift(subject_id, source, [{_track, first} | _rest] = scripts) do
+    first |> Storage.path() |> Path.dirname() |> File.mkdir_p!()
+
+    outputs =
+      Enum.flat_map(scripts, fn {track, script} ->
+        codec = if track.codec in ["ass", "ssa"], do: "copy", else: "ass"
+
+        ["-map", "0:#{track.index}", "-c:s", codec] ++
+          @threads ++ ["-f", "ass", Storage.path(script)]
+      end)
+
+    args =
+      ~w(-loglevel error -nostdin -y -copyts -i) ++ [Storage.path(source.location) | outputs]
+
+    case System.cmd("ffmpeg", args, stderr_to_stdout: true) do
+      {_output, 0} ->
+        :ok
+
+      {output, status} ->
+        {:error, unread_kind(subject_id, source), %{status: status, output: output}}
+    end
+  end
+
+  # ffmpeg stops on a subtitle file of its own that is neither UTF-8 nor UTF-16.
+  defp unread_kind(subject_id, source) do
+    with {:companion, "subtitles"} <- Presentation.classification(subject_id),
+         false <- source.location |> Storage.path() |> File.read!() |> String.valid?() do
+      "subtitles_not_utf8"
+    else
+      _a_video_or_utf8 -> "subtitles_not_read"
+    end
+  end
+
+  defp converted(subject_id, declared, source, track, script) do
+    location = working(subject_id, declared, track.ordinal, "vtt")
+
+    with {:ok, %{text: text, cues: cues}} <- cues(File.read!(Storage.path(script))),
+         :ok <- write(location, text),
+         {:ok, measured} <- measure(location) do
+      record(subject_id, declared, source, location, measured, %{
+        width: nil,
+        height: nil,
+        ordinal: track.ordinal,
+        descriptor: %{"cues" => cues, "codec" => track.codec}
+      })
+    else
+      {:error, kind, detail} ->
+        profile = Map.fetch!(declared, "name")
+        failed(subject_id, profile, track.ordinal, location, kind, detail)
+    end
+  end
+
+  defp cues(script) do
+    if String.valid?(script) do
+      with {:error, what} <- Cues.webvtt(script),
+           do: {:error, "subtitles_not_understood", %{reason: what}}
+    else
+      {:error, "subtitles_not_utf8", %{}}
     end
   end
 
