@@ -5,8 +5,7 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
   Archive's file list states for each file (spec-05 §5.7).
 
   Against a real HTTP server on this host laid out as the publisher and the Internet
-  Archive lay out a dump, because what is under test is what they state and what the
-  fetch makes of it.
+  Archive lay out a dump, so the fetch acts on what they state.
 
   A verified snapshot is imported whole or not at all (spec-05 §5.7, §9.3). Not async:
   an import exchanges the `open_library` schema itself, which no other test may be
