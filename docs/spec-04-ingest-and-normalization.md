@@ -667,6 +667,16 @@ nothing else. The evidence, nearest first:
 The nearer statement wins: a recording tagged as a podcast sitting under the
 television directory is still a podcast.
 
+A document about a holding — an `episodedetails`, a `movie` — speaks for the file it is
+named after, and one named after no file there for the only file in its directory that is
+not a companion. Beside several files, the one it is about is not stated, and it speaks
+for none of them. A document about what the files belong to — an `album`, a `tvshow` —
+speaks for every file in its directory, and its title is the album's or the show's and
+not any file's.
+
+A document that speaks for a file and cannot be read is a finding naming it, and the file
+is not taken (§4.3) or placed (§4.8) until the document reads or is gone.
+
 A companion is decided by what it is: §4.6 establishes a companion's kind from the
 file, and the kind is its category.
 
@@ -1258,6 +1268,10 @@ same thing on every pass.
     its sound after it, is a finding that its sound is misplaced, carrying where the
     sound begins, and is not one that any is missing. One that has lost some of its
     sound as well is a finding that it is.
+55. One episode's metadata document says nothing of the other episodes in its
+    directory, and an album's title is read as the title of no file beside it. A
+    document that speaks for a file and cannot be read is a finding naming it, and
+    the file waits for it.
 
 ---
 
