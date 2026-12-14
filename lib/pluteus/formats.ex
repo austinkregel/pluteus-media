@@ -2,16 +2,12 @@ defmodule Pluteus.Formats do
   @moduledoc """
   Identifies the format of stored bytes against PRONOM (spec-03 §6).
 
-  An intact file in a format nothing can decode is lost as thoroughly as a
-  corrupt one, so format is tracked in its own right. Identification reads the
-  bytes: Siegfried is run over the file and only a match its signatures found in
-  the content is accepted. A match on the filename's extension alone is not an
-  identification, since the same name can hold anything; such a file, and one
-  Siegfried cannot place at all, is recorded as `"UNKNOWN"` — PRONOM's own term
-  — so that it stays visible in a report of holdings by format.
+  Siegfried (`sf`) is run over the file. A match is accepted only where a signature
+  was found in the content. A match on the file extension alone, and a file Siegfried
+  cannot place, is `"UNKNOWN"`, PRONOM's own term.
 
-  No Elixir package performs PRONOM identification, so this is an
-  out-of-process call to the `sf` binary the image installs.
+  No Elixir package performs PRONOM identification. The `sf` binary the image installs
+  is run as a separate process.
   """
 
   alias Pluteus.Storage
@@ -21,14 +17,13 @@ defmodule Pluteus.Formats do
   @doc """
   The PRONOM identifier of the bytes at a location.
 
-  Returns an error, and never a guess, where the bytes cannot be read.
+  Returns `{:error, reason}` where the bytes cannot be read.
   """
   @spec identify(String.t()) :: {:ok, String.t()} | {:error, term()}
   def identify(location), do: location |> Storage.path() |> identify_file()
 
   @doc """
-  Identifies a file that is not at a location, which is how a file still in the inbox is
-  read: it is not the deployment's yet and has no location until it is.
+  Identifies a file that is not at a location, such as a file still in the inbox.
   """
   @spec identify_file(Path.t()) :: {:ok, String.t()} | {:error, term()}
   def identify_file(path) do
@@ -48,11 +43,8 @@ defmodule Pluteus.Formats do
 
   # What PRONOM's signatures answer for one file.
   defp match(path) do
-    # Siegfried writes its report to standard output and its complaints to standard
-    # error, and the two are kept apart: merged, a complaint about the file lands in
-    # front of the JSON and the parse raises instead of the report being read. What a
-    # complaint says is in the report as well, under `errors`, which is where the
-    # clause below reads it from.
+    # The report is read from standard output. A complaint about the file is in the report
+    # under `errors`, and from_report/1 reads it there.
     case System.cmd(siegfried!(), ["-json", path]) do
       {report, 0} -> report |> Jason.decode!() |> from_report()
       {output, status} -> {:error, {:siegfried, status, String.trim(output)}}
