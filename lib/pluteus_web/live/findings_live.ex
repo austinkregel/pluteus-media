@@ -665,25 +665,16 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # §5.2's eight states, with A.8.8's marker for each of the seven that has one. It is
-  # here because this is the surface a person comes to when something is not as they
-  # expected, and the difference between *nobody looked* and *a tool tried and could
-  # not* is the difference between waiting and acting.
-  #
-  # *Held* carries no marker, which A.8.8 makes an invariant rather than a convention: the
-  # value being there is what every other state is measured against. Its row keeps the
-  # marker's width empty, so the names stand in one column.
+  # §5.2's eight states, each with its marker (A.8.8). *Held* has none, and its row keeps the
+  # marker's width empty so the names line up.
   attr :states, :list, required: true
 
   defp vocabulary(assigns) do
     ~H"""
     <section id="findings-vocabulary" aria-labelledby="vocabulary-heading" class="mt-10">
-      <h2 id="vocabulary-heading" class="mb-1 text-title-md font-medium text-on-surface-strong">
+      <h2 id="vocabulary-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
         The eight states a value can be in
       </h2>
-      <p class="mb-3 text-body-sm text-on-surface-muted">
-        No surface may render two of them alike.
-      </p>
 
       <div class="grid gap-6 sm:grid-cols-2">
         <section
@@ -1125,9 +1116,7 @@ defmodule PluteusWeb.FindingsLive do
     do: "#{Words.capitalized(Words.number(count))} files could not be read where they are kept."
 
   defp damage_remedy(:mismatched),
-    do:
-      "Put the backup copy of each back where it is kept, then check it again. Which copy " <>
-        "is right is a person's decision, so nothing here replaces a file on its own."
+    do: "Put the backup copy of each back where it is kept, then check it again."
 
   defp damage_remedy(:rewritten),
     do:
