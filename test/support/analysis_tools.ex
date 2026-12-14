@@ -28,9 +28,9 @@ defmodule Pluteus.AnalysisTools do
   defmodule Undefined do
     @moduledoc """
     Answers as the native analyser does for a signal it cannot measure: a
-    well-formed response whose measurements omit the one the field registry
-    names, because the level of silence and the loudness of a signal entirely
-    below the absolute gate are undefined rather than zero.
+    well-formed response whose measurements omit the field the registry names. The
+    level of silence and the loudness of a signal entirely below the absolute gate are
+    undefined, not zero.
     """
     @behaviour Pluteus.Analysis.Tool
 
@@ -85,7 +85,7 @@ defmodule Pluteus.AnalysisTools do
   end
 
   defmodule Raising do
-    @moduledoc "Raises instead of answering."
+    @moduledoc "Raises on every analysis."
     @behaviour Pluteus.Analysis.Tool
 
     @impl true
