@@ -15,11 +15,11 @@ defmodule PluteusWeb.TransportLive do
 
   alias Pluteus.Catalog.Profile
   alias Pluteus.Consumption
-  alias Pluteus.Continuity.Registry, as: Continuity
   alias Pluteus.Events
   alias Pluteus.Playback
   alias Pluteus.Preferences
   alias Pluteus.Presentation
+  alias PluteusWeb.NextMember
   alias PluteusWeb.Pictures
   alias PluteusWeb.Transport
 
@@ -97,7 +97,7 @@ defmodule PluteusWeb.TransportLive do
      |> assign(:playing?, false)
      |> assign(:queue_open?, false)
      |> assign(:offering, nil)
-     |> assign(:offer_seconds, 0)
+     |> assign(:offer_seconds, nil)
      |> assign(:moved, 0)
      |> assign(:speed, Preferences.held(session["principal_id"], "playback_speed"))
      |> attach_hook(:sounding, :after_render, &told/1)
@@ -189,13 +189,13 @@ defmodule PluteusWeb.TransportLive do
   end
 
   # §12.4's offer. The queue is untouched until the interval runs out or it is taken.
-  def handle_event("transport-finished", %{"res" => res_id}, socket) do
+  def handle_event("transport-finished", %{"res" => res_id, "still" => still?}, socket) do
     at = finished_at(socket)
 
     reported(socket, res_id, at)
     reached(socket, at)
 
-    {:noreply, socket |> assign(:playing?, false) |> showing() |> offer()}
+    {:noreply, socket |> assign(:playing?, false) |> showing() |> offer(still?)}
   end
 
   # Taking it is the person asking, which is the one path on which audio begins at the
@@ -356,17 +356,21 @@ defmodule PluteusWeb.TransportLive do
   end
 
   # Only where a next member exists and this principal has not turned it off.
-  defp offer(socket) do
-    with "on" <- Preferences.held(socket.assigns.principal_id, "next_member_offer"),
+  defp offer(socket, still?) do
+    principal = socket.assigns.principal_id
+
+    with true <- NextMember.wanted?(principal),
          %{} = next <- Playback.next_after(socket.assigns.showing) do
       socket
       |> assign(:offering, next)
-      |> assign(:offer_seconds, div(Continuity.next_member_offer_ms(), 1000))
+      |> assign(:offer_seconds, NextMember.seconds(principal, still?))
       |> tick_offer()
     else
       _nothing_to_offer -> cancel_offer(socket)
     end
   end
+
+  defp tick_offer(%{assigns: %{offer_seconds: nil}} = socket), do: socket
 
   defp tick_offer(socket) do
     Process.send_after(self(), :offer_tick, 1_000)
@@ -375,6 +379,6 @@ defmodule PluteusWeb.TransportLive do
   end
 
   defp cancel_offer(socket) do
-    socket |> assign(:offering, nil) |> assign(:offer_seconds, 0)
+    socket |> assign(:offering, nil) |> assign(:offer_seconds, nil)
   end
 end
