@@ -3,19 +3,15 @@ defmodule Pluteus.Design.Tokens do
   The design token file, and the lookups the build and the assertions read it
   through (Annex A.1).
 
-  Annex A holds that every value in it "is a starting value, maintained as
-  spec-10 §20's registry", so this is the `design_language_tokens` registry that
-  §20 names: data under `priv/`, replaced by a release, read once and held for the
-  life of the node exactly as `Pluteus.Registry` does for the other five.
+  Each value is a starting value maintained as spec-10 §20's registry. This is the
+  `design_language_tokens` registry: data under `priv/`, read once and held for the life
+  of the node, as `Pluteus.Registry` holds the other five.
 
-  A path is dotted as A.1.5 writes it — `sys.color.surface.raised` — and a path the
-  file does not hold raises. §20 forbids a code path supplying a value a registry
-  omits, so there is no lookup here that answers `nil`.
+  A path is dotted as A.1.5 writes it (`sys.color.surface.raised`), and a path the file
+  does not hold raises (§20).
 
-  **Aliases are followed, not flattened away.** A.1.4's tiers: `sys`
-  holds roles that reference `base`, and `resolve!/1` walks the chain so a caller
-  can ask for a role's value without knowing which primitive answers it, while
-  `fetch!/1` returns the token as authored so a lint can see the reference.
+  **Aliases.** `sys` roles reference `base` primitives (A.1.4). `resolve!/1` follows the
+  chain to a value; `fetch!/1` returns the token as authored, reference included.
   """
 
   @default "tokens"
@@ -64,9 +60,8 @@ defmodule Pluteus.Design.Tokens do
   @doc """
   One token's value with every alias followed to a concrete value.
 
-  A reference is DTCG's curly-brace form, `{base.grey.01}`. A chain that does not
-  end in a value raises rather than returning the reference, because a caller
-  asking for a value and receiving a path would write the path into a stylesheet.
+  A reference is DTCG's curly-brace form, `{base.grey.01}`. A chain that does not end in
+  a value raises; it never returns the reference.
   """
   @spec resolve!(String.t(), String.t()) :: term()
   def resolve!(dotted, context \\ @default) do
@@ -79,8 +74,8 @@ defmodule Pluteus.Design.Tokens do
   @doc """
   Every token in a context, as a map of dotted path to the token as authored.
 
-  What the lints read: A.1.4's tier rule and A.1.5's naming rules are both
-  statements about the whole set rather than about any one token.
+  Read by the lints: the tier rule (A.1.4) and the naming rules (A.1.5) apply to the
+  whole set.
   """
   @spec all(String.t()) :: %{String.t() => map()}
   def all(context \\ @default) do
@@ -90,8 +85,7 @@ defmodule Pluteus.Design.Tokens do
   @doc """
   Every token whose `$type` resolves to `type`, by dotted path.
 
-  A group's `$type` is inherited by its children unless a child overrides it, so
-  the type of a token is not always written on the token.
+  A group's `$type` is inherited by its children unless a child overrides it.
   """
   @spec of_type(String.t(), String.t()) :: %{String.t() => map()}
   def of_type(type, context \\ @default) do
@@ -124,9 +118,7 @@ defmodule Pluteus.Design.Tokens do
   @doc """
   Every context that overrides something, as `{modifier, context}`.
 
-  A modifier's default context overrides nothing and has no file, because the
-  default is what the token file already holds — so this is what a build iterates
-  rather than every context a modifier declares.
+  A modifier's default context overrides nothing and has no file.
   """
   @spec overrides() :: [{String.t(), String.t()}]
   def overrides do
@@ -163,13 +155,8 @@ defmodule Pluteus.Design.Tokens do
   def root, do: :pluteus |> :code.priv_dir() |> Path.join("design")
 
   @doc """
-  Forgets every cached document, so the next read comes from disk.
-
-  The cache is what makes a lookup free for the life of the node, and it is also what
-  would make a rebuild after an edit regenerate the values it already had — the same
-  stylesheet, with nothing to say the edit had been ignored. So a caller that has just
-  changed a file on disk clears the cache first. Nothing in a running deployment does:
-  `priv` is replaced by a release, not edited underneath one.
+  Forgets every cached document, so the next read comes from disk. Called after a file
+  on disk has changed.
   """
   @spec forget() :: :ok
   def forget do
