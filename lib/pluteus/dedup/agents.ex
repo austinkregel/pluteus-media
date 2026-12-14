@@ -2,35 +2,30 @@ defmodule Pluteus.Dedup.Agents do
   @moduledoc """
   Two records of one agent, decided to be one (spec-03 §8.3's *same agent*).
 
-  Placement makes an artist for each key a credit carries — a MusicBrainz identifier, or a
-  name where there is none (spec-04 §6.4) — and never takes two keys to be one artist.
-  Two are joined afterwards: by detection, where a record a source identifies and one
-  known only by name carry exactly the same name (spec-05 §10), and by a person, who may
-  know two of different names are one. This is what carries out either decision: every
-  reference to the other record is moved to the one kept, and the other, holding nothing,
-  is recycled. Nothing is purged, and what was moved is recorded, so the decision is
-  reversed exactly while the recycle bin holds the other record.
+  Placement makes an artist for each key a credit carries: a MusicBrainz identifier, or
+  a name where there is none (spec-04 §6.4). Placement never takes two keys to be one
+  artist. Two are joined afterwards, by detection (where a record a source identifies and
+  one known only by name carry exactly the same name, spec-05 §10) or by a person.
+
+  Either decision moves every reference to the other record to the one kept, and
+  recycles the other, which holds nothing. What was moved is recorded, so the decision is
+  reversed while the recycle bin holds the other record.
 
   **What moves.** Every row that names the other record as an agent: the credits naming
-  it, the works it is a creator of, the keys placement finds an artist by — so the next
-  file carrying either key arrives under the one kept rather than minting the other again
-  — the MusicBrainz lookups recorded against it, the associations it is either side of,
-  what was written about it and on whose behalf, and the stars and ratings given to it.
+  it, the works it is a creator of, the keys placement finds an artist by, the
+  MusicBrainz lookups recorded against it, the associations it is either side of, what
+  was written about it and on whose behalf, and the stars and ratings given to it.
 
   **Where two rows would become one.** A work both are creators of, a release both are
   associated with, a principal who starred both: the kept record's row stands, and the
-  other's is removed and recorded in full, which is what undoing puts back. An
-  association between the two themselves would become one relating the kept record to
-  itself, and goes the same way.
+  other's is removed and recorded in full. An association between the two themselves is
+  removed the same way.
 
-  **Names.** The other record's names go into the bin with it, so each is copied onto the
-  kept one: a search for the name the files gave the other still finds the artist. The
-  copies are recorded and undoing removes exactly them. The kept record keeps the name it
-  is shown by, which is the name the person deciding chose: a name the household gave the
-  other record is copied as an automatic one, since the copy is the decision's and not
-  anyone's naming of the kept record. A copy that would still outrank it — a name the
-  files gave, over a shipped one — is answered by stating the kept name as the
-  household's, which undoing removes too.
+  **Names.** Each of the other record's names that the kept one does not carry is copied
+  onto it, and the copies are recorded. The kept record keeps the name it is shown by,
+  which the person deciding chose. A name the household gave the other record is copied
+  as an automatic one. A copy that would outrank the kept name is answered by recording
+  the kept name as the household's.
 
   **What is refused**, each with its reason, before anything moves:
 
@@ -38,8 +33,7 @@ defmodule Pluteus.Dedup.Agents do
       an agent, whose values differ: the source names them as two agents;
     * a person and a group, which no decision makes one;
     * keeping a record known only as an artist over one known to be a person or a group,
-      since an agent's kind is narrowed and never widened (spec-01 §3.1), so the kept
-      record could not take the other's kind and give it back;
+      since an agent's kind is narrowed and never widened (spec-01 §3.1);
     * recycling a record a principal is the person of, a matching source, or the
       household itself, each of which is one of a kind.
   """
@@ -73,8 +67,8 @@ defmodule Pluteus.Dedup.Agents do
   # spec-01 §3.1's three agent kinds.
   @agents [:artist, :person, :collective_agent]
 
-  # What a name is chosen under for everyone: no language preferred and no person's own
-  # variants, which is the household's own answer.
+  # The profile a name is chosen under for the household: no language and no person's
+  # variants.
   @household %Profile{language: nil, assigner_id: nil}
 
   @doc """
@@ -103,8 +97,8 @@ defmodule Pluteus.Dedup.Agents do
   @doc """
   Why the two could not be one whichever of them were kept, or nil where nothing says so.
 
-  What a surface offering a pair consults before raising it: a refusal that turns on
-  which record is kept is answered where that is chosen, by `refused/2`.
+  Refusals that do not depend on which record is kept. Refusals that do are given by
+  `refused/2`.
   """
   @spec refused_either_way(Ecto.UUID.t(), Ecto.UUID.t()) :: nil | term()
   def refused_either_way(one, other) do
@@ -176,11 +170,9 @@ defmodule Pluteus.Dedup.Agents do
   end
 
   @doc """
-  Puts back exactly what `merge/4` moved. The recycled record is restored first, by the
-  caller, so everything returns to a live record.
+  Puts back what `merge/4` moved. The recycled record is restored first, by the caller.
 
-  A row the decision moved that has since gone or changed raises, naming it: what the
-  household did after deciding is not quietly undone with it.
+  A row the decision moved that has since gone or changed raises, naming it.
   """
   @spec put_back(map()) :: :ok
   def put_back(%{"kept" => kept, "other" => other, "other_kind" => other_kind} = moved) do
@@ -218,11 +210,8 @@ defmodule Pluteus.Dedup.Agents do
   @doc """
   Every pair of agents an identical name makes one: an agent a source identifies and an
   agent known only by the name the files gave it, carrying exactly the same name, where
-  one of the two can be kept (spec-05 §10). Two identified agents of one name are not
-  paired, since their identifiers already say whether they are one; nor are two that are
-  both known only by name, since placement keys those by name and two of one name are
-  already one artist; nor two that neither keeping order could join, as a person and a
-  group.
+  one of the two can be kept (spec-05 §10). Two identified agents, two agents known only
+  by name, and a person with a group are not paired.
   """
   @spec shared_name_pairs() :: [{Ecto.UUID.t(), Ecto.UUID.t(), :shared_name}]
   def shared_name_pairs do
@@ -230,9 +219,8 @@ defmodule Pluteus.Dedup.Agents do
   end
 
   @doc """
-  The record a pair of one name keeps when joined: the identified one, or the other where
-  keeping the identified one is refused, as keeping an artist over the person of one name
-  is; nil where neither can be kept.
+  The record a pair of one name keeps: the identified one, or the other where keeping the
+  identified one is refused. Nil where neither can be kept.
   """
   @spec keeper(Ecto.UUID.t(), Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def keeper(one, other) do
@@ -414,7 +402,7 @@ defmodule Pluteus.Dedup.Agents do
     {moving, dropped}
   end
 
-  # One at a time, so an association already moved is what a later one collides with.
+  # One at a time: a later row can collide with an association already moved.
   defp associations(kept, other) do
     rows =
       Repo.all(
@@ -520,10 +508,8 @@ defmodule Pluteus.Dedup.Agents do
   # Each of the other record's names the kept one does not already carry, copied. A name
   # the record has given up on its own is not one of them.
   #
-  # The copy is the decision's rather than anyone's naming of the kept record, so a name
-  # the household gave the other record is copied as an automatic one: the person deciding
-  # chose the name the one agent is shown by, and the household's naming of the other is
-  # kept as it was on the record it named, which undoing restores.
+  # A name the household gave the other record is copied as an automatic one, and stays on
+  # the other record.
   defp copied_names(kept, other) do
     carried =
       Repo.all(from n in Nomen, where: n.res_id == ^kept)
