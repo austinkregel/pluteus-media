@@ -46,9 +46,8 @@ defmodule Pluteus.Application do
       else: Supervisor.child_spec({Task, fn -> :ok end}, restart: :temporary)
   end
 
-  # Saving a design token rewrites the stylesheet, so a value is as cheap to try as
-  # Annex A says it is. Development only: a release replaces `priv` rather than editing
-  # it underneath a running node, and there is no `assets/` there to write to.
+  # Saving a design token rewrites the stylesheet. Development only: a release has no
+  # `assets/` directory.
   defp design_watcher do
     if Keyword.fetch!(Application.fetch_env!(:pluteus, Pluteus.Design.Watcher), :start),
       do: Pluteus.Design.Watcher,
