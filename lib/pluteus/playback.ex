@@ -259,20 +259,22 @@ defmodule Pluteus.Playback do
   defp from_its_grouping(work_id, principal_id, profile) do
     mine = own_manifestation!(work_id, principal_id, profile)
 
-    case Grouping.carrying(mine) || arranging(work_id, principal_id, profile) do
-      nil ->
-        {[%{res_id: mine, queued_from: nil}], 0}
-
-      %{grouping: grouping, members: members} ->
+    case Grouping.memberships([mine])[mine] do
+      {:carried, grouping, members} ->
         {entries(members, grouping), at(members, mine, grouping)}
+
+      _not_carried ->
+        arranged(mine, Grouping.grouping_of(work_id), principal_id, profile)
     end
   end
 
-  defp arranging(work_id, principal_id, profile) do
-    case Grouping.grouping_of(work_id) do
-      nil -> nil
-      grouping -> %{grouping: grouping, members: members(grouping, principal_id, profile)}
-    end
+  defp arranged(mine, nil, _principal_id, _profile),
+    do: {[%{res_id: mine, queued_from: nil}], 0}
+
+  defp arranged(mine, set, principal_id, profile) do
+    members = members(set, principal_id, profile)
+
+    {entries(members, set), at(members, mine, set)}
   end
 
   # A grouping whose own file structure carries its members names their manifestations. One
@@ -541,32 +543,115 @@ defmodule Pluteus.Playback do
   """
   @spec following(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: following() | nil
   def following(work_id, principal_id, %Profile{} = profile) do
-    {entries, index} = queue_for(work_id, principal_id, profile)
-    [%{res_id: mine} | later] = Enum.drop(entries, index)
+    mine = own_manifestation!(work_id, principal_id, profile)
 
-    {missing, rest} =
-      Enum.split_while(later, &match?({:error, _refusal}, for_manifestation(&1.res_id)))
+    case [mine] |> Grouping.memberships() |> following_each(principal_id, profile) do
+      %{^mine => %{res_id: next, missing: missing}} ->
+        work = Catalog.work_of(next)
 
-    with [%{res_id: next} | _further] <- rest,
-         true <- ordered?(mine, next) do
-      work = Catalog.work_of(next)
+        %{
+          work_id: work,
+          name: named(Resolution.visible_many([next], profile), next, profile),
+          category: Catalog.category_of(work, Place.category_scheme()),
+          missing: missing
+        }
 
-      %{
-        work_id: work,
-        name: named(Resolution.visible_many([next], profile), next, profile),
-        category: Catalog.category_of(work, Place.category_scheme()),
-        missing: length(missing)
-      }
-    else
-      _nothing_known_to_follow -> nil
+      %{} ->
+        nil
     end
   end
 
-  # A set arranges everything in it, so only what a grouping carries as parts can be
-  # without a place.
-  defp ordered?(mine, next) do
-    Grouping.carrying(mine) == nil or
-      (Grouping.numbered?(mine) and Grouping.numbered?(next))
+  @doc """
+  The next member that can be played after each manifestation, given how each is a member
+  of something, as `Pluteus.Catalog.Grouping.memberships/1` answers it. One that nothing
+  is known to follow is absent.
+  """
+  @spec following_each(
+          %{Ecto.UUID.t() => Grouping.membership()},
+          Ecto.UUID.t(),
+          Profile.t()
+        ) :: %{Ecto.UUID.t() => %{res_id: Ecto.UUID.t(), missing: non_neg_integer()}}
+  def following_each(memberships, principal_id, %Profile{} = profile) do
+    {carried, arranged} = Enum.split_with(memberships, &match?({_mine, {:carried, _, _}}, &1))
+
+    Map.merge(
+      following_parts(carried),
+      for(
+        {mine, {:arranged, set}} <- arranged,
+        next = following_in(set, mine, principal_id, profile),
+        into: %{},
+        do: {mine, next}
+      )
+    )
+  end
+
+  defp following_parts(carried) do
+    numbered = carried |> Enum.map(&elem(&1, 0)) |> Grouping.numbered()
+
+    followed =
+      ahead(
+        for {mine, {:carried, grouping, members}} <- carried, MapSet.member?(numbered, mine) do
+          {mine, Enum.drop(members, at(members, mine, grouping) + 1), 0}
+        end
+      )
+
+    placed = followed |> Map.values() |> Enum.map(& &1.res_id) |> Grouping.numbered()
+
+    Map.filter(followed, fn {_mine, next} -> MapSet.member?(placed, next.res_id) end)
+  end
+
+  # The first playable of the members after each. The next two of each are read, then twice
+  # as many for each that has found none.
+  defp ahead(waiting, reach \\ 2, found \\ %{})
+
+  defp ahead(waiting, reach, found) do
+    case Enum.reject(waiting, fn {_mine, later, _missing} -> later == [] end) do
+      [] ->
+        found
+
+      waiting ->
+        playables =
+          waiting
+          |> Enum.flat_map(fn {_mine, later, _missing} -> Enum.take(later, reach) end)
+          |> Enum.uniq()
+          |> for_manifestations()
+
+        {next, further} =
+          waiting
+          |> Enum.map(&looked(&1, reach, playables))
+          |> Enum.split_with(&match?({_mine, %{res_id: _next}}, &1))
+
+        ahead(further, reach * 2, Map.merge(found, Map.new(next)))
+    end
+  end
+
+  defp looked({mine, later, missing}, reach, playables) do
+    {near, far} = Enum.split(later, reach)
+    {passed, rest} = Enum.split_while(near, &match?({:error, _refusal}, playables[&1]))
+
+    case rest do
+      [next | _further] -> {mine, %{res_id: next, missing: missing + length(passed)}}
+      [] -> {mine, far, missing + length(passed)}
+    end
+  end
+
+  # A set names works. The principal's selection says which copy of each is played.
+  defp following_in(set, mine, principal_id, profile) do
+    works = Grouping.members_of(set)
+
+    works
+    |> Enum.drop(at(works, Catalog.work_of(mine), set) + 1)
+    |> Stream.flat_map(&played_as(&1, [set], principal_id, profile))
+    |> Enum.reduce_while(0, fn next, missing ->
+      case for_manifestation(next) do
+        {:ok, _playable} -> {:halt, %{res_id: next, missing: missing}}
+        {:error, _refusal} -> {:cont, missing + 1}
+      end
+    end)
+    |> case do
+      %{} = next -> next
+      _every_one_missing -> nil
+    end
   end
 
   defp resumed(principal_id, res_id) do
@@ -591,12 +676,36 @@ defmodule Pluteus.Playback do
   against and what a queue names.
   """
   @spec for_manifestation(Ecto.UUID.t()) :: {:ok, playable()} | {:error, refusal()}
-  def for_manifestation(manifestation_id) do
-    case carrier(manifestation_id) do
-      nil -> as_a_region(manifestation_id)
-      item_id -> whole(manifestation_id, item_id)
-    end
+  def for_manifestation(manifestation_id),
+    do: Map.fetch!(for_manifestations([manifestation_id]), manifestation_id)
+
+  @doc """
+  The bytes playing each of several manifestations acts on.
+  """
+  @spec for_manifestations([Ecto.UUID.t()]) ::
+          %{Ecto.UUID.t() => {:ok, playable()} | {:error, refusal()}}
+  def for_manifestations(manifestation_ids) do
+    own = carriers(manifestation_ids)
+
+    # A manifestation with no file of its own may be a region of another's.
+    regions = manifestation_ids |> Enum.reject(&is_map_key(own, &1)) |> extents_of()
+    items = regions |> Enum.map(fn {_id, region} -> region.target_id end) |> carriers()
+    held = [own, items] |> Enum.flat_map(&Map.values/1) |> Enum.uniq()
+    files = %{masters: masters(held), durations: durations(held)}
+
+    Map.new(manifestation_ids, fn id ->
+      case regions do
+        %{^id => %{target_id: target, start_ms: from, end_ms: to}} ->
+          {id, bounded(parts(id, items[target], files), from, to)}
+
+        %{} ->
+          {id, bounded(parts(id, own[id], files), nil, nil)}
+      end
+    end)
   end
+
+  defp bounded({:ok, parts}, from, to), do: {:ok, %{parts: parts, from_ms: from, to_ms: to}}
+  defp bounded({:error, refusal}, _from, _to), do: {:error, refusal}
 
   @doc """
   The bytes playing a work acts on, under the requesting principal's own selection.
@@ -614,40 +723,28 @@ defmodule Pluteus.Playback do
     end
   end
 
-  defp whole(manifestation_id, item_id) do
-    with {:ok, parts} <- parts(manifestation_id, item_id) do
-      {:ok, %{parts: parts, from_ms: nil, to_ms: nil}}
-    end
-  end
-
-  # Nothing holds a file for this manifestation, so either the household holds none or
-  # its bytes are a region of another manifestation's.
-  defp as_a_region(manifestation_id) do
-    with %{target_id: target, start_ms: from, end_ms: to} <- extent_of(manifestation_id),
-         item_id when is_binary(item_id) <- carrier(target),
-         {:ok, parts} <- parts(manifestation_id, item_id) do
-      {:ok, %{parts: parts, from_ms: from, to_ms: to}}
-    else
-      nil -> {:error, {:holds_no_file, manifestation_id}}
-      {:error, refusal} -> {:error, refusal}
-    end
-  end
-
   # The address spec-04 §6.4 wrote: it is linked to the manifestation whose region it
-  # describes, and its target is the manifestation carrying the bytes.
-  defp extent_of(manifestation_id) do
-    Repo.one(
+  # describes, and its target is the manifestation carrying the bytes. A manifestation is
+  # one region, so a second address for it raises.
+  defp extents_of([]), do: %{}
+
+  defp extents_of(manifestation_ids) do
+    Repo.all(
       from a in Association,
         join: address in Address,
         on: address.id == a.subject_id,
         where: a.refinement == "extent-of",
-        where: a.object_id == ^manifestation_id,
-        select: %{
-          target_id: address.target_id,
-          start_ms: address.start_ms,
-          end_ms: address.end_ms
-        }
+        where: a.object_id in ^manifestation_ids,
+        select:
+          {a.object_id,
+           %{
+             target_id: address.target_id,
+             start_ms: address.start_ms,
+             end_ms: address.end_ms
+           }}
     )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {id, [region]} -> {id, region} end)
   end
 
   defp embodied_by(expression_id) do
@@ -660,57 +757,76 @@ defmodule Pluteus.Playback do
     )
   end
 
-  defp carrier(manifestation_id) do
-    Repo.one(
-      from d in DigitalItem,
-        where: d.manifestation_id == ^manifestation_id,
-        order_by: d.id,
-        limit: 1,
-        select: d.id
+  # The digital item holding each manifestation's file, the lowest identifier where several
+  # do.
+  defp carriers([]), do: %{}
+
+  defp carriers(manifestation_ids) do
+    Map.new(
+      Repo.all(
+        from d in DigitalItem,
+          where: d.manifestation_id in ^manifestation_ids,
+          distinct: d.manifestation_id,
+          order_by: [d.manifestation_id, d.id],
+          select: {d.manifestation_id, d.id}
+      )
     )
   end
 
-  defp parts(res_id, item_id) do
-    case masters(item_id) do
-      [] -> {:error, {:not_normalized, res_id}}
-      masters -> measured(res_id, masters, durations(item_id))
+  defp parts(res_id, nil, _files), do: {:error, {:holds_no_file, res_id}}
+
+  defp parts(res_id, item_id, files) do
+    case files.masters do
+      %{^item_id => masters} ->
+        measured(res_id, masters, Map.get(files.durations, item_id, %{}))
+
+      %{} ->
+        {:error, {:not_normalized, res_id}}
     end
   end
 
   # In part order, so a sequence plays in the order it was read. A holding in one file
   # records no sequence, which sorts ahead of any.
-  defp masters(item_id) do
+  defp masters([]), do: %{}
+
+  defp masters(item_ids) do
     Repo.all(
       from a in Asset,
         join: r in AssetRole,
         on: r.asset_id == a.id,
-        where: a.digital_item_id == ^item_id,
+        where: a.digital_item_id in ^item_ids,
         where: r.role_class == :normalized,
         where: a.id not in subquery(from b in RecycledRes, select: b.res_id),
         where: a.id not in subquery(from t in Tombstone, select: t.res_id),
         order_by: [asc_nulls_first: a.part_sequence, asc: a.id],
-        select: %{id: a.id, format: a.format, part_sequence: a.part_sequence}
+        select: {a.digital_item_id, %{id: a.id, format: a.format, part_sequence: a.part_sequence}}
     )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
   # spec-04 §6.1 records a probe against the asset whose bytes it read — the acquired
   # one — so the two are paired by the part they are of.
-  defp durations(item_id) do
+  defp durations([]), do: %{}
+
+  defp durations(item_ids) do
     acquired =
       Repo.all(
         from a in Asset,
           join: r in AssetRole,
           on: r.asset_id == a.id,
-          where: a.digital_item_id == ^item_id,
+          where: a.digital_item_id in ^item_ids,
           where: r.role_class == :acquired,
-          select: {a.id, a.part_sequence}
+          select: {a.digital_item_id, a.id, a.part_sequence}
       )
 
-    bodies = acquired |> Enum.map(&elem(&1, 0)) |> Annotations.current_bodies("probe")
+    bodies = acquired |> Enum.map(&elem(&1, 1)) |> Annotations.current_bodies("probe")
 
-    Map.new(acquired, fn {asset_id, sequence} ->
-      {sequence, bodies[asset_id] && Streams.duration_ms(bodies[asset_id])}
-    end)
+    for {item_id, asset_id, sequence} <- acquired, reduce: %{} do
+      measured ->
+        length = bodies[asset_id] && Streams.duration_ms(bodies[asset_id])
+
+        Map.update(measured, item_id, %{sequence => length}, &Map.put(&1, sequence, length))
+    end
   end
 
   @typedoc """
