@@ -32,8 +32,7 @@ defmodule Pluteus.Repo.Migrations.CreatePlacement do
     # spec-04 §6.4. The key each release was grouped by, recorded by ingest
     # outside the catalog. The key is unique, so two placements with one key
     # serialize on it and create one release. The references are to res, which
-    # survives a purge as a tombstone, so a key whose release has gone is
-    # recognizable as such rather than dangling.
+    # survives a purge as a tombstone.
     create table(:release_keys, primary_key: false) do
       add :key, :text, primary_key: true
       add :release_manifestation_id, references(:res, type: :uuid, on_delete: :nothing)
