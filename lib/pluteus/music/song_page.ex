@@ -7,16 +7,15 @@ defmodule Pluteus.Music.SongPage do
   A song is a work, and each of its recordings an expression of it. Which one plays is
   §8.1's selection (`Pluteus.Catalog.Selection`): the person's own choice, then the one
   nearest what the song is, then their preference, and where nothing tells two apart the
-  first of them, said as nobody's choice so the page can ask.
+  first of them, said as nobody's choice.
 
   Each recording is described by where it is held: on a release, as a track of it, or as
   a file on its own. A recording held in several places — the same recording on an album
   and a compilation — is one recording held twice, and is said with every place.
 
-  What kind of recording each is (spec-01 §6.5's performance) is a person's to say, and
-  who said it is said with it ([spec-10] §15.3). Every recording another was decided to be
-  the same song as is listed with who decided it, so the decision can be changed from
-  here (§15.4).
+  The kind of recording each is (spec-01 §6.5) is said with who said it ([spec-10] §15.3).
+  Each recording another was decided to be the same song as is listed with who decided it
+  (§15.4).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -54,9 +53,8 @@ defmodule Pluteus.Music.SongPage do
 
   @doc """
   Whether a work is a song this page presents: a work of the musical type that is not a
-  release. A release is musical too, and is presented by the surface it is played on
-  ([spec-10] §12.1), where its tracks are; a song is one of those tracks' works, and is
-  presented by the page about it.
+  release. Releases are presented by the surface they are played on
+  ([spec-10] §12.1).
   """
   @spec drawn?(Ecto.UUID.t()) :: boolean()
   def drawn?(work_id) do
@@ -144,8 +142,8 @@ defmodule Pluteus.Music.SongPage do
     )
   end
 
-  # Everyone the page says said something, by the name each is known by. Matching speaks
-  # as the System principal, and is said as matching rather than as a principal nobody is.
+  # Each principal that said something is named by the name it is known by. The System
+  # principal is named as matching.
   defp said_by_names(expressions, joined, profile) do
     system = Principals.system!().id
 
