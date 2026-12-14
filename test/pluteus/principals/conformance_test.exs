@@ -239,10 +239,8 @@ defmodule Pluteus.Principals.ConformanceTest do
     end
 
     test "nothing in the events module answers without being told whose events" do
-      # `report_position/1` takes one argument, and it is a report carrying the
-      # principal whose position it is. Adding a function that reads across
-      # principals is how §11.2 would be violated, so this list is the assertion
-      # and not a formality: a name added here has to be justified by the reader.
+      # `report_position/1` takes one argument, a report carrying the principal whose
+      # position it is. A function that reads across principals would violate §11.2.
       for {function, arity} <- Pluteus.Events.__info__(:functions), arity > 0 do
         assert function in [
                  :for_principal,
