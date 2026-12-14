@@ -12,8 +12,7 @@ defmodule PluteusWeb.BrowseLive do
   With nothing narrowed the facet values *are* the content: the kinds, the doors into
   unfinished work, and the axes that answer nothing, named and inert. Narrow it and the
   values recede, the rows take over, and each choice becomes a chip in the rail. That is
-  one surface in two phases rather than a dashboard and a results page, which is what lets
-  a count mean the same thing on both.
+  one surface in two phases rather than a dashboard and a results page.
 
   Each phase states the basis it orders on, because nothing here ranks: the doors go by
   what is behind them, and the rows by when the catalog took each holding.
@@ -75,9 +74,9 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:every_kind, false)}
   end
 
-  # The query is read from the parameters on every navigation rather than held, because
-  # The narrowing is part of the address: a surface that kept it in the socket could not
-  # be linked to, reloaded or gone back to.
+  # The query is read from the parameters on every navigation rather than held. The
+  # narrowing is part of the address: a surface that kept it in the socket could not be
+  # linked to, reloaded or gone back to.
   #
   # A selection is of the rows shown, so what is no longer shown leaves it. How many are
   # shown is the address's too, so a widened list survives a reload and a step back; a
@@ -528,9 +527,8 @@ defmodule PluteusWeb.BrowseLive do
   #
   # The doors are the gateway's own: Everything is the whole catalogue, too much to list,
   # so it opens on the ways in. Time is a spine over when things were made, which §9.2
-  # makes the mode rather than a band inside one. Everything else opens on what it
-  # selected, because the selection is what a person went there for — and so does any
-  # mode a person has narrowed, since then they have said what they are after.
+  # makes the mode rather than a band inside one. Every other mode opens on its selection,
+  # and so does any mode that is narrowed.
   defp gateway?(surface), do: surface.query.mode == "everything" and not narrowed?(surface)
   defp spine?(surface), do: surface.query.mode == "time" and not narrowed?(surface)
   defp agents?(surface), do: surface.query.mode == "people" and not narrowed?(surface)
@@ -683,9 +681,7 @@ defmodule PluteusWeb.BrowseLive do
   # listed and not drawn, because a country's gazetteer point is the middle of it and
   # would stand for everything inside.
   #
-  # The map is a picture of the list rather than a second way through it, so it is one
-  # image named for what it shows and the list is where a person goes from: one path a
-  # keyboard and a screen reader walk, not two.
+  # The map is one image named for what it shows. The list holds the links.
   attr :surface, :map, required: true
   attr :mapped, :map, required: true
 
@@ -839,9 +835,8 @@ defmodule PluteusWeb.BrowseLive do
   # the catalogue's answer rather than this surface's to assume.
   defp at(kind, id), do: "/#{Map.fetch!(Native.paths(), kind)}/#{id}"
 
-  # Oldest first, because a decade spine read in any other order is not a spine. The
-  # undated are the axis's own absence, counted and opened like any decade, and set apart
-  # at the end because they are not a place on the spine.
+  # Oldest first. The undated are the axis's own absence, counted and opened like any
+  # decade, and set apart at the end because they are not a place on the spine.
   attr :facet, :any, required: true
   attr :at, :string, default: "/everything"
 
@@ -939,14 +934,13 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   # A bar stands for its count against the fullest decade, with a floor so that a decade
-  # holding one thing is still drawn: the figure is printed under every bar, so the floor
-  # cannot be the only thing a person reads a count from.
+  # holding one thing is still drawn. The figure is printed under every bar.
   # Clamped at both ends: the undated are not a decade and can outnumber the fullest one,
   # which fills the bar rather than drawing past the top of the band.
   defp height(count, most), do: count |> share(most) |> max(4) |> min(100)
 
   # The narrowed phase: the values recede, the rows take over, and the choices are chips
-  # in the rail. Same surface, which is what lets a count mean the same thing on both.
+  # in the rail. Same surface as the unnarrowed phase.
   attr :surface, :map, required: true
   attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
   attr :selected, :list, required: true
@@ -1253,10 +1247,8 @@ defmodule PluteusWeb.BrowseLive do
 
   defp toggle_face(false), do: [chip(), "text-on-surface-strong"]
 
-  # §9.5's results: dense and scannable rather than image-led, because a person searching
-  # has said what they want and is looking for it in a list. Each row carries §6.2's three
-  # slots, and the header says what order they are in, since an unexplained order reads
-  # as a ranking nobody can check.
+  # §9.5's results are dense and scannable rather than image-led. Each row carries §6.2's
+  # three slots, and the header says what order they are in.
   attr :surface, :map, required: true
   attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
 
@@ -1353,10 +1345,9 @@ defmodule PluteusWeb.BrowseLive do
   defp holdings(1), do: "holding"
   defp holdings(_many), do: "holdings"
 
-  # What the surface is showing, in the household's own words for it. The kinds it has
-  # been narrowed to, where it has been: a page headed with the mode's name while the
-  # rail says Photographs makes a person read the chips to know what they are looking at.
-  # When they were made follows it in `made_when/1`. The other axes stay in the rail.
+  # What the surface is showing, in the household's own words for it: the kinds it has
+  # been narrowed to, where it has been. When they were made follows it in `made_when/1`.
+  # The other axes stay in the rail.
   defp showing(surface) do
     case Map.get(surface.query.facets, "category", []) do
       [] ->
@@ -1403,8 +1394,7 @@ defmodule PluteusWeb.BrowseLive do
   # row crediting nobody says only what it is.
   defp uncredited_said?(surface), do: surface.uncredited > 0
 
-  # The order the rows are in, as `Pluteus.Browse.Entries` lists them: an unexplained order
-  # reads as a ranking nobody can check.
+  # The order the rows are in, as `Pluteus.Browse.Entries` lists them.
   defp in_order("recently_added"), do: "most recently arrived first"
   defp in_order("continue"), do: "most recently left off first"
   defp in_order(_by_identifier), do: "in the order they were catalogued"
@@ -1575,9 +1565,8 @@ defmodule PluteusWeb.BrowseLive do
   # and everything in it is one height. The shapes are §11.2's reserved boxes, which is
   # what settles a row's height before any image arrives (criterion 28).
   #
-  # A row is full once the shapes in it are this wide against their height — about three
-  # photographs, which is what the board draws and what keeps a tile big enough to make
-  # out on a laptop.
+  # A row is full once its shapes reach this width against their height: about three
+  # photographs, which is what the board draws.
   @row 3.6
 
   attr :surface, :map, required: true
@@ -1615,8 +1604,7 @@ defmodule PluteusWeb.BrowseLive do
         </div>
 
         <%!-- What a row short of a full one would otherwise stretch into. Without it the
-              last row's two tiles take the width three took above them and stand half a
-              page tall, which says they matter more than the rest. --%>
+              last row's tiles take the width of three and stand half a page tall. --%>
         <div :if={filled < @full} aria-hidden="true" style={"flex: #{@full - filled} 0 0%"}></div>
       </li>
     </ul>
@@ -1977,13 +1965,10 @@ defmodule PluteusWeb.BrowseLive do
   defp bar("software"), do: "bg-class-software forced-color-adjust-none"
   defp bar("package"), do: "bg-class-package forced-color-adjust-none"
 
-  # Who and where sit together because they are the same question asked of a holding.
   # As many people as the band shows before the rest become one link. The People mode is
   # where they all are, so this is a door's share and not a limit on who is reachable.
   #
-  # Every place is shown: there is no surface listing places on their own, so a share of
-  # them here would leave the rest reachable only by knowing they were there. The places
-  # containing others hold the most, so the widest come first.
+  # Every place is offered, the fullest first.
   @named 4
 
   attr :facet, :any, required: true
@@ -2054,9 +2039,8 @@ defmodule PluteusWeb.BrowseLive do
 
   defp offered(facet), do: facet |> recorded() |> Enum.sort_by(&(-elem(&1, 1)))
 
-  # One door reports no figure. That is deliberate rather than an omission: a count of
-  # what one person has looked at is the first thing on a surface another could hold
-  # against them.
+  # One door reports no figure. A count of what one person has looked at is the first
+  # thing on a surface another could hold against them.
   attr :doors, :list, required: true
 
   defp unfinished(assigns) do
@@ -2104,8 +2088,7 @@ defmodule PluteusWeb.BrowseLive do
   defp glyph_of("no_kind_recorded"), do: {"state-not-yet-examined-mini", "text-on-surface-muted"}
   defp glyph_of("nothing_you_have_looked_at"), do: nil
 
-  # What a shut door says. Each states the absence its own figure measures, because the
-  # four are shut for four different reasons and the one a person is owed is theirs.
+  # What a shut door says. Each states the absence its own figure measures.
   defp door_shut("nothing_you_have_looked_at"),
     do: "There is nothing here you have not looked at."
 
@@ -2115,8 +2098,7 @@ defmodule PluteusWeb.BrowseLive do
   defp door_shut("needs_a_decision"), do: "No pair is waiting on a decision."
 
   # An axis that offers nothing is still named, and carries why. The reason is the axis's
-  # own: they do not answer nothing for the same reason, and a person reading the surface
-  # is owed the actual one.
+  # own: axes do not answer nothing for the same reason.
   attr :facets, :map, required: true
 
   defp inert_axes(assigns) do
@@ -2148,8 +2130,7 @@ defmodule PluteusWeb.BrowseLive do
   defp axis_noun("decade"), do: "Decades"
   defp axis_noun("language"), do: "Languages"
 
-  # A door with somewhere to go is a link; one without is rendered disabled carrying why,
-  # because a control that is available and does nothing is a lie told by an interface.
+  # A door with somewhere to go is a link. One without is rendered disabled and carries why.
   attr :at, :string, default: nil
   attr :label, :string, required: true
   attr :count, :any, default: nil
@@ -2158,7 +2139,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :why, :string, required: true
 
   # Nothing behind it and nowhere to go are different, and a door says which. Both are
-  # disabled, because a door onto nothing that can be opened is a lie about what is there.
+  # disabled.
   defp door(%{open: false} = assigns) do
     ~H"""
     <button
