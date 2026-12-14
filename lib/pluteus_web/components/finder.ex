@@ -6,16 +6,14 @@ defmodule PluteusWeb.Finder do
   The arrows move between the field and what it found, Escape goes back to the field,
   and while the field holds text the offers were not found for, they are inert and the
   line beneath says it is looking. What was found is said beside the field and announced
-  by the page ([spec-10] §17.7), so a person typing is told without leaving the field.
+  by the page ([spec-10] §17.7).
 
-  One component rather than one per page that raises a pair, because the markup is the
-  contract the hook reads (`data-found`, `data-found-words`, `data-looking`, `data-offers`,
-  `data-offer`) and two copies of a contract drift.
+  One component for every page that raises a pair. The markup is the contract the hook
+  reads (`data-found`, `data-found-words`, `data-looking`, `data-offers`, `data-offer`).
 
   Each offer is `%{id, name, said, refused}`: the name it is known by, the line that tells
   it from others of that name, and the reason it cannot be chosen, where there is one. An
-  offer refused is offered disabled with its reason as its description, so a person
-  learns why rather than finding the thing missing.
+  offer refused is offered disabled, with its reason as its description.
   """
 
   use PluteusWeb, :html
