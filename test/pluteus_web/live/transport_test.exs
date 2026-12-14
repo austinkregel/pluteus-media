@@ -190,9 +190,8 @@ defmodule PluteusWeb.TransportTest do
              "a position report changed what the element is told, so it would seek"
     end
 
-    # The position the bar renders goes stale while something plays, so the element
-    # follows the count of the server's own moves rather than the position. A pause is a
-    # render for another reason, and must leave that count where it was.
+    # The element follows the count of the server's own moves, not the position, which goes
+    # stale while something plays. A pause leaves that count where it was.
     test "pausing renders the bar again without moving the element", %{conn: conn} do
       %{release: release} = a_release(conn)
 
@@ -337,9 +336,7 @@ defmodule PluteusWeb.TransportTest do
       assert slider =~ ~s|min="0"|
       assert slider =~ ~s|step="10000"|
 
-      # The readable value is in aria-valuetext rather than the name, so it is announced
-      # on every change rather than once when the control is reached. In words, because a
-      # clock's figures heard are not a time.
+      # The readable value is in aria-valuetext, in words, and is announced on every change.
       assert slider =~ "aria-valuetext"
       assert slider =~ ~s|aria-valuetext="0 seconds of |
     end
@@ -370,8 +367,7 @@ defmodule PluteusWeb.TransportTest do
     end
 
     test "§17.3. Every control that acts on the element is bound to it", %{conn: conn} do
-      # The binding rather than the markup: a control that exists by name and is wired
-      # to nothing is what §17.3 forbids.
+      # §17.3 forbids a control that exists by name and is wired to nothing.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -433,8 +429,8 @@ defmodule PluteusWeb.TransportTest do
   describe "criterion 40. A track of a one-file release plays as a region of it" do
     test "both tracks name one file and differ only in where they begin and end",
          %{conn: conn} do
-      # A track is reached through the queue rather than through a row: its release
-      # aggregates it, so §8.1 makes the release the browse entry and not the track.
+      # A track is reached through the queue. Its release aggregates it, and §8.1 makes the
+      # release the browse entry.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -617,8 +613,8 @@ defmodule PluteusWeb.TransportTest do
     end
   end
 
-  # The player is a LiveView of its own, rendered sticky inside whatever surface is up,
-  # so its controls are addressed through the child rather than the page around it.
+  # The player is a LiveView of its own, rendered sticky inside whatever surface is up.
+  # Its controls are addressed through the child.
   defp player(live), do: find_live_child(live, "transport-live")
 
   # A glyph's first path, which is what tells one drawing from another in rendered markup.
@@ -695,8 +691,8 @@ defmodule PluteusWeb.TransportTest do
   # A holding carried by its own file: one asset, no region, and a length placement read
   # from the probe and recorded against the manifestation.
   #
-  # A file with no album beside its title is a release of its own, so the entry a surface
-  # offers is the release above the track rather than the track the file became.
+  # A file with no album beside its title is a release of its own. The surface offers that
+  # release, not the track.
   defp a_recording(_conn) do
     inbox = inbox!()
     prefix = unique_prefix()
