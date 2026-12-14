@@ -18,7 +18,7 @@ defmodule Pluteus.Catalog do
   input a caller can correct and resubmit.
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, subquery: 1]
 
   alias Ecto.Multi
   alias Pluteus.Actor
@@ -982,15 +982,16 @@ defmodule Pluteus.Catalog do
     )
   end
 
-  # A manifestation embodying expressions of several works answers with the first by
-  # identifier, so the answer is the same on every call, as `work_of/1` does.
+  # A manifestation belongs to the work it embodies as content, and one embodying
+  # expressions of several answers with the first by identifier, so the answer is the same
+  # on every call, as `work_of/1` does. The last of equal keys is the one a map keeps.
   defp through_manifestations(res_ids) do
     Map.new(
       Repo.all(
         from e in Embodiment,
           join: x in Expression,
           on: x.id == e.expression_id,
-          where: e.manifestation_id in ^res_ids,
+          where: e.manifestation_id in ^res_ids and not e.augmentation,
           order_by: [desc: x.work_id],
           select: {e.manifestation_id, x.work_id}
       )
@@ -998,16 +999,26 @@ defmodule Pluteus.Catalog do
   end
 
   defp through_carriers(res_ids) do
+    items =
+      from i in Item,
+        where: i.id in ^res_ids,
+        select: %{id: i.id, manifestation_id: i.manifestation_id}
+
+    carriers =
+      from d in DigitalItem,
+        where: d.id in ^res_ids,
+        select: %{id: d.id, manifestation_id: d.manifestation_id},
+        union_all: ^items
+
     Map.new(
       Repo.all(
-        from d in DigitalItem,
+        from c in subquery(carriers),
           join: e in Embodiment,
-          on: e.manifestation_id == d.manifestation_id,
+          on: e.manifestation_id == c.manifestation_id and not e.augmentation,
           join: x in Expression,
           on: x.id == e.expression_id,
-          where: d.id in ^res_ids,
           order_by: [desc: x.work_id],
-          select: {d.id, x.work_id}
+          select: {c.id, x.work_id}
       )
     )
   end
