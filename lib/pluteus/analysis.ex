@@ -172,10 +172,8 @@ defmodule Pluteus.Analysis do
     end)
   end
 
-  # The asset a placed acquisition became, which carries which part of its holding the
-  # bytes are. Fetched for the whole pass, and by key rather than by join: a placed
-  # acquisition of a live holding that became no asset is a broken invariant, and
-  # `Map.fetch!` says so where an inner join would drop it in silence.
+  # The asset each placed acquisition became, keyed by acquisition id and fetched in one
+  # query for the whole pass.
   defp originals_of(acquisition_ids) do
     Map.new(Repo.all(from a in Asset, where: a.id in ^acquisition_ids), &{&1.id, &1})
   end
@@ -225,13 +223,11 @@ defmodule Pluteus.Analysis do
     }
   end
 
-  # The tracks cut out of each of many single-file releases, keyed by the holding they are
-  # cut from and in the order they play. Ordered across the pass rather than within each,
-  # which comes to the same thing once grouped: the order that matters is among one
-  # holding's own tracks.
+  # The tracks cut from each of many single-file releases, keyed by the holding they are cut
+  # from and in the order they play. Ordered across the pass.
   #
-  # A track a person put in the recycle bin, or whose extent went there, is no input, as a
-  # recycled holding or stream address is not.
+  # Tracks in the recycle bin, or whose extent is there, are not input. Recycled holdings and
+  # stream addresses are not input either.
   defp extents_on_many([]), do: %{}
 
   defp extents_on_many(manifestation_ids) do
