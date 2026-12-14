@@ -4,8 +4,7 @@ defmodule Pluteus.DataCase do
 
   Every test runs inside an SQL sandbox transaction that is rolled back on
   exit, so no test observes another's writes. `async: true` is safe here
-  because PostgreSQL's sandbox isolates by connection ownership rather than by
-  a shared global transaction.
+  because PostgreSQL's sandbox isolates each test by connection ownership.
   """
 
   use ExUnit.CaseTemplate
