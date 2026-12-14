@@ -44,8 +44,7 @@ defmodule Pluteus.Ingest.DocumentTest do
     end
 
     test "a field holding elements states no value" do
-      # A tag is a value, so an element carrying structure contributes nothing rather than
-      # contributing its descendants' text run together.
+      # An element with child elements states no value. Its descendants' text is not joined.
       document =
         ~s(<ComicInfo><Pages><Page Image="0"/><Page Image="1"/></Pages><Title>One</Title></ComicInfo>)
 
