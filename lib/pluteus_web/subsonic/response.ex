@@ -11,6 +11,8 @@ defmodule PluteusWeb.Subsonic.Response do
   Subsonic answers an error with HTTP 200 and `status: failed`; so does this.
   """
 
+  use PluteusWeb, :verified_routes
+
   import Plug.Conn
 
   @version "1.16.1"
@@ -27,24 +29,18 @@ defmodule PluteusWeb.Subsonic.Response do
   def ok(conn, key, body), do: send_envelope(conn, "ok", %{key => body})
 
   @doc """
-  Sends an error. A refusal of the authentication a client offered carries
-  where a person can get a key it would accept, where the deployment is
-  configured with somewhere to send them ([OPENSUBSONIC] apiKeyAuthentication).
+  Sends an error. One refusing a sign-in carries the address of the page a person
+  makes an app password on.
   """
   @spec error(Plug.Conn.t(), non_neg_integer(), String.t()) :: Plug.Conn.t()
-  def error(conn, code, message) do
-    error = %{"code" => code, "message" => message}
-
-    error =
-      case {code, help_url()} do
-        {code, url} when code in [41, 42] and is_binary(url) -> Map.put(error, "helpUrl", url)
-        _no_help -> error
-      end
-
-    send_envelope(conn, "failed", %{"error" => error})
+  def error(conn, code, message) when code in [40, 44] do
+    send_envelope(conn, "failed", %{
+      "error" => %{"code" => code, "message" => message, "helpUrl" => url(~p"/account")}
+    })
   end
 
-  defp help_url, do: :pluteus |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:help_url)
+  def error(conn, code, message),
+    do: send_envelope(conn, "failed", %{"error" => %{"code" => code, "message" => message}})
 
   defp send_envelope(conn, status, content) do
     envelope =
