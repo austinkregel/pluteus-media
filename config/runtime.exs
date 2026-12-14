@@ -161,9 +161,22 @@ if config_env() == :prod do
   # Optional. Without it no MusicBrainz request is made and credits stay names.
   config :pluteus, Pluteus.Ingest.MusicBrainz, contact: System.get_env("MUSICBRAINZ_CONTACT")
 
-  # Optional. Where a person is sent to mint a client key, given to a client
-  # whose password this surface refused.
-  config :pluteus, PluteusWeb.Subsonic.Response, help_url: System.get_env("SUBSONIC_HELP_URL")
+  # App passwords are stored encrypted under this key (spec-07 §3.2). A deployment
+  # restored without it, or started with another, cannot open the ones it holds, and
+  # each has to be made again.
+  app_password_key =
+    case Base.decode64(System.get_env("APP_PASSWORD_KEY") || "") do
+      {:ok, <<key::binary-size(32)>>} ->
+        key
+
+      _other ->
+        raise """
+        environment variable APP_PASSWORD_KEY is missing, or is not 32 bytes in base64.
+        You can generate one by calling: openssl rand -base64 32
+        """
+    end
+
+  config :pluteus, Pluteus.Principals.AppPassword, key: app_password_key
 
   forward_auth_issuer =
     System.get_env("FORWARD_AUTH_ISSUER") ||
