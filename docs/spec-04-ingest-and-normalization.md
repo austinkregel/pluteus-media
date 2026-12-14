@@ -586,6 +586,15 @@ not such a stretch: a tagger writes them on purpose, by megabytes in some files,
 the tag's own header says where they end. Uncompressed sound is zeros wherever it is
 silent, so one that states no length shows nothing by them.
 
+**A whole recording can be one nothing plays.** A FLAC's sound follows a chain of
+blocks, each stating its length in 24 bits ([RFC9639]), and a block of 16 MiB or more
+cannot state its own. A tagger that pads a file so leaves a length short by a multiple
+of 16 MiB, and a decoder that goes by it looks for sound inside the padding and plays
+none. A FLAC that plays for less than it states is therefore decoded again from the
+first frame at such a distance past its blocks, where there is one. If that plays for
+the stated length the finding says the sound is misplaced, and where it is, and not
+that any is missing.
+
 Two files cut short cannot be told from whole ones by this: an Ogg file, whose
 length is read from its last page, whichever page that is; and an MP3 that states no
 length and simply ends.
@@ -1230,6 +1239,10 @@ same thing on every pass.
 53. A finding from playing a file through is resolved when that file is replaced or
     a later file takes its holding's place, and the new file is played through. A
     file that is not the one on record has no length recorded of it.
+54. A FLAC whose last block is too long to state its length, and which holds all of
+    its sound after it, is a finding that its sound is misplaced, carrying where the
+    sound begins, and is not one that any is missing. One that has lost some of its
+    sound as well is a finding that it is.
 
 ---
 
@@ -1289,6 +1302,8 @@ runs, would otherwise reach the household's library.
 - **[RIFF]** IBM Corporation and Microsoft Corporation, *Multimedia Programming
   Interface and Data Specifications 1.0*, August 1991: the chunks a WAV file is made
   of, and the sizes §5.4 reads from them.
+- **[RFC9639]** *Free Lossless Audio Codec (FLAC)*, IETF, December 2024: the blocks a
+  file opens with and the size of the length each states, which §5.4 reads.
 - **[PRONOM]** The National Archives (UK) format registry.
 - **[MUSICBRAINZ]** MusicBrainz database schema: release, medium, track and
   recording, which §6.4's music structure mirrors.
