@@ -43,8 +43,8 @@ defmodule Pluteus.Principals.DeviceCredential do
   # own resume position to offer continuing, and a name covering only the write
   # would leave that unclassifiable.
   #
-  # The vocabulary lives here because it is this column's domain, which the
-  # `grant_is_grantable` check states in the database. Administration and identity
+  # The vocabulary is this column's domain, which the `grant_is_grantable` check states
+  # in the database. Administration and identity
   # mapping are absent from it, so §4.2's prohibition on granting them is that
   # domain rather than a rule anyone applies.
   @grants ~w(read_catalog stream own_consumption)a
@@ -93,7 +93,7 @@ defmodule Pluteus.Principals.DeviceCredential do
   @doc """
   Revoking one credential, which leaves every other on the device usable.
 
-  `granted` is deliberately not castable here: widening a grant would need a
+  `granted` is not castable: widening a grant would need a
   function that does not exist.
   """
   def revocation_changeset(credential, attrs) do
