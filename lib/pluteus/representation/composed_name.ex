@@ -14,17 +14,15 @@ defmodule Pluteus.Representation.ComposedName do
       A photograph, at Bridgeport, with Eleanor and Thomas, in July 2009.
 
   **Its terminal is a noun for the res's kind**, which is always available because
-  kind is a non-null property of every res. The clauses before it are omitted as
-  their relations are absent, so the composition degrades rather than failing.
+  kind is a non-null property of every res. A clause whose relations are absent is
+  omitted.
 
   A composed name is not a nomen. It is never written to the catalog, and it never
   appears among the nomens a representation carries. It is also the accessible name
-  for the same res, so one string serves both.
+  for the same res.
 
-  §8.5 forbids the model's own vocabulary as a label, so the nouns here say what a
-  person would say. §7 asks that the interface's own words follow the requesting
-  principal's language where a translation exists; that is the interface's to do,
-  and these are the words it translates.
+  The nouns are words a person would use; §8.5 forbids the model's own vocabulary as
+  a label. The words are translated by the interface where a translation exists (§7).
   """
 
   alias Pluteus.Annotations.Annotation
@@ -178,8 +176,7 @@ defmodule Pluteus.Representation.ComposedName do
       |> Enum.map(& &1.nomen_string)
       |> Enum.uniq()
 
-    # An agent that resolves to nothing itself is left out rather than described:
-    # one composed name inside another says less than the clause it replaced.
+    # An agent that resolves to nothing is left out of the clause.
     case names do
       [] -> head
       names -> "#{head}, with #{join(names)}"
