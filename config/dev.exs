@@ -22,8 +22,7 @@ config :pluteus, Pluteus.Jobs.Repo,
   log: false,
   pool_size: 10
 
-# The corpora's own server, quiet for the reason the queue's is: an import writes millions
-# of rows, and the log would be nothing else while it ran.
+# Corpus queries are not logged.
 config :pluteus, Pluteus.Corpus.Repo,
   username: "postgres",
   password: "postgres",
