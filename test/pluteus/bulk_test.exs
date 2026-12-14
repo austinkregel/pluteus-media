@@ -1,9 +1,8 @@
 defmodule Pluteus.BulkTest do
   @moduledoc """
-  What a person does to several holdings at once from a selection: say two are the same
-  thing, name who made them, set when they were made, put them in a set, and check their
-  bytes now. Each is all or nothing, and each refuses what it cannot do rather than doing
-  part of it.
+  Actions on several holdings at once from a selection: say two are the same thing, name
+  who made them, set when they were made, put them in a set, and check their bytes now.
+  Each is all or nothing; each refuses what it cannot do.
   """
 
   use Pluteus.DataCase, async: true
