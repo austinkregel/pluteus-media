@@ -3,10 +3,10 @@ defmodule PluteusWeb.Browser.SearchTest do
   Criterion 52 in a browser: reaching search from a mode keeps the facet set, and keeps
   what is playing.
 
-  The second half is what a dead render cannot show. Search is a surface of its own, so
-  reaching it replaces the page's view, and whether the transport survives that is a
-  property of how the field's submission is answered — a navigation keeps the player, a
-  page load stops it — which only a page that is actually playing can be watched for.
+  Search is a surface of its own, so reaching it replaces the page's view, and whether
+  the transport survives that is a property of how the field's submission is answered — a
+  navigation keeps the player, a page load stops it — which only a page that is actually
+  playing can be watched for.
   """
 
   use PluteusWeb.BrowserCase
