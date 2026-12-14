@@ -17,15 +17,16 @@ defmodule PluteusWeb.Pairs do
   import Ecto.Query, only: [from: 2]
   import PluteusWeb.Words, only: [isolated: 1, listed: 1]
 
+  alias Pluteus.Browse.Entries
   alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
+  alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Agents
   alias Pluteus.Dedup.Candidate
-  alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Matching.Registry, as: Matching
   alias Pluteus.Music
@@ -91,32 +92,35 @@ defmodule PluteusWeb.Pairs do
   end
 
   @doc """
-  Every pair's card, as `card/2` says each, in order: where each half that is a track is
-  held is read once for all of them, so a surface listing every pair pays for one reading
-  rather than one per half.
+  Every pair's card, as `card/2` says each, in order. What the halves are, belong to and
+  are called, where each is held and who proposed the pair are each read for all of them
+  at once, so the number of queries does not grow with the number of pairs.
   """
   @spec cards([Candidate.t()], Profile.t()) :: [map()]
   def cards(candidates, %Profile{} = profile) do
     agents = MapSet.new(Agents.agents_among(Enum.map(candidates, & &1.left_id)))
 
-    holdings =
-      for c <- candidates,
-          not MapSet.member?(agents, c.left_id),
-          id <- [c.left_id, c.right_id],
-          do: id
+    {of_agents, of_holdings} =
+      Enum.split_with(candidates, &MapSet.member?(agents, &1.left_id))
 
-    manifestations = Map.new(holdings, &{&1, manifestation_of(&1)})
-    places = Music.places(Map.values(manifestations), profile)
+    cards =
+      Map.new(
+        AgentPairs.cards(of_agents, profile) ++ holdings_cards(of_holdings, profile),
+        &{&1.id, &1}
+      )
 
-    for candidate <- candidates do
-      if MapSet.member?(agents, candidate.left_id),
-        do: AgentPairs.card(candidate, profile),
-        else: holdings_card(candidate, manifestations, places, profile)
-    end
+    Enum.map(candidates, &Map.fetch!(cards, &1.id))
   end
 
-  defp holdings_card(candidate, manifestations, places, profile) do
-    halves = halves(candidate, manifestations, places, profile)
+  defp holdings_cards([], _profile), do: []
+
+  defp holdings_cards(candidates, profile) do
+    found = found(candidates, profile)
+    Enum.map(candidates, &holdings_card(&1, found))
+  end
+
+  defp holdings_card(candidate, found) do
+    halves = for id <- [candidate.left_id, candidate.right_id], do: half(candidate, id, found)
     words = Surfaces.sameness(shared_category(halves))
 
     %{
@@ -126,7 +130,7 @@ defmodule PluteusWeb.Pairs do
       glyph: "hero-square-2-stack",
       halves: halves,
       words: words,
-      attempted: attempted(candidate, profile),
+      attempted: attempted(candidate, found.proposers),
       happened: happened(candidate, halves, words)
     }
   end
@@ -182,81 +186,108 @@ defmodule PluteusWeb.Pairs do
   @spec window_days() :: pos_integer()
   def window_days, do: Lifecycle.window_days()
 
+  # What the cards of these pairs are drawn from, each read once for all of their halves:
+  # the manifestation and the work each half is under, the work it is of in its own right,
+  # what that is called, what each is, where each track is held, and who proposed a pair a
+  # member raised.
+  defp found(candidates, profile) do
+    ids = candidates |> Enum.flat_map(&[&1.left_id, &1.right_id]) |> Enum.uniq()
+    manifestations = manifestations_of(ids)
+    works = Catalog.works_of_many(ids)
+    own_works = own_works(candidates, manifestations, works)
+
+    named =
+      for {{_pair, id}, own} <- own_works, uniq: true, do: own || Map.fetch!(manifestations, id)
+
+    %{
+      manifestations: manifestations,
+      works: works,
+      own_works: own_works,
+      names: names(named, profile),
+      categories: works |> Map.values() |> Enum.uniq() |> Entries.categories_of(),
+      places: manifestations |> Map.values() |> Enum.uniq() |> Music.places(profile),
+      proposers: proposers(for(%{signal: :member} = c <- candidates, do: c.raised_by), profile)
+    }
+  end
+
+  # The work each half is of in its own right, by its pair and its identifier, since a pair
+  # decided and one not may share a half. A decision at a level of sameness moves one half
+  # under the other's work, so read now both would be one work and one name; the decision
+  # records the work each moved thing left, and that is the half's own.
+  defp own_works(candidates, manifestations, works) do
+    expressions =
+      for(
+        %Candidate{decision: :same_work} = c <- candidates,
+        id <- [c.left_id, c.right_id],
+        uniq: true,
+        do: Map.fetch!(manifestations, id)
+      )
+      |> expressions_in()
+
+    for candidate <- candidates, id <- [candidate.left_id, candidate.right_id], into: %{} do
+      manifestation = Map.fetch!(manifestations, id)
+      embodied = Map.get(expressions, manifestation, [])
+
+      {{candidate.id, id}, own_work(candidate, manifestation, embodied, works[id])}
+    end
+  end
+
+  defp own_work(%Candidate{decision: :same_work, moved: moved}, _manifestation, embodied, work),
+    do: Enum.find_value(embodied, work, &moved["expressions"][&1])
+
+  defp own_work(%Candidate{decision: :same_expression, moved: moved}, manifestation, _, work),
+    do: if(manifestation == moved["manifestation"], do: moved["from_work"], else: work)
+
+  defp own_work(%Candidate{}, _manifestation, _embodied, work), do: work
+
+  # The expressions each manifestation embodies, by identifier.
+  defp expressions_in([]), do: %{}
+
+  defp expressions_in(manifestation_ids) do
+    Repo.all(
+      from e in Embodiment,
+        where: e.manifestation_id in ^manifestation_ids,
+        order_by: e.expression_id,
+        select: {e.manifestation_id, e.expression_id}
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
   # The pair is stored in identifier order, so the left half is the one minted first,
   # which is the one matching keeps and the one offered first.
   #
   # A half is named by its own work, which is the name that survives a decision, and
   # linked where it is now. A half that is a version of nothing yet is named by its own
   # edition.
-  defp halves(
-         %Candidate{left_id: left, right_id: right} = candidate,
-         manifestations,
-         places,
-         profile
-       ) do
-    named =
-      Map.new([left, right], fn id ->
-        {id, own_work(candidate, id) || Map.fetch!(manifestations, id)}
-      end)
-
-    names = names(named |> Map.values() |> Enum.uniq(), profile)
-
-    for id <- [left, right] do
-      manifestation = Map.fetch!(manifestations, id)
-      name = Map.fetch!(names, Map.fetch!(named, id))
-
-      id
-      |> half(manifestation, Catalog.work_of(id), name, places[manifestation])
-      |> Map.put(:own_work_id, own_work(candidate, id))
-    end
-  end
-
-  # The work a half is of in its own right. A decision at a level of sameness moves one
-  # half under the other's work, so read now both would be one work and one name; the
-  # decision records the work each moved thing left, and that is the half's own.
-  defp own_work(%Candidate{decision: :same_work, moved: moved}, id) do
-    left =
-      for expression <- Catalog.expressions_in(manifestation_of(id)),
-          work = moved["expressions"][expression.id],
-          do: work
-
-    List.first(left) || Catalog.work_of(id)
-  end
-
-  defp own_work(%Candidate{decision: :same_expression, moved: moved}, id) do
-    if manifestation_of(id) == moved["manifestation"],
-      do: moved["from_work"],
-      else: Catalog.work_of(id)
-  end
-
-  defp own_work(%Candidate{}, id), do: Catalog.work_of(id)
-
+  #
   # A half that is a track of a live release is said by the release and its position on
   # it, and linked to the release; any other by its own name, linked where it is.
-  defp half(id, manifestation, work_id, name, place) do
-    category = work_id && Catalog.category_of(work_id, Place.category_scheme())
+  defp half(candidate, id, found) do
+    manifestation = Map.fetch!(found.manifestations, id)
+    work_id = found.works[id]
+    own_work_id = Map.fetch!(found.own_works, {candidate.id, id})
+    name = Map.fetch!(found.names, own_work_id || manifestation)
+    category = work_id && found.categories[work_id]
 
-    case work_id && place do
-      %{track: track, album: album} ->
-        %{
-          id: id,
-          work_id: work_id,
-          name: name,
-          label: "#{isolated(album.name)}, track #{track}",
-          at: Members.path(%{work_id: album.work_id, category: "album"}),
-          category: category
-        }
+    {label, at} =
+      case work_id && found.places[manifestation] do
+        %{track: track, album: album} ->
+          {"#{isolated(album.name)}, track #{track}",
+           Members.path(%{work_id: album.work_id, category: "album"})}
 
-      _not_a_track ->
-        %{
-          id: id,
-          work_id: work_id,
-          name: name,
-          label: isolated(name),
-          at: at(manifestation, work_id, category),
-          category: category
-        }
-    end
+        _not_a_track ->
+          {isolated(name), at(manifestation, work_id, category)}
+      end
+
+    %{
+      id: id,
+      work_id: work_id,
+      own_work_id: own_work_id,
+      name: name,
+      label: label,
+      at: at,
+      category: category
+    }
   end
 
   defp at(_manifestation, work_id, category) when is_binary(work_id),
@@ -264,11 +295,22 @@ defmodule PluteusWeb.Pairs do
 
   defp at(manifestation, nil, _category), do: Members.path(%{manifestation_id: manifestation})
 
-  defp manifestation_of(id) do
-    case Repo.get!(Res, id) do
-      %Res{kind: :manifestation} -> id
-      %Res{kind: :digital_item} -> Repo.get!(DigitalItem, id).manifestation_id
-    end
+  # The manifestation each half is, or is a file of. A half that is neither raises: a pair
+  # of holdings names nothing else.
+  defp manifestations_of(ids) do
+    kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
+
+    carried =
+      Map.new(
+        Repo.all(from d in DigitalItem, where: d.id in ^ids, select: {d.id, d.manifestation_id})
+      )
+
+    Map.new(ids, fn id ->
+      case Map.fetch!(kinds, id) do
+        :manifestation -> {id, id}
+        :digital_item -> {id, Map.fetch!(carried, id)}
+      end
+    end)
   end
 
   # A res with no name a person can see is named by §6.3's composition, as every other
@@ -291,36 +333,51 @@ defmodule PluteusWeb.Pairs do
 
   defp shared_category(_halves), do: nil
 
-  defp attempted(%Candidate{signal: :member, raised_by: principal}, profile),
-    do: "Proposed by #{proposer(principal, profile)}"
+  defp attempted(%Candidate{signal: :member, raised_by: principal}, proposers),
+    do: "Proposed by #{Map.fetch!(proposers, principal)}"
 
-  defp attempted(%Candidate{signal: :digest}, _profile), do: "Comparing the bytes of every file"
+  defp attempted(%Candidate{signal: :digest}, _proposers), do: "Comparing the bytes of every file"
 
-  defp attempted(%Candidate{signal: :external_identifier}, _profile),
+  defp attempted(%Candidate{signal: :external_identifier}, _proposers),
     do: "Comparing the identifiers holdings carry"
 
-  defp attempted(%Candidate{signal: :perceptual}, _profile),
+  defp attempted(%Candidate{signal: :perceptual}, _proposers),
     do: "Comparing what pictures look like"
 
-  defp attempted(%Candidate{signal: :matching, source: source}, _profile),
+  defp attempted(%Candidate{signal: :matching, source: source}, _proposers),
     do: "Matching against the #{Matching.name!(source)} copy"
 
   @doc """
-  The person who proposed a pair, by the name the profile shows them by, isolated for the
-  sentence it is said in, or what a principal with no person of its own is said to be.
+  The person behind a principal who proposed or decided a pair, as `proposers/2` says each.
   """
   @spec proposer(Ecto.UUID.t(), Profile.t()) :: String.t()
-  def proposer(principal_id, profile) do
-    case Repo.get!(Principal, principal_id) do
-      %Principal{person_id: nil} ->
-        "a principal with no person of its own"
+  def proposer(principal_id, profile),
+    do: [principal_id] |> proposers(profile) |> Map.fetch!(principal_id)
 
-      %Principal{person_id: person} ->
-        Resolution.resolve_many([person], profile)
-        |> Map.fetch!(person)
-        |> Map.fetch!(:nomen_string)
-        |> isolated()
-    end
+  @doc """
+  The people behind the principals who proposed pairs, keyed by principal: each by the name
+  the profile shows them by, isolated for the sentence it is said in, or what a principal
+  with no person of its own is said to be. In a fixed number of queries however many there
+  are.
+  """
+  @spec proposers([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
+  def proposers([], _profile), do: %{}
+
+  def proposers(principal_ids, profile) do
+    people =
+      Map.new(
+        Repo.all(from p in Principal, where: p.id in ^principal_ids, select: {p.id, p.person_id})
+      )
+
+    names =
+      people |> Map.values() |> Enum.reject(&is_nil/1) |> Resolution.resolve_many(profile)
+
+    Map.new(principal_ids, fn principal ->
+      case Map.fetch!(people, principal) do
+        nil -> {principal, "a principal with no person of its own"}
+        person -> {principal, isolated(Map.fetch!(names, person).nomen_string)}
+      end
+    end)
   end
 
   defp happened(%Candidate{decision: nil, signal: :digest}, [left, right], _words),
