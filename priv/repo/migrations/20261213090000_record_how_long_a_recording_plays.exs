@@ -2,7 +2,7 @@ defmodule Pluteus.Repo.Migrations.RecordHowLongARecordingPlays do
   use Ecto.Migration
 
   # spec-04 §5.4: how long a recording's sound plays once decoded, beside what its file
-  # states. Null is a recording nobody has played through yet, which is what makes it due.
+  # states. Null means not yet played through.
   @stages ~w(acquire examine identify place normalize analyse purge credit corpus match)
 
   def up do
