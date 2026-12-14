@@ -118,9 +118,8 @@ defmodule PluteusWeb.Surfaces.Listening do
         {@name}
       </h1>
 
-      <%!-- §5.3: what the line does not hold is said in its place, so a line naming no
-            publisher reads as a source that stated none rather than as one that failed
-            to render. --%>
+      <%!-- §5.3: what the line does not hold is said in its place. A line naming no
+            publisher reads as a source that stated none. --%>
       <p id="listening-said" class="text-body-md text-on-surface-muted">
         <.credited :if={@reading.credits != []} credits={@reading.credits} />
         <.absent :if={@reading.credits == []} id="listening-credits-absent" part={@credits_absent} />
@@ -345,8 +344,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   end
 
   # §8.4's band 3: the cover, or §5.3's words in the place it would have gone. A cover
-  # taken from the picture the reading's own file carries says so beneath it, because
-  # nobody chose it as the cover: it is whatever the file was published with.
+  # taken from the file's own picture is labelled so beneath it.
   attr :cover, :any, required: true
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -411,8 +409,8 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp embedded_in(_several), do: "its files"
 
   # §8.4's band 4: what the bytes are held as, what they are held in, and where the
-  # chapters come from — each a recorded fact or its state in words. A.6: its edge is
-  # what says where the box ends, so it is the strong border at a boundary's width.
+  # chapters come from, each a recorded fact or its state in words. The box's edge is the
+  # strong border at a boundary's width (A.6).
   attr :reading, :map, required: true
   attr :chapters, :list, required: true
 
@@ -547,8 +545,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   @doc """
   How a credit's role is said to a person (§8.5).
 
-  A clause each over `Pluteus.Catalog.Credit.roles/0` and no catch-all, so a role the
-  catalog gains reaches a person in words rather than in the model's own vocabulary.
+  A clause per role in `Pluteus.Catalog.Credit.roles/0`, with no catch-all.
   """
   @spec in_role(atom()) :: String.t()
   def in_role(:author), do: "Written by"
@@ -562,10 +559,10 @@ defmodule PluteusWeb.Surfaces.Listening do
 
   # Who published it, when it was issued and how long it runs: each as recorded, or its
   # absence in §5.2's words. A date's state is the record's (`Facts`): what a person
-  # asserted, a failure, or the tags read and stating none. A publisher is no field an
-  # assertion may be about (the registry's absence fields), so the tags stating none is all
-  # there is to say. A length's is the playback refusal's: no file is *not held*, a part
-  # nobody has measured *not yet examined*.
+  # asserted, a failure, or the tags read and stating none. A publisher is not a field an
+  # assertion may be about (the registry's absence fields). A length's state is the
+  # playback refusal's: no file is *not held*, a part nobody has measured is *not yet
+  # examined*.
   defp line(reading, length_ms, length_absent) do
     [
       case reading.issuers do
