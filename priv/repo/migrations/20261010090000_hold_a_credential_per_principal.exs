@@ -3,27 +3,17 @@ defmodule Pluteus.Repo.Migrations.HoldACredentialPerPrincipal do
 
   # spec-06 §4.1: "A device MAY hold a credential for more than one principal,
   # each separately revocable. Revoking one leaves the others, and no credential
-  # is reachable by the principal of another." A device row was itself the
-  # credential — one `principal_id`, one `key_digest`, one `revoked_at` — so a
-  # second principal on one screen meant a second device with its own identifier
-  # and its own player number, and nothing said the two were one device. There was
-  # no subject for the criterion to be about, and [spec-10] criterion 55's "per
-  # principal per device" had nothing to be the same device.
+  # is reachable by the principal of another."
   #
-  # So `devices` becomes the physical thing that plays, holding what belongs to it
-  # — its label and its player number (spec-07 §3.3) — and the credential becomes
-  # a row of its own, keyed by the pair.
+  # `devices` holds the physical device: its label and its player number (spec-07 §3.3).
+  # A credential is a row keyed by device and principal.
   #
-  # The four tables that reference a device do so through a composite key carrying
-  # the principal, which is what enforces "the device is always the principal's
-  # own". Re-pointed at `device_credentials(device_id, principal_id)` that
-  # invariant is preserved exactly, now reading as "a principal holds a credential
-  # on that device" — and no column is renamed and no row reshaped in any of them.
+  # The four tables that reference a device do so through a composite key carrying the
+  # principal, which references `device_credentials(device_id, principal_id)`.
   #
   # §4.2: "A credential MAY grant less than its principal may do. Its grant is
   # recorded with it and is a subset of the principal's role (§6.1); it MUST NOT be
-  # widened by the principal's role changing afterwards." The grant belongs to the
-  # credential, so it arrives here.
+  # widened by the principal's role changing afterwards."
   @referring [
     {"events", "device_id"},
     {"now_playing", "device_id"},
@@ -31,11 +21,9 @@ defmodule Pluteus.Repo.Migrations.HoldACredentialPerPrincipal do
     {"resume_positions", "device_id"}
   ]
 
-  # spec-07 §3.4 and spec-10 §18.3 state one grant, in the same words in both:
-  # reading the catalog, streaming, and writing its own principal's consumption.
-  # Because administration and identity mapping are not in this set, §4.2's "MUST
-  # NOT grant any operation in §6.1's Administrator row" is the column's domain
-  # rather than a check somebody has to remember.
+  # spec-07 §3.4 and spec-10 §18.3 state the grant: reading the catalog, streaming, and
+  # writing the principal's own consumption. A grant may not include any operation in
+  # §6.1's Administrator row (spec-06 §4.2).
   @grantable ~w(read_catalog stream own_consumption)
 
   def up do
@@ -76,15 +64,12 @@ defmodule Pluteus.Repo.Migrations.HoldACredentialPerPrincipal do
       "DROP TRIGGER credential_grant_is_immutable ON device_credentials"
     )
 
-    # One credential per device row, carrying everything that row already said.
-    # The grant is the whole of what the principal's role may grant, because §4.2
-    # makes a grant a subset of the role and a row that recorded no narrowing was
-    # not narrowed; any smaller choice would invent one.
+    # Each device row becomes one credential. Its grant is the full grant set for the
+    # principal's role, since no narrowing was recorded (§4.2).
     #
-    # There is no ELSE, so a device held by the System principal yields NULL
-    # against a NOT NULL column and the migration stops. spec-06 §6.1 puts System
-    # outside §3's authentication path, so such a row is a defect and a person
-    # decides what to do about it.
+    # There is no ELSE: a device held by the System principal yields NULL against a
+    # NOT NULL column, and the migration stops. System is outside §3's authentication
+    # path (spec-06 §6.1).
     execute """
     INSERT INTO device_credentials
       (device_id, principal_id, key_digest, granted, bound_at, revoked_at, revoked_by,
@@ -122,10 +107,8 @@ defmodule Pluteus.Repo.Migrations.HoldACredentialPerPrincipal do
       add :key_digest, :text
     end
 
-    # Nothing records which principal the one-principal model would bind a device
-    # to where it holds several credentials. Choosing one would invent it and
-    # dropping the others would destroy history this direction has no mandate to
-    # destroy, so it stops and names the device.
+    # The one-principal model cannot bind a device that holds several credentials, so
+    # `down` stops and names that device.
     execute """
     DO $$
     DECLARE shared uuid;
