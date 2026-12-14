@@ -1,33 +1,30 @@
 defmodule Pluteus.Events.Thresholds do
   @moduledoc """
-  Whether a reported position is kept, and what it means when it is past the end
-  ([spec-10] §13.2).
+  Decides what happens to a reported position (spec-10 §13.2).
 
-  A position below a floor is discarded: the person did not really start. Above a
-  ceiling it is discarded and the res is recorded as consumed. A res below a
-  minimum length carries no position at all.
+  The category's regime in the registry selects one of two rules:
 
-  **The floor and ceiling are proportions for short media and absolute quantities
-  for long ones**, because a proportion of a long work is not a small amount: five
-  per cent of a nine-hundred-page novel is forty-five pages, which is a real
-  resume. An absolute ceiling is expressed as the extent remaining, since "three
-  minutes of credits left" is the fact rather than a fraction of the whole.
+    * `"proportional"`: floor and ceiling are fractions of the extent, and the
+      minimum length is in pages or milliseconds.
+    * `"absolute"`: the floor is `floor_ms`, and the ceiling is `ceiling_remaining_ms`
+      measured from the end of the extent.
+    * `"none"`: no position is kept.
 
-  Both regimes are measured against the extent, so an extent nobody has recorded
-  raises rather than being treated as long enough. A category the registry does
-  not name raises for the same reason (spec-10 §20).
+  Both rules measure against the extent. A nil extent yields `:unmeasured`. A
+  category the registry does not name raises (spec-10 §20).
   """
 
   alias Pluteus.Continuity.Registry
 
   @typedoc """
-  What §13.2 does with a report: keep it, discard it as barely begun, discard it
-  and record the res consumed, keep none for a res too short to resume, or keep
-  none for a res nothing has measured.
+  The result of `weigh/3`:
 
-  *Unmeasured* is a state the catalog admits — spec-01 §8.4's figure is recorded
-  where a probe reads one and left where it does not — and both thresholds are
-  measured against it, so there is nothing to weigh the position against.
+    * `:keep`: store the position.
+    * `:below_floor`: discard the position.
+    * `:consumed`: discard the position and record the res as consumed.
+    * `:too_short`: keep no position; the extent is below the minimum length.
+    * `:keeps_none`: the category's regime is `"none"`.
+    * `:unmeasured`: the extent is nil (spec-01 §8.4).
   """
   @type outcome ::
           :keep | :below_floor | :consumed | :too_short | :keeps_none | :unmeasured
@@ -66,8 +63,7 @@ defmodule Pluteus.Events.Thresholds do
     end
   end
 
-  # A minimum length is in the unit the category's positions are in, so it is
-  # named for that unit. Every category that keeps a position states one.
+  # The minimum length is keyed by the unit of the category's positions.
   defp minimum(threshold),
     do: Map.fetch!(threshold, minimum_key(threshold))
 
