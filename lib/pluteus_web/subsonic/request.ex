@@ -97,6 +97,32 @@ defmodule PluteusWeb.Subsonic.Request do
 
   defp within(_not_whole, key, _range), do: {:error, 0, "#{key} must be a whole number"}
 
+  @doc """
+  A number above zero, whole or not, `default` where absent.
+  """
+  @spec positive(Plug.Conn.t(), String.t(), float()) :: result(float())
+  def positive(conn, key, default) do
+    case conn.params[key] do
+      nil -> {:ok, default}
+      value -> above_zero(Float.parse(value), key)
+    end
+  end
+
+  defp above_zero({number, ""}, _key) when number > 0, do: {:ok, number}
+  defp above_zero(_other, key), do: {:error, 0, "#{key} must be a number above zero"}
+
+  @doc """
+  A required parameter that is one of the words given.
+  """
+  @spec one_of(Plug.Conn.t(), String.t(), [String.t()]) :: result(String.t())
+  def one_of(conn, key, words) do
+    with {:ok, value} <- required(conn, key) do
+      if value in words,
+        do: {:ok, value},
+        else: {:error, 0, "#{key} must be one of #{Enum.join(words, ", ")}"}
+    end
+  end
+
   @spec boolean(Plug.Conn.t(), String.t(), boolean()) :: result(boolean())
   def boolean(conn, key, default) do
     case conn.params[key] do
