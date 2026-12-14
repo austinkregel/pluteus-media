@@ -3,9 +3,6 @@ defmodule PluteusWeb.Words do
   The small grammar every sentence a surface composes needs: a count said in words, a list
   joined as a person says one, a sentence's first letter raised or lowered to suit where
   it stands, and a name set apart from the words around it.
-
-  In one place because a page that says "Two pairs" and another that says "2 pairs" are a
-  household reading two interfaces.
   """
 
   @numbers ~w(one two three four five six seven eight nine ten eleven twelve)
@@ -16,20 +13,18 @@ defmodule PluteusWeb.Words do
 
   @doc """
   A name as a composed sentence carries it: isolated, so its direction is set by its own
-  first strong character rather than by the sentence's language ([spec-10] §7). A passage
-  quoted from a work is set among the interface's words the same way, and is isolated
-  alike.
+  first strong character ([spec-10] §7). A passage quoted from a work is set among the
+  interface's words the same way, and is isolated alike.
 
   A name in a right-to-left script ending in punctuation is otherwise read into the words
   that follow it, and "שלום!, credited on 1 release" shows its exclamation mark on the
-  wrong side. The isolate is the one form that holds wherever a sentence goes — text,
-  an attribute, an announcement — so a name entering a sentence composed in code is
-  isolated here, and a name a template places in its own prose is wrapped in `<bdi>`,
-  which is the same isolate as markup.
+  wrong side. A name entering a sentence composed in code is isolated here. A name a
+  template places in its own prose is wrapped in `<bdi>`, which is the same isolate as
+  markup.
 
   A name standing alone in an element is not isolated. The element takes its direction
-  from the name, with `dir="auto"`, and that reads the first letter outside any isolate:
-  a name already isolated would leave it nothing to read.
+  from the name, with `dir="auto"`, which reads the first letter outside any isolate. A
+  name already isolated leaves `dir="auto"` nothing to read.
   """
   @spec isolated(String.t()) :: String.t()
   def isolated(name) when is_binary(name),
@@ -63,8 +58,7 @@ defmodule PluteusWeb.Words do
   A date as it is stated, said in words at the precision it was stated at: `1943` is a
   year, `1943-03` is March 1943 and `1943-03-14` is 14 March 1943.
 
-  Those are the three forms a date is recorded in, from a file's tags or a member's
-  correction, so anything else raises rather than being shown as it came.
+  Those are the three forms a date is recorded in. Any other form raises.
   """
   @spec date(String.t()) :: String.t()
   def date(<<year::binary-size(4)>> = stated) do
