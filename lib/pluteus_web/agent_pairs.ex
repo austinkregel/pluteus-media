@@ -430,8 +430,7 @@ defmodule PluteusWeb.AgentPairs do
     )
   end
 
-  # A pair already decided not to be the same is not raised again, so it is offered as
-  # refused rather than refused once chosen.
+  # A pair already decided not to be the same is offered as refused.
   defp refused_either_way(agent_id, half) do
     [left, right] = Enum.sort([agent_id, half.id])
 
