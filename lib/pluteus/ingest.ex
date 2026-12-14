@@ -445,6 +445,9 @@ defmodule Pluteus.Ingest do
           media_class: to_string(identified.media_class)
         })
 
+      {:error, {kind, detail}} ->
+        undecided(acquisition, source, kind, detail)
+
       decided ->
         taken = take.(acquisition, source, stat, Map.merge(identified, decided))
         :ok = resolve_undecided(acquisition)
