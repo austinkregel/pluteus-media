@@ -1,8 +1,8 @@
 defmodule Pluteus.Corpus.GazetteerTest do
   @moduledoc """
   A coordinate is answered from the gazetteer the household holds (spec-05 §9.7,
-  criterion 31): nearest first, only by places someone can stand in today, and only as
-  far as the registry says anything is worth saying.
+  criterion 31): nearest first, only by places someone can stand in today, and no further
+  than the registry says is worth saying.
   """
 
   use Pluteus.DataCase, async: true
