@@ -38,10 +38,8 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§12.3. Reaching a holding does not tear down what is playing" do
-    # The player is a sticky child of the chrome, which survives a live navigation and
-    # nothing else. So a row leading to a holding by a page load would stop the music.
-    # Whether it does is a property of the link, not of anything on the page it lands on,
-    # so the assertion is on the link.
+    # The player is a sticky child of the chrome, which survives a live navigation and not
+    # a page load. The assertion is on the link.
     test "a row reaches its holding by live navigation", %{conn: conn} do
       work = holding("television_series")
 
