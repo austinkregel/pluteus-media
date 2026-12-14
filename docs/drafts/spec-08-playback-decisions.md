@@ -800,17 +800,17 @@ spec-08 produces. The two format facts in that section stand unchanged.
 ### 5.6 spec-10 §18.3
 
 Enrolment is the OIDC device authorization grant [RFC8628], which spec-06 §4
-recommends for an input-constrained client. What it mints is the client key
+recommends for an input-constrained client. What it makes is the app password
 §18.3 already describes, with the grant, the scoping and the revocability that
 section already carries.
 
 ### 5.7 spec-07 §3.2, §3.4 and spec-06 §3.2
 
-§3.4's television enrolment is the device authorization grant, and what it mints
-is the client key §3.2 already specifies. spec-06 §4 recommends the grant for an
+§3.4's television enrolment is the device authorization grant, and what it makes
+is the app password §3.2 already specifies. spec-06 §4 recommends the grant for an
 input-constrained client, so the three sections agree once §3.4 carries it.
 
-The forward-authentication exemption reaches both surfaces a key is accepted on,
+The forward-authentication exemption reaches both surfaces one is accepted on,
 rather than the OpenSubsonic path alone. A surface whose client cannot follow a
 browser through the provider's sign-in cannot be asked to, and §7.3 is what the
 present wording costs.
@@ -1018,7 +1018,7 @@ proxy MUST still assert that the request came through it." spec-06 §3.2 counts
 it the same way — "One surface is exempt from forward authentication: the one
 spec-07 §3.2 serves."
 
-spec-07 §3.4 admits a client key on two surfaces, the OpenSubsonic one and the
+spec-07 §3.4 admits an app password on two surfaces, the OpenSubsonic one and the
 projected one spec-10 §18 serves. Only the first is exempted from forward
 authentication anywhere in the series.
 
