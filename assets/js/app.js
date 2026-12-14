@@ -465,6 +465,7 @@ const Player = {
 
     this.drawn()
     this.staged()
+    this.captioned()
 
     // Opening at a position is not a seek of the person's, so it is not reported.
     this.settling = true
@@ -474,9 +475,23 @@ const Player = {
     })
   },
 
+  // The controls are drawn once, and the server moves only what it says of the subtitles.
+  updated() { this.captioned() },
+
   destroyed() {
     this.gone.abort()
     clearTimeout(this.idling)
+  },
+
+  // The subtitles button says whether they are shown, and is unavailable where there are
+  // none to show.
+  captioned() {
+    const toggle = this.el.querySelector("[data-act=subtitles]")
+    const {subtitles} = this.el.dataset
+
+    toggle.disabled = subtitles === "none"
+    toggle.setAttribute("aria-pressed", String(subtitles === "shown"))
+    toggle.setAttribute("aria-label", subtitles === "none" ? "Subtitles: none to show" : "Subtitles")
   },
 
   pressed(event) {
@@ -488,6 +503,11 @@ const Player = {
       back: () => this.seek(this.elapsed() - this.back),
       forward: () => this.seek(this.elapsed() + this.forward),
       mute: () => (this.medium.muted = !this.medium.muted),
+      subtitles: () =>
+        this.pushEvent("prefer", {
+          key: "subtitle_visibility",
+          value: this.el.dataset.subtitles === "shown" ? "off" : "on"
+        }),
       fullscreen: () => this.fullscreen()
     }
 
@@ -551,6 +571,7 @@ const Player = {
   idle(idle) {
     this.el.classList.toggle("opacity-0", idle)
     this.stage.style.cursor = idle ? "none" : ""
+    this.stage.dispatchEvent(new Event("player:idle"))
   },
 
   // Where in the holding the element is, and how long the holding runs: the server's figure
@@ -753,6 +774,249 @@ const Player = {
       code: error ? error.code : null,
       said: error && error.message ? error.message : ""
     })
+  }
+}
+
+// How long a change to how captions look is shown where nothing is being said.
+const PREVIEW_FOR = 4000
+
+// The cues of the subtitle track in use, drawn over the picture as the person asked for
+// them (§17.4). The browser reads the track and says which cues are current; its own
+// drawing of them is off, except on iPhone, whose full screen draws nothing but the
+// element.
+const Captions = {
+  mounted() {
+    this.medium = document.getElementById(this.el.dataset.medium)
+    this.stage = this.medium.closest("#player-stage")
+    this.room = this.el.querySelector("#player-captions-cues")
+    this.looks = this.look()
+    this.alone = false
+    this.gone = new AbortController()
+
+    const on = (target, event, handle) =>
+      target.addEventListener(event, handle, {signal: this.gone.signal})
+
+    on(this.medium, "loadedmetadata", () => this.draw())
+    on(this.medium, "seeked", () => this.draw())
+    on(this.medium, "webkitbeginfullscreen", () => this.native(true))
+    on(this.medium, "webkitendfullscreen", () => this.native(false))
+    on(this.stage, "player:idle", () => this.place())
+
+    this.sizing = new ResizeObserver(() => this.place())
+    this.sizing.observe(this.el)
+
+    this.follow()
+  },
+
+  updated() {
+    this.follow()
+
+    const looks = this.look()
+    if (looks === this.looks) return
+
+    this.looks = looks
+    this.preview()
+  },
+
+  destroyed() {
+    this.gone.abort()
+    this.track?.gone.abort()
+    this.sizing.disconnect()
+    clearTimeout(this.previewing)
+  },
+
+  look() {
+    return `${this.el.dataset.ink} ${this.el.getAttribute("style")}`
+  },
+
+  // Takes up the track the server drew into the element, which is another element whenever
+  // the track in use changes.
+  follow() {
+    const {track: id} = this.el.dataset
+    const element = id ? document.getElementById(id) : null
+
+    if (element !== (this.track?.element ?? null)) {
+      this.track?.gone.abort()
+      this.track = element && {element, text: element.track, gone: new AbortController()}
+
+      if (element) {
+        const {signal} = this.track.gone
+        element.addEventListener("load", () => this.draw(), {signal})
+        element.addEventListener("error", () => this.pushEvent("captions-not-loaded", {}), {signal})
+        element.track.addEventListener("cuechange", () => this.draw(), {signal})
+      }
+    }
+
+    this.mode()
+    this.draw()
+  },
+
+  native(alone) {
+    this.alone = alone
+    this.mode()
+  },
+
+  mode() {
+    if (this.track) this.track.text.mode = this.alone && this.shown() ? "showing" : "hidden"
+  },
+
+  shown() { return this.el.dataset.shown === "true" },
+
+  // The cues current where the element is. A holding in several files has the subtitles of
+  // its first, so while it plays another there are none.
+  current() {
+    if (!this.track?.text.cues) return []
+    if (new URL(this.el.dataset.source, window.location.href).href !== this.medium.currentSrc) return []
+
+    const at = this.medium.currentTime
+    return [...this.track.text.cues].filter((cue) => cue.startTime <= at && at < cue.endTime)
+  },
+
+  // §17.4 has a setting previewed against real content: the line nearest to here, over the
+  // picture. A holding with no subtitles is given a line that says what it is.
+  preview() {
+    clearTimeout(this.previewing)
+    this.previewing = setTimeout(() => {
+      this.previewing = null
+      this.draw()
+    }, PREVIEW_FOR)
+
+    this.draw()
+  },
+
+  nearest() {
+    const at = this.medium.currentTime
+    const away = (cue) => Math.max(cue.startTime - at, at - cue.endTime, 0)
+
+    return [...(this.track?.text.cues ?? [])].reduce(
+      (near, cue) => (near && away(near) <= away(cue) ? near : cue),
+      null
+    )
+  },
+
+  draw() {
+    const cues = this.shown() ? this.current() : []
+    const at = {top: [], bottom: [], placed: []}
+
+    if (cues.length === 0 && this.previewing) {
+      const near = this.nearest()
+      at.bottom.push(this.box(near ? near.getCueAsHTML() : "This is how captions look."))
+    }
+
+    cues.forEach((cue) => {
+      const box = this.box(cue.getCueAsHTML())
+
+      if (cue.line === "auto") at.bottom.push(this.aligned(box, cue))
+      else if (cue.snapToLines) at.top.push(this.aligned(box, cue))
+      else at.placed.push(this.pointed(box, cue))
+    })
+
+    Object.entries(at).forEach(([where, boxes]) => this.held(where).replaceChildren(...boxes))
+    this.place()
+  },
+
+  held(where) { return this.room.querySelector(`[data-cues=${where}]`) },
+
+  box(said) {
+    const box = document.createElement("div")
+    const ink = document.createElement("span")
+
+    ink.className = this.el.dataset.ink
+    ink.append(said)
+    box.append(ink)
+
+    return box
+  },
+
+  aligned(box, cue) {
+    const sides = {left: "flex-start", right: "flex-end"}
+    if (cue.align in sides) {
+      box.style.alignSelf = sides[cue.align]
+      box.style.textAlign = cue.align
+    }
+
+    return box
+  },
+
+  // A cue with a point of its own: its top edge, and the side of it that its alignment
+  // names.
+  pointed(box, cue) {
+    const along = {left: 0, center: -50, right: -100}[cue.align]
+
+    Object.assign(box.style, {
+      position: "absolute",
+      width: "max-content",
+      maxWidth: "100%",
+      top: `${cue.line}%`,
+      left: `${cue.position}%`,
+      textAlign: cue.align,
+      transform: `translateX(${along}%)`
+    })
+    box.dataset.line = cue.line
+
+    return box
+  },
+
+  // The cues are laid out over the picture itself, which full screen leaves bands around,
+  // and clear of full screen's controls while those are over it.
+  place() {
+    const {clientWidth: across, clientHeight: down} = this.el
+    const ratio = this.medium.videoWidth / this.medium.videoHeight || across / down
+    const width = Math.min(across, down * ratio)
+    const height = width / ratio
+    const top = (down - height) / 2
+
+    Object.assign(this.room.style, {
+      width: `${width}px`,
+      height: `${height}px`,
+      left: `${(across - width) / 2}px`,
+      top: `${top}px`
+    })
+
+    const room = this.room.getBoundingClientRect()
+    const floor = Math.min(height * 0.96, this.controls() - room.top)
+
+    this.held("bottom").style.bottom = `${height - floor}px`
+
+    const taken = [...this.held("top").children, ...this.held("bottom").children]
+      .map((box) => box.firstChild.getBoundingClientRect())
+
+    for (const box of this.held("placed").children) this.settle(box, room, floor, taken)
+  },
+
+  // The top of full screen's controls, or nowhere while they are not over the picture.
+  controls() {
+    if (document.fullscreenElement !== this.stage) return Infinity
+
+    const controls = this.stage.querySelector("[phx-hook=Player]")
+    return controls.classList.contains("opacity-0") ? Infinity : controls.getBoundingClientRect().top
+  },
+
+  // Keeps a placed cue inside the picture, and above any cue it would cover. Captions are
+  // drawn at the person's size rather than the size the place was written for.
+  settle(box, room, floor, taken) {
+    const {width, height} = box.getBoundingClientRect()
+    const within = (at, most) => Math.max(Math.min(at, most), 0)
+    const intended = within((Number(box.dataset.line) / 100) * room.height, floor - height)
+
+    box.style.marginLeft = "0px"
+    const left = box.getBoundingClientRect().left - room.left
+    box.style.marginLeft = `${within(left, room.width - width) - left}px`
+
+    const beside = box.getBoundingClientRect()
+    let top = intended
+    let over
+
+    while ((over = taken.find((held) =>
+      held.left < beside.right && held.right > beside.left &&
+      held.top - room.top < top + height - 1 && held.bottom - room.top > top + 1
+    ))) {
+      top = over.top - room.top - height
+      if (top < 0) break
+    }
+
+    box.style.top = `${top < 0 ? intended : top}px`
+    taken.push(box.getBoundingClientRect())
   }
 }
 
@@ -1114,7 +1378,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, Finder, Focus, Listbox, MediaSession, Player, Waveform},
+  hooks: {...colocatedHooks, Captions, Finder, Focus, Listbox, MediaSession, Player, Waveform},
 })
 
 // Show progress bar on live navigation and form submits.
