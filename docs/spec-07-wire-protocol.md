@@ -485,17 +485,16 @@ one, and a request naming a username means the principal's own in any case.
 | `playbackReport` | 1 | `reportPlayback`, and the timeline `getNowPlaying` carries (§6.5) |
 | `transcoding` | 1 | `getTranscodeDecision`, `getTranscodeStream` (§6.7) |
 | `transcodeOffset` | 1 | the start offset `getTranscodeStream` accepts (§6.7) |
+| `sonicSimilarity` | 1 | `getSonicSimilarTracks`, `findSonicPath` (spec-09 §15.2) |
 
-An extension not listed MUST NOT be advertised. spec-09 §15.2 adds
-`sonicSimilarity` to this set, and adds `getSimilarSongs` and `getSimilarSongs2`
-to §6.3's Browsing group.
+An extension not listed MUST NOT be advertised.
 
 ### 6.3 Endpoints
 
 | Group | Endpoints |
 | --- | --- |
 | System | `ping`, `getLicense`, `getOpenSubsonicExtensions`, `tokenInfo` |
-| Browsing | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getGenres`, `getArtists`, `getArtist`, `getAlbum`, `getSong`, `getArtistInfo2`, `getAlbumInfo2`, `getCoverArt` |
+| Browsing | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getGenres`, `getArtists`, `getArtist`, `getAlbum`, `getSong`, `getArtistInfo2`, `getAlbumInfo2`, `getCoverArt`, `getSimilarSongs`, `getSimilarSongs2`, `getSonicSimilarTracks`, `findSonicPath` (spec-09 §15.2) |
 | Lists | `getAlbumList`, `getAlbumList2`, `getRandomSongs`, `getSongsByGenre`, `getTopSongs`, `getNowPlaying`, `getStarred`, `getStarred2` |
 | Searching | `search2`, `search3` |
 | Retrieval | `stream`, `download`, `getTranscodeDecision`, `getTranscodeStream` |
