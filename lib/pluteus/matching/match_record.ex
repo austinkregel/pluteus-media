@@ -4,10 +4,9 @@ defmodule Pluteus.Matching.MatchRecord do
 
   A record is keyed with what a holding carries, resolved with a source's answer, and
   then applied, raised as a candidate, or found empty. A holding that carried nothing to
-  ask is recorded empty with an empty query, so it is not read again on every pass
-  (§11). One record per res, scheme and source is current; a later answer from the same
-  source supersedes it, and both are kept, because the response is provenance that cannot
-  be recovered (§3.3, §6.5).
+  ask is recorded empty with an empty query (§11). One record per res, scheme and source is
+  current. A later answer from the same source supersedes it, and both are kept (§3.3,
+  §6.5).
   """
 
   use Ecto.Schema
@@ -46,12 +45,12 @@ defmodule Pluteus.Matching.MatchRecord do
   @doc """
   A record keyed with what a holding carries, or found empty where it carried nothing.
 
-  An empty record asked nothing, so its query is empty; where something was examined and
-  no key could be made of it — a cue sheet whose disc has its data track first — the
-  conclusion says why.
+  An empty record has an empty query. Where something was examined and no key could be made
+  of it, the conclusion says why: for example, a cue sheet whose disc has its data track
+  first.
 
-  A successor to a superseded record is given its identifier before it is written, so
-  the record it supersedes can point at it first.
+  A successor's identifier is set before it is written, so the record it supersedes can
+  point at it.
   """
   def keyed_changeset(record \\ %__MODULE__{}, attrs) do
     record
