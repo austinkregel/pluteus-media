@@ -389,8 +389,8 @@ writes.
 
 On the topic `principal:{id}`, joinable only by that principal, the server
 pushes a notice that the principal's own consumption data changed — its events,
-play queue, bookmarks, stars and ratings — so that another of the same person's
-devices can refresh. No principal can join another's topic, and no notice of one
+play queue, bookmarks, stars, ratings and dismissals from Continue — so that
+another of the same person's devices can refresh. No principal can join another's topic, and no notice of one
 principal's consumption is ever pushed where another can receive it (spec-06
 §6.3).
 
