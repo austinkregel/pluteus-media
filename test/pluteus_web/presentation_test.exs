@@ -293,8 +293,6 @@ defmodule PluteusWeb.PresentationTest do
 
     test "a work nothing has said the kind of carries the reason instead",
          %{conn: conn, inbox: inbox} do
-      # §17.3 from the other side, and the two reasons must not be confused: one is about
-      # the catalog holding no file, the other about nothing having said what the file is.
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0002.png" => media!(:png)})
       work = work_of(photo)
 
@@ -303,7 +301,7 @@ defmodule PluteusWeb.PresentationTest do
       html = interface(conn, "/works/#{work}")
 
       refute html =~ ~s|href="/works/#{work}/view"|
-      assert html =~ "Nothing has said what kind of thing this is"
+      assert html =~ "No kind is recorded for this."
       refute html =~ "No file is held for this."
     end
 
