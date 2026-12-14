@@ -16,7 +16,7 @@ defmodule Pluteus.CatalogFixtures do
 
   Agatha Christie published detective fiction under her own name and romance
   novels as Mary Westmacott. Each identity carries its own ISNI, so one person
-  holds two — which is why an identifier cannot be a column on the person.
+  holds two.
   """
   def agatha_christie! do
     {:ok, person} = Catalog.create_res(%{kind: :person})
@@ -153,8 +153,8 @@ defmodule Pluteus.CatalogFixtures do
   @doc """
   A kin term in the household's own vocabulary, and one person's variant on it.
 
-  The household name carries no language and no assigner, which §7.2 and §7.3
-  make the unmarked case rather than missing data.
+  The household name carries no language and no assigner. §7.2 and §7.3 make that the
+  unmarked case.
   """
   def kin_term! do
     {:ok, grandmother} = Catalog.create_res(%{kind: :person})
