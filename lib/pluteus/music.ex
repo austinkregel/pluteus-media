@@ -4,16 +4,13 @@ defmodule Pluteus.Music do
 
   An album is a release manifestation: one embodying an expression of a work
   whose category is the release category, and not itself a part of another
-  manifestation, since a release's media embody the same aggregating
-  expression. Its songs are the track manifestations that are parts of its
+  manifestation. Its songs are the track manifestations that are parts of its
   media, in disc and track order. An artist is the agent a credit names
-  (spec-04 §6.4), which is a res like any other and can be starred and rated
-  as one.
+  (spec-04 §6.4), a res that can be starred and rated.
 
   A credit that names no artist yet is not shown as one. Placement names an
   artist for every credit it writes, and the credit stage names one for any
-  credit that has none, so this is a catalog waiting for that pass rather than
-  an artist the household cannot reach.
+  credit that has none.
 
   Albums and songs are read in full here, for the ones being shown.
   `Pluteus.Music.Shelf` and `Pluteus.Music.Billing` read what a list of them is
@@ -107,10 +104,10 @@ defmodule Pluteus.Music do
   end
 
   @doc """
-  Where each of the tracks named is held, for a surface listing many of them that says only
-  that: the live album each is a track of, with its position there and the album's work and
-  name. A track on no live album is not in the answer; one on several is placed on the one
-  minted first. In a bounded number of queries however many tracks are named.
+  Where each of the tracks named is held: the live album each is a track of, with its
+  position there and the album's work and name. A track on no live album is not in the
+  answer; one on several is placed on the one minted first. Resolved in a bounded number of
+  queries however many tracks are named.
   """
   @spec places([Ecto.UUID.t()], Profile.t()) :: %{
           Ecto.UUID.t() => %{track: integer() | nil, album: map()}
@@ -249,10 +246,6 @@ defmodule Pluteus.Music do
   @doc """
   One recording held as a track manifestation, as a song: with the release it is a track
   of where it is one, and on its own, with no release, disc or position, where it is not.
-
-  What a page about one recording shows of it, whichever of the two it is, is the same
-  set of facts read the same way, so both come through the one gathering every album's
-  songs come through.
   """
   @spec recording(Ecto.UUID.t(), Profile.t()) :: Song.t()
   def recording(track_id, profile) do
@@ -318,11 +311,7 @@ defmodule Pluteus.Music do
 
   @doc """
   One measure of a track, from whichever tool's current body carries it, or nil where
-  none does.
-
-  Each tool measures different things of the same bytes, so the measure names the body
-  it is in. Two tools carrying one measure would be two accounts of it with nothing to
-  choose between them, and that raises rather than showing whichever was read first.
+  none does. Two tools carrying one measure raise.
   """
   @spec measure(%{String.t() => %{body: map()}} | nil, String.t()) :: number() | nil
   def measure(nil, _key), do: nil
@@ -335,8 +324,7 @@ defmodule Pluteus.Music do
     end
   end
 
-  # Who in the household gave a song the name it is shown under, where the name is the
-  # household's own rather than what the release carried.
+  # Who in the household gave a song the name it is shown under, where the household named it.
   defp named_by(%Nomen{provenance: :local, assigner_id: assigner}), do: assigner
   defp named_by(_carried_or_absent), do: nil
 
@@ -364,10 +352,8 @@ defmodule Pluteus.Music do
     )
   end
 
-  # spec-04 §6.1 records a probe against the asset whose bytes it read, so the
-  # reading for a manifestation is the one on the asset carrying its bytes. That is
-  # the Acquired asset: normalization may re-encode, and what a client is told about
-  # the release is what arrived.
+  # A probe is recorded against the asset whose bytes it read (spec-04 §6.1), which is the
+  # acquired asset. Normalization may re-encode; the probe reads what arrived.
   defp probes_of(manifestation_ids, items, assets) do
     acquired =
       Map.new(manifestation_ids, fn manifestation_id ->
