@@ -13,6 +13,12 @@ File.rm_rf!(Pluteus.Storage.root())
 # owns rather than a volume it mounts, so it places its own.
 Pluteus.Storage.Mount.mark!()
 
+for root <- Pluteus.Library.roots() do
+  sentinel = Path.join(root.path, Pluteus.Storage.Mount.sentinel())
+  File.mkdir_p!(Path.dirname(sentinel))
+  File.write!(sentinel, "")
+end
+
 # A deployment has exactly one System principal, and every sandboxed test that
 # made its own would wait on that uniqueness for every other test holding one
 # uncommitted. It is made once, committed, before any test runs.
