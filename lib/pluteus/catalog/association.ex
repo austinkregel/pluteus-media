@@ -45,13 +45,9 @@ defmodule Pluteus.Catalog.Association do
   @doc """
   The refinement linking two res that are one thing (§7.5).
 
-  A household row and a seed the release later ships for the same concept are
-  linked rather than merged. Merging would require mutating the seeded row,
-  which §7.5 forbids, or discarding the local one, which throws away the
-  household's own provenance and assigner.
+  A household row and a seed for the same concept are linked, not merged.
 
-  Read from the registry rather than written here, because §17 makes the refinements
-  seed data: a release renaming one changes the file and nothing else.
+  Read from the registry, since §17 makes the refinements seed data.
   """
   @spec same_thing() :: String.t()
   def same_thing, do: Refinements.name!("same-thing")
@@ -61,10 +57,8 @@ defmodule Pluteus.Catalog.Association do
   from, bound as `:association`.
 
   Where one res is associated under one refinement from several layers, only the most
-  authoritative layer's associations are in force: a publisher or a date a member stated
-  replaces what placement read, which stays recorded beside it. A relation every layer
-  adds to rather than replaces — §7.5's `same-thing` among them — is read from the table
-  itself.
+  authoritative layer's associations are in force. A relation every layer adds to, such as
+  `same-thing` (§7.5), is read from the table itself.
   """
   @spec in_force() :: Ecto.Query.t()
   def in_force do
