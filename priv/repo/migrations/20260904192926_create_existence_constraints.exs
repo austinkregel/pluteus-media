@@ -1,14 +1,11 @@
 defmodule Pluteus.Repo.Migrations.CreateExistenceConstraints do
   use Ecto.Migration
 
-  # §6.2 makes these creation-time obligations rather than perpetual invariants:
-  # a work must come into existence with an expression, but deleting its last
-  # expression later does not invalidate it. Both triggers therefore fire on
-  # INSERT only.
+  # §6.2: a work must be created with an expression, and an expression with a
+  # manifestation. Deleting the last child later does not invalidate the parent, so both
+  # triggers fire on INSERT only.
   #
-  # They are deferred because the parent row must exist before a child can
-  # reference it, so the check cannot hold in the middle of the transaction that
-  # writes both. Postgres has no deferrable CHECK, which is why these are
+  # The triggers are deferred to commit. Postgres has no deferrable CHECK, so these are
   # constraint triggers.
 
   def up do
