@@ -3,19 +3,13 @@ defmodule Pluteus.Catalog do
   Reads and writes over the catalog's shared identifier space.
 
   Subtypes are stored as two rows: one in `res`, which owns the identifier, and
-  one in the subtype's own table keyed on it. Both are written in a single
-  transaction, so a subtype row without its res, or the reverse, is not a state
-  the store can be left in.
+  one in the subtype's own table keyed on it. Both are written in one transaction.
 
-  Several functions here write more rows than their name suggests. §6.2 holds
-  that a work comes into existence with its first expression and an expression
-  with its first manifestation, and the database enforces that at commit, so
-  there is no call that creates a work alone.
+  A work is created with its first expression, and an expression with its first
+  manifestation. §6.2 requires this, and the database enforces it at commit.
 
-  Structural prohibitions are enforced by database triggers rather than
-  changesets. A violation therefore raises `Postgrex.Error` instead of returning
-  an invalid changeset: these are conditions the model forbids outright, not
-  input a caller can correct and resubmit.
+  Structural prohibitions are enforced by database triggers. A violation raises
+  `Postgrex.Error`; it does not return an invalid changeset.
   """
 
   import Ecto.Query, only: [from: 2, subquery: 1]
@@ -55,12 +49,11 @@ defmodule Pluteus.Catalog do
   @doc """
   Inserts a res.
 
-  Supply `:id` to insert under a specific identifier, as seed loading requires
-  (spec-01 §4.2). Omit it and a UUIDv7 is generated.
+  Supply `:id` to insert under a specific identifier (spec-01 §4.2). Omit it and
+  a UUIDv7 is generated.
 
-  This writes the res row alone. §6.1 requires every kind but nomen and address
-  to carry a name at commit, so a caller using this outside a transaction that
-  also writes one wants `create_named_res/2` instead.
+  Writes the res row alone. §6.1 requires every kind except nomen and address to
+  carry a name at commit; see `create_named_res/2`.
   """
   @spec create_res(map()) :: {:ok, Res.t()} | {:error, Ecto.Changeset.t()}
   def create_res(attrs) do
@@ -70,10 +63,7 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Inserts a res together with the name it is known by.
-
-  §6.1 requires the name, so the two are written in one transaction: a res of a
-  named kind is never briefly nameless and never left that way.
+  Inserts a res together with the name it is known by, in one transaction (§6.1).
   """
   @spec create_named_res(atom(), String.t() | map()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
@@ -85,11 +75,7 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Inserts a res, leaving an existing row with the same identifier untouched.
-
-  Seed replacement uses this rather than a delete and re-insert: a seeded res
-  may carry names the household attached to it, and removing the row would take
-  them with it (§7.5).
+  Inserts a res, leaving an existing row with the same identifier untouched (§7.5).
   """
   @spec upsert_res(map()) :: {:ok, Res.t()} | {:error, Ecto.Changeset.t()}
   def upsert_res(attrs) do
@@ -101,10 +87,8 @@ defmodule Pluteus.Catalog do
   @doc """
   Removes shipped names the current release no longer carries.
 
-  Identifiers of names the release still ships are kept rather than deleted and
-  reinserted. §7.5 permits a local row to link to a seeded one, so a seeded
-  identifier that disappears and returns would break the link across an upgrade
-  that changed nothing about it.
+  Names the release still ships keep their identifiers. A local row may link to a
+  seeded one (§7.5).
   """
   @spec delete_seeded_nomens_except([Ecto.UUID.t()]) :: non_neg_integer()
   def delete_seeded_nomens_except(keep_ids) do
@@ -174,8 +158,7 @@ defmodule Pluteus.Catalog do
 
   @doc """
   Names a res as the household names it, in place of whatever the household named it
-  before (spec-01 §7.4). The household's name is one name: two local names of one res are
-  ranked by when they were made, so a correction made second would lose to the first.
+  before (spec-01 §7.4). Two local names of one res are ranked by when they were made.
   """
   @spec name_for_household(Ecto.UUID.t(), String.t(), Ecto.UUID.t()) :: {:ok, Nomen.t()}
   def name_for_household(res_id, name, principal_id) do
@@ -209,11 +192,10 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Brings a work into existence along with its first expression and manifestation,
-  which §6.2 requires of it at commit.
+  Creates a work with its first expression and manifestation (§6.2).
 
-  Each is given the name as a nomen of its own. The expression is given
-  `expression_name` where there is one, as a film in one language is.
+  Each is given the name, as a nomen of its own. The expression is given
+  `expression_name` where there is one.
   """
   @spec create_work(String.t() | map(), String.t() | map() | nil) ::
           {:ok, map()} | {:error, atom(), term(), map()}
@@ -297,8 +279,7 @@ defmodule Pluteus.Catalog do
   @doc """
   Adds a further manifestation embodying an existing expression.
 
-  A second, better scan of an original is this: a new manifestation under the
-  expression already catalogued, leaving the work untouched.
+  The work is left untouched.
   """
   @spec add_manifestation(Ecto.UUID.t(), String.t() | map()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
@@ -335,8 +316,7 @@ defmodule Pluteus.Catalog do
   @doc """
   Records a file, or package of files, carrying a manifestation's content.
 
-  No asset is created alongside it. A digital item with none is a holding whose
-  copies are all lost, which §5.5 requires be representable.
+  No asset is created alongside it. A digital item may have none (§5.5).
   """
   @spec create_digital_item(Ecto.UUID.t(), String.t() | map()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
@@ -352,25 +332,19 @@ defmodule Pluteus.Catalog do
   @doc """
   Records one stored copy of a digital item.
 
-  Adding a derived asset — a thumbnail, a waveform, a machine transcript — adds
-  nothing at the catalog layer. It carries no manifestation content of its own,
-  and §5.5 forbids modelling one as a digital item.
+  A derived asset, such as a thumbnail, a waveform or a machine transcript, is not
+  recorded through this function (§5.5).
 
-  The name is the one the bytes arrived under, which `location` does not record:
-  a path says where a file is filed, not what it was called when it turned up,
-  and normalization overwrites the second while changing the first.
+  The name is the one the bytes arrived under. `location` does not record it.
 
-  The bytes must already be at `location`. Size, digest and format are taken
-  from them here and cannot be supplied: a digest a caller asserts is a claim,
-  and spec-03 §5.1 records what was actually read.
+  The bytes must already be at `location`. Size, digest and format are read from
+  them and cannot be supplied (spec-03 §5.1).
 
-  `:id` may be supplied where the identifier was minted before the asset
-  existed, as an acquisition's is (spec-04 §4.2).
+  `:id` may be supplied for an identifier minted before the asset exists
+  (spec-04 §4.2).
 
   `:measurement` may be supplied in place of reading the bytes here: a
-  `Measurement` that `measure/1` took of the same location. A caller about to
-  write in a transaction measures first, so the transaction is not held open
-  for as long as a large file takes to read.
+  `Measurement` that `measure/1` took of the same location.
   """
   @spec create_asset(Ecto.UUID.t(), map(), String.t() | map()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
@@ -428,15 +402,11 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  The measurement of a file in a library root, from the size and digest adoption read
-  from it ([spec-04] §4.8) and its format, read now.
+  The measurement of a file in a library root: the size and digest that adoption read
+  from it ([spec-04] §4.8), and its format, read now.
 
-  A root is a network share, and reading every byte of a file twice — once to adopt it
-  and again to place it — doubles the cost of a library measured in terabytes for
-  nothing the second read could find. The file is the one adoption measured exactly
-  when it still has the size and modification time recorded, which is what [spec-04]
-  §4.9 recognizes a file by; one that no longer has them answers
-  `{:error, {:changed_since_measured, stat}}`, and is the next pass's to reconcile.
+  A file whose size and modification time no longer match those recorded ([spec-04]
+  §4.9) answers `{:error, {:changed_since_measured, stat}}`.
   """
   @spec measure_in_place(String.t(), map()) :: {:ok, Measurement.t()} | {:error, term()}
   def measure_in_place(location, %{size: size, mtime: mtime} = measured) do
@@ -477,8 +447,8 @@ defmodule Pluteus.Catalog do
 
   @doc """
   Records a member's correction of a res's category in a scheme, or changes
-  the correction already recorded. It sits beside any automatic category rather
-  than replacing it, and outranks it (§7.5).
+  the correction already recorded. The correction sits beside any automatic
+  category and outranks it (§7.5).
   """
   @spec correct_category(Ecto.UUID.t(), String.t(), String.t()) ::
           {:ok, Category.t()} | {:error, Ecto.Changeset.t()}
@@ -493,11 +463,7 @@ defmodule Pluteus.Catalog do
     |> announce_correction(res_id)
   end
 
-  # spec-01 §11.2's platform class. A member correcting a category produces a
-  # platform event and not a consumption one — the class is decided by what the
-  # event records, not by who acted — so the household sees it, which §11.2 says
-  # in as many words and spec-06 §6.4 repeats. Attributed to the transaction's own
-  # principal, which is the correcting member.
+  # Records a platform event (spec-01 §11.2, spec-06 §6.4) attributed to the current actor.
   defp announce_correction({:ok, category}, res_id) do
     {:ok, _event} = PlatformEvents.record("corrected", {:res, res_id}, Actor.current())
     {:ok, category}
@@ -529,10 +495,8 @@ defmodule Pluteus.Catalog do
   def categories_of(res_id), do: Repo.all(from c in Category, where: c.res_id == ^res_id)
 
   @doc """
-  The categories of each of many res, keyed by identifier.
-
-  A page of res costs one query for them rather than one each, which is what
-  [spec-10] §11.2 asks of everything a tile needs. A res carrying none is absent.
+  The categories of each of many res, keyed by identifier, in one query ([spec-10]
+  §11.2). A res carrying none is absent.
   """
   @spec categories_of_many([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Category.t()]}
   def categories_of_many([]), do: %{}
@@ -545,17 +509,13 @@ defmodule Pluteus.Catalog do
   @doc """
   The work a res belongs to, or nil where it belongs to none.
 
-  A category is recorded on the work ([spec-04] §6.3), so a question about what
-  kind of thing a manifestation is is a question about its work. A work is its
-  own; an expression names one (§6.1); a manifestation, an item and a digital item
-  reach one through what they embody or carry; a reified address reaches one
-  through its target.
+  A work is its own; an expression names one (§6.1); a manifestation, an item and a
+  digital item reach one through what they embody or carry; a reified address reaches
+  one through its target.
 
-  A manifestation answers with the work it embodies as content. A commentary is a
-  work of its own embodied in the same manifestation as an augmentation ([spec-04]
-  §6.5), and is never the work the manifestation belongs to. A manifestation
-  embodying expressions of several works as content (§5.3) answers with the first
-  by identifier, so the answer is the same on every call.
+  A manifestation answers with the work it embodies as content, not with a work it
+  embodies as an augmentation ([spec-04] §6.5). Where it embodies expressions of several
+  works as content (§5.3), it answers with the first by identifier.
   """
   @spec work_of(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def work_of(res_id) do
@@ -601,9 +561,7 @@ defmodule Pluteus.Catalog do
     end
   end
 
-  # None of these is a rendering of anything, so none belongs to a work. A kind
-  # added to the model reaches no clause here and raises, which is the question
-  # being asked rather than answered by default.
+  # These kinds belong to no work. A kind with no clause raises.
   defp work_of(kind, _id)
        when kind in [
               :res,
@@ -652,8 +610,7 @@ defmodule Pluteus.Catalog do
 
   @doc """
   Credits an agent as a creator of a work (LRM-R5). The agent is a person, a
-  collective agent or an artist; whether it holds a login does not enter into
-  it.
+  collective agent or an artist.
   """
   @spec credit_creator(Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, WorkCreator.t()} | {:error, term()}
@@ -677,13 +634,7 @@ defmodule Pluteus.Catalog do
   @doc """
   Records an association between two res, refined by type (§6.3).
 
-  §7.5's link between a household row and a seed for the same concept is one of
-  these, written with `Association.same_thing/0`.
-
-  A refinement this release does not ship raises rather than being written. §6.3 is
-  explicit that a relation recorded without one cannot be classified afterwards —
-  nothing recorded which kind it would have been — so the row would not be a row to
-  repair later but a row whose meaning is already gone.
+  A refinement this release does not ship raises.
 
   The caller states which layer the association belongs to: `:automatic` for what
   placement or matching concluded, `:local` for what a member asserted.
@@ -741,8 +692,7 @@ defmodule Pluteus.Catalog do
   @doc """
   Reifies an address: a region within a res, given an identifier of its own.
 
-  The target's kind is read from the res rather than supplied, so a caller
-  cannot state one the row disagrees with. A selector invalid at the target's
+  The target's kind is read from the res. A selector invalid at the target's
   level (§8.5) fails the changeset before it reaches the database.
   """
   @spec create_address(Ecto.UUID.t(), map()) ::
@@ -773,10 +723,8 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  The same for many res at once, keyed by the res addressed. One with none is absent.
-
-  For a caller holding a page or a pass of them, where asking per res costs a query per
-  res and the answer is one relation either way.
+  The addresses of many res at once, keyed by the res addressed. A res with none is
+  absent.
   """
   @spec addresses_of_many([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Address.t()]}
   def addresses_of_many([]), do: %{}
@@ -836,12 +784,10 @@ defmodule Pluteus.Catalog do
   @doc """
   Records that one work was the inspiration for another (LRM-R21).
 
-  This is how a serial work connects to its issues (§5.4), and the connection carries no
-  order: where an issue sits in its series is a fact about manifestations, recorded with
+  The connection carries no order. An issue's position in its series is recorded with
   `add_manifestation_part/3`.
 
-  Raises when the two works already stand in a whole-part relation, which §5.4 forbids
-  between a serial and its issues.
+  Raises when the two works already stand in a whole-part relation (§5.4).
   """
   @spec inspire(Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, WorkInspiration.t()} | {:error, Ecto.Changeset.t()}
@@ -942,8 +888,7 @@ defmodule Pluteus.Catalog do
   @doc """
   Every nomen carrying the given scheme and string.
 
-  Returns a list because §4.3 permits the same external identifier to appear on
-  more than one entity.
+  Several may match: §4.3 permits the same external identifier on more than one entity.
   """
   @spec nomens_by_external_identifier(String.t(), String.t()) :: [Nomen.t()]
   def nomens_by_external_identifier(scheme, nomen_string) do
@@ -956,11 +901,9 @@ defmodule Pluteus.Catalog do
   @doc """
   The work each of many res belongs to, keyed by identifier.
 
-  The batched form of `work_of/1`, for the kinds a surface draws: a work is its own, an
-  expression names one, and a manifestation, an item or a digital item reaches one
-  through what it embodies or carries. A kind that belongs to no work is absent rather
-  than present with a nil, and nothing here walks a reified address, which `work_of/1`
-  does one at a time.
+  The batched form of `work_of/1`, covering works, expressions, manifestations, items
+  and digital items. A res that belongs to no work is absent. Reified addresses are not
+  followed; `work_of/1` follows them.
   """
   @spec works_of_many([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
   def works_of_many([]), do: %{}
@@ -978,9 +921,7 @@ defmodule Pluteus.Catalog do
     )
   end
 
-  # A manifestation belongs to the work it embodies as content, and one embodying
-  # expressions of several answers with the first by identifier, so the answer is the same
-  # on every call, as `work_of/1` does. The last of equal keys is the one a map keeps.
+  # Keeps the lowest work identifier per manifestation, as `work_of/1` does.
   defp through_manifestations(res_ids) do
     Map.new(
       Repo.all(
@@ -1021,16 +962,11 @@ defmodule Pluteus.Catalog do
 
   @doc """
   Moves an expression under another work, which is LRM-R2 restated for an
-  expression already recorded.
+  expression already recorded. The work it had is replaced.
 
-  `embody/2` adds an embodiment because LRM-R3 is many to many; LRM-R2 is 1 to M
-  and lives in a column, so realizing an expression under another work replaces
-  the one it had rather than adding to it. That asymmetry is the relations', not a
-  choice made here.
-
-  This is how spec-03 §8.3's *same work* decision is carried out: two expressions
-  that turn out to realize one creation are brought under one work, and neither is
-  merged into the other.
+  This carries out the *same work* decision of spec-03 §8.3: two expressions that
+  realize one creation are brought under one work, and neither is merged into the
+  other.
   """
   @spec realize(Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, Expression.t()} | {:error, Ecto.Changeset.t()}
@@ -1042,19 +978,13 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Moves an exemplar under another manifestation, which is LRM-R4 restated for an
-  item already recorded, and §5.3's extension of it for a digital item.
+  Moves an exemplar under another manifestation: LRM-R4 for an item already recorded,
+  and §5.3's extension of it to a digital item. The manifestation it had is replaced.
+  Anything else raises.
 
-  Both kinds of exemplar are accepted because both stand in that one relation and
-  a manifestation is exemplified by either. Anything else raises: a res that is
-  not an exemplar has no manifestation to be moved between.
-
-  The parent lives in a column, as `realize/2`'s does, so this replaces the
-  manifestation the exemplar had rather than adding to it.
-
-  This is how spec-03 §8.3's *same manifestation* decision is carried out: the
-  exemplars of two manifestation rows standing for one manifestation are brought
-  under one of them, and neither is merged into the other.
+  This carries out the *same manifestation* decision of spec-03 §8.3: the exemplars of
+  two manifestation rows standing for one manifestation are brought under one of them,
+  and neither is merged into the other.
   """
   @spec exemplify(Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, DigitalItem.t() | Item.t()} | {:error, Ecto.Changeset.t()}
@@ -1075,12 +1005,8 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Moves an asset under another digital item.
-
-  §5.5 makes the holding an asset's own column, so this replaces the one it had.
-  The bytes do not move and nothing is deleted: this is how spec-03 §8.3's *same
-  holding* decision is carried out, and §8.3 forbids a resolution to delete an
-  asset.
+  Moves an asset under another digital item, replacing the one it had (§5.5). The bytes
+  do not move and nothing is deleted (spec-03 §8.3).
   """
   @spec hold(Ecto.UUID.t(), Ecto.UUID.t()) :: {:ok, Asset.t()} | {:error, Ecto.Changeset.t()}
   def hold(digital_item_id, asset_id) do
@@ -1141,9 +1067,8 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Every expression the given manifestation embodies as content: what it is a
-  manifestation of. A commentary riding in it is embodied as an augmentation, a work of
-  its own ([spec-04] §6.5), and is not among them.
+  Every expression the given manifestation embodies as content, not as an augmentation
+  ([spec-04] §6.5).
   """
   @spec content_expressions_in(Ecto.UUID.t()) :: [Expression.t()]
   def content_expressions_in(manifestation_id) do
@@ -1155,9 +1080,8 @@ defmodule Pluteus.Catalog do
     )
   end
 
-  # LRM-R14's range is agent, and the database enforces it through the pair of
-  # columns. The caller states the assigner; which kind of res that is, the res
-  # already knows.
+  # The assigner's kind is read from its res. The database enforces the agent range of
+  # LRM-R14 through the pair of columns.
   defp assigner_kind(_repo, nil), do: {:ok, nil}
 
   defp assigner_kind(repo, assigner_id) do
@@ -1185,9 +1109,8 @@ defmodule Pluteus.Catalog do
     end)
   end
 
-  # A name given to a constructor is a household name: §7.3 makes the null
-  # assigner the unmarked case, and a name belonging to one person is added
-  # afterwards with `create_nomen/1`, which can look its assigner's kind up.
+  # A name given to a constructor is a household name (§7.3). A name with an assigner is
+  # added with `create_nomen/1`.
   defp name_step(multi, entity, name) do
     insert_entity(multi, :"#{entity}_nomen", :nomen, Nomen, fn changes ->
       name
