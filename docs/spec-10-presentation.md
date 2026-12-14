@@ -1557,14 +1557,14 @@ principal's (spec-01 §11.2).
 Enrolment is the OIDC device authorization grant spec-06 §4 recommends, as
 spec-07 §3.4 specifies it: the television displays a user code, the person
 approves it from their own authenticated session on another device, and what the
-television holds afterwards is a client key in spec-07 §3.2's sense.
+television holds afterwards is an app password in spec-07 §3.2's sense.
 
 The grant establishes the person; the credential stays the deployment's, so its
 narrowing under spec-06 §4.2 remains enforceable here rather than in the
 provider's scopes.
 
-spec-07 §3.1 refuses a client key on the native API and spec-07 §3.4 admits one
-here. **§18's surface is the third authentication surface that section names.**
+spec-07 §3.1 refuses an app password on the native API and spec-07 §3.4 admits
+one here. **§18's surface is the third authentication surface that section names.**
 
 A credential issued to a television is scoped to that device and separately
 revocable. spec-07 §3.4 and spec-06 §4.2 carry the grant narrower than its
