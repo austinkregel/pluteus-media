@@ -3,13 +3,12 @@ defmodule PluteusWeb.Surfaces.Player do
   The player: the surface a film, a television episode and a home video are presented on
   ([spec-10] §12.1).
 
-  The picture is the page, and beside it the choices §12.2 keeps apart — which audio
-  track and which subtitle track. They are separate states, so turning subtitles off
-  does not forget which one was chosen.
+  The picture is the page, and beside it the choices §12.2 keeps apart: which audio
+  track and which subtitle track. They are separate states; turning subtitles off keeps
+  the chosen track.
 
-  §11.2 has the box reserved at the ratio the bytes were measured at, and §20's assumed
-  one for the category where nothing has probed them, rather than collapsing to zero
-  and growing when the first frame decodes.
+  §11.2 reserves the box at the ratio the bytes were measured at, or at §20's assumed
+  ratio where nothing has probed them. The box does not collapse to zero.
   """
 
   use PluteusWeb, :html
@@ -329,8 +328,8 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp first_source(playable), do: ~p"/assets/#{first_part(playable).asset_id}/content"
 
-  # How the glyphs of a caption are drawn (§17.4). The edge separates a glyph from the
-  # picture, so it is drawn only where the ground does not already.
+  # How the glyphs of a caption are drawn (§17.4). The edge is drawn only where the ground
+  # does not already separate the glyph from the picture.
   defp ink(preferences) do
     ground = preferences["caption_ground"]
 
@@ -641,8 +640,7 @@ defmodule PluteusWeb.Surfaces.Player do
   defp named(%{kind: "audio"} = track),
     do: Enum.join([spoken(track) | Surfaces.audio_kinds_of(track.disposition)], " · ")
 
-  # A language nothing recorded is said as that rather than guessed from the file's
-  # order: spec-01 §7.2 forbids inferring one.
+  # A language nothing recorded is said as that. Languages are not inferred (spec-01 §7.2).
   defp spoken(%{language: nil}), do: "A language nothing recorded"
   defp spoken(%{language: language}), do: Languages.name(language)
 
