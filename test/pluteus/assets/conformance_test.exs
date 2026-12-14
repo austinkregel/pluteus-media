@@ -129,10 +129,8 @@ defmodule Pluteus.Assets.ConformanceTest do
     end
 
     test "a check that passed is a platform event; one that failed is not", %{letter: letter} do
-      # spec-01 §11.2's platform class, recorded by the System principal because a
-      # scheduled check is the deployment's own work (spec-06 §6.1). A failure goes
-      # to the findings surface instead, so the feed carries what held rather than
-      # what broke.
+      # spec-01 §11.2's platform class, recorded by the System principal (spec-06 §6.1).
+      # A failure goes to the findings surface instead.
       sound = stored!(letter.id)
       altered = stored!(letter.id)
       :ok = Storage.put(altered.location, "not the letter")
@@ -434,9 +432,8 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert Enum.all?(Map.values(classification), &(&1 == :excluded))
     end
 
-    # The corpora's database too, read across every schema rather than only the public
-    # one: each corpus is imported into a schema of its own, so a check that read `public`
-    # alone would let a corpus's tables arrive answered for by nothing.
+    # The corpora's database too, read across every schema: each corpus is imported into a
+    # schema of its own.
     test "no table of the corpora's database is left unclassified either" do
       classification = Backup.corpus_classification()
 
@@ -718,9 +715,8 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert context.rescan_item.id in ids(Catalog.digital_items_of(context.manifestation.id))
       assert print.id in ids(Catalog.items_of(context.manifestation.id))
 
-      # The exemplars moved rather than went, so they stay live; the manifestation
-      # they left is holding nothing and goes, and takes its expression's work with
-      # it because it was that expression's only manifestation.
+      # The exemplars moved, so they stay live. The manifestation they left is removed,
+      # along with its expression's work.
       assert {:live, _} = Lifecycle.state(context.rescan_item.id)
       assert {:live, _} = Lifecycle.state(print.id)
       assert {:recycled, _, _} = Lifecycle.state(context.rescan.id)
