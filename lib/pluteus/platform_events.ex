@@ -3,7 +3,7 @@ defmodule Pluteus.PlatformEvents do
   Reads and writes over what happened to the holdings: spec-01 §11.2's platform
   class.
 
-  The counterpart of `Pluteus.Events`, and deliberately its opposite in shape.
+  The counterpart of `Pluteus.Events`, and its opposite in shape.
   Every read there takes the principal whose events are being read as its first
   argument, because §11.2 scopes a consumption event to one principal. **No read
   here takes a principal at all**, because §11.2 makes a platform event visible to
