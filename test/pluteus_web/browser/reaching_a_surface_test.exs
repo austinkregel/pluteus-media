@@ -1,6 +1,6 @@
 defmodule PluteusWeb.Browser.ReachingASurfaceTest do
   @moduledoc """
-  That a browser can reach a surface at all, which everything else driven by one rests on.
+  A browser reaching a surface.
 
   Asserted before the obligations it is there to assert, because each of those is a claim
   about a patched live document and none of them means anything if the page never arrived
@@ -22,17 +22,15 @@ defmodule PluteusWeb.Browser.ReachingASurfaceTest do
     end
 
     test "the live socket is a websocket, not the long poll it falls back to" do
-      # A page on the fallback patches nothing, so every obligation §17.7 names about a
-      # patched document would otherwise be asserted against a document never patched —
-      # and the fallback is remembered per tab, so one slow connection hides the lot.
+      # A fallback page patches nothing. The fallback is remembered per tab.
       browser = open!("/everything")
 
       assert Browser.transport(browser) == "WebSocket"
     end
 
     test "the viewport is the one asked for, down to the 320px §4.2 holds it complete at" do
-      # Chromium will not draw a window narrower than 500px, and a narrower one asked for
-      # arrives at 500 without a word, so a page measured at 320 would be measured at 500.
+      # Chromium does not draw a window narrower than 500px. A narrower request is silently
+      # widened to 500px.
       for {width, height} <- [{320, 640}, {390, 844}, {1280, 900}] do
         browser = open!("/everything", width: width, height: height)
 
@@ -44,9 +42,8 @@ defmodule PluteusWeb.Browser.ReachingASurfaceTest do
     end
 
     test "a surface not declared is asked for rather than guessed" do
-      # §4.4 forbids inferring a surface, so a browser that has not declared one is asked
-      # before anything renders. The principal is asserted either way, which is what makes
-      # this about the declaration rather than about identity.
+      # A browser that has not declared a surface is asked before anything renders (§4.4).
+      # The principal is asserted either way.
       browser = open!("/everything", surface: nil)
 
       assert Browser.evaluate(browser, "return window.location.pathname") == "/surface"
