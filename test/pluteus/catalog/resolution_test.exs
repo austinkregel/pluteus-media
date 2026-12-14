@@ -74,7 +74,7 @@ defmodule Pluteus.Catalog.ResolutionTest do
     test "clause 3 does not swallow clause 4" do
       # §6.1 requires the word *all* in clause 3 for exactly this shape: without
       # it, a seeded name in a language nobody asked for displaces the
-      # household's own untagged one, which §7.2 leaves deliberately untagged.
+      # household's own untagged one, which §7.2 leaves untagged.
       household = nomen("Amma", provenance: :automatic)
       seeded = nomen("grand-mère", language: "fr", provenance: :seeded)
 
@@ -172,7 +172,7 @@ defmodule Pluteus.Catalog.ResolutionTest do
     end
   end
 
-  describe "§6.1 inverts §7.4's precedence, deliberately" do
+  describe "§6.1 inverts §7.4's precedence" do
     test "a personal name in a language the person cannot read loses to a household one" do
       # §7.4's ordering puts a personal nomen first and treats language as a
       # later tiebreak. Under the filter, language narrows first: clause 2 keeps
