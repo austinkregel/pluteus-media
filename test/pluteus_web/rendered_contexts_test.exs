@@ -10,10 +10,7 @@ defmodule PluteusWeb.RenderedContextsTest do
 
   Annex A.10.1 requires the resolved value and the intent both be recorded, "so that
   'follow the system' is a third state rather than a lost one", and the generated
-  stylesheet's fallbacks are scoped `:root:not([data-<modifier>])`. Which attributes
-  appear is therefore load-bearing in both directions: one missing switches a media
-  query on when the person had chosen, and one present switches it off when they had
-  not.
+  stylesheet's fallbacks are scoped `:root:not([data-<modifier>])`.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -37,26 +34,20 @@ defmodule PluteusWeb.RenderedContextsTest do
 
   describe "Annex A.1.6. Which modifiers the store answers for" do
     test "the stored set is the registry's and the controls', never a list of its own" do
-      # A modifier is stored where the preference registry names a key after it. Were the
-      # two written out separately, a control could offer a context the store refuses and
-      # the only report of it would be a 422 nobody sees.
+      # A modifier is stored where the preference registry names a key after it.
       #
-      # The order is the resolver's `resolutionOrder`, since the modifiers are read from
-      # the declaration rather than listed again.
+      # The order is the resolver's `resolutionOrder`, read from the declaration.
       assert Contexts.stored() == ~w(theme contrast motion density)
     end
 
     test "distance is not stored, because §4.4 records it with the device" do
-      # §4.4:198 records the declaration "with the device" and A.10.3:1088 makes
-      # `distance` follow from it rather than from anything a person carries between
-      # screens. A key for it would be a second answer to a settled question.
+      # §4.4:198 records the declaration "with the device", and A.10.3:1088 makes `distance`
+      # follow from it.
       refute "distance" in Contexts.stored()
       refute "distance" in Registry.keys()
     end
 
     test "every context a control offers is one the store admits" do
-      # A control offering a context outside the key's domain would be a button whose
-      # only effect is a refusal.
       for {modifier, contexts} <- Layouts.modifiers(), modifier in Contexts.stored() do
         %{"kind" => "one_of", "values" => admitted} = Registry.domain(modifier)
 
@@ -153,8 +144,8 @@ defmodule PluteusWeb.RenderedContextsTest do
     end
 
     test "what the wire stored is what the page renders", %{conn: conn, viewer: viewer} do
-      # The same principal over both surfaces, so a preference set by a client is the one
-      # the interface draws rather than a second copy of it.
+      # The same principal over both surfaces. A preference set by a client is the one the
+      # interface draws.
       build_conn()
       |> through_proxy(viewer)
       |> put("/preferences", %{"preferences" => %{"contrast" => "more"}})
