@@ -112,8 +112,7 @@ defmodule Mix.Tasks.Icons.Vendor do
   # A.8.5: the viewBox and the stroke width are properties a machine can check, and
   # these are the ones the component emits from A.8.1's table. A drawing whose own tag
   # disagrees would be rendered with attributes it was not drawn for — a 16 grid under
-  # a 24 viewBox is a glyph in the corner of an empty box — so the disagreement raises
-  # here rather than reaching a screen.
+  # a 24 viewBox is a glyph in the corner of an empty box — so the disagreement raises.
   defp drawn_as!(body, grid, path) do
     {view_box, paint} = Map.fetch!(Icons.paint(), grid)
     [opening | _rest] = String.split(body, ">", parts: 2)
