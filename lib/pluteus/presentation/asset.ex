@@ -4,23 +4,18 @@ defmodule Pluteus.Presentation.Asset do
 
   It is a derived asset in spec-01 §5.5's sense: regenerable from the bytes it was
   made from, never backed up (spec-01 §13.7), never a digital item. It is not an
-  `asset` row, for the reasons the migration records.
+  `asset` row.
 
-  **A row exists only where the bytes exist.** There is no state column, because
-  every state a client can act on is already legible without one: *generating* is
-  the presence of the unique job that generates it, and *absent* is the absence of
-  a row. A column would be a third account of the same fact, and two of the three
-  could disagree.
+  **A row exists only where the bytes exist.** There is no state column. *Generating*
+  is the presence of the unique job that generates it, and *absent* is the absence of
+  a row.
 
-  **It names the version of the tool that made it.** An artefact made by a version
-  other than the one making its profile now is stale, as one drawn from a source whose
-  digest has moved is, and is not served: what that version made is not what this one
-  would.
+  **It names the version of the tool that made it.** An artefact made by another
+  version is stale, and is not served. The same applies to one drawn from a source
+  whose digest has moved.
 
-  The profile is checked against §20's registry rather than a database vocabulary,
-  because the registry is seed data a release replaces (spec-01 §17). A profile the
-  registry does not name is refused rather than stored and served later under a
-  name nothing can resolve.
+  The profile is checked against §20's registry (spec-01 §17). A profile the registry
+  does not name is refused.
   """
 
   use Ecto.Schema
@@ -102,8 +97,7 @@ defmodule Pluteus.Presentation.Asset do
     end)
   end
 
-  # An image states both dimensions or neither, which the database also holds. It is
-  # checked here so the message names the pair rather than a constraint.
+  # An image states both dimensions or neither. The database holds the same rule.
   defp validate_geometry(changeset) do
     case {get_field(changeset, :width), get_field(changeset, :height)} do
       {nil, nil} -> changeset
