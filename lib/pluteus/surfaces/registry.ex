@@ -6,8 +6,7 @@ defmodule Pluteus.Surfaces.Registry do
   vocabularies of §17.3.
 
   **§12.1 carries the shape of the category table and this registry carries its values.**
-  A category placement can record and this registry omits is a holding no surface knows
-  how to present, so `category_presentation/1` raises on one rather than answering.
+  `category_presentation/1` raises on a category this registry omits.
 
   **An affordance is here only where something can establish it** (§17.3): each one is
   read from a container's own stream dispositions, and a hazard is not establishable from
@@ -23,15 +22,14 @@ defmodule Pluteus.Surfaces.Registry do
   @doc """
   The scheme reserved for an ordering nomen (§6.4).
 
-  An ordering nomen is a nomen of its own and never a transliteration of another, because
-  §6.4 forbids generating a reading as spec-01 §7.2 forbids inferring a language.
+  An ordering nomen is a nomen of its own and never a transliteration of another (§6.4).
   """
   @spec ordering_scheme() :: String.t()
   def ordering_scheme, do: Map.fetch!(fetch("nomen_schemes"), "ordering")
 
   @doc """
   Every scheme a nomen may be in: the interface's own, and the external identifier schemes
-  spec-05 registers, which are read from there rather than listed twice.
+  spec-05 registers.
   """
   @spec nomen_schemes() :: [String.t()]
   def nomen_schemes,
@@ -68,8 +66,7 @@ defmodule Pluteus.Surfaces.Registry do
   How a category is presented: the primary surface, the selectors it honours, and the
   presentation assets it requires (§12.1).
 
-  A category the registry does not name raises, rather than being presented as though it
-  were something else.
+  A category the registry does not name raises.
   """
   @spec category_presentation(String.t()) :: map()
   def category_presentation(category), do: Map.fetch!(presentations(), category)
@@ -83,22 +80,17 @@ defmodule Pluteus.Surfaces.Registry do
   @doc """
   Whether a holding of this category is played rather than read or looked at.
 
-  §12.1 gives each category one primary surface, and only three of them run a medium
-  against a clock: a transport with a queue, a transport with a chapter list, and a
-  player. A document is read and a photograph is looked at, so neither has a position to
-  be at and neither is offered a control that would claim otherwise.
+  Only a transport with a queue, a transport with a chapter list, and a player run a
+  medium against a clock (§12.1).
 
-  Every surface the registry names has a clause here and there is no catch-all, so a
-  surface added to the table raises until someone says which of the two it is. The
-  alternative is a new surface silently joining the unplayable, which is the answer that
-  looks like nothing happened.
+  There is no catch-all clause: a surface without a clause raises.
   """
   @spec plays?(String.t()) :: boolean()
   def plays?(category), do: surface_of(category) == "play"
 
   @doc """
   Whether a holding of this category is watched: played by a surface holding its own
-  picture rather than by the transport, which has none to show it on.
+  picture.
 
   A holding nothing has categorized is not known to be, and is answered as that.
   """
@@ -155,9 +147,8 @@ defmodule Pluteus.Surfaces.Registry do
   class whose colour groups it, the word a household uses for them, the word for one of
   them, and the word a list of them is counted by.
 
-  Raises for a category nothing draws. A companion is the case: it is never presented as
-  a holding, so it carries no glyph and no colour, and a surface reaching for one has
-  mistaken what it is looking at rather than found a gap to fill in.
+  Raises for a category nothing draws. A companion is not presented as a holding, so it
+  has no glyph and no colour.
   """
   @spec category_icon(String.t()) :: %{
           glyph: String.t(),
@@ -261,8 +252,8 @@ defmodule Pluteus.Surfaces.Registry do
     end
   end
 
-  # A role is one the credit schema holds, read back against its own list rather than made
-  # into an atom from the registry's spelling.
+  # A role is matched against the credit schema's roles. No atom is created from the
+  # registry's spelling.
   defp credit_role!(role) do
     Enum.find(Credit.roles(), &(Atom.to_string(&1) == role)) ||
       raise ArgumentError, "the makers registry names #{role}, which no credit is held in"
@@ -339,7 +330,7 @@ defmodule Pluteus.Surfaces.Registry do
 
   @doc """
   What a person calls the codec an audio stream is encoded in (§8.5). A codec the registry
-  names in neither table raises, rather than reaching a surface as the probe's identifier.
+  names in neither table raises.
   """
   @spec audio_codec_name(String.t()) :: String.t()
   def audio_codec_name(codec) do
@@ -424,7 +415,7 @@ defmodule Pluteus.Surfaces.Registry do
 
   @doc """
   Whether a subtitle codec carries pictures of text rather than the text. A codec the
-  registry lists as neither raises: nothing here has met it.
+  registry lists as neither raises.
   """
   @spec image_subtitle?(String.t()) :: boolean()
   def image_subtitle?(codec) do
