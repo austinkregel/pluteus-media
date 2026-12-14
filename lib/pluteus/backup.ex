@@ -56,9 +56,12 @@ defmodule Pluteus.Backup do
   # which is why it is evictable at all; copying one would spend capacity on
   # something the deployment evicts. Its eviction log is the record of those evictions,
   # and means nothing once the rows it counted are gone.
+  #
+  # An index of what songs sound like is worked out from their measurements ([spec-09]
+  # §10.2), which are derived themselves.
   @excluded ~w(
     tool_versions derivations inbox_sightings library_sightings now_playing
-    presentation_assets presentation_evictions
+    presentation_assets presentation_evictions sound_indexes sound_vectors
   )
 
   # The queue's own database holds these and nothing else. Its own record of which
