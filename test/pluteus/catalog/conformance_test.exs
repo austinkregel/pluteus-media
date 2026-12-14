@@ -1548,8 +1548,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
   # language is absent, and neither is reported as the other; resolution treats
   # both as carrying no language.
   #
-  # Quoted here rather than in the describe because ExUnit bounds a test's
-  # computed name, which includes its describe, at 255 characters.
+  # ExUnit bounds a test's computed name, which includes its describe, at 255 characters.
   describe "39. Unknown and absent are distinguishable, and neither is reported as the other" do
     test "a language, an absence and an unknown are three different things" do
       {:ok, %{work: work}} = Catalog.create_work("The Dig")
