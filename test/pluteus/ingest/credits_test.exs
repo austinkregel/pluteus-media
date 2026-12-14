@@ -72,8 +72,7 @@ defmodule Pluteus.Ingest.CreditsTest do
     end
 
     test "a comma in an ID3 field is part of the name, not a separator" do
-      # Surname-first is how a great many taggers write one person, so splitting ID3 on a
-      # comma would cut one name into two credits naming nobody.
+      # Taggers write one person surname-first, with a comma between the names.
       tags = %{"artist" => "Dennett, Daniel C."}
 
       assert Credits.from_tags(tags, :artist, Registry.tag_separator("mp3")) ==
@@ -88,8 +87,8 @@ defmodule Pluteus.Ingest.CreditsTest do
     end
 
     test "the fields Picard owns carry its separator whatever the container is" do
-      # `artists` and the identifier fields are structured rather than display text, so
-      # they are read the same way in an MP4 as in anything else.
+      # `artists` and the identifier fields are structured. They are read the same way in
+      # every container.
       tags = %{
         "artist" => "Miles Davis & John Coltrane",
         "artists" => "Miles Davis;John Coltrane",
