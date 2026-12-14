@@ -15,6 +15,10 @@ defmodule Pluteus.Music do
   credit that has none, so this is a catalog waiting for that pass rather than
   an artist the household cannot reach.
 
+  Albums and songs are read in full here, for the ones being shown.
+  `Pluteus.Music.Shelf` and `Pluteus.Music.Billing` read what a list of them is
+  ordered, filtered and counted by.
+
   Names are resolved under the profile given. Only live res appear: a recycled
   or purged album, medium or track is left out wherever it would be shown.
   """
@@ -22,25 +26,19 @@ defmodule Pluteus.Music do
   import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Annotations
-  alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.Association
-  alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
-  alias Pluteus.Catalog.Embodiment
-  alias Pluteus.Catalog.Expression
-  alias Pluteus.Catalog.Manifestation
-  alias Pluteus.Catalog.ManifestationPart
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
-  alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Ingest.Place
-  alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.Streams
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
+  alias Pluteus.Music.Billing
+  alias Pluteus.Music.Shelf
   alias Pluteus.Repo
 
   defmodule Artist do
@@ -65,6 +63,7 @@ defmodule Pluteus.Music do
       :suffix,
       :extent,
       :probe,
+      :tags,
       :created,
       :duration_s,
       :bpm,
@@ -85,60 +84,23 @@ defmodule Pluteus.Music do
     @type t :: %__MODULE__{}
   end
 
-  # --- Albums -----------------------------------------------------------------
-
-  @doc """
-  Every live album's identifier, in identifier order.
-  """
-  @spec album_ids() :: [Ecto.UUID.t()]
-  def album_ids, do: live_albums(Manifestation)
-
-  # The live albums among the manifestations named, asked of those alone rather than of
-  # every album, which a page asking about one or a few of them would otherwise pay for.
-  defp live_albums_among(ids), do: live_albums(from(m in Manifestation, where: m.id in ^ids))
-
-  defp live_albums(manifestations) do
-    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
-
-    Repo.all(
-      from m in manifestations,
-        join: e in Embodiment,
-        on: e.manifestation_id == m.id,
-        join: x in Expression,
-        on: x.id == e.expression_id,
-        where:
-          fragment(
-            """
-            (SELECT c.value FROM categories c
-               WHERE c.res_id = ? AND c.scheme = ?
-               ORDER BY array_position(?::text[], c.provenance::text) LIMIT 1) = ?
-            """,
-            x.work_id,
-            ^Place.category_scheme(),
-            ^ranks,
-            ^Registry.release_category()
-          ),
-        where: m.id not in subquery(from p in ManifestationPart, select: p.part_id),
-        where: m.id not in subquery(recycled()),
-        where: m.id not in subquery(purged()),
-        distinct: true,
-        order_by: m.id,
-        select: m.id
-    )
+  defmodule Listing do
+    @moduledoc """
+    An album as a list shows it: its songs counted, their lengths added up, the year its
+    first song names and every genre any of them names.
+    """
+    defstruct [:id, :work_id, :name, :artists, :created, :song_count, :duration_s, :year, :genres]
+    @type t :: %__MODULE__{}
   end
 
-  @doc """
-  Every live album, with its songs.
-  """
-  @spec library(Profile.t()) :: [Album.t()]
-  def library(profile), do: albums(album_ids(), profile)
+  # --- Albums -----------------------------------------------------------------
 
   @doc """
   One live album with its songs, or nil where the identifier names none.
   """
   @spec album(Ecto.UUID.t(), Profile.t()) :: Album.t() | nil
   def album(album_id, profile) do
-    case live_albums_among([album_id]) do
+    case Shelf.albums_among([album_id]) do
       [^album_id] -> hd(albums([album_id], profile))
       [] -> nil
     end
@@ -156,115 +118,117 @@ defmodule Pluteus.Music do
   def places([], _profile), do: %{}
 
   def places(track_ids, profile) do
-    held =
-      Repo.all(
-        from track in ManifestationPart,
-          join: medium in ManifestationPart,
-          on: medium.part_id == track.whole_id,
-          where: track.part_id in ^track_ids,
-          where: track.part_id not in subquery(recycled()),
-          where: track.part_id not in subquery(purged()),
-          where: medium.part_id not in subquery(recycled()),
-          where: medium.part_id not in subquery(purged()),
-          select: {track.part_id, medium.whole_id, track.position}
-      )
-
-    live = held |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> live_albums_among()
-    works = works_of(live)
-    names = nomens(live, profile)
+    held = Shelf.placed(track_ids)
+    album_ids = held |> Enum.map(& &1.album_id) |> Enum.uniq()
+    works = Billing.works(album_ids)
+    names = Shelf.names(album_ids, profile)
 
     held
-    |> Enum.filter(fn {_track, album, _position} -> album in live end)
-    |> Enum.sort()
-    |> Enum.uniq_by(&elem(&1, 0))
-    |> Map.new(fn {track, album, position} ->
-      name = names[album] && names[album].nomen_string
-      {track, %{track: position, album: %{id: album, work_id: works[album], name: name}}}
+    |> Enum.uniq_by(& &1.id)
+    |> Map.new(fn %{id: id, album_id: album_id, position: position} ->
+      album = %{id: album_id, work_id: works[album_id], name: names[album_id]}
+      {id, %{track: position, album: album}}
     end)
   end
 
   @doc """
   The live album a release work is published as, or nil where the work is published as
   none — a track's work, or a release whose manifestation is recycled.
-
-  The release manifestation is the one embodying the work that is not itself a part of
-  another: a release's media embody the same expression and are parts of it.
   """
   @spec album_of_work(Ecto.UUID.t(), Profile.t()) :: Album.t() | nil
   def album_of_work(work_id, profile) do
-    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
-
-    found =
-      Repo.one(
-        from m in Manifestation,
-          join: e in Embodiment,
-          on: e.manifestation_id == m.id,
-          join: x in Expression,
-          on: x.id == e.expression_id,
-          where: x.work_id == ^work_id,
-          where:
-            fragment(
-              """
-              (SELECT c.value FROM categories c
-                 WHERE c.res_id = ? AND c.scheme = ?
-                 ORDER BY array_position(?::text[], c.provenance::text) LIMIT 1) = ?
-              """,
-              x.work_id,
-              ^Place.category_scheme(),
-              ^ranks,
-              ^Registry.release_category()
-            ),
-          where: m.id not in subquery(from p in ManifestationPart, select: p.part_id),
-          where: m.id not in subquery(recycled()),
-          where: m.id not in subquery(purged()),
-          order_by: m.id,
-          limit: 1,
-          select: m.id
-      )
-
+    found = Shelf.album_of_work(work_id)
     found && hd(albums([found], profile))
   end
 
   @doc """
   One live song, with the album it is on, or nil where the identifier names
-  none.
+  none. A song on several albums is given with the one minted first.
   """
-  @spec song(Ecto.UUID.t(), Profile.t()) :: {Song.t(), Album.t()} | nil
-  def song(song_id, profile) do
-    with [album_id | _] <- albums_of([song_id]),
-         %Album{} = album <- album(album_id, profile),
-         %Song{} = song <- Enum.find(album.songs, &(&1.id == song_id)) do
-      {song, album}
-    else
-      _none -> nil
-    end
+  @spec song(Ecto.UUID.t(), Profile.t()) :: {Song.t(), Listing.t()} | nil
+  def song(song_id, profile), do: [song_id] |> songs(profile) |> List.first()
+
+  @doc """
+  The songs with the given identifiers that are live, in the order given, each with the
+  album it is on. A song on several albums is given with the one minted first.
+  """
+  @spec songs([Ecto.UUID.t()], Profile.t()) :: [{Song.t(), Listing.t()}]
+  def songs(song_ids, profile) do
+    placed = song_ids |> Enum.uniq() |> Shelf.placed() |> Enum.uniq_by(& &1.id)
+    found = Map.new(on_albums(placed, profile), fn {song, album} -> {song.id, {song, album}} end)
+
+    for id <- song_ids, pair = found[id], do: pair
   end
 
   @doc """
-  The songs with the given identifiers that are live, in the order given.
+  The songs the given tracks are, in the order given, each with the album the track is on.
   """
-  @spec songs([Ecto.UUID.t()], Profile.t()) :: [Song.t()]
-  def songs(song_ids, profile) do
-    by_id =
-      song_ids
-      |> albums_of()
-      |> live_albums_among()
-      |> albums(profile)
-      |> Enum.flat_map(& &1.songs)
-      |> Map.new(&{&1.id, &1})
+  @spec on_albums([Shelf.track()], Profile.t()) :: [{Song.t(), Listing.t()}]
+  def on_albums([], _profile), do: []
 
-    for id <- song_ids, Map.has_key?(by_id, id), do: by_id[id]
+  def on_albums(tracks, profile) do
+    album_ids = tracks |> Enum.map(& &1.album_id) |> Enum.uniq()
+    listings = Map.new(listings(album_ids, profile), &{&1.id, &1})
+    found = gathered(album_ids, tracks, Billing.of([], tracks, profile), profile)
+
+    Enum.map(tracks, &{song_of(&1, found), listings[&1.album_id]})
   end
 
-  defp albums_of(song_ids) do
-    Repo.all(
-      from track in ManifestationPart,
-        join: medium in ManifestationPart,
-        on: medium.part_id == track.whole_id,
-        where: track.part_id in ^song_ids,
-        distinct: true,
-        select: medium.whole_id
-    )
+  @doc """
+  Albums as a list shows them, for identifiers already known to be live albums.
+  """
+  @spec listings([Ecto.UUID.t()], Profile.t()) :: [Listing.t()]
+  def listings([], _profile), do: []
+
+  def listings(album_ids, profile) do
+    tracks = Shelf.tracks(album_ids)
+    described = Shelf.described(tracks)
+    by_album = Enum.group_by(tracks, & &1.album_id, &described[&1.id])
+    works = Billing.works(album_ids)
+    artists = Billing.of_albums(album_ids, profile)
+    names = Shelf.names(album_ids, profile)
+    created = Shelf.created(album_ids)
+
+    Enum.map(album_ids, fn id ->
+      %Listing{
+        id: id,
+        work_id: works[id],
+        name: names[id],
+        artists: artists[id],
+        created: created[id]
+      }
+      |> counted(Map.get(by_album, id, []))
+    end)
+  end
+
+  @doc """
+  An album already read with its songs, as a list shows it.
+  """
+  @spec listing(Album.t()) :: Listing.t()
+  def listing(%Album{songs: songs} = album) do
+    described =
+      Enum.map(songs, &%{genres: genres(&1), year: year(&1), duration_s: &1.duration_s})
+
+    %Listing{
+      id: album.id,
+      work_id: album.work_id,
+      name: album.name,
+      artists: album.artists,
+      created: album.created
+    }
+    |> counted(described)
+  end
+
+  defp counted(%Listing{} = listing, described) do
+    first = List.first(described)
+
+    %{
+      listing
+      | song_count: length(described),
+        duration_s: described |> Enum.map(&(&1.duration_s || 0)) |> Enum.sum(),
+        year: first && first.year,
+        genres: described |> Enum.flat_map(& &1.genres) |> Enum.uniq()
+    }
   end
 
   @doc """
@@ -274,24 +238,12 @@ defmodule Pluteus.Music do
   def albums([], _profile), do: []
 
   def albums(album_ids, profile) do
-    media = live_parts(album_ids)
-    tracks = live_parts(Enum.map(media, &elem(&1, 1)))
-    track_ids = Enum.map(tracks, &elem(&1, 1))
-    found = gathered(album_ids, track_ids, profile)
+    tracks = Shelf.tracks(album_ids)
+    found = gathered(album_ids, tracks, Billing.of(album_ids, tracks, profile), profile)
 
-    medium_of =
-      Map.new(media, fn {album_id, medium_id, disc} -> {medium_id, {album_id, disc}} end)
+    songs_by_album = tracks |> Enum.map(&song_of(&1, found)) |> Enum.group_by(& &1.album_id)
 
-    songs_by_album =
-      tracks
-      |> Enum.map(fn {medium_id, track_id, position} ->
-        {album_id, disc} = medium_of[medium_id]
-        song(track_id, album_id, disc, position, found)
-      end)
-      |> Enum.sort_by(&{&1.disc || 0, &1.track || 0, &1.id})
-      |> Enum.group_by(& &1.album_id)
-
-    Enum.map(album_ids, &album(&1, Map.get(songs_by_album, &1, []), found))
+    Enum.map(album_ids, &album_of(&1, Map.get(songs_by_album, &1, []), found))
   end
 
   @doc """
@@ -305,65 +257,61 @@ defmodule Pluteus.Music do
   @spec recording(Ecto.UUID.t(), Profile.t()) :: Song.t()
   def recording(track_id, profile) do
     case song(track_id, profile) do
-      {song, _album} -> song
-      nil -> song(track_id, nil, nil, nil, gathered([], [track_id], profile))
+      {song, _album} ->
+        song
+
+      nil ->
+        alone = %{id: track_id, album_id: nil, disc: nil, position: nil}
+        song_of(alone, gathered([], [alone], Billing.of([], [alone], profile), profile))
     end
   end
 
   # Everything a song or an album is drawn from, for the albums and tracks named, in a
   # bounded number of queries however many there are.
-  defp gathered(album_ids, track_ids, profile) do
-    works = works_of(album_ids ++ track_ids)
-    performances = performances_of(track_ids)
-    credits = effective_credits(Map.values(works), Map.values(performances))
-    items = digital_items_of(album_ids ++ track_ids)
+  defp gathered(album_ids, tracks, billing, profile) do
+    track_ids = Enum.map(tracks, & &1.id)
+    items = Shelf.items(album_ids ++ track_ids)
     assets = assets_of(Map.values(items))
-    probes = probes_of(album_ids ++ track_ids, items, assets)
-    measurements = Annotations.current_by_tool(track_ids, "measurements")
-    agents = for {_key, list} <- credits, credit <- list, credit.agent_id, do: credit.agent_id
     masters = for {{_item, :normalized}, asset} <- assets, do: asset.id
-    nomens = nomens(album_ids ++ track_ids ++ agents ++ masters, profile)
-    names = Map.new(nomens, fn {id, nomen} -> {id, nomen.nomen_string} end)
-    created = created(album_ids ++ track_ids)
-    extents = extents_of(track_ids)
+    nomens = nomens(album_ids ++ track_ids ++ masters, profile)
 
     %{
-      works: works,
-      performances: performances,
-      credits: credits,
+      billing: billing,
       items: items,
       assets: assets,
-      probes: probes,
-      names: names,
+      probes: probes_of(album_ids ++ track_ids, items, assets),
+      names: Map.new(nomens, fn {id, nomen} -> {id, nomen.nomen_string} end),
       nomens: nomens,
-      created: created,
-      extents: extents,
-      measurements: measurements
+      created: Shelf.created(album_ids ++ track_ids),
+      extents: Shelf.extents(track_ids),
+      tempos: Annotations.current_by_tool(track_ids, "measurements", "tempo_bpm")
     }
   end
 
-  defp song(track_id, album_id, disc, position, found) do
+  defp song_of(%{id: track_id, album_id: album_id} = track, found) do
     item = found.items[track_id]
     master = item && found.assets[{item, :normalized}]
     extent = found.extents[track_id]
+    probe = found.probes[track_id] || (extent && found.probes[album_id])
 
     %Song{
       id: track_id,
-      work_id: found.works[track_id],
+      work_id: found.billing.works[track_id],
       album_id: album_id,
       title: found.names[track_id],
-      disc: disc,
-      track: position,
-      artists: artists(performers(track_id, found), found.names),
+      disc: track.disc,
+      track: track.position,
+      artists: found.billing.songs[track_id],
       digital_item_id: item,
       master: master,
       original: item && found.assets[{item, :acquired}],
       suffix: suffix(master, found.names),
       extent: extent,
-      probe: found.probes[track_id] || (extent && found.probes[album_id]),
+      probe: probe,
+      tags: Streams.tags(probe),
       created: found.created[track_id],
-      duration_s: duration_s(extent, found.probes[track_id]),
-      bpm: measure(found.measurements[track_id], "tempo_bpm"),
+      duration_s: Shelf.duration_s(extent, found.probes[track_id]),
+      bpm: measure(found.tempos[track_id], "tempo_bpm"),
       named_by: named_by(found.nomens[track_id])
     }
   end
@@ -392,21 +340,14 @@ defmodule Pluteus.Music do
   defp named_by(%Nomen{provenance: :local, assigner_id: assigner}), do: assigner
   defp named_by(_carried_or_absent), do: nil
 
-  # An album credited to no album artist is credited to its songs' artists.
-  defp album(album_id, songs, found) do
-    album_artists =
-      case artists(found.credits[{found.works[album_id], :album_artist}], found.names) do
-        [] -> songs |> Enum.flat_map(& &1.artists) |> Enum.uniq_by(& &1.id)
-        credited -> credited
-      end
-
+  defp album_of(album_id, songs, found) do
     item = found.items[album_id]
 
     %Album{
       id: album_id,
-      work_id: found.works[album_id],
+      work_id: found.billing.works[album_id],
       name: found.names[album_id],
-      artists: album_artists,
+      artists: found.billing.albums[album_id],
       songs: songs,
       created: found.created[album_id],
       original: item && found.assets[{item, :acquired}],
@@ -414,100 +355,10 @@ defmodule Pluteus.Music do
     }
   end
 
-  # {whole, part, position} for each live part of the given wholes.
-  defp live_parts(whole_ids) do
-    Repo.all(
-      from p in ManifestationPart,
-        where: p.whole_id in ^whole_ids,
-        where: p.part_id not in subquery(recycled()),
-        where: p.part_id not in subquery(purged()),
-        select: {p.whole_id, p.part_id, p.position}
-    )
-  end
-
-  defp works_of(manifestation_ids) do
-    Map.new(
-      Repo.all(
-        from e in Embodiment,
-          join: x in Expression,
-          on: x.id == e.expression_id,
-          where: e.manifestation_id in ^manifestation_ids,
-          order_by: e.expression_id,
-          select: {e.manifestation_id, x.work_id}
-      )
-    )
-  end
-
-  # The recording each track embodies. A work gathers every performance of a song — a
-  # cover and a live take among them (spec-01 §6.4) — so who a song is by is the
-  # performance's to say before it is the work's.
-  defp performances_of(track_ids) do
-    Map.new(
-      Repo.all(
-        from e in Embodiment,
-          where: e.manifestation_id in ^track_ids,
-          where: not e.augmentation,
-          order_by: e.expression_id,
-          select: {e.manifestation_id, e.expression_id}
-      )
-    )
-  end
-
-  # A song's performers: those credited on its recording where any are, and otherwise those
-  # credited on its work, which is where placement credits a track's artists.
-  defp performers(track_id, found) do
-    found.credits[{found.performances[track_id], :artist}] ||
-      found.credits[{found.works[track_id], :artist}]
-  end
-
-  defp effective_credits(work_ids, expression_ids) do
-    Repo.all(
-      from c in Credit.in_force(),
-        where: c.work_id in ^work_ids or c.expression_id in ^expression_ids,
-        order_by: c.position
-    )
-    |> Enum.group_by(&{&1.work_id || &1.expression_id, &1.role})
-  end
-
-  defp artists(nil, _names), do: []
-
-  defp artists(credits, names) do
-    credits
-    |> Enum.filter(& &1.agent_id)
-    |> Enum.map(fn %Credit{agent_id: agent_id} = credit ->
-      %Artist{
-        id: agent_id,
-        name: names[agent_id] || credit.name,
-        musicbrainz_id: credit.musicbrainz_id
-      }
-    end)
-    |> Enum.uniq_by(& &1.id)
-  end
-
-  defp digital_items_of(manifestation_ids) do
-    Map.new(
-      Repo.all(
-        from d in DigitalItem,
-          where: d.manifestation_id in ^manifestation_ids,
-          where: d.id not in subquery(recycled()),
-          where: d.id not in subquery(purged()),
-          order_by: [desc: d.id],
-          select: {d.manifestation_id, d.id}
-      )
-    )
-  end
-
   defp assets_of(digital_item_ids) do
     Map.new(
       Repo.all(
-        from a in Asset,
-          join: r in AssetRole,
-          on: r.asset_id == a.id,
-          where: a.digital_item_id in ^digital_item_ids,
-          where: r.role_class in [:normalized, :acquired],
-          where: a.id not in subquery(recycled()),
-          where: a.id not in subquery(purged()),
-          order_by: [desc: a.id],
+        from [a, r] in Shelf.assets(digital_item_ids, [:normalized, :acquired]),
           select: {{a.digital_item_id, r.role_class}, a}
       )
     )
@@ -536,26 +387,10 @@ defmodule Pluteus.Music do
     end)
   end
 
-  defp extents_of(track_ids) do
-    Map.new(
-      Repo.all(
-        from a in Association,
-          join: address in Address,
-          on: address.id == a.subject_id,
-          where: a.refinement == "extent-of" and a.object_id in ^track_ids,
-          select: {a.object_id, {address.start_ms, address.end_ms}}
-      )
-    )
-  end
-
   defp nomens(res_ids, profile) do
     res_ids
     |> Enum.uniq()
     |> Resolution.resolve_many(profile)
-  end
-
-  defp created(res_ids) do
-    Map.new(Repo.all(from r in Res, where: r.id in ^res_ids, select: {r.id, r.inserted_at}))
   end
 
   defp suffix(nil, _names), do: nil
@@ -567,44 +402,19 @@ defmodule Pluteus.Music do
     end
   end
 
-  defp duration_s({start_ms, end_ms}, _probe), do: div(end_ms - start_ms, 1000)
-  defp duration_s(nil, nil), do: nil
-
-  # A container that states no duration leaves the length unknown, which §5.2 reports as
-  # an absence rather than as nothing playing for no time.
-  defp duration_s(nil, probe) do
-    case Streams.duration_ms(probe) do
-      nil -> nil
-      milliseconds -> div(milliseconds, 1000)
-    end
-  end
-
   # --- What a song's probe says ----------------------------------------------
 
   @doc """
   The genres a song's probe names, in order.
   """
   @spec genres(Song.t()) :: [String.t()]
-  def genres(%Song{probe: probe}) do
-    case Streams.tags(probe)["genre"] do
-      nil -> []
-      value -> value |> String.split(";") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
-    end
-  end
+  def genres(%Song{tags: tags}), do: Shelf.genres(tags)
 
   @doc """
   The year a song's probe names, where it names one.
   """
   @spec year(Song.t()) :: pos_integer() | nil
-  def year(%Song{probe: probe}) do
-    with value when is_binary(value) <-
-           Streams.first(Streams.tags(probe), ["date", "year", "originaldate", "releasedate"]),
-         [_, digits] <- Regex.run(~r/\A(\d{4})/, value) do
-      String.to_integer(digits)
-    else
-      _none -> nil
-    end
-  end
+  def year(%Song{tags: tags}), do: Shelf.year(tags)
 
   @doc """
   The audio stream a song's probe found, which carries what the protocol asks
@@ -621,7 +431,7 @@ defmodule Pluteus.Music do
   A tag a song's probe read, where it carries one.
   """
   @spec tag(Song.t(), [String.t()]) :: String.t() | nil
-  def tag(%Song{probe: probe}, keys), do: Streams.first(Streams.tags(probe), keys)
+  def tag(%Song{tags: tags}, keys), do: Streams.first(tags, keys)
 
   @doc """
   A song's bit rate in kilobits a second, from its probe.
@@ -639,18 +449,21 @@ defmodule Pluteus.Music do
   # --- Artists ----------------------------------------------------------------
 
   @doc """
-  Every album artist, with the albums credited to it, by name.
+  Every album artist, with the identifiers of the albums credited to it, by name.
   """
-  @spec artists([Album.t()]) :: [{Artist.t(), [Album.t()]}]
-  def artists(albums) do
-    albums
-    |> Enum.flat_map(fn album -> Enum.map(album.artists, &{&1, album}) end)
-    |> Enum.group_by(&elem(&1, 0).id)
-    |> Enum.map(fn {_id, [{artist, _} | _] = pairs} ->
-      {artist, Enum.map(pairs, &elem(&1, 1))}
-    end)
-    |> Enum.sort_by(fn {artist, _} -> {String.downcase(artist.name), artist.id} end)
+  @spec artists(Profile.t()) :: [{Artist.t(), [Ecto.UUID.t()]}]
+  def artists(profile) do
+    album_ids = Shelf.album_ids()
+    Billing.artists(album_ids, Billing.of_albums(album_ids, profile))
   end
+
+  @doc """
+  One album artist, with the identifiers of the albums credited to it, or nil where the
+  identifier names none.
+  """
+  @spec artist(String.t(), Profile.t()) :: {Artist.t(), [Ecto.UUID.t()]} | nil
+  def artist(id, profile),
+    do: Enum.find(artists(profile), fn {artist, _album_ids} -> artist.id == id end)
 
   # --- Search -------------------------------------------------------------------
 
