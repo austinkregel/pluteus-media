@@ -385,7 +385,13 @@ defmodule Pluteus.Ingest.Registry do
   """
   @spec tags_on_stream?(String.t()) :: boolean()
   def tags_on_stream?(format_name) when is_binary(format_name),
-    do: format_name in registry()["stream_tags"]["of_format"]
+    do: format_name in formats_tagged_on_stream()
+
+  @doc """
+  The formats whose own tags the probe reports on the audio stream.
+  """
+  @spec formats_tagged_on_stream() :: [String.t()]
+  def formats_tagged_on_stream, do: registry()["stream_tags"]["of_format"]
 
   @doc """
   Who a holding of this category credits, per level, or nil where the registry names none
