@@ -28,6 +28,8 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Catalog.Selection
   alias Pluteus.Dedup
+  alias Pluteus.Events
+  alias Pluteus.Events.Stopped
   alias Pluteus.Ingest.Place
   alias Pluteus.Lifecycle
   alias Pluteus.Listening
@@ -52,7 +54,9 @@ defmodule PluteusWeb.SurfaceLive do
   alias PluteusWeb.Chrome
   alias PluteusWeb.GoneError
   alias PluteusWeb.Interface
+  alias PluteusWeb.Members
   alias PluteusWeb.Native
+  alias PluteusWeb.NextMember
   alias PluteusWeb.NotFoundError
   alias PluteusWeb.Pictures
   alias PluteusWeb.Settings
@@ -85,21 +89,55 @@ defmodule PluteusWeb.SurfaceLive do
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
      |> assign(:preferences, Preferences.held_by(socket.assigns.principal_id))
-     |> assign(:transport, Interface.transport(session))}
+     |> assign(:transport, Interface.transport(session))
+     |> assign(:work, nil)
+     |> assign(:starts_next?, false)
+     |> declined()}
   end
 
+  # A person who pressed play somewhere else arrives asking for this to start, and the
+  # address they are left at does not say so: opening it again, or going back to it, is not
+  # pressing play.
   @impl Phoenix.LiveView
+  def handle_params(%{"id" => id, "playing" => _asked} = params, _uri, socket) do
+    if connected?(socket) do
+      {:noreply,
+       socket
+       |> assign(:starts_next?, true)
+       |> push_patch(to: ~p"/works/#{id}/play", replace: true)}
+    else
+      handle_params(Map.delete(params, "playing"), nil, socket)
+    end
+  end
+
   def handle_params(%{"id" => id} = params, _uri, socket) do
     asked = Atom.to_string(socket.assigns.live_action)
 
     {:noreply,
      socket
-     |> assign(:work, held!(id))
+     |> arrived(held!(id))
      |> assign(:asked, asked)
-     |> assign(:refusal, nil)
-     |> assign_new(:chosen, fn -> %{audio: nil, subtitle: nil} end)
      |> showing(asked)
      |> reading(params["held"])}
+  end
+
+  # What belongs to the holding rather than to the page is put back when the page moves to
+  # another holding, as a player does from one episode to the next. The same holding's
+  # address changing — another copy of it, say — leaves all of it where it is.
+  defp arrived(%{assigns: %{work: %{id: id}}} = socket, %{id: id} = work),
+    do: assign(socket, work: work, refusal: nil)
+
+  defp arrived(socket, work) do
+    socket
+    |> assign(
+      work: work,
+      refusal: nil,
+      waiting: nil,
+      chosen: %{audio: nil, subtitle: nil},
+      starting?: socket.assigns.starts_next?,
+      starts_next?: false
+    )
+    |> declined()
   end
 
   defp unenrolled do
@@ -377,6 +415,47 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, assign(socket, :refusal, %{said: Player.refusal(code), detail: reported["said"]})}
   end
 
+  # What the browser said when it was asked to start. A browser that plays nothing until a
+  # person presses something on this page is waiting rather than failing.
+  def handle_event("medium-not-started", %{"cause" => "NotAllowedError"}, socket) do
+    {:noreply, assign(socket, :waiting, "This browser is waiting for you to press Play.")}
+  end
+
+  def handle_event("medium-not-started", %{"why" => why}, socket) do
+    {:noreply, assign(socket, :waiting, "This browser would not start playing: #{why}")}
+  end
+
+  def handle_event("medium-not-staged", %{"why" => why}, socket) do
+    {:noreply, put_flash(socket, :error, "This browser would not go full screen: #{why}")}
+  end
+
+  # §13.1. The element is where the position is, so nothing it reports is drawn here: the
+  # page would be moving the thing that told it where it was.
+  def handle_event("medium-position", %{"position_ms" => position, "playing" => playing?}, socket) do
+    reported(socket, position, playing?)
+
+    {:noreply, if(playing?, do: assign(socket, :waiting, nil), else: socket)}
+  end
+
+  # The end is the catalogue's figure for it, which is what finishing is measured against
+  # (§13.2), and where the element stopped for a holding nothing measured.
+  def handle_event("medium-finished", %{"position_ms" => position, "still" => still?}, socket) do
+    at =
+      case Addressing.get_extent(socket.assigns.res, :millisecond) do
+        nil -> position
+        %{magnitude: magnitude} -> magnitude
+      end
+
+    reported(socket, at, false)
+
+    {:noreply, offered(socket, still?)}
+  end
+
+  # Taking the offer is the person asking, so that one starts. The interval running out is
+  # not, so it is opened and waits.
+  def handle_event("offer-take", _params, socket), do: {:noreply, moved_on(socket, true)}
+  def handle_event("offer-cancel", _params, socket), do: {:noreply, declined(socket)}
+
   def handle_event("page", %{"to" => to}, socket) do
     {:noreply, at(socket, String.to_integer(to))}
   end
@@ -477,6 +556,83 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, assign(socket, :sounding, res_id)}
   end
 
+  # A tick of an offer that has since been declined, or of the one before this one, is
+  # counted against nothing.
+  def handle_info({:offer_tick, offer}, %{assigns: %{offer: offer}} = socket) do
+    case socket.assigns.offer_seconds do
+      1 -> {:noreply, moved_on(socket, false)}
+      left -> {:noreply, socket |> assign(:offer_seconds, left - 1) |> counting()}
+    end
+  end
+
+  def handle_info({:offer_tick, _another}, socket), do: {:noreply, socket}
+
+  # A position is recorded against the device reporting it, so a browser that is none keeps
+  # none, which the player says beneath the picture. One too near the beginning or the end to
+  # keep is the thresholds' answer (§13.2); a report the catalogue refuses is not, and
+  # raises.
+  defp reported(%{assigns: %{device_id: nil}}, _position, _playing?), do: :ok
+
+  defp reported(%{assigns: assigns}, position, playing?) do
+    report = %{
+      principal_id: assigns.principal_id,
+      device_id: assigns.device_id,
+      res_id: assigns.res,
+      position: position,
+      unit: :millisecond,
+      reported_at: DateTime.utc_now(),
+      sequence: System.unique_integer([:monotonic, :positive]),
+      playing: playing?
+    }
+
+    case Events.report_position(report) do
+      {:ok, _kept} -> :ok
+      {:discarded, _outcome} -> :ok
+    end
+  end
+
+  # §12.4: only where a next member exists and this person has not turned the offer off.
+  defp offered(socket, still?) do
+    %{principal_id: principal, work: work, profile: profile} = socket.assigns
+
+    with true <- NextMember.wanted?(principal),
+         %{} = next <- Playback.following(work.id, principal, profile) do
+      socket
+      |> assign(
+        offer: make_ref(),
+        offering: next,
+        offer_seconds: NextMember.seconds(principal, still?)
+      )
+      |> counting()
+    else
+      _nothing_to_offer -> declined(socket)
+    end
+  end
+
+  defp counting(%{assigns: %{offer_seconds: nil}} = socket), do: socket
+
+  defp counting(%{assigns: %{offer: offer}} = socket) do
+    Process.send_after(self(), {:offer_tick, offer}, 1_000)
+
+    socket
+  end
+
+  defp declined(socket), do: assign(socket, offer: nil, offering: nil, offer_seconds: nil)
+
+  # Another holding a player presents is moved to within this page, which keeps the element
+  # and so keeps full screen. Anything else a grouping may hold next is on a surface of its
+  # own.
+  defp moved_on(%{assigns: %{offering: next}} = socket, starts?) do
+    if Surfaces.watched?(next.category) do
+      socket
+      |> assign(:starts_next?, starts?)
+      |> push_patch(to: ~p"/works/#{next.work_id}/play")
+      |> push_event("focus-entry", %{id: "player-play"})
+    else
+      push_navigate(socket, to: Members.path(next))
+    end
+  end
+
   # Clamped on the way in, so a copy of two pages is never open at the three hundredth
   # and a position pressed twice at the end stays at the end. A clause per surface that
   # turns pages and no catch-all, so a third of them fails here rather than moving
@@ -539,7 +695,11 @@ defmodule PluteusWeb.SurfaceLive do
       :playable,
       Playback.for_work(work.id, socket.assigns.principal_id, socket.assigns.profile)
     )
-    |> assign(:queue, queued(work.id, socket.assigns.principal_id, socket.assigns.profile))
+    |> watched()
+    |> assign(
+      :queue,
+      queued(surface, work.id, socket.assigns.principal_id, socket.assigns.profile)
+    )
     |> assign(:playing, playing(socket.assigns.principal_id, socket.assigns.profile))
     |> assign(:borne, borne(work.id))
     |> assign(:trickplay, trickplay(surface, borne(work.id)))
@@ -567,6 +727,16 @@ defmodule PluteusWeb.SurfaceLive do
     |> assign(:place, place(surface, work.id, socket.assigns))
     |> assign_new(:rail_collapsed, fn -> narrow?(surface) end)
   end
+
+  # What the player's positions are recorded against, and where this person stopped.
+  defp watched(%{assigns: %{surface: "player"}} = socket) do
+    %{work: work, principal_id: principal, device_id: device, profile: profile} = socket.assigns
+    res = Playback.manifestation_for(work.id, principal, profile)
+
+    assign(socket, res: res, stopped: res && Stopped.of(principal, res, device))
+  end
+
+  defp watched(socket), do: assign(socket, res: nil, stopped: nil)
 
   # What the reader needs and no other surface pays for: which copy is being read, its
   # text, what people have marked in it, and how this principal has asked to be read to.
@@ -1180,8 +1350,9 @@ defmodule PluteusWeb.SurfaceLive do
   defp said_field(field), do: field |> String.replace("_", " ") |> String.capitalize()
 
   # A release is its tracks, so what a transport plays through is the queue the work
-  # resolves to. A holding that is a member of nothing is a queue of one.
-  defp queued(work_id, principal_id, profile) do
+  # resolves to. A holding that is a member of nothing is a queue of one. Only the surface
+  # listing it pays for it: an episode's would be every episode of its series.
+  defp queued("transport and queue", work_id, principal_id, profile) do
     {entries, _index} = Playback.queue_for(work_id, principal_id, profile)
     names = entries |> Enum.map(& &1.res_id) |> Resolution.resolve_many(profile)
 
@@ -1193,6 +1364,8 @@ defmodule PluteusWeb.SurfaceLive do
       }
     end
   end
+
+  defp queued(_another_surface, _work_id, _principal_id, _profile), do: []
 
   defp named(work_id, profile) do
     Resolution.resolve_many([work_id], profile)[work_id].nomen_string
@@ -1248,6 +1421,13 @@ defmodule PluteusWeb.SurfaceLive do
           recorded={@recorded}
           corrected={@corrected}
           sounding={@sounding}
+          res={@res}
+          kept?={@device_id != nil}
+          stopped={@stopped}
+          starting?={@starting?}
+          waiting={@waiting}
+          offering={@offering}
+          offer_seconds={@offer_seconds}
         />
       </div>
     </Chrome.shell>
@@ -1290,6 +1470,13 @@ defmodule PluteusWeb.SurfaceLive do
   attr :recorded, :any, required: true
   attr :corrected, :map, required: true
   attr :sounding, :any, required: true
+  attr :res, :any, required: true
+  attr :kept?, :boolean, required: true
+  attr :stopped, :any, required: true
+  attr :starting?, :boolean, required: true
+  attr :waiting, :any, required: true
+  attr :offering, :any, required: true
+  attr :offer_seconds, :any, required: true
 
   defp presented(%{surface: "player"} = assigns) do
     ~H"""
@@ -1305,6 +1492,13 @@ defmodule PluteusWeb.SurfaceLive do
       made={@made}
       alternatives={@alternatives}
       poster={@poster}
+      res={@res}
+      kept?={@kept?}
+      stopped={@stopped}
+      starting?={@starting?}
+      waiting={@waiting}
+      offering={@offering}
+      offer_seconds={@offer_seconds}
     />
     """
   end
