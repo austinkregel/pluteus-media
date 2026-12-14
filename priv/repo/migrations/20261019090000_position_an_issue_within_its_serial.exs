@@ -77,15 +77,12 @@ defmodule Pluteus.Repo.Migrations.PositionAnIssueWithinItsSerial do
       FOR EACH ROW EXECUTE FUNCTION reject_whole_part_inspiration();
     """
 
-    # The key each serial was grouped by, recorded by ingest outside the catalog as
-    # `release_keys` and `artist_keys` are. The key is unique, so two issues of one series
-    # arriving at once serialize on it and find one series. The references are to res,
-    # which survives a purge as a tombstone, so a key whose serial has gone is
-    # recognizable as such rather than dangling.
+    # The key each serial was grouped by, recorded by ingest outside the catalog. The key is
+    # unique, so two issues of one series arriving at once serialize on it and find one
+    # series. The references are to res, which survives a purge as a tombstone.
     #
-    # §5.4 gives a serial work one expression and one manifestation, so there is nothing
-    # to look an expression up for: the work carries the inspiration and the manifestation
-    # carries the issues.
+    # §5.4: a serial work has one expression and one manifestation. The work carries the
+    # inspiration; the manifestation carries the issues.
     create table(:serial_keys, primary_key: false) do
       add :key, :text, primary_key: true
       add :serial_work_id, references(:res, type: :uuid, on_delete: :nothing)
