@@ -24,15 +24,7 @@ defmodule Pluteus.Ingest.AcquisitionTest do
 
   describe "§4.1. Files enter through an inbox" do
     test "a relative path identifies a file across the inbox, so there is one inbox" do
-      # §4.1 gives the household one inbox. Neither key names an inbox, so a path relative
-      # to one is an identity across it. A second watched directory would collide with the
-      # first on both: silently for the sighting, loudly for the acquisition. Adding one
-      # means re-keying both, as `Pluteus.Ingest.inbox/0` documents.
-      #
-      # A library root (§4.7) is not an inbox. Its acquisitions name it, and the
-      # acquisition key carries the root beside the path. Its sightings are a table of
-      # their own, keyed on both. Each match includes the closing bracket, so a key with
-      # an extra column fails.
+      # §4.1 gives the household one inbox. A library root (§4.7) is not an inbox.
       assert index_definition("inbox_sightings_pkey") =~ "btree (inbox_path)"
 
       assert index_definition("acquisitions_one_in_progress_per_path_index") =~
