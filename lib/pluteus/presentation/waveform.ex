@@ -91,17 +91,27 @@ defmodule Pluteus.Presentation.Waveform do
     end
   end
 
-  # Samples are grouped into buckets of `samples / points` (rounded down), and each bucket
-  # answers with its largest magnitude. At most `points` buckets are kept.
+  # Point `n` answers with the largest magnitude among the samples from `n` to `n + 1`
+  # parts in `points` of the recording, so every sample is in one point. A recording of
+  # fewer samples than points has a point for each sample.
   defp bucket(decoded, samples, points) do
-    per_point = max(div(samples, points), 1)
+    points = min(points, samples)
 
     decoded
     |> File.stream!([], @chunk_bytes)
     |> Stream.transform(<<>>, &split_samples/2)
-    |> Stream.chunk_every(per_point)
-    |> Stream.map(&to_byte(Enum.max(&1)))
-    |> Enum.take(points)
+    |> Stream.chunk_while(
+      {0, 1, 0},
+      fn magnitude, {read, point, peak} ->
+        peak = max(magnitude, peak)
+
+        if read + 1 == div(point * samples, points),
+          do: {:cont, to_byte(peak), {read + 1, point + 1, 0}},
+          else: {:cont, {read + 1, point, peak}}
+      end,
+      fn _all_read -> {:cont, nil} end
+    )
+    |> Enum.to_list()
   end
 
   defp split_samples(chunk, carry) do
@@ -117,6 +127,6 @@ defmodule Pluteus.Presentation.Waveform do
 
   defp magnitudes(<<>>, acc), do: Enum.reverse(acc)
 
-  # Maps a magnitude from 0 to 32768 onto 0 to 255.
-  defp to_byte(magnitude), do: div(magnitude * 256, 32_768)
+  # A signed 16-bit sample's magnitude reaches 32,768, which is 256 at this scale.
+  defp to_byte(magnitude), do: min(div(magnitude, 128), 255)
 end
