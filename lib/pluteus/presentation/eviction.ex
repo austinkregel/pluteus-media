@@ -2,20 +2,15 @@ defmodule Pluteus.Presentation.Eviction do
   @moduledoc """
   Keeping the derivative cache within a bound ([spec-10] §11.6).
 
-  Every presentation asset is evictable under a bounded policy, and the bound is two
-  things at once: an artefact nobody has asked for in the idle period goes because it
-  is not being used, and beyond the byte ceiling the least recently served go until the
-  cache is under it again. The first bounds age, the second bounds size, and a cache
-  needs both — a library browsed every day would never idle out, and one browsed once
-  would never reach the ceiling.
+  Keeps the derivative cache within a bound (§11.6). An artefact not served within the
+  idle period is evicted. Then, while the rest exceed the byte ceiling, the least
+  recently served are evicted.
 
-  **Nothing is exempt, including the profiles §20 generates at ingest.** That is what
-  makes the bound safe rather than nearly safe: an exemption is an unbounded set, and
-  the at-ingest profiles return on the next pass over the holdings that need them. A
-  cache whose floor cannot be evicted is a disk with a slow leak.
+  **Nothing is exempt, including the profiles §20 generates at ingest.** The at-ingest
+  profiles are generated again on the next pass over the holdings that need them.
 
-  Eviction never touches a holding. Everything here is regenerable from the master it
-  names, which is the whole reason spec-01 §13.7 keeps it out of the backup.
+  Eviction never touches a holding. Derivatives are regenerable from the master they
+  name (spec-01 §13.7).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -29,7 +24,7 @@ defmodule Pluteus.Presentation.Eviction do
   @doc """
   Runs one pass, and records that it ran.
 
-  Answers what it did, which is also what the run row carries.
+  Returns the counts that the run row also records.
   """
   @spec run(DateTime.t()) :: %{
           considered: non_neg_integer(),
@@ -59,11 +54,8 @@ defmodule Pluteus.Presentation.Eviction do
   end
 
   @doc """
-  Whether a pass has failed to complete within twice its period.
-
-  A run that started and never finished is a crash, and one that has not started
-  within the window is a timer that has stopped. §11.6 asks that the eviction be
-  observable as having run, so not having run is the thing to notice.
+  Whether the latest pass is overdue: it finished more than twice the period ago, or it
+  started that long ago and has not finished (§11.6).
   """
   @spec overdue?(DateTime.t()) :: boolean()
   def overdue?(now \\ DateTime.utc_now()) do
@@ -77,11 +69,9 @@ defmodule Pluteus.Presentation.Eviction do
   end
 
   @doc """
-  Records a finding where a pass is overdue, so that a stopped timer reaches a person.
+  Records a finding where a pass is overdue.
 
-  One open finding per location: a pass overdue again while the last report is still
-  open adds nothing a person does not already have to act on. The pass that reports
-  runs either way, which is what ends the overdue state.
+  The insert is skipped while an open finding for `presentation/` exists.
   """
   @spec report_if_overdue(DateTime.t()) :: :ok
   def report_if_overdue(now \\ DateTime.utc_now()) do
@@ -111,8 +101,8 @@ defmodule Pluteus.Presentation.Eviction do
     :ok
   end
 
-  # Idle first, then as many of the rest as the ceiling requires. The idle ones are
-  # counted against the ceiling too, so a pass that clears enough by age stops there.
+  # Every idle artefact is chosen. The bytes of the others are summed, and the least
+  # recently served of them are chosen until the sum is at or under the ceiling.
   defp choose(held, now) do
     {idle, fresh} = Enum.split_with(held, &idle?(&1, now))
 
