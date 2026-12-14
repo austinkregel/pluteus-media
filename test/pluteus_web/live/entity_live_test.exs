@@ -490,7 +490,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       body = conn |> as_a_person(~p"/works/#{series}") |> html_response(200)
 
-      assert body =~ "Start with #{isolated("101 - Pilot (rus)")}"
+      assert body =~ "Start with #{isolated("101 - Pilot")}"
       assert body =~ ~s|id="entity-primary-action"|
       refute body =~ ~s|id="entity-action-why"|
     end
