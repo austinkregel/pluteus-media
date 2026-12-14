@@ -2,20 +2,20 @@ defmodule PluteusWeb.Representation do
   @moduledoc """
   Answers an entity URI's representation before the route it shares is reached.
 
-  spec-10 §10.1 gives a res one address answering two things: the interface where the
-  request asks for HTML, and spec-07 §4.1's representation otherwise. A route dispatches
-  to one place, so the fork is here — the representation is answered and the request
-  halted, leaving the route itself to the interface.
+  A res has one address answering two things (spec-10 §10.1): the interface for an HTML
+  request, and the spec-07 §4.1 representation otherwise. A route dispatches to one place,
+  so the fork is here. The representation is answered and the request halted; otherwise
+  the route renders the interface.
 
-  That is what lets the interface be a `live` route, which is what lets a person reach a
-  holding without the page being torn down and rebuilt around them.
+  Forked on:
 
-  A path naming a kind and an identifier is forked on, and so is the findings surface,
-  which spec-07 §4.1 makes a resource and §16.1 a surface on every page. So is a kind's
-  collection where a mode is addressed at it — §9.2's Places is at `/places`, which is
-  every place as spec-07 §4.1 lists them — since one address answers both. A mode is not
-  a res, and a surface beneath a res answers no representation at all (§10.1), so
-  neither is otherwise touched.
+    * a path naming a kind and an identifier;
+    * the findings surface (spec-07 §4.1, §16.1);
+    * a kind's collection where a mode is addressed at it. §9.2's Places is at `/places`,
+      which lists every place (spec-07 §4.1).
+
+  A mode is not a res, and a surface beneath a res answers no representation (§10.1).
+  Other paths are not touched.
   """
 
   import Plug.Conn
@@ -47,9 +47,8 @@ defmodule PluteusWeb.Representation do
     end
   end
 
-  # The refusals are the controller's whatever was asked for, so they answer as problem
-  # documents here rather than as an error page on the way to a route. What it leaves
-  # unsent is a live res asked for as the interface, which the route renders.
+  # Refusals from the controller are answered here as problem documents. A live res asked
+  # for as the interface is left unsent for the route to render.
   defp forked(conn) do
     case EntityController.show(conn, conn.path_params) do
       %Plug.Conn{state: :unset} = conn -> conn
