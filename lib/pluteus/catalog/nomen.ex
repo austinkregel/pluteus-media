@@ -98,11 +98,11 @@ defmodule Pluteus.Catalog.Nomen do
   @doc """
   Builds a changeset for a nomen.
 
-  `language` and `assigner_id` are absent from the required set on purpose.
-  A null language means the name genuinely belongs to no language (§7.2) rather
-  than one nobody has established, which `language_unknown` carries; and a
-  null assigner means the household's shared vocabulary rather than one
-  person's (§7.3). None of them may be inferred when missing.
+  `language` and `assigner_id` are not required. A null language means the name
+  genuinely belongs to no language (§7.2) rather than one nobody has established,
+  which `language_unknown` carries; and a null assigner means the household's shared
+  vocabulary rather than one person's (§7.3). None of them may be inferred when
+  missing.
   """
   def changeset(nomen, attrs) do
     nomen
