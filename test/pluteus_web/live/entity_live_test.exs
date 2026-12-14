@@ -2,10 +2,10 @@ defmodule PluteusWeb.EntityLiveTest do
   @moduledoc """
   An entity's page as a person reaches it (spec-10 §8.4, §9.1, §10.1).
 
-  Built on a placed album rather than on rows assembled for the test, because what the
-  page renders is the representation of what ingest wrote: a holding with a credit, a
-  date and a file reaches relations a holding built by hand does not, and those are the
-  ones a page has to link to.
+  Built on a placed album rather than on rows assembled for the test. The page renders the
+  representation of what ingest wrote: a holding with a credit, a date and a file reaches
+  relations that a holding built by hand does not, and those are the relations a page
+  links to.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -122,10 +122,9 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "it links to what realizes it", %{conn: conn, album: album} do
-      # The failure this exists to prevent is not a missing link but a raise: the page
-      # builds every related address at once, so one kind with no path takes the whole
-      # page down rather than leaving one link out of it. A work relates to its
-      # expressions; what embodies those is related to them and not to it.
+      # A kind with no path raises rather than leaving one link out. The page builds every
+      # related address at once, so one such kind takes the whole page down. A work relates
+      # to its expressions; what embodies those is related to them and not to it.
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
       assert body =~ "/expressions/"
