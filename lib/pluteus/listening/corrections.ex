@@ -6,22 +6,18 @@ defmodule Pluteus.Listening.Corrections do
   A reading's name, who wrote it, who read it, who published it and when are read from its
   files' tags at placement, with automatic provenance. A correction is recorded beside
   them with local provenance and outranks them wherever they are read (spec-01 §7.5,
-  spec-04 §6.2). The tags' values stay, so putting a field back withdraws the household's
-  value and leaves theirs in force, and a correction that says what the tags say records
-  nothing beside them.
+  spec-04 §6.2). The tags' values stay: withdrawing a correction leaves them in force. A
+  correction that says what the tags say records nothing.
 
-  A correction carries no assigner, because a correction is everyone's (spec-01 §7.3);
-  who made it is the change feed's record, as for every catalog write.
+  A correction carries no assigner (spec-01 §7.3). The change feed records who made it.
 
   The five fields are `:name`, `:author`, `:narrator`, `:issuer` and `:issued`. The people
-  and the publisher are each a list of agents, `%{id: id, name: name}`, where an agent
-  with no identifier is one the household names for the first time and is created by the
-  rule placement creates one by: two credits of one name are one artist, and two
-  publishers of one name one collective agent.
+  and the publisher are each a list of agents, `%{id: id, name: name}`. An agent with no
+  identifier is created by placement: credits of one name are one artist, and publishers
+  of one name are one collective agent.
 
-  `:artist` and `:album_artist` are recorded the same way as `:author`, on the work, for
-  music, where who performs a recording or a release is who made it. Neither is among the
-  fields a reading's correction offers.
+  `:artist` and `:album_artist` are recorded as `:author` is, on the work. Neither is among
+  the fields a reading's correction offers.
   """
 
   import Ecto.Query, only: [from: 2, subquery: 1]
@@ -47,11 +43,9 @@ defmodule Pluteus.Listening.Corrections do
   alias Pluteus.Repo
 
   @fields [:name, :author, :narrator, :issuer, :issued]
-  # Who performs it is said of music, by the selection a person names a maker for, and is
-  # recorded as the author is: on the work, beside what the tags credited.
+  # Makers of music are recorded on the work, as the author is.
   @recorded @fields ++ [:artist, :album_artist]
-  # The roles a list of people is said in, and of them the ones that make the work's
-  # creators.
+  # The roles a list of people is said in. `@makers` are those that make the work's creators.
   @people [:author, :narrator, :artist, :album_artist]
   @makers [:author, :artist, :album_artist]
   @credited_kinds [:person, :collective_agent, :artist]
@@ -125,8 +119,7 @@ defmodule Pluteus.Listening.Corrections do
     end
   end
 
-  # Who made the work follows who is credited on it, so it is brought into line once the
-  # credits are written, whichever fields were.
+  # Who made the work is brought into line with the credits once they are written.
   defp written(fields, changes, principal_id, work_id, borne) do
     for field <- fields, do: write(field, changes[field], principal_id, work_id, borne)
 
@@ -135,11 +128,8 @@ defmodule Pluteus.Listening.Corrections do
 
   @doc """
   What the household says of one field, in the form `record/4` takes it, or nil where it
-  says nothing and the tags' value is in force: a date as stated, or the agents in the
-  order they are credited, each by the name the household credited it under.
-
-  What a change that replaces it would put back, so undoing one is recording this again,
-  or withdrawing where it is nil.
+  says nothing and the tags' value is in force. A date is as stated; agents are in credit
+  order, each under the name the household credited it under.
   """
   @spec household_said(field(), Ecto.UUID.t(), Ecto.UUID.t() | nil) :: term() | nil
   def household_said(:issued, _work_id, borne) do
@@ -169,7 +159,7 @@ defmodule Pluteus.Listening.Corrections do
     end)
   end
 
-  # Attributed to the principal, as every catalog write is, and all of it or none of it.
+  # Attributed to the principal, and all of it or none of it.
   defp as_one_write(principal_id, write) do
     Actor.as(principal_id, fn ->
       {:ok, :ok} = Repo.transaction(write)
@@ -306,14 +296,13 @@ defmodule Pluteus.Listening.Corrections do
     :ok
   end
 
-  # A name is a res of its own, so a withdrawn one goes to the bin with the rest of what
-  # the household removed, from where it can be restored. Credits and associations are
-  # relations and are deleted; the tags' own are untouched either way.
+  # A name is a res, so a withdrawn one goes to the bin, from where it can be restored.
+  # Credits and associations are deleted.
   defp withdraw(:name, principal_id, work_id, _borne),
     do: Catalog.withdraw_household_names(work_id, principal_id)
 
-  # A withdrawn author or artist takes with it the creator relation its credit made,
-  # which `Credits.creators_in_force/1` makes again for any agent still credited.
+  # A withdrawn author or artist takes its creator relation with it.
+  # `Credits.creators_in_force/1` re-creates it for any agent still credited.
   defp withdraw(role, _principal_id, work_id, borne) when role in @people do
     subject = credited(role, work_id, borne)
     withdrawn = own_credits(subject, role)
@@ -346,8 +335,8 @@ defmodule Pluteus.Listening.Corrections do
     :ok
   end
 
-  # An agent the household chose is one of the kinds the field credits; one it named is
-  # found or made by placement's own rule, named as the household named it.
+  # An agent chosen by id must be of a kind the field credits. An agent named by the
+  # household is found or made by placement, under the name given.
   defp credited_agent!(%{id: nil, name: name}) do
     artist = Credits.artist_for(name, nil, :local)
     {artist, name}
@@ -372,8 +361,8 @@ defmodule Pluteus.Listening.Corrections do
 
   # --- What is held ---------------------------------------------------------------
 
-  # The author is credited on the work and the narrator on the reading of it (spec-04
-  # §6.9), which is the expression the borne manifestation embodies as its content.
+  # The author is credited on the work and the narrator on the reading (spec-04 §6.9). The
+  # narrator's expression is the one the borne manifestation embodies as its content.
   defp credited(role, work_id, _borne) when role in @makers, do: %{work_id: work_id}
   defp credited(:narrator, work_id, borne), do: %{expression_id: expression_of(work_id, borne)}
 
