@@ -3,16 +3,14 @@ defmodule Pluteus.Catalog.Credit do
   Who a work's release credits, as it says it: LRM's statement of
   responsibility (spec-04 §6.4).
 
-  A credit is a name in a role — an artist of a track, an album artist of a
-  release — and names an agent from the moment it is placed: the artist for its
-  MusicBrainz identifier, or for its name where it carries none (spec-01 §3.1).
-  Which of LRM's two kinds of agent that artist is may be settled later, and
-  narrowing it leaves the credit naming the same agent.
+  A credit is a name in a role, such as an artist of a track or an album artist of a
+  release. It names an agent from the moment it is placed: the artist for its MusicBrainz
+  identifier, or for its name where it carries none (spec-01 §3.1). Which of LRM's two
+  kinds of agent that artist is may be settled later; the credit names the same agent
+  either way.
 
-  A credit names a work or an expression, and the level is the distinction rather than a
-  detail of storage: the author of a text is credited on the work and the narrator of a
-  reading of it on the expression (§6.9), because what the narrator made is that rendering
-  and not the text.
+  A credit names a work or an expression. The author of a text is credited on the work,
+  and the narrator of a reading is credited on the expression (§6.9).
 
   Credits carry provenance: placement's are automatic, and a member's
   correction is local and outranks them.
