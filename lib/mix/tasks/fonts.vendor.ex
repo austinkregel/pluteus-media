@@ -32,7 +32,7 @@ defmodule Mix.Tasks.Fonts.Vendor do
   # over a sample rather than modelled from a mean word length. The sample is A.3.4's own
   # normative sentence: prose of the kind the measure serves, held in the repository, and
   # auditable against the section it governs. A character outside the vendored subset
-  # raises here rather than being skipped.
+  # raises rather than being skipped.
   @sample "Long-form text is constrained by a measure in ch, adjustable by the reader."
 
   @impl Mix.Task
