@@ -154,7 +154,9 @@ defmodule PluteusWeb.FindingsLiveTest do
       for {kind, stated} <- [
             {"recording_cut_short",
              %{"stated_ms" => 280_600, "said" => "[error] Header missing"}},
-            {"recording_partly_unwritten", %{}}
+            {"recording_partly_unwritten", %{}},
+            {"recording_sound_misplaced",
+             %{"stated_ms" => 280_600, "sound_ms" => 280_600, "sound_from" => 20_090_932}}
           ] do
         Ingest.record_finding(%{
           stage: :play,
@@ -174,8 +176,15 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{short} [data-lengths] dd", "Header missing")
       assert has_element?(live, "#{short} [data-bytes] dd", "11,223,040 bytes")
       assert has_element?(live, "#{unwritten} [data-lengths] dd", "The file does not say")
+      refute has_element?(live, "#{short} [data-lengths] dt", "Sound found")
 
-      for raw <- ["decoded_ms", "stated_ms", "data_from"] do
+      assert has_element?(
+               live,
+               "#group-play-recording_sound_misplaced [data-lengths] dd",
+               "4:40, after the first 20,090,932 bytes"
+             )
+
+      for raw <- ["decoded_ms", "stated_ms", "data_from", "sound_from", "sound_ms"] do
         refute has_element?(live, "#findings dt", raw)
       end
     end
