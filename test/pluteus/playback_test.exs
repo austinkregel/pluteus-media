@@ -101,8 +101,7 @@ defmodule Pluteus.PlaybackTest do
   describe "§12.3, §12.4. Playing a holding fills a queue it can carry on from" do
     test "playing a release queues its tracks in order, each from the release",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # The entries name manifestations rather than works: that is what a position is
-      # measured against, and what the OpenSubsonic surface calls a song.
+      # The entries name manifestations, not works.
       %{release: release, sides: sides} = a_release_in_one_file(inbox)
 
       assert {entries, 0} = Playback.queue_for(release, principal.id, profile)
@@ -117,8 +116,7 @@ defmodule Pluteus.PlaybackTest do
 
     test "playing a track queues the release and starts at that track",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # What follows a track is the rest of its release rather than nothing, which is
-      # also what makes §12.4's question — whether a next member exists — answerable.
+      # What follows a track is the rest of its release (§12.4).
       %{release: release, tracks: [_first, second], sides: sides} =
         a_release_in_one_file(inbox)
 
@@ -317,8 +315,7 @@ defmodule Pluteus.PlaybackTest do
       assert %{res_id: ^read} = Playback.current(principal.id, profile)
     end
 
-    # A queue with nothing current is one nobody has started (§12.3), so the transport has
-    # nothing to show as playing.
+    # A queue with nothing current is one nobody has started (§12.3).
     test "queueing with no queue makes one that nothing is playing from",
          %{inbox: inbox, principal: principal, profile: profile} do
       %{release: release, sides: sides} = a_release_in_one_file(inbox)
@@ -408,9 +405,9 @@ defmodule Pluteus.PlaybackTest do
 
   describe "§13.3. Playing something resumes where this principal left it" do
     test "the position is the one reported, not the beginning", %{principal: principal} do
-      # §13.2 tracks nothing under ten minutes for this category, and measures against the
-      # recorded extent rather than the file. The holding is built from the catalog with a
-      # recorded extent that long.
+      # §13.2 measures this category against the recorded extent, not the file, and tracks
+      # nothing under ten minutes. The holding is built from the catalog with a recorded
+      # extent of that length.
       %{work: work, manifestation: manifestation} = a_long_audiobook()
       device = a_device(principal)
 
@@ -456,10 +453,6 @@ defmodule Pluteus.PlaybackTest do
   end
 
   describe "§12.1. A category that is read or looked at is not started" do
-    # The refusal lives here rather than only in the surface that offers the control. A
-    # document has a file and a media type, so every step after this one succeeds: the
-    # queue saves, the holding becomes what the principal is playing, and the only sign
-    # is a transport showing a book.
     test "a document is refused, naming the category it was refused for",
          %{inbox: inbox, principal: principal, profile: profile} do
       %{work: reading} = a_reading(inbox, [%{"track" => "1"}])
@@ -486,8 +479,7 @@ defmodule Pluteus.PlaybackTest do
       assert %{} = Consumption.play_queue(principal.id)
     end
 
-    # A category nobody has recorded is *not yet examined*, and refusing on a question
-    # nobody has answered would read as a statement that it cannot be played.
+    # A holding with no recorded category is not yet examined, so it is started.
     test "a holding nothing has categorized is started rather than refused",
          %{inbox: inbox, principal: principal, profile: profile} do
       %{work: reading} = a_reading(inbox, [%{"track" => "1"}])
