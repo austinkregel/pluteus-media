@@ -2,10 +2,8 @@ defmodule Pluteus.Catalog.DigitalItem do
   @moduledoc """
   A file, or package of files, carrying a manifestation's content.
 
-  LRM's `item` is entirely physical, which leaves nothing to hang a downloaded
-  file on. §5.2 puts this between manifestation and item instead, and warns
-  against the alternative: treating every acquired file as its own singleton
-  manifestation, which multiplies the catalogue by the number of copies held.
+  LRM's `item` is entirely physical, so a downloaded file has no LRM form. §5.2 places a
+  digital item between manifestation and item.
 
   It states what the household holds. Whether any bytes still exist is a
   separate question, answered by `Pluteus.Catalog.Asset`.
