@@ -2,24 +2,19 @@ defmodule Pluteus.Workers.VerifyAsset do
   @moduledoc """
   Checks one asset's bytes against its recorded digest.
 
-  One job per asset, and at most one waiting or running per asset at a time, so
-  an hourly scheduling pass that finds a large library still due does not queue
-  it twice. A single attempt: the outcome of a check is recorded whatever it is,
-  and a check that could not run is itself surfaced rather than retried until it
-  happens to succeed.
+  One job per asset, with at most one waiting or running per asset at a time. A single
+  attempt. The outcome of a check is recorded whatever it is. A check that could not run
+  is surfaced; it is not retried.
 
-  The check is the deployment's own work, and what it records against the asset
-  is attributed to the System principal (spec-06 §6.2). Nothing sets an actor
-  for a job the queue runs, so this sets its own.
+  What the check records is attributed to the System principal (spec-06 §6.2). The
+  queue sets no actor, so this job sets its own.
 
-  Once the outcome is recorded the check is said to have finished, so a surface showing
-  the asset as being checked can show what was found.
+  Once the outcome is recorded the check is said to have finished.
 
-  A file in a library root that another tool replaced or took away since it was recorded
-  is not checked, and the job is cancelled saying which: the root's next adoption pass
-  records what happened to it ([spec-04] §4.9), and a check would have reported a
-  removal or a replacement as damage. A root that is not mounted fails the job, naming
-  the root, with nothing recorded.
+  A file in a library root that was replaced or removed since it was recorded is not
+  checked; the job is cancelled, naming the file. The root's next adoption pass records
+  what happened ([spec-04] §4.9). A root that is not mounted fails the job, naming the
+  root, with nothing recorded.
   """
 
   use Oban.Worker,
