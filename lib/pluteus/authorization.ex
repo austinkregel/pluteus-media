@@ -9,7 +9,7 @@ defmodule Pluteus.Authorization do
   what the household holds than a Member does. The Administrator's additional
   powers act on principals and devices.
 
-  Two questions, deliberately over two subjects. `may?/2` asks what a *principal*
+  Two questions, over two subjects. `may?/2` asks what a *principal*
   may do and takes one. `granted?/2` asks what a *credential* may do and takes no
   principal at all — which is how §4.2's "MUST NOT be widened by the principal's
   role changing afterwards" is structural: there is no code path by which a current
@@ -63,8 +63,8 @@ defmodule Pluteus.Authorization do
   @doc """
   Whether a credential's recorded grant covers an operation.
 
-  Takes no principal, which is the point: a role cannot reach this answer, so a
-  grant cannot widen when a role changes (§4.2).
+  Takes no principal: a role cannot reach this answer, so a grant cannot widen when a
+  role changes (§4.2).
 
   The administrative and identity-mapping operations answer `false` outright,
   because no grant may name one. An operation outside both sets raises: a caller
