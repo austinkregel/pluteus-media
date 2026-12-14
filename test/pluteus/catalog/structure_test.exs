@@ -180,8 +180,15 @@ defmodule Pluteus.Catalog.StructureTest do
           set: [manifestation_id: container.id]
         )
 
+      {:ok, %{digital_item: file}} = Catalog.create_digital_item(container.id, "stalker.mkv")
+      {:ok, %{item: disc}} = Catalog.create_item(container.id, "Stalker, the disc")
+
       assert commentary.id < film.id
-      assert Catalog.work_of(container.id) == film.id
+
+      for id <- [container.id, file.id, disc.id], do: assert(Catalog.work_of(id) == film.id)
+
+      assert Catalog.works_of_many([container.id, file.id, disc.id]) ==
+               %{container.id => film.id, file.id => film.id, disc.id => film.id}
     end
   end
 
