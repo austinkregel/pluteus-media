@@ -17,6 +17,7 @@ defmodule PluteusWeb.EntityLiveTest do
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Res
   alias Pluteus.Ingest
@@ -207,6 +208,38 @@ defmodule PluteusWeb.EntityLiveTest do
                [library.songs["01 So What.flac"], library.songs["02 Freddie.flac"]]
 
       assert has_element?(live, "#agent-holding-#{album}", "Playing")
+    end
+
+    test "Play leaves out a film of theirs, which the bar has no picture to show",
+         %{conn: conn, album: album, library: library} do
+      artist = credited_on(conn, album)
+      film = a_film_by(artist, "Elevator to the Gallows")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
+
+      assert has_element?(live, "#agent-holding-#{film}", "Elevator to the Gallows")
+
+      live |> element("#agent-play") |> render_click()
+      played(live)
+
+      [queue] = Pluteus.Consumption.PlayQueue |> Repo.all() |> Repo.preload(:entries)
+
+      assert queue.entries |> Enum.sort_by(& &1.position) |> Enum.map(& &1.res_id) ==
+               [library.songs["01 So What.flac"], library.songs["02 Freddie.flac"]]
+    end
+
+    test "Somebody credited with nothing but films is offered neither Play nor Shuffle",
+         %{conn: conn} do
+      {:ok, %{res: director}} =
+        Catalog.create_named_res(:artist, %{nomen_string: "Louis Malle", provenance: :automatic})
+
+      film = a_film_by(director.id, "Elevator to the Gallows")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/artists/#{director.id}")
+
+      assert has_element?(live, "#agent-holding-#{film}", "Elevator to the Gallows")
+      refute has_element?(live, "#agent-play")
+      refute has_element?(live, "#agent-shuffle")
     end
 
     test "Shuffle fills the queue with the same entries, each still from its release",
@@ -622,6 +655,25 @@ defmodule PluteusWeb.EntityLiveTest do
     [_whole, artist] = Regex.run(~r|/artists/([0-9a-f-]{36})|, body)
 
     artist
+  end
+
+  defp a_film_by(artist, name) do
+    {:ok, %{work: film}} = Catalog.create_work(%{nomen_string: name, provenance: :automatic})
+    {:ok, _} = Catalog.categorize(film.id, Place.category_scheme(), "film", :automatic)
+
+    %Credit{}
+    |> Credit.changeset(%{
+      work_id: film.id,
+      role: :artist,
+      position: 1,
+      name: "As credited",
+      agent_id: artist,
+      agent_kind: :artist,
+      provenance: :automatic
+    })
+    |> Repo.insert!()
+
+    film.id
   end
 
   defp tracks(library), do: for({_name, held} <- library.songs, do: work_of(held))
