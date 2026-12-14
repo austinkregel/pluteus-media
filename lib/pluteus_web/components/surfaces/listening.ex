@@ -1,22 +1,10 @@
 defmodule PluteusWeb.Surfaces.Listening do
   @moduledoc """
-  The transport and its chapter list: the surface a reading and a podcast episode are
-  presented on ([spec-10] §12.1).
+  The page a reading and a podcast episode are presented on ([spec-10] §12.1, §8.4).
 
-  A reading is resumed rather than started, so the primary action is Resume and its name
-  carries where it resumes from — the principal's own position (§13.3), with the device it
-  was reported from beside it. From the beginning is the one alternative, because a
-  reading has no other track to start on.
-
-  Its bands in their order (§8.4): what it is, its name, who wrote and read it and when;
-  what to do with it and what is known of its bytes; the cover beside both; what the
-  bytes are held as and in, and where the chapters come from; then the chapters, each a
-  range of the one reading, pressable to be taken there. What plays it is the chrome's own
-  transport, which is why the reading outlives moving to another surface.
-
-  A reading carried by several files is still one reading. The parts are where the bytes
-  are and not divisions anybody made, so they are never listed as though they were
-  chapters: §12.3's position runs over the whole, and the transport spans the parts.
+  Resume starts from the principal's own position (§13.3). Pressing a chapter starts from
+  that chapter. A reading in several files has one position over all of them, and its files
+  are not listed as chapters.
   """
 
   use PluteusWeb, :html
@@ -91,12 +79,7 @@ defmodule PluteusWeb.Surfaces.Listening do
           <.facts reading={@reading} chapters={@chapters} />
         </div>
 
-        <.chapters
-          chapters={@chapters}
-          at={@at}
-          stopped={@reading.stopped}
-          files={@reading.held_in.files}
-        />
+        <.chapters :if={@chapters != []} chapters={@chapters} at={@at} stopped={@reading.stopped} />
       </div>
     </div>
     """
@@ -498,34 +481,19 @@ defmodule PluteusWeb.Surfaces.Listening do
   attr :chapters, :list, required: true
   attr :at, :any, required: true
   attr :stopped, :any, required: true
-  attr :files, :integer, required: true
-
-  defp chapters(%{chapters: []} = assigns) do
-    ~H"""
-    <p id="listening-chapters-absent" class="max-w-measure text-body-md text-on-surface-muted">
-      {if @files > 1, do: "Its files state no chapters", else: "It states no chapters"}, so none are listed.
-      <span :if={@files > 1}>
-        The {Words.number(@files)} files are where the bytes are, not divisions anybody made: the position
-        runs over the whole of it.
-      </span>
-    </p>
-    """
-  end
 
   defp chapters(assigns) do
     ~H"""
     <section aria-labelledby="listening-chapters-heading" class="flex flex-col">
-      <div class={[
-        "mb-2 flex flex-wrap items-center gap-3 pb-2",
-        "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
-      ]}>
-        <h2 id="listening-chapters-heading" class="text-title-md font-medium text-on-surface-strong">
-          Chapters
-        </h2>
-        <span class="text-body-sm text-on-surface-muted">
-          named as the file names them, each from where it starts to where the next begins
-        </span>
-      </div>
+      <h2
+        id="listening-chapters-heading"
+        class={[
+          "mb-2 pb-2 text-title-md font-medium text-on-surface-strong",
+          "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+        ]}
+      >
+        Chapters
+      </h2>
 
       <ol id="listening-chapters" class="flex flex-col">
         <li :for={{chapter, index} <- Enum.with_index(@chapters)}>
