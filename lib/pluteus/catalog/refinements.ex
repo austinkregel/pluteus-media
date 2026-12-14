@@ -3,23 +3,11 @@ defmodule Pluteus.Catalog.Refinements do
   The association refinements this release ships.
 
   LRM-R33 (a res to a place) and LRM-R35 (a res to a time-span) are declared at res
-  level and are many-to-many, and both scope notes expect an implementation to refine
-  them into specific types. Refining them is required, and what the registry carries is
-  fixed: the refinements something in this deployment writes, and no others. LRM names
-  further candidates — time of work conception, period of ownership of an item, date of
-  birth of a person — and none is carried, because a refinement nothing writes is a row
-  that only looks like coverage.
+  level and are many-to-many. The registry carries the refinements this deployment
+  writes and no others. Refinements are seed data: a release adds one.
 
-  These are seed data rather than specification, so a release adds one and no deployment
-  is asked to invent it.
-
-  ## A relation written untyped stays untyped
-
-  A relation written before its refinement existed cannot be classified afterwards:
-  nothing recorded which kind it would have been. So the cost of
-  an unregistered refinement is not a row to fix later but a row whose meaning is gone,
-  which is why `Pluteus.Catalog.associate/3` refuses a name this registry does not hold
-  rather than writing it and leaving the question open.
+  A relation written without a refinement cannot be classified afterwards.
+  `Pluteus.Catalog.associate/3` refuses a name this registry does not hold.
   """
 
   alias Pluteus.Registry
@@ -39,8 +27,7 @@ defmodule Pluteus.Catalog.Refinements do
   @doc """
   The relation a refinement refines.
 
-  Raises where the name is not one this release ships, which is the same refusal
-  `associate/3` makes and for the same reason.
+  Raises ArgumentError where the name is not one this release ships.
   """
   @spec relation(String.t()) :: String.t()
   def relation(name) do
@@ -59,8 +46,7 @@ defmodule Pluteus.Catalog.Refinements do
   @doc """
   A refinement's own name, asserting this release ships it.
 
-  What a caller naming one refinement wants: the string, and a loud failure where the
-  registry no longer carries it, rather than a string nothing writes.
+  Raises ArgumentError where the registry does not carry the name.
   """
   @spec name!(String.t()) :: String.t()
   def name!(name) do
@@ -68,7 +54,7 @@ defmodule Pluteus.Catalog.Refinements do
   end
 
   @doc """
-  The message a refusal carries, which names what was asked for and what exists.
+  The message for a name this release does not ship, listing the names it does.
   """
   @spec unknown(String.t()) :: String.t()
   def unknown(name) do
