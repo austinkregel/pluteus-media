@@ -69,8 +69,7 @@ defmodule PluteusWeb.Surfaces.Player do
 
       <div class="flex flex-1 flex-col lg:flex-row">
         <div class="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
-          <%!-- What goes full screen: the picture with its controls and the offer over it,
-                since a picture alone leaves a person nothing to pause it with. --%>
+          <%!-- The element that goes full screen: the picture, its controls and the offer. --%>
           <div
             id="player-stage"
             class={[
@@ -95,10 +94,9 @@ defmodule PluteusWeb.Surfaces.Player do
                 cancel="offer-cancel"
               />
 
-              <%!-- Keyed by what it plays, so the next episode's controls are sent whole. They
-                    hold their own elements and no patch reaches inside them, so a patch
-                    sending only what differs from the last episode's would leave the rest of
-                    the new ones empty. --%>
+              <%!-- The controls are `phx-update="ignore"`. Keyed by what they play, the next
+                    episode's are sent whole; unkeyed, LiveView sends only what differs from
+                    the last episode's and the rest of the new element is empty. --%>
               <Medium.controls
                 :for={res <- if(match?({:ok, _ready}, @playable), do: [@res], else: [])}
                 :key={res}
@@ -150,10 +148,9 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  # The medium opens where the person stopped, so play carries on from there. What this says
-  # is where that is and which device it came from, and beside it the beginning. Where this
-  # browser was further on than the device it came from, opening there goes backwards, which
-  # §13.3 has said rather than done silently, and the further place is one press away.
+  # Where the medium opens and which device that position came from, with a way back to the
+  # beginning. Where this browser had got further, the position is a move backwards, which
+  # §13.3 requires a surface to state: the further position is given with a way to it.
   attr :res, :string, required: true
   attr :stopped, :map, required: true
   attr :extent, :any, required: true
@@ -161,8 +158,8 @@ defmodule PluteusWeb.Surfaces.Player do
   defp resuming(assigns) do
     ~H"""
     <div id="player-resume" class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <%!-- Written compactly and kept from the formatter: a line break beside the position is
-            a space before the comma that follows it. --%>
+      <%!-- `phx-no-format`: a line break beside the position renders as a space before the
+            comma that follows it. --%>
       <p
         id="player-resume-said"
         class="text-body-sm text-on-surface-muted"
@@ -192,7 +189,6 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  # The element is where the position is, so the hook holding it is told where to go.
   defp sent_to(res, position),
     do: JS.dispatch("player:go", to: "#player-transport-#{res}", detail: %{to: position})
 
@@ -234,12 +230,8 @@ defmodule PluteusWeb.Surfaces.Player do
       ]}
       style={box(@reserved)}
     >
-      <%!-- §11.3's key frame stands in the picture until the medium plays, so the
-            surface shows what the holding looks like before anybody presses anything.
-            Absent where none is derived yet: the element then shows what it decodes.
-
-            The controls' hook gives the element its source, since which file that is
-            follows from where in the holding it opens. --%>
+      <%!-- The poster is §11.3's key frame, absent where none is derived. The controls' hook
+            gives the element its source, which depends on where in the holding it opens. --%>
       <video
         id="player-medium"
         preload="metadata"
@@ -252,10 +244,8 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  # What was handed to the client, which is all this deployment can state: the stored
-  # bytes under the media type they are served as. Whether the browser then plays them is
-  # the browser's answer and arrives as a failure or not at all, so saying so here would
-  # be asserting an outcome nothing has established.
+  # The stored bytes, under the media type they are served as. Whether the browser plays
+  # them is known only where it reports a failure, so nothing is claimed about it.
   attr :playable, :any, required: true
 
   defp delivery(assigns) do
@@ -270,14 +260,12 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  # The holding was served and the browser stopped. It is on this surface rather than in
-  # a flash that goes away, because it is a fact about this holding on this device: the
-  # bytes are held and this browser will not play them.
+  # The bytes are held and this browser will not play them, which stays on the surface for
+  # as long as the holding is open.
   attr :refusal, :map, required: true
 
   defp stopped(assigns) do
     ~H"""
-    <%!-- A.9.3 reserves an alert for playback failing, and this is that. --%>
     <div
       id="player-stopped"
       role="alert"
@@ -312,10 +300,10 @@ defmodule PluteusWeb.Surfaces.Player do
         "bg-surface-raised"
       ]}
     >
-      <%!-- §12.2's three states, kept apart: whether subtitles are shown at all is not
-            which one is chosen, and neither is which audio is playing. Turning them off
-            is a setting of this principal's that outlives the holding, which is why it
-            is held where §14.5 holds the rest of them. --%>
+      <%!-- §12.2's three states are kept apart: whether subtitles are shown, which
+            subtitle track is chosen, and which audio track is chosen. Whether subtitles
+            are shown is a setting of this principal's and outlives the holding
+            (§14.5). --%>
       <section id="player-shown" aria-labelledby="player-shown-heading">
         <h2
           id="player-shown-heading"
@@ -346,9 +334,9 @@ defmodule PluteusWeb.Surfaces.Player do
         chosen={@chosen.audio}
       />
 
-      <%!-- §17.4: a caption's presentation is adjustable and persisted per principal. It
-            names no property of it, so these four are the ones this deployment draws and
-            §20 is where their values live. --%>
+      <%!-- §17.4: caption presentation is adjustable and kept per principal. The spec names
+            none of its properties; the ones drawn are `Settings.keys(:captions)`, and §20
+            gives their values. --%>
       <section id="player-captions" aria-labelledby="player-captions-heading">
         <h2
           id="player-captions-heading"
@@ -447,9 +435,8 @@ defmodule PluteusWeb.Surfaces.Player do
     end
   end
 
-  # §17.4: the language, and beside it what kind of track it is — the classification a
-  # subtitle track's flags establish, and what an audio track's flags say it is — since
-  # one language label covers different products.
+  # §17.4: the language, then the kind of track: the classification a subtitle track's
+  # flags establish, or what an audio track's flags say it is.
   defp named(%{kind: "subtitle"} = track) do
     Enum.join(
       [
@@ -471,9 +458,8 @@ defmodule PluteusWeb.Surfaces.Player do
   defp spoken(%{language: nil}), do: "A language nothing recorded"
   defp spoken(%{language: language}), do: language
 
-  # A subtitle track of pictures cannot be searched or restyled, which is the thing a
-  # person choosing it needs to know of its codec; an audio track's codec is said in the
-  # household's words for it (§8.5).
+  # Image-based subtitle tracks cannot be searched or restyled. An audio track's codec is
+  # named in the household's words for it (§8.5).
   defp described(%{kind: "subtitle"} = track) do
     [
       Surfaces.image_subtitle?(track.codec) && "Image-based — cannot be searched",
@@ -529,9 +515,8 @@ defmodule PluteusWeb.Surfaces.Player do
   @doc """
   What a media element's own error code says, in words.
 
-  The four are the element's whole vocabulary, so a code outside them is something this
-  deployment has not met and is said as that rather than as nothing. The words are here
-  because the code is the model's and §8.5 keeps that off a surface.
+  Codes 1 to 4 are the ones a media element defines. Any other code gets a sentence that
+  says the browser's reason cannot be read.
   """
   @spec refusal(integer() | nil) :: String.t()
   def refusal(1), do: "Playing this was stopped before it finished."
