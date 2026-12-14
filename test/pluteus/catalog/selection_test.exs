@@ -3,10 +3,9 @@ defmodule Pluteus.Catalog.SelectionTest do
   spec-01 §8.6 and [spec-10] §8.1: which expression a principal is given, and how many
   others there were.
 
-  §8.1 requires the resolution happen without asking, so what is asserted here is the order
-  the answers come in — what the principal chose, what the work is, what they prefer among
-  the equally near — that a tie nothing separates is said, and that the count of
-  alternatives is stated.
+  §8.1 requires the resolution happen without asking, so the answers come in an order —
+  what the principal chose, what the work is, what they prefer among the equally near —
+  a tie nothing separates is said, and the count of alternatives is stated.
   """
 
   use Pluteus.DataCase, async: true
