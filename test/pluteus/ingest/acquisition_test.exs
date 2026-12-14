@@ -24,16 +24,15 @@ defmodule Pluteus.Ingest.AcquisitionTest do
 
   describe "§4.1. Files enter through an inbox" do
     test "a relative path identifies a file across the inbox, so there is one inbox" do
-      # §4.1 gives the household one inbox, and these two keys are what the rest of
-      # ingest rests on: neither names an inbox, so a path relative to one is an identity
-      # across it. A second watched directory would collide with the first on both,
-      # silently for the sighting and loudly for the acquisition, so adding one means
-      # re-keying both and `Pluteus.Ingest.inbox/0` says as much.
+      # §4.1 gives the household one inbox. Neither key names an inbox, so a path relative
+      # to one is an identity across it. A second watched directory would collide with the
+      # first on both: silently for the sighting, loudly for the acquisition. Adding one
+      # means re-keying both, as `Pluteus.Ingest.inbox/0` documents.
       #
-      # A library root (§4.7) is not a second inbox. Its acquisitions name it, and the
-      # acquisition key carries the root beside the path; its sightings are a table of
-      # their own keyed on both. The closing bracket is part of each match, so a key
-      # gaining another column fails here rather than passing on a prefix.
+      # A library root (§4.7) is not an inbox. Its acquisitions name it, and the
+      # acquisition key carries the root beside the path. Its sightings are a table of
+      # their own, keyed on both. Each match includes the closing bracket, so a key with
+      # an extra column fails.
       assert index_definition("inbox_sightings_pkey") =~ "btree (inbox_path)"
 
       assert index_definition("acquisitions_one_in_progress_per_path_index") =~
@@ -63,8 +62,7 @@ defmodule Pluteus.Ingest.AcquisitionTest do
 
     test "a file that never identifies was still an arrival the household saw",
          %{inbox: inbox} do
-      # The case announcing at placement would have lost: nothing is catalogued, so
-      # there is no res to name and no `placed` event will ever follow.
+      # Nothing is catalogued, so there is no res to name and no `placed` event follows.
       drop!(inbox, "empty.bin", "")
 
       [id] = inbox |> acquire_settled!(@t0) |> acquired()
