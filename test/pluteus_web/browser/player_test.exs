@@ -228,8 +228,7 @@ defmodule PluteusWeb.Browser.PlayerTest do
     """)
   end
 
-  # A position as another of the person's devices left it. Written as a report would have
-  # left it, since §13.2 keeps none in anything as short as these.
+  # A position as another of the person's devices left it.
   defp stopped!(principal, res, position) do
     device = PrincipalFixtures.a_device(principal.id, "Living room television")
 
