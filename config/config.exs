@@ -30,28 +30,20 @@ config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo"
 # The types are Postgres's own and pgvector's, which spec-09 §10.2's vectors are held as.
 config :pluteus, Pluteus.Repo, parameters: [jit: "off"], types: Pluteus.PostgresTypes
 
-# Background work. Concurrency is set here and nowhere else: a worker never
-# spawns its own pool. Verification reads whole files, so two at a time keeps
-# the disks from thrashing while a pass over a large library still progresses.
-# spec-07 §5.1: how often the change feed's release is advanced. A push to
-# sockets follows each advance, so this is also how long a change can wait
-# before a device hears of it.
+# Background work. Concurrency is set here: a worker does not spawn its own pool.
+# Verification runs two at a time.
+# spec-07 §5.1: how often, in milliseconds, the change feed's release is advanced. A push
+# to sockets follows each advance.
 config :pluteus, Pluteus.Changes.Release, start: true, interval: 1_000
 
-# Off by default. A release replaces `priv` rather than editing it underneath a running
-# node, and there is no `assets/` there to write a stylesheet into.
+# Off by default. A release has no `assets/` directory.
 config :pluteus, Pluteus.Design.Watcher, start: false
 
 config :pluteus, Oban,
   engine: Oban.Engines.Basic,
   repo: Pluteus.Jobs.Repo,
-  # Two derivatives at a time: generating one reads a whole master and writes a new
-  # file, so the bound here is the disks' rather than the scheduler's.
-  # One corpus at a time: an import is a bulk load into one database, and two at once
-  # would contend for its disk and gain nothing.
-  # spec-05 §7: each matching stage's concurrency is set here and nowhere beneath it. One
-  # at a time, so a place or a source's agent is made once however many photographs were
-  # taken there.
+  # Two derivatives at a time. One corpus at a time.
+  # spec-05 §7: each matching stage's concurrency is set here.
   queues: [
     integrity: 2,
     lifecycle: 1,
@@ -157,19 +149,18 @@ config :pluteus, Pluteus.Ingest,
     companion: 90 * 86_400
   }
 
-# spec-04 §4.7. The directories the household keeps media in, catalogued where they
-# lie and never written to. Each is a name, the path it is mounted at read-only, and
-# the verification interval its assets take. None unless a deployment names some.
+# spec-04 §4.7. Library roots are catalogued in place and never written to. Each is a name,
+# the path it is mounted at read-only, and the verification interval its assets take. None
+# unless a deployment names some.
 #
-# Adopting a file reads every byte of it over a share, and a library of terabytes takes
-# days to read once. A pass stops starting new adoptions after the budget, so no job
-# outlives the queue's rescue window, and the next pass carries on where it left off.
+# Adopting a file reads every byte of it over a share. A pass stops starting new adoptions
+# after the budget, so no job outlives the queue's rescue window; the next pass carries on
+# where it left off.
 config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 600
 
-# [spec-10] §11.6. The derivative cache's bound, which is capacity rather than
-# vocabulary and so is configured here and not in §20's registry. Age and size both
-# bound it: a library browsed daily never idles out, and one browsed once never
-# reaches the ceiling. The period is what a run is called overdue against.
+# [spec-10] §11.6. The derivative cache is bounded by size (`byte_ceiling`, in bytes) and by
+# age (`idle_seconds`). `eviction_period_seconds` is the period a run is called overdue
+# against.
 config :pluteus, Pluteus.Presentation,
   byte_ceiling: 5 * 1024 * 1024 * 1024,
   idle_seconds: 30 * 86_400,
