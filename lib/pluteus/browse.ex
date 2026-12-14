@@ -17,6 +17,7 @@ defmodule Pluteus.Browse do
   """
 
   alias Pluteus.Browse.Alike
+  alias Pluteus.Browse.Continue
   alias Pluteus.Browse.Counts
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
@@ -60,6 +61,7 @@ defmodule Pluteus.Browse do
           },
           credited: %{Ecto.UUID.t() => [String.t()]},
           covers: %{Ecto.UUID.t() => Ecto.UUID.t()},
+          continue: %{Ecto.UUID.t() => Continue.described()} | nil,
           ordering: Search.basis() | nil,
           matched: %{Ecto.UUID.t() => [String.t()]},
           alike: %{Ecto.UUID.t() => String.t()},
@@ -105,7 +107,9 @@ defmodule Pluteus.Browse do
   def surface(%Query{} = query, principal_id, %Profile{} = profile, limit \\ @window) do
     # §14.3 makes a mode selecting on consumption the requesting principal's own, so the
     # query carries whose it is before anything is selected or counted against it.
-    query = %{query | principal_id: principal_id, profile: profile}
+    asked = %{query | principal_id: principal_id, profile: profile}
+    continued = continued(asked)
+    query = %{asked | continued: continued && Enum.map(continued, & &1.holding)}
 
     {entries, ordering} = listed(query, limit)
     figures = figures(query)
@@ -123,8 +127,9 @@ defmodule Pluteus.Browse do
     Map.merge(facts, %{
       labels: labelled(facets, query, profile),
       agents: kinded(facets),
-      query: query,
+      query: asked,
       entries: entries,
+      continue: described(continued, entries, profile),
       ordering: ordering,
       matched: matched(entries, query),
       alike: Alike.among(entries, facts),
@@ -174,6 +179,20 @@ defmodule Pluteus.Browse do
       dates: dated(entries),
       covers: Cover.for_works(entries)
     }
+  end
+
+  defp continued(%Query{mode: "continue"} = query),
+    do: Continue.entries(query.principal_id, query.profile)
+
+  defp continued(%Query{}), do: nil
+
+  # What each row shown goes back to. Nil on every mode but Continue.
+  defp described(nil, _entries, _profile), do: nil
+
+  defp described(continued, entries, profile) do
+    shown = MapSet.new(entries)
+
+    continued |> Enum.filter(&MapSet.member?(shown, &1.holding)) |> Continue.describe(profile)
   end
 
   # The household's own sets each entry is in, with its place in each and how many it
