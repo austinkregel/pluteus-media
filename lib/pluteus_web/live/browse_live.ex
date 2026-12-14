@@ -251,27 +251,15 @@ defmodule PluteusWeb.BrowseLive do
   defp parsed(:search, params), do: Query.parse_search(params)
   defp parsed(mode, params), do: Query.parse(Atom.to_string(mode), params)
 
-  # The player is a LiveView of its own, so a surface starts something and says so on
+  # A film is watched, and the bar beneath this page has no picture to show it on, so
+  # pressing play on one opens the surface that has and starts it there. Anything else plays
+  # in the bar, which is a LiveView of its own: a surface starts something and says so on
   # the principal's own topic rather than rendering the result itself.
   @impl Phoenix.LiveView
-  def handle_event("play", _params, %{assigns: %{device_id: nil}} = socket) do
-    {:noreply, put_flash(socket, :error, unenrolled())}
-  end
-
   def handle_event("play", %{"res" => work_id}, socket) do
-    socket.assigns.principal_id
-    |> Playback.play(socket.assigns.device_id, work_id, socket.assigns.profile)
-    |> case do
-      :ok ->
-        :ok = TransportLive.announce(socket.assigns.principal_id)
-
-        {:noreply, socket}
-
-      # No row offers this, so reaching it means a press arrived for a holding the
-      # surface does not present a play control for.
-      {:error, {:not_played, category}} ->
-        {:noreply, put_flash(socket, :error, not_played(category))}
-    end
+    if Surfaces.watched?(socket.assigns.surface.categories[work_id]),
+      do: {:noreply, push_navigate(socket, to: ~p"/works/#{work_id}/play?playing=true")},
+      else: {:noreply, sounded(socket, work_id)}
   end
 
   # A facet value is a toggle: pressing it adds it to the query, and pressing it again takes
@@ -356,6 +344,22 @@ defmodule PluteusWeb.BrowseLive do
       do: raise(ArgumentError, "#{id} is not a change this surface offers to undo")
 
     {:noreply, undone(socket, id)}
+  end
+
+  defp sounded(%{assigns: %{device_id: nil}} = socket, _work_id),
+    do: put_flash(socket, :error, unenrolled())
+
+  defp sounded(%{assigns: assigns} = socket, work_id) do
+    case Playback.play(assigns.principal_id, assigns.device_id, work_id, assigns.profile) do
+      :ok ->
+        :ok = TransportLive.announce(assigns.principal_id)
+        socket
+
+      # No row offers this, so reaching it means a press arrived for a holding the
+      # surface does not present a play control for.
+      {:error, {:not_played, category}} ->
+        put_flash(socket, :error, not_played(category))
+    end
   end
 
   # Another member may have changed one of them, or undone it, while this page was open,
