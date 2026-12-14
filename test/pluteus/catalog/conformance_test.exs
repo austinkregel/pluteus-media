@@ -1608,7 +1608,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
     test "resolution treats both as carrying no language" do
       # [spec-10] §6.1's fourth clause prefers an untagged name over one in a
       # language the profile did not ask for. An unknown language is untagged for
-      # that purpose, so it is preferred on exactly the same terms as an absent one.
+      # that purpose.
       german = a_nomen("Das Grabungsfeld", language: "de")
       unknown = a_nomen("Sutton Hoo", language_unknown: true)
       absent = a_nomen("SH-1939")
@@ -1619,8 +1619,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
 
     test "an unknown language never satisfies a language range" do
       # §6.1's second clause: where anything matches the range, only matches are
-      # candidates. A name whose language nobody established is not one of them —
-      # a filter cannot match what nobody has established (§7.2).
+      # candidates. A name whose language is unknown is not a match (§7.2).
       unknown = a_nomen("Sutton Hoo", language_unknown: true)
       english = a_nomen("The Dig", language: "en")
 
@@ -1697,8 +1696,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
 
       resumable = ConsumptionFixtures.resumable_work!(principal.id)
 
-      # spec-01 §11.3 makes *completed* the deployment's to establish rather than
-      # a client's to report, so a surface and a count cannot disagree.
+      # spec-01 §11.3: *completed* is established by the deployment, not reported by a client.
       assert {:discarded, :consumed} =
                ConsumptionFixtures.report(
                  principal.id,
@@ -1854,9 +1852,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
     %{work: work, expression: expression, manifestation: manifestation}
   end
 
-  # `choose/2` is pure, so resolution's language step is exercised over structs
-  # rather than rows. Every nomen here is local and household-assigned, so the
-  # ordering's own components tie and the filter is what the assertion reads.
+  # `choose/2` is pure: resolution's language step is exercised over structs.
   defp a_nomen(string, attrs \\ []) do
     struct!(
       %Nomen{id: UUIDv7.generate(), nomen_string: string, provenance: :local},
@@ -1876,8 +1872,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
     }
   end
 
-  # Bypasses the changeset so that the database's own refusal is what is under
-  # test, rather than the validation standing in front of it.
+  # Bypasses the changeset: the database's refusal is what is tested.
   defp insert_address_directly(target_id, target_kind, selector) do
     {:ok, res} = Catalog.create_res(%{kind: :address})
     now = DateTime.utc_now()
