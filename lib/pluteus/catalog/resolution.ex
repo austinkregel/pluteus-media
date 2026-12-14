@@ -171,7 +171,7 @@ defmodule Pluteus.Catalog.Resolution do
 
   # Clause 3, which applies only where every candidate carries a language. Clause
   # 4 takes the untagged names wherever any exist, which is the household's
-  # commonest shape because §7.2 leaves its own vocabulary deliberately untagged.
+  # commonest shape because §7.2 leaves its own vocabulary untagged.
   #
   # [IIIF-PRES] leaves this choice of language to the client. §6.1 does not,
   # because §7.4 requires the same res and profile to resolve alike across calls:
