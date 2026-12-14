@@ -338,10 +338,10 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "15. The extensions advertised are the four this deployment implements" do
+  describe "15. The extensions advertised are those this deployment implements" do
     @tag :criterion_15_awaits_spec_08
-    test "four, each at version 1", %{conn: conn, password: password} do
-      # spec-07 §6.2 names six. `transcoding` and `transcodeOffset` describe
+    test "each at version 1", %{conn: conn, password: password} do
+      # spec-07 §6.2 names `transcoding` and `transcodeOffset` too. They describe
       # `getTranscodeDecision` and `getTranscodeStream`, which are not provided, and
       # §6.2 forbids advertising an extension that is not there.
       advertised =
@@ -351,7 +351,9 @@ defmodule PluteusWeb.AppPasswordsTest do
                %{"name" => "apiKeyAuthentication", "versions" => [1]},
                %{"name" => "formPost", "versions" => [1]},
                %{"name" => "indexBasedQueue", "versions" => [1]},
-               %{"name" => "songLyrics", "versions" => [1]}
+               %{"name" => "playbackReport", "versions" => [1]},
+               %{"name" => "songLyrics", "versions" => [1]},
+               %{"name" => "topSongsByArtistId", "versions" => [1]}
              ]
     end
   end
