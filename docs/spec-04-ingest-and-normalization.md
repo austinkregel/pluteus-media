@@ -272,9 +272,7 @@ Where a directory's files were placed into more than one release, a
 directory-level companion is not linked, and the ambiguity is recorded as a
 finding for a person. A companion in a directory that produced no release —
 an `artist.nfo` beside album directories and no media of its own — describes
-nothing this deployment can name, and is not linked. The directory is evidence
-for this link and for nothing else; it does not group tracks into releases
-(§6.4).
+nothing this deployment can name, and is not linked.
 
 The link is an association refining LRM-R1 (spec-01 §7.5) whose type names the
 relation. A deriving tool then reads the companion into what it describes:
@@ -722,17 +720,25 @@ A track's release is decided by its grouping key:
    exactly. A missing field is a value of its own: it equals another missing
    field and nothing else, so a track lacking a date and a track bearing one are
    placed in different releases.
-3. A track with neither is a release of its own.
+3. Otherwise, where it carries an album title and was found in a directory of
+   the inbox or of a library root, the key is that root, the directory and the
+   album title. The inbox's own directory, and a root's own, hold files with
+   nothing in common and are no evidence of a release.
+4. Any other track is a release of its own.
 
 The key depends only on the track's own evidence, never on which tracks arrived
 first, so placing the same files in any order yields the same releases.
 Untagged files — a plain WAV rip carries no album evidence at all — each become
 a release of their own, and a track whose date is missing where its siblings'
-are present is split from them. Both are accepted knowingly: a split release is
-corrected by joining it, whereas two releases wrongly merged must first be
-noticed.
+are present is split from them. A split release is corrected by joining it,
+whereas two releases wrongly merged must first be noticed.
 
-The inbox directory is not release evidence (§4.6).
+A track alone on a release of its own is moved to the release its evidence
+names. Where that release does not exist, the track's own becomes it. Where it
+does, the track takes its place there, what was recorded of the emptied release
+— who issued it, the cover it is linked to — is recorded of the one it joined,
+and the emptied release is recycled. A track whose place there is taken stays
+where it is.
 
 Files settle one at a time, so a release arrives piecemeal, and placement joins
 a track to the release already holding its key. The key is recorded by ingest,
@@ -862,6 +868,10 @@ content streams (§5.2) are placed as expressions by what distinguishes them:
 | differing only in channel layout or encoding — a 5.1 mix and its stereo downmix in one language | one expression |
 | in different languages, spoken or subtitled | parallel expressions of the film |
 | marked by the container as commentary | an expression of a work of its own, the commentary, embodied in the same manifestation as an augmentation (spec-01 §5.3) |
+
+The work and the manifestation are named by the title. An expression is named by
+the title and the language of its stream, where the container states one. A
+commentary is named the same way, as the commentary of that title.
 
 Placement creates a `track` address (spec-01 §8.3) for each content stream,
 whichever expression it belongs to, so a 5.1 mix and its downmix are told apart
@@ -1130,7 +1140,10 @@ same thing on every pass.
     release's work, with automatic provenance.
 14. The same files placed in any order yield the same releases; a missing field
     equals only another missing field; a track arriving after its release was
-    placed joins it.
+    placed joins it. Tracks that name an album and no album artist are one
+    release where the album and the directory are the same, whoever their
+    artists are, and are not grouped where they were found in the inbox's or
+    the root's own directory.
 15. Two concurrent placements of tracks with one grouping key create one release.
 16. A track whose own evidence carries two different release identifiers, or
     whose position is already taken in its release by a holding that still has
@@ -1141,6 +1154,8 @@ same thing on every pass.
 18. In a multi-stream container, streams differing only in channel layout or
     encoding are one expression, streams in different languages are parallel
     expressions, and a commentary stream is an expression of a work of its own.
+    A stream's language is in the name of its expression, and in no name of a
+    work or a manifestation.
 19. Every content stream has a `track` address that names the same stream after
     normalization reorders or re-encodes the container's streams.
 20. Essence counts content streams only; a file with a lossy content stream is
