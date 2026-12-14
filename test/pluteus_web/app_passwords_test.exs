@@ -357,6 +357,29 @@ defmodule PluteusWeb.AppPasswordsTest do
                %{"name" => "topSongsByArtistId", "versions" => [1]}
              ]
     end
+
+    test "to a client that has not signed in, or has sent a wrong password", context do
+      %{conn: conn, password: password, ada: ada} = context
+
+      signed_in = subsonic(conn, "getOpenSubsonicExtensions", %{}, %{"apiKey" => password})
+      assert signed_in["status"] == "ok"
+
+      for sent <- [%{}, %{"u" => ada.username}, %{"u" => ada.username, "p" => "wrong"}],
+          endpoint <- ~w(getOpenSubsonicExtensions getOpenSubsonicExtensions.view) do
+        assert subsonic(conn, endpoint, %{}, sent) == signed_in
+      end
+    end
+
+    test "only through the proxy, and no other endpoint without signing in", %{conn: conn} do
+      assert conn |> get("/rest/getOpenSubsonicExtensions") |> response(401)
+
+      surfaces = Enum.flat_map(SubsonicController.surfaces(), & &1.endpoints())
+
+      for endpoint <-
+            surfaces ++ (SubsonicController.ungranted() -- ~w(getOpenSubsonicExtensions)) do
+        assert %{"error" => %{"code" => 10}} = subsonic(conn, endpoint, %{}, %{})
+      end
+    end
   end
 
   describe "spec-06 17. An app password identifies its principal only on the exempt surface, only through the proxy, and not once its device is revoked" do
