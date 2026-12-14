@@ -338,6 +338,8 @@ defmodule Pluteus.IngestFixtures do
       `sectors:` sectors of 588 samples long, so a cue sheet beside it yields a disc's
       table of contents; `tags:` become container tags
     * `:mp3` — lossy audio
+    * `:opus` — lossy audio in an Ogg container, whose tags a probe reports on the audio
+      stream
     * `:m4b` — lossy audio in an MP4 container, which separates several values in
       one tag with a comma where ID3 and Vorbis use a semicolon; `chapters:` are
       `{title, {from_ms, to_ms}}` pairs, and `art: true` embeds a JPEG as its cover
@@ -379,6 +381,7 @@ defmodule Pluteus.IngestFixtures do
   defp output_name(:cd_flac), do: "out.flac"
   defp output_name(:bursts), do: "out.flac"
   defp output_name(:mp3), do: "out.mp3"
+  defp output_name(:opus), do: "out.opus"
   defp output_name(:wav), do: "out.wav"
   defp output_name(:alac), do: "out.m4a"
   defp output_name(:m4b), do: "out.m4b"
@@ -407,6 +410,9 @@ defmodule Pluteus.IngestFixtures do
 
   defp args(:mp3, opts, _dir),
     do: tone(opts) ++ ["-c:a", "libmp3lame"] ++ tags(stated(opts))
+
+  defp args(:opus, opts, _dir),
+    do: tone(opts) ++ ["-c:a", "libopus"] ++ tags(stated(opts))
 
   # A 1 kHz tone in 120 ms bursts once a second for 5.3 seconds. Gating blocks
   # that overlap by 75% measure it about 1 LU quieter than blocks that do not,
