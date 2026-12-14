@@ -2,26 +2,21 @@ defmodule Pluteus.Corpus.Fetch do
   @moduledoc """
   Downloads one file of a corpus, resuming where an earlier attempt stopped (spec-05 §5.7).
 
-  A corpus file runs from a few hundred megabytes to over a hundred gigabytes, so a
-  download that restarted from nothing on every interruption might never finish. What has
+  A corpus file runs from a few hundred megabytes to over a hundred gigabytes. What has
   arrived is kept in a `.partial` file beside the destination, and the next attempt asks
   the server for the rest with a `Range` header.
 
   **Whether the server honoured the range is read from the answer, not assumed.** A `206`
   carrying `Content-Range` from the byte asked for is appended to what is held. A server
-  that ignores the range answers `200` with the whole file, and appending that would put a
-  second copy after the first, so the partial file is emptied and the body taken from the
-  start. A `Content-Range` starting anywhere else is refused, since neither appending nor
-  starting over would be the file.
+  that ignores the range answers `200` with the whole file: the partial file is emptied
+  and the body taken from the start. A `Content-Range` starting anywhere else is refused.
 
   The body is taken in chunks the caller asks for one at a time and written by this
-  module, rather than handed to `:httpc`'s own streaming to a file, whose documentation
-  does not say whether it appends.
+  module.
 
   The file is complete when the stream ends with as many bytes as the server said there
-  were. Only then is it moved to its destination, so a destination file is always a whole
-  one. Whether it is the *right* whole one is the caller's to decide against what the
-  publisher states, which is why the digests are returned rather than compared here.
+  were, and only then is it moved to its destination. The digests are returned for the
+  caller to compare with what the publisher states.
   """
 
   @timeout 60_000
@@ -107,10 +102,8 @@ defmodule Pluteus.Corpus.Fetch do
 
   The announced length is what a fetched file is verified against where the publisher
   publishes no checksum (spec-05 §5.7), and the last-modified time is the date it states
-  for the data. An answer missing either is an error naming which, because a file whose
-  size nobody announced cannot be verified and one with no date cannot be placed in a
-  snapshot. So is an answer missing a header the caller asked for: a publisher that
-  dates or verifies its files by a header of its own has said neither without it.
+  for the data. An answer missing either is an error naming which. So is an answer
+  missing a header the caller asked for.
 
   Options:
 
@@ -388,9 +381,9 @@ defmodule Pluteus.Corpus.Fetch do
     |> Map.new(fn {algorithm, state} -> {algorithm, final(state)} end)
   end
 
-  # An entity tag is the MD5 of each part's MD5 joined, a hyphen, and the number of parts,
-  # so it is kept as the part being digested, how much of it has arrived, and the MD5s
-  # of the parts before it.
+  # An entity tag is the MD5 of the parts' MD5s, a hyphen, and the part count. The state
+  # holds the part being digested, how much of it has arrived, and the MD5s of the parts
+  # before it.
   defp initial({:etag, part_size}),
     do: {:etag, part_size, :crypto.hash_init(:md5), 0, []}
 
