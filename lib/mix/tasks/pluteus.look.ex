@@ -5,10 +5,9 @@ defmodule Mix.Tasks.Pluteus.Look do
   Loads a path in a real browser and writes the picture, the document and anything the
   page logged.
 
-  What it is for: every other way of checking a surface reads the markup the server sent.
-  A surface is a live document, so the markup the server sent is the one state nobody
-  looks at — and a page that renders wrongly, or whose first live navigation crashes and
-  recovers by reloading, leaves every test green.
+  Other checks read the markup the server sent. A surface is a live document, which differs
+  from that markup once it runs. A page that renders wrongly, or whose first live navigation
+  crashes and recovers by reloading, leaves every test green.
 
       mix pluteus.look /everything
       mix pluteus.look /everything --at 390
@@ -17,15 +16,15 @@ defmodule Mix.Tasks.Pluteus.Look do
 
   ## Where it looks
 
-  The development proxy, because a surface reads its identity from a forward
-  authenticating proxy and refuses a request that carries none. Inside the compose network
-  that is `http://proxy`, which is the same path a browser on the host takes to 4101.
-  `--url` overrides the origin for looking at something else.
+  The development proxy. A surface reads its identity from a forward authenticating proxy
+  and refuses a request that carries none. Inside the compose network that is
+  `http://proxy`, which is the same path a browser on the host takes to 4101. `--url`
+  overrides the origin.
 
   ## Options
 
     * `--at` — the viewport width in CSS pixels. Default 1280. §9.3's rail becomes a tab
-      bar below 768, so 390 and 1280 are two different answers and both are worth seeing.
+      bar below 768.
     * `--tall` — the viewport height. Default 900.
     * `--as` — the subject the proxy should assert. Default is the proxy's own.
     * `--far` — declare the far surface (§4.4) instead of the near one.
