@@ -186,7 +186,7 @@ defmodule Pluteus.Presentation.WaveformTest do
       location = a_wave!(List.duplicate(0, 1_989) ++ [-32_768])
 
       assert {:ok, peaks} = Waveform.peaks(location, 1_000, 8_000)
-      assert length(peaks) == 1_000
+      assert Enum.count_until(peaks, 1_001) == 1_000
       assert List.last(peaks) == 255
       assert peaks |> Enum.drop(-1) |> Enum.uniq() == [0]
     end
