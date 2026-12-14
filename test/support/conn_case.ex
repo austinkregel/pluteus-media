@@ -87,8 +87,8 @@ defmodule PluteusWeb.ConnCase do
   A name as a page sets it among its own words: between FIRST STRONG ISOLATE and POP
   DIRECTIONAL ISOLATE, so its direction is its own script's ([spec-10] §7).
 
-  Not read from `PluteusWeb.Words`, so a test asserting a name is isolated says what
-  isolated is instead of agreeing with whatever the page does.
+  Not read from `PluteusWeb.Words`. A test asserting a name is isolated states what
+  isolated is.
   """
   def isolated(name), do: <<0x2068::utf8>> <> name <> <<0x2069::utf8>>
 
