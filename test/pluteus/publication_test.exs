@@ -2,10 +2,8 @@ defmodule Pluteus.PublicationTest do
   @moduledoc """
   Reading a publication of several documents ([spec-10] §11.5, §12.1).
 
-  What is asserted is the reading order and the refusals, because both are properties of
-  somebody else's file: the order is the publication's own and not the archive's, and a
-  publication that contradicts itself or reaches outside itself is refused naming what it
-  did rather than read for whatever parsed first.
+  The reading order is the publication's own, not the archive's. A publication that
+  contradicts itself or reaches outside itself is refused, naming what it did.
   """
 
   use ExUnit.Case, async: true
@@ -90,8 +88,7 @@ defmodule Pluteus.PublicationTest do
                  "A first line\nand a second."
     end
 
-    # A listing's whitespace is what it means: a language that indents its blocks says
-    # what belongs to what with the spaces a reader would otherwise collapse.
+    # Indentation in a listing carries meaning, so the spacing is kept.
     test "a listing keeps the spacing it was written with", %{at: at} do
       held(at, [
         {"OEBPS/ch01.html",
@@ -361,9 +358,8 @@ defmodule Pluteus.PublicationTest do
     """
   end
 
-  # The format fixes the first entry and what is in it, so the fixture writes that entry
-  # first. Everything is stored rather than deflated, which is what the format requires of
-  # that one and is no worse for the rest.
+  # EPUB requires the first entry to be `mimetype`, stored uncompressed. The fixture writes
+  # that entry first, and stores every entry uncompressed.
   defp archive(entries), do: zipped([{"mimetype", "application/epub+zip"} | entries])
 
   defp zipped(entries) do
