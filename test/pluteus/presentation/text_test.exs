@@ -1,7 +1,7 @@
 defmodule Pluteus.Presentation.TextTest do
   @moduledoc """
   [spec-10] §11.5's three text artefacts: extracted text, word positions, and the
-  position list that makes a place in a publication answerable without a viewport.
+  position list.
   """
 
   use Pluteus.DataCase, async: true
@@ -95,7 +95,7 @@ defmodule Pluteus.Presentation.TextTest do
 
       made = made!(manifestation_of(scan), "text-extracted")
 
-      # A transcript nobody can tell was guessed is worse than one labelled as guessed.
+      # The source of a transcript is recorded, so a guessed one is labelled as guessed.
       assert made.descriptor["source"] == "tesseract"
       assert Storage.read(made.location) =~ "Dear"
     end
