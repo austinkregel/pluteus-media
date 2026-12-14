@@ -134,10 +134,9 @@ defmodule Pluteus.Design.Build do
     "sys.color.surface.subtle" => "Canvas"
   }
 
-  # A.3.4's measure. Named here because two things about it are singular: its unit is
-  # not one the format's dimension type admits, and a measure is a maximum width
-  # rather than a spacing step, so it belongs in the namespace that yields `max-w-`
-  # and not the one every other `sys.size` role goes to.
+  # A.3.4's measure. Its unit is not one the format's dimension type admits, and a
+  # measure is a maximum width rather than a spacing step, so it belongs in the
+  # namespace that yields `max-w-` and not the one every other `sys.size` role goes to.
   @measure "sys.size.measure"
 
   @doc """
@@ -347,9 +346,8 @@ defmodule Pluteus.Design.Build do
       "  font-size: var(--root-size);",
       "",
       "  /* A.4.1's one base value, which Tailwind computes its whole spacing scale",
-      "   * from. Held here rather than in the theme layer so that `density` rebinding",
-      "   * the primitive moves the scale with it — which is what makes a density",
-      "   * change one number. */",
+      "   * from. It is in this layer so that `density`, rebinding the primitive, moves the",
+      "   * whole scale with it. */",
       "  --sys-spacing-base: var(--spacing-050);",
       ""
     ]
@@ -413,9 +411,9 @@ defmodule Pluteus.Design.Build do
   # the root carries — at equal specificity the root's context would win on source order
   # for whichever of the two came last.
   #
-  # Dark is named here because A.2.3 makes it the theme the language is authored in: it
-  # overrides nothing, so its region block is every value another theme reassigns, put
-  # back to what the token file authored.
+  # A.2.3 makes dark the theme the language is authored in: it overrides nothing, so its
+  # region block is every value another theme reassigns, put back to what the token file
+  # authored.
   #
   # A theme moves the primitives, and a region restating the primitives alone moves nothing
   # anyone sees: a custom property's `var()` is resolved on the element that declares it, so
@@ -554,7 +552,7 @@ defmodule Pluteus.Design.Build do
       [
         "",
         "  /* A.4.2's targets and the control height, so a component asks for a floor",
-        "   * by name. Registered here rather than in layer 1 because `density`",
+        "   * by name. In layer 3 because `density`",
         "   * rebinds the control height. */"
       ] ++
         Enum.map(size_paths(), fn path ->
@@ -563,9 +561,8 @@ defmodule Pluteus.Design.Build do
         end)
 
     # A.4.4's inset, registered so a surface's outermost element asks for its edge by
-    # name. It is in layer 3 and not layer 1 because `distance` rebinds it, and the
-    # whole point of the role is that the same template reaches the television's
-    # figures without knowing which surface it is on.
+    # name. It is in layer 3 because `distance` rebinds it, so the same template
+    # reaches the television's figures without knowing which surface it is on.
     insets =
       [
         "",
