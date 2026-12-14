@@ -4,16 +4,15 @@ defmodule Mix.Tasks.Pluteus.Dates.Record do
   @moduledoc """
   Reads the issue date of every holding already in the catalogue.
 
-  Placement reads a container's date as it carries the holding, so holdings placed before
-  it read one carry no date and nothing browsing by date can find them. This reads them
-  now, through placement's own path, so what it records is what placement would have.
+  Placement reads a container's date as it places the holding. A holding placed before
+  that carries no date, so browsing by date cannot find it. This reads the dates through
+  placement's own path.
 
   Running it again records nothing new: a holding already related to the time-span its
-  date names is left as it is, so this can be run after any ingest without reasoning about
-  which holdings it has already seen.
+  date names is left as it is.
 
-  A holding whose container states no date it can read is left alone and counted, because
-  that is a holding whose date is unexamined rather than one this missed.
+  A holding whose container states no date it can read is left alone and counted as
+  unexamined.
   """
 
   use Mix.Task
