@@ -4,10 +4,10 @@ defmodule Pluteus.Design.GlyphsTest do
   checked without an eye.
 
   A.8.5 is explicit that the rest cannot be: "where no reduction preserves the meaning,
-  the meaning changes", which is a judgement. So what is asserted here is what a machine
-  can settle — the grid a radius sits on, that a drawing stays inside its box, that a dot
-  is a zero-length segment rather than a circle, and that the one geometric fact A.8.6
-  rests each hard pair on actually holds at every grid.
+  the meaning changes", which is a judgement. A machine can settle the grid a radius
+  sits on, that a drawing stays inside its box, that a dot is a zero-length segment
+  rather than a circle, and that the one geometric fact A.8.6 rests each hard pair on
+  holds at every grid.
 
   A.8.6 names those two pairs. *scan* against a document: both are a sheet, and the
   scanner bar crossing **beyond** the sheet's edges is the whole separator. *audiobook*
@@ -185,7 +185,7 @@ defmodule Pluteus.Design.GlyphsTest do
 
     test "the sound arc rises clear of the book's outer edge at every grid" do
       # The same problem and the same answer for an audiobook against an ebook. A.8.6 puts
-      # the signal outside the silhouette on purpose, so that at 16 — where the pages
+      # the signal outside the silhouette, so that at 16 — where the pages
       # become one knocked-out region — the part that distinguishes them is the part that
       # is not the book.
       for box <- @grids do
