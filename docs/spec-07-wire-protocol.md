@@ -26,7 +26,7 @@ what that model cannot hold and adds nothing the native API cannot reach.
 
 - The native API: resources, representations, paging, writes, bytes, errors
 - Change notification over a WebSocket, and reconciliation after a gap
-- Client keys: how a client that cannot perform forward authentication proves
+- App passwords: how a client that cannot perform forward authentication proves
   which principal it acts for
 - The OpenSubsonic surface: which endpoints and extensions, and how the catalog
   maps onto them
@@ -53,55 +53,76 @@ BCP 14 key words per spec-01 §2.
 ### 3.1 The native API
 
 The native API, and its WebSocket, admit a request only through forward
-authentication (spec-06 §3.2), as every other route does. A client key
+authentication (spec-06 §3.2), as every other route does. An app password
 (§3.2) is not accepted there.
 
-### 3.2 Client keys
+### 3.2 App passwords
 
 A music client on a phone cannot follow a browser through the identity
-provider's sign-in. It authenticates with a client key: a credential a principal
-mints for one device while signed in through the proxy, and which the device
-presents on every request.
+provider's sign-in. It signs in with an app password: a credential a principal
+makes for one device while signed in through the proxy, and which the device
+proves it holds on every request.
 
-A client key is the credential of a device in spec-06 §4's sense. Minting one
-binds a device to the minting principal, with a label naming it; the key is
-that device's, and nothing it does is attributed to anyone else.
+An app password is not the password a person signs in to the identity provider
+with, which the deployment never sees. The deployment generates each one, and a
+principal MUST NOT be able to choose it.
 
-- A key MUST carry at least 256 bits from a cryptographically secure source,
-  and MUST be shown to the principal once, at minting, and never again.
-- A key MUST be stored only as a digest. Its entropy makes a fast digest
-  sufficient; a key is not a password and is not stretched.
-- A principal MAY list and revoke its own devices' keys. An Administrator MAY
-  revoke any principal's, which spec-06 §6.6 audits.
-- A revoked key, or a key whose principal is retired, MUST be refused.
-- A key is accepted only on the surfaces §3.4 names. It is never accepted where
+An app password is the credential of a device in spec-06 §4's sense. Making one
+binds a device to the principal making it, with a label naming it; the app
+password is that device's, and nothing it does is attributed to anyone else.
+
+- An app password MUST carry at least 100 bits from a cryptographically secure
+  source, in characters a person can read off one screen and type on another.
+  It MUST be shown to the principal once, when it is made, and never again.
+- It MUST be stored encrypted, with an authenticated cipher, under a key the
+  database does not hold, and bound to the credential it belongs to so that it
+  opens for no other. The salted token of §6.1 is a digest of the password and a
+  salt the client chooses, and can be checked only by a server that can read the
+  password.
+- A digest of it MAY be stored beside it, to find the credential an app password
+  presented whole belongs to. Its entropy makes a fast digest sufficient.
+- A principal MAY list and revoke its own. An Administrator MAY revoke any
+  principal's, which spec-06 §6.6 audits. Revoking one MUST erase both stored
+  forms.
+- A revoked app password, or one whose principal is retired, MUST be refused.
+- It is accepted only on the surfaces §3.4 names. It is never accepted where
   forward authentication is expected, in a header or otherwise.
-- A key MAY be presented in an `X-API-Key` header rather than in the query
-  string, and SHOULD be where a client can: §8 notes that query strings reach
-  access logs, and a header does not.
+- It MAY be presented in an `X-API-Key` header rather than in the query string,
+  and SHOULD be where a client can: §8 notes that query strings reach access
+  logs, and a header does not.
 
-The paths a key is accepted on (§3.4) are exempt from forward authentication at
-the proxy, since a key is their authentication; the proxy MUST still assert that
-the request came through it (spec-06 §3.2), and a request without that assertion
-MUST be refused before any key is read.
+**A principal has a username, which a client sends beside an app password.** The
+deployment MUST give every principal the identity provider admits one, which is
+free, holds no space, and is unique whatever its case. A principal MAY change its
+own. A username names a principal only to a client signing in and in what that
+client is shown: nothing stored refers to a principal by it (spec-06 §3.1).
+
+The encryption key is the deployment's configuration. A deployment MUST NOT start
+without one, and one that has lost its key cannot open the app passwords it
+holds: each has to be made again.
+
+The paths an app password is accepted on (§3.4) are exempt from forward
+authentication at the proxy, since it is their authentication; the proxy MUST
+still assert that the request came through it (spec-06 §3.2), and a request
+without that assertion MUST be refused before any credential is read.
 
 ### 3.3 Attribution
 
-Every request authenticated by a key acts as the key's principal. Every catalog
+Every request signed in with an app password acts as its principal. Every catalog
 write it makes is attributed to that principal (spec-06 §6.2), and every
 consumption event it records belongs to that principal (spec-01 §11). The
 device is recorded with the event where the event carries one, and never
 accumulates history of its own (spec-06 §4).
 
-### 3.4 Where a key is accepted, and what it grants
+### 3.4 Where an app password is accepted, and what it grants
 
-Three surfaces, and a key is accepted on two of them:
+Three surfaces, and an app password is accepted on two of them:
 
 | Surface | Authentication |
 | --- | --- |
 | the native API and its socket (§4, §5) | forward authentication only |
-| the OpenSubsonic surface (§6) | a client key |
-| the projected surface spec-10 §18 serves | a client key |
+| the OpenSubsonic surface (§6) | an app password |
+| the projected surface spec-10 §18 serves | an app password |
 
 The third exists because a television client cannot follow a browser through the
 provider's sign-in any more than a phone's music player can. Its enrolment is
@@ -110,27 +131,28 @@ an input-constrained client: the deployment asks the provider's
 device-authorization endpoint, the television displays the user code, and the
 deployment polls until the person approves it from a session elsewhere.
 
-The grant establishes the person. What the television holds afterwards is a
-client key in §3.2's sense, with everything §3.2 requires of one. The provider's
-token is read once, to learn which principal approved, and is not retained: a
-credential's grant MUST NOT widen when its principal's role changes (spec-06
-§4.2), and that is an invariant the deployment enforces over a credential it
-minted rather than one a provider's scopes carry.
+The grant establishes the person. What the television holds afterwards is an
+app password in §3.2's sense, with everything §3.2 requires of one except that it
+is given to the television and shown to nobody. The provider's token is read
+once, to learn which principal approved, and is not retained: a credential's
+grant MUST NOT widen when its principal's role changes (spec-06 §4.2), and that
+is an invariant the deployment enforces over a credential it made rather than one
+a provider's scopes carry.
 
-**A key mints with a grant, and the grant may be narrower than its principal's
-role.** The grant is recorded with the key (spec-06 §4.2) and is checked on
-every request. A key minted for a television grants reading the catalog,
-streaming, and writing its own principal's consumption; it MUST NOT grant
-administration, identity mapping, or the catalog writes of spec-10 §15.
+**An app password is made with a grant, and the grant may be narrower than its
+principal's role.** The grant is recorded with the credential (spec-06 §4.2) and
+is checked on every request. One made for a television grants reading the
+catalog, streaming, and writing its own principal's consumption; it MUST NOT
+grant administration, identity mapping, or the catalog writes of spec-10 §15.
 
-A key's grant MUST NOT widen when its principal's role changes. A key is a
+The grant MUST NOT widen when the principal's role changes. An app password is a
 credential for a device, and a device that becomes administrative because the
 person who enrolled it was promoted is a surprise in the wrong direction.
 
-**One device MAY hold a key for each of several principals** (spec-06 §4.1),
-each separately revocable, so that a household television can switch viewer
-without re-enrolling. Revoking one leaves the others, and a request presenting
-one acts as that key's principal and no other.
+**One device MAY hold an app password for each of several principals** (spec-06
+§4.1), each separately revocable, so that a household television can switch
+viewer without re-enrolling. Revoking one leaves the others, and a request
+presenting one acts as that one's principal and no other.
 
 ---
 
@@ -260,7 +282,7 @@ uses, and adds none. Each is a request on the resource it changes:
 | decide a duplicate candidate (spec-03 §8.3) | `POST /duplicate-candidates/{id}/decision` |
 | recycle, restore, empty (spec-01 §14) | `DELETE /{kind}/{id}`, `POST /recyclings/{id}/restoration`, `DELETE /recyclings/{id}` |
 | clear a finding (spec-04 §9) | `POST /findings/{id}/clearing` |
-| mint and revoke a client key (§3.2) | `POST /devices`, `DELETE /devices/{id}` |
+| make and revoke an app password (§3.2) | `POST /devices`, `DELETE /devices/{id}` |
 
 A write a catalog constraint refuses is answered with problem details naming the
 constraint. A write that raises is answered 500 and is not retried by the
@@ -415,20 +437,39 @@ without asking what the server happened to fill in. A request naming a
 protocol version newer than 1.16.1 is refused with error 30 before its
 credential is read.
 
-Authentication is by client key only (§3.2), as `apiKey`. A request carrying
-`u` together with `apiKey` MUST be refused with error 43. A request
-authenticating by password or by salted token MUST be refused with error 42:
-the deployment holds no password to check a token against, and will not keep
-one. That refusal SHOULD carry `helpUrl`, where a person is sent to mint a key
-the surface would accept; a deployment configured with nowhere to send them
-sends nothing rather than somewhere wrong.
+Authentication is by app password (§3.2), which is accepted in every place the
+protocol has for a credential:
 
-Where the key arrives in the `X-API-Key` header (§3.2), a `u`, `p` or `t` the
-client sent with it is ignored rather than refused. The header says which
-principal acts without ambiguity, and a client that cannot be configured
-without filling a password field would otherwise be shut out over a value this
-deployment never reads. Two such headers are conflicting mechanisms, and are
-refused with error 43.
+| Sent | As |
+| --- | --- |
+| `apiKey` | the app password, with no username |
+| `u` and `p` | the username, and the app password written out or, after `enc:`, in hexadecimal |
+| `u`, `t` and `s` | the username, `md5(app password + s)`, and the salt |
+| `X-API-Key` | the app password, in a header |
+
+Two of these in one request are conflicting mechanisms and MUST be refused with
+error 43, two `X-API-Key` headers among them. None of them, or a part of one, is
+refused with error 10 naming the parameter that is missing. A username and app
+password that do not belong together MUST be refused with error 40, which clients
+take as the cue to ask for them again, and an `apiKey` that is no app password
+with error 44. A refusal MUST NOT say which of the two was wrong, and both carry
+`helpUrl`, the address of the page a principal makes an app password on.
+
+Where the app password arrives in the `X-API-Key` header, an `apiKey`, `u`, `p`,
+`t` or `s` the client sent with it is ignored rather than refused. The header
+says which principal acts without ambiguity, and a client that cannot be
+configured without filling a password field would otherwise be shut out over a
+value this deployment never reads.
+
+**A client that is a page in a browser, at another address, MUST be able to read
+the answers.** Every response on this surface allows every origin, and an
+`OPTIONS` request is answered without a credential. It MUST NOT allow credentials
+the browser would attach by itself. The app password is in the request because
+the client put it there, so a page holding none learns what anyone without one
+does. No other surface allows another origin.
+
+A principal is named to a client by its username, wherever the protocol carries
+one, and a request naming a username means the principal's own in any case.
 
 ### 6.2 Extensions
 
@@ -481,9 +522,9 @@ there are none is misled; one told the endpoint is not provided can say so.
 | MusicBrainz identifier, comment | the track's own tags |
 | cover art | the cover-art companion linked to the release (spec-04 §4.6), or the picture embedded in the track's master |
 | lyrics | the lyrics companion linked to the track |
-| album info | the description companion linked to the release as its notes, and the MusicBrainz release its tracks are tagged with; no image URLs, which would have to carry the client's key |
+| album info | the description companion linked to the release as its notes, and the MusicBrainz release its tracks are tagged with; no image URLs, which would have to carry the client's app password |
 | star, rating, playlist, play queue, bookmark, now playing | the requesting principal's own consumption data |
-| player | the device the client's key belongs to, under a number of its own: the protocol types a player's identifier as an integer, and the device's label names it |
+| player | the device the client's app password belongs to, under a number of its own: the protocol types a player's identifier as an integer, and the device's label names it |
 
 Every name is the preferred nomen under the principal's resolution profile. Every
 identifier is the res's primary identifier, as a string.
@@ -576,9 +617,9 @@ set rather than by widening it.
 | --- | --- |
 | a required parameter missing | 10 |
 | a client asking for a newer protocol version than 1.16.1 | 30 |
-| an unknown, revoked or retired key | 44 |
-| a password or token given | 42 |
-| `u` given with `apiKey` | 43 |
+| a username and an app password or token that do not belong together, or whose app password is revoked or principal retired | 40 |
+| two ways of signing in at once | 43 |
+| an `apiKey` that is no app password, or a revoked one, or one whose principal is retired | 44 |
 | the requesting principal may not | 50 |
 | no res carries the identifier, or it is recycled or purged, or it is another principal's consumption datum | 70 |
 | anything else | 0, with a message |
@@ -592,17 +633,20 @@ missing. The native API (§4.5) is where the difference is told.
 ## 7. Conformance
 
 1. The native API and its socket refuse a request that did not come through
-   forward authentication, and refuse a client key.
-2. A client key is shown once, stored only as a digest, bound to one device of
-   one principal, and refused once revoked or once its principal is retired.
+   forward authentication, and refuse an app password.
+2. An app password is shown once, stored encrypted and at most as a digest
+   besides, opens only for the credential it was sealed for, is bound to one
+   device of one principal, and is refused once revoked or once its principal is
+   retired.
 3. The OpenSubsonic surface refuses a request that did not come through the
-   proxy before reading its key.
-4. A password or token given without a key is refused with error 42, and `u`
-   with `apiKey` with error 43; both are ignored where the key arrived in the
-   header. An unknown or revoked key, or one whose principal is retired, is
-   refused with error 44 however it arrived.
-5. Every catalog write and every consumption event made through a key is
-   attributed to the key's principal.
+   proxy before reading its credential.
+4. An app password signs in as an API key, as a password, as a salted token and
+   in a header. A username and app password that do not belong together are
+   refused with error 40 and an unknown API key with 44, revoked and retired ones
+   among them; two ways at once are refused with 43, except that whatever
+   accompanies the header is ignored.
+5. Every catalog write and every consumption event made with an app password is
+   attributed to its principal.
 6. A representation names related res by identifier and embeds none.
 7. Paging by keyset neither skips nor repeats a row created or recycled between
    two pages.
@@ -647,12 +691,15 @@ missing. The native API (§4.5) is where the difference is told.
     dimensions is refused, except that an OpenSubsonic `size` maps to the
     smallest profile at or above it; the response names the profile served, and
     an ungenerated artefact is not an error.
-26. A key is refused on the native API and accepted on the OpenSubsonic and
-    projected surfaces; a key's grant is checked on every request, is refused
+26. An app password is refused on the native API and accepted on the OpenSubsonic
+    and projected surfaces; its grant is checked on every request, is refused
     for administration and identity mapping, and does not widen when its
     principal's role changes.
-27. One device holds keys for several principals, each separately revocable, and
-    a request acts as the principal of the key it presented.
+27. One device holds app passwords for several principals, each separately
+    revocable, and a request acts as the principal of the one it presented.
+28. A page at another origin reads the OpenSubsonic surface's answers and no
+    other's, and its browser's `OPTIONS` request is answered without a
+    credential.
 
 ---
 
@@ -661,23 +708,32 @@ missing. The native API (§4.5) is where the difference is told.
 The OpenSubsonic surface is exempt from forward authentication, and so is the one
 path where a credential the deployment issued is the whole of a request's
 authentication. The proxy's assertion (spec-06 §3.2) still stands in front of
-it, which confines the surface to clients that can reach the proxy; a key alone
-reaches nothing.
+it, which confines the surface to clients that can reach the proxy; an app
+password alone reaches nothing.
 
-A key travels in the query string, where the Subsonic protocol puts it. Query
-strings reach access logs. A deployment SHOULD keep `apiKey` out of the logs of
-the proxy and of the application, and a key found in a log is revoked, not
-trusted.
+An app password travels in the query string, where the Subsonic protocol puts it.
+Query strings reach access logs. A deployment SHOULD keep `apiKey`, `p`, `t` and
+`s` out of the logs of the proxy and of the application, and an app password found
+in a log is revoked, not trusted.
 
-A key grants what its recorded grant says and no more (§3.4). It does not grant
-administration, identity mapping, or anything on the native API, which a stolen
-phone's or television's key therefore cannot reach.
+A salted token is not a secret kept from whoever reads it: the salt is the
+client's and the server remembers none, so a token seen once signs in again until
+the app password is revoked. `md5` protects an app password from recovery only by
+its entropy, which is why the deployment generates it and no person chooses one.
 
-A key held in a television's device storage cannot be kept secret from whoever
+Whoever holds the database and the encryption key holds every app password.
+Either alone yields none, so a copy of the database SHOULD NOT be kept beside the
+key.
+
+An app password grants what its recorded grant says and no more (§3.4). It does
+not grant administration, identity mapping, or anything on the native API, which a
+stolen phone's or television's therefore cannot reach.
+
+One held in a television's device storage cannot be kept secret from whoever
 holds the television. Its damage is bounded by that grant and by revocation, and
 not by secrecy, which is why §3.4 makes the grant explicit rather than deriving
-it from the principal's role. A device holding keys for several principals
-multiplies that exposure by their number (spec-06 §4.1).
+it from the principal's role. A device holding app passwords for several
+principals multiplies that exposure by their number (spec-06 §4.1).
 
 The change feed names identifiers the household can already read. It carries no
 consumption data, which travels only on a principal's own topic.
@@ -709,6 +765,6 @@ consumption data, which travels only on a principal's own topic.
 - **[spec-10]** *Presentation*, this system. §5.2 is the state vocabulary §4.1
   carries, §6.3 the composed name, §9.1 which kinds negotiate to an interface,
   §20 the presentation profiles §4.6 serves, §11.1 the mapping §6.7's `size`
-  takes, and §18 the surface §3.4 admits a key on.
+  takes, and §18 the surface §3.4 admits an app password on.
 - **[notes-02]** [Protocol landscape](notes/02-protocol-landscape.md): the
   survey this surface was chosen from, and the clients it serves.
