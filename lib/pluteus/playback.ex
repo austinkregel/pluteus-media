@@ -14,27 +14,23 @@ defmodule Pluteus.Playback do
   So such a track has no digital item of its own and is reached the other way round: the
   address says which manifestation holds the bytes and which part of them the track is.
 
-  Cutting that region into a file of its own is a transcode, which is why the OpenSubsonic
-  surface refuses it. A media element is not: it is given the whole and told where to
-  begin and end. The region is answered, not refused, and nothing is re-encoded.
+  Cutting that region into a file of its own is a transcode, which the OpenSubsonic
+  surface refuses. A media element is given the whole and told where to begin and end.
+  Nothing is re-encoded.
 
   ## A holding in several files is one sequence
 
-  A reading in several parts is one digital item carrying an asset per part, and an
-  address against it is against the whole reading rather than against any one part. So
-  the parts are answered in order and a position is against the sequence, which is what
-  lets a chapter address and a resume position mean the same thing.
+  A reading in several parts is one digital item carrying an asset per part. An address
+  against it is against the whole reading. The parts are answered in order, and a position
+  is against the sequence.
 
-  That only works where each part's own length is known, and a part's length comes from
-  its own probe — which spec-04 §6.1 records against the asset whose bytes it read, so a
-  part has one. A sequence with a part nothing measured is refused rather than answered
-  with a position that cannot be placed in it.
+  A part's length comes from its own probe (spec-04 §6.1). A sequence with a part nothing
+  measured is refused.
 
   ## Nothing to play is an answer, not a failure
 
-  A holding the household describes and holds no file for, and one whose bytes have not
-  been normalized yet, both reach a surface as something it cannot act on. Each is named,
-  because they are different facts and the second resolves itself.
+  Two cases reach a surface as something it cannot act on: a holding with no file, and one
+  whose bytes are not normalized yet. Each is named.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -68,8 +64,7 @@ defmodule Pluteus.Playback do
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
   @typedoc """
-  One file of a holding. `duration_ms` is nil only where the holding is one file, since
-  a client playing one file reads its own length and a sequence cannot.
+  One file of a holding. `duration_ms` is nil only where the holding is one file.
   """
   @type part :: %{
           asset_id: Ecto.UUID.t(),
@@ -180,8 +175,7 @@ defmodule Pluteus.Playback do
   end
 
   # The chapters of what is playing, where its category is presented with a chapter list
-  # (§12.1): a reading moves chapter by chapter, and a track of a release has none to move
-  # by. A holding nothing has categorized has no presentation to ask.
+  # (§12.1). A holding with no category has no presentation to ask.
   defp chapters_of(nil, _res_id, _profile), do: []
 
   defp chapters_of(category, res_id, profile) do
@@ -190,8 +184,7 @@ defmodule Pluteus.Playback do
       else: []
   end
 
-  # A track crediting nobody is by whoever its release is by: a container names an album
-  # artist and leaves the track's own blank where they are the same person.
+  # A track with no credits is credited as its release is.
   defp credited_for(entry, profile) do
     case credited(Catalog.work_of(entry.res_id), profile) do
       [] -> credited(entry.queued_from, profile)
@@ -216,7 +209,7 @@ defmodule Pluteus.Playback do
     agents |> Enum.map(&named[&1]) |> Enum.reject(&is_nil/1) |> Enum.map(& &1.nomen_string)
   end
 
-  # spec-01 §8.4's recorded figure, which §13.2's thresholds also measure against.
+  # The extent recorded for the res (spec-01 §8.4).
   defp extent_ms(res_id) do
     case Addressing.get_extent(res_id, :millisecond) do
       nil -> nil
@@ -235,14 +228,11 @@ defmodule Pluteus.Playback do
   @doc """
   The queue playing a res fills, and which of its entries is the one asked for.
 
-  Playing a grouping fills the queue with its members, and playing a member fills it with
-  the grouping's members and starts at that one — so what follows a track is the rest of
-  its release, which is what §12.4's question is answered from.
-  A holding that is a member of nothing and carries no members is a queue of one.
+  Playing a grouping fills the queue with its members. Playing a member fills it with the
+  grouping's members and starts at that one (§12.4). A holding that is a member of nothing
+  and carries no members is a queue of one.
 
-  Each entry records the grouping it came in with, which §12.3 requires: a track reached
-  from its release and the same track reached on its own are different queue entries, and
-  only the record tells them apart.
+  Each entry records the grouping it came in with (§12.3).
   """
   @spec queue_for(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
           {[Consumption.entry()], non_neg_integer()}
@@ -253,9 +243,8 @@ defmodule Pluteus.Playback do
     end
   end
 
-  # The grouping this copy is on, before any the work is arranged in: a recording on two
-  # releases is played from the one whose file the selection gave, and a track somebody
-  # also put in a set is played from its release.
+  # The grouping this copy is on, before any the work is arranged in. A recording on two
+  # releases is played from the release whose file the selection gave.
   defp from_its_grouping(work_id, principal_id, profile) do
     mine = own_manifestation!(work_id, principal_id, profile)
 
@@ -278,12 +267,10 @@ defmodule Pluteus.Playback do
   end
 
   # A grouping whose own file structure carries its members names their manifestations. One
-  # that only arranges them — a set the household made — names works, and which copy of
-  # each is played is the selection's answer, as it is for any work. A release in a set
-  # contributes its tracks, as it does on its own.
+  # that only arranges them names works. A release in a set contributes its tracks, as it
+  # does on its own.
   #
-  # Two sets may each hold the other, so one met again inside itself adds nothing: what it
-  # holds is already in the walk.
+  # Two sets may each hold the other; one met again inside itself adds nothing.
   defp members(work_id, principal_id, profile, within \\ []) do
     case Grouping.member_manifestations_of(work_id) do
       [] ->
@@ -338,14 +325,11 @@ defmodule Pluteus.Playback do
   Starts a res playing on one device: fills the queue from it, makes its entry current,
   and resumes where this principal left it.
 
-  The position is the one §13.3 names among this principal's own reports. §13.2 gives a
-  category one unit, so a res whose position is measured in anything but milliseconds is
-  a res with two units and not a place a queue can carry: it raises.
+  The position is the one §13.3 names among this principal's own reports. A res whose
+  position is measured in anything but milliseconds raises (§13.2).
 
-  A res whose category is read or looked at is refused here, not only in the surface that
-  offered it. A document has a file and a media type, so without this check every later
-  step succeeds: the queue saves, the holding becomes what the principal is playing, and
-  the only sign of the error is a transport showing a book.
+  A res whose category is read or looked at is refused here, as well as in the surface that
+  offered it.
   """
   @spec play(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
           :ok | {:error, {:not_played, String.t()}}
@@ -358,10 +342,9 @@ defmodule Pluteus.Playback do
   @doc """
   Puts a res at the end of the principal's queue, after whatever is already in it.
 
-  What is current and how far into it the principal is are untouched: queueing something
-  is not starting it. A principal with no queue is given one holding only this, with
-  nothing current, which is a queue nobody has started (§12.3). Refused for a res that is
-  not played, as `play/4` refuses it.
+  What is current and how far into it the principal is are untouched. A principal with no
+  queue is given one holding only this, with nothing current (§12.3). Refused for a res
+  that is not played, as `play/4` refuses it.
   """
   @spec enqueue(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) ::
           :ok | {:error, {:not_played, String.t()}}
@@ -381,12 +364,9 @@ defmodule Pluteus.Playback do
   Starts several holdings playing as one queue: each holding's own entries one after
   another in the order given, or every entry of all of them shuffled.
 
-  What an agent's Play and Shuffle start (§8.4's band 2 on its page). Each entry keeps
-  the grouping it came in with, as `queue_for/3` records it, so a shuffled track still
-  says which release it is from (§12.3). Refused, as `play/4` refuses, where any of the
-  holdings is not something that plays. Which of a person's holdings to play is the
-  caller's choice; a refused holding refuses the whole call, so the queue is never shorter
-  than what was asked for.
+  Each entry keeps the grouping it came in with, as `queue_for/3` records it (§12.3).
+  Refused, as `play/4` refuses, where any of the holdings is not something that plays; the
+  whole call is refused.
   """
   @spec play_all(
           Ecto.UUID.t(),
@@ -430,8 +410,8 @@ defmodule Pluteus.Playback do
   defp ordered(entries, :in_order), do: entries
   defp ordered(entries, :shuffled), do: Enum.shuffle(entries)
 
-  # The principal's queue as it stands, with what is current and how far into it: what an
-  # addition goes after and leaves alone. No queue is an empty one that nothing is playing.
+  # The principal's queue as it stands, with what is current and where in it. No queue is an
+  # empty one that nothing is playing.
   defp held_queue(principal_id) do
     case Consumption.play_queue(principal_id) do
       nil ->
@@ -446,8 +426,8 @@ defmodule Pluteus.Playback do
     end
   end
 
-  # A holding with no recorded category is played: §5.2 makes an unrecorded category
-  # *not yet examined*, not *not playable*.
+  # A holding with no recorded category is played. An unrecorded category is not yet
+  # examined, not unplayable (§5.2).
   defp played(work_id) do
     case Catalog.category_of(work_id, Place.category_scheme()) do
       nil -> :ok
@@ -474,8 +454,7 @@ defmodule Pluteus.Playback do
   @doc """
   Makes another entry of the queue current, at its own resume position.
 
-  The queue itself is untouched: jumping to an entry is §12.3's own operation and does
-  not reorder or shorten what a person assembled.
+  The queue is untouched (§12.3).
   """
   @spec jump(Ecto.UUID.t(), Ecto.UUID.t(), non_neg_integer()) ::
           :ok | {:error, :current_outside_queue | :no_queue}
@@ -512,9 +491,7 @@ defmodule Pluteus.Playback do
   end
 
   @doc """
-  The entry after the one that is current, or nil where it is the last.
-
-  §12.4's question: the offer at the end exists only where a next member does.
+  The entry after the one that is current, or nil where it is the last (§12.4).
   """
   @spec next_after(current()) :: queued() | nil
   def next_after(%{queue: queue, index: index}), do: Enum.at(queue, index + 1)
@@ -531,15 +508,12 @@ defmodule Pluteus.Playback do
         }
 
   @doc """
-  The next member after a work that can be played, or nil where there is none.
-
-  §12.4's question for a surface that holds its own medium and plays outside the queue. A
+  The next member after a work that can be played, or nil where there is none (§12.4). A
   run of episodes with a gap in it offers the one after the gap and says how many were
   passed over.
 
   Nothing follows an episode its series does not number, nor does one of those follow
-  another: which comes after which is something nobody has recorded, and the order they are
-  listed in is not an answer to it.
+  another, since which comes after which is not recorded.
   """
   @spec following(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: following() | nil
   def following(work_id, principal_id, %Profile{} = profile) do
@@ -804,8 +778,8 @@ defmodule Pluteus.Playback do
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
-  # spec-04 §6.1 records a probe against the asset whose bytes it read — the acquired
-  # one — so the two are paired by the part they are of.
+  # A probe is recorded against the acquired asset (spec-04 §6.1), so durations are paired
+  # with parts by part sequence.
   defp durations([]), do: %{}
 
   defp durations(item_ids) do
@@ -848,12 +822,10 @@ defmodule Pluteus.Playback do
   What the medium itself offers: the tracks a person may choose between, and the
   chapters it is divided into.
 
-  Read from the bytes' own record rather than from the catalog, because which audio
-  tracks a file carries is a property of that file and not of the work. A holding in
-  several parts answers for its first part.
+  Read from the bytes' own record, not from the catalog. A holding in several parts answers
+  for its first part.
 
-  §12.2 keeps audio selection, subtitle selection and subtitle visibility apart, so
-  this reports the tracks and says nothing about what is chosen or shown.
+  This reports the tracks and says nothing about what is chosen or shown (§12.2).
   """
   @spec medium(playable()) :: %{
           audio: [track()],
@@ -928,7 +900,7 @@ defmodule Pluteus.Playback do
   @doc """
   What a surface says where there is nothing to play.
 
-  Each of the three is a different fact and has its own words.
+  One message for each refusal.
   """
   @spec why({atom(), Ecto.UUID.t()}) :: String.t()
   def why({:holds_no_file, _work_id}),
