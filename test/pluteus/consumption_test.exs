@@ -37,6 +37,9 @@ defmodule Pluteus.ConsumptionTest do
              create_playlist: 3,
              delete_bookmark: 2,
              delete_playlist: 2,
+             dismiss: 2,
+             dismiss: 3,
+             dismissed_at: 2,
              now_playing: 1,
              play_queue: 1,
              played: 3,
@@ -115,6 +118,33 @@ defmodule Pluteus.ConsumptionTest do
       {:ok, nil} = Consumption.rate(ada.id, song, 0)
       assert Consumption.ratings(ada.id, [song]) == %{}
       assert Consumption.ratings(bo.id, [song]) == %{song => 1}
+    end
+  end
+
+  describe "dismissing from Continue" do
+    test "is kept for the principal who dismissed", %{ada: ada, songs: [song | _]} do
+      at = ~U[2026-09-01 10:00:00.000000Z]
+
+      assert {:ok, %{dismissed_at: ^at}} = Consumption.dismiss(ada.id, song, at)
+      assert Consumption.dismissed_at(ada.id, [song]) == %{song => at}
+    end
+
+    test "dismissing again moves it forward", %{ada: ada, songs: [song | _]} do
+      {:ok, _} = Consumption.dismiss(ada.id, song, ~U[2026-09-01 10:00:00.000000Z])
+      later = ~U[2026-09-02 10:00:00.000000Z]
+
+      {:ok, _} = Consumption.dismiss(ada.id, song, later)
+      assert Consumption.dismissed_at(ada.id, [song]) == %{song => later}
+    end
+
+    test "another principal's dismissal is not seen", %{ada: ada, bo: bo, songs: [song | _]} do
+      at = ~U[2026-09-01 10:00:00.000000Z]
+      {:ok, _} = Consumption.dismiss(ada.id, song, at)
+
+      assert Consumption.dismissed_at(bo.id, [song]) == %{}
+
+      {:ok, _} = Consumption.dismiss(bo.id, song, ~U[2026-09-02 10:00:00.000000Z])
+      assert Consumption.dismissed_at(ada.id, [song]) == %{song => at}
     end
   end
 
