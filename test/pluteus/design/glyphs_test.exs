@@ -3,16 +3,16 @@ defmodule Pluteus.Design.GlyphsTest do
   Annex A.8.4's construction and A.8.6's two hard separators, as far as either can be
   checked without an eye.
 
-  A.8.5 is explicit that the rest cannot be: "where no reduction preserves the meaning,
-  the meaning changes", which is a judgement. A machine can settle the grid a radius
-  sits on, that a drawing stays inside its box, that a dot is a zero-length segment
-  rather than a circle, and that the one geometric fact A.8.6 rests each hard pair on
-  holds at every grid.
+  A.8.5: "where no reduction preserves the meaning, the meaning changes", which is a
+  judgement. The tests check what can be checked from coordinates: that a radius sits on
+  the grid, that a drawing stays inside its box, that a dot is a zero-length segment rather
+  than a circle, and that the geometric fact A.8.6 rests each hard pair on holds at every
+  grid.
 
   A.8.6 names those two pairs. *scan* against a document: both are a sheet, and the
   scanner bar crossing **beyond** the sheet's edges is the whole separator. *audiobook*
   against an ebook: both are an open book, and the arc rising **clear of** the book's
-  outer edge is the separator. Each is a statement about coordinates, so each is a test.
+  outer edge is the separator.
   """
 
   use ExUnit.Case, async: true
@@ -24,10 +24,9 @@ defmodule Pluteus.Design.GlyphsTest do
 
   describe "A.8.4. Radii sit on the grid, and nothing else can reach a path" do
     test "a radius off the grid is snapped to it" do
-      # 0.375 at 24 and 0.25 at 20 and 16, which is about 1.5% of the box. A.8.4's own
-      # figures — 1.875 and 2.25 for an outer rect, 0.375 to 0.75 for an interior feature
-      # — are all multiples of the 24 atom, so snapping is what makes them the only
-      # values expressible rather than the recommended ones.
+      # 0.375 at 24 and 0.25 at 20 and 16, which is about 1.5% of the box. A.8.4's figures
+      # — 1.875 and 2.25 for an outer rect, 0.375 to 0.75 for an interior feature — are all
+      # multiples of the 24 atom. A radius is snapped to the grid.
       assert Glyph.snap(2.2, 24) == 2.25
       assert Glyph.snap(1.9, 24) == 1.875
       assert Glyph.snap(0.4, 24) == 0.375
@@ -75,8 +74,7 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "every forward shape winds the same way" do
-      # A shape wound against the rest adds where it should subtract, so reversing it
-      # fills a hole in rather than opening one.
+      # A shape wound against the rest adds where it should subtract: it fills a hole in.
       shapes = [
         Glyph.rect(4, 4, 12, 8, 1.5, 24),
         Glyph.circle(12, 12, 6, 24),
@@ -138,9 +136,8 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "no grid is a scaled copy of another" do
-      # A.8.5 makes reduction a re-expression: repeats reduce in count and are respaced,
-      # and a construction serving only a refinement is deleted. A drawing that scaled
-      # would have the same path count at every grid and the same shape in each.
+      # A.8.5: repeats reduce in count and are respaced, and a construction serving only a
+      # refinement is deleted. No grid is a scaled copy of another.
       for name <- Glyphs.names() do
         shapes = Enum.map(@grids, fn box -> Glyphs.paths(name, box) end)
 
@@ -149,14 +146,14 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the disk drops its groove at 16 rather than shrinking it" do
-      # A.8.5's rule for a construction serving only a refinement. At 16 the groove would
-      # be three quarters of a unit of hole between two filled regions; the centre hole is
-      # what says disk, and it is kept at every grid.
+      # A.8.5: a construction serving only a refinement is deleted. At 16 the groove would be
+      # three quarters of a unit of hole between two filled regions. The centre hole
+      # identifies the disk and is kept at every grid.
       assert Keyword.has_key?(Glyphs.parts("music-recording", 24), :groove)
       refute Keyword.has_key?(Glyphs.parts("music-recording", 16), :groove)
 
-      # The hole survives all three, whether as its own part at 24 or as a knockout in the
-      # disk below it, which is what the count of distinct radii records.
+      # The hole is its own part at 24, or a knockout in the disk below it. The counts are
+      # of distinct radii.
       assert concentric("music-recording", 24) == 3
       assert concentric("music-recording", 20) == 4
       assert concentric("music-recording", 16) == 2
@@ -165,10 +162,8 @@ defmodule Pluteus.Design.GlyphsTest do
 
   describe "A.8.6. The separator each hard pair rests on" do
     test "the scanner bar crosses beyond the sheet at every grid" do
-      # The whole of what separates a scan from a document. A.8.6: the sheet keeps its
-      # folded corner at every grid and loses its text lines, so the bar is the entire
-      # signal — and a bar that stopped at the sheet's edge would leave the two glyphs
-      # identical.
+      # A.8.6: the sheet keeps its folded corner at every grid and loses its text lines, so
+      # the bar is the entire signal.
       for box <- @grids do
         parts = Glyphs.parts("scan", box)
 
@@ -184,10 +179,8 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the sound arc rises clear of the book's outer edge at every grid" do
-      # The same problem and the same answer for an audiobook against an ebook. A.8.6 puts
-      # the signal outside the silhouette, so that at 16 — where the pages
-      # become one knocked-out region — the part that distinguishes them is the part that
-      # is not the book.
+      # A.8.6 puts the signal outside the silhouette. At 16 the pages become one knocked-out
+      # region.
       for box <- @grids do
         parts = Glyphs.parts("audiobook", box)
         {_left, book_right} = span(parts[:book], :x)
@@ -202,8 +195,8 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the arcs reduce in count at 16, where the pages become one region" do
-      # A.8.6 for this glyph, stated as counts: two arcs above 16 and one at it, because
-      # repeats reduce in count rather than in weight.
+      # A.8.6 for this glyph, stated as counts: two arcs above 16 and one at it. Repeats
+      # reduce in count, not in weight.
       assert [_outer, _inner] = Glyphs.parts("audiobook", 24)[:arcs]
       assert [_outer, _inner] = Glyphs.parts("audiobook", 20)[:arcs]
       assert [_only] = Glyphs.parts("audiobook", 16)[:arcs]
@@ -250,10 +243,8 @@ defmodule Pluteus.Design.GlyphsTest do
     |> length()
   end
 
-  # Every point a path's pen lands on. An arc may bulge slightly past its endpoints, so
-  # this is a bound on the vertices rather than on the rendered shape — which is the right
-  # measure for both of A.8.6's separators, since each is a statement about where a
-  # drawing's edges are.
+  # Every point a path's pen lands on. An arc may bulge slightly past its endpoints, so this
+  # bounds the vertices, not the rendered shape.
   defp endpoints(data) do
     data
     |> tokens()
