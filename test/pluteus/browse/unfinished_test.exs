@@ -100,10 +100,9 @@ defmodule Pluteus.Browse.UnfinishedTest do
     end
 
     test "a holding nothing has said the kind of is behind the kind door", %{ada: ada} do
-      # No placement path leaves one, so this is built directly. It carries no value the
-      # kinds band could draw, which is why this door is the only figure on the gateway
-      # that could account for it, and why a path that stopped categorizing would show up
-      # here rather than nowhere.
+      # No placement path leaves one, so it is created directly. It carries no value the
+      # kinds band could draw, so this door is the only figure on the gateway that accounts
+      # for it, and a path that stopped categorizing would show up here.
       {:ok, _} = Catalog.create_work(%{nomen_string: "uncategorized", provenance: :automatic})
 
       assert %{count: 1, any?: true} = door(ada, "no_kind_recorded")
