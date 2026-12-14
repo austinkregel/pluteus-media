@@ -34,14 +34,10 @@ import topbar from "../vendor/topbar"
 // order §17.7 fixes.
 const focusable = "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
 
-// What the person was on, kept beside the hook rather than in it. A route change replaces
-// the view and mounts the hook afresh on the new one, and what was focused has to outlive
-// that to be restored there.
+// The focused element's id and order. A route change mounts the hook afresh on the new view.
 const held = {id: null, order: null}
 
-// An element focus can actually land on. A control drawn for the other breakpoint is laid
-// out as nothing and a disabled one refuses focus, and either chosen as the target would
-// leave focus on the body exactly as if nothing had been restored.
+// An element is reachable when it is laid out and not disabled.
 const reachable = (element) =>
   !!element && !element.disabled && element.getClientRects().length > 0
 
@@ -85,12 +81,11 @@ const Focus = {
 // to the field with the character it types. Enter in the field never submits the form,
 // since what was typed is a search and a name is added only by the button that says so.
 //
-// The field carries what the list beneath it was found for. Until that is what the field
-// holds — the field sends after a pause, and the answer takes a round trip — the list is
-// answering earlier text, so it is made inert and the line beneath the field says it is
-// looking: no key, pointer or tab reaches what was found for something else. The same four
-// directions, confirm and back serve a remote, and the down arrow past the last offer
-// leaves the list for whatever follows it.
+// The field carries what the list beneath it was found for. The field sends after a pause
+// and the answer takes a round trip, so until the list matches the field it is inert, and
+// the line beneath the field says it is looking. While the list is inert, no key, pointer
+// or tab reaches it. The four directions, confirm and back also serve a remote, and the
+// down arrow past the last offer leaves the list.
 const Finder = {
   mounted() {
     this.el.addEventListener("keydown", (event) => this.key(event))
@@ -257,8 +252,8 @@ const Copy = {
   }
 }
 
-// A waveform artefact is a peak array rather than a picture, so band 3 draws it. The ink
-// comes from the computed colour, which follows the theme and survives forced colours.
+// Draws a waveform artefact, a peak array. The ink is the computed colour, which follows
+// the theme and survives forced colours.
 const Waveform = {
   mounted() { this.draw() },
   updated() { this.draw() },
@@ -315,8 +310,8 @@ const clock = (milliseconds) => {
   return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
 }
 
-// A length in words, for where it is heard rather than read, as
-// PluteusWeb.Surfaces.Medium.in_words/1 says it: "1 hour 12 minutes 40 seconds".
+// A length in words, as PluteusWeb.Surfaces.Medium.in_words/1 gives it:
+// "1 hour 12 minutes 40 seconds".
 const spoken = (milliseconds) => {
   const total = Math.floor(milliseconds / 1000)
   const parts = [
@@ -330,8 +325,7 @@ const spoken = (milliseconds) => {
   return parts.map(([figure, unit]) => `${figure} ${figure === 1 ? unit : unit + "s"}`).join(" ")
 }
 
-// A figure the server renders onto an element. One missing is a render that left it off,
-// and is said rather than replaced by a figure nothing here chose.
+// Reads a numeric data attribute. Throws if it is missing or empty.
 const figure = (element, name) => {
   const value = element.dataset[name]
   if (value === undefined || value === "") throw new Error(`#${element.id} carries no data-${name}`)
@@ -339,8 +333,7 @@ const figure = (element, name) => {
   return Number(value)
 }
 
-// A name set among the interface's words, isolated as PluteusWeb.Words.isolated/1 isolates
-// it, so its direction is its own script's (spec-10 §7) and a patch reads as the render.
+// Wraps a name in first-strong isolate marks (spec-10 §7).
 const isolated = (name) => String.fromCodePoint(0x2068) + name + String.fromCodePoint(0x2069)
 
 // A holding in several files is one sequence, and a position is against the whole of it.
@@ -407,14 +400,12 @@ const Sequence = {
 // Whether the system asks for less motion (spec-10 §17.8).
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// How long full screen's controls stay over the picture once nobody is using them.
+// Milliseconds full screen's controls stay over the picture after the last use.
 const IDLE_AFTER = 3000
 
-// §12.3's controls for a surface holding its own medium. On the transport rather than
-// the element, because the controls act on the element and the transport holds both.
+// Controls for a surface holding its own medium (§12.3), bound to the transport.
 //
-// The element outlives the controls when the page moves to the next episode, so `gone`
-// removes every listener when the controls are destroyed.
+// `gone` removes every listener when the controls are destroyed.
 const Player = {
   mounted() {
     this.medium = document.getElementById(this.el.dataset.medium)
@@ -446,8 +437,7 @@ const Player = {
     this.mute = this.el.querySelector("[data-act=mute]")
     this.frames = this.el.querySelector("#player-trickplay")
 
-    // Until this runs the controls reach nothing, and one that is available and does
-    // nothing is a lie (§17.3).
+    // Controls stay disabled until this runs (§17.3).
     this.el.querySelectorAll("[data-act], input[type=range]").forEach((control) => {
       control.disabled = false
     })
@@ -476,9 +466,8 @@ const Player = {
     on(this.medium, "volumechange", () => this.drawn())
     on(this.medium, "click", () => this.toggle())
 
-    // Whether the bytes play is the browser's answer and nothing else can establish it,
-    // so the one that says they do not is told to the server rather than left in a
-    // console: §16.1 puts a failure on the surface it happened on.
+    // The browser reports whether the bytes play only through the element's error event.
+    // The error is sent to the server (§16.1).
     on(this.medium, "error", () => this.refused())
 
     on(document, "fullscreenchange", () => this.staged())
@@ -490,7 +479,7 @@ const Player = {
     this.staged()
     this.captioned()
 
-    // Opening at a position is not a seek of the person's, so it is not reported.
+    // Opening at a position is not reported as a seek.
     this.settling = true
     Sequence.go(this.medium, this.parts, this.from + figure(this.el, "at"), () => {
       this.moved()
@@ -498,7 +487,7 @@ const Player = {
     })
   },
 
-  // The controls are drawn once, and the server moves only what it says of the subtitles.
+  // Re-renders the subtitles only.
   updated() { this.captioned() },
 
   destroyed() {
@@ -1016,7 +1005,7 @@ const Captions = {
   },
 
   // Keeps a placed cue inside the picture, and above any cue it would cover. Captions are
-  // drawn at the person's size rather than the size the place was written for.
+  // drawn at the person's size.
   settle(box, room, floor, taken) {
     const {width, height} = box.getBoundingClientRect()
     const within = (at, most) => Math.max(Math.min(at, most), 0)
@@ -1043,8 +1032,7 @@ const Captions = {
   }
 }
 
-// On the bar rather than the element, because §12.3's controls act on the element and
-// the bar holds both. The server owns the queue, the entry and the position.
+// Bound to the transport bar. The server owns the queue, the entry and the position.
 const MediaSession = {
   mounted() {
     this.reportedAt = 0
@@ -1057,9 +1045,8 @@ const MediaSession = {
     this.bind()
     this.follow()
 
-    // A patch redraws the chapter line and the controls from the position the server last
-    // rendered, which is behind the element while it plays. An entry that cannot be played
-    // is drawn with no element at all.
+    // A patch redraws from the position the server last rendered, which lags the element
+    // while it plays. An entry that cannot be played is drawn with no element.
     if (!this.medium()) return
 
     const {parts} = this.state()
@@ -1297,8 +1284,8 @@ const MediaSession = {
 
     const medium = this.medium()
 
-    // §12.3's speed changes no rendition, so it is the element's to apply. The default rate
-    // is set too, because loading another part resets the rate to it.
+    // Speed is applied to the element (§12.3). The default rate is set too, because loading
+    // another part resets the rate to it.
     medium.defaultPlaybackRate = speed
     medium.playbackRate = speed
 
@@ -1324,9 +1311,7 @@ const MediaSession = {
       else medium.addEventListener("loadedmetadata", seek, {once: true})
     }
 
-    // The rejection says what went wrong — a gesture refused, a source unsupported, a
-    // decode that failed — and guessing one of them for all of them would report a cause
-    // nobody established.
+    // The rejection's message is sent to the server as the cause.
     if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
     else medium.pause()
   },
@@ -1335,12 +1320,11 @@ const MediaSession = {
     const {to, interval, res, parts} = this.state()
     const at = this.medium().currentTime * 1000
 
-    // Between another entry's parts arriving and its source loading, the element goes on
-    // reporting the time of the source it is leaving, which is no position in this one.
+    // Until the new source loads, the element reports the time of the previous source, which
+    // is not a position in this entry.
     if (this.holding(parts) < 0) return
 
-    // The end of the region is the end of this entry, which the element does not know:
-    // the file goes on past it.
+    // The element does not know the end of this entry: the file continues past it.
     if (to !== null && at >= to) {
       this.medium().pause()
       return this.finished()
@@ -1360,7 +1344,7 @@ const MediaSession = {
     this.pushEvent("transport-position", {res: res, position_ms: this.reached})
   },
 
-  // Drawn here rather than rendered: the bar moves with the element, not with a report.
+  // Draws the transport from the element's current time.
   drawn(elapsed) {
     const slider = this.el.querySelector("#transport-position")
     const elapsedAt = this.el.querySelector("#transport-elapsed")
@@ -1375,7 +1359,6 @@ const MediaSession = {
 
     if (elapsedAt) elapsedAt.textContent = clock(elapsed)
 
-    // Said as the server says it, so a render and a patch agree.
     const line = this.el.querySelector("#transport-chapter")
     if (line && chaptered) {
       const said = whole > 0 ? `${clock(elapsed)} of ${clock(whole)}` : clock(elapsed)
@@ -1389,8 +1372,7 @@ const MediaSession = {
   }
 }
 
-// A list shown further: focus goes to the first entry the step brought. The server names
-// an entry it has just rendered, so one that is not there is said rather than passed over.
+// Focuses the entry named by the phx:focus-entry event. Throws if it is not on the page.
 window.addEventListener("phx:focus-entry", ({detail: {id}}) => {
   const entry = document.getElementById(id)
   if (!entry) throw new Error(`#${id} was named to be focused and is not on the page`)
@@ -1404,13 +1386,8 @@ const liveSocket = new LiveSocket("/live", Socket, {
   hooks: {...colocatedHooks, Captions, Copy, Finder, Focus, Listbox, MediaSession, Player, Waveform},
 })
 
-// Show progress bar on live navigation and form submits.
-//
-// topbar paints a canvas, so it needs a resolved colour rather than a variable, and
-// the colour is read again on each show because a theme change between two
-// navigations would otherwise leave the bar in the previous theme. No shadow: A.6
-// makes a shadow decorative and it does not survive forced colours, so there is
-// nothing to spend a hardcoded colour on.
+// Progress bar on live navigation and form submits. topbar paints a canvas, which needs a
+// resolved colour rather than a variable, so the colour is read on each show.
 const ring = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--sys-color-focus-ring").trim()
 
