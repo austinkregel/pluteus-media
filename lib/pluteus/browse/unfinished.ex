@@ -20,8 +20,8 @@ defmodule Pluteus.Browse.Unfinished do
 
   *Unverified* is an integrity obligation falling due — an asset whose bytes have not
   been read back inside its own interval. The overdue predicate is
-  `Pluteus.Assets.unverified_query/1`'s and is not restated here, because a surface that
-  disagreed with the pass doing the work would be worse than one that said nothing.
+  `Pluteus.Assets.unverified_query/1`'s, so a surface cannot disagree with the pass doing
+  the work.
 
   *No date recorded* is a holding whose container stated no date its form fixed. Such a
   date stays unexamined until a person says otherwise rather than being guessed at, which
