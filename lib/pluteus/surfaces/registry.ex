@@ -97,6 +97,18 @@ defmodule Pluteus.Surfaces.Registry do
   def plays?(category), do: surface_of(category) == "play"
 
   @doc """
+  Whether a holding of this category is watched: played by a surface holding its own
+  picture rather than by the transport, which has none to show it on.
+
+  A holding nothing has categorized is not known to be, and is answered as that.
+  """
+  @spec watched?(String.t() | nil) :: boolean()
+  def watched?(nil), do: false
+
+  def watched?(category),
+    do: category_presentation(category)["primary_surface"] == "player"
+
+  @doc """
   The path segment beneath a res's own address at which its category is presented, or
   nil where the category is presented by the entity page itself.
 
