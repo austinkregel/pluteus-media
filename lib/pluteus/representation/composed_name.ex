@@ -176,7 +176,6 @@ defmodule Pluteus.Representation.ComposedName do
       |> Enum.map(& &1.nomen_string)
       |> Enum.uniq()
 
-    # An agent that resolves to nothing is left out of the clause.
     case names do
       [] -> head
       names -> "#{head}, with #{join(names)}"
