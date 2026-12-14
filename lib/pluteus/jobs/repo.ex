@@ -13,7 +13,7 @@ defmodule Pluteus.Jobs.Repo do
 
   ## It logs nothing
 
-  `log: false` is configured for this repo, and it is the point rather than tidiness. The
+  `log: false` is configured for this repo. The
   development log is the only window onto a running server, and a queue polling several
   times a second fills it with its own bookkeeping — so a question about what a page did
   becomes a search through what the queue was doing meanwhile. What the queue is doing is
