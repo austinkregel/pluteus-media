@@ -18,6 +18,7 @@ defmodule PluteusWeb.Subsonic.Own do
   alias Pluteus.Authorization
   alias Pluteus.Consumption
   alias Pluteus.Music
+  alias Pluteus.Music.Shelf
   alias Pluteus.Principals
   alias PluteusWeb.Subsonic.Request
   alias PluteusWeb.Subsonic.Response
@@ -82,17 +83,17 @@ defmodule PluteusWeb.Subsonic.Own do
          {:ok, ids} <- present(ids, "id"),
          {:ok, submission} <- Request.boolean(conn, "submission", true),
          {:ok, times} <- times(conn),
-         {:ok, songs} <- songs(conn, ids) do
+         :ok <- live_songs(ids) do
       device_id = conn.assigns.device.id
 
-      songs
+      ids
       |> Enum.with_index()
-      |> Enum.each(fn {song, index} ->
+      |> Enum.each(fn {id, index} ->
         record_play(
           conn,
           device_id,
           submission,
-          song,
+          id,
           Enum.at(times, index) || DateTime.utc_now()
         )
       end)
@@ -120,10 +121,8 @@ defmodule PluteusWeb.Subsonic.Own do
   end
 
   defp answer("createPlaylist", conn) do
-    with {:ok, song_ids} <- Request.ids(conn, "songId"),
-         {:ok, songs} <- songs(conn, song_ids) do
-      ids = Enum.map(songs, & &1.id)
-
+    with {:ok, ids} <- Request.ids(conn, "songId"),
+         :ok <- live_songs(ids) do
       result = write_playlist(conn, Request.optional(conn, "playlistId"), ids)
 
       with {:ok, playlist} <- result do
@@ -137,13 +136,13 @@ defmodule PluteusWeb.Subsonic.Own do
          {:ok, public} <- Request.boolean(conn, "public", false),
          :ok <- private(public),
          {:ok, append} <- Request.ids(conn, "songIdToAdd"),
-         {:ok, appended} <- songs(conn, append),
+         :ok <- live_songs(append),
          {:ok, remove} <- indexes(conn, "songIndexToRemove") do
-      shown = shown_positions(conn, playlist.entries)
+      shown = shown_positions(playlist.entries)
 
       changes =
         %{
-          append: Enum.map(appended, & &1.id),
+          append: append,
           remove: for(index <- remove, position = Enum.at(shown, index), position, do: position)
         }
         |> put_present(:name, Request.optional(conn, "name"))
@@ -163,33 +162,32 @@ defmodule PluteusWeb.Subsonic.Own do
   # --- The play queue -----------------------------------------------------------
 
   defp answer("getPlayQueue", conn) do
-    {:ok, "playQueue",
-     queue(conn, fn visible_index, songs -> current_id(visible_index, songs) end)}
+    {:ok, "playQueue", queue(conn, fn visible_index, ids -> current_id(visible_index, ids) end)}
   end
 
   defp answer("getPlayQueueByIndex", conn) do
     {:ok, "playQueueByIndex",
-     queue(conn, fn visible_index, songs ->
-       {"currentIndex", visible_current(visible_index, songs)}
+     queue(conn, fn visible_index, ids ->
+       {"currentIndex", visible_current(visible_index, ids)}
      end)}
   end
 
   defp answer("savePlayQueue", conn) do
     with {:ok, ids} <- Request.ids(conn, "id"),
-         {:ok, songs} <- songs(conn, ids),
+         :ok <- live_songs(ids),
          {:ok, position} <- Request.integer(conn, "position", 0, 0..9_223_372_036_854_775_807),
-         {:ok, current} <- current_index(conn, Enum.map(songs, & &1.id)) do
-      save_queue(conn, songs, current, position)
+         {:ok, current} <- current_index(conn, ids) do
+      save_queue(conn, ids, current, position)
     end
   end
 
   defp answer("savePlayQueueByIndex", conn) do
     with {:ok, ids} <- Request.ids(conn, "id"),
-         {:ok, songs} <- songs(conn, ids),
+         :ok <- live_songs(ids),
          {:ok, position} <- Request.integer(conn, "position", 0, 0..9_223_372_036_854_775_807),
          {:ok, current} <-
-           Request.integer(conn, "currentIndex", nil, 0..max(length(songs) - 1, 0)) do
-      save_queue(conn, songs, current, position)
+           Request.integer(conn, "currentIndex", nil, 0..max(length(ids) - 1, 0)) do
+      save_queue(conn, ids, current, position)
     end
   end
 
@@ -197,24 +195,20 @@ defmodule PluteusWeb.Subsonic.Own do
 
   defp answer("getBookmarks", conn) do
     bookmarks = Consumption.bookmarks(principal_id(conn))
-
-    songs =
-      Map.new(Music.songs(Enum.map(bookmarks, & &1.res_id), Request.profile(conn)), &{&1.id, &1})
-
-    albums = albums_of(conn, Map.values(songs))
+    songs = visible_songs(conn, bookmarks)
     context = Shape.context(conn, Map.keys(songs))
 
     {:ok, "bookmarks",
      %{
        "bookmark" =>
-         for bookmark <- bookmarks, song = songs[bookmark.res_id], song do
+         for bookmark <- bookmarks, {song, album} <- List.wrap(songs[bookmark.res_id]) do
            %{
              "position" => bookmark.position,
              "username" => username(conn),
              "comment" => bookmark.comment,
              "created" => Shape.timestamp(bookmark.inserted_at),
              "changed" => Shape.timestamp(bookmark.updated_at),
-             "entry" => Shape.song(song, albums[song.album_id], context)
+             "entry" => Shape.song(song, album, context)
            }
          end
      }}
@@ -224,11 +218,11 @@ defmodule PluteusWeb.Subsonic.Own do
     with {:ok, id} <- Request.id(conn, "id"),
          {:ok, position} <- Request.integer(conn, "position", nil, 0..9_223_372_036_854_775_807),
          {:ok, position} <- present(position, "position"),
-         {:ok, [song]} <- songs(conn, [id]) do
+         :ok <- live_songs([id]) do
       {:ok, _} =
         Consumption.bookmark(
           principal_id(conn),
-          song.id,
+          id,
           conn.assigns.device.id,
           position,
           Request.optional(conn, "comment")
@@ -287,11 +281,11 @@ defmodule PluteusWeb.Subsonic.Own do
   defp mark("unstar", principal_id, res_id), do: :ok = Consumption.unstar(principal_id, res_id)
 
   # A submission is a play; without one, the song is what the client plays now.
-  defp record_play(conn, device_id, true, song, at),
-    do: {:ok, _} = Consumption.played(principal_id(conn), device_id, song.id, at)
+  defp record_play(conn, device_id, true, song_id, at),
+    do: {:ok, _} = Consumption.played(principal_id(conn), device_id, song_id, at)
 
-  defp record_play(conn, device_id, false, song, at),
-    do: :ok = Consumption.playing(principal_id(conn), device_id, song.id, at)
+  defp record_play(conn, device_id, false, song_id, at),
+    do: :ok = Consumption.playing(principal_id(conn), device_id, song_id, at)
 
   # With a playlistId, createPlaylist replaces that playlist's songs.
   defp write_playlist(conn, nil, ids) do
@@ -313,8 +307,8 @@ defmodule PluteusWeb.Subsonic.Own do
     profile = Request.profile(conn)
 
     targets =
-      Enum.map(Request.all(conn, "id"), &song_or_album(&1, profile)) ++
-        Enum.map(Request.all(conn, "albumId"), &album(&1, profile)) ++
+      Enum.map(Request.all(conn, "id"), &song_or_album/1) ++
+        Enum.map(Request.all(conn, "albumId"), &album/1) ++
         Enum.map(Request.all(conn, "artistId"), &artist(&1, profile))
 
     case Enum.find(targets, &match?({:error, _, _}, &1)) do
@@ -325,72 +319,59 @@ defmodule PluteusWeb.Subsonic.Own do
   end
 
   defp rateable(conn, id) do
-    profile = Request.profile(conn)
-
-    case song_or_album(id, profile) do
+    case song_or_album(id) do
       {:ok, res_id} -> {:ok, res_id}
-      {:error, 70, _} -> artist(id, profile)
+      {:error, 70, _} -> artist(id, Request.profile(conn))
     end
   end
 
-  defp song_or_album(id, profile) do
+  defp song_or_album(id) do
     with {:ok, uuid} <- Request.uuid(id) do
-      cond do
-        Music.album(uuid, profile) -> {:ok, uuid}
-        Music.song(uuid, profile) -> {:ok, uuid}
-        true -> Request.not_found(id)
-      end
+      if Shelf.albums_among([uuid]) != [] or Shelf.placed([uuid]) != [],
+        do: {:ok, uuid},
+        else: Request.not_found(id)
     end
   end
 
-  defp album(id, profile) do
+  defp album(id) do
     with {:ok, uuid} <- Request.uuid(id) do
-      if Music.album(uuid, profile), do: {:ok, uuid}, else: Request.not_found(id)
+      if Shelf.albums_among([uuid]) == [], do: Request.not_found(id), else: {:ok, uuid}
     end
   end
 
   defp artist(id, profile) do
     with {:ok, uuid} <- Request.uuid(id) do
-      known =
-        profile
-        |> Music.library()
-        |> Music.artists()
-        |> Enum.any?(fn {artist, _albums} -> artist.id == uuid end)
-
-      if known, do: {:ok, uuid}, else: Request.not_found(id)
+      if Music.artist(uuid, profile), do: {:ok, uuid}, else: Request.not_found(id)
     end
   end
 
   # --- Songs --------------------------------------------------------------------
 
   # Every identifier must name a live song, or nothing is done.
-  defp songs(conn, ids) do
-    found = Music.songs(ids, Request.profile(conn))
-    by_id = Map.new(found, &{&1.id, &1})
+  defp live_songs(ids) do
+    live = live(ids)
 
-    case Enum.find(ids, &(not Map.has_key?(by_id, &1))) do
-      nil -> {:ok, Enum.map(ids, &by_id[&1])}
+    case Enum.find(ids, &(&1 not in live)) do
+      nil -> :ok
       missing -> Request.not_found(missing)
     end
   end
 
-  defp visible_songs(conn, entries) do
-    songs = Music.songs(entries |> Enum.map(& &1.res_id) |> Enum.uniq(), Request.profile(conn))
-    Map.new(songs, &{&1.id, &1})
-  end
+  defp live(ids), do: ids |> Shelf.placed() |> MapSet.new(& &1.id)
 
-  defp albums_of(conn, songs) do
-    songs
-    |> Enum.map(& &1.album_id)
+  # The live songs the entries name, each with the album it is on, keyed by song.
+  defp visible_songs(conn, entries) do
+    entries
+    |> Enum.map(& &1.res_id)
     |> Enum.uniq()
-    |> Music.albums(Request.profile(conn))
-    |> Map.new(&{&1.id, &1})
+    |> Music.songs(Request.profile(conn))
+    |> Map.new(fn {song, album} -> {song.id, {song, album}} end)
   end
 
   # The full positions of the entries a client is shown, in order.
-  defp shown_positions(conn, entries) do
-    songs = visible_songs(conn, entries)
-    for entry <- entries, Map.has_key?(songs, entry.res_id), do: entry.position
+  defp shown_positions(entries) do
+    live = entries |> Enum.map(& &1.res_id) |> live()
+    for entry <- entries, entry.res_id in live, do: entry.position
   end
 
   # --- Playlists ----------------------------------------------------------------
@@ -405,7 +386,7 @@ defmodule PluteusWeb.Subsonic.Own do
   end
 
   defp playlist(conn, playlist, songs, entries?) do
-    shown = for entry <- playlist.entries, song = songs[entry.res_id], song, do: song
+    shown = for entry <- playlist.entries, pair = songs[entry.res_id], do: pair
 
     base = %{
       "id" => playlist.id,
@@ -414,15 +395,20 @@ defmodule PluteusWeb.Subsonic.Own do
       "owner" => username(conn),
       "public" => false,
       "songCount" => length(shown),
-      "duration" => shown |> Enum.map(&(&1.duration_s || 0)) |> Enum.sum(),
+      "duration" =>
+        shown |> Enum.map(fn {song, _album} -> song.duration_s || 0 end) |> Enum.sum(),
       "created" => Shape.timestamp(playlist.inserted_at),
       "changed" => Shape.timestamp(playlist.updated_at)
     }
 
     if entries? do
-      albums = albums_of(conn, shown)
-      context = Shape.context(conn, Enum.map(shown, & &1.id))
-      Map.put(base, "entry", Enum.map(shown, &Shape.song(&1, albums[&1.album_id], context)))
+      context = Shape.context(conn, Enum.map(shown, fn {song, _album} -> song.id end))
+
+      Map.put(
+        base,
+        "entry",
+        Enum.map(shown, fn {song, album} -> Shape.song(song, album, context) end)
+      )
     else
       base
     end
@@ -442,14 +428,10 @@ defmodule PluteusWeb.Subsonic.Own do
 
       queue ->
         songs = visible_songs(conn, queue.entries)
-        shown = for entry <- queue.entries, song = songs[entry.res_id], song, do: {entry, song}
-
-        visible_index =
-          Enum.find_index(shown, fn {entry, _} -> entry.position == queue.current_index end)
-
-        albums = albums_of(conn, Enum.map(shown, &elem(&1, 1)))
+        shown = Enum.filter(queue.entries, &Map.has_key?(songs, &1.res_id))
+        visible_index = Enum.find_index(shown, &(&1.position == queue.current_index))
         context = Shape.context(conn, Map.keys(songs))
-        {key, value} = current.(visible_index, Enum.map(shown, &elem(&1, 1)))
+        {key, value} = current.(visible_index, Enum.map(shown, & &1.res_id))
 
         %{
           key => value,
@@ -458,8 +440,9 @@ defmodule PluteusWeb.Subsonic.Own do
           "changed" => Shape.timestamp(queue.updated_at),
           "changedBy" => device_label(conn, queue.changed_by_device_id),
           "entry" =>
-            Enum.map(shown, fn {_entry, song} ->
-              Shape.song(song, albums[song.album_id], context)
+            Enum.map(shown, fn entry ->
+              {song, album} = songs[entry.res_id]
+              Shape.song(song, album, context)
             end)
         }
     end
@@ -469,14 +452,14 @@ defmodule PluteusWeb.Subsonic.Own do
   # know where it is, and the first entry is where a queue saved without one
   # begins.
   defp current_id(nil, []), do: {"current", nil}
-  defp current_id(nil, [song | _rest]), do: {"current", song.id}
-  defp current_id(index, songs), do: {"current", Enum.at(songs, index).id}
+  defp current_id(nil, [id | _rest]), do: {"current", id}
+  defp current_id(index, ids), do: {"current", Enum.at(ids, index)}
 
   # A queue with entries is somewhere in them, and a queue saved without a
   # current entry is at its first.
   defp visible_current(nil, []), do: nil
-  defp visible_current(nil, _songs), do: 0
-  defp visible_current(index, _songs), do: index
+  defp visible_current(nil, _ids), do: 0
+  defp visible_current(index, _ids), do: index
 
   # `current` names a song; where it appears more than once, its first place.
   defp current_index(conn, ids) do
@@ -496,10 +479,10 @@ defmodule PluteusWeb.Subsonic.Own do
   # from nothing as far as this surface can say. [spec-10] §12.3's record is of what a
   # client supplied, and inferring a release from the song would state a grouping the
   # client never named.
-  defp save_queue(conn, songs, current, position) do
+  defp save_queue(conn, ids, current, position) do
     case Consumption.save_play_queue(
            principal_id(conn),
-           Enum.map(songs, &%{res_id: &1.id, queued_from: nil}),
+           Enum.map(ids, &%{res_id: &1, queued_from: nil}),
            current,
            position,
            conn.assigns.device.id
