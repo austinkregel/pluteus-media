@@ -56,7 +56,7 @@ defmodule PluteusWeb.ContinueLiveTest do
       assert has_element?(
                live,
                "#left-off-#{series}-member",
-               "Season 1, episode 2 · #{isolated("102 - Square Peg (rus)")}"
+               "Season 1, episode 2 · #{isolated("102 - Square Peg")}"
              )
 
       assert has_element?(
