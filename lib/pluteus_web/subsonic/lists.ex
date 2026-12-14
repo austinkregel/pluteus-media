@@ -133,7 +133,7 @@ defmodule PluteusWeb.Subsonic.Lists do
         song
         |> Shape.song(albums[song.album_id], context)
         |> Map.merge(%{
-          "username" => principal_id,
+          "username" => conn.assigns.principal.username,
           "minutesAgo" => div(DateTime.diff(now, session.started_at), 60),
           "playerId" => devices[session.device_id].player_number,
           "playerName" => devices[session.device_id].label
