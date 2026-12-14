@@ -100,10 +100,11 @@ defmodule Pluteus.Events do
   A report is stored with the `reported_at` and `sequence` it was made with, so one
   flushed from an offline queue is weighed by §13.3 against its contemporaries.
 
-  A position above the ceiling is not kept, and the res is recorded as consumed:
-  spec-01 §11.3 makes *completed* something the deployment establishes rather than
-  something a client reports, so that a surface and a count cannot disagree about
-  what finishing means.
+  A position above the ceiling is not kept, and the res is recorded as consumed, once
+  for each time it is finished: spec-01 §11.3 makes *completed* something the deployment
+  establishes rather than something a client reports, so that a surface and a count
+  cannot disagree about what finishing means. The positions held for it are cleared, so
+  nothing offers to return the principal to something they have finished.
   """
   @spec report_position(map()) ::
           {:ok, ResumePosition.t()}
@@ -172,15 +173,35 @@ defmodule Pluteus.Events do
     )
   end
 
+  # Finishing is finishing, on whichever device: every position this principal held for the
+  # res up to now is a place in something they are through with, and one kept would go on
+  # offering to take them back to it. One reported since, by a device flushing its queue
+  # late, is a later sitting's and stays.
+  #
+  # A session goes on reporting through the credits, so one finishing arrives as several
+  # reports past the ceiling. The first of them is the one that finds a position to clear,
+  # or that nothing was ever finished before.
   defp consumed(report) do
-    {:ok, _event} =
-      record(
-        report.principal_id,
-        report.res_id,
-        "completed",
-        report.reported_at,
-        report.device_id
-      )
+    {:ok, _finished} =
+      Repo.transaction(fn ->
+        {cleared, _rows} =
+          Repo.delete_all(
+            from r in ResumePosition,
+              where: r.principal_id == ^report.principal_id and r.res_id == ^report.res_id,
+              where: r.reported_at <= ^report.reported_at
+          )
+
+        if cleared > 0 or play_count(report.principal_id, report.res_id, "completed") == 0 do
+          {:ok, _event} =
+            record(
+              report.principal_id,
+              report.res_id,
+              "completed",
+              report.reported_at,
+              report.device_id
+            )
+        end
+      end)
 
     {:discarded, :consumed}
   end
