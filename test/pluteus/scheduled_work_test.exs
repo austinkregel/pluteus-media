@@ -1,18 +1,9 @@
 defmodule Pluteus.ScheduledWorkTest do
   @moduledoc """
-  What a scheduled pass costs to find its own work.
+  The queries a scheduled pass makes to find its own work (spec-04 §3, §8).
 
-  spec-04 §3 makes each stage scheduled work that finds its due items from recorded state,
-  and spec-04 §8's analysis is scheduled the same way. A pass runs whether or not there is
-  anything to do, so what it costs when there is nothing is what it costs almost always —
-  and that has to be a property of the pass rather than of how much the household has
-  already finished.
-
-  Measured on the household's own catalogue before this was asserted: of 2274 queries in a
-  minute on an idle server, 2001 were two passes asking after each holding in turn. The
-  normalize pass asked five questions of each of 1135 placed holdings to establish that
-  none of them was due, and analysis asked six of each to arrive at the set it had
-  analysed already.
+  A stage finds its due items from recorded state. A pass runs whether or not there is
+  anything to do.
 
   Not async. `queries_during/1` reads the repo's telemetry, which is process-wide, so a
   test running beside this one would put its queries in the same stream.
