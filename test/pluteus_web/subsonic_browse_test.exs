@@ -24,7 +24,7 @@ defmodule PluteusWeb.SubsonicBrowseTest do
   setup %{conn: conn} do
     library = MusicFixtures.library!()
 
-    %{"key" => key} =
+    %{"app_password" => key} =
       conn
       |> through_proxy(@subject)
       |> post("/devices", %{"label" => "phone"})
