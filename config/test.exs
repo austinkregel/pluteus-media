@@ -133,4 +133,5 @@ config :pluteus, announce_onboarding: false
 
 config :pluteus, Pluteus.Changes.Release, start: false, interval: 20
 
-config :pluteus, PluteusWeb.Subsonic.Response, help_url: "https://pluteus.test/devices"
+config :pluteus, Pluteus.Principals.AppPassword,
+  key: Base.decode64!("yEs9pQowv5KdjmIkJZScYR7ALjFoZ2cfExFbWKpVwvE=")
