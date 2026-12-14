@@ -7,15 +7,12 @@ defmodule Pluteus.Representation.Field do
       "photographer": %{"state" => "sought_not_found"}
       "loudness":     %{"state" => "not_yet_examined"}
 
-  **A field is never carried by its omission.** A client receiving no field cannot
-  tell a value nobody has looked for from one a tool failed on from one this
-  deployment does not implement, and will render one as another.
+  **A field is never carried by its omission.**
 
-  A state that is not `held` carries no `value` key at all, rather than a null:
-  spec-10 §5.3 forbids rendering an absence as a default, a zero, an epoch date or
-  an empty string, and a null on the wire invites exactly that.
+  A state that is not `held` carries no `value` key at all. Rendering an absence as
+  a default, a zero, an epoch date or an empty string is forbidden (spec-10 §5.3).
 
-  The term is the map the JSON encoder emits, so there is nothing to encode later.
+  The term is the map the JSON encoder emits.
   """
 
   @states ~w(
@@ -52,9 +49,7 @@ defmodule Pluteus.Representation.Field do
   @doc """
   A field holding none, in the state that establishes why.
 
-  A state outside the seven raises rather than reaching the wire: a client that
-  received one it did not know would have no way to tell it from a field this
-  deployment does not implement.
+  A state outside the seven raises.
   """
   @spec absent(atom()) :: map()
   def absent(state) when state in @absent, do: %{"state" => to_string(state)}
@@ -62,9 +57,7 @@ defmodule Pluteus.Representation.Field do
   @doc """
   A field from a value and the state to report where there is none.
 
-  An empty list is an absence, not a value: spec-10 §5.3 forbids an empty value
-  that reads as a value, and "this work has no creators recorded" is a different
-  statement from "this work has creators, and here are none of them".
+  An empty list is an absence, not a value.
   """
   @spec of(term(), atom()) :: map()
   def of(nil, state), do: absent(state)
