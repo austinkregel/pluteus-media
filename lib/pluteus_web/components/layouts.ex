@@ -58,13 +58,10 @@ defmodule PluteusWeb.Layouts do
   @doc """
   The five context modifiers A.1.6 declares, and the contexts each admits.
 
-  The order is the resolver's `resolutionOrder`, which puts theme before contrast so
-  that `more` picks a further step of whichever ramp theme chose.
+  The order is the resolver's `resolutionOrder`.
 
-  `system` is offered only where a system signal exists to follow. There is no media
-  feature for how far away a person is sitting or how tightly they want things
-  packed, so density and distance are chosen outright — which is also why the
-  stylesheet emits a media query for three of the five and not all of them.
+  `system` is offered only where a media feature exists: theme, contrast and motion.
+  Density and distance are chosen outright.
   """
   @spec modifiers() :: [{String.t(), [String.t()]}]
   def modifiers do
@@ -78,30 +75,20 @@ defmodule PluteusWeb.Layouts do
   end
 
   @doc """
-  Puts a principal's contexts where the stylesheet is keyed and the first paint can
-  already be right, rather than leaving the page to be corrected once a script runs.
+  Puts a principal's contexts on the document root, so the first paint is right.
 
   Two attributes per modifier where the intent is an outright choice, one where it is
-  `system`. A.10.1 requires both the resolved value and the intent, and the server can
-  resolve every intent but that one: `system` means a media feature decides, and a media
-  feature is a fact about the browser.
+  `system`. A.10.1 requires both the resolved value and the intent. The server resolves
+  every intent except `system`, which a media feature decides in the browser.
 
-  So a `system` intent renders `data-<modifier>-intent` and no `data-<modifier>`, which
-  is what lets the generated stylesheet answer. Its fallbacks are scoped
-  `:root:not([data-<modifier>])`, so the resolved attribute's absence is the condition
-  they wait on, and rendering one would switch them off with nothing in their place.
+  A `system` intent renders `data-<modifier>-intent` and no `data-<modifier>`. The
+  stylesheet's fallbacks are scoped `:root:not([data-<modifier>])`.
 
-  An outright intent renders both, including where it names the modifier's default
-  context. That attribute matches no rule — the default is what `:root` already holds —
-  and matching nothing is not the same as doing nothing: it is what takes the media
-  query out of force. Choosing dark on a machine set to light is exactly that request,
-  and dropping `data-theme="dark"` for being the default would let the machine overrule
-  the person.
+  An outright intent renders both, including where it names the default context. The
+  attribute overrides a media query: `data-theme="dark"` on a machine set to light.
 
-  `data-stored` names the modifiers the store answers for, so the script knows which
-  ones it must not read out of shared storage. `data-declared` names the one the device
-  declares, and both attributes are absent until it has, since §4.4 leaves an undeclared
-  surface undetermined.
+  `data-stored` names the modifiers the store answers for. `data-declared` names the one
+  the device declares. Both are absent until it has one (§4.4).
   """
   @spec context_attributes(%{String.t() => String.t()}, String.t() | nil) ::
           [{String.t(), String.t()}]
@@ -129,27 +116,19 @@ defmodule PluteusWeb.Layouts do
   @doc """
   Renders the controls for A.1.6's five context modifiers.
 
-  Each is a radio group rather than a cycling button: a person choosing a context
-  needs to see which one is in force and what the alternatives are, and a toggle that
-  reveals its states only by being pressed does not say. A.9.4 keeps this out of a
-  listbox, since every row is an action.
+  Each is a radio group (A.9.4).
 
-  The buttons write the resolved value and the intent onto the document root, which
-  is where the generated stylesheet's scopes are keyed and where they survive a live
-  navigation.
+  The buttons write the resolved value and the intent onto the document root.
 
-  A stored modifier's pressed state is rendered rather than scripted, so the control
-  states the person's own choice in the first paint. A modifier the store does not hold
-  has none to render and the script sets it once the document exists.
+  A stored modifier's pressed state is rendered on the server. The script sets the
+  pressed state of any other modifier once the document exists.
   """
   attr :contexts, :map,
     required: true,
     doc: "the intent each stored modifier carries, as `PluteusWeb.Contexts` assembles it"
 
-  # §17.7 turns focus restoration on a focusable's own identity, and the chrome draws
-  # these twice — once in the rail and once in the top bar — so the same control appears
-  # at two identities in one document and each needs its own. Where there is only one set
-  # on the page, there is nothing to tell apart and the default says so.
+  # Focus restoration (§17.7) keys on the control's identity. The chrome draws this set in
+  # two places, so each carries its own `at`.
   attr :at, :string, default: "page", doc: "which of the page's control sets this is"
 
   def context_controls(assigns) do
