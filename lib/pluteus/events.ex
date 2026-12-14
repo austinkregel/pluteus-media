@@ -2,10 +2,9 @@ defmodule Pluteus.Events do
   @moduledoc """
   Reads and writes over what each principal has done.
 
-  §11.2 scopes events to the principal and forbids exposing one principal's
-  events to another through any aggregate, recommendation surface, or resumption
-  list. Every read takes the principal whose events are being read as its first
-  argument, and none returns events across principals.
+  Events are scoped to the principal (§11.2). Every read takes the principal whose
+  events are being read as its first argument, and none returns events across
+  principals.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -53,7 +52,7 @@ defmodule Pluteus.Events do
   @doc """
   How many times one principal has played one res.
 
-  §11.1 makes play count a count over events rather than a stored number.
+  Play count is a count over events (§11.1).
   """
   @spec play_count(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: non_neg_integer()
   def play_count(principal_id, res_id, type) do
@@ -103,17 +102,14 @@ defmodule Pluteus.Events do
   Takes the session's own facts and nothing else: the device, the position and its
   unit, when it was reported, the session's sequence and whether it was playing.
 
-  **The whole extent is read from the catalog, never from the report.** [spec-10]
-  §13.2 measures its floor and ceiling against it, so a session that named its own
-  extent could decide what counts as finished. spec-01 §8.4's recorded figure is
-  the deployment's, and a res with none in the position's unit raises.
+  **The whole extent is read from the catalog, never from the report** ([spec-10]
+  §13.2). spec-01 §8.4's recorded figure is used, and a res with none in the position's
+  unit raises.
 
-  A report is stored with the `reported_at` and `sequence` it was made with, so one
-  flushed from an offline queue is weighed by §13.3 against its contemporaries.
+  A report is stored with the `reported_at` and `sequence` it was made with (§13.3).
 
   A position above the ceiling is not kept. The res is recorded as *completed*
-  (spec-01 §11.3) once for each time it is finished, and every position held for it is
-  cleared.
+  (spec-01 §11.3), and every position held for it is cleared.
   """
   @spec report_position(map()) ::
           {:ok, ResumePosition.t()}
@@ -139,9 +135,7 @@ defmodule Pluteus.Events do
   @doc """
   Every position a principal's devices hold for one res.
 
-  §13.3 keeps both where two sessions are playing one res at once, each attributed
-  to its device, so a surface that needs to say where each of them is asks for all
-  of them.
+  Two sessions playing one res each keep their position (§13.3).
   """
   @spec positions_for(Ecto.UUID.t(), Ecto.UUID.t()) :: [ResumePosition.t()]
   def positions_for(principal_id, res_id) do
@@ -182,9 +176,8 @@ defmodule Pluteus.Events do
   # Clears this principal's positions for the res on every device, except one reported after
   # this report, which belongs to a later sitting.
   #
-  # A session goes on reporting through the credits, so one finish arrives as several
-  # reports past the ceiling. Only the first is recorded: it clears a position, or the res
-  # was never completed before.
+  # A completed event is recorded when this clears a position or no completion is recorded
+  # yet.
   defp consumed(report) do
     {:ok, _finished} =
       Repo.transaction(fn ->
@@ -210,9 +203,8 @@ defmodule Pluteus.Events do
     {:discarded, :consumed}
   end
 
-  # spec-01 §8.4's figure for the res, in the unit the session reported its
-  # position in. A category that keeps no position never reaches this, so a
-  # photograph needs no extent to be reported against.
+  # spec-01 §8.4's figure for the res, in the unit the session reported its position in. A
+  # category that keeps no position never reaches this.
   defp extent(res_id, unit) do
     case Addressing.get_extent(res_id, unit) do
       nil -> nil
@@ -220,9 +212,8 @@ defmodule Pluteus.Events do
     end
   end
 
-  # A res being played has a category, because placement writes one (spec-04 §6.3)
-  # and §13.2's thresholds are per category. One without cannot be weighed, and a
-  # threshold chosen for it would be a value the registry does not hold.
+  # A res being played has a category (spec-04 §6.3), and §13.2's thresholds are per
+  # category.
   defp category!(res_id) do
     with work_id when not is_nil(work_id) <- Catalog.work_of(res_id),
          category when not is_nil(category) <-
