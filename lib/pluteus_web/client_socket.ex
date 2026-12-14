@@ -1,12 +1,9 @@
 defmodule PluteusWeb.ClientSocket do
   @moduledoc """
-  Authenticated as the native API is, because what it relays is the native
-  API's (spec-07 §5.2): forward authentication, read from the upgrade
-  request's headers. An app password is not a credential here. Phoenix
-  hands a socket only the request's `x-` headers, so the proxy's secret and
-  identity headers must be named with that prefix; a deployment configured
-  otherwise could never authenticate a socket, and is refused at connect
-  rather than left refusing every client in silence.
+  Authenticated by forward authentication, read from the upgrade request's headers
+  (spec-07 §5.2). An app password is not a credential here. Phoenix hands a socket only
+  the request's `x-` headers, so the proxy's secret and identity headers must carry that
+  prefix. A deployment configured otherwise is refused at connect.
   """
 
   use Phoenix.Socket
