@@ -3,20 +3,16 @@ defmodule Pluteus.Browse.Alike do
   What tells apart results that resolve to one name ([spec-10] §6.2's second slot,
   criterion 14).
 
-  LRM asks that homonymy be avoided, and where the catalog holds a homonym the interface
-  resolves it: two holdings shown as "Pride and Prejudice" beside each other are a
-  question the list has to answer. The parenthetical is the first fact the catalog
-  records that differs between every one of them — what kind of thing each is, what it
-  is held as, when it was made, who it is by — because that is the fact a person would
-  reach for to say which they meant.
+  Where the catalog holds a homonym, two holdings shown as "Pride and Prejudice" beside
+  each other are told apart. The parenthetical is the first fact the catalog records that
+  differs between every one of them: what kind of thing each is, what it is held as, when
+  it was made, or who it is by.
 
-  Where nothing recorded tells them apart the parenthetical says so. Inventing a
-  difference, or numbering them by position, would be a disambiguator that disambiguates
-  nothing, and two holdings nothing tells apart are what spec-03's duplicate decisions
-  exist for.
+  Where nothing recorded tells them apart, the parenthetical says so. Nothing is invented
+  and no position is numbered. Two holdings nothing tells apart are for spec-03's
+  duplicate decisions.
 
-  The names compared are those of the results a surface lists, which are the ones a
-  person has in front of them to confuse.
+  The names compared are those of the results a surface lists.
   """
 
   alias Pluteus.Representation.ComposedName
