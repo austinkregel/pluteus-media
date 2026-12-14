@@ -298,10 +298,9 @@ defmodule Pluteus.Design.Glyph do
   @doc """
   A sheet's ribbon form: the silhouette, and the silhouette inset, wound the other way.
 
-  Insetting a folded corner is the part worth stating. Every edge moves in by `by`, and
-  the fold's diagonal moves perpendicular — so the fold's leg shrinks by `by·(2 − √2)`
-  rather than by `by`, and an inner fold computed as `fold - by` would leave the
-  diagonal out of parallel with the outer one.
+  Every edge moves in by `by`, and the fold's diagonal moves perpendicular — so the
+  fold's leg shrinks by `by·(2 − √2)` rather than by `by`, and an inner fold computed
+  as `fold - by` would leave the diagonal out of parallel with the outer one.
   """
   @spec sheet_ribbon(
           number(),
