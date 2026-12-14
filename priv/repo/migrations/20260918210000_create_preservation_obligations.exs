@@ -5,8 +5,7 @@ defmodule Pluteus.Repo.Migrations.CreatePreservationObligations do
   @decisions ~w(same_holding distinct)
 
   def change do
-    # spec-01 §5.5: every asset carries at least one role. Deferred, since the
-    # roles are written after the asset in the same transaction.
+    # spec-01 §5.5: every asset carries at least one role. The trigger is deferred to commit.
     execute(
       """
       CREATE FUNCTION asset_must_have_role() RETURNS trigger AS $$
@@ -33,8 +32,7 @@ defmodule Pluteus.Repo.Migrations.CreatePreservationObligations do
     )
 
     # spec-03 §4.3. The proof that a recompression reproduces the original it
-    # replaces. Both references are to res, not to assets, because the
-    # original's asset row is purged in time and this record must outlive it.
+    # replaces. Both references are to res, not to assets; asset rows are purged over time.
     create table(:reconstructions, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :original_id, references(:res, type: :uuid, on_delete: :nothing), null: false
@@ -54,8 +52,8 @@ defmodule Pluteus.Repo.Migrations.CreatePreservationObligations do
     create index(:reconstructions, [:recompression_id])
 
     # spec-03 §8. A candidate is a pair and a signal; a decision is a person's.
-    # The pair is stored in one order so that detecting it again finds the row
-    # already there, decided or not, instead of raising it a second time.
+    # The pair is stored in one order, so detecting it again finds the existing row,
+    # decided or not.
     create table(:duplicate_candidates, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :left_id, references(:res, type: :uuid, on_delete: :nothing), null: false
