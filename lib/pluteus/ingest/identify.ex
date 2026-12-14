@@ -1,22 +1,18 @@
 defmodule Pluteus.Ingest.Identify do
   @moduledoc """
-  Decides what stored bytes are, from the bytes and nothing else (spec-04 §5).
+  Identifies stored bytes (spec-04 §5).
 
-  The file's name is consulted once, and only to recognize a companion, which is
-  decided before anything else so that album art never reaches placement as a
-  photograph, nor lyrics as a document (§4.6). Where a name alone cannot say
-  what a companion is, the file's first bytes decide: an `.nfo` holding markup
-  is a media manager's metadata, and one holding a release's notes is a
-  description.
+  The file name is used only to recognise a companion, which is decided first (spec-04
+  §4.6). Where the name does not decide it, the first bytes do: an `.nfo` holding markup
+  is a media manager's metadata, and one holding a release's notes is a description.
 
-  A container is read for what it holds, and a metadata document the registry names inside
-  one is read here as an embedded tag (§6.9 criterion 35). It describes the container
-  rather than being content of it, so it is neither a companion nor a page, and a document
-  the registry does not name is content.
+  A container is read for what it holds. A metadata document the registry names inside
+  one is read as an embedded tag (spec-04 §6.9, criterion 35). It is neither a companion
+  nor a page. A document the registry does not name is content.
 
-  Essence is decided per content stream. Embedded cover art, data streams,
-  timecode tracks and attachments accompany the media and are not counted, so
-  an MP3 carrying a JPEG of its sleeve is as lossy as its audio and no more.
+  Essence is decided per content stream. Embedded cover art, data streams, timecode
+  tracks and attachments are not counted. An MP3 with embedded cover art has the essence
+  of its audio.
   """
 
   alias Pluteus.Formats
@@ -43,11 +39,8 @@ defmodule Pluteus.Ingest.Identify do
     do: identify(acquisition, Storage.path(acquisition.location))
 
   @doc """
-  The same, of a file read where it lies rather than at its location.
-
-  §4.3 moves a file out of the inbox once the deployment takes it, and what it is has to
-  be known before that: a file nothing can say the category of is one the household still
-  has to deal with, and it deals with it where it put it (§6.3).
+  The same, of a file read where it lies rather than at its location, such as a file still
+  in the inbox (spec-04 §4.3).
   """
   @spec identify(Acquisition.t(), Path.t()) :: {:ok, map()} | {:error, {String.t(), map()}}
   def identify(%Acquisition{} = acquisition, path) do
@@ -77,8 +70,8 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  # §5.1. PRONOM answers first; a deployment signature answers what it leaves
-  # unknown, from the content at a stated offset.
+  # PRONOM identifies first (spec-04 §5.1). A deployment byte signature answers where PRONOM
+  # returns UNKNOWN.
   defp format(path) do
     case Formats.identify_file(path) do
       {:ok, format} ->
@@ -99,23 +92,19 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  # A document or plain text file is not a container, and ffprobe says so by
-  # failing. That is the expected answer for a format the registry knows carries
-  # no streams. For anything else a failure means the bytes do not decode.
+  # ffprobe fails on a format with no streams. For any other format a failure means the
+  # bytes do not decode.
   defp probe(path, format, companion_kind) do
     case Probe.probe_file(path) do
       {:ok, probe} ->
         {:ok, probe}
 
       {:error, {:ffprobe, status, output}} ->
-        # A format the registry knows carries no streams has nothing for ffprobe to read,
-        # and an archive is one of those: what it holds is read from its entries instead.
+        # A streamless format and an archive are not probed for streams. An archive's
+        # content is read from its entries.
         #
-        # A companion is the same case for a different reason: §4.6 decided what it is
-        # from its name and its first bytes, and a lyrics file or a media manager's
-        # document is not a thing ffprobe reads. It is still probed, because a cover's
-        # dimensions are read from the same answer, but failing to read one is not a
-        # failure to know what it is.
+        # A companion is probed for its dimensions where ffprobe reads them. A failed probe
+        # does not fail identification of a companion (spec-04 §4.6).
         if companion_kind || Registry.streamless_format(format) ||
              Registry.archive_format(format),
            do: {:ok, nil},
@@ -154,8 +143,7 @@ defmodule Pluteus.Ingest.Identify do
       get_in(stream, ["disposition", "attached_pic"]) != 1
   end
 
-  # "und" is ISO 639-2's code for a language not determined, which is a missing
-  # language and is recorded as one.
+  # "und" (ISO 639-2, undetermined) is recorded as no language.
   defp language(stream) do
     case get_in(stream, ["tags", "language"]) do
       nil -> nil
@@ -231,14 +219,12 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  # §5.3. An archive's format is any ZIP or any RAR, so the class is taken only where every
-  # entry of content is one a surface could render. An entry outside that names itself: a
-  # ZIP of holiday photographs becomes a comic issue a member corrects, but a ZIP holding
-  # an installer is not a holding this deployment knows how to be wrong about.
+  # spec-04 §5.3. An archive's format covers any ZIP or RAR. The class is taken only where
+  # every content entry is renderable. Otherwise the archive is recorded as unclassifiable,
+  # naming the entries.
   #
-  # §6.9 criterion 35. A metadata document the registry names is not content and is read
-  # here instead, as the embedded tags §6.3 weighs. An unnamed document is content, so an
-  # XML that names nothing the registry knows is weighed as a page would be and refused.
+  # spec-04 §6.9, criterion 35. A metadata document the registry names is read as embedded
+  # tags (§6.3). An unnamed document is content, and is checked as a page.
   defp corroborated(class, format, path) do
     case Container.read_file(path) do
       {:ok, %{content: [], documents: []}} ->
