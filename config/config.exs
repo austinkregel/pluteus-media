@@ -34,11 +34,6 @@ config :pluteus, Pluteus.Repo, parameters: [jit: "off"]
 # spec-07 §5.1: how often the change feed's release is advanced. A push to
 # sockets follows each advance, so this is also how long a change can wait
 # before a device hears of it.
-# [OPENSUBSONIC] apiKeyAuthentication: a client refused for offering a password
-# is told where a person can mint a key it would accept. A deployment with
-# nowhere to send them says nothing rather than somewhere wrong.
-config :pluteus, PluteusWeb.Subsonic.Response, help_url: nil
-
 config :pluteus, Pluteus.Changes.Release, start: true, interval: 1_000
 
 # Off by default. A release replaces `priv` rather than editing it underneath a running
@@ -234,8 +229,8 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
-# spec-07 §8. A client key travels in the query string, where the Subsonic
-# protocol puts it; it is kept out of the application's logs.
+# spec-07 §8. An app password, or a token made from one, travels in the query string,
+# where the Subsonic protocol puts it; it is kept out of the application's logs.
 config :phoenix, :filter_parameters, ["password", "apiKey", "p", "t", "s"]
 
 # Use Jason for JSON parsing in Phoenix
