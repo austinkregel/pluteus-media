@@ -209,23 +209,22 @@ defmodule Pluteus.Catalog do
   end
 
   @doc """
-  Brings a work into existence along with its first expression and manifestation.
+  Brings a work into existence along with its first expression and manifestation,
+  which §6.2 requires of it at commit.
 
-  All three are required at commit by §6.2, so they are written together, and
-  §6.1 requires each to be named, so the name is given to all three. They are
-  three separate nomens and diverge from that point on: retitling the expression
-  leaves the work's title alone.
+  Each is given the name as a nomen of its own. The expression is given
+  `expression_name` where there is one, as a film in one language is.
   """
-  @spec create_work(String.t() | map()) ::
+  @spec create_work(String.t() | map(), String.t() | map() | nil) ::
           {:ok, map()} | {:error, atom(), term(), map()}
-  def create_work(name) do
+  def create_work(name, expression_name \\ nil) do
     Multi.new()
     |> insert_entity(:work, :work, Work, %{})
     |> name_step(:work, name)
     |> insert_entity(:expression, :expression, Expression, fn %{work: work} ->
       %{work_id: work.id}
     end)
-    |> name_step(:expression, name)
+    |> name_step(:expression, expression_name || name)
     |> insert_entity(:manifestation, :manifestation, Manifestation, %{})
     |> name_step(:manifestation, name)
     |> embody_step()
@@ -272,22 +271,19 @@ defmodule Pluteus.Catalog do
   manifestation that already exists: a commentary carried in a film's
   container (§5.3).
 
-  The embodiment is an augmentation, which is what distinguishes this from
-  `add_expression_embodied_in/3`. There the new expression is another rendering
-  of the same work and so part of what the manifestation is of; here it is a
-  work of its own riding in someone else's manifestation, and it has no
-  manifestation anywhere that is its own.
+  The embodiment is an augmentation. The expression is given `expression_name` where
+  there is one.
   """
-  @spec create_work_embodied_in(Ecto.UUID.t(), String.t() | map()) ::
+  @spec create_work_embodied_in(Ecto.UUID.t(), String.t() | map(), String.t() | map() | nil) ::
           {:ok, map()} | {:error, atom(), term(), map()}
-  def create_work_embodied_in(manifestation_id, name) do
+  def create_work_embodied_in(manifestation_id, name, expression_name \\ nil) do
     Multi.new()
     |> insert_entity(:work, :work, Work, %{})
     |> name_step(:work, name)
     |> insert_entity(:expression, :expression, Expression, fn %{work: work} ->
       %{work_id: work.id}
     end)
-    |> name_step(:expression, name)
+    |> name_step(:expression, expression_name || name)
     |> Multi.insert(:embodiment, fn %{expression: expression} ->
       Embodiment.changeset(%Embodiment{}, %{
         expression_id: expression.id,
