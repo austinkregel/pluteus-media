@@ -77,10 +77,11 @@ defmodule PluteusWeb.Router do
     plug PluteusWeb.Device
   end
 
-  # spec-07 §3.2: the one surface exempt from forward authentication, where a
-  # client key is the request's authentication. The request must still have
+  # spec-07 §3.2: the one surface exempt from forward authentication, where an
+  # app password is the request's authentication. The request must still have
   # come through the proxy.
   pipeline :subsonic do
+    plug PluteusWeb.Subsonic.CrossOrigin
     plug PluteusWeb.Subsonic.Authenticate
   end
 
@@ -143,6 +144,9 @@ defmodule PluteusWeb.Router do
       # are a surface the chrome reaches from every other, and in this live session so
       # that reaching them keeps what is playing.
       live "/notices", NoticesLive, :index
+
+      # What a principal signs apps in with (spec-07 §3.2).
+      live "/account", AccountLive, :index
 
       # §12.1's primary surfaces, addressed beneath the work whose category names them
       # (§10.1). Under the work because a category is the work's.
@@ -266,6 +270,9 @@ defmodule PluteusWeb.Router do
 
     get "/:endpoint", SubsonicController, :dispatch
     post "/:endpoint", SubsonicController, :dispatch
+
+    # A browser's question before a cross-origin request, which the pipeline answers.
+    options "/:endpoint", SubsonicController, :dispatch
   end
 
   # Enable LiveDashboard in development
