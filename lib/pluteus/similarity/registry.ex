@@ -51,8 +51,7 @@ defmodule Pluteus.Similarity.Registry do
   def separation, do: Map.fetch!(fetch("components"), "separation")
 
   @doc """
-  How many songs' worth of the library's own spread steadies the spread of a component, so
-  that one of few songs is not taken to be consistent by chance.
+  How many songs' worth of the library's own spread steadies the spread of a component.
   """
   @spec steadying() :: pos_integer()
   def steadying, do: Map.fetch!(fetch("components"), "steadying")
