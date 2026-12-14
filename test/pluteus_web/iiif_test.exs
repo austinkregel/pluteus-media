@@ -8,9 +8,7 @@ defmodule PluteusWeb.IiifTest do
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
-  # Every test here encodes a sixteen-megapixel image and tiles it, which is minutes of
-  # work rather than seconds when the whole suite is competing for the same cores. The
-  # cost is stated rather than left to look like flakiness.
+  # Every test here encodes a sixteen-megapixel image and tiles it. That takes minutes.
   @moduletag timeout: 300_000
 
   import Pluteus.IngestFixtures
@@ -156,8 +154,7 @@ defmodule PluteusWeb.IiifTest do
       subject = a_large_scan(inbox)
       tiled!(subject)
 
-      # Level 0 offers exactly what it generated. This is outside the offer rather than
-      # a missing artefact.
+      # Level 0 offers exactly what it generated. This tile is outside that offer.
       assert conn
              |> get("/manifestations/#{subject}/iiif/7,7,13,13/13,13/0/default.jpg")
              |> Map.fetch!(:status) == 404
