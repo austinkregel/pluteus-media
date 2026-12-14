@@ -2,9 +2,8 @@ defmodule Pluteus.Catalog.WorkTypesTest do
   @moduledoc """
   spec-01 §6.5 and §17: which attributes are significant per category of work.
 
-  §17 names this registry as seed data and §6.5 carries its table. The table is the
-  spec's, every category placement can record has a type, and a type or a category the
-  registry omits raises rather than yielding a distance computed over nothing.
+  §17 names this registry as seed data; §6.5 carries its table. Every category placement
+  can record has a type. A type or category the registry omits raises.
   """
 
   use ExUnit.Case, async: true
@@ -52,12 +51,11 @@ defmodule Pluteus.Catalog.WorkTypesTest do
 
   describe "every category of work has a type" do
     test "the categories mapped are the categories the deployment records" do
-      # The category vocabulary lives in the registries placement and presentation read, so
-      # a category added there and not here would order its expressions by nothing.
+      # The category vocabulary is the continuity registry's.
       assert WorkTypes.categories() == Enum.sort(Continuity.Registry.categories())
 
-      # Presentation names only the categories it reserves a box for, so it is a subset: a
-      # cue sheet has no aspect ratio and is a category all the same.
+      # Presentation names only the categories with a reserved box. A cue sheet has no aspect
+      # ratio and is still a category.
       for category <- Presentation.Registry.categories_with_ratio() do
         assert category in WorkTypes.categories()
       end
