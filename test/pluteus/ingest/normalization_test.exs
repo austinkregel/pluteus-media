@@ -189,8 +189,7 @@ defmodule Pluteus.Ingest.NormalizationTest do
 
       # The sandbox never commits, so the checks the roles above deferred are still
       # pending and would fire on the flush below whatever moved the asset. Running
-      # them now leaves the reholding's own check as the only one outstanding, which
-      # is the one this test is about.
+      # them now leaves the reholding's own check as the only one outstanding.
       Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
       Repo.query!("SET CONSTRAINTS ALL DEFERRED")
 
