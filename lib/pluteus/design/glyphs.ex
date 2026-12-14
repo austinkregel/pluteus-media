@@ -555,7 +555,7 @@ defmodule Pluteus.Design.Glyphs do
   #
   # A.8.7: an A "is two diagonals and a crossbar, three strokes in three units", so this
   # cannot be letters at all. The point is what is described and the arcs are the
-  # describing, and they reduce in count at 16 rather than in weight (A.8.5).
+  # describing. The arcs reduce in count at 16 rather than in weight (A.8.5).
   defp draw("audio-description", 24) do
     [
       field: [Glyph.rect(2.25, 4.5, 19.5, 15, 1.875, 24)],
