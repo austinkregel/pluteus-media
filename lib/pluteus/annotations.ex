@@ -150,8 +150,8 @@ defmodule Pluteus.Annotations do
   end
 
   @doc """
-  The current derived body of one type on each of many targets, keyed by
-  target. A target with none is absent.
+  The current derived annotations of one type on any of many targets, as a query, for a
+  reader wanting a part of each body rather than the whole of it.
 
   Which derivation is current is decided among the runs over the same inputs as
   the targets asked about, rather than among every run the deployment has ever
@@ -160,24 +160,27 @@ defmodule Pluteus.Annotations do
   it over the whole table reads and orders every derivation held, on a page that
   asked about the sixty rows it is drawing.
   """
-  @spec current_bodies([Ecto.UUID.t()], String.t()) :: %{Ecto.UUID.t() => map()}
-  def current_bodies([], _body_type), do: %{}
-
-  def current_bodies(target_ids, body_type) do
+  @spec current([Ecto.UUID.t()], String.t()) :: Ecto.Query.t()
+  def current(target_ids, body_type) do
     asked = from a in Annotation, where: a.target_id in ^target_ids and a.body_type == ^body_type
 
     inputs =
       from d in Derivation, where: d.id in subquery(from(a in asked, select: a.derivation_id))
 
-    Map.new(
-      Repo.all(
-        from a in asked,
-          where: a.derivation_id in subquery(current_derivations(inputs)),
-          order_by: a.id,
-          select: {a.target_id, a.body}
-      )
-    )
+    from a in asked,
+      where: a.derivation_id in subquery(current_derivations(inputs)),
+      order_by: a.id
   end
+
+  @doc """
+  The current derived body of one type on each of many targets, keyed by
+  target. A target with none is absent.
+  """
+  @spec current_bodies([Ecto.UUID.t()], String.t()) :: %{Ecto.UUID.t() => map()}
+  def current_bodies([], _body_type), do: %{}
+
+  def current_bodies(target_ids, body_type),
+    do: Map.new(Repo.all(from a in current(target_ids, body_type), select: {a.target_id, a.body}))
 
   @doc """
   The current derived bodies of one type on each of many targets, kept apart by the tool
@@ -195,20 +198,39 @@ defmodule Pluteus.Annotations do
   def current_by_tool([], _body_type), do: %{}
 
   def current_by_tool(target_ids, body_type) do
-    asked = from a in Annotation, where: a.target_id in ^target_ids and a.body_type == ^body_type
-
-    inputs =
-      from d in Derivation, where: d.id in subquery(from(a in asked, select: a.derivation_id))
-
     Repo.all(
-      from a in asked,
+      from a in current(target_ids, body_type),
         join: d in Derivation,
         on: d.id == a.derivation_id,
         join: v in assoc(d, :tool_version),
-        where: a.derivation_id in subquery(current_derivations(inputs)),
-        order_by: a.id,
         select: {a.target_id, v.tool, v.version, a.body}
     )
+    |> by_tool()
+  end
+
+  @doc """
+  As `current_by_tool/2`, with each body cut down to the one key named. A body without the
+  key is absent.
+  """
+  @spec current_by_tool([Ecto.UUID.t()], String.t(), String.t()) :: %{
+          Ecto.UUID.t() => %{String.t() => %{version: String.t(), body: map()}}
+        }
+  def current_by_tool([], _body_type, _key), do: %{}
+
+  def current_by_tool(target_ids, body_type, key) do
+    Repo.all(
+      from a in current(target_ids, body_type),
+        join: d in Derivation,
+        on: d.id == a.derivation_id,
+        join: v in assoc(d, :tool_version),
+        where: fragment("jsonb_exists(?, ?)", a.body, ^key),
+        select: {a.target_id, v.tool, v.version, %{^key => fragment("?->?", a.body, ^key)}}
+    )
+    |> by_tool()
+  end
+
+  defp by_tool(rows) do
+    rows
     |> Enum.group_by(&elem(&1, 0))
     |> Map.new(fn {target, bodies} ->
       {target,
