@@ -9,19 +9,17 @@ defmodule PluteusWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
 
-    # A rendered surface may answer with no principal — the design language and §4.4's
-    # question are the household's — so identity is attached where the proxy
-    # named one rather than required of every request. Contexts follows it, because
-    # spec-10 §14.5's preferences are read per principal or not at all.
+    # A rendered surface may answer with no principal (the design language and §4.4's
+    # question). Identity is attached where the proxy named one. Contexts follows it:
+    # spec-10 §14.5's preferences are read per principal.
     plug PluteusWeb.Identify
     plug PluteusWeb.Contexts
     plug PluteusWeb.Surface
   end
 
-  # spec-07 §4.1: an entity URI answers with the interface where the request's `Accept`
-  # contains `text/html` and with the representation otherwise, at the same URI under the
-  # same authorization. `Negotiate` decides which before the session is read, and the
-  # session is read before the principal because it is what carries one to the socket.
+  # spec-07 §4.1: an entity URI answers with the interface where `Accept` contains
+  # `text/html`, and with the representation otherwise, at the same URI under the same
+  # authorization. `Negotiate` decides which before the session is read.
   pipeline :api do
     plug :accepts, ["json", "html"]
     plug PluteusWeb.Negotiate
@@ -30,15 +28,12 @@ defmodule PluteusWeb.Router do
     plug PluteusWeb.Surface
   end
 
-  # Every surface spec-10 §9 names is the requesting principal's own, so identity is
-  # required rather than attached where the proxy happened to name one: §9.2's
-  # Continue is a principal's resume list and §14.1 makes every surface state who it is
-  # acting as. `ForwardAuth` refuses a request carrying no principal, which `Identify`
-  # on the `:browser` pipeline does not, because the design language and
-  # §4.4's question are the household's.
+  # Every surface in spec-10 §9 is the requesting principal's, so identity is required
+  # (§9.2, §14.1). `ForwardAuth` refuses a request carrying no principal. The `:browser`
+  # pipeline's `Identify` does not.
   #
-  # Unlike `:api` this answers only HTML: a browse mode is not a res and has no
-  # representation to negotiate for.
+  # Unlike `:api`, this answers only HTML. A browse mode is not a res and has no
+  # representation.
   pipeline :interface do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -51,15 +46,13 @@ defmodule PluteusWeb.Router do
     plug PluteusWeb.Surface
     plug PluteusWeb.Declared
 
-    # After `Declared`, so a request that is about to be sent away to declare a surface
-    # does not enrol a device on the way.
+    # Runs after `Declared`, so a request redirected to declare a surface does not enrol a
+    # device.
     plug PluteusWeb.Device
   end
 
   # An entity URI, which answers both things §10.1 names. `Representation` answers the
-  # representation and halts; what survives it is a request for the interface, and the
-  # rest of this is `:interface`'s, so the page is a route of the same live session as
-  # every other surface.
+  # representation and halts; what survives is a request for the interface.
   pipeline :entity do
     plug :accepts, ["json", "html"]
     plug PluteusWeb.Negotiate
@@ -77,9 +70,8 @@ defmodule PluteusWeb.Router do
     plug PluteusWeb.Device
   end
 
-  # spec-07 §3.2: the one surface exempt from forward authentication, where an
-  # app password is the request's authentication. The request must still have
-  # come through the proxy.
+  # The one surface exempt from forward authentication (spec-07 §3.2). An app password
+  # authenticates the request. The request must still come through the proxy.
   pipeline :subsonic do
     plug PluteusWeb.Subsonic.CrossOrigin
     plug PluteusWeb.Subsonic.Authenticate
@@ -93,13 +85,11 @@ defmodule PluteusWeb.Router do
   scope "/", PluteusWeb do
     pipe_through :browser
 
-    # The design language, rendered. It is not at `/`, which is the catalogue's own
-    # address: a reference for the people building the interface is not what a person
-    # opening the deployment is looking for.
+    # The design language, rendered. It is not at `/`, the catalogue's address.
     get "/design", PageController, :home
 
-    # [spec-10] §4.4's declaration. A surface is not a res, so §10.1 gives it a path of
-    # its own rather than this being a second address for something that has one.
+    # Surface declaration (spec-10 §4.4). A surface is not a res and has a path of its own
+    # (§10.1).
     get "/surface", SurfaceController, :ask
     post "/surface", SurfaceController, :declare
   end
@@ -110,57 +100,47 @@ defmodule PluteusWeb.Router do
     post "/onboarding", OnboardingController, :create
   end
 
-  # §9.2's modes. One LiveView answers every mode with the mode as its `live_action`, so a
-  # mode gaining a surface is a route rather than another page. Only a mode with an
-  # address has a route: a route to an unbuilt one would answer nothing, so the chrome
-  # renders a mode with none disabled, carrying the reason instead (§17.3).
+  # §9.2's modes. One LiveView answers every mode, with the mode as its `live_action`.
+  # Only a mode with an address has a route. The chrome renders a mode with no address
+  # disabled, with the reason (§17.3).
   #
-  # The live session carries only the session shape `PluteusWeb.Interface` owns. The
-  # identity hook is declared by `PluteusWeb.surface/0` rather than here, so it holds
-  # however a surface was reached.
+  # The live session carries the shape `PluteusWeb.Interface` owns. The identity hook is
+  # declared by `PluteusWeb.surface/0`.
   #
-  # Every interface surface is in this one session, which is what makes moving between
-  # them a live navigation rather than a page load — and so what keeps the transport
-  # playing while a person goes from a mode to a holding to its player.
+  # Every interface surface is in this one session, so moving between them is a live
+  # navigation, not a page load.
   live_session :interface, session: {PluteusWeb.Interface, :session, []} do
     scope "/", PluteusWeb do
       pipe_through :interface
 
-      # §9.2's modes. One LiveView for all of them, because a mode differs in what it
-      # selects rather than in what it is, and the segment is the registry's name for it
-      # so a mode gaining a surface is a route and a selection.
+      # §9.2's modes. One LiveView serves them all. The segment is the registry's name for
+      # the mode.
       for {mode, at} <- PluteusWeb.Chrome.addressed(),
           PluteusWeb.Native.collection_at(String.split(at, "/", trim: true)) == nil do
         live at, BrowseLive, :"#{mode}"
       end
 
-      # §9.5's search, a surface of its own over the same selection. In this live session
-      # so that reaching it from a mode is a navigation that keeps what is playing.
+      # §9.5's search, a surface over the same selection. In this live session, reaching it
+      # is a navigation.
       live "/search", BrowseLive, :search
 
-      # spec-10 Annex A.8.1 puts half of the vendored glyph set's licence obligation
-      # beside the files and the other half in the interface, and a corpus's terms may
-      # require its credit be shown where its data is used (spec-05 §6.4). So the notices
-      # are a surface the chrome reaches from every other, and in this live session so
-      # that reaching them keeps what is playing.
+      # Annex A.8.1 places part of the vendored glyph licence obligation in the interface,
+      # and spec-05 §6.4 may require a corpus's credit be shown where its data is used.
       live "/notices", NoticesLive, :index
 
       # What a principal signs apps in with (spec-07 §3.2).
       live "/account", AccountLive, :index
 
-      # §12.1's primary surfaces, addressed beneath the work whose category names them
-      # (§10.1). Under the work because a category is the work's.
-      #
-      # A segment here that no category is presented at would be a route to nothing, so
-      # the list is the registry's rather than this file's.
+      # §12.1's primary surfaces, addressed beneath the work (§10.1). The segments come from
+      # the registry.
       for surface <- PluteusWeb.Native.surfaces() do
         live "/works/:id/#{surface}", SurfaceLive, :"#{surface}"
       end
     end
 
-    # §9.1's entity URIs, for the kinds that answer an interface. The representation is
-    # answered by the pipeline and halted there, so what reaches these is a request for
-    # the page. The kind is fixed by the path, as §9.1 requires.
+    # Entity URIs for the kinds that answer an interface (§9.1). The pipeline halts
+    # representation requests, so these routes receive page requests. The kind is fixed by
+    # the path.
     scope "/", PluteusWeb do
       pipe_through :entity
 
@@ -168,14 +148,12 @@ defmodule PluteusWeb.Router do
         live "/#{path}/:id", EntityLive, :show
       end
 
-      # §16.1 puts this on every surface, so it is reached from the chrome without the
-      # page being torn down. spec-07 §4.1 makes it a resource too, which the pipeline
-      # answers before this route is reached.
+      # The findings surface (§16.1). The pipeline answers its resource form (spec-07 §4.1)
+      # before this route.
       live "/findings", FindingsLive, :index
 
-      # A mode addressed where a kind's collection is: §9.2's Places at `/places`, every
-      # place as spec-07 §4.1 lists them. The pipeline answers the collection, and the
-      # mode is what a request for the interface reaches.
+      # A mode at a kind's collection address: §9.2's Places at `/places`. The pipeline
+      # answers the collection's representation; the mode is the interface.
       for {mode, at} <- PluteusWeb.Chrome.addressed(),
           PluteusWeb.Native.collection_at(String.split(at, "/", trim: true)) != nil do
         live at, BrowseLive, :"#{mode}"
@@ -183,8 +161,8 @@ defmodule PluteusWeb.Router do
     end
   end
 
-  # §9.1's entity URIs. The kind is fixed by the path, so an identifier
-  # belonging to another kind is not found rather than redirected.
+  # Entity URIs (§9.1). The kind is fixed by the path; an identifier of another kind is not
+  # found.
   scope "/", PluteusWeb do
     pipe_through :api
 
@@ -195,9 +173,8 @@ defmodule PluteusWeb.Router do
         get "/#{path}", EntityController, :index, assigns: %{kind: kind}
       end
 
-      # A kind §9.1 names has its one address above, where the representation is
-      # answered by the pipeline and the page by the route. A kind that answers no
-      # interface has only the representation, so it keeps its own route.
+      # A kind that answers an interface has its address above: the pipeline answers the
+      # representation and the route the page. Other kinds keep their own route.
       unless PluteusWeb.Native.negotiates?(kind) do
         get "/#{path}/:id", EntityController, :show, assigns: %{kind: kind}
       end
@@ -205,26 +182,23 @@ defmodule PluteusWeb.Router do
       delete "/#{path}/:id", EntityController, :delete, assigns: %{kind: kind}
       post "/#{path}/:id/categories", WriteController, :categorize, assigns: %{kind: kind}
 
-      # spec-01 §6.5's attributes are a work's and an expression's, and no other kind's.
+      # Attributes apply to works and expressions (spec-01 §6.5).
       if kind in [:work, :expression] do
         post "/#{path}/:id/attributes", WriteController, :revise_attributes,
           assigns: %{kind: kind}
       end
 
-      # [spec-10] §11.1. Inside this comprehension so the kind stays fixed by the
-      # path, as §9.1 requires of every entity URI.
+      # Presentation assets (spec-10 §11.1). The kind is fixed by the path (§9.1).
       get "/#{path}/:id/presentation/:profile", PresentationController, :show,
         assigns: %{kind: kind}
 
-      # §12.1's page reader asks for one page of a container of pages. The page is the
-      # ordinal that identifies the artefact rather than a parameter of the request, so
-      # it is a segment: one address per page, as §10.1 gives one address per res.
+      # One page of a container of pages (§12.1). The page is a segment: one address per
+      # page.
       get "/#{path}/:id/presentation/:profile/:page", PresentationController, :show,
         assigns: %{kind: kind}
 
-      # §11.2's tiled pyramid, under the IIIF Image API grammar. The grammar's own
-      # segments are the route, so a viewer that already speaks it needs to know
-      # nothing about this deployment but the identifier.
+      # Tiled pyramid under the IIIF Image API grammar (§11.2). The grammar's segments are
+      # the route.
       get "/#{path}/:id/iiif/info.json", IiifController, :information, assigns: %{kind: kind}
 
       get "/#{path}/:id/iiif/:region/:size/:rotation/:quality", IiifController, :tile,
@@ -242,14 +216,12 @@ defmodule PluteusWeb.Router do
 
     get "/changes", ChangeController, :index
 
-    # §11.2's platform class, which every member reads. The consumption class has
-    # no route: §11.3 forbids the two to share a representation, and each
-    # principal reaches its own consumption through its own surfaces.
+    # Platform class (§11.2). The consumption class has no route (§11.3); each principal
+    # reaches it through its own surfaces.
     get "/platform-events", PlatformEventController, :index
 
-    # The index is both a resource and §16.1's surface, so it shares one address the way
-    # an entity URI does and the pipeline answers the representation. One finding is a
-    # resource and nothing else, so it keeps its own route.
+    # The index is a resource and §16.1's surface, sharing its address with the pipeline's
+    # representation. A finding is a resource only, with its own route.
     get "/findings/:id", FindingController, :show
     post "/findings/:id/clearing", WriteController, :clear_finding
 
@@ -257,10 +229,8 @@ defmodule PluteusWeb.Router do
     post "/devices", DeviceController, :create
     delete "/devices/:id", DeviceController, :delete
 
-    # [spec-10] §14.5's preferences, which are the requesting principal's and no
-    # other's. The path carries no principal, so there is no request that names
-    # another's and none to refuse, as spec-07 §4.5 requires: a refusal would itself
-    # confirm what it refused.
+    # Preferences (spec-10 §14.5) are the requesting principal's. The path carries no
+    # principal (spec-07 §4.5).
     get "/preferences", PreferenceController, :index
     put "/preferences", PreferenceController, :update
   end
