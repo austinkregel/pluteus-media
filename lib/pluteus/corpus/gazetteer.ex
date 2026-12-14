@@ -3,11 +3,10 @@ defmodule Pluteus.Corpus.Gazetteer do
   Answers a coordinate from the GeoNames snapshot the household holds (spec-05 §9.7).
 
   **Nothing leaves the house** (criterion 31). Every answer is read from the corpora's own
-  database, and a coordinate is the sharpest disclosure there is (§14): where a member of
-  the household stood.
+  database.
 
-  The answer is the nearest populated places and how far each is, which is a resemblance
-  (§9.7). What it supports is decided by `Pluteus.Matching.Places`; this module only reads.
+  The answer is the nearest populated places and how far each is (§9.7).
+  `Pluteus.Matching.Places` decides what it supports.
   """
 
   alias Pluteus.Corpus.Repo
@@ -29,8 +28,7 @@ defmodule Pluteus.Corpus.Gazetteer do
   The nearest places answering a coordinate, nearest first: at most `count`, none further
   than `within` metres, and only those whose feature code is among `codes`.
 
-  The position index holds every populated place, so the codes are a filter on its scan
-  rather than a part of the index: a change to which codes answer needs no migration.
+  The codes filter the scan of the position index, which holds every populated place.
   """
   @spec nearest(float(), float(), %{
           answering_codes: [String.t()],
@@ -92,7 +90,7 @@ defmodule Pluteus.Corpus.Gazetteer do
   @doc """
   Where each of many places the gazetteer holds is, by its identifier: its latitude and
   longitude as the publisher states them. A place the snapshot does not hold is absent
-  from the answer rather than placed anywhere.
+  from the answer.
   """
   @spec positions([pos_integer()]) :: %{pos_integer() => {float(), float()}}
   def positions([]), do: %{}
