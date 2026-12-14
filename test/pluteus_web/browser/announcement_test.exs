@@ -61,8 +61,8 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
 
       assert said(browser) == "Cleared."
 
-      # Clearing one re-renders its group, which closes again, so it is opened as before.
-      # Nothing here touches the region being watched.
+      # Clearing one re-renders its group, which closes again. The watched region is not
+      # touched.
       Browser.click(browser, "#records-normalize-#{@kind}-summary")
       Browser.await(browser, ~s|return document.querySelector("#clear-#{two.id}")|)
 
