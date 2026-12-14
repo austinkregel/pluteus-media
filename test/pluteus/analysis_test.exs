@@ -338,10 +338,8 @@ defmodule Pluteus.AnalysisTest do
 
     test "a measurement the tool ran for and left undefined is recorded too",
          %{inbox: inbox, actor: actor} do
-      # spec-10 §5.2 has no state for a field whose tool ran and produced nothing:
-      # a derivation exists, so *not yet examined* is false, and *attempted,
-      # failed* may not be reported without a finding. Recording the omission is
-      # what makes the condition reach a person rather than read as unexamined.
+      # spec-10 §5.2: a tool that ran and produced no value for a field is recorded as an
+      # omission.
       ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
       {:ok, description} = Analysis.describe(AnalysisTools.Undefined)
