@@ -168,8 +168,8 @@ defmodule PluteusWeb.Browser.CollectionTest do
     )
   end
 
-  # Photographs placed from the inbox, by default each with the derivative the grid asks
-  # for already made, so what loads is the image a person would see rather than an absence.
+  # Photographs placed from the inbox. By default each has the derivative the grid asks for
+  # already made.
   defp photographs(shapes \\ @shapes, options \\ []) do
     inbox = inbox!()
     prefix = unique_prefix()
