@@ -21,11 +21,8 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
 
   @selector_types ~w(temporal spatial spatiotemporal text_position text_quote page)
 
-  # §8.5. A selector is valid only where its coordinate space is stable. Duration
-  # is an expression attribute, so a temporal selector against a work is
-  # meaningless wherever two cuts of differing runtime exist. Resolution differs
-  # per scan, which bounds a spatial selector at manifestation. Pagination is a
-  # manifestation attribute on the same reasoning: another edition repaginates.
+  # §8.5. Temporal, spatiotemporal, text_position and text_quote selectors apply at the
+  # content levels; spatial and page selectors apply at the carrier levels.
   @content ~w(expression manifestation item digital_item)
   @carrier ~w(manifestation item digital_item)
 
@@ -38,9 +35,8 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
     {"page", @carrier}
   ]
 
-  # Each selector type populates exactly one combination of column groups. The
-  # check makes every other combination unrepresentable, which is what keeps the
-  # set in §8.3 closed rather than conventional.
+  # Each selector type populates exactly one combination of column groups (§8.3). The
+  # check rejects every other combination.
   @groups [
     {:temporal, ~w(start_ms end_ms), ~w(temporal spatiotemporal)},
     {:spatial, ~w(x_percent y_percent width_percent height_percent), ~w(spatial spatiotemporal)},
@@ -51,10 +47,8 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
 
   @text_units ~w(character word)
 
-  # §8.4 requires normalized position to be derived from the extent rather than
-  # stored. The extent therefore has to be recorded somewhere, and it belongs on
-  # the res whose coordinate space it measures. Keying on the unit lets one res
-  # carry several: a scan is both 312 pages and 480000 characters of transcript.
+  # §8.4: normalized position is derived from the extent, not stored. An extent is held on
+  # the res whose coordinate space it measures, keyed by unit, so one res can carry several.
   @extent_units ~w(millisecond character word page)
 
   def change do
@@ -89,9 +83,8 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
     create table(:addresses, primary_key: false) do
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
-      # Denormalized from res so that level validity is a check constraint rather
-      # than a trigger. The composite foreign key added below is what keeps it
-      # honest: it cannot disagree with the row it names.
+      # Copied from res. The composite foreign key added below ensures it matches the
+      # row it names.
       add :target_kind, :string, null: false
 
       add :selector_type, :string, null: false
@@ -157,8 +150,8 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
              check: "start_offset IS NULL OR (start_offset >= 0 AND end_offset >= start_offset)"
            )
 
-    # Percentages, not pixels. A region that ran off the edge of the frame would
-    # address nothing, so the bound is on the far corner rather than the origin.
+    # Percentages, not pixels. The bound applies to the far corner: x plus width and y plus
+    # height stay within 100.
     create constraint(:addresses, :spatial_region_lies_within_the_frame,
              check: """
              x_percent IS NULL OR (
@@ -174,8 +167,7 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
              check: "page_number IS NULL OR page_number >= 1"
            )
 
-    # A quote anchor without its quote addresses nothing; the surrounding
-    # context is optional because a sufficiently distinctive quote needs none.
+    # Prefix and suffix are held only with an exact quote.
     create constraint(:addresses, :quote_context_accompanies_a_quote,
              check: "quote_exact IS NOT NULL OR (quote_prefix IS NULL AND quote_suffix IS NULL)"
            )
