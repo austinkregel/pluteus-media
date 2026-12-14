@@ -4,13 +4,9 @@ defmodule PluteusWeb.Surfaces.Reader do
 
   Three columns. What the publication is, what it divides into and what it is held as;
   the text itself at A.3.6's settings; and what people have marked in it. §12.3's
-  position is counted in pages, which is the unit §20 holds this medium's seek
-  granularity in, and the share of the whole is stated beside it because a page number
-  says nothing about how much of a book is left.
+  position is counted in pages (§20), and the share of the whole is stated beside it.
 
-  The name sits at the head of the column rather than in a band over the whole surface:
-  a reading is the one surface whose width is the medium's, and a band would take a line
-  of it from every column to say what one column already says.
+  The name sits at the head of the column, not in a band over the surface.
 
   A copy is chosen by naming it, not by addressing it: the surface is the work's, and
   §10.1 gives the manifestation no second address to read it at. So the choice is a
@@ -116,8 +112,8 @@ defmodule PluteusWeb.Surfaces.Reader do
   end
 
   # Who it credits and when it was issued, in one line under the name. Each part is
-  # there where the catalog holds it: a publication nobody is credited on says the year
-  # alone rather than an empty space before it.
+  # there where the catalog holds it. A publication nobody is credited on says the year
+  # alone.
   defp said(credited, nil), do: Enum.map_join(credited, ", ", &Words.isolated/1)
   defp said([], stated), do: stated
 
@@ -308,9 +304,8 @@ defmodule PluteusWeb.Surfaces.Reader do
     """
   end
 
-  # A mark names whoever made it, because spec-02 §10 makes an authored annotation the
-  # household's and one nobody can attribute is a passage anyone might have to answer
-  # for. A principal with no person recorded is still the one who marked it.
+  # A mark names whoever made it (spec-02 §10). A principal with no person recorded is
+  # still the one who marked it.
   defp marked_by(%{by: nil, marked_at: at}), do: "Marked #{said_date(at)}"
 
   defp marked_by(%{by: name, marked_at: at}),
@@ -318,9 +313,8 @@ defmodule PluteusWeb.Surfaces.Reader do
 
   defp said_date(%DateTime{} = at), do: Calendar.strftime(at, "%-d %B %Y")
 
-  # What stands in the text's place, said about the copy rather than about whatever went
-  # looking for it. A clause per state and no catch-all, so a state added to §5.2 and not
-  # worded here fails rather than leaving the page blank.
+  # What stands in the text's place, said about the copy. A clause per state, with no
+  # catch-all.
   defp missing({:absent, "not_held"}), do: "No text is held for this."
   defp missing({:absent, "not_yet_examined"}), do: "No text is held for this yet."
 
@@ -339,8 +333,8 @@ defmodule PluteusWeb.Surfaces.Reader do
       "#{Reading.share(reading, division)}% in"
   end
 
-  # One face for every row that stands for somewhere to go, so a copy and a page read as
-  # the same kind of thing, and the one being read reads as chosen rather than hovered.
+  # One face for every row that stands for somewhere to go. The row being read is shown as
+  # chosen.
   defp entry(current?) do
     [
       "min-h-target-touch flex shrink-0 items-center gap-3 rounded-md px-3",
