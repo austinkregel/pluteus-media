@@ -18,20 +18,18 @@ defmodule PluteusWeb.SubsonicOwnTest do
   setup %{conn: conn} do
     library = MusicFixtures.library!()
 
-    %{"key" => key, "device" => %{"id" => device}} =
+    %{"app_password" => key, "device" => %{"id" => device}} =
       conn
       |> through_proxy(@subject)
       |> post("/devices", %{"label" => "Symfonium"})
       |> json_response(201)
-
-    {:ok, other} = Principals.create_principal(%{role: "member"})
 
     %{
       conn: via_proxy(conn),
       key: key,
       device: device,
       ada: Principals.principal_for(issuer(), @subject),
-      other: other,
+      other: Principals.admit(issuer(), a_subject("grace")),
       album: library.albums["01 So What.flac"],
       loose: library.songs["untitled.wav"],
       so_what: library.songs["01 So What.flac"],
@@ -144,7 +142,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
         )["playlist"]
 
       assert {created["owner"], created["public"], created["songCount"]} ==
-               {context.ada.id, false, 3}
+               {context.ada.username, false, 3}
 
       id = created["id"]
 
@@ -244,7 +242,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
       {:ok, mine} = Consumption.create_playlist(context.ada.id, "Mine", [])
 
       assert code(context, "updatePlaylist?playlistId=#{mine.id}&public=true") == 50
-      assert code(context, "getPlaylists?username=#{context.other.id}") == 50
+      assert code(context, "getPlaylists?username=#{context.other.username}") == 50
     end
   end
 
@@ -259,7 +257,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
       assert Enum.map(queue["entry"], & &1["id"]) == [context.so_what, context.freddie]
 
       assert {queue["current"], queue["position"], queue["changedBy"], queue["username"]} ==
-               {context.freddie, 4200, "Symfonium", context.ada.id}
+               {context.freddie, 4200, "Symfonium", context.ada.username}
 
       assert Consumption.play_queue(context.other.id) == nil
     end
@@ -329,12 +327,15 @@ defmodule PluteusWeb.SubsonicOwnTest do
 
   describe "getUser" do
     test "answers for the requesting principal and no other", context do
-      user = call(context, "getUser?username=#{context.ada.id}")["user"]
+      user = call(context, "getUser?username=#{context.ada.username}")["user"]
 
       assert {user["username"], user["streamRole"], user["adminRole"], user["folder"]} ==
-               {context.ada.id, true, false, [1]}
+               {context.ada.username, true, false, [1]}
 
-      assert code(context, "getUser?username=#{context.other.id}") == 50
+      typed = String.upcase(context.ada.username)
+      assert call(context, "getUser?username=#{typed}")["user"] == user
+
+      assert code(context, "getUser?username=#{context.other.username}") == 50
       assert code(context, "getUser") == 10
     end
   end
