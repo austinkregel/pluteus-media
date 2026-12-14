@@ -171,8 +171,8 @@ defmodule PluteusWeb.PresentationTest do
     end
 
     test "the box is reserved from the artefact's own geometry", %{conn: conn, inbox: inbox} do
-      # A rendered surface does not shift as images arrive, so the box is the artefact's own
-      # rather than a guess at it.
+      # A rendered surface does not shift as images arrive. The box is the artefact's own
+      # geometry.
       {_photo, manifestation} = a_photograph(inbox)
       source = Presentation.source_for(manifestation)
       _held = held!(manifestation, "image-320", source, 320)
@@ -263,8 +263,7 @@ defmodule PluteusWeb.PresentationTest do
 
     test "a region with no extent to place it against gets no band", %{conn: conn, inbox: inbox} do
       # Placement records a length, so the length is removed to reach the state a failed
-      # probe leaves. The words then say it cannot be shown, and nothing is drawn at a
-      # position nobody established.
+      # probe leaves. The words then say it cannot be shown.
       [track] = ingest!(inbox, %{"KoB/01 So What.flac" => media!(:flac)})
       manifestation = manifestation_of(track)
       source = Presentation.source_for(manifestation)
@@ -280,8 +279,8 @@ defmodule PluteusWeb.PresentationTest do
 
     test "a work whose category is presented somewhere leads there",
          %{conn: conn, inbox: inbox} do
-      # §12.1 presents a photograph on a viewer and §10.1 addresses that beneath the res,
-      # so the action is a link rather than a control carrying a reason it cannot act.
+      # §12.1 presents a photograph on a viewer and §10.1 addresses that beneath the res. The
+      # action is a link.
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
       work = work_of(photo)
 
