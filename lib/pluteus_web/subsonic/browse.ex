@@ -172,7 +172,7 @@ defmodule PluteusWeb.Subsonic.Browse do
   # --- Lookups ------------------------------------------------------------------
 
   defp artist(conn) do
-    with {:ok, id} <- Request.required(conn, "id") do
+    with {:ok, id} <- Request.id(conn, "id") do
       case Music.artist(id, Request.profile(conn)) do
         nil -> Request.not_found(id)
         found -> {:ok, found}
