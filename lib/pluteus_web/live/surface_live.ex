@@ -322,8 +322,7 @@ defmodule PluteusWeb.SurfaceLive do
          |> corrected()
          |> acknowledged("Recorded #{Correction.fields_in_words(kind, fields)}. #{kept}")}
 
-      # Said where it was refused, and said aloud: a refusal only seen beside the field is
-      # one a person not looking there does not learn of.
+      # Said where it was refused, and announced aloud, not only beside the field.
       {:error, refused} ->
         said =
           Corrections.fields()
@@ -409,8 +408,7 @@ defmodule PluteusWeb.SurfaceLive do
 
   # §16.1 puts a failure on the surface it happened on. Whether the bytes play is the
   # browser's answer and nothing on this side can establish it, so what is shown is what
-  # the element reported — worded here, because a media error code is the model's
-  # vocabulary and §8.5 keeps that off a surface.
+  # the element reported, in words for a surface rather than the element's code (§8.5).
   def handle_event("medium-refused", %{"code" => code} = reported, socket) do
     {:noreply, assign(socket, :refusal, %{said: Player.refusal(code), detail: reported["said"]})}
   end
@@ -466,9 +464,8 @@ defmodule PluteusWeb.SurfaceLive do
 
   # A setting is the principal's own (§14.5), so one is written as soon as it is pressed
   # and read back from the store rather than held in this socket: a second surface open
-  # on the same holding is set the same way. One handler for every surface, because what
-  # a control carries is the key, and a key no surface offers is a bug rather than a
-  # refusal to report.
+  # on the same holding is set the same way. One handler serves every surface: what a
+  # control carries is the key. A key no surface offers raises.
   def handle_event("prefer", %{"key" => key, "value" => value}, socket) do
     unless key in Settings.settable() do
       raise "#{key} is not a setting any surface offers"
@@ -634,9 +631,8 @@ defmodule PluteusWeb.SurfaceLive do
   end
 
   # Clamped on the way in, so a copy of two pages is never open at the three hundredth
-  # and a position pressed twice at the end stays at the end. A clause per surface that
-  # turns pages and no catch-all, so a third of them fails here rather than moving
-  # whichever of the two happens to be assigned.
+  # and a position pressed twice at the end stays at the end. Only the two page-turning
+  # surfaces have a clause here; any other raises.
   defp at(%{assigns: %{surface: "reader"}} = socket, division) do
     at = division |> max(0) |> min(divisions(socket.assigns.reader.reading) - 1)
 
@@ -824,8 +820,7 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # Width belongs to the medium on a surface that shows one, which is every surface here
-  # but the one that is a list of tracks. A clause each and no catch-all.
+  # Surfaces showing a medium collapse the rail; those listing tracks or chapters do not.
   defp narrow?("player"), do: true
   defp narrow?("reader"), do: true
   defp narrow?("scan beside its transcript"), do: true
@@ -836,9 +831,9 @@ defmodule PluteusWeb.SurfaceLive do
 
   # §11.1's graded widths of the page being read, and §11.2's box.
   #
-  # A page is asked for by being asked for: the widths that are not there are queued and
-  # the surface looks again, so a page arrives without anybody reloading. The page after
-  # this one is asked for as well, so turning to it finds it already made.
+  # Widths not yet made are queued and the surface looks again, so a page arrives without
+  # anybody reloading. The page after this one is asked for as well, so turning to it finds
+  # it already made.
   defp opened(%{assigns: %{surface: "page reader", pages: pages, borne: borne}} = socket)
        when is_integer(pages) and is_binary(borne) do
     page = socket.assigns.page
@@ -861,8 +856,8 @@ defmodule PluteusWeb.SurfaceLive do
     |> assign_new(:looking, fn -> false end)
   end
 
-  # What the chapter list needs and no other surface pays for: how the container says the
-  # reading is divided, who it credits in which role, and the cover it is known by.
+  # What the chapter list needs: how the container says the reading is divided, who it
+  # credits in which role, and the cover it is known by.
   #
   # §11.2's box is the cover's: a reading has no shape of its own, so the box takes the
   # cover's where there is one and the figure §20 names for the category where there is
@@ -1254,7 +1249,7 @@ defmodule PluteusWeb.SurfaceLive do
   end
 
   # What the catalog holds about the holding, said as the representation already says it,
-  # and only where a surface shows it: building one costs queries a player has no use for.
+  # and only where a surface shows it.
   #
   # A field nobody has looked at is left out rather than said as a blank — §5.2's absence
   # states are the entity page's to report, and this surface is the medium's. The name is
@@ -1273,8 +1268,7 @@ defmodule PluteusWeb.SurfaceLive do
   # of its own so its direction is its own (§7). Every value here is correctable from
   # where it is shown (§15.1, §15.4): a place matching recorded can be said to be wrong, a
   # proposal taken or declined, and any decision undone. Where no place is recorded the
-  # field's state is said instead (§5.2). Only the viewer shows it, so no other surface
-  # pays for the queries.
+  # field's state is said instead (§5.2). Only the viewer shows it.
   defp place("viewer in a justified grid", work_id, assigns) do
     captured = Places.captured(work_id)
     proposed = Places.proposed(work_id)
@@ -1434,9 +1428,9 @@ defmodule PluteusWeb.SurfaceLive do
     """
   end
 
-  # On the surface §12.1 names, not on the path it is addressed at: a path carries
-  # several surfaces, and an album and a film share one while sharing nothing else.
-  # No catch-all, so a surface the registry names and nothing renders fails here.
+  # Matched on the surface §12.1 names, not on the path it is addressed at: a path carries
+  # several surfaces, and an album and a film share one while sharing nothing else. A
+  # surface the registry names that nothing here renders fails here.
   attr :surface, :string, required: true
   attr :work, :map, required: true
   attr :name, :string, required: true
