@@ -1964,9 +1964,9 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "two holdings stating one date relate to one time-span", %{inbox: inbox} do
-      # The point of the key: a time-span is a res and its name with no table of its
-      # own, so without it each holding would carry a span nothing else shares and
-      # nothing could be grouped by date.
+      # A time-span is a res and its name with no table of its own, so without the key
+      # each holding would carry a span nothing else shares and nothing could be
+      # grouped by date.
       [first, second] =
         ingest!(inbox, %{
           "KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1, date: "1959")),
@@ -2153,8 +2153,8 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert [_one] = issued_by(release_of(first))
     end
 
-    # The point of the key: two releases naming one label find one agent, so everything a
-    # label issued is reachable from it.
+    # Two releases naming one label find one agent, so everything a label issued is
+    # reachable from it.
     test "two releases naming one label name one agent", %{inbox: inbox} do
       [first, second] =
         ingest!(inbox, %{
