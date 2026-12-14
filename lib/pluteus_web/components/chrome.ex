@@ -137,7 +137,9 @@ defmodule PluteusWeb.Chrome do
 
   attr :page, :string,
     default: nil,
-    doc: "the page the chrome links to that this surface is, other than a mode: \"findings\""
+    doc:
+      "the page the chrome links to that this surface is, other than a mode: " <>
+        "\"findings\" or \"account\""
 
   attr :rail_collapsed, :boolean,
     default: false,
@@ -287,8 +289,24 @@ defmodule PluteusWeb.Chrome do
         if(@collapsed, do: "items-center px-2", else: "px-4")
       ]}>
         <.findings_link findings={@findings} collapsed={@collapsed} current={@page == "findings"} />
-        <.notices_link collapsed={@collapsed} />
-        <.contexts :if={!@collapsed} contexts={@contexts} at="rail" />
+        <.page_link
+          id="rail-account"
+          to={~p"/account"}
+          glyph="hero-user-circle-mini"
+          noun="Account"
+          current={@page == "account"}
+          collapsed={@collapsed}
+        />
+        <%!-- Annex A.8.1 puts the glyph set's notice in the interface, and a corpus's terms
+              may require its credit be shown where its data is used. --%>
+        <.page_link
+          id="rail-notices"
+          to={~p"/notices"}
+          glyph="hero-information-circle-mini"
+          noun="Notices"
+          collapsed={@collapsed}
+        />
+        <.contexts :if={!@collapsed} contexts={@contexts} at="rail" page={@page} />
         <.identity principal_name={@principal_name} collapsed={@collapsed} />
       </div>
     </nav>
@@ -705,18 +723,7 @@ defmodule PluteusWeb.Chrome do
       navigate={~p"/findings"}
       aria-current={@current && "page"}
       title={@collapsed && "#{@findings} #{findings_said(@findings)}"}
-      class={[
-        "relative min-h-target-touch flex items-center rounded-md",
-        "text-body-md text-on-surface-strong",
-        "hover:bg-fill-subtle-strong",
-        @collapsed && "min-w-target-touch justify-center",
-        @current && @collapsed &&
-          "border-[length:var(--sys-border-width-component)] border-border-strong bg-fill-subtle-strong",
-        !@collapsed && "gap-3 pe-3",
-        @current && !@collapsed &&
-          "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong bg-fill-subtle-strong",
-        !@current && !@collapsed && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
-      ]}
+      class={["relative", page_face(@current, @collapsed)]}
     >
       <.icon name="hero-exclamation-triangle-mini" class="text-status-warning" />
 
@@ -742,29 +749,45 @@ defmodule PluteusWeb.Chrome do
   defp findings_said(1), do: "finding"
   defp findings_said(_many), do: "findings"
 
-  # Annex A.8.1 puts the glyph set's notice in the interface, and a corpus's terms may
-  # require its credit be shown where its data is used, so the notices are reached from
-  # every surface. A live navigation, like every other link here, so reaching them keeps
-  # what is playing.
+  # A page the rail reaches that is not a mode. A live navigation, like every other link
+  # here, so reaching it keeps what is playing.
+  attr :id, :string, required: true
+  attr :to, :string, required: true
+  attr :glyph, :string, required: true
+  attr :noun, :string, required: true
+  attr :current, :boolean, default: false
   attr :collapsed, :boolean, default: false
 
-  defp notices_link(assigns) do
+  defp page_link(assigns) do
     ~H"""
     <.link
-      id="rail-notices"
-      navigate={~p"/notices"}
-      title={@collapsed && "Notices"}
-      class={[
-        "min-h-target-touch flex items-center rounded-md",
-        "text-body-md text-on-surface-strong",
-        "hover:bg-fill-subtle-strong",
-        if(@collapsed, do: "min-w-target-touch justify-center", else: "gap-3 px-3")
-      ]}
+      id={@id}
+      navigate={@to}
+      aria-current={@current && "page"}
+      title={@collapsed && @noun}
+      class={page_face(@current, @collapsed)}
     >
-      <.icon name="hero-information-circle-mini" />
-      <span class={@collapsed && "sr-only"}>Notices</span>
+      <.icon name={@glyph} />
+      <span class={@collapsed && "sr-only"}>{@noun}</span>
     </.link>
     """
+  end
+
+  # A rail link that is not a mode. The current one's edge is drawn as a mode's is, and
+  # the others take its width as padding.
+  defp page_face(current, collapsed) do
+    [
+      "min-h-target-touch flex items-center rounded-md",
+      "text-body-md text-on-surface-strong",
+      "hover:bg-fill-subtle-strong",
+      collapsed && "min-w-target-touch justify-center",
+      current && collapsed &&
+        "border-[length:var(--sys-border-width-component)] border-border-strong bg-fill-subtle-strong",
+      !collapsed && "gap-3 pe-3",
+      current && !collapsed &&
+        "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong bg-fill-subtle-strong",
+      !current && !collapsed && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
+    ]
   end
 
   # Below the rail's breakpoint the principal still has to be stated (§14.1), so the top
@@ -815,7 +838,7 @@ defmodule PluteusWeb.Chrome do
         <.icon name="hero-exclamation-triangle-mini" class="text-status-warning" />
         <span class="sr-only">{@findings} {findings_said(@findings)}</span>
       </.link>
-      <.contexts contexts={@contexts} at="top-bar" />
+      <.contexts contexts={@contexts} at="top-bar" page={@page} />
     </div>
     """
   end
@@ -827,12 +850,14 @@ defmodule PluteusWeb.Chrome do
   # handled on the document, so a second copy of the group needs nothing of its own to
   # work. Collapsed, each place spends one row on it rather than the whole vocabulary.
   #
-  # The top bar's also holds the way to the notices, which the rail carries beside the
-  # findings. The top bar has no width for a control of their own: the principal's name is
-  # what one added there takes its width from, and §14.1 requires that name be stated. And
-  # it is drawn on every surface, the player included, where the tab bar is not.
+  # The top bar's also holds the way to the account and the notices, which the rail carries
+  # beside the findings. The top bar has no width for controls of their own: the
+  # principal's name is what one added there takes its width from, and §14.1 requires that
+  # name be stated. And it is drawn on every surface, the player included, where the tab
+  # bar is not.
   attr :contexts, :map, required: true
   attr :at, :string, required: true, values: ~w(rail top-bar)
+  attr :page, :string, default: nil
 
   defp contexts(assigns) do
     ~H"""
@@ -840,24 +865,27 @@ defmodule PluteusWeb.Chrome do
       <summary id={"contexts-#{@at}-summary"} class={summary_face(@at)}>
         <.icon name="hero-bars-3-mini" />
         <span :if={@at == "rail"}>Presentation</span>
-        <span :if={@at == "top-bar"} class="sr-only">Presentation and notices</span>
+        <span :if={@at == "top-bar"} class="sr-only">Presentation, account and notices</span>
       </summary>
 
       <div class={panel_face(@at)}>
         <Layouts.context_controls contexts={@contexts} at={@at} />
 
-        <.link
-          :if={@at == "top-bar"}
-          id="top-bar-notices"
-          navigate={~p"/notices"}
-          class={[
-            "mt-3 min-h-target-touch flex items-center gap-3 rounded-md px-3 -mx-3",
-            "text-body-md text-on-surface-strong hover:bg-fill-subtle-strong"
-          ]}
-        >
-          <.icon name="hero-information-circle-mini" />
-          <span>Notices</span>
-        </.link>
+        <div :if={@at == "top-bar"} class="mt-3 -mx-3 flex flex-col">
+          <.page_link
+            id="top-bar-account"
+            to={~p"/account"}
+            glyph="hero-user-circle-mini"
+            noun="Account"
+            current={@page == "account"}
+          />
+          <.page_link
+            id="top-bar-notices"
+            to={~p"/notices"}
+            glyph="hero-information-circle-mini"
+            noun="Notices"
+          />
+        </div>
       </div>
     </details>
     """
