@@ -3,21 +3,15 @@ defmodule PluteusWeb.PreferenceController do
   What a principal has chosen about how things are shown to them
   (spec-10 §14.5, §17.4, §17.8, §12.4, §9.2).
 
-  The path names no principal. It answers the requesting one and there is no
-  request that could ask for another's, which is what §14.5 needs: "A principal's
-  caption styling, motion preference, contrast preference, text size and
-  described-audio default are that principal's and MUST NOT be visible to another."
-  §21 restates it — "per principal and are not household-visible". `/devices` takes
-  the same shape for the same kind of reason.
+  The path names no principal. The request answers the requesting principal only.
+  §14.5: "A principal's caption styling, motion preference, contrast preference, text
+  size and described-audio default are that principal's and MUST NOT be visible to
+  another." §21 restates it: "per principal and are not household-visible".
 
-  That is why there is no `/principals/{id}/preferences`. A path carrying another
-  principal's identifier would need a refusal, and spec-07 §4.5 makes the refusal
-  itself a disclosure: a 403 "would confirm that another principal's datum exists".
-  A path that cannot express the question needs no answer to it.
+  There is no `/principals/{id}/preferences` route. Spec-07 §4.5: a 403 "would confirm
+  that another principal's datum exists".
 
-  Every key is answered, with the registry's default where the principal has set
-  nothing, so a client never carries a default of its own and an unset preference
-  and a defaulted one are the same thing on the wire.
+  Every registry key is answered. An unset key carries the registry's default.
   """
 
   use PluteusWeb, :controller
@@ -51,9 +45,8 @@ defmodule PluteusWeb.PreferenceController do
     end
   end
 
-  # A value outside its key's domain is a constraint refusing the write, which
-  # spec-07 §4.5 answers 422 "naming it". The domain is named rather than the value
-  # echoed, so a client can offer the choices rather than guess at them.
+  # A value outside its key's domain is refused with 422 (spec-07 §4.5), naming the key
+  # and the domain it admits. The value is not echoed.
   defp refused(conn, key, changeset) do
     Problem.send(conn, 422, %{
       type: Problem.type("constraint"),
