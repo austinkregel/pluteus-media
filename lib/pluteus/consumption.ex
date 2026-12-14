@@ -261,9 +261,9 @@ defmodule Pluteus.Consumption do
   @typedoc """
   One place in a queue: the res, and the grouping it was queued from.
 
-  [spec-10] §12.3 requires the second be recorded rather than inferred, so an entry is a
-  pair and never a bare identifier. `queued_from` is nil for an entry queued on its own.
-  The OpenSubsonic surface supplies nil, since spec-07 §6.5's request carries no grouping.
+  [spec-10] §12.3 requires the grouping be recorded, so an entry is a pair.
+  `queued_from` is nil for an entry queued on its own. The OpenSubsonic surface supplies
+  nil, as spec-07 §6.5's request carries no grouping.
   """
   @type entry :: %{res_id: Ecto.UUID.t(), queued_from: Ecto.UUID.t() | nil}
 
@@ -450,7 +450,7 @@ defmodule Pluteus.Consumption do
   @typedoc """
   Where a player says it is: the res, its length where that is known, what the player is
   doing, how far in it is and how fast it plays. `count` is whether the deployment decides
-  when the session is a play, rather than the player saying so with `played/4`.
+  when the session is a play.
   """
   @type playback :: %{
           res_id: Ecto.UUID.t(),
