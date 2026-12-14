@@ -14,9 +14,9 @@ defmodule Pluteus.Principals.DeviceCredential do
   may instead hold one at a time and re-run enrolment on a switch, which is slower
   and honest; which it does is a deployment decision that spec-10 §18.3 records.
 
-  `key_digest` is the client key's digest and nothing else (spec-07 §3.2): the key
-  is shown once at minting and never stored. A credential bound some other way,
-  such as the device authorization grant, holds none.
+  `password_digest` and `password_sealed` are the credential's app password, as a digest
+  and encrypted (`Pluteus.Principals.AppPassword`, spec-07 §3.2). A credential holds both
+  or neither: a browser's holds neither, and neither does a revoked one.
 
   `granted` is §4.2's recorded grant, "a subset of the principal's role (§6.1)",
   which "MUST NOT be widened by the principal's role changing afterwards". Four
@@ -55,7 +55,8 @@ defmodule Pluteus.Principals.DeviceCredential do
     belongs_to :device, Device, primary_key: true, type: UUIDv7
     belongs_to :principal, Principal, primary_key: true, type: UUIDv7
 
-    field :key_digest, :string
+    field :password_digest, :string
+    field :password_sealed, :binary, redact: true
     field :granted, {:array, Ecto.Enum}, values: @grants
     field :bound_at, :utc_datetime_usec
     field :revoked_at, :utc_datetime_usec
@@ -81,17 +82,26 @@ defmodule Pluteus.Principals.DeviceCredential do
   """
   def changeset(credential, attrs) do
     credential
-    |> cast(attrs, [:device_id, :principal_id, :key_digest, :granted, :bound_at])
+    |> cast(attrs, [
+      :device_id,
+      :principal_id,
+      :password_digest,
+      :password_sealed,
+      :granted,
+      :bound_at
+    ])
     |> validate_required([:device_id, :principal_id, :granted, :bound_at])
     |> check_constraint(:granted, name: :grant_is_grantable)
-    |> unique_constraint(:key_digest)
+    |> check_constraint(:password_sealed, name: :app_password_is_whole)
+    |> unique_constraint(:password_digest)
     |> unique_constraint([:device_id, :principal_id], name: :device_credentials_pkey)
     |> foreign_key_constraint(:device_id)
     |> foreign_key_constraint(:principal_id)
   end
 
   @doc """
-  Revoking one credential, which leaves every other on the device usable.
+  Revoking one credential, which leaves every other on the device usable and forgets
+  the app password this one held.
 
   `granted` is not castable: widening a grant would need a
   function that does not exist.
@@ -100,6 +110,7 @@ defmodule Pluteus.Principals.DeviceCredential do
     credential
     |> cast(attrs, [:revoked_at, :revoked_by])
     |> validate_required([:revoked_at, :revoked_by])
+    |> change(password_digest: nil, password_sealed: nil)
     |> check_constraint(:revoked_at, name: :revocation_is_attributed)
     |> foreign_key_constraint(:revoked_by)
   end
