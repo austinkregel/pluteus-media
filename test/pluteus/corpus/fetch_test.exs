@@ -1,11 +1,10 @@
 defmodule Pluteus.Corpus.FetchTest do
   @moduledoc """
-  A corpus file is fetched whole, resumed rather than restarted, and never mistaken for
-  whole when it is not (spec-05 §5.7).
+  A corpus file is fetched whole, resumed from where it stopped, and never taken as whole
+  when it is not (spec-05 §5.7).
 
-  Against a real HTTP server on this host, because what is being tested is what a server
-  answers and what the fetch makes of it — honouring a range, ignoring one, answering
-  short — and a stand-in for `:httpc` would only test the stand-in.
+  Tests run against a real HTTP server on this host. The fetch is tested against what the
+  server answers: honouring a range, ignoring one, answering short.
   """
 
   use ExUnit.Case, async: true
