@@ -4,16 +4,14 @@ defmodule Pluteus.Agents.Page do
   names, what it is credited on, the facts a person asks of a body of work, and what has
   been written about it.
 
-  What it is credited on is the browse selection narrowed to the agent, so the holdings
-  are the ones a browse surface would list rather than every res a credit names: a
-  release's tracks each credit the artist, and a page listing them would say one album
-  twelve times. They are grouped by what each holding is, under the word the registry
-  counts that kind of thing by (§8.5), and each carries what the household knows of its
-  bytes, how long it runs, and whether it is what the transport is playing.
+  What it is credited on is the browse selection narrowed to the agent. Its holdings are
+  the ones a browse surface would list. They are grouped by what each holding is, under
+  the word the registry counts that kind of thing by (§8.5), and each carries what the
+  household knows of its bytes, how long it runs, and whether it is what the transport is
+  playing.
 
-  The figures are gathered for the page rather than per holding: the manifestations under
-  every holding in one walk, and their acquired assets in one query, because a page whose
-  cost grows with each track of each release is a page that stops loading.
+  The figures are gathered for the page in one walk over the manifestations under every
+  holding, and one query for their acquired assets.
   """
 
   import Ecto.Query, only: [from: 2, recursive_ctes: 2, subquery: 1, union_all: 2, with_cte: 3]
@@ -123,8 +121,7 @@ defmodule Pluteus.Agents.Page do
     Enum.sort_by(dated, &{&1.year, &1.date}) ++ Enum.sort_by(undated, & &1.name)
   end
 
-  # Every holding, rather than a page of them: the facts are about the whole of the work,
-  # and a span or a count taken over the first sixty would be a false statement about it.
+  # Every holding, not a page of them: the facts describe the whole work.
   defp credited_on(agent_id, principal_id, profile) do
     {:ok, query} = Query.parse("everything", %{"person" => agent_id})
     Browse.holdings(query, principal_id, profile)
@@ -310,8 +307,8 @@ defmodule Pluteus.Agents.Page do
 
   defp beside(_mode, _axis, nil, _agent_id), do: nil
 
-  # The value came from the agent's own holdings, so the agent is among what it holds and
-  # a distribution without it is a broken invariant rather than a count of nought.
+  # The agent is among the holdings the value came from, so its own count is present. A
+  # distribution without it raises.
   defp beside(mode, axis, value, agent_id) do
     {:ok, query} = Query.parse(mode, %{axis => value})
     %{"person" => %{^agent_id => own}} = Entries.distributions(["person"], query)
@@ -322,14 +319,14 @@ defmodule Pluteus.Agents.Page do
     end
   end
 
-  # §16.3: nothing checked, or checked and found wanting. A holding with no bytes has no
-  # integrity to know and is not counted as either.
+  # §16.3: not intact when nothing has been checked, or the check found fault. A holding
+  # with no bytes is not counted as either.
   defp not_known_intact?(%{standing: nil}), do: false
   defp not_known_intact?(%{standing: %{state: state}}), do: state != :verified
 
-  # The name the page is headed by, every other name the agent carries, and whether the
-  # one it is headed by is the household's own. An identifier a source gives the agent is
-  # how that source points at it, not a name it is known by, so it is not among the others.
+  # The name the page is headed by, the other names the agent carries, and whether the
+  # headed name is the household's own. An identifier is not a name, so it is not among
+  # the others.
   defp names(agent_id, profile) do
     nomens = Map.get(Resolution.visible_many([agent_id], profile), agent_id, [])
     chosen = nomens != [] && Resolution.choose(nomens, profile)
