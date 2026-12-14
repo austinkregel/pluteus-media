@@ -128,9 +128,9 @@ defmodule PluteusWeb.NegotiationTest do
 
   describe "spec-10 §9.1. Which kinds have an interface page" do
     test "the kinds that negotiate are the ones §9.1 names" do
-      # §9.1 names agents rather than the kinds an agent may be, and there are three: a
-      # person, a collective agent, and an artist — which spec-01 §3.1 makes an agent of
-      # an undetermined one of the two, and which every credit names.
+      # §9.1 names agents, not the kinds an agent may be. There are three: a person, a
+      # collective agent, and an artist, which spec-01 §3.1 makes an agent of an undetermined
+      # one of the two.
       negotiating = Native.paths() |> Map.keys() |> Enum.filter(&Native.negotiates?/1)
 
       assert Enum.sort(negotiating) ==
@@ -163,8 +163,8 @@ defmodule PluteusWeb.NegotiationTest do
 
   describe "spec-10 §10.1. One address" do
     test "a refusal is the same refusal whatever was asked for" do
-      # Only the live branch forks, so an identifier that names nothing is 404 and carries
-      # the problem document rather than an interface saying nothing.
+      # Only the live branch forks. An identifier that names nothing is a 404 with the problem
+      # document.
       for accept <- ["text/html", "application/json"] do
         conn =
           build_conn()
@@ -257,9 +257,7 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "the control declares against the one address the declaration has", %{conn: conn} do
-      # §4.4 gives the declaration one path and a modifier is a parameter of it. A
-      # per-modifier path would be a route nothing serves, and the control would answer
-      # a press with a 404 that nothing surfaces.
+      # §4.4 gives the declaration one path and a modifier is a parameter of it.
       html = conn |> get("/design") |> html_response(200)
 
       assert html =~ ~s|fetch("/surface", {|
@@ -337,8 +335,8 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "a region with nothing to place it against says so", %{conn: conn} do
-      # §10.3: the surface says the link pointed somewhere it cannot show, rather than
-      # landing at the beginning. A page selector needs a page count nothing has recorded.
+      # §10.3: the surface says the link pointed somewhere it cannot show. A page selector
+      # needs a page count nothing has recorded.
       {:ok, %{res: manifestation}} = Catalog.create_named_res(:manifestation, "A scan")
 
       html =
@@ -362,7 +360,7 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "every selector type the model admits has words" do
-      # A type with none raises rather than rendering the region as nothing.
+      # A type with none raises.
       for type <- Address.selector_types() do
         assert is_binary(EntityLive.said_region(sample(type)))
       end
@@ -515,9 +513,7 @@ defmodule PluteusWeb.NegotiationTest do
 
     test "the live region is rendered and empty, once, in the chrome", %{conn: conn, work: work} do
       # §17.7: "Live regions MUST be rendered unconditionally and empty, and messages
-      # inserted into them." It belongs to the chrome rather than to a surface, because
-      # §17.7's walk to the nearest surviving sibling has to cross between the two and a
-      # document with one per surface would have two.
+      # inserted into them." The region is rendered in the chrome, once per document.
       html =
         conn
         |> put_req_header("accept", "text/html")
@@ -551,16 +547,14 @@ defmodule PluteusWeb.NegotiationTest do
 
     test "every absent state has words of its own, and no surface words one twice" do
       # §5.2 requires a surface distinguish all of them, so no two share a phrase and none
-      # is left without one. A state with no words raises here rather than rendering as
-      # emptiness on the page.
+      # is left without one. A state with no words raises here.
       said = for state <- Field.absent_states(), do: Absence.words(to_string(state))
 
       assert length(said) == length(Field.absent_states())
       assert length(Enum.uniq(said)) == length(said)
 
-      # The words are one module's, so a second surface cannot word a state differently.
-      # Were the vocabulary copied, this is the assertion that would still pass while the
-      # two drifted, so it checks the sets agree rather than only that each has words.
+      # The words are one module's. This checks that the two sets agree, not only that each
+      # has words.
       assert Absence.states() == Enum.sort(Enum.map(Field.absent_states(), &to_string/1))
     end
   end
