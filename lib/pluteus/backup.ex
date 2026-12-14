@@ -47,33 +47,27 @@ defmodule Pluteus.Backup do
 
   @selected ~w(assets asset_roles verifications addresses annotations)
 
-  # Provenance of derived data goes with the derived data. The job queue is
-  # operational state, rebuilt by the schedule, and so are inbox and library
-  # sightings, which the next pass over the inbox or a root takes again. What is
-  # playing now is stale by the time any backup could be restored.
+  # Derived data is excluded with its provenance. Inbox and library sightings are excluded,
+  # and the next pass over the inbox or a root takes them again. Now-playing state is
+  # excluded.
   #
-  # A presentation asset is regenerable from the master it names ([spec-10] §11.1),
-  # which is why it is evictable at all; copying one would spend capacity on
-  # something the deployment evicts. Its eviction log is the record of those evictions,
-  # and means nothing once the rows it counted are gone.
+  # A presentation asset is regenerable from the master it names ([spec-10] §11.1), and its
+  # eviction log is excluded with it.
   #
-  # An index of what songs sound like is worked out from their measurements ([spec-09]
-  # §10.2), which are derived themselves.
+  # Sound indexes and vectors are derived from measurements ([spec-09] §10.2), which are
+  # derived as well.
   @excluded ~w(
     tool_versions derivations inbox_sightings library_sightings now_playing
     presentation_assets presentation_evictions sound_indexes sound_vectors
   )
 
-  # The queue's own database holds these and nothing else. Its own record of which
-  # migrations have run is excluded with them: it describes a database that is not
-  # backed up, so restoring it would mean restoring the queue.
+  # The queue's database holds these tables only. Its migration record is excluded with them.
   @queue ~w(oban_jobs oban_peers schema_migrations)
 
-  # The corpora's database, the same way: published data refetched after loss (spec-05
-  # §5.7), and the record of which snapshot of each was held, which describes a copy that
-  # is not backed up. A corpus importer's own tables live in schemas of their own, named
-  # here as `schema.table`, and are answered for as they arrive. An import's staging
-  # schema exists only while the import runs and holds the same tables.
+  # The corpora's database holds these tables. Corpus data is refetched after loss (spec-05
+  # §5.7), and corpus_snapshots is excluded with it. A corpus importer's own tables live in
+  # schemas of their own, named here as `schema.table`. An import's staging schema exists
+  # only while the import runs and holds the same tables.
   @corpora ~w(
     corpus_snapshots schema_migrations
     geonames.places geonames.admin1 geonames.admin2 geonames.countries
