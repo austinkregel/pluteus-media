@@ -1,16 +1,15 @@
 FROM hexpm/elixir:1.19.5-erlang-28.3.3-debian-bookworm-20260824-slim
 
-# build-essential and git build native dependencies (lazy_html ships a NIF, and
-# the analysis layer will add more). inotify-tools backs Phoenix live reload;
-# without it file_system falls back to polling and code reloading stops working
-# across the bind mount.
+# build-essential and git build native dependencies (lazy_html ships a NIF).
+# inotify-tools backs Phoenix live reload; without it file_system falls back to
+# polling and code reloading stops working across the bind mount.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential git inotify-tools \
     && rm -rf /var/lib/apt/lists/*
 
 # Siegfried identifies formats against PRONOM from the bytes themselves
-# (spec-03 §6). Debian does not package it, so the upstream release is fetched
-# by exact version and refused unless its digest matches.
+# (spec-03 §6). The upstream release is fetched by exact version, and the build
+# fails unless its digest matches.
 ARG SIEGFRIED_VERSION=1.11.8
 ARG SIEGFRIED_SHA256=667a61c80a9e0249b54c463c63d6a87b2c1da75f3e0dc126e648f15663d43ae9
 RUN apt-get update \
@@ -24,79 +23,36 @@ RUN apt-get update \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
-# ffprobe reads a container's streams, codecs, dispositions and tags, which
-# identification decides essence and media class from (spec-04 §5). ffmpeg is
-# the normalizing encoder and builds the media the tests ingest.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-# [spec-10] §11.5's text artefacts and §11.2's tiled pyramid.
-#
-# poppler-utils extracts a publication's text and its per-word positions, which are
-# the substrate for search and for anchoring an annotation to a phrase. tesseract-ocr
-# does the same for a scan, where the text is in the pixels rather than in the file;
-# its English data is the only language pack installed, and a household holding
-# another adds that pack rather than changing this.
-#
-# libvips reads and writes a tiled pyramid without holding the whole image, which is
-# what makes a 600dpi scan tileable at all: ffmpeg would decode the full frame per
-# tile, and above §20's threshold that is gigabytes per request.
+# [spec-10] §11.5 and §11.2. The only tesseract language pack installed is English.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        poppler-utils tesseract-ocr tesseract-ocr-eng libvips-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# libarchive lists and extracts a comic archive's entries, which is what says a ZIP or a
-# RAR of page images is a comic at all. spec-04 §5 identifies the container from its bytes
-# and a container's bytes say nothing about what it holds: a .cbz is any ZIP and a .cbr is
-# any RAR, so classification corroborates from the entries and spec-10 §12.1's page reader
-# extracts page n from them.
-#
-# Its RAR readers are clean-room BSD-2-Clause work in Debian main, and they read RAR 5.0,
-# which is what the household's own comics are. The non-free `unrar` is not needed: the
-# unRAR licence restricts writing a compressor rather than reading one.
+# libarchive lists and extracts ZIP and RAR entries and reads RAR 5.0. A .cbz may be any
+# ZIP and a .cbr any RAR, so the entries decide the class (spec-04 §5). Page n is
+# extracted per spec-10 §12.1.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libarchive-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# lbzip2 decompresses one bzip2 stream across every core, which bzip2 does on one.
-# spec-05 §5.7's MusicBrainz core dump is a single 7.7 GB stream, and every import reads
-# all of it: measured on this host, bzip2 took 675 seconds over it and lbzip2 20, the
-# difference between an extraction that nears one job's time and one that does not.
+# lbzip2 decompresses one bzip2 stream across every core, where bzip2 uses one.
+# The MusicBrainz core dump (spec-05 §5.7) is a single 7.7 GB stream.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends lbzip2 \
     && rm -rf /var/lib/apt/lists/*
 
-# Annex A.3.5 self-hosts the interface's faces and makes subsetting the larger saving:
-# measured there, a Latin subset against an unsubset variable face differed roughly
-# sevenfold, several times what variability saves. fonttools subsets and instances the
-# variable faces, and brotli is what lets it write woff2 rather than ttf — without the
-# module pyftsubset reports an unsupported flavour rather than a smaller file.
-#
-# The subset is chosen for the coverage the household holds, which A.3.5 requires because
-# a catalogue's names are the worst case for subsetting. Measured over this library's 9586
-# names: 77 distinct codepoints, 76 of them Basic Latin. A name in another script is still
-# displayed — §6.1 selects across languages and §6.4 forbids generating a transliteration
-# — and falls to the metric-adjusted chain rather than to nothing.
+# brotli lets fonttools write woff2 rather than ttf; without the module pyftsubset reports an
+# unsupported flavour. A name in another script falls to the metric-adjusted chain.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends fonttools python3-brotli \
     && rm -rf /var/lib/apt/lists/*
 
-# [spec-10] §17.7's four obligations are broken by the live document and by nothing else,
-# and that section says why they need a browser: they are "invisible to automated checks
-# and to sighted people using a pointer". A dead render is an automated check. So focus
-# after a patch, a live region's second announcement, and whether a collection moves as
-# its images arrive are answerable here and nowhere else.
-#
-# chromium-driver is the W3C WebDriver server, which speaks HTTP and JSON — so driving it
-# needs no dependency beyond `:inets` and Jason, which the application already has. Both
-# come from Debian at one version, which is what keeps the browser and the driver that
-# speaks to it from disagreeing.
-#
-# fonts-liberation is the fallback chain's end. The interface's own faces are vendored and
-# served by the application (A.3.5), so this is what renders a name in a script the subset
-# does not cover rather than leaving it blank.
+# chromium and chromium-driver are installed at the same Debian version.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        chromium chromium-driver fonts-liberation \
