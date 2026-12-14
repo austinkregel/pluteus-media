@@ -3,15 +3,13 @@ defmodule PluteusWeb.Pairs do
   What a pair of holdings is said to be on the findings surface ([spec-10] §16.1), and
   what deciding it at each level would do (spec-03 §8.3).
 
-  Each half is named the way a person finds it: a track on a release by the release and
-  its place there, and anything else by its own name. Each links to where §12.1 presents
-  it, by the one rule every row follows (`PluteusWeb.Members.path/1`).
+  Each half is named as a person finds it: a track by its release and position, anything
+  else by its own name. Each links to where §12.1 presents it (`PluteusWeb.Members.path/1`).
 
-  The levels are said in the words of what the two are (`Pluteus.Surfaces.Registry.sameness/1`),
-  and what each would do is read from `Pluteus.Dedup.plan/4`, which carries the decision
-  out and rolls it back: a level is described by what deciding it does rather than by
-  what it ought to do, and a level the pair does not admit is refused with the reason
-  deciding would give.
+  Levels are said in the words of what the two are (`Pluteus.Surfaces.Registry.sameness/1`).
+  What each would do is read from `Pluteus.Dedup.plan/4`, which carries the decision out
+  and rolls it back. A level the pair does not admit is refused, with the reason deciding
+  would give.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -47,22 +45,19 @@ defmodule PluteusWeb.Pairs do
     same_holding: :digital_item
   }
 
-  # What the bin is said to hold, nearest the bytes first, which is the order a person
-  # reads "its own track, recording and song" in: each kind of thing a person holds.
+  # Kinds the bin is said to hold, nearest the bytes first.
   @going_order [:digital_item, :item, :manifestation, :expression, :work]
 
-  # What goes into the bin with those because it is part of them (`Pluteus.Lifecycle`'s
-  # closure): a res's names, a file's stored bytes, the addresses into it and what tools
-  # derived from it. Each is listed rather than left to fall through, so a kind recycling
-  # comes to take that is neither raises instead of going unsaid.
+  # Kinds that go into the bin with those, as part of them (`Pluteus.Lifecycle`'s closure):
+  # a res's names, a file's stored bytes, the addresses into it and what tools derived from
+  # it. Any other kind raises when it would be recycled.
   @carried_along [:nomen, :asset, :address, :annotation]
 
   @typedoc """
-  One half of a pair, as its card says it. `work_id` is the work it is under now, which is
-  where it is linked; `own_work_id` is the work it is of in its own right, which is the one
-  that survives a decision keeping it. `label` is the half as a sentence carries it, its
-  names isolated (`PluteusWeb.Words.isolated/1`); `name` is the bare name a control is
-  labelled with.
+  One half of a pair. `work_id` is the work it is under now, and where it is linked.
+  `own_work_id` is the work it is of in its own right, which a decision keeping it leaves
+  standing. `label` is the half as a sentence carries it (`PluteusWeb.Words.isolated/1`);
+  `name` is the bare name a control is labelled with.
   """
   @type half :: %{
           id: Ecto.UUID.t(),
@@ -75,8 +70,7 @@ defmodule PluteusWeb.Pairs do
         }
 
   @doc """
-  The levels a decision may name, in the order the card offers them: the widest first,
-  because the first thing a person is asked is what the two are.
+  The levels a decision may name, widest first.
   """
   @spec levels() :: [Dedup.level()]
   def levels, do: @levels
@@ -92,9 +86,8 @@ defmodule PluteusWeb.Pairs do
   end
 
   @doc """
-  Every pair's card, as `card/2` says each, in order. What the halves are, belong to and
-  are called, where each is held and who proposed the pair are each read for all of them
-  at once, so the number of queries does not grow with the number of pairs.
+  Every pair's card, as `card/2` says each, in order. Each attribute is read for all pairs
+  at once, so the query count does not grow with the number of pairs.
   """
   @spec cards([Candidate.t()], Profile.t()) :: [map()]
   def cards(candidates, %Profile{} = profile) do
@@ -174,7 +167,7 @@ defmodule PluteusWeb.Pairs do
   def noun(card, level), do: Map.fetch!(card.words.nouns, Map.fetch!(@level_nouns, level))
 
   @doc """
-  The half named, and the other one.
+  Splits the halves into the one named by `kept_id` and the other.
   """
   @spec kept_and_other([map()], Ecto.UUID.t()) :: {map(), map()}
   def kept_and_other([%{id: id} = kept, other], id), do: {kept, other}
@@ -186,10 +179,9 @@ defmodule PluteusWeb.Pairs do
   @spec window_days() :: pos_integer()
   def window_days, do: Lifecycle.window_days()
 
-  # What the cards of these pairs are drawn from, each read once for all of their halves:
-  # the manifestation and the work each half is under, the work it is of in its own right,
-  # what that is called, what each is, where each track is held, and who proposed a pair a
-  # member raised.
+  # What the cards are drawn from, each read once for all halves: the manifestation and work
+  # each half is under, the work it is of, its name, its category, where each track is held,
+  # and who proposed each member pair.
   defp found(candidates, profile) do
     ids = candidates |> Enum.flat_map(&[&1.left_id, &1.right_id]) |> Enum.uniq()
     manifestations = manifestations_of(ids)
@@ -210,10 +202,9 @@ defmodule PluteusWeb.Pairs do
     }
   end
 
-  # The work each half is of in its own right, by its pair and its identifier, since a pair
-  # decided and one not may share a half. A decision at a level of sameness moves one half
-  # under the other's work, so read now both would be one work and one name; the decision
-  # records the work each moved thing left, and that is the half's own.
+  # The work each half is of in its own right, keyed by pair and identifier, as two pairs may
+  # share a half. A decision at a level of sameness moves a half under the other's work, so
+  # the half's own work is read from the decision's record of what it left.
   defp own_works(candidates, manifestations, works) do
     expressions =
       for(
@@ -253,15 +244,13 @@ defmodule PluteusWeb.Pairs do
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
-  # The pair is stored in identifier order, so the left half is the one minted first,
-  # which is the one matching keeps and the one offered first.
+  # The pair is stored in identifier order; the left half is the first.
   #
-  # A half is named by its own work, which is the name that survives a decision, and
-  # linked where it is now. A half that is a version of nothing yet is named by its own
-  # edition.
+  # A half is named by its own work, and linked where it is now. A half that is a version
+  # of nothing yet is named by its own edition.
   #
-  # A half that is a track of a live release is said by the release and its position on
-  # it, and linked to the release; any other by its own name, linked where it is.
+  # A track of a live release is said by the release and its position, and linked to the
+  # release; any other by its own name, linked where it is.
   defp half(candidate, id, found) do
     manifestation = Map.fetch!(found.manifestations, id)
     work_id = found.works[id]
@@ -295,8 +284,7 @@ defmodule PluteusWeb.Pairs do
 
   defp at(manifestation, nil, _category), do: Members.path(%{manifestation_id: manifestation})
 
-  # The manifestation each half is, or is a file of. A half that is neither raises: a pair
-  # of holdings names nothing else.
+  # The manifestation each half is, or is a file of. Any other kind raises.
   defp manifestations_of(ids) do
     kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
 
@@ -313,8 +301,7 @@ defmodule PluteusWeb.Pairs do
     end)
   end
 
-  # A res with no name a person can see is named by §6.3's composition, as every other
-  # surface names it.
+  # A res with no name the profile resolves is named by §6.3's composition.
   defp names(ids, profile) do
     resolved = Resolution.resolve_many(ids, profile)
     unnamed = Repo.all(from r in Res, where: r.id in ^(ids -- Map.keys(resolved)))
@@ -325,8 +312,7 @@ defmodule PluteusWeb.Pairs do
     end)
   end
 
-  # The words follow what both halves are. Halves of two categories, or of none, are
-  # said in the words that claim no category.
+  # The words are those of the category both halves share, or the category-free words.
   defp shared_category([%{category: category}, %{category: category}])
        when is_binary(category),
        do: category
@@ -355,10 +341,9 @@ defmodule PluteusWeb.Pairs do
     do: [principal_id] |> proposers(profile) |> Map.fetch!(principal_id)
 
   @doc """
-  The people behind the principals who proposed pairs, keyed by principal: each by the name
-  the profile shows them by, isolated for the sentence it is said in, or what a principal
-  with no person of its own is said to be. In a fixed number of queries however many there
-  are.
+  The people behind the principals who proposed pairs, keyed by principal. Each is named as
+  the profile shows them, isolated for a sentence; a principal with no person is named as
+  such. The number of queries is fixed.
   """
   @spec proposers([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
   def proposers([], _profile), do: %{}
@@ -397,7 +382,7 @@ defmodule PluteusWeb.Pairs do
       "#{noun}. What that emptied is in the recycle bin."
   end
 
-  # A pair a person decided, opened where the decision is shown so it can be changed.
+  # A pair a person decided.
   defp happened(%Candidate{decision: level}, [left, right], words) when level in @levels do
     noun = Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))
 
@@ -468,8 +453,7 @@ defmodule PluteusWeb.Pairs do
     fill(sentence, %{"credited" => listed(names), "other" => other.label})
   end
 
-  # Each reason deciding gives, in words. A reason with no clause raises: it is something
-  # the engine refuses that nobody has said how to tell a person.
+  # Words for each reason deciding gives. A reason with no clause raises.
   defp refused(:kept_is_no_holding, kept, _other, _words),
     do: "#{kept.label} is an edition rather than a file, so there is no file to hold twice."
 
