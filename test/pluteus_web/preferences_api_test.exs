@@ -5,8 +5,8 @@ defmodule PluteusWeb.PreferencesApiTest do
 
   §14.5: a principal's presentation preferences "MUST NOT be visible to another".
   §21: they "are per principal and are not household-visible". The resource keeps
-  that by carrying no principal identifier, so what is asserted here is that there is
-  no request which reaches another's — not that one is refused.
+  that by carrying no principal identifier, so there is no request which reaches
+  another's — rather than one that is refused.
   """
 
   use PluteusWeb.ConnCase, async: true
