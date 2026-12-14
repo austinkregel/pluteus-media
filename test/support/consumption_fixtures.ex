@@ -3,14 +3,12 @@ defmodule Pluteus.ConsumptionFixtures do
   A resume position as a session reports one.
 
   spec-01 §11.4 makes a position the property of a device, and [spec-10] §13.2
-  weighs it against its category and the medium's whole extent — so even a test
-  that only needs a position to exist needs a categorized work, a bound device and
-  a recorded extent. This assembles the three.
+  weighs it against its category and the medium's whole extent. A position needs a
+  categorized work, a bound device and a recorded extent. This assembles the three.
 
-  The extent is recorded on the work rather than on a manifestation, because these
-  positions are reported against the work directly. Placement records it on the
-  manifestation it carries (spec-04 §6.1); a test that needs that shape goes
-  through ingest rather than through here.
+  The extent is recorded on the work, since these positions are reported against the
+  work. Placement records it on the manifestation it carries (spec-04 §6.1); a test
+  that needs that shape goes through ingest.
 
   The default position sits well inside the film band of `continuity.json`: a film
   discards anything under two minutes as barely begun, so a test that wants a
