@@ -27,8 +27,7 @@ defmodule Mix.Tasks.Design.Vendor do
 
   A.1.1 also pins the version exactly, because "the format's only stated evolution
   mechanism is a superseding specification". Raising the version is editing this
-  task and re-running it, which is the point: the new tree and its digests arrive
-  in one reviewable commit.
+  task and re-running it: the new tree and its digests arrive in one reviewable commit.
 
   The task rebuilds the tree from nothing, so it removes the version's directory
   before writing. What it wrote is committed; the digests are what a test then
