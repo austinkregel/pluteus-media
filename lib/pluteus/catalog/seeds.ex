@@ -2,18 +2,13 @@ defmodule Pluteus.Catalog.Seeds do
   @moduledoc """
   Loads shipped catalog data from JSON files.
 
-  Identifiers are read from the files, never minted. Two deployments of the same
-  release therefore hold the same identifier for the same concept, which is what
-  lets an upgrade recognise a row it shipped previously rather than inserting a
-  second one alongside it (spec-01 §4.2).
+  Identifiers are read from the files and never minted (spec-01 §4.2). An upgrade
+  matches a shipped row by that identifier.
 
-  A seed entry missing an identifier is an authoring error and raises. Filling
-  one in would produce a row that looks seeded but differs between installs, and
-  nothing downstream could tell the difference.
+  A seed entry missing an identifier raises.
 
-  `replace/1` is what an upgrade runs. It removes every name marked as shipped
-  and writes the release's own, leaving res rows in place so that names the
-  household attached to them are not carried off by a foreign key.
+  `replace/1` removes every name marked as shipped and writes the release's own.
+  Res rows are left in place.
   """
 
   alias Pluteus.Catalog
@@ -54,9 +49,8 @@ defmodule Pluteus.Catalog.Seeds do
   @doc """
   Replaces the shipped set with the one in `dir`.
 
-  Every name the household wrote survives, as does every correction it made to a
-  shipped name: §7.5 records corrections as separate local rows precisely so
-  that this operation can be wholesale.
+  Names the household wrote, and its corrections to shipped names (§7.5 local
+  rows), are kept.
   """
   @spec replace(Path.t()) :: :ok
   def replace(dir) do
@@ -78,8 +72,7 @@ defmodule Pluteus.Catalog.Seeds do
     |> Enum.each(&apply_entry(&1, mode))
   end
 
-  # Every file is parsed before anything is written, so that a replacement knows
-  # the full set of identifiers the release ships before deciding what to drop.
+  # Every file is parsed before anything is written.
   defp read(dir) do
     unless File.dir?(dir) do
       raise Error, message: "seed directory does not exist: #{dir}"
@@ -127,7 +120,7 @@ defmodule Pluteus.Catalog.Seeds do
   end
 
   # One transaction per entry. §6.1 requires a res of a named kind to carry a
-  # nomen at commit, and an entry's names are written after its res.
+  # nomen at commit.
   defp apply_entry(%{"id" => id, "kind" => kind} = entry, mode) do
     attrs = %{id: id, kind: String.to_existing_atom(kind)}
 
