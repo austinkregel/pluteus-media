@@ -321,19 +321,16 @@ const figure = (element, name) => {
 const isolated = (name) => String.fromCodePoint(0x2068) + name + String.fromCodePoint(0x2069)
 
 // A holding in several files is one sequence, and a position is against the whole of it.
-// What turns a position into a file and an offset within it, and back, for an element that
-// holds one file at a time. Each takes the element and the parts it is to play from.
+// These convert between a position and a file with an offset within it, for an element that
+// holds one file at a time.
 const Sequence = {
   address: (part) => new URL(part.src, window.location.href).href,
 
-  // Which of the parts the element holds, or -1 where it holds none of them. Read from
-  // what it loaded rather than from its `src` attribute: the server renders none, so a
-  // patch takes the attribute away while the resource it named goes on playing.
+  // Which of the parts the element holds, or -1 where it holds none of them. `currentSrc`
+  // and not the `src` attribute, which a LiveView patch removes while the file plays on.
   holding: (medium, parts) =>
     parts.findIndex((part) => Sequence.address(part) === medium.currentSrc),
 
-  // One it holds that is none of them is a state nothing here produces, and is said rather
-  // than read as the first.
   part(medium, parts) {
     const index = Sequence.holding(medium, parts)
     if (index < 0) throw new Error(`the element holds ${medium.currentSrc}, which is no part of this holding`)
@@ -341,17 +338,16 @@ const Sequence = {
     return index
   },
 
-  // How long the parts before one run. A sequence is played only where every part but the
-  // last is measured, so each of these has a length.
+  // How long the parts before one run. Only the part of a holding in one file may be
+  // unmeasured, so each of these has a length.
   before: (parts, index) => parts.slice(0, index).reduce((sum, part) => sum + part.duration_ms, 0),
 
   // Where in the sequence the element is, in milliseconds.
   elapsed: (medium, parts) =>
     Sequence.before(parts, Sequence.part(medium, parts)) + medium.currentTime * 1000,
 
-  // Which part holds a position in the sequence, and how far into it. The last part, or the
-  // only one, takes whatever is left: a holding in one file knows its own length and the
-  // server did not have to state it.
+  // Which part holds a position in the sequence, and how far into it. The last part takes
+  // whatever is left, as does a part with no length.
   within(parts, position) {
     let remaining = position
 
@@ -368,9 +364,8 @@ const Sequence = {
     throw new Error(`position ${position} is past every part of this holding`)
   },
 
-  // The element taken to a position in the sequence, loading the part that holds it where
-  // it holds another. Loading one leaves the element paused, and moving where a person is
-  // does not stop them playing, so `settled` is what to do once it is there.
+  // Takes the element to a position in the sequence, loading another part where it has to,
+  // and calls `settled` once it is there. Loading a part leaves the element paused.
   go(medium, parts, position, settled) {
     const {part, offset} = Sequence.within(parts, position)
 
@@ -386,8 +381,7 @@ const Sequence = {
   }
 }
 
-// Whether the system asks for less motion, which is whether something may move on by itself
-// (spec-10 §17.8). Asked when it matters, since a person may change it while the page is open.
+// Whether the system asks for less motion (spec-10 §17.8).
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 // How long full screen's controls stay over the picture once nobody is using them.
@@ -396,9 +390,8 @@ const IDLE_AFTER = 3000
 // §12.3's controls for a surface holding its own medium. On the transport rather than
 // the element, because the controls act on the element and the transport holds both.
 //
-// The controls are one holding's and the element is the page's, which goes on being the
-// same one as the page moves to the next episode. So what this listens to on the element
-// it stops listening to when its controls go.
+// The element outlives the controls when the page moves to the next episode, so `gone`
+// removes every listener when the controls are destroyed.
 const Player = {
   mounted() {
     this.medium = document.getElementById(this.el.dataset.medium)
@@ -412,7 +405,7 @@ const Player = {
     this.interval = figure(this.el, "interval")
     this.parts = JSON.parse(this.el.dataset.parts)
 
-    // Absent where the holding is the whole of what carries it, which most are.
+    // Both are absent where the holding is the whole of what carries it.
     this.from = Number(this.el.dataset.from || 0)
     this.to = this.el.dataset.to ? Number(this.el.dataset.to) : null
 
@@ -473,8 +466,7 @@ const Player = {
     this.drawn()
     this.staged()
 
-    // Opened where the person stopped, which is not a seek of theirs and reports nothing:
-    // a page looked at and left would otherwise say it was watched just now.
+    // Opening at a position is not a seek of the person's, so it is not reported.
     this.settling = true
     Sequence.go(this.medium, this.parts, this.from + figure(this.el, "at"), () => {
       this.moved()
@@ -512,11 +504,11 @@ const Player = {
     }
   },
 
-  // Whether the person asked for it to be playing, which is not whether bytes are moving:
-  // an element loading the next file is paused, and nobody paused it.
+  // `asked` is whether the person wants it playing. The element itself is paused while the
+  // next file loads.
   //
-  // A start their own next press overtook — pausing, seeking into another file — is
-  // reported by the browser as an abort, and is what they asked for rather than a failure.
+  // The browser reports a start overtaken by a pause or a seek as an AbortError, which is
+  // not a failure.
   start() {
     this.asked = true
     this.medium.play().catch((cause) => {
@@ -528,8 +520,7 @@ const Player = {
     })
   },
 
-  // A phone's browser that puts nothing full screen but the picture itself is asked for
-  // that, with the controls it draws over it.
+  // Safari on iPhone puts only a video element full screen, with its own controls.
   fullscreen() {
     if (!this.stage.requestFullscreen) return this.medium.webkitEnterFullscreen()
 
@@ -547,9 +538,8 @@ const Player = {
     this.used()
   },
 
-  // Full screen is for the picture, so its controls go from over it once nobody is using
-  // them, and come back with the pointer, a key or focus. Only while it plays: a person who
-  // paused is about to press something.
+  // Full screen hides the controls once nobody has used them for a while and the picture is
+  // playing. The pointer, a key or focus brings them back.
   used() {
     clearTimeout(this.idling)
     this.idle(false)
@@ -576,7 +566,7 @@ const Player = {
     return isFinite(this.medium.duration) ? Math.round(this.medium.duration * 1000) : null
   },
 
-  // A person's own move, which is reported when the element lands there.
+  // A person's own move, reported by `landed` when the element gets there.
   seek(position) {
     const extent = this.extent()
     const to = Math.max(extent === null ? position : Math.min(position, extent), 0)
@@ -592,8 +582,7 @@ const Player = {
     this.shown(Number(this.position.value))
   },
 
-  // §12.3's two steps. The slider's own step is a second, so a pointer lands where it is
-  // put, and the keys move by the granularities a person repeating one wants.
+  // §12.3's small and large steps for the keys. The slider's own step is a second.
   stepped(event) {
     const steps = {
       ArrowLeft: -this.small,
@@ -656,8 +645,6 @@ const Player = {
     this.medium.muted = this.medium.volume === 0
   },
 
-  // The length the slider runs to is the server's, and the element's own where the server
-  // had none to render, which it has not only for a holding in one file.
   measured() {
     const extent = this.extent()
     if (extent === null) return
@@ -666,15 +653,13 @@ const Player = {
     this.length.textContent = clock(extent)
   },
 
-  // The element goes on reporting the time of a file it is leaving until the next one has
-  // loaded, which is no position in this holding.
+  // Until the next file has loaded, the element reports the time of the one it is leaving.
   advanced() {
     if (Sequence.holding(this.medium, this.parts) < 0) return
 
     const at = this.elapsed()
 
-    // The end of the region is the end of the holding, which the element does not know: the
-    // file goes on past it.
+    // A holding that is a region of a file ends before the file does.
     if (this.to !== null && at >= this.to - this.from) {
       this.medium.pause()
       return this.finished()
@@ -702,8 +687,7 @@ const Player = {
     this.reached.textContent = clock(at)
   },
 
-  // §13.1: where the person is, told to the deployment at the interval it asks for, when
-  // they move it and when they pause.
+  // §13.1: reported at the server's interval, on a seek and on a pause.
   report(playing) {
     const at = Math.max(Math.floor(this.elapsed()), 0)
 
@@ -718,9 +702,8 @@ const Player = {
     this.report(this.asked)
   },
 
-  // Pausing is the element's word for stopping however it came about — a headphone's button,
-  // the system's own controls, the end of the file — and the last of those is `ended`'s to
-  // report.
+  // Fired for a headphone's button, the system's controls and the end of a file alike. The
+  // end of a file is handled by `ended`.
   paused() {
     this.used()
 
@@ -731,8 +714,7 @@ const Player = {
     if (this.reportedAt !== null) this.report(false)
   },
 
-  // One file of a holding ending is not the holding ending: the next takes over, and it is
-  // finished only when the last is.
+  // The next file takes over when one ends, and the holding is finished when the last is.
   ended() {
     const index = Sequence.part(this.medium, this.parts)
     if (index === this.parts.length - 1) return this.finished()
@@ -802,8 +784,8 @@ const MediaSession = {
   },
 
   // Once per element: `updated` runs on every patch, and a listener added twice reports
-  // twice. Which element is listened to is remembered here rather than marked on it, since
-  // a patch takes away any attribute the server did not render.
+  // twice. A patch removes any attribute the server did not render, so the hook keeps which
+  // element it listens to.
   bind() {
     const medium = this.medium()
 
