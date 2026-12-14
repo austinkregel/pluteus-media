@@ -8,20 +8,18 @@ defmodule Pluteus.Catalog.Grouping do
 
   ## One relation carries the order, and it is never the other
 
-  §8.3 gives two: the whole-part positions, and an aggregation's arrangement. §8.3
-  forbids presenting one relation's positions as the other's, so which answers is decided
-  by which the grouping actually has, in two clauses with nothing mixing them. A release
-  and a serial carry parts; an aggregate the household composed carries an arrangement
-  and no parts.
+  §8.3 gives two relations that carry order: whole-part positions, and an aggregation's
+  arrangement. One relation's positions are never presented as the other's. A release and
+  a serial carry parts; an aggregate the household composed carries an arrangement and no
+  parts.
 
-  spec-01 §5.3 forbids whole-part between an aggregating work and what it aggregates, and
-  §5.4 forbids it between a serial work and its episodes, which is why the order is read
-  from the manifestations rather than from the works.
+  Whole-part is not used between an aggregating work and what it aggregates (spec-01
+  §5.3), nor between a serial work and its episodes (§5.4). The order is read from the
+  manifestations, not the works.
 
-  ## The members are the leaves, because containment is deeper than one level
+  ## Members are the leaves
 
-  A release's manifestation carries its media and each medium carries its tracks, so the
-  members are two levels down and the order is the walk rather than one position. The walk
+  A release's manifestation carries its media, and each medium carries its tracks. The walk
   returns what carries nothing further: the tracks, not the discs.
   """
 
@@ -36,8 +34,6 @@ defmodule Pluteus.Catalog.Grouping do
   @doc """
   The works a grouping carries, in the order the relation carrying it puts them, or an
   empty list where the res carries no members.
-
-  What a page listing the members links to, since a browse entry is a work.
   """
   @spec members_of(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def members_of(work_id) do
@@ -50,11 +46,10 @@ defmodule Pluteus.Catalog.Grouping do
   @doc """
   The manifestations a grouping carries, in the same order.
 
-  What a queue names, because a position and an extent are recorded against the
-  manifestation ([spec-01] §8.4) and the OpenSubsonic surface's song is the same res. A
-  member reached this way needs no expression selected for it: the relation carrying the
-  order already named one manifestation, and §8.1's selection is about which expression
-  of a work to give where the work has several.
+  Positions and extents are recorded against the manifestation ([spec-01] §8.4). The
+  relation carrying the order names one manifestation per member, so no expression is
+  selected for it.
+  """
   """
   @spec member_manifestations_of(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def member_manifestations_of(work_id) do
@@ -66,9 +61,6 @@ defmodule Pluteus.Catalog.Grouping do
 
   @doc """
   The grouping a work is a member of, or nil where it is a member of none.
-
-  What a surface needs to answer §12.4's question — whether a next member exists — and
-  to fill a queue from a member rather than from the whole.
   """
   @spec grouping_of(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def grouping_of(work_id) do
@@ -163,13 +155,11 @@ defmodule Pluteus.Catalog.Grouping do
   end
 
   # Depth-first in position order, keeping what carries nothing further. A manifestation
-  # with no parts is not a member of itself, which is what makes a holding with no
-  # structure carry no members rather than carrying one.
+  # with no parts is not a member of itself.
   defp leaves_under(manifestation_id),
     do: leaves(manifestation_id, parts_beneath([manifestation_id]))
 
-  # A part carrying parts of its own contributes those rather than itself, which is what
-  # keeps a release's discs out of its members.
+  # A part carrying parts of its own contributes those rather than itself.
   defp leaves(whole, arranged) do
     arranged
     |> Map.get(whole, [])
@@ -196,9 +186,8 @@ defmodule Pluteus.Catalog.Grouping do
     |> parts_beneath(Map.merge(held, Enum.group_by(parts, &elem(&1, 0), &elem(&1, 1))))
   end
 
-  # Each member manifestation's own work, in the order the manifestations came in. A
-  # manifestation embodies one expression where placement wrote it, and the order is the
-  # walk's rather than the query's, so it is restored here.
+  # Each member manifestation's own work, in the order the manifestations came in. The query
+  # does not keep the walk's order, so it is restored here.
   defp works_embodying(manifestation_ids) do
     works =
       Map.new(
