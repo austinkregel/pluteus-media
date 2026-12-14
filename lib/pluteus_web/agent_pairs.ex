@@ -45,11 +45,29 @@ defmodule PluteusWeb.AgentPairs do
   @offered 8
 
   @doc """
-  A pair of agents as its card says it.
+  Each pair of agents as its card says it, in order. What the halves are, what each is
+  credited on, who proposed a pair and which the System joined for carrying one name are
+  each read for all of them at once.
   """
-  @spec card(Candidate.t(), Profile.t()) :: map()
-  def card(%Candidate{} = candidate, %Profile{} = profile) do
-    halves = halves([candidate.left_id, candidate.right_id], profile)
+  @spec cards([Candidate.t()], Profile.t()) :: [map()]
+  def cards([], _profile), do: []
+
+  def cards(candidates, %Profile{} = profile) do
+    agents = candidates |> Enum.flat_map(&[&1.left_id, &1.right_id]) |> Enum.uniq()
+    halves = agents |> halves(profile) |> Map.new(&{&1.id, &1})
+    joined = joined_by_name(candidates)
+
+    proposers =
+      for(%{signal: :member} = c <- candidates, do: c.raised_by) |> Pairs.proposers(profile)
+
+    for candidate <- candidates do
+      halves = [Map.fetch!(halves, candidate.left_id), Map.fetch!(halves, candidate.right_id)]
+      card(candidate, halves, MapSet.member?(joined, candidate.id), proposers)
+    end
+  end
+
+  # `joined_by_name` is whether the System made the two one for carrying the same name.
+  defp card(candidate, halves, joined_by_name, proposers) do
     noun = noun(halves)
 
     %{
@@ -58,9 +76,10 @@ defmodule PluteusWeb.AgentPairs do
       kind: :agents,
       glyph: "hero-user",
       halves: halves,
+      joined_by_name: joined_by_name,
       words: %{levels: %{same_agent: "The same #{noun}"}, noun: noun},
-      attempted: attempted(candidate, noun, profile),
-      happened: happened(candidate, halves, noun)
+      attempted: attempted(candidate, noun, proposers),
+      happened: happened(candidate, halves, noun, joined_by_name)
     }
   end
 
@@ -140,7 +159,7 @@ defmodule PluteusWeb.AgentPairs do
     [other] = Enum.reject(card.halves, &(&1.id == agent_id))
     on = Calendar.strftime(card.candidate.decided_at, "%-d %B %Y")
 
-    if joined_by_name?(card.candidate) do
+    if card.joined_by_name do
       "One #{card.words.noun} with #{isolated(other.name)}, since the two carry the same " <>
         "name, joined on #{on}"
     else
@@ -207,12 +226,14 @@ defmodule PluteusWeb.AgentPairs do
   defp halves(ids, profile) do
     names = Resolution.resolve_many(ids, profile)
     kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
+    sources = identified_by(ids)
+    credits = credited_on(ids)
 
     for id <- ids do
       kind = Map.fetch!(kinds, id)
       nomen = Map.fetch!(names, id)
-      source = identified_by(id)
-      credited = credited_on(id)
+      source = sources[id]
+      credited = Map.fetch!(credits, id)
 
       %{
         id: id,
@@ -228,20 +249,19 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  # The source whose identifier the agent carries, where it carries one.
-  defp identified_by(agent_id) do
+  # The source whose identifier each agent carries, keyed by agent. One carrying none is
+  # absent.
+  defp identified_by(agent_ids) do
     schemes = Agents.agent_schemes()
 
-    case Repo.one(
-           from n in Nomen,
-             where: n.res_id == ^agent_id and n.scheme in ^schemes,
-             order_by: n.scheme,
-             limit: 1,
-             select: n.scheme
-         ) do
-      nil -> nil
-      scheme -> Matching.issuer!(scheme)
-    end
+    Repo.all(
+      from n in Nomen,
+        where: n.res_id in ^agent_ids and n.scheme in ^schemes,
+        distinct: n.res_id,
+        order_by: [n.res_id, n.scheme],
+        select: {n.res_id, n.scheme}
+    )
+    |> Map.new(fn {agent, scheme} -> {agent, Matching.issuer!(scheme)} end)
   end
 
   defp origin(_nomen, source) when is_binary(source), do: "identified by #{source}"
@@ -254,28 +274,35 @@ defmodule PluteusWeb.AgentPairs do
   defp named_by(%Nomen{}, source) when is_binary(source), do: "As #{source} names it"
   defp named_by(%Nomen{}, nil), do: "As the files' tags name it"
 
-  # What the agent is credited on, counted by the word the registry counts that kind of
-  # thing by where all of it is one kind, and as holdings otherwise.
-  defp credited_on(agent_id) do
+  # What each agent is credited on, keyed by agent, counted by the word the registry counts
+  # that kind of thing by where all of it is one kind, and as holdings otherwise.
+  defp credited_on(agent_ids) do
     works =
       Repo.all(
         from c in Credit,
           left_join: e in Expression,
           on: e.id == c.expression_id,
-          where: c.agent_id == ^agent_id,
+          where: c.agent_id in ^agent_ids,
           distinct: true,
-          select: coalesce(c.work_id, e.work_id)
+          select: {c.agent_id, coalesce(c.work_id, e.work_id)}
       )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
-    categories =
-      works
-      |> Catalog.categories_of_many()
-      |> Enum.flat_map(fn {_work, categories} ->
-        for c <- categories, c.scheme == Place.category_scheme(), do: c.value
-      end)
-      |> Enum.uniq()
+    categories = works |> Map.values() |> List.flatten() |> Enum.uniq() |> categorized()
 
-    "#{length(works)} #{counted(categories, length(works))}"
+    Map.new(agent_ids, fn agent ->
+      credited = Map.get(works, agent, [])
+      kinds = credited |> Enum.flat_map(&Map.get(categories, &1, [])) |> Enum.uniq()
+
+      {agent, "#{length(credited)} #{counted(kinds, length(credited))}"}
+    end)
+  end
+
+  # Every category recorded for each work, keyed by work.
+  defp categorized(work_ids) do
+    Map.new(Catalog.categories_of_many(work_ids), fn {work, categories} ->
+      {work, for(c <- categories, c.scheme == Place.category_scheme(), do: c.value)}
+    end)
   end
 
   defp counted([category], 1), do: String.downcase(Surfaces.category_icon(category).one)
@@ -319,34 +346,43 @@ defmodule PluteusWeb.AgentPairs do
         "#{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that. " <>
         "Type more to narrow them."
 
-  defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, profile),
-    do: "Proposed by #{Pairs.proposer(principal, profile)}"
+  defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, proposers),
+    do: "Proposed by #{Map.fetch!(proposers, principal)}"
 
-  defp attempted(%Candidate{signal: :shared_name}, noun, _profile),
+  defp attempted(%Candidate{signal: :shared_name}, noun, _proposers),
     do: "Two #{nouns(noun)} of one name"
 
-  defp happened(%Candidate{decision: nil}, _halves, noun),
+  defp happened(%Candidate{decision: nil}, _halves, noun, _joined_by_name),
     do: "Two #{nouns(noun)} may be one."
 
-  defp happened(%Candidate{decision: :same_agent} = pair, [left, right], noun) do
-    if joined_by_name?(pair),
-      do:
-        "#{isolated(left.name)} and #{isolated(right.name)} carry the same name, so they are " <>
-          "one #{noun}. What that emptied is in the recycle bin.",
-      else:
-        "#{isolated(left.name)} and #{isolated(right.name)} were decided to be one #{noun}. " <>
-          "What that emptied is in the recycle bin."
-  end
+  defp happened(%Candidate{decision: :same_agent}, [left, right], noun, true),
+    do:
+      "#{isolated(left.name)} and #{isolated(right.name)} carry the same name, so they are " <>
+        "one #{noun}. What that emptied is in the recycle bin."
 
-  defp happened(%Candidate{decision: :distinct}, [left, right], _noun),
+  defp happened(%Candidate{decision: :same_agent}, [left, right], noun, false),
+    do:
+      "#{isolated(left.name)} and #{isolated(right.name)} were decided to be one #{noun}. " <>
+        "What that emptied is in the recycle bin."
+
+  defp happened(%Candidate{decision: :distinct}, [left, right], _noun, _joined_by_name),
     do: "#{isolated(left.name)} and #{isolated(right.name)} were decided not to be the same."
 
   # spec-05 §10: detection joins two of one name as the System. A person deciding the same
   # pair afterwards is a person's decision, said as one.
-  defp joined_by_name?(%Candidate{signal: :shared_name, decision: :same_agent, decided_by: by}),
-    do: Repo.get!(Principal, by).role == "system"
+  defp joined_by_name(candidates) do
+    joined = for %{signal: :shared_name, decision: :same_agent} = c <- candidates, do: c
+    deciders = joined |> Enum.map(& &1.decided_by) |> Enum.uniq()
 
-  defp joined_by_name?(%Candidate{}), do: false
+    system =
+      MapSet.new(
+        Repo.all(
+          from p in Principal, where: p.id in ^deciders and p.role == "system", select: p.id
+        )
+      )
+
+    for c <- joined, MapSet.member?(system, c.decided_by), into: MapSet.new(), do: c.id
+  end
 
   defp described(plan, kept, other, noun) do
     moved = plan["moved"]
