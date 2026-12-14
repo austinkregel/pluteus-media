@@ -585,7 +585,6 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(live, "#standing-#{one.work}", "Checking")
       assert has_element?(live, "#standing-#{two.work}", "Checking")
 
-      # Marked as each row being checked is, rather than as a notice of something done.
       notice = live |> element("#selection-notice") |> render()
       assert notice =~ drawing("hero-arrow-path-mini")
       refute notice =~ drawing("hero-information-circle-mini")
