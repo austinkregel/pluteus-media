@@ -2,14 +2,8 @@ defmodule Pluteus.Presentation.EvictionRun do
   @moduledoc """
   One pass of the eviction policy, recorded as having run ([spec-10] §11.6).
 
-  **The eviction must be observable as having run**, because a timer that silently
-  fails fills a disk and the failure is invisible until it is total. A row is written
-  when the pass starts and completed when it ends, so a pass that crashed halfway
-  leaves `finished_at` null and is visible as an unfinished run rather than inferred
-  from free space.
-
-  The counts are on the completion rather than the start, since what a pass considered
-  is not known until it has looked.
+  A row is written when the pass starts and completed when it ends. A pass that crashed
+  leaves `finished_at` null. The counts are set on completion.
   """
 
   use Ecto.Schema
