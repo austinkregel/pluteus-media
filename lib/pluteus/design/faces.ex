@@ -119,7 +119,7 @@ defmodule Pluteus.Design.Faces do
 
   @doc """
   What the vendor task recorded: each face's own axis ranges, vertical metrics and glyph
-  advances, read from the vendored file rather than declared here.
+  advances, read from the vendored file rather than declared in code.
 
   The stylesheet's `font-weight` range, its optical-size range and the fallback's metric
   overrides all come from this, so no figure in the emitted CSS is one anybody typed.
