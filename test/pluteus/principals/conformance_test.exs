@@ -126,9 +126,8 @@ defmodule Pluteus.Principals.ConformanceTest do
 
       assert {:ok, _} = Events.record(ada.id, work.id, "played")
 
-      # A position is a device's (spec-01 §11.4) and is weighed against its
-      # category and the medium's extent ([spec-10] §13.2), so resuming needs all
-      # three rather than a bare number.
+      # A position is a device's (spec-01 §11.4) and is weighed against its category and
+      # the medium's extent ([spec-10] §13.2).
       resumable = ConsumptionFixtures.resumable_work!(ada.id)
 
       assert %ResumePosition{} =
