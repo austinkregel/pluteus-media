@@ -76,9 +76,8 @@ defmodule Pluteus.Design.WatcherTest do
 
   describe "The watcher runs where it can write and nowhere else" do
     test "it is off unless configured on" do
-      # A release replaces `priv` rather than editing it underneath a running node, and
-      # there is no `assets/` there to write into — so the default is off and dev turns
-      # it on, rather than the module deciding for itself what environment it is in.
+      # A release replaces `priv`, and there is no `assets/` there to write into. The
+      # watcher is off by default and dev turns it on.
       refute Keyword.fetch!(Application.fetch_env!(:pluteus, Pluteus.Design.Watcher), :start)
     end
   end
