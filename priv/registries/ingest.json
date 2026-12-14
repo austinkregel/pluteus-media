@@ -331,8 +331,8 @@
       "song": { "describes": "holding", "category": "music_recording" },
       "comicinfo": { "describes": "holding", "category": "comic_issue" },
       "metroninfo": { "describes": "holding", "category": "comic_issue" },
-      "tvshow": { "describes": "whole" },
-      "album": { "describes": "whole" },
+      "tvshow": { "describes": "whole", "fields_as": { "title": "showtitle" } },
+      "album": { "describes": "whole", "fields_as": { "title": "album" } },
       "artist": { "describes": "whole" }
     },
     "names_members": {
