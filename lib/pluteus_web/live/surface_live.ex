@@ -39,6 +39,7 @@ defmodule PluteusWeb.SurfaceLive do
   alias Pluteus.Paging
   alias Pluteus.Places
   alias Pluteus.Playback
+  alias Pluteus.Playback.Subtitles
   alias Pluteus.Preferences
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Asset
@@ -134,11 +135,19 @@ defmodule PluteusWeb.SurfaceLive do
       refusal: nil,
       waiting: nil,
       chosen: %{audio: nil, subtitle: nil},
+      liked: liked(socket.assigns),
       starting?: socket.assigns.starts_next?,
       starts_next?: false
     )
     |> declined()
   end
+
+  # The subtitle track a person chose on the holding the page is leaving, or on one before it,
+  # so the next episode opens with the same one where it has it.
+  defp liked(%{chosen: %{subtitle: key}, subtitles: %{tracks: tracks}}) when is_binary(key),
+    do: Enum.find(tracks, &(&1.key == key))
+
+  defp liked(assigns), do: assigns[:liked]
 
   defp unenrolled do
     "This browser holds no enrolment, so there is nowhere to record what it plays."
@@ -152,16 +161,25 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  # The two selections §12.2 keeps independent, named by the control that sent the choice.
-  # Anything else raises: the player draws no third.
-  defp track_kind("audio"), do: :audio
-  defp track_kind("subtitle"), do: :subtitle
+  # The selection a choice is for, named by the control that sent it, and the keys that
+  # control offers.
+  defp choices("audio", assigns),
+    do: {:audio, Enum.map(assigns.carries.audio, &Integer.to_string(&1.index))}
+
+  defp choices("subtitle", assigns),
+    do: {:subtitle, for(t <- assigns.subtitles.tracks, Subtitles.showable?(t), do: t.key)}
 
   @impl Phoenix.LiveView
-  def handle_event("choose-track", %{"kind" => kind, "index" => index}, socket) do
-    chosen = Map.put(socket.assigns.chosen, track_kind(kind), String.to_integer(index))
+  def handle_event("choose-track", %{"kind" => kind, "key" => key}, socket) do
+    {kind, offered} = choices(kind, socket.assigns)
+    unless key in offered, do: raise("#{key} is not #{kind} this player offers")
 
-    {:noreply, assign(socket, :chosen, chosen)}
+    {:noreply,
+     socket |> assign(:chosen, Map.put(socket.assigns.chosen, kind, key)) |> subtitled()}
+  end
+
+  def handle_event("captions-not-loaded", _params, socket) do
+    {:noreply, put_flash(socket, :error, "This browser could not load the subtitles.")}
   end
 
   def handle_event("play-entry", _params, %{assigns: %{device_id: nil}} = socket) do
@@ -473,7 +491,10 @@ defmodule PluteusWeb.SurfaceLive do
 
     {:ok, _written} = Preferences.set(socket.assigns.principal_id, key, value)
 
-    {:noreply, assign(socket, :preferences, Preferences.held_by(socket.assigns.principal_id))}
+    {:noreply,
+     socket
+     |> assign(:preferences, Preferences.held_by(socket.assigns.principal_id))
+     |> subtitled()}
   end
 
   # [spec-10] §15.4: a candidate's decision is made where the candidate is shown. Only a
@@ -538,12 +559,19 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, socket |> assign(:looking, false) |> opened()}
   end
 
-  # Every picture's attempt ending is announced to every page, and only the pictures this
-  # one draws change what it shows.
+  # Every attempt ending is announced to every page, and only the pictures and the subtitles
+  # this one draws change what it shows.
   def handle_info({:presentation, subject}, socket) do
-    if subject in pictured(socket.assigns),
-      do: {:noreply, socket |> release_covered() |> viewed()},
-      else: {:noreply, socket}
+    cond do
+      subject in pictured(socket.assigns) ->
+        {:noreply, socket |> release_covered() |> viewed()}
+
+      Enum.any?(socket.assigns.subtitles.tracks, &(&1.subject == subject)) ->
+        {:noreply, captioned(socket)}
+
+      true ->
+        {:noreply, socket}
+    end
   end
 
   # What the player in this tab is playing now, or nothing while it is paused, so a
@@ -729,10 +757,77 @@ defmodule PluteusWeb.SurfaceLive do
     %{work: work, principal_id: principal, device_id: device, profile: profile} = socket.assigns
     res = Playback.manifestation_for(work.id, principal, profile)
 
-    assign(socket, res: res, stopped: res && Stopped.of(principal, res, device))
+    socket
+    |> assign(
+      res: res,
+      stopped: res && Stopped.of(principal, res, device),
+      carries: carries(socket.assigns.playable)
+    )
+    |> captioned()
   end
 
-  defp watched(socket), do: assign(socket, res: nil, stopped: nil)
+  defp watched(socket),
+    do:
+      assign(socket,
+        res: nil,
+        stopped: nil,
+        carries: carries_nothing(),
+        subtitles: unsubtitled()
+      )
+
+  defp carries({:ok, playable}), do: Playback.medium(playable)
+  defp carries({:error, _refusal}), do: carries_nothing()
+
+  defp carries_nothing, do: %{audio: [], subtitle: [], chapters: []}
+
+  defp unsubtitled, do: %{tracks: [], in_use: nil, shown: {:hidden, :nothing}, audio: nil}
+
+  # The subtitle tracks as they stand, asking for any whose cues have not been read. Each
+  # attempt ending brings the page back here.
+  defp captioned(%{assigns: %{playable: {:ok, playable}, carries: carries}} = socket) do
+    tracks = Subtitles.tracks(playable, carries.subtitle)
+    if connected?(socket), do: Subtitles.ask(tracks)
+
+    socket
+    |> assign(:subtitles, %{unsubtitled() | tracks: tracks})
+    |> carried_over()
+    |> subtitled()
+  end
+
+  defp captioned(socket), do: assign(socket, :subtitles, unsubtitled())
+
+  defp carried_over(%{assigns: %{chosen: %{subtitle: nil} = chosen} = assigns} = socket) do
+    case Subtitles.alike(assigns.subtitles.tracks, assigns.liked) do
+      nil -> socket
+      track -> assign(socket, :chosen, %{chosen | subtitle: track.key})
+    end
+  end
+
+  defp carried_over(socket), do: socket
+
+  # Which subtitle track is in use and whether it is shown, which follow from what this
+  # person chose, what they prefer and the audio playing.
+  defp subtitled(%{assigns: %{subtitles: subtitles, preferences: preferences} = assigns} = socket) do
+    in_use = Subtitles.in_use(subtitles.tracks, assigns.chosen.subtitle, preferences)
+    audio = heard(assigns.carries.audio, assigns.chosen.audio)
+
+    assign(socket, :subtitles, %{
+      subtitles
+      | in_use: in_use,
+        audio: audio,
+        shown: Subtitles.shown(in_use, audio, preferences)
+    })
+  end
+
+  # The language of the audio playing: the track the file marks default, or its first, which
+  # is the one a browser plays.
+  defp heard(tracks, key) do
+    playing =
+      Enum.find(tracks, &(Integer.to_string(&1.index) == key)) ||
+        Enum.find(tracks, & &1.default?) || List.first(tracks)
+
+    playing && playing.language
+  end
 
   # What the reader needs and no other surface pays for: which copy is being read, its
   # text, what people have marked in it, and how this principal has asked to be read to.
@@ -1390,6 +1485,8 @@ defmodule PluteusWeb.SurfaceLive do
           queue={@queue}
           playing={@playing}
           chosen={@chosen}
+          carries={@carries}
+          subtitles={@subtitles}
           borne={@borne}
           facts={@facts}
           place={@place}
@@ -1439,6 +1536,8 @@ defmodule PluteusWeb.SurfaceLive do
   attr :queue, :list, required: true
   attr :playing, :any, required: true
   attr :chosen, :map, required: true
+  attr :carries, :map, required: true
+  attr :subtitles, :map, required: true
   attr :borne, :any, required: true
   attr :facts, :list, required: true
   attr :place, :any, required: true
@@ -1479,7 +1578,9 @@ defmodule PluteusWeb.SurfaceLive do
       name={@name}
       category={@category}
       playable={@playable}
+      carries={@carries}
       chosen={@chosen}
+      subtitles={@subtitles}
       preferences={@preferences}
       refusal={@refusal}
       trickplay={@trickplay}
