@@ -75,7 +75,7 @@ defmodule Pluteus.Ingest.Place do
   A companion kind names its own relation — a cover art file is the cover art of
   what it depicts — so the refinement is the kind said as a relation rather than a
   second vocabulary beside it. The name is asserted against the registry (spec-01
-  §6.3), so a kind the registry carries no refinement for raises here rather than
+  §6.3), so a kind the registry carries no refinement for raises rather than
   reaching `Pluteus.Catalog.associate/3` with a name it will refuse.
   """
   @spec companion_link(String.t()) :: String.t()
