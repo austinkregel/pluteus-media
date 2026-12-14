@@ -4,8 +4,8 @@ defmodule Pluteus.Repo.Migrations.SignAnAppInWithAnAppPassword do
   # spec-07 §3.2. An app password is held as a digest and sealed, so a credential holds
   # both or neither, and a revoked one holds neither.
   #
-  # A key held only as a digest cannot be sealed, since the key itself is nowhere. Its
-  # credential keeps its device and what was recorded on it, and holds no password.
+  # A digest-only credential cannot be sealed, since the password itself is not held. It
+  # keeps its device and what was recorded on it, and holds no password.
   def up do
     alter table(:principals) do
       add :username, :text
