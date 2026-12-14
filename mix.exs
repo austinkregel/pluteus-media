@@ -60,6 +60,7 @@ defmodule Pluteus.MixProject do
       {:bandit, "~> 1.5"},
       {:uuidv7, "~> 1.0"},
       {:oban, "~> 2.24"},
+      {:pgvector, "~> 0.4.2"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:ex_json_schema, "~> 0.11", only: [:dev, :test], runtime: false},
       {:ex_slop, "~> 0.4", only: [:dev, :test], runtime: false}
