@@ -13,6 +13,7 @@ defmodule Pluteus.Principals do
   alias Ecto.Multi
   alias Pluteus.Authorization
   alias Pluteus.Catalog.Res
+  alias Pluteus.Principals.AppPassword
   alias Pluteus.Principals.Device
   alias Pluteus.Principals.DeviceCredential
   alias Pluteus.Principals.Identity
@@ -75,9 +76,10 @@ defmodule Pluteus.Principals do
   The principal an identity the provider has admitted belongs to, created as a
   Member the first time the identity arrives (spec-06 §6.1).
 
-  Two first requests from one person can arrive together. The identity pair is
-  unique, so the second insert is refused, and the principal the first created
-  is the answer to both.
+  Two first requests can arrive together: one person's, which state one identity, or two
+  people's, who would be given one username. Both are unique, so the second insert is
+  refused and the identity is looked for again: it is there where the two were one
+  person's, and takes the next free username where they were not.
   """
   @spec admit(String.t(), String.t()) :: Principal.t()
   def admit(issuer, subject) do
@@ -90,22 +92,44 @@ defmodule Pluteus.Principals do
   defp first_arrival(issuer, subject) do
     case Repo.transaction(fn -> create_member(issuer, subject) end) do
       {:ok, principal} -> principal
-      {:error, :identity_taken} -> principal_for(issuer, subject)
+      {:error, :taken} -> admit(issuer, subject)
     end
   end
 
   defp create_member(issuer, subject) do
-    {:ok, principal} = create_principal(%{role: "member"})
-
-    case bind_identity(principal.id, issuer, subject) do
-      {:ok, _identity} ->
-        principal
-
+    with {:ok, principal} <-
+           create_principal(%{role: "member", username: free_username(subject)}),
+         {:ok, _identity} <- bind_identity(principal.id, issuer, subject) do
+      principal
+    else
       {:error, changeset} ->
         if taken?(changeset),
-          do: Repo.rollback(:identity_taken),
+          do: Repo.rollback(:taken),
           else: raise(Ecto.InvalidChangesetError, action: :insert, changeset: changeset)
     end
+  end
+
+  # What precedes the `@` of the identity, numbered from 2 where somebody has it already.
+  # Four characters of the longest username are left for the number.
+  defp free_username(subject) do
+    name =
+      case subject |> String.split("@") |> hd() |> String.replace(~r/\s/u, "") do
+        "" -> "member"
+        stated -> String.slice(stated, 0, Principal.longest_username() - 4)
+      end
+
+    taken =
+      MapSet.new(
+        Repo.all(
+          from p in Principal,
+            where: fragment("starts_with(lower(?), lower(?))", p.username, ^name),
+            select: fragment("lower(?)", p.username)
+        )
+      )
+
+    [name]
+    |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{name}#{&1}"))
+    |> Enum.find(&(String.downcase(&1) not in taken))
   end
 
   defp taken?(%Ecto.Changeset{errors: errors}) do
@@ -127,6 +151,16 @@ defmodule Pluteus.Principals do
 
   @spec get_principal(Ecto.UUID.t()) :: Principal.t() | nil
   def get_principal(id), do: Repo.get(Principal, id)
+
+  @doc """
+  Gives a principal another username. An app signed in under the old one has to be told
+  the new one.
+  """
+  @spec change_username(Principal.t(), String.t()) ::
+          {:ok, Principal.t()} | {:error, Ecto.Changeset.t()}
+  def change_username(%Principal{} = principal, username) do
+    principal |> Principal.username_changeset(%{username: username}) |> Repo.update()
+  end
 
   @doc """
   The person each of many principals is, where one is recorded.
@@ -214,9 +248,8 @@ defmodule Pluteus.Principals do
   A browser profile is a device: a position, a queue and an event are keyed by device
   ([spec-01] §11.4), and the composite foreign key requires that device be one the
   principal holds a credential on, so the interface cannot record where anybody is
-  until it has one. The credential carries no key, which `key_digest` admits and the
-  partial unique index on it allows: a browser authenticates through the proxy, so
-  there is no key to mint and `for_key/1` cannot reach it.
+  until it has one. The credential holds no app password: a browser authenticates through
+  the proxy.
 
   `claimed` is what the browser says it is, and a browser can say anything. It is
   safe to believe because a device is not an identity and accumulates nothing of its
@@ -262,27 +295,25 @@ defmodule Pluteus.Principals do
   end
 
   @doc """
-  Enrols a principal on a new device and mints that credential's client key
-  (spec-07 §3.2).
+  Enrols a principal on a new device with an app password of its own (spec-07 §3.2).
 
-  The key is returned once, here, and never stored: only its digest is. It
-  carries 256 bits from the system's secure random source, so a fast digest
-  is enough to keep it; it is not a password, and nobody chose it.
+  `label` is what the principal calls it, and names the device. The app password is in
+  the answer and is not read back afterwards.
   """
-  @spec mint_key(Ecto.UUID.t(), String.t(), [atom()], DateTime.t()) ::
-          {:ok, minted()} | {:error, Ecto.Changeset.t()}
-  def mint_key(principal_id, label, granted, now \\ DateTime.utc_now()) do
-    key = new_key()
+  @spec create_app_password(Ecto.UUID.t(), String.t(), [atom()], DateTime.t()) ::
+          {:ok, created()} | {:error, Ecto.Changeset.t()}
+  def create_app_password(principal_id, label, granted, now \\ DateTime.utc_now()) do
+    password = AppPassword.generate()
 
     Multi.new()
     |> Multi.insert(:device, Device.changeset(%Device{}, %{label: label}))
     |> Multi.insert(:credential, fn %{device: device} ->
-      credential_changeset(device.id, principal_id, granted, key_digest(key), now)
+      credential_changeset(device.id, principal_id, granted, password, now)
     end)
     |> Repo.transaction()
     |> case do
       {:ok, %{device: device, credential: credential}} ->
-        {:ok, %{device: device, credential: credential, key: key}}
+        {:ok, %{device: device, credential: credential, password: password}}
 
       {:error, _step, changeset, _changes} ->
         {:error, changeset}
@@ -290,66 +321,119 @@ defmodule Pluteus.Principals do
   end
 
   @doc """
-  Mints a client key for a principal on a device that already exists
-  (spec-06 §4.1).
+  Gives a principal an app password on a device that already exists (spec-06 §4.1).
   """
-  @spec mint_key_for(Ecto.UUID.t(), Device.t(), [atom()], DateTime.t()) ::
-          {:ok, minted()} | {:error, Ecto.Changeset.t()}
-  def mint_key_for(principal_id, %Device{} = device, granted, now \\ DateTime.utc_now()) do
-    key = new_key()
+  @spec create_app_password_on(Device.t(), Ecto.UUID.t(), [atom()], DateTime.t()) ::
+          {:ok, created()} | {:error, Ecto.Changeset.t()}
+  def create_app_password_on(
+        %Device{} = device,
+        principal_id,
+        granted,
+        now \\ DateTime.utc_now()
+      ) do
+    password = AppPassword.generate()
 
     device.id
-    |> credential_changeset(principal_id, granted, key_digest(key), now)
+    |> credential_changeset(principal_id, granted, password, now)
     |> Repo.insert()
     |> case do
-      {:ok, credential} -> {:ok, %{device: device, credential: credential, key: key}}
+      {:ok, credential} -> {:ok, %{device: device, credential: credential, password: password}}
       {:error, changeset} -> {:error, changeset}
     end
   end
 
   @typedoc """
-  A credential and the key shown once for it.
+  A credential and the app password it was created with.
   """
-  @type minted :: %{device: Device.t(), credential: DeviceCredential.t(), key: String.t()}
+  @type created :: %{
+          device: Device.t(),
+          credential: DeviceCredential.t(),
+          password: String.t()
+        }
+
+  @typedoc """
+  Who an app is signed in as, and by which credential.
+  """
+  @type signed_in :: %{
+          principal: Principal.t(),
+          device: Device.t(),
+          credential: DeviceCredential.t()
+        }
 
   @doc """
-  The principal, device and credential a client key belongs to, or `:invalid_key`
-  where no credential holds it, that credential is revoked, or its principal is
-  retired (spec-07 §3.2).
-
-  A key names one credential, so revoking one leaves every other credential on the
-  same device answering as before, and no credential is reachable by the principal
-  of another (§4.1).
+  Who an app password presented whole belongs to, or `:invalid` where no credential of a
+  serving principal holds it (spec-07 §3.2).
   """
-  @spec for_key(String.t()) ::
-          {:ok, %{principal: Principal.t(), device: Device.t(), credential: DeviceCredential.t()}}
-          | {:error, :invalid_key}
-  def for_key(key) when is_binary(key) do
-    with %DeviceCredential{revoked_at: nil} = credential <-
-           Repo.get_by(DeviceCredential, key_digest: key_digest(key)),
-         %Principal{retired_at: nil} = principal <-
-           Repo.get!(Principal, credential.principal_id) do
-      {:ok,
-       %{
-         principal: principal,
-         device: Repo.get!(Device, credential.device_id),
-         credential: credential
-       }}
-    else
-      _unknown_revoked_or_retired -> {:error, :invalid_key}
-    end
+  @spec for_app_password(String.t()) :: {:ok, signed_in()} | {:error, :invalid}
+  def for_app_password(password) when is_binary(password) do
+    password
+    |> AppPassword.digest()
+    |> then(&from(c in holding_passwords(), where: c.password_digest == ^&1))
+    |> Repo.one()
+    |> signed_in()
   end
 
-  defp new_key, do: "pk_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+  @doc """
+  Who a username and an app password belong to, the app password either whole or as the
+  token `md5(password + salt)` made from it. `:invalid` where they belong to nobody
+  serving (spec-07 §6.1).
 
-  defp key_digest(key), do: :sha256 |> :crypto.hash(key) |> Base.encode16(case: :lower)
+  A token says nothing about which app password it was made from, so it is checked against
+  each the principal holds.
+  """
+  @spec for_username(
+          String.t(),
+          {:password, String.t()} | {:token, token :: String.t(), salt :: String.t()}
+        ) :: {:ok, signed_in()} | {:error, :invalid}
+  def for_username(username, proof) do
+    from([_c, p] in holding_passwords(),
+      where: fragment("lower(?) = lower(?)", p.username, ^username)
+    )
+    |> Repo.all()
+    |> Enum.find(&proved?(&1, proof))
+    |> signed_in()
+  end
 
-  defp credential_changeset(device_id, principal_id, granted, key_digest, now) do
+  defp proved?(credential, {:password, password}),
+    do: AppPassword.presented?(credential, password)
+
+  defp proved?(credential, {:token, token, salt}),
+    do: AppPassword.token?(credential, token, salt)
+
+  defp signed_in(nil), do: {:error, :invalid}
+
+  defp signed_in(%DeviceCredential{principal: principal, device: device} = credential),
+    do: {:ok, %{principal: principal, device: device, credential: credential}}
+
+  # A revoked credential holds no app password, and a retired principal signs in nowhere.
+  defp holding_passwords do
+    from c in DeviceCredential,
+      join: p in assoc(c, :principal),
+      join: d in assoc(c, :device),
+      where: not is_nil(c.password_digest) and is_nil(p.retired_at),
+      preload: [principal: p, device: d]
+  end
+
+  @doc """
+  Every app password a principal may sign in with, as the credentials holding them, the
+  latest first.
+  """
+  @spec app_passwords_of(Ecto.UUID.t()) :: [DeviceCredential.t()]
+  def app_passwords_of(principal_id) do
+    Repo.all(
+      from c in holding_passwords(),
+        where: c.principal_id == ^principal_id,
+        order_by: [desc: c.bound_at]
+    )
+  end
+
+  defp credential_changeset(device_id, principal_id, granted, password, now) do
     DeviceCredential.changeset(%DeviceCredential{}, %{
       device_id: device_id,
       principal_id: principal_id,
       granted: granted,
-      key_digest: key_digest,
+      password_digest: password && AppPassword.digest(password),
+      password_sealed: password && AppPassword.seal(password, device_id, principal_id),
       bound_at: now
     })
   end
