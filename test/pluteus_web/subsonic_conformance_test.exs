@@ -50,7 +50,7 @@ defmodule PluteusWeb.SubsonicConformanceTest do
 
       assert Enum.sort(Enum.map(extensions, & &1["name"])) ==
                ~w(apiKeyAuthentication formPost indexBasedQueue playbackReport songLyrics
-                  topSongsByArtistId)
+                  sonicSimilarity topSongsByArtistId)
 
       assert Enum.all?(extensions, &(&1["versions"] == [1]))
 
