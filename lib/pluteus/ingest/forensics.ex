@@ -29,7 +29,7 @@ defmodule Pluteus.Ingest.Forensics do
     * `"size"` — its length in bytes
     * `"begins"` — its first bytes, as hex
     * `"empty"` — how many of its bytes are in blocks holding only zeros. Those inside an
-      ID3v2 tag at its head are left out: a tagger pads a tag with zeros on purpose, by
+      ID3v2 tag at its head are left out: a tagger pads a tag with zeros, by
       megabytes in some files, so that the tag can grow without moving the sound
     * `"data_from"` — where its first byte that is not zero is, or nil where there is none
     * `"data_to"` — where its last such byte ends, or nil where there is none
