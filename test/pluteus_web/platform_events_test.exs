@@ -122,9 +122,9 @@ defmodule PluteusWeb.PlatformEventsTest do
     end
 
     test "the types this deployment records, and the two it does not" do
-      # A ledger rather than an introspection: each of these five is asserted where
-      # its own machinery is tested. It fails if a recorder is added without moving
-      # a name across, or if a type is added to the registry without deciding.
+      # Each of these five is asserted where its own machinery is tested. It fails if a
+      # recorder is added without moving a name across, or if a type is added to the registry
+      # without deciding.
       #
       # `matched` is spec-05 §8's and waits with it.
       recorded = ~w(acquired placed normalized verified corrected)
@@ -135,9 +135,8 @@ defmodule PluteusWeb.PlatformEventsTest do
 
   describe "42. No platform event carries, or can be combined into, what anyone consumed" do
     test "the table has no column that could scope a row to a principal" do
-      # The guarantee is the shape of the table rather than a rule a writer keeps:
-      # `recorded_by` is who acted, which §11.2 says does not decide the class and
-      # §6.4 requires be visible, and there is nothing else to combine.
+      # `recorded_by` is who acted. §11.2 says that does not decide the class, and §6.4
+      # requires it be visible.
       assert PlatformEvent.__schema__(:fields) == [
                :id,
                :type,
