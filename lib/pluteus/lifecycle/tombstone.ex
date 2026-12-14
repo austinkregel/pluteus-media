@@ -3,13 +3,11 @@ defmodule Pluteus.Lifecycle.Tombstone do
   The record that a res existed and was purged.
 
   §14.3 requires the identifier, the entity class and the time of purge to be
-  kept indefinitely. The res row is kept alongside it, so the identifier stays
-  taken by primary key: §4.1's prohibition on reuse is then a property of the
-  table rather than a check a writer could skip.
+  kept indefinitely. The res row is kept alongside it, and the identifier stays taken as
+  its primary key (§4.1).
 
-  `purged_by` is where spec-06 §6.2's acting principal is recorded for a purge,
-  because §14.2 keeps the purge out of the write feed that records it for every
-  other catalog write.
+  `purged_by` records the acting principal of a purge (spec-06 §6.2). A purge is not in the
+  write feed (§14.2).
   """
 
   use Ecto.Schema
