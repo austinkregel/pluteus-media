@@ -392,6 +392,17 @@ defmodule Pluteus.Surfaces.Registry do
   end
 
   @doc """
+  The dispositions the marks in a subtitle file's name stand for. A mark the registry does
+  not list stands for none.
+  """
+  @spec dispositions_marked([String.t()]) :: [String.t()]
+  def dispositions_marked(marks) do
+    of_mark = Map.fetch!(fetch("text_track_classifications"), "file_marks")
+
+    marks |> Enum.flat_map(&List.wrap(of_mark[String.downcase(&1)])) |> Enum.uniq()
+  end
+
+  @doc """
   What a classification is called in a track picker.
   """
   @spec classification_name(String.t()) :: String.t()
