@@ -1,19 +1,12 @@
 defmodule Pluteus.Presentation.Geometry do
   @moduledoc """
-  What a surface reserves space with, before it fetches an image ([spec-10] §11.2).
+  Geometry a surface reserves space with before it fetches an image ([spec-10] §11.2).
 
-  **Geometry before bytes.** A collection whose tiles size themselves as images
-  arrive reflows under the reader's hands, so a surface needs a visual res's
-  dimensions in the same call that resolves its name — not a request per tile.
+  The dimensions are the probe's. spec-04 §6.1 records the probe against the asset whose
+  bytes it read, and the lookup follows the res to that asset.
 
-  The dimensions are the probe's. spec-04 §6.1 records the probe against the asset
-  whose bytes it read, so a manifestation's geometry is the geometry of the asset
-  carrying its bytes, and this gathers the two hops for a whole page at once.
-
-  Where no probe has run the geometry is *not yet examined* (§5.2) and the ratio to
-  reserve is the one §20 names for the category. That is why `reserve/2` answers a
-  ratio whether or not the pixels are known: without one a tile collapses to zero
-  height and the page jumps when the first image lands.
+  Where no probe has run, `reserve/2` answers the ratio §20 names for the category
+  (§5.2).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -38,11 +31,8 @@ defmodule Pluteus.Presentation.Geometry do
         }
 
   @doc """
-  The geometry of each of many res, keyed by identifier. A res whose bytes nobody
-  has probed is absent.
-
-  Three queries whatever the number of res: the digital items carrying them, the
-  assets realizing those, and the probe bodies of those assets.
+  The geometry of each res named, keyed by identifier. A res whose bytes have not been
+  probed is absent.
   """
   @spec for_res([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => t()}
   def for_res([]), do: %{}
@@ -69,18 +59,15 @@ defmodule Pluteus.Presentation.Geometry do
   The aspect ratio a surface reserves for a res of this category.
 
   The measured ratio where the bytes have been probed, and §20's assumed ratio for
-  the category otherwise. A category §20 gives no ratio — a companion kind, which is
-  never presented as a holding (§12.2) — reserves nothing, because nothing draws it.
+  the category otherwise. A category §20 gives no ratio reserves nil.
   """
   @spec reserve(t() | nil, String.t() | nil) :: float() | nil
   def reserve(%{aspect_ratio: aspect_ratio}, _category), do: aspect_ratio
   def reserve(nil, nil), do: nil
   def reserve(nil, category), do: Registry.assumed_aspect_ratio(category)
 
-  # The asset whose bytes each res is drawn from: the Acquired asset of a digital
-  # item carrying it. Acquired rather than Normalized, because the dimensions of
-  # what arrived are the holding's own, and a re-encode that changed them would be
-  # reporting the copy's shape as the thing's.
+  # The asset whose bytes each res is drawn from: the Acquired asset of a digital item
+  # carrying it.
   defp bearing_assets(res_ids) do
     Map.new(
       Repo.all(
@@ -106,8 +93,7 @@ defmodule Pluteus.Presentation.Geometry do
   @doc """
   The ratio a width and a height stand in, to four places.
 
-  Shared with spec-01 §6.5's aspect-ratio attribute, so a shape recorded on an expression
-  and a shape a surface reserves a box with are the same number.
+  Rounded as spec-01 §6.5's aspect-ratio attribute is.
   """
   @spec ratio(pos_integer(), pos_integer()) :: float()
   def ratio(width, height), do: Float.round(width / height, 4)
