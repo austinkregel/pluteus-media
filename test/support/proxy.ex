@@ -11,8 +11,8 @@ defmodule Pluteus.Proxy do
   way the development proxy does, by setting the two headers `PluteusWeb.ForwardAuth`
   reads, and the application is unchanged: no test-env branch in `lib/`, no config a
   deployment could set to the same effect. What reaches the endpoint is indistinguishable
-  from what reaches it in production, which is the point — a test that authenticated some
-  other way would be asserting about a request nobody ever makes.
+  from what reaches it in production: a test that authenticated some other way would
+  exercise a request nobody ever makes.
 
   ## Why it wraps rather than forwards
 
