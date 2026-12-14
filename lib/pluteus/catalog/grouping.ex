@@ -21,10 +21,8 @@ defmodule Pluteus.Catalog.Grouping do
   ## The members are the leaves, because containment is deeper than one level
 
   A release's manifestation carries its media and each medium carries its tracks, so the
-  members are two levels down and the order is the walk rather than one position. What
-  the walk returns is what carries nothing further: the tracks, not the discs. A person
-  asking for a release means its tracks, and the disc is how they are grouped rather than
-  a thing of its own to reach.
+  members are two levels down and the order is the walk rather than one position. The walk
+  returns what carries nothing further: the tracks, not the discs.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -80,35 +78,72 @@ defmodule Pluteus.Catalog.Grouping do
     end
   end
 
-  @doc """
-  The grouping whose manifestation carries this one as a part, however deep, with the
-  manifestations it carries in order, or nil where this is no part of another.
-
-  What a member is reached through where one recording is on two releases: the work belongs
-  to both, and only the manifestation says which of them this copy of it is on. The members
-  are that copy's own, since a release held in two copies carries each track in both.
+  @typedoc """
+  How a manifestation is a member of something: carried as a part by a grouping's own,
+  with every manifestation that grouping carries in order, or only arranged by one, which
+  names works and not copies of them.
   """
-  @spec carrying(Ecto.UUID.t()) :: %{grouping: Ecto.UUID.t(), members: [Ecto.UUID.t()]} | nil
-  def carrying(manifestation_id) do
-    case outermost(manifestation_id) do
-      ^manifestation_id -> nil
-      outermost -> %{grouping: work_embodied_by(outermost), members: leaves_under(outermost)}
-    end
+  @type membership ::
+          {:carried, Ecto.UUID.t(), [Ecto.UUID.t(), ...]} | {:arranged, Ecto.UUID.t()}
+
+  @doc """
+  The grouping each of these manifestations is a member of, and how. One that is a member
+  of nothing is absent.
+
+  A recording on two releases is a member of the one this copy is on, and the members are
+  that copy's own. Being carried as a part comes before being arranged, so a track that is
+  also in a set is a member of its release.
+  """
+  @spec memberships([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => membership()}
+  def memberships(manifestation_ids) do
+    carriers = outermost_of(manifestation_ids)
+    wholes = carriers |> Map.values() |> Enum.uniq()
+    groupings = works_embodied_by(wholes)
+    arranged = parts_beneath(wholes)
+    members = Map.new(wholes, &{&1, leaves(&1, arranged)})
+
+    carried =
+      Map.new(carriers, fn {id, whole} ->
+        {id, {:carried, Map.fetch!(groupings, whole), Map.fetch!(members, whole)}}
+      end)
+
+    works = manifestation_ids |> Enum.reject(&is_map_key(carried, &1)) |> works_embodied_by()
+    sets = works |> Map.values() |> aggregating_each()
+
+    for {id, work} <- works, set = sets[work], into: carried, do: {id, {:arranged, set}}
   end
 
   @doc """
-  Whether everything carrying this manifestation as a part says where it goes.
-
-  An episode nothing numbered joins its series with no position. It is listed after the
-  numbered ones in the order it was recorded, which is an order to draw a list in and says
-  nothing of what comes before what.
+  The work whose own page presents each of these manifestations: the grouping carrying it,
+  or its own work where nothing does.
   """
-  @spec numbered?(Ecto.UUID.t()) :: boolean()
-  def numbered?(manifestation_id) do
-    not Repo.exists?(
-      from p in ManifestationPart,
-        where: p.part_id == ^manifestation_id and is_nil(p.position)
-    )
+  @spec presented_by([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
+  def presented_by(manifestation_ids) do
+    carriers = outermost_of(manifestation_ids)
+    works = works_embodied_by(Enum.uniq(manifestation_ids ++ Map.values(carriers)))
+
+    for id <- manifestation_ids,
+        work = works[Map.get(carriers, id, id)],
+        into: %{},
+        do: {id, work}
+  end
+
+  @doc """
+  Those of these manifestations with a position in everything carrying them.
+
+  An episode nothing numbered has none. It is listed after the numbered ones, and that
+  place in the list does not say what it comes after.
+  """
+  @spec numbered([Ecto.UUID.t()]) :: MapSet.t(Ecto.UUID.t())
+  def numbered(manifestation_ids) do
+    unplaced =
+      Repo.all(
+        from p in ManifestationPart,
+          where: p.part_id in ^manifestation_ids and is_nil(p.position),
+          select: p.part_id
+      )
+
+    manifestation_ids |> MapSet.new() |> MapSet.difference(MapSet.new(unplaced))
   end
 
   # The manifestation a work is the work *of*: the one it embodies that is no part of
@@ -130,26 +165,35 @@ defmodule Pluteus.Catalog.Grouping do
   # Depth-first in position order, keeping what carries nothing further. A manifestation
   # with no parts is not a member of itself, which is what makes a holding with no
   # structure carry no members rather than carrying one.
-  defp leaves_under(manifestation_id) do
-    manifestation_id |> parts_of() |> Enum.flat_map(&leaf_or_deeper/1)
-  end
+  defp leaves_under(manifestation_id),
+    do: leaves(manifestation_id, parts_beneath([manifestation_id]))
 
   # A part carrying parts of its own contributes those rather than itself, which is what
   # keeps a release's discs out of its members.
-  defp leaf_or_deeper(manifestation_id) do
-    case leaves_under(manifestation_id) do
-      [] -> [manifestation_id]
-      deeper -> deeper
-    end
+  defp leaves(whole, arranged) do
+    arranged
+    |> Map.get(whole, [])
+    |> Enum.flat_map(fn part ->
+      if is_map_key(arranged, part), do: leaves(part, arranged), else: [part]
+    end)
   end
 
-  defp parts_of(whole_id) do
-    Repo.all(
-      from p in ManifestationPart,
-        where: p.whole_id == ^whole_id,
-        order_by: [asc_nulls_last: p.position, asc: p.part_id],
-        select: p.part_id
-    )
+  # What each of these and everything beneath it carries, in order.
+  defp parts_beneath(wholes, held \\ %{})
+  defp parts_beneath([], held), do: held
+
+  defp parts_beneath(wholes, held) do
+    parts =
+      Repo.all(
+        from p in ManifestationPart,
+          where: p.whole_id in ^wholes,
+          order_by: [asc_nulls_last: p.position, asc: p.part_id],
+          select: {p.whole_id, p.part_id}
+      )
+
+    parts
+    |> Enum.map(&elem(&1, 1))
+    |> parts_beneath(Map.merge(held, Enum.group_by(parts, &elem(&1, 0), &elem(&1, 1))))
   end
 
   # Each member manifestation's own work, in the order the manifestations came in. A
@@ -187,17 +231,22 @@ defmodule Pluteus.Catalog.Grouping do
     )
   end
 
-  defp aggregating(work_id) do
-    Repo.one(
-      from a in Aggregation,
-        join: aggregated in Expression,
-        on: aggregated.id == a.aggregated_expression_id,
-        join: aggregating in Expression,
-        on: aggregating.id == a.aggregating_expression_id,
-        where: aggregated.work_id == ^work_id,
-        order_by: aggregating.work_id,
-        limit: 1,
-        select: aggregating.work_id
+  defp aggregating(work_id), do: aggregating_each([work_id])[work_id]
+
+  # The lowest identifier where several gather one work.
+  defp aggregating_each(work_ids) do
+    Map.new(
+      Repo.all(
+        from a in Aggregation,
+          join: aggregated in Expression,
+          on: aggregated.id == a.aggregated_expression_id,
+          join: aggregating in Expression,
+          on: aggregating.id == a.aggregating_expression_id,
+          where: aggregated.work_id in ^work_ids,
+          distinct: aggregated.work_id,
+          order_by: [aggregated.work_id, aggregating.work_id],
+          select: {aggregated.work_id, aggregating.work_id}
+      )
     )
   end
 
@@ -206,23 +255,27 @@ defmodule Pluteus.Catalog.Grouping do
   # inspiration, so the containment is at manifestation level and nowhere else.
   defp enclosing(work_id) do
     with manifestation_id when is_binary(manifestation_id) <- any_manifestation(work_id),
-         outermost when outermost != manifestation_id <- outermost(manifestation_id),
-         grouping when grouping != work_id <- work_embodied_by(outermost) do
+         %{^manifestation_id => outermost} <- outermost_of([manifestation_id]),
+         %{^outermost => grouping} when grouping != work_id <- works_embodied_by([outermost]) do
       grouping
     else
       _no_enclosing_manifestation -> nil
     end
   end
 
-  defp work_embodied_by(manifestation_id) do
-    Repo.one(
-      from b in Embodiment,
-        join: x in Expression,
-        on: x.id == b.expression_id,
-        where: b.manifestation_id == ^manifestation_id,
-        order_by: x.work_id,
-        limit: 1,
-        select: x.work_id
+  # The work each embodies as content, ahead of a commentary embodied in the same
+  # manifestation as an augmentation.
+  defp works_embodied_by(manifestation_ids) do
+    Map.new(
+      Repo.all(
+        from b in Embodiment,
+          join: x in Expression,
+          on: x.id == b.expression_id,
+          where: b.manifestation_id in ^manifestation_ids,
+          distinct: b.manifestation_id,
+          order_by: [b.manifestation_id, b.augmentation, x.work_id],
+          select: {b.manifestation_id, x.work_id}
+      )
     )
   end
 
@@ -238,16 +291,30 @@ defmodule Pluteus.Catalog.Grouping do
     )
   end
 
-  defp outermost(manifestation_id) do
-    case Repo.one(
-           from p in ManifestationPart,
-             where: p.part_id == ^manifestation_id,
-             order_by: p.whole_id,
-             limit: 1,
-             select: p.whole_id
-         ) do
-      nil -> manifestation_id
-      whole -> outermost(whole)
-    end
+  # The outermost manifestation carrying each of these, for those that are part of another.
+  defp outermost_of(manifestation_ids) do
+    carriers = wholes_of(manifestation_ids)
+
+    if carriers == %{}, do: carriers, else: climbed(carriers)
+  end
+
+  defp climbed(carriers) do
+    above = carriers |> Map.values() |> Enum.uniq() |> wholes_of()
+
+    if above == %{},
+      do: carriers,
+      else: climbed(Map.new(carriers, fn {id, whole} -> {id, Map.get(above, whole, whole)} end))
+  end
+
+  defp wholes_of(manifestation_ids) do
+    Map.new(
+      Repo.all(
+        from p in ManifestationPart,
+          where: p.part_id in ^manifestation_ids,
+          distinct: p.part_id,
+          order_by: [p.part_id, p.whole_id],
+          select: {p.part_id, p.whole_id}
+      )
+    )
   end
 end
