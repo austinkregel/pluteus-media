@@ -2,10 +2,9 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
   @moduledoc """
   What identifies a category on a surface.
 
-  Three registries have to agree for a category to be drawable: the one that says a
-  category may be recorded, the one that says what draws it, and the glyph set on disk.
-  A category that reaches a surface with no glyph raises there rather than rendering
-  blank, so no recordable category may lack one.
+  Three registries agree on a drawable category: the one that says a category may be
+  recorded, the one that says what draws it, and the glyph set on disk. A category that
+  reaches a surface with no glyph raises there.
   """
 
   use ExUnit.Case, async: true
@@ -43,8 +42,7 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
       end
     end
 
-    # §8.5: an artist's page counts eleven releases, not eleven "Music". The counted word
-    # heads a list of one kind of holding, so it is plural and in the household's words.
+    # §8.5: an artist's page counts eleven releases, not eleven "Music".
     test "each drawn category carries the word a list of them is counted by" do
       for category <- Surfaces.drawn_categories() do
         counted = Surfaces.category_icon(category).counted
@@ -60,7 +58,7 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
     end
 
     # A surface about one holding names it as one: a release's page says Release, and a
-    # film's offers About this film rather than About this films.
+    # film's offers About this film.
     test "each drawn category carries the word for one of them" do
       for category <- Surfaces.drawn_categories() do
         one = Surfaces.category_icon(category).one
