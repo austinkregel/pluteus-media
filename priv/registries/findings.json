@@ -97,6 +97,12 @@
       "happened": "The work stopped on an unexpected error, which is recorded below. The rest of the pass carried on, and this item is held back.",
       "remedy": "cleared"
     },
+    "document_beside_unreadable": {
+      "title": "A description beside a file could not be read",
+      "attempted": "Working out what kind of thing a file is",
+      "happened": "A document in the same folder describes the file, and that document could not be read. It is named below. The file is not added until the document can be read or is taken away.",
+      "remedy": "inbox"
+    },
     "derivative_has_no_geometry": {
       "title": "A picture made from a file has no size",
       "attempted": "Making a picture of a file at a set size",
@@ -344,9 +350,9 @@
       "remedy": "corpus"
     },
     "source_unprobeable": {
-      "title": "A file could not be read to find its cover",
-      "attempted": "Showing the cover a file carries inside it",
-      "happened": "The file could not be read to find the cover picture inside it. The file itself is unchanged.",
+      "title": "A file could not be read to show something of it",
+      "attempted": "Making a picture, a waveform or the subtitles of a file",
+      "happened": "The file could not be read to find what it holds or how long it is, so nothing was made. The file itself is unchanged.",
       "remedy": "made"
     },
     "tags_unreadable": {
