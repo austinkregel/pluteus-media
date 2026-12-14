@@ -2,18 +2,15 @@ defmodule Pluteus.Presentation do
   @moduledoc """
   The derived artefacts surfaces display ([spec-10] §11).
 
-  A surface asks for one by subject and profile name. What comes back is a row or
-  nothing, and nothing is not an error (§11.6): the caller decides whether to queue
-  generation, and either absence — with a source to generate from, or without one —
-  is answered on the wire as a 2xx.
+  A surface asks for one by subject and profile name. The result is a row or nil.
+  Absence is answered on the wire as a 2xx (§11.6).
 
   **Bytes live under a `presentation/` prefix.** `Pluteus.Ingest.find_stray_bytes/1`
-  walks exactly `XX/YY/<uuid>` and reports anything it finds there that no holding
-  accounts for; a presentation location is one segment deeper and matches neither
-  its glob nor its layout, so a cache fill is never reported as unaccounted bytes.
+  walks exactly `XX/YY/<uuid>`; a presentation location is one segment deeper, so it
+  is not reported as unaccounted bytes.
 
   Nothing here is backed up (spec-01 §13.7). Everything here is regenerable from the
-  asset it names, which is what makes eviction safe.
+  asset it names.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -37,21 +34,17 @@ defmodule Pluteus.Presentation do
   alias Pluteus.Workers.GeneratePresentationAsset
 
   @typedoc """
-  An artefact held, or the state of its absence in §5.2's vocabulary: a tool tried to
-  make it and could not, there are bytes to make it from and nothing has yet, or there
-  are no bytes to make it from (spec-01 §5.2).
+  An artefact held, or the state of its absence (spec-01 §5.2): a tool tried and failed
+  to make it, source bytes exist and it is not yet made, or there are no source bytes.
   """
   @type state ::
           {:held, Asset.t()} | {:absent, String.t()}
 
   @doc """
-  The artefact for one subject and profile, or nil.
+  The artefact for one subject, profile and ordinal, or nil.
 
-  Reading does not mark it served: `serve/1` does, so that a lookup made to decide
-  whether to generate does not reorder the eviction queue.
-
-  Only an artefact made by the version of the tool making the profile now is held. One
-  an earlier version made is stale (§11.1), and is replaced when it is made again.
+  Reading does not mark it served; `serve/2` does. Only an artefact made by the current
+  tool version is returned (§11.1).
   """
   @spec get(Ecto.UUID.t(), String.t(), non_neg_integer()) :: Asset.t() | nil
   def get(subject_id, profile, ordinal \\ 0) do
@@ -77,7 +70,7 @@ defmodule Pluteus.Presentation do
 
   @doc """
   One profile's artefact of each subject, or the state of its absence, in a bounded
-  number of queries however many subjects there are: what a page of pictures needs.
+  number of queries.
   """
   @spec states([Ecto.UUID.t()], String.t()) :: %{Ecto.UUID.t() => state()}
   def states([], _profile), do: %{}
@@ -101,10 +94,8 @@ defmodule Pluteus.Presentation do
   @doc """
   Why an artefact of any of the profiles named is not held, at one ordinal.
 
-  Three absences, in the order the facts settle them. A tool that tried and could not is
-  what a finding records, so it outranks the absence of an artefact; bytes to make it
-  from mean nothing has made it yet; no bytes at all means the household describes the
-  holding and does not hold it (spec-01 §5.2).
+  Checked in order: a tool's failed attempt, then source bytes with no artefact yet, then
+  no source bytes. No source bytes means the holding is described, not held (spec-01 §5.2).
   """
   @spec absence(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: String.t()
   def absence(subject_id, profiles, ordinal) do
@@ -117,20 +108,17 @@ defmodule Pluteus.Presentation do
 
   @doc """
   Whether a tool tried to make an artefact of any of the profiles named, at one ordinal,
-  and could not, with the finding saying so still open.
+  and failed, with the finding not cleared.
 
-  A finding names the artefact it is about by all three of the columns that identify one
-  (§11.6), so a page that could not be made says nothing about the next page. Only a
-  finding at the version of the tool making the profile now counts (§5.2): a failure at
-  an earlier version says nothing about what this one would make (spec-04 §9).
+  A finding is matched on subject, profile and ordinal (§11.6). Only a finding at the
+  current tool version counts (§5.2, spec-04 §9).
   """
   @spec failed?(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: boolean()
   def failed?(subject_id, profiles, ordinal),
     do: MapSet.member?(failed_among([subject_id], profiles, ordinal), subject_id)
 
   @doc """
-  The finding that makes an artefact *attempted, failed*, the latest where there are
-  several, or nil where it is not: what a surface says the reason with.
+  The latest finding that makes an artefact *attempted, failed*, or nil.
   """
   @spec failure(Ecto.UUID.t(), [String.t()], non_neg_integer()) :: Finding.t() | nil
   def failure(subject_id, profiles, ordinal) do
@@ -181,16 +169,11 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
-  Asks for one artefact to be made, where there are bytes to make it from.
+  Queues generation of one artefact where there are source bytes to make it from.
 
-  Queued rather than made here: a surface cannot wait on an encode, and the job's
-  uniqueness is what keeps two people opening one holding from making it twice. A
-  subject with nothing to generate from queues nothing, which is the same answer the
-  wire gives in that situation (§11.6).
-
-  An artefact a tool tried to make and could not is not asked for again: the same bytes
-  at the same version give the same answer, so a person clearing the finding, or a new
-  version of the tool, is what says to try once more.
+  Returns `:attempted_failed` without queuing where a tool has failed at it, and
+  `:nothing_to_generate` where there are no source bytes (§11.6). The job's uniqueness
+  prevents a second copy from being queued.
   """
   @spec ask(Ecto.UUID.t(), String.t(), non_neg_integer()) ::
           :queued | :nothing_to_generate | :attempted_failed
@@ -224,10 +207,6 @@ defmodule Pluteus.Presentation do
 
   @doc """
   Every artefact held of one part of a subject, keyed by profile.
-
-  A surface showing page *n* of a container of pages needs to know which of §20's
-  graded widths are there before it draws the page, and the whole ladder is one
-  query rather than a query per step of it.
   """
   @spec for_ordinal(Ecto.UUID.t(), non_neg_integer()) :: %{String.t() => Asset.t()}
   def for_ordinal(subject_id, ordinal) do
@@ -266,8 +245,6 @@ defmodule Pluteus.Presentation do
 
   @doc """
   Every artefact of one profile across many subjects, keyed by subject.
-
-  A page of tiles needs one query for its images, not one per tile.
   """
   @spec for_subjects([Ecto.UUID.t()], String.t()) :: %{Ecto.UUID.t() => Asset.t()}
   def for_subjects([], _profile), do: %{}
@@ -297,13 +274,8 @@ defmodule Pluteus.Presentation do
   @doc """
   Records an artefact whose bytes are already stored.
 
-  Writing the row after the bytes is what keeps the invariant the schema rests on:
-  a row exists only where the bytes do. A regeneration replaces the row for the same
-  subject, profile and ordinal, because the location derives from those three and the
-  new bytes are already at it.
-
-  The artefact is recorded as made by the version of the tool making its profile now,
-  since that is the only version anything here makes.
+  A row for the same subject, profile and ordinal is replaced. The artefact is recorded
+  as made by the current tool version of its profile.
   """
   @spec record(map()) :: {:ok, Asset.t()} | {:error, Ecto.Changeset.t()}
   def record(attrs) do
@@ -347,7 +319,7 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
-  Marks an artefact as served now, which is the order §11.6 evicts in.
+  Marks an artefact as served now. Eviction orders by this time (§11.6).
   """
   @spec serve(Asset.t(), DateTime.t()) :: {:ok, Asset.t()} | {:error, Ecto.Changeset.t()}
   def serve(%Asset{} = asset, now \\ DateTime.utc_now()) do
@@ -357,11 +329,7 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
-  Removes an artefact's row and its bytes.
-
-  The row goes first. A row with no bytes would be served as present and answer an
-  empty body; bytes with no row are reclaimed by the next eviction pass, so the
-  order that survives a crash halfway is this one.
+  Removes an artefact's row, then its bytes.
   """
   @spec discard(Asset.t()) :: :ok
   def discard(%Asset{} = asset) do
@@ -379,10 +347,8 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
-  Removes every artefact of the given res, and their bytes.
-
-  Purging a res takes its derivatives with it (spec-01 §13.7): they are regenerable
-  from bytes that are themselves going.
+  Removes every artefact of the given res, and their bytes, including derivatives of
+  it (spec-01 §13.7).
   """
   @spec discard_for([Ecto.UUID.t()]) :: non_neg_integer()
   def discard_for([]), do: 0
@@ -408,10 +374,9 @@ defmodule Pluteus.Presentation do
   @doc """
   Where an artefact's bytes lie.
 
-  Derived from the three columns that identify it, so regenerating one writes over
-  what it replaces rather than accumulating. The first two segments shard on the
-  subject the way `Pluteus.Ingest.location_for/1` shards on an identifier, and the
-  `presentation/` head is what keeps the path out of the holdings layout.
+  Derived from subject, profile and ordinal, so regenerating an artefact overwrites its
+  bytes. The first two segments shard on the subject as `Pluteus.Ingest.location_for/1`
+  does, under a `presentation/` head.
   """
   @spec location_for(Ecto.UUID.t(), String.t(), non_neg_integer(), String.t()) :: String.t()
   def location_for(subject_id, profile, ordinal, extension) do
@@ -426,30 +391,17 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
-  Whether an artefact still describes the bytes it was made from.
-
-  A source whose digest has moved has been re-encoded or replaced, and an artefact
-  drawn from what it used to be is stale. Normalization replacing a master is the
-  ordinary way this happens.
+  Whether an artefact was made from source bytes with this digest.
   """
   @spec current?(Asset.t(), String.t()) :: boolean()
   def current?(%Asset{source_digest: source_digest}, digest_now),
     do: source_digest == digest_now
 
   @doc """
-  The profile to serve a waveform at, for a surface that wants this many points per
-  second (§11.4, criterion 30).
+  The coarsest waveform profile that supports this many points per second (§11.4,
+  criterion 30), or nil where none does.
 
-  The coarsest profile that supports the zoom, because a coarser one would have to be
-  stretched. Nil where no profile reaches it: a surface asking for finer than anything
-  measured is told so rather than handed an artefact to interpolate, since decimating
-  a stored waveform is a coarser view of the same shape and interpolating one draws a
-  shape the audio does not have.
-
-  Where two profiles reach the zoom equally — which happens for a short recording,
-  whose fixed-count overview is as dense as a rate-based detail — the one §20 generates
-  at ingest wins, because it is already there and the other would be encoded to say the
-  same thing.
+  Where two profiles reach the zoom equally, the one generated at ingest (§20) is chosen.
   """
   @spec waveform_for_zoom(number(), non_neg_integer()) :: map() | nil
   def waveform_for_zoom(points_per_second, duration_ms) do
@@ -469,8 +421,7 @@ defmodule Pluteus.Presentation do
   defp resolution_of(profile, duration_ms), do: Map.put(profile, "duration_ms", duration_ms)
 
   @doc """
-  Whether an artefact a surface holds can be drawn at this zoom without inventing
-  anything (criterion 30).
+  Whether a held artefact can be drawn at this zoom (criterion 30).
   """
   @spec supports_zoom?(Asset.t(), number()) :: boolean()
   def supports_zoom?(%Asset{descriptor: descriptor}, points_per_second),
@@ -483,19 +434,15 @@ defmodule Pluteus.Presentation do
   def profile_for_size(size), do: Registry.image_profile_for_size(size)
 
   @doc """
-  What the bytes behind a res turned out to be: the broad class spec-04 §5.3 recorded,
-  and for a companion the kind §4.6 recognized it as. Nil where no bytes were placed.
-
-  The kind refines the class because a companion's category *is* its kind (§6.3), and
-  a cover and a lyrics file are as unalike as an image and a document. Without it,
-  either every companion could have an image profile or none could.
+  What the bytes behind a res are: the broad class (spec-04 §5.3) and, for a companion,
+  its kind (§4.6). Nil where no bytes are placed.
   """
   @spec classification(Ecto.UUID.t()) :: {atom(), String.t() | nil} | nil
   def classification(res_id), do: classifications([res_id])[res_id]
 
   @doc """
   `classification/1` of each res named, in a bounded number of queries. A res with no
-  bytes placed under it is not in the answer.
+  bytes placed is absent from the answer.
   """
   @spec classifications([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => {atom(), String.t() | nil}}
   def classifications(res_ids) do
@@ -515,11 +462,9 @@ defmodule Pluteus.Presentation do
     for {id, item} <- items, Map.has_key?(classes, item), into: %{}, do: {id, classes[item]}
   end
 
-  # A manifestation, a digital item or an asset all name one holding, and everything
-  # here hangs off its digital item. Resolving that first is what lets an asset be a
-  # subject even where the asset asked about is not the one a derivative is drawn
-  # from: a cover whose original was re-encoded is still the same holding. Where a res
-  # names more than one, the first minted.
+  # A manifestation, a digital item or an asset each name one holding, and everything
+  # here hangs off its digital item. Where a res names more than one item, the first
+  # minted is used.
   defp items_of([]), do: %{}
 
   defp items_of(res_ids) do
@@ -542,17 +487,14 @@ defmodule Pluteus.Presentation do
   @doc """
   The asset a derivative of this res would be generated from, or nil.
 
-  The Normalized master, because a derivative should be drawn from the copy the
-  deployment intends to keep reading. Its absence is what distinguishes an artefact
-  waiting to be generated from one there is nothing to generate: a manifestation the
-  household describes but holds no file for has neither (spec-01 §5.2).
+  The holding's Normalized master, or nil where it has none (spec-01 §5.2).
   """
   @spec source_for(Ecto.UUID.t()) :: Pluteus.Catalog.Asset.t() | nil
   def source_for(res_id), do: sources_for([res_id])[res_id]
 
   @doc """
-  `source_for/1` of each res named, in a bounded number of queries. A res with nothing
-  to generate from is not in the answer.
+  `source_for/1` of each res named, in a bounded number of queries. A res with no master
+  is absent from the answer.
   """
   @spec sources_for([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Pluteus.Catalog.Asset.t()}
   def sources_for(res_ids) do
@@ -577,27 +519,18 @@ defmodule Pluteus.Presentation do
   end
 
   @doc """
-  Whether a profile is one this subject can have at all (§11.1).
+  Whether a profile applies to this subject (§11.1).
 
-  §11 groups its artefacts by the kind of thing they are made from, and each profile
-  names the broad classes it applies to. A waveform of a photograph is not an
-  artefact that has not been generated yet; it is not an artefact.
-
-  A subject whose class is unknown — nothing has been placed under it — applies to
-  nothing, because there are no bytes to derive from.
-
-  A profile naming `pictured_classes` applies to a holding of one of those classes only
-  where the bytes it would be drawn from carry a picture of their own: an audiobook whose
-  file embeds its cover has that cover in every graded width, and one whose file embeds
-  none has no image at all rather than one still to be made.
+  Each profile names the broad classes it applies to. A subject with no bytes placed
+  applies to no profile. A profile naming `pictured_classes` applies to a holding of one
+  of those classes only where the bytes it would be drawn from carry a picture.
   """
   @spec applies?(map(), Ecto.UUID.t()) :: boolean()
   def applies?(profile, subject_id),
     do: MapSet.member?(applicable([subject_id], profile), subject_id)
 
   @doc """
-  Which of the subjects named a profile applies to, as `applies?/2` says of each, in a
-  bounded number of queries however many there are.
+  Which of the subjects named a profile applies to, in a bounded number of queries.
   """
   @spec applicable([Ecto.UUID.t()], map()) :: MapSet.t(Ecto.UUID.t())
   def applicable(subject_ids, profile) do
@@ -631,9 +564,9 @@ defmodule Pluteus.Presentation do
   @doc """
   What a holding's cover is drawn from at one profile, and where that came from.
 
-  A cover held beside it, or the one worn by the work it is grouped under, is a companion
-  ([spec-10] §12.2). Where neither is held, the picture the holding's own file carries is
-  its cover wherever the profile applies to it (§11.2). Nil where it has neither.
+  A companion cover held beside the holding, or under its grouping work, is used
+  ([spec-10] §12.2). Otherwise the picture in the holding's own file is used where the
+  profile applies to it (§11.2). Nil where neither exists.
   """
   @spec cover(String.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil) ::
           {:companion | :file, Ecto.UUID.t()} | nil
@@ -648,9 +581,7 @@ defmodule Pluteus.Presentation do
     end
   end
 
-  # Read from the probe of the master a derivative is drawn from, which is the copy
-  # whose picture would be shown. A master nobody has probed is not yet examined, and
-  # nothing is drawn from a picture nobody has seen.
+  # Reads the attached picture from the probe of each source master.
   defp pictured_among([]), do: MapSet.new()
 
   defp pictured_among(subject_ids) do
