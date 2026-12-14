@@ -521,6 +521,9 @@ defmodule Pluteus.Library.Adopt do
               media_class: to_string(identified.media_class)
             })
 
+          {:error, {kind, detail}} ->
+            undecided(acquisition, kind, detail)
+
           decided ->
             acquisition
             |> Acquisition.identified_changeset(Map.merge(identified, decided))
