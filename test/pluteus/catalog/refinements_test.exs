@@ -3,11 +3,9 @@ defmodule Pluteus.Catalog.RefinementsTest do
   spec-01 §6.3: LRM-R33 and LRM-R35 MUST be refined, and the registry carries the
   refinements a document in this series cites and no others.
 
-  The second half of that sentence is the part worth testing. A registry of relations
-  nobody writes is the failure §6.3 names outright — "a refinement nothing writes is a
-  row that only looks like coverage" — so a test that only checked the cited ones were
-  present would pass just as happily over a registry that had grown every candidate LRM
-  mentions.
+  A registry of relations nobody writes is the failure §6.3 names outright — "a
+  refinement nothing writes is a row that only looks like coverage" — so the registry
+  holds the cited refinements and no candidate LRM merely mentions.
   """
 
   use Pluteus.DataCase, async: true
