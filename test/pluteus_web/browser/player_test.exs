@@ -2,9 +2,7 @@ defmodule PluteusWeb.Browser.PlayerTest do
   @moduledoc """
   The player as a browser plays through it ([spec-10] §12.3, §12.4, §13).
 
-  Where the element opens, what it plays next and what it tells the deployment are its
-  hook's, and a rendered page carries none of it. The film is H.264 in Matroska, which is
-  what most of a household's are and what Chromium plays as it is held.
+  The films are H.264 in Matroska, which Chromium plays as held.
   """
 
   use PluteusWeb.BrowserCase
@@ -51,8 +49,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
       settled!(browser, 0)
     end
 
-    # A holding in several files is one sequence, so a position past the first file is in
-    # the second, and the first ending is not the holding ending.
     test "in the file that holds it, and one file leads on to the next",
          %{principal: principal} do
       %{work: work, res: res} = in_two_files!()
@@ -76,7 +72,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
       #{medium()} return m.currentSrc.endsWith(arguments[0] ?? "#{second}") && !m.paused;
       """)
 
-      # The end of the second is the end of the holding.
       Browser.await(browser, """
       return document.querySelector("#player-play").getAttribute("aria-label") === "Play";
       """)
@@ -89,13 +84,12 @@ defmodule PluteusWeb.Browser.PlayerTest do
 
   describe "§13.1. Where a person is reaches the deployment" do
     test "when they move it, and when they pause", %{principal: principal} do
-      # Past the ten minutes §13.2 keeps a position in a film from, and moved past the two
-      # it keeps none within.
+      # Past the ten minutes §13.2 keeps a position in a film from, and moved past the two it
+      # keeps none within.
       film = a_film!(duration: 700)
       browser = open!("/works/#{film.work}/play")
       settled!(browser, 0)
 
-      # Opening it is not watching it.
       assert Events.positions_for(principal.id, film.res) == []
 
       # Two large steps, a minute each, and one small of ten seconds.
@@ -195,7 +189,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
       Browser.await(browser, "return document.fullscreenElement === null;")
     end
 
-    # They go from over the picture once nobody is using them, and come back for a key.
     test "the controls leave a playing picture alone, and come back when used" do
       film = a_film!(duration: 20)
       browser = open!("/works/#{film.work}/play")
@@ -216,7 +209,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
 
   defp medium, do: ~s|const m = document.querySelector("#player-medium");|
 
-  # The element there, with nothing left to load before it can play.
   defp settled!(browser, seconds) do
     Browser.await(browser, """
     #{medium()}
@@ -259,7 +251,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
     position
   end
 
-  # What the page reports arrives after the page has moved on, so it is waited for.
   defp eventually(check, left \\ 50) do
     cond do
       check.() ->
@@ -311,8 +302,8 @@ defmodule PluteusWeb.Browser.PlayerTest do
     placed!(inbox)
   end
 
-  # Two files of two seconds each, as one home video: what is under test is the sequence
-  # and not the picture, and parts are what a reading is placed with.
+  # Two files of two seconds each, placed as the parts of a reading and filed as one home
+  # video.
   defp in_two_files! do
     inbox = IngestFixtures.inbox!()
     prefix = IngestFixtures.unique_prefix()
