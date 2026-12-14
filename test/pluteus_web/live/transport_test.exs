@@ -536,6 +536,23 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(player(live), ~s|button[phx-click="transport-offer-cancel"]|)
     end
 
+    # §17.8 has reduced motion disable auto-advance whatever else is set, so the offer
+    # stands and counts nothing: there is no interval for it to act at the end of.
+    test "under reduced motion the offer waits to be taken", %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      finished(live, true)
+
+      offer = live |> player() |> element("#transport-offer") |> render()
+
+      assert offer =~ "Freddie Freeloader"
+      refute offer =~ "second"
+      assert has_element?(player(live), "#transport-offer-take")
+    end
+
     test "the offer leaves it paused, so audio does not begin unasked", %{conn: conn} do
       %{release: release} = a_release(conn)
 
@@ -619,10 +636,14 @@ defmodule PluteusWeb.TransportTest do
     String.to_integer(count)
   end
 
-  defp finished(live) do
+  # `still?` is whether the browser asks for reduced motion.
+  defp finished(live, still? \\ false) do
     res = live |> player() |> element("#transport-medium") |> render() |> res_of()
 
-    render_hook(element(player(live), "#transport"), "transport-finished", %{"res" => res})
+    render_hook(element(player(live), "#transport"), "transport-finished", %{
+      "res" => res,
+      "still" => still?
+    })
   end
 
   defp reported(live, position_ms) do
