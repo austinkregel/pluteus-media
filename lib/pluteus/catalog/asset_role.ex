@@ -40,9 +40,7 @@ defmodule Pluteus.Catalog.AssetRole do
   @doc """
   Whether a role in this class is worth backup capacity (§13.7).
 
-  Derived assets are regenerable from a master and a recipe, so their loss costs
-  the time to rebuild them and nothing else. A redundant copy is the backup, and
-  copying it again protects nothing.
+  Derived assets are regenerable from a master and a recipe.
   """
   @spec backed_up?(atom()) :: boolean()
   def backed_up?(role_class) when role_class in [:acquired, :normalized], do: true
