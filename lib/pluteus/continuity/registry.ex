@@ -76,6 +76,20 @@ defmodule Pluteus.Continuity.Registry do
   @spec next_member_offer_ms() :: pos_integer()
   def next_member_offer_ms, do: fetch("next_member_offer_ms")
 
+  @doc """
+  How long after a recording would have ended a player that says nothing more is still
+  taken to be playing it (spec-07 §6.5).
+  """
+  @spec session_silence_ms() :: pos_integer()
+  def session_silence_ms, do: fetch("session_silence_ms")
+
+  @doc """
+  How much of a recording a person hears before it counts as a play, where the deployment
+  is the one counting (spec-07 §6.5): a proportion of it, or a length, whichever is less.
+  """
+  @spec counts_as_a_play() :: map()
+  def counts_as_a_play, do: fetch("counts_as_a_play")
+
   defp fetch(key), do: Map.fetch!(registry(), key)
 
   defp registry, do: Registry.read(@source)
