@@ -1,12 +1,10 @@
 defmodule Pluteus.PreferencesTest do
   @moduledoc """
-  spec-10 §14.5 and §21: a principal's presentation preferences are that principal's,
-  are not household-visible, and disclose a disability as a play history discloses a
-  taste.
+  spec-10 §14.5 and §21: a principal's presentation preferences are that principal's and
+  are not household-visible.
 
-  The store keeps that guarantee by its shape rather than by a check — there is no
-  function taking one principal and answering another's — and §20's rule holds: a value
-  the registry omits cannot reach a row.
+  Every public function names the principal whose preferences it answers. A value the
+  registry omits cannot reach a row (§20).
   """
 
   use Pluteus.DataCase, async: true
@@ -86,8 +84,7 @@ defmodule Pluteus.PreferencesTest do
 
     test "a language range is admitted, and the reserved value with it" do
       # spec-01 §7.4's profile carries a language range, matched by [RFC4647] §3.3.1
-      # basic filtering ([spec-10] §6.1), so the domain is a grammar rather than a list:
-      # the household's languages are not the deployment's to enumerate.
+      # basic filtering ([spec-10] §6.1). The domain is a grammar, not a list.
       for range <- ~w(en en-GB en-Latn-GB de zh-Hans-CN any) do
         assert Registry.admits?("language", range), "#{range} is a language range"
       end
@@ -154,9 +151,8 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "the reading face defaults to the family the token file gives reading" do
-      # A.3.6 states no default face. The token file describes one family as "Long-form
-      # reading and a scan's transcript", which is the answer rather than a preference of
-      # this registry's.
+      # A.3.6 states no default face. The default is the family the token file describes
+      # as reading.
       reading = Registry.default("reading_face")
 
       assert Tokens.fetch!("sys.type.family.#{reading}")["$description"] =~ "Long-form reading"
@@ -210,9 +206,7 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "nothing here reads across principals" do
-      # The guarantee is the shape rather than a check inside a function: every public
-      # function names the principal whose preferences it answers, so there is no call
-      # that could return another's.
+      # Every public function names the principal whose preferences it answers.
       arities = Preferences.__info__(:functions)
 
       assert Enum.sort(arities) == [
