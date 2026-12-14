@@ -4,12 +4,10 @@ defmodule Mix.Tasks.Pluteus.Mount.Mark do
   @moduledoc """
   Writes `.pluteus/mount-check` under primary storage and the inbox.
 
-  For the roots a development tree and a test run own outright, which are ordinary
-  directories rather than volumes and so have nobody to place the file for them.
+  Marks the roots that a development tree and a test run own. They are ordinary
+  directories rather than volumes.
 
-  A mounted volume's sentinel is placed by hand. This task is Mix's, so a release does
-  not carry it: a deployment able to write its own evidence of a mount would be
-  answering the question by asking itself.
+  A mounted volume's sentinel is placed by hand. This task is not part of a release.
   """
 
   use Mix.Task
