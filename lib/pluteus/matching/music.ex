@@ -9,9 +9,8 @@ defmodule Pluteus.Matching.Music do
       cue sheet's table of contents hashes to, and records each on a match record about
       the res its scheme identifies (§4.1): the recording's expression, the track's
       manifestation, the work, the release's manifestation, the release's work and the
-      medium. A scheme a holding carries nothing for is recorded empty, so it is not read
-      again on every pass, and a scheme added later finds every holding due by the same
-      query (§7.1).
+      medium. A scheme a holding carries nothing for is recorded empty. A scheme added later
+      finds every holding due (§7.1).
     * **Resolve** answers each keyed record from the snapshot in use, recording what the
       corpus holds for each identifier, unaltered. A corpus holding nothing for one is
       silent (§5.2), and the record is empty. A newer snapshot makes every record resolved
@@ -214,9 +213,8 @@ defmodule Pluteus.Matching.Music do
     end
   end
 
-  # A release in one file is its disc's audio, and its cue sheet gives the disc's table of
-  # contents; a disc ID a tagger wrote must agree with the one computed, or the evidence
-  # contradicts itself.
+  # A release in one file is its disc's audio, and its cue sheet gives the table of contents.
+  # A disc ID a tagger wrote must agree with the one computed.
   defp disc(%{kind: :track}, _acquisition, tagged), do: {:ok, %{values: tagged}}
 
   defp disc(%{kind: :release}, acquisition, tagged) do
