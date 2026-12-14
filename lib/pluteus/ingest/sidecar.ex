@@ -2,17 +2,13 @@ defmodule Pluteus.Ingest.Sidecar do
   @moduledoc """
   What a metadata document beside a holding states about it (spec-04 §6.3, §4.6).
 
-  §6.3 names a companion `.nfo` among the evidence a category is decided from, and for a
-  great deal of what a household holds it is the only thing that says what a file is: a
-  television rip states nothing in its own container — no title, no show, no number — and
-  the document a media manager wrote beside it states all three.
-
   The root element says what the document is about, and the registry holds what each root
   describes. A root the registry does not name states nothing.
 
-  A document named after a media file describes that file. Any other describes the
-  directory it is in. A document that names files by path describes those files, beneath
-  its own directory.
+  A document about a holding describes the file it is named after, or the only file in its
+  directory that is not a companion. A document about an album, a show or an artist
+  describes every file in its directory. A document that names files by path describes
+  those files, beneath its own directory.
 
   Documents are read where they lie: in the inbox, from which §4.3 moves files once taken,
   or in a library root (§4.8). Each function takes the inbox's path or the
@@ -48,18 +44,28 @@ defmodule Pluteus.Ingest.Sidecar do
   @doc """
   What the documents around a file in the inbox or a library root state about it.
 
-  A document naming the file takes precedence over one naming the directory.
+  A document naming the file takes precedence over one naming the directory. A document
+  describing the file that cannot be read answers an error naming it, as the kind and the
+  detail of a finding.
   """
-  @spec evidence(lying_in(), String.t()) :: evidence()
+  @spec evidence(lying_in(), String.t()) :: {:ok, evidence()} | {:error, {String.t(), map()}}
   def evidence(lying_in, relative) do
     base = base(lying_in)
 
-    read =
+    stated =
       lying_in
       |> documents(relative)
       |> Enum.map(fn {directory, name, at} -> stated(base, directory, name, at, relative) end)
       |> Enum.reject(&is_nil/1)
-      |> Enum.sort_by(&nearness/1)
+
+    case Enum.find(stated, &match?({:error, _unreadable}, &1)) do
+      nil -> {:ok, stated |> Enum.map(&elem(&1, 1)) |> merged()}
+      unreadable -> unreadable
+    end
+  end
+
+  defp merged(stated) do
+    read = Enum.sort_by(stated, &nearness/1)
 
     %{
       category: Enum.find_value(read, & &1.category),
@@ -146,10 +152,12 @@ defmodule Pluteus.Ingest.Sidecar do
   defp above("."), do: ["."]
   defp above(directory), do: ["." | directory |> Path.split() |> Enum.scan(&Path.join(&2, &1))]
 
+  # A directory of the inbox is removed once the last file in it is taken.
   defp entries(directory) do
     case File.ls(directory) do
       {:ok, names} -> Enum.sort(names)
-      {:error, _unreadable} -> []
+      {:error, :enoent} -> []
+      {:error, reason} -> raise File.Error, reason: reason, action: "list", path: directory
     end
   end
 
@@ -161,10 +169,7 @@ defmodule Pluteus.Ingest.Sidecar do
   defp leading(path), do: Storage.leading_file(path, Registry.sidecar_ceiling())
 
   # What one document states about this file, or nil where it states nothing: a root the
-  # registry does not name, bytes that are not markup, a document that could not be read
-  # at all, or one above the file that does not name it.
-  #
-  # A document that cannot be read states nothing, and no error is raised for it.
+  # registry does not name, bytes that are not markup, or a document about another file.
   defp stated(base, directory, name, at, relative) do
     bytes = leading(at)
 
@@ -184,11 +189,12 @@ defmodule Pluteus.Ingest.Sidecar do
         nil
 
       member ->
-        %{
-          scope: :file,
-          category: rule.category,
-          fields: read.fields |> renamed(rule.fields_as) |> Map.merge(numbered(member))
-        }
+        {:ok,
+         %{
+           scope: :file,
+           category: rule.category,
+           fields: read.fields |> renamed(rule.fields_as) |> Map.merge(numbered(member))
+         }}
     end
   end
 
@@ -202,32 +208,41 @@ defmodule Pluteus.Ingest.Sidecar do
   defp numbered(%{season: season, episode: episode}),
     do: %{"season" => to_string(season), "episode" => to_string(episode)}
 
-  # The fields are read first, since the rule may decide on them.
   defp as_markup(base, directory, name, relative, bytes) do
-    with true <- directory == Path.dirname(relative),
-         {:ok, fields} <- Document.fields(bytes),
-         rule when not is_nil(rule) <-
-           Registry.sidecar_document(Registry.document_root(bytes), fields) do
-      scope = scope(name, relative)
+    root = Registry.document_root(bytes)
+    scope = scope(name, relative)
 
-      %{scope: scope, category: categorizes(rule, scope, base, directory), fields: fields}
+    with true <- directory == Path.dirname(relative),
+         %{describes: describes} <- Registry.sidecar_document(root),
+         true <- describes?(describes, scope, base, directory) do
+      case Document.fields(bytes) do
+        {:ok, fields} -> {:ok, read_as(root, scope, fields)}
+        {:error, refusal} -> {:error, unreadable(Path.join(directory, name), refusal)}
+      end
     else
-      _states_nothing -> nil
+      _about_something_else -> nil
     end
   end
 
-  # A document about the file itself states what the file is. A document about what the file
-  # belongs to states no category.
-  #
-  # A document naming no file in particular states what a holding is only where the
-  # directory holds one file that is not a companion (§4.6).
-  defp categorizes(%{describes: :whole}, _scope, _base, _directory), do: nil
+  # A document about a holding describes the file it is named after, or the one file its
+  # directory holds that is not a companion (§4.6).
+  defp describes?(:whole, _scope, _base, _directory), do: true
+  defp describes?(:holding, :file, _base, _directory), do: true
+  defp describes?(:holding, :directory, base, directory), do: alone?(base, directory)
 
-  defp categorizes(%{describes: :holding, category: category}, :file, _base, _directory),
-    do: category
+  defp read_as(root, scope, fields) do
+    rule = Registry.sidecar_document(root, fields)
 
-  defp categorizes(%{describes: :holding, category: category}, :directory, base, directory),
-    do: if(alone?(base, directory), do: category)
+    %{scope: scope, category: rule.category, fields: named_as(fields, rule.fields_as)}
+  end
+
+  defp named_as(fields, as),
+    do: Map.new(fields, fn {name, value} -> {as[name] || name, value} end)
+
+  defp unreadable(document, refusal) do
+    {"document_beside_unreadable",
+     %{document: document, reason: refusal |> inspect() |> String.slice(0, 500)}}
+  end
 
   # Counts the regular files in the directory that are not companions.
   defp alone?(base, directory) do
