@@ -1,6 +1,6 @@
 defmodule PluteusWeb.DeviceController do
   @moduledoc """
-  The credentials a principal holds on devices, and their client keys
+  The credentials a principal holds on devices, and their app passwords
   (spec-07 §3.2, spec-06 §4), reached only through forward authentication.
 
   What is listed and revoked is a credential, not a device: §4.1 lets a device
@@ -9,8 +9,7 @@ defmodule PluteusWeb.DeviceController do
   resource keeps its `/devices` path, which spec-07 §4.1 names, and each entry
   names its device and what that credential grants.
 
-  Minting answers with the key once. Listing never shows a key, since none is
-  kept to show.
+  Creating one answers with the app password, and no other request does.
 
   A second principal enrols on a device that already exists by naming it rather
   than labelling it again: the label is the device's, and a label given alongside a
@@ -43,10 +42,10 @@ defmodule PluteusWeb.DeviceController do
   def create(conn, %{"label" => label}) when is_binary(label) and label != "" do
     principal = conn.assigns.principal
 
-    {:ok, minted} =
-      Principals.mint_key(principal.id, label, Authorization.grantable_to(principal))
+    {:ok, created} =
+      Principals.create_app_password(principal.id, label, Authorization.grantable_to(principal))
 
-    minted(conn, minted)
+    created(conn, created)
   end
 
   def create(conn, _params), do: invalid(conn, "a device needs a label naming it")
@@ -80,16 +79,21 @@ defmodule PluteusWeb.DeviceController do
   defp enrol_on(conn, _principal, nil), do: invalid(conn, "no such device")
 
   defp enrol_on(conn, principal, %Device{} = device) do
-    case Principals.mint_key_for(principal.id, device, Authorization.grantable_to(principal)) do
-      {:ok, minted} -> minted(conn, minted)
+    granted = Authorization.grantable_to(principal)
+
+    case Principals.create_app_password_on(device, principal.id, granted) do
+      {:ok, created} -> created(conn, created)
       {:error, _changeset} -> invalid(conn, "this principal is already enrolled on that device")
     end
   end
 
-  defp minted(conn, %{device: device, credential: credential, key: key}) do
+  defp created(conn, %{device: device, credential: credential, password: password}) do
     conn
     |> put_status(201)
-    |> json(%{"device" => present(%{credential | device: device}), "key" => key})
+    |> json(%{
+      "device" => present(%{credential | device: device}),
+      "app_password" => password
+    })
   end
 
   defp invalid(conn, detail) do
@@ -109,7 +113,7 @@ defmodule PluteusWeb.DeviceController do
       "player_number" => credential.device.player_number,
       "bound_at" => credential.bound_at,
       "revoked_at" => credential.revoked_at,
-      "holds_key" => not is_nil(credential.key_digest),
+      "holds_app_password" => not is_nil(credential.password_digest),
       "granted" => Enum.map(credential.granted, &to_string/1)
     }
   end
