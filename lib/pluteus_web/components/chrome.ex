@@ -61,8 +61,8 @@ defmodule PluteusWeb.Chrome do
   §9.2's seven modes, each with the glyph and the noun it is named by, and its address
   where it has a surface.
 
-  Declared here rather than read from a registry, because the vocabulary is §9.2's own
-  table and a mode the deployment invented would be a mode no surface answers for.
+  Not read from a registry: the vocabulary is §9.2's own table and a mode the
+  deployment invented would be a mode no surface answers for.
   """
   @spec modes() :: [{String.t(), String.t(), String.t(), String.t(), String.t() | nil}]
   def modes, do: @modes
