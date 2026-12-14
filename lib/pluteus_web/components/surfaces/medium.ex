@@ -136,6 +136,11 @@ defmodule PluteusWeb.Surfaces.Medium do
   attr :marks, :list, default: []
   attr :trickplay, :any, default: nil
 
+  attr :subtitles, :string,
+    required: true,
+    values: ~w(shown hidden none),
+    doc: "what the subtitles button acts on: subtitles shown, hidden, or none to show"
+
   def controls(assigns) do
     assigns =
       assigns
@@ -159,6 +164,7 @@ defmodule PluteusWeb.Surfaces.Medium do
       data-forward={@seek.forward}
       data-small={@steps["small"]}
       data-large={@steps["large"]}
+      data-subtitles={@subtitles}
       class={[
         "flex shrink-0 flex-col gap-3",
         "in-[:fullscreen]:rounded-md in-[:fullscreen]:bg-surface-overlay in-[:fullscreen]:p-3"
@@ -299,6 +305,23 @@ defmodule PluteusWeb.Surfaces.Medium do
         />
 
         <span class="grow"></span>
+
+        <button
+          type="button"
+          disabled
+          id="player-captions-toggle"
+          data-act="subtitles"
+          aria-label="Subtitles"
+          aria-pressed="false"
+          class={[
+            "group",
+            control(),
+            "aria-pressed:bg-fill-subtle aria-pressed:text-on-surface-strong"
+          ]}
+        >
+          <.icon name="captions-mini" />
+          <.icon name="hero-check-circle-micro" class="hidden group-aria-pressed:block" />
+        </button>
 
         <button
           type="button"
