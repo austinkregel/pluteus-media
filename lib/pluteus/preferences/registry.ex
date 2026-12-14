@@ -2,20 +2,16 @@ defmodule Pluteus.Preferences.Registry do
   @moduledoc """
   The preferences a principal holds, and what each may be set to (spec-10 §20).
 
-  §20 requires a registry be populated before the section depending on it is built
-  and forbids a code path supplying a value a registry omits, so a key's domain and
-  its default are read from here rather than written anywhere in code. A key the file
-  does not carry raises.
+  A key's domain and its default are read from the registry file (spec-10 §20). A key the
+  file does not carry raises.
 
   Three domains are expressible. `one_of` names its values; `number` bounds a quantity,
-  names its unit and states the step it moves by; `language_range` admits one language
-  range, or the value it reserves for narrowing nothing. Every value is stored and answered as text, because
-  one column holds them all and a quantity's unit is the registry's to state rather than
-  the column's to imply.
+  names its unit and states its step; `language_range` admits one language range, or the
+  value it reserves for narrowing nothing. Every value is stored and answered as text. A
+  quantity's unit is stated by the registry.
 
-  The caption properties are this deployment's own. spec-10 §17.4 requires caption
-  presentation "be adjustable by the person, persisted per principal" and names no
-  property of it, and §20 makes a registry where a section's values are populated.
+  The caption properties are this deployment's own: spec-10 §17.4 requires caption
+  presentation be adjustable and persisted per principal, and names no property of it.
   """
 
   alias Pluteus.Registry
@@ -47,9 +43,7 @@ defmodule Pluteus.Preferences.Registry do
   @doc """
   How finely a quantity may be moved between its bounds.
 
-  A key whose domain states none raises, which is every key that is not a quantity: a
-  control offering positions a domain did not state would be settling how many settings
-  there are.
+  A key whose domain states none raises.
   """
   @spec step(String.t()) :: number()
   def step(key), do: key |> domain() |> Map.fetch!("step")
@@ -57,8 +51,7 @@ defmodule Pluteus.Preferences.Registry do
   @doc """
   The value a key's domain reserves to mean that it narrows nothing.
 
-  A key whose domain reserves none raises, rather than answering a value that would
-  then stand for something the domain never said.
+  A key whose domain reserves none raises.
   """
   @spec reserved(String.t()) :: String.t()
   def reserved(key), do: key |> domain() |> Map.fetch!("reserved")
@@ -74,8 +67,7 @@ defmodule Pluteus.Preferences.Registry do
   @doc """
   Whether a value is inside a key's domain.
 
-  A key the registry does not carry raises rather than answering false: a caller
-  asking about an unknown key has a bug, and a false would hide it as a refusal.
+  A key the registry does not carry raises.
   """
   @spec admits?(String.t(), String.t()) :: boolean()
   def admits?(key, value) when is_binary(value) do
@@ -86,14 +78,11 @@ defmodule Pluteus.Preferences.Registry do
     end
   end
 
-  # [RFC4647] §2.1's basic language range, less the wildcard. The grammar admits any run
-  # of letters, so the reserved value is spelled as a range would be and is matched ahead
-  # of it.
+  # [RFC4647] §2.1's basic language range, without the wildcard. The reserved value is
+  # spelled as a range and is matched ahead of the grammar.
   #
-  # The wildcard `*` is refused: [spec-10] §6.1 matches it against every tag, so its
-  # second clause makes the tagged names the only candidates and drops the household's own
-  # untagged vocabulary, which spec-01 §7.4 forbids standing for the absence of a
-  # preference.
+  # The wildcard `*` is refused: spec-10 §6.1 matches it against every tag, which leaves out
+  # untagged names (spec-01 §7.4).
   @range ~r/^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$/
 
   defp range?(reserved, reserved), do: true
