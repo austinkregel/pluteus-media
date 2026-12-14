@@ -10,9 +10,9 @@ defmodule PluteusWeb.Live.IdentityTest do
 
   use PluteusWeb.ConnCase, async: true
 
-  # Two of these provoke the raise on purpose, and the mount crashing is what they
-  # assert. The message is asserted from the exit, so the same message logged beside it
-  # reads as a failure the run did not have.
+  # Two of these provoke the raise, and the mount crashing is what they assert. The
+  # message is asserted from the exit, so the same message logged beside it reads as a
+  # failure the run did not have.
   @moduletag capture_log: true
 
   alias Pluteus.Catalog
