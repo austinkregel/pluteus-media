@@ -34,8 +34,7 @@ defmodule PluteusWeb.Choice do
         !@checked && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
       ]}
     >
-      <%!-- A field a choice asks for sits in its row, beneath the label rather than inside
-            it: a label holds the one control it names. --%>
+      <%!-- A field a choice asks for sits in its row, beneath the label. --%>
       <label
         for={@id}
         class={[
