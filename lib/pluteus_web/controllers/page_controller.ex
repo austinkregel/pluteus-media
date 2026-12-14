@@ -6,17 +6,8 @@ defmodule PluteusWeb.PageController do
   alias Pluteus.Design.Tokens
 
   @doc """
-  The design language, rendered.
-
-  Annex A's own review criterion (A.9.2) is that every rendering exists rather than
-  that the populated one looks right, which needs somewhere the renderings can be seen
-  side by side and every context switched over them. That is what this is, and it is why
-  it has an address of its own rather than the catalogue's.
-
-  The roles are read from the token file rather than listed here, so a role added to
-  the language appears without this page being edited. A swatch therefore names its
-  variable rather than a utility class: A.9.5 requires a class name be a complete
-  literal string, and a name assembled at run time produces no rule at all.
+  Every colour role, type step, glyph and component of the design language, in every context
+  ([spec-10] Annex A.9.2). The roles, the ramp and the type steps come from the token file.
   """
   def home(conn, _params) do
     render(conn, :home,
@@ -28,35 +19,20 @@ defmodule PluteusWeb.PageController do
     )
   end
 
-  # A.9.5 admits no name assembled in a template, so each marker arrives with the whole
-  # one it is drawn under.
   defp markers do
     for {state, contour, field, mark} <- Glyphs.markers() do
       {state, "state-#{state}-micro", contour, field, mark}
     end
   end
 
-  # Each drawn glyph beside the base-set glyph A.8.6 says it is hardest to tell from, at
-  # every grid. A.8.5's own standard is whether a reduction
-  # preserves the meaning, and that is a judgement nothing here can make — so the two are
-  # rendered side by side at the size where the question is live.
+  # Each drawn glyph, and the base-set glyph it is compared with (A.8.6).
   defp glyphs do
     [
-      {"scan", "hero-document-text",
-       "Both are a sheet of paper. The scanner bar crossing beyond the sheet's edges is " <>
-         "the whole separator, and it has to still separate them at 16."},
-      {"audiobook", "hero-book-open",
-       "Both are an open book. The arc rising clear of the book's outer edge is the " <>
-         "separator, which is why it is drawn outside the silhouette rather than over it."},
-      {"comic-issue", nil,
-       "A page of unequal panels. The division is the shape rather than a line, so it " <>
-         "cannot thin away as the grid shrinks."},
-      {"music-recording", nil,
-       "A disk. The groove goes at 16 rather than shrinking; the centre hole is what " <>
-         "says disk and it is kept at every grid."},
-      {"video-game", nil,
-       "A gamepad. The directional cross is one shape, because two crossing holes wind " <>
-         "to minus one where they meet and the centre fills back in."}
+      {"scan", "hero-document-text"},
+      {"audiobook", "hero-book-open"},
+      {"comic-issue", nil},
+      {"music-recording", nil},
+      {"video-game", nil}
     ]
   end
 
