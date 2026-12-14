@@ -3,10 +3,9 @@ defmodule PluteusWeb.BrowseLiveTest do
   The first rendered browse mode (spec-10 §9.2, §9.3, §14.1, §17.3).
 
   The surface's own arithmetic is asserted in `Pluteus.BrowseTest` and the modules under
-  it. What is asserted here is what a person is actually shown: that the counts reach the
-  page, that an axis which cannot answer says why rather than appearing empty, that the
-  modes without a surface cannot be followed, and that nothing reachable in the rail is
-  unreachable at phone width.
+  it. On the page, the counts are shown, an axis which cannot answer says why rather than
+  appearing empty, the modes without a surface cannot be followed, and everything in the
+  rail is reachable at phone width.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -41,9 +40,9 @@ defmodule PluteusWeb.BrowseLiveTest do
 
   describe "§12.3. Reaching a holding does not tear down what is playing" do
     # The player is a sticky child of the chrome, which survives a live navigation and
-    # nothing else. So a row leading to a holding by a page load would stop the music, and
-    # whether it does is a property of the link rather than of anything observable on the
-    # page it lands on — which is why it is asserted on the link.
+    # nothing else. So a row leading to a holding by a page load would stop the music.
+    # Whether it does is a property of the link, not of anything on the page it lands on,
+    # so the assertion is on the link.
     test "a row reaches its holding by live navigation", %{conn: conn} do
       work = holding("television_series")
 
@@ -578,9 +577,8 @@ defmodule PluteusWeb.BrowseLiveTest do
 
     test "one with somewhere to go and nothing behind it is disabled and says why",
          %{conn: conn} do
-      # The defect this exists to prevent: the door knows there is nothing behind it and
-      # renders a live link onto an empty surface anyway, which is a control for an
-      # affordance that does not exist.
+      # A live link onto an empty surface would be a control for an affordance that does
+      # not exist.
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, "button[disabled]", "Needs a decision")
