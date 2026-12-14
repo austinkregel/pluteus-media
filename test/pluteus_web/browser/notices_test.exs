@@ -3,7 +3,7 @@ defmodule PluteusWeb.Browser.NoticesTest do
   Reaching the third-party notices keeps what is playing (spec-10 §12.3, Annex A.8.1).
 
   The player is a sticky child of the chrome, which survives a live navigation and
-  nothing else. Whether the notices are one is asserted on the link in
+  nothing else. Whether the link is a live navigation is covered in
   `PluteusWeb.NoticesLiveTest`; what only a browser shows is the medium itself still
   playing in the same document once they are reached.
 
