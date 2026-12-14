@@ -15,7 +15,9 @@ defmodule PluteusWeb.Subsonic.Lists do
   alias Pluteus.Consumption
   alias Pluteus.Events
   alias Pluteus.Music
-  alias Pluteus.Music.Album
+  alias Pluteus.Music.Billing
+  alias Pluteus.Music.Listing
+  alias Pluteus.Music.Shelf
   alias Pluteus.Principals
   alias PluteusWeb.Subsonic.Request
   alias PluteusWeb.Subsonic.Response
@@ -62,17 +64,17 @@ defmodule PluteusWeb.Subsonic.Lists do
          {:ok, size} <- Request.integer(conn, "size", 10, 0..500),
          {:ok, offset} <- Request.integer(conn, "offset", 0, 0..1_000_000),
          :ok <- folder(conn),
-         {:ok, albums} <- album_list(type, conn) do
-      shown = albums |> Enum.drop(offset) |> Enum.take(size)
-      context = Shape.context(conn, Shape.ids(shown))
+         {:ok, album_ids} <- album_list(type, conn) do
+      page = album_ids |> Enum.drop(offset) |> Enum.take(size)
+      shown = Music.listings(page, Request.profile(conn))
+      context = Shape.context(conn, page)
 
       case endpoint do
         "getAlbumList" ->
-          {:ok, "albumList",
-           %{"album" => Enum.map(shown, &Shape.album_child(&1, first_artist(&1), context))}}
+          {:ok, "albumList", %{"album" => Enum.map(shown, &shape_album(&1, :child, context))}}
 
         "getAlbumList2" ->
-          {:ok, "albumList2", %{"album" => Enum.map(shown, &Shape.album(&1, context, false))}}
+          {:ok, "albumList2", %{"album" => Enum.map(shown, &shape_album(&1, :id3, context))}}
       end
     end
   end
@@ -82,20 +84,14 @@ defmodule PluteusWeb.Subsonic.Lists do
          {:ok, from_year} <- Request.integer(conn, "fromYear", nil, 0..9999),
          {:ok, to_year} <- Request.integer(conn, "toYear", nil, 0..9999),
          :ok <- folder(conn) do
-      genre = Request.optional(conn, "genre")
-
-      songs =
-        conn
-        |> library()
-        |> pairs()
-        |> Enum.filter(fn {song, _album} ->
-          (is_nil(genre) or genre in Music.genres(song)) and
-            within?(Music.year(song), from_year, to_year)
-        end)
+      tracks =
+        Shelf.album_ids()
+        |> Shelf.tracks()
+        |> tagged(Request.optional(conn, "genre"), from_year, to_year)
         |> Enum.shuffle()
         |> Enum.take(size)
 
-      {:ok, "randomSongs", %{"song" => shape_songs(conn, songs)}}
+      {:ok, "randomSongs", %{"song" => shape_songs(conn, tracks)}}
     end
   end
 
@@ -104,34 +100,29 @@ defmodule PluteusWeb.Subsonic.Lists do
          {:ok, count} <- Request.integer(conn, "count", 10, 0..500),
          {:ok, offset} <- Request.integer(conn, "offset", 0, 0..1_000_000),
          :ok <- folder(conn) do
-      songs =
-        conn
-        |> library()
-        |> pairs()
-        |> Enum.filter(fn {song, _album} -> genre in Music.genres(song) end)
+      tracks =
+        Shelf.album_ids()
+        |> Shelf.tracks()
+        |> tagged(genre, nil, nil)
         |> Enum.drop(offset)
         |> Enum.take(count)
 
-      {:ok, "songsByGenre", %{"song" => shape_songs(conn, songs)}}
+      {:ok, "songsByGenre", %{"song" => shape_songs(conn, tracks)}}
     end
   end
 
   defp answer("getNowPlaying", conn) do
     principal_id = conn.assigns.principal.id
     playing = Consumption.now_playing(principal_id)
-
-    songs =
-      Map.new(Music.songs(Enum.map(playing, & &1.res_id), Request.profile(conn)), &{&1.id, &1})
-
-    albums = albums_by_id(conn, Map.values(songs))
+    songs = songs_by_id(conn, Enum.map(playing, & &1.res_id))
     context = Shape.context(conn, Map.keys(songs))
     devices = Map.new(Principals.devices_of(principal_id), &{&1.id, &1})
     now = DateTime.utc_now()
 
     entries =
-      for session <- playing, song = songs[session.res_id], song do
+      for session <- playing, {song, album} <- List.wrap(songs[session.res_id]) do
         song
-        |> Shape.song(albums[song.album_id], context)
+        |> Shape.song(album, context)
         |> Map.merge(%{
           "username" => conn.assigns.principal.username,
           "minutesAgo" => div(DateTime.diff(now, session.started_at), 60),
@@ -145,36 +136,19 @@ defmodule PluteusWeb.Subsonic.Lists do
 
   defp answer(endpoint, conn) when endpoint in ["getStarred", "getStarred2"] do
     starred = Enum.map(Consumption.starred(conn.assigns.principal.id), & &1.res_id)
-    library = library(conn)
-    context = Shape.context(conn, Shape.ids(library))
-    albums = Map.new(library, &{&1.id, &1})
-    songs = Map.new(pairs(library), fn {song, album} -> {song.id, {song, album}} end)
+    profile = Request.profile(conn)
+    context = Shape.context(conn, starred)
+    artists = Map.new(Music.artists(profile), fn {artist, _ids} = entry -> {artist.id, entry} end)
 
-    artists =
-      Map.new(Music.artists(library), fn {artist, list} -> {artist.id, {artist, list}} end)
-
-    starred_albums = for id <- starred, album = albums[id], album, do: album
-    starred_songs = for id <- starred, pair = songs[id], pair, do: pair
-    starred_artists = for id <- starred, entry = artists[id], entry, do: entry
-
-    body = %{
-      "artist" =>
-        Enum.map(starred_artists, fn {artist, list} -> Shape.artist(artist, list, context) end),
-      "song" => Enum.map(starred_songs, fn {song, album} -> Shape.song(song, album, context) end)
+    found = %{
+      artists: for(id <- starred, entry = artists[id], do: entry),
+      albums: Music.listings(live_in_order(starred), profile),
+      songs: Music.songs(starred, profile)
     }
 
     case endpoint do
-      "getStarred" ->
-        {:ok, "starred",
-         Map.put(
-           body,
-           "album",
-           Enum.map(starred_albums, &Shape.album_child(&1, first_artist(&1), context))
-         )}
-
-      "getStarred2" ->
-        {:ok, "starred2",
-         Map.put(body, "album", Enum.map(starred_albums, &Shape.album(&1, context, false)))}
+      "getStarred" -> {:ok, "starred", shape_found(found, :child, context)}
+      "getStarred2" -> {:ok, "starred2", shape_found(found, :id3, context)}
     end
   end
 
@@ -191,62 +165,68 @@ defmodule PluteusWeb.Subsonic.Lists do
       query =
         conn |> Request.optional("query") |> Kernel.||("") |> String.trim("\"") |> String.trim()
 
-      library = library(conn)
-      all_pairs = pairs(library)
-      all_artists = Music.artists(library)
+      profile = Request.profile(conn)
+      {album_ids, tracks, artists} = matching(query, profile)
 
-      {albums, songs, artists} = matching(library, all_pairs, all_artists, query)
-
-      albums = albums |> Enum.drop(album_offset) |> Enum.take(album_count)
-      songs = songs |> Enum.drop(song_offset) |> Enum.take(song_count)
+      album_ids = album_ids |> Enum.drop(album_offset) |> Enum.take(album_count)
+      tracks = tracks |> Enum.drop(song_offset) |> Enum.take(song_count)
       artists = artists |> Enum.drop(artist_offset) |> Enum.take(artist_count)
-      context = Shape.context(conn, Shape.ids(library))
 
-      body = %{
-        "artist" =>
-          Enum.map(artists, fn {artist, list} -> Shape.artist(artist, list, context) end),
-        "song" => Enum.map(songs, fn {song, album} -> Shape.song(song, album, context) end)
+      context =
+        Shape.context(
+          conn,
+          album_ids ++
+            Enum.map(tracks, & &1.id) ++ for({artist, _album_ids} <- artists, do: artist.id)
+        )
+
+      found = %{
+        artists: artists,
+        albums: Music.listings(album_ids, profile),
+        songs: Music.on_albums(tracks, profile)
       }
 
       case endpoint do
-        "search2" ->
-          {:ok, "searchResult2",
-           Map.put(
-             body,
-             "album",
-             Enum.map(albums, &Shape.album_child(&1, first_artist(&1), context))
-           )}
-
-        "search3" ->
-          {:ok, "searchResult3",
-           Map.put(body, "album", Enum.map(albums, &Shape.album(&1, context, false)))}
+        "search2" -> {:ok, "searchResult2", shape_found(found, :child, context)}
+        "search3" -> {:ok, "searchResult3", shape_found(found, :id3, context)}
       end
     end
   end
 
-  defp matching(library, pairs, artists, ""), do: {library, pairs, artists}
+  defp matching("", profile) do
+    album_ids = Shelf.album_ids()
+    by_album = Billing.of_albums(album_ids, profile)
+    {album_ids, Shelf.tracks(album_ids), Billing.artists(album_ids, by_album)}
+  end
 
-  defp matching(library, pairs, artists, query) do
+  defp matching(query, profile) do
+    album_ids = Shelf.album_ids()
+    tracks = Shelf.tracks(album_ids)
+    %{albums: by_album, songs: by_song} = Billing.of(album_ids, tracks, profile)
+
+    credited = [by_album, by_song] |> Enum.flat_map(&Map.values/1) |> Enum.concat() |> Enum.uniq()
+
     named =
       Music.named_containing(
-        Enum.map(library, & &1.id) ++
-          Enum.map(pairs, &elem(&1, 0).id) ++
-          for({artist, _albums} <- artists, do: artist.id),
+        album_ids ++ Enum.map(tracks, & &1.id) ++ Enum.map(credited, & &1.id),
         query
       )
 
-    {Enum.filter(library, &(&1.id in named or credited?(&1.artists, named, query))),
-     Enum.filter(pairs, fn {song, album} ->
-       song.id in named or credited?(song.artists, named, query) or
-         credited?(album.artists, named, query)
-     end),
-     Enum.filter(artists, fn {artist, _albums} -> artist_matches?(artist, named, query) end)}
-  end
+    matched =
+      for artist <- credited, artist_matches?(artist, named, query), into: named, do: artist.id
 
-  # A person searching for a band means its records, not only whatever happens
-  # to carry the band's name in its own title.
-  defp credited?(artists, named, query),
-    do: Enum.any?(artists, &artist_matches?(&1, named, query))
+    by_match? = fn artists -> Enum.any?(artists, &(&1.id in matched)) end
+
+    # A person searching for a band means its records, not only whatever happens
+    # to carry the band's name in its own title.
+    {Enum.filter(album_ids, &(&1 in matched or by_match?.(by_album[&1]))),
+     Enum.filter(
+       tracks,
+       &(&1.id in matched or by_match?.(by_song[&1.id]) or by_match?.(by_album[&1.album_id]))
+     ),
+     album_ids
+     |> Billing.artists(by_album)
+     |> Enum.filter(fn {artist, _album_ids} -> artist.id in matched end)}
+  end
 
   # An artist matches by any name it carries, and by the name the credit
   # states, which is what a release says however the artist is catalogued.
@@ -256,115 +236,157 @@ defmodule PluteusWeb.Subsonic.Lists do
 
   # --- The album lists' orders --------------------------------------------------
 
-  defp album_list("random", conn), do: {:ok, conn |> library() |> Enum.shuffle()}
+  # Each answers with the identifiers of every album listed, in the list's order.
 
-  defp album_list("newest", conn),
-    do:
-      {:ok,
-       conn
-       |> library()
-       |> Enum.sort_by(&{DateTime.to_unix(&1.created, :microsecond), &1.id}, :desc)}
+  defp album_list("random", _conn), do: {:ok, Enum.shuffle(Shelf.album_ids())}
 
-  defp album_list("alphabeticalByName", conn),
-    do: {:ok, conn |> library() |> Enum.sort_by(&{String.downcase(&1.name), &1.id})}
+  defp album_list("newest", _conn) do
+    album_ids = Shelf.album_ids()
+    created = Shelf.created(album_ids)
+
+    {:ok, Enum.sort_by(album_ids, &{DateTime.to_unix(created[&1], :microsecond), &1}, :desc)}
+  end
+
+  defp album_list("alphabeticalByName", conn) do
+    album_ids = Shelf.album_ids()
+    names = Shelf.names(album_ids, Request.profile(conn))
+
+    {:ok, Enum.sort_by(album_ids, &{String.downcase(names[&1]), &1})}
+  end
 
   defp album_list("alphabeticalByArtist", conn) do
+    profile = Request.profile(conn)
+    album_ids = Shelf.album_ids()
+    names = Shelf.names(album_ids, profile)
+    by_album = Billing.of_albums(album_ids, profile)
+    artist = fn album_id -> Enum.map_join(by_album[album_id], ", ", & &1.name) end
+
     {:ok,
-     conn
-     |> library()
-     |> Enum.sort_by(&{String.downcase(artist_name(&1)), String.downcase(&1.name), &1.id})}
+     Enum.sort_by(album_ids, &{String.downcase(artist.(&1)), String.downcase(names[&1]), &1})}
   end
 
   defp album_list("starred", conn) do
-    library = Map.new(library(conn), &{&1.id, &1})
-
-    starred =
-      for star <- Consumption.starred(conn.assigns.principal.id),
-          album = library[star.res_id],
-          album,
-          do: album
-
-    {:ok, starred}
+    {:ok,
+     conn.assigns.principal.id
+     |> Consumption.starred()
+     |> Enum.map(& &1.res_id)
+     |> live_in_order()}
   end
 
   defp album_list("highest", conn) do
-    library = library(conn)
-    ratings = Consumption.ratings(conn.assigns.principal.id, Enum.map(library, & &1.id))
+    album_ids = Shelf.album_ids()
+    ratings = Consumption.ratings(conn.assigns.principal.id, album_ids)
 
     {:ok,
-     library
-     |> Enum.filter(&Map.has_key?(ratings, &1.id))
-     |> Enum.sort_by(&{-ratings[&1.id], &1.id})}
+     album_ids
+     |> Enum.filter(&Map.has_key?(ratings, &1))
+     |> Enum.sort_by(&{-ratings[&1], &1})}
   end
 
   defp album_list("frequent", conn) do
-    {:ok, plays_by_album(conn, fn plays -> {-length(plays), nil} end)}
+    {:ok, played_albums(conn, fn plays -> plays |> Enum.map(&elem(&1, 0)) |> Enum.sum() end)}
   end
 
   defp album_list("recent", conn) do
     {:ok,
-     plays_by_album(conn, fn plays ->
-       {-(plays |> Enum.map(&DateTime.to_unix(&1, :microsecond)) |> Enum.max()), nil}
+     played_albums(conn, fn plays ->
+       plays |> Enum.map(fn {_count, at} -> DateTime.to_unix(at, :microsecond) end) |> Enum.max()
      end)}
   end
 
+  # An album's year is its first track's.
   defp album_list("byYear", conn) do
     with {:ok, from_year} <- required_integer(conn, "fromYear"),
          {:ok, to_year} <- required_integer(conn, "toYear") do
-      albums =
-        conn
-        |> library()
-        |> Enum.filter(&within?(album_year(&1), min(from_year, to_year), max(from_year, to_year)))
-        |> Enum.sort_by(&{album_year(&1), &1.id})
+      first = Shelf.album_ids() |> Shelf.tracks() |> Enum.uniq_by(& &1.album_id)
+      described = Shelf.described(first)
 
-      {:ok, if(from_year > to_year, do: Enum.reverse(albums), else: albums)}
+      album_ids =
+        for %{id: id, album_id: album_id} <- first,
+            year = described[id].year,
+            within?(year, min(from_year, to_year), max(from_year, to_year)),
+            do: {year, album_id}
+
+      album_ids = album_ids |> Enum.sort() |> Enum.map(&elem(&1, 1))
+
+      {:ok, if(from_year > to_year, do: Enum.reverse(album_ids), else: album_ids)}
     end
   end
 
   defp album_list("byGenre", conn) do
     with {:ok, genre} <- Request.required(conn, "genre") do
       {:ok,
-       conn
-       |> library()
-       |> Enum.filter(fn album -> Enum.any?(album.songs, &(genre in Music.genres(&1))) end)}
+       Shelf.album_ids()
+       |> Shelf.tracks()
+       |> tagged(genre, nil, nil)
+       |> Enum.map(& &1.album_id)
+       |> Enum.uniq()}
     end
   end
 
   defp album_list(type, _conn), do: {:error, 0, "Unknown album list type: #{type}"}
 
-  # The principal's own plays of each album's songs, ordered by `rank` over
-  # the times each album was played. An album never played is not listed.
-  defp plays_by_album(conn, rank) do
-    library = library(conn)
-    album_of = for album <- library, song <- album.songs, into: %{}, do: {song.id, album}
+  # The albums the principal has played songs of, the highest by `rank` first: `rank` is
+  # given how often and when last it played each of the album's songs that it played.
+  defp played_albums(conn, rank) do
+    tracks = Shelf.tracks(Shelf.album_ids())
+    plays = Events.plays(conn.assigns.principal.id, Enum.map(tracks, & &1.id), @played)
 
-    conn.assigns.principal.id
-    |> Events.for_principal()
-    |> Enum.filter(&(&1.type == @played and Map.has_key?(album_of, &1.res_id)))
-    |> Enum.group_by(&album_of[&1.res_id].id, & &1.occurred_at)
-    |> Enum.map(fn {album_id, plays} -> {album_id, put_elem(rank.(plays), 1, album_id)} end)
-    |> Enum.sort_by(&elem(&1, 1))
-    |> Enum.map(fn {album_id, _rank} -> Enum.find(library, &(&1.id == album_id)) end)
+    tracks
+    |> Enum.filter(&Map.has_key?(plays, &1.id))
+    |> Enum.group_by(& &1.album_id, &plays[&1.id])
+    |> Enum.sort_by(fn {album_id, played} -> {-rank.(played), album_id} end)
+    |> Enum.map(&elem(&1, 0))
   end
 
   # --- Common -------------------------------------------------------------------
 
-  defp library(conn), do: Music.library(Request.profile(conn))
-
-  defp pairs(library), do: for(album <- library, song <- album.songs, do: {song, album})
-
-  defp albums_by_id(conn, songs) do
-    songs
-    |> Enum.map(& &1.album_id)
-    |> Enum.uniq()
-    |> Music.albums(Request.profile(conn))
-    |> Map.new(&{&1.id, &1})
+  # The live albums among the res given, in the order given.
+  defp live_in_order(res_ids) do
+    live = res_ids |> Shelf.albums_among() |> MapSet.new()
+    Enum.filter(res_ids, &(&1 in live))
   end
 
-  defp shape_songs(conn, pairs) do
-    context = Shape.context(conn, Enum.map(pairs, &elem(&1, 0).id))
-    Enum.map(pairs, fn {song, album} -> Shape.song(song, album, context) end)
+  # The tracks whose files name the genre and a year in the range, each where it is asked
+  # for.
+  defp tagged(tracks, nil, nil, nil), do: tracks
+
+  defp tagged(tracks, genre, from_year, to_year) do
+    described = Shelf.described(tracks)
+
+    Enum.filter(tracks, fn %{id: id} ->
+      (is_nil(genre) or genre in described[id].genres) and
+        within?(described[id].year, from_year, to_year)
+    end)
   end
+
+  defp songs_by_id(conn, song_ids) do
+    song_ids
+    |> Music.songs(Request.profile(conn))
+    |> Map.new(fn {song, album} -> {song.id, {song, album}} end)
+  end
+
+  defp shape_songs(conn, tracks) do
+    context = Shape.context(conn, Enum.map(tracks, & &1.id))
+
+    tracks
+    |> Music.on_albums(Request.profile(conn))
+    |> Enum.map(fn {song, album} -> Shape.song(song, album, context) end)
+  end
+
+  # Artists, albums and songs together, the albums as directory entries or as ID3 albums.
+  defp shape_found(%{artists: artists, albums: albums, songs: songs}, albums_as, context) do
+    %{
+      "artist" => Enum.map(artists, fn {artist, ids} -> Shape.artist(artist, ids, context) end),
+      "album" => Enum.map(albums, &shape_album(&1, albums_as, context)),
+      "song" => Enum.map(songs, fn {song, album} -> Shape.song(song, album, context) end)
+    }
+  end
+
+  defp shape_album(%Listing{artists: artists} = album, :child, context),
+    do: Shape.album_child(album, List.first(for artist <- artists, do: artist.id), context)
+
+  defp shape_album(%Listing{} = album, :id3, context), do: Shape.album(album, context)
 
   defp folder(conn) do
     case Request.optional(conn, "musicFolderId") do
@@ -384,13 +406,4 @@ defmodule PluteusWeb.Subsonic.Lists do
   defp within?(_year, nil, nil), do: true
   defp within?(nil, _from, _to), do: false
   defp within?(year, from, to), do: (is_nil(from) or year >= from) and (is_nil(to) or year <= to)
-
-  defp album_year(%Album{songs: [first | _]}), do: Music.year(first)
-  defp album_year(%Album{songs: []}), do: nil
-
-  defp artist_name(%Album{artists: []}), do: ""
-  defp artist_name(%Album{artists: artists}), do: Enum.map_join(artists, ", ", & &1.name)
-
-  defp first_artist(%Album{artists: []}), do: nil
-  defp first_artist(%Album{artists: [artist | _]}), do: artist.id
 end
