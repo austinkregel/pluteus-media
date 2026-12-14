@@ -10,7 +10,7 @@ defmodule PluteusWeb.PlatformEventController do
 
   `/platform-events` rather than `/events`: spec-01 §11.3 forbids the two classes
   of §11.2 to share a representation, and a path that reads as covering events in
-  general would invite the consumption class into it. There is deliberately no
+  general would invite the consumption class into it. There is no
   route for the consumption class, which each principal reaches only through its
   own surfaces.
   """
