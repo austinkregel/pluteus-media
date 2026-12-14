@@ -74,11 +74,11 @@ implementation MUST establish that a request came through that proxy before
 reading the assertion. Headers that reached it any other way could have been
 set by anyone able to reach it.
 
-Two surfaces are exempt from forward authentication: those spec-07 §3.4 admits a
-client key on, which serve clients that cannot follow a browser through the
-provider's sign-in. There a request is identified by a client key (§4) instead.
-It MUST still have come through the proxy, established the same way, before its
-key is read.
+Two surfaces are exempt from forward authentication: those spec-07 §3.4 admits an
+app password on, which serve clients that cannot follow a browser through the
+provider's sign-in. There a request is identified by an app password (§4)
+instead. It MUST still have come through the proxy, established the same way,
+before its credential is read.
 
 A surface reached by a client that cannot sign in through a browser cannot be
 asked to, and a television fetching a segmented stream would otherwise put one
@@ -133,10 +133,10 @@ Input-constrained clients — televisions, set-top boxes, anything without a
 usable keyboard — SHOULD use the OIDC device authorization grant [RFC8628].
 
 A client that cannot perform forward authentication, such as a music player on
-a phone, holds a client key (spec-07 §3.2). The key is its device's credential:
-a principal mints it while authenticated through the proxy, which binds the
-device to that principal, and revoking the device revokes the key. A key
-identifies its principal only on the surface §3.2 exempts, and nowhere else.
+a phone, holds an app password (spec-07 §3.2). It is its device's credential: a
+principal makes it while authenticated through the proxy, which binds the device
+to that principal, and revoking the device revokes it. An app password
+identifies its principal only on the surfaces §3.2 exempts, and nowhere else.
 
 **There is no shared or ambient session.** Every playback MUST be attributable
 to a principal. A device is not an identity and MUST NOT accumulate consumption
@@ -384,7 +384,7 @@ consumed.
 15. Every catalog write records the acting principal.
 16. An audit record readable by an Administrator carries no indication of what
     any principal consumed.
-17. A client key identifies its principal only on the surface exempt from
+17. An app password identifies its principal only on the surfaces exempt from
     forward authentication, only for a request that came through the proxy, and
     not once its device is revoked.
 18. A device holds credentials for several principals, each separately
@@ -430,7 +430,7 @@ household that wants this prevented needs a distinction §6.2 does not provide.
 
 - **[spec-01]** *Catalog Data Model*, this system.
 - **[spec-07]** *Wire Protocol*, this system. §3.4 names the two surfaces §3.2
-  exempts from forward authentication and admits a client key on.
+  exempts from forward authentication and admits an app password on.
 - **[RFC8628]** Denniss, W., et al., *OAuth 2.0 Device Authorization Grant*.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
 
