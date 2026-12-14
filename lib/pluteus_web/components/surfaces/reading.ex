@@ -9,14 +9,12 @@ defmodule PluteusWeb.Surfaces.Reading do
 
   Every bound, every value and every step is the registry's, and `PluteusWeb.Settings`
   draws each one as the control its domain asks for. What this module settles is the CSS
-  they become: a face is a family, a size is a proportion of long-form text's own step
-  rather than a figure of its own, and a measure is the count of characters A.3.4 states
-  a line in.
+  they become: a face is a family, a size is a proportion of long-form text's own step,
+  and a measure is the count of characters A.3.4 states a line in.
 
-  The theme is the one property that cannot be a declaration on the text alone, because
-  a theme moves the palette the whole page draws from. It is a region attribute, which
-  the generated stylesheet carries a scope for; everything else is a declaration on the
-  column the prose is set in.
+  The theme is a region attribute, since it moves the palette the whole page draws from.
+  The generated stylesheet carries a scope for it. Everything else is a declaration on
+  the column the prose is set in.
   """
 
   use PluteusWeb, :html
@@ -36,17 +34,14 @@ defmodule PluteusWeb.Surfaces.Reading do
   The declarations long-form text is set with, from the preferences a principal holds
   and the text being set.
 
-  A face and a theme are named rather than measured, so each is matched against the
-  registry's own values and an unrecognised one raises: a value the domain does not
-  carry has reached the store, and a column of unstyled text would not say so.
+  A face and a theme are named, not measured. Each is matched against the registry's
+  values, and an unrecognised one raises.
 
-  The measure is the one chosen, except where the text's lines are set. A file written
-  with a break every seventy characters, set at a measure of fifty-five, wraps each of
-  its lines and then breaks it, so every line ends in a fragment. Where the lines are
-  set, the column is as wide as the longest of them that is no longer than the longest
-  measure a person may choose, when that is wider than the one chosen: every line that
-  can keep its own breaks keeps them, and one longer than any measure wraps. Lines that
-  flow are set at the measure chosen, however long or short each is.
+  The measure is the one chosen, except where the text's lines are set. Where the lines
+  are set, the column is as wide as the longest of them that is no longer than the
+  longest measure a person may choose, when that is wider than the one chosen. Every line
+  that can keep its own breaks keeps them, and one longer than any measure wraps. Lines
+  that flow are set at the measure chosen, however long or short each is.
   """
   @spec prose_style(%{String.t() => String.t()}, String.t(), :set | :flowing) :: String.t()
   def prose_style(held, text, lines) do
@@ -112,8 +107,8 @@ defmodule PluteusWeb.Surfaces.Reading do
   defp hyphens("on"), do: "auto"
   defp hyphens("off"), do: "none"
 
-  # A percentage as a multiplier, so the size follows a root the browser's own font
-  # setting already moved rather than replacing it (A.1.3).
+  # A percentage as a multiplier, so the size follows the root the browser's font setting
+  # moved (A.1.3).
   defp proportion(percent) do
     {number, ""} = Float.parse(percent)
 
