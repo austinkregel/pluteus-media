@@ -422,7 +422,8 @@ defmodule Pluteus.Consumption do
 
   @doc """
   Records that the principal is playing `res_id` now on one of its devices,
-  replacing what that device was playing. This is not an event.
+  replacing what that device was playing and any timeline it reported. This is not an
+  event.
   """
   @spec playing(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) :: :ok
   def playing(principal_id, device_id, res_id, now \\ DateTime.utc_now()) do
@@ -439,7 +440,123 @@ defmodule Pluteus.Consumption do
             updated_at: now
           }
         ],
-        on_conflict: {:replace, [:res_id, :started_at, :updated_at]},
+        on_conflict: {:replace_all_except, [:principal_id, :device_id, :inserted_at]},
+        conflict_target: [:principal_id, :device_id]
+      )
+
+    :ok
+  end
+
+  @typedoc """
+  Where a player says it is: the res, its length where that is known, what the player is
+  doing, how far in it is and how fast it plays. `count` is whether the deployment decides
+  when the session is a play, rather than the player saying so with `played/4`.
+  """
+  @type playback :: %{
+          res_id: Ecto.UUID.t(),
+          duration_ms: non_neg_integer() | nil,
+          state: :starting | :playing | :paused | :stopped,
+          position_ms: non_neg_integer(),
+          playback_rate: float(),
+          count: boolean()
+        }
+
+  @doc """
+  Records where a player on one of the principal's devices is.
+
+  A session is one recording from `:starting` to `:stopped`. `:starting`, another
+  recording, or a report after the last session was over begins a new one, and `:stopped`
+  ends the one for its recording. A session counted here is a playback event once, dated
+  when it began, as soon as enough of the recording has been heard.
+  """
+  @spec report_playback(Ecto.UUID.t(), Ecto.UUID.t(), playback(), DateTime.t()) :: :ok
+  def report_playback(principal_id, device_id, playback, now \\ DateTime.utc_now()) do
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        session =
+          principal_id
+          |> held_session(device_id)
+          |> continued(playback, now)
+          |> counted(playback)
+
+        put_session(session, playback, now)
+      end)
+
+    :ok
+  end
+
+  defp held_session(principal_id, device_id) do
+    Repo.one(
+      from n in NowPlaying,
+        where: n.principal_id == ^principal_id and n.device_id == ^device_id,
+        lock: "FOR UPDATE"
+    ) || %NowPlaying{principal_id: principal_id, device_id: device_id}
+  end
+
+  # The session the report belongs to, with what has been heard of it by now.
+  defp continued(%NowPlaying{} = held, playback, now) do
+    if held.res_id == playback.res_id and playback.state != :starting and
+         not NowPlaying.over?(held, now, playback.duration_ms) do
+      %{held | listened_ms: NowPlaying.listened_ms(held, now, playback.duration_ms)}
+    else
+      %NowPlaying{
+        principal_id: held.principal_id,
+        device_id: held.device_id,
+        res_id: playback.res_id,
+        started_at: now
+      }
+    end
+  end
+
+  defp counted(%NowPlaying{counted: false} = session, %{count: true} = playback) do
+    if NowPlaying.play?(session.listened_ms, playback.duration_ms) do
+      {:ok, _event} =
+        Events.record(
+          session.principal_id,
+          session.res_id,
+          "played",
+          session.started_at,
+          session.device_id
+        )
+
+      %{session | counted: true}
+    else
+      session
+    end
+  end
+
+  defp counted(%NowPlaying{} = session, _playback), do: session
+
+  defp put_session(session, %{state: :stopped}, _now) do
+    Repo.delete_all(
+      from n in NowPlaying,
+        where: n.principal_id == ^session.principal_id and n.device_id == ^session.device_id,
+        where: n.res_id == ^session.res_id
+    )
+
+    :ok
+  end
+
+  defp put_session(session, playback, now) do
+    {1, _} =
+      Repo.insert_all(
+        NowPlaying,
+        [
+          %{
+            principal_id: session.principal_id,
+            device_id: session.device_id,
+            res_id: session.res_id,
+            started_at: session.started_at,
+            state: playback.state,
+            position_ms: playback.position_ms,
+            playback_rate: playback.playback_rate,
+            listened_ms: session.listened_ms,
+            counted: session.counted,
+            inserted_at: now,
+            updated_at: now
+          }
+        ],
+        on_conflict: {:replace_all_except, [:principal_id, :device_id, :inserted_at]},
         conflict_target: [:principal_id, :device_id]
       )
 
@@ -457,7 +574,8 @@ defmodule Pluteus.Consumption do
 
   @doc """
   Records that the principal played `res_id` through on one of its devices: a
-  playback event (spec-01 §11). The device is no longer playing it now.
+  playback event (spec-01 §11). The device is no longer playing it now, unless it reports
+  its own timeline, which is what says when it stops.
   """
   @spec played(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Events.Event.t()} | {:error, term()}
@@ -469,7 +587,7 @@ defmodule Pluteus.Consumption do
             from n in NowPlaying,
               where:
                 n.principal_id == ^principal_id and n.device_id == ^device_id and
-                  n.res_id == ^res_id
+                  n.res_id == ^res_id and is_nil(n.state)
           )
 
           event
