@@ -552,8 +552,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
                  derivation_id: derivation.id
                })
 
-      # A tool that looked and could not has produced a finding (spec-04 §9),
-      # which records what the deployment attempted rather than what is so.
+      # A tool that looked and could not has produced a finding (spec-04 §9).
       assert %{body: [_ | _]} = errors_on(changeset)
     end
   end
