@@ -242,8 +242,8 @@ defmodule Pluteus.Browse.CountsTest do
   end
 
   # Every axis answered for, against how many the query holds as it stands. That figure
-  # is taken here rather than read back from the answer, so each count is checked against
-  # a total this test derived for itself.
+  # is counted independently of the answer, so each count is checked against a separate
+  # total.
   defp facets_for(query), do: Counts.for_query(query, Entries.count(query))
 
   # The whole of criterion 23: for every value offered, select it and confirm the
