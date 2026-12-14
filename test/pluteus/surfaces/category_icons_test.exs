@@ -5,7 +5,7 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
   Three registries have to agree for a category to be drawable: the one that says a
   category may be recorded, the one that says what draws it, and the glyph set on disk.
   A category that reaches a surface with no glyph raises there rather than rendering
-  blank, so what is asserted here is that it cannot reach one.
+  blank, so no recordable category may lack one.
   """
 
   use ExUnit.Case, async: true
