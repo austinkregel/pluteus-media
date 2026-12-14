@@ -11,10 +11,8 @@ defmodule Pluteus.PlatformEvents do
   contributes that the household sees by design.
 
   So the two classes are two modules over two tables, and which class a type
-  belongs to is which table records it. That is what makes §11.2's "Every event is
-  exactly one of" true by construction rather than by a column nobody may get
-  wrong, and it is what makes criterion 42 — no platform event carries, or can be
-  combined into, what any principal consumed — a property of the schema.
+  belongs to is which table records it. §11.2's "Every event is exactly one of" holds
+  by construction, and criterion 42 is a property of the schema.
 
   `Pluteus.Administration.audit_trail/0` is the other unscoped household-wide
   reader, and this follows it.
@@ -28,11 +26,9 @@ defmodule Pluteus.PlatformEvents do
   @doc """
   Records that something happened to the holdings, and which principal did it.
 
-  The subject is tagged, `{:res, id}` or `{:acquisition, id}`, because §11.1's "a
-  file arriving" precedes anything catalogued and so has no res to name while
-  everything after placement does. Tagging it makes which of the two a caller means
-  unmissable, and the two clauses carry no catch-all, so a third kind of subject
-  raises rather than being recorded against neither column.
+  The subject is tagged, `{:res, id}` or `{:acquisition, id}`: a file arriving (§11.1)
+  has no res until it is catalogued. The two clauses carry no catch-all, so a third kind
+  of subject raises.
 
   `recorded_by` is the acting principal, usually the System principal's own
   processes (spec-04 §3). It does not decide the class (§11.2) and does not scope
