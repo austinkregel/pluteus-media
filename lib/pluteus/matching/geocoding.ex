@@ -4,8 +4,7 @@ defmodule Pluteus.Matching.Geocoding do
   household holds (spec-05 §9.7), in spec-05 §7's stages.
 
     * **Key** reads a placed image's position and records it on a match record. One
-      carrying none is recorded empty, having asked nothing, so its bytes are not read
-      again. One whose position was written and cannot be read is a finding.
+      carrying none is recorded empty. One whose position was written and cannot be read is a finding.
     * **Resolve** answers a keyed record from the GeoNames snapshot in use, recording the
       nearest places and the divisions and countries they name, unaltered. A newer
       snapshot makes every record resolved from an older one due again, as a successor
@@ -19,9 +18,8 @@ defmodule Pluteus.Matching.Geocoding do
   transaction, or runs because someone looked at anything (§14): each stage is a
   scheduled pass finding its own due work. Catalog writes are the System principal's.
 
-  The match is about the work, because a place of capture is where the photograph was
-  made rather than where a copy of it is kept; the key names the asset it was read from
-  (criterion 14).
+  The match is about the work: a place of capture is where the photograph was made. The key
+  names the asset it was read from (criterion 14).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -241,8 +239,7 @@ defmodule Pluteus.Matching.Geocoding do
     Gazetteer.region(country, admin1)
   end
 
-  # What the gazetteer names each code the neighbours carry, or that it names nothing:
-  # both are what the corpus answered, and both are recorded.
+  # The gazetteer's name for each code the neighbours carry, or nil where it names nothing.
   defp named(neighbours, code, lookup) do
     neighbours
     |> Enum.map(code)
@@ -304,8 +301,8 @@ defmodule Pluteus.Matching.Geocoding do
     })
   end
 
-  # A place a member has said the work was not made in is not written again, however the
-  # gazetteer answers (spec-05 §8.7); the conclusion says it was declined.
+  # A place a member has declared distinct from the work is not written, whatever the
+  # gazetteer answers (spec-05 §8.7). The conclusion records it as declined.
   defp unless_declined(_work, nil), do: {nil, nil}
 
   defp unless_declined(work, supported) do
@@ -326,8 +323,7 @@ defmodule Pluteus.Matching.Geocoding do
   defp position(%{"latitude" => latitude, "longitude" => longitude, "accuracy" => accuracy}),
     do: %{latitude: latitude, longitude: longitude, accuracy: accuracy}
 
-  # A neighbour whose division or country the gazetteer names nothing for carries none:
-  # a code nothing names is no place to record.
+  # A neighbour's division or country is recorded only where the gazetteer names it.
   defp neighbours(%{"neighbours" => neighbours, "regions" => regions, "countries" => countries}) do
     Enum.map(neighbours, fn neighbour ->
       country = neighbour["country_code"]
@@ -348,9 +344,8 @@ defmodule Pluteus.Matching.Geocoding do
     end)
   end
 
-  # The place a decision names, made where it is not yet a res, with every place
-  # containing it linked to it: a locality within its division, a division within its
-  # country. Returned as what the conclusion records.
+  # The place a decision names, made where it is not yet a res, with each containing place
+  # linked to it. Returned as what the conclusion records.
   defp place!({:locality, neighbour}, response, agent) do
     id = place_res!(neighbour.geonameid, neighbour.name, agent)
 
@@ -389,8 +384,8 @@ defmodule Pluteus.Matching.Geocoding do
       "place_id" => id
     }
 
-  # A place is one res however many photographs were taken in it. Its name and its
-  # identifier are both GeoNames's, and GeoNames states no language for the name.
+  # A place is one res, keyed by its GeoNames identifier. GeoNames states no language for the
+  # name.
   defp place_res!(geonameid, name, agent) do
     case Repo.get(PlaceKey, geonameid) do
       %PlaceKey{place_id: id} ->
@@ -431,9 +426,8 @@ defmodule Pluteus.Matching.Geocoding do
   end
 
   # The work's place of capture becomes the one recorded. An automatic one from an earlier
-  # answer that names somewhere else is removed, and is what the conclusion says was
-  # replaced; nothing a member asserted is touched, because a work carrying one is settled
-  # before this is reached.
+  # answer that names another place is removed. A member's assertion is not touched: such a
+  # work is settled before this is reached.
   defp capture!(work, recorded) do
     refinement = Refinements.name!("place-of-capture")
     keep = recorded && recorded["place_id"]
@@ -486,8 +480,8 @@ defmodule Pluteus.Matching.Geocoding do
     )
   end
 
-  # spec-05 §8.5: the pair, the proposal, the source and the evidence. A pair already
-  # raised — or already decided — is met rather than raised again.
+  # Records the pair, proposal, source and evidence (spec-05 §8.5). A pair already raised or
+  # decided is met.
   defp raise!(work, candidate, record) do
     place = candidate["place_id"]
     [left, right] = Enum.sort([work, place])
