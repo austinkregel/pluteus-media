@@ -9,9 +9,9 @@ defmodule PluteusWeb.Browser.FocusTest do
 
   The hook records `event.target.id` and `restore()` opens with `if (!this.remembered)
   return`, so a focusable without an id is remembered as nothing and restored to nothing.
-  Everything else §17.7 asks for rests on this, which is why it is asserted on its own and
-  against a rendered document rather than against markup: what counts is what the browser
-  finds focusable, not what a template appears to emit.
+  Everything else §17.7 asks for rests on this. It is checked against a rendered document
+  rather than markup: what counts is what the browser finds focusable, not what a
+  template appears to emit.
   """
 
   use PluteusWeb.BrowserCase
@@ -213,9 +213,8 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "the identity is the thing addressed, not where it sits", %{principal: principal} do
-      # Content-derived rather than positional, which is the half of §17.7's wording that
-      # decides whether restoration lands on the right element or merely on an element: an
-      # id counted off the page would, after a removal, name whatever moved up into it.
+      # §17.7 asks for an identity derived from content. An id counted off the page
+      # would, after a removal, name whatever moved up into it.
       # A document rather than a photograph, because §12.1 draws photographs as a
       # justified grid and the row is what carries an identity derived from the holding.
       work = holding!(principal.id, "a letter", "document")
