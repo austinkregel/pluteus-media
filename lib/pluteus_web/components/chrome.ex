@@ -2,20 +2,15 @@ defmodule PluteusWeb.Chrome do
   @moduledoc """
   The chrome every rendered surface sits inside ([spec-10] §9.2, §14.1, §16.1).
 
-  A component rather than a layout, for two reasons. `PluteusWeb.EntityLive` is
-  `live_render`ed from a controller and sets no `:layout`, so a layout would not reach
-  it; and the chrome carries live state — which mode is current, what the query is
-  narrowed by, what is playing — that a static layout cannot be given.
+  A component, not a layout. `PluteusWeb.EntityLive` is `live_render`ed from a controller
+  and sets no `:layout`. The chrome carries live state: the current mode, the query, and
+  what is playing.
 
-  §9.2 puts the modes and the facets in one place because they are one mechanism: a mode
-  resolves to a faceted surface, and narrowing it is choosing a facet value. So the rail
-  holds the modes, the search §9.5 makes a surface of its own, the findings link §16.1
-  requires on every surface, the third-party notices Annex A.8.1 puts in the interface,
-  and the principal §14.1 requires every surface to state.
+  The rail holds the modes, the search (§9.5), the findings link (§16.1), the third-party
+  notices (Annex A.8.1) and the principal (§14.1).
 
-  The rail is a rail at 768px and above and a top bar with a tab bar below it under that,
-  which is one responsive layout rather than two surfaces (§4.2). The transport is the
-  floor under both.
+  At 768px and above the chrome is a rail. Below that it is a top bar with a tab bar
+  (§4.2). The transport sits beneath both.
 
   ## A control with no surface is disabled, not absent
 
@@ -23,10 +18,8 @@ defmodule PluteusWeb.Chrome do
   MUST carry a description saying why. A captions control that is available and does
   nothing is a lie told by an interface."
 
-  So a mode whose surface the deployment does not serve is rendered disabled and says
-  what it would show. Removing it would leave the vocabulary of modes incomplete, and a
-  person could not tell the interface holds a way of looking they cannot reach; leaving
-  it live would make it a lie.
+  A mode whose surface the deployment does not serve is rendered disabled, with a
+  description of what it would show.
   """
   use PluteusWeb, :html
 
@@ -39,13 +32,10 @@ defmodule PluteusWeb.Chrome do
   # What a narrowing to an axis's absence carries, which the rail says in words.
   @none Pluteus.Browse.Entries.none()
 
-  # Each glyph is the whole name of the drawing at the band the chrome renders it in.
-  # A.9.5 admits no name assembled at a call site, because a class or a name built at run
-  # time is invisible to the compiler and to the CSS build: the check that a glyph exists
-  # is what `attr values:` gives, and it only reaches a literal.
+  # Each glyph is the whole name of the drawing at the band the chrome renders it in
+  # (A.9.5). `attr values:` checks a glyph only where it is a literal.
   # The last element is the mode's own address, or nil where this deployment serves no
-  # surface for it. A mode with no address is rendered disabled carrying the reason
-  # rather than linking somewhere that would answer nothing.
+  # surface for it. A mode with no address is rendered disabled, with its reason.
   @modes [
     {"continue", "Continue", "hero-play-mini", "what you have not finished", "/continue"},
     {"recently_added", "Recently added", "hero-plus-mini", "what arrived most recently",
@@ -60,9 +50,6 @@ defmodule PluteusWeb.Chrome do
   @doc """
   §9.2's seven modes, each with the glyph and the noun it is named by, and its address
   where it has a surface.
-
-  Not read from a registry: the vocabulary is §9.2's own table and a mode the
-  deployment invented would be a mode no surface answers for.
   """
   @spec modes() :: [{String.t(), String.t(), String.t(), String.t(), String.t() | nil}]
   def modes, do: @modes
@@ -70,8 +57,7 @@ defmodule PluteusWeb.Chrome do
   @doc """
   Every mode that has a surface, with the address it answers at.
 
-  What the router builds its routes from, so a mode reachable in the rail and nowhere
-  else cannot exist: the link and the route are the same statement.
+  The router builds its routes from this list.
   """
   @spec addressed() :: [{String.t(), String.t()}]
   def addressed, do: for({mode, _noun, _glyph, _what, at} <- @modes, at != nil, do: {mode, at})
@@ -83,10 +69,7 @@ defmodule PluteusWeb.Chrome do
   The modes the tab bar carries below the rail's breakpoint: the four it carries across,
   in order, and the rest, which it carries behind More.
 
-  Every one of them. §9.2 forbids anything being reachable in the rail and not here, and
-  four of the seven fit across a phone at a width a thumb can take. The rest are one press
-  away behind More rather than scrolled past the edge, where a mode is reachable only by
-  knowing to look for it.
+  The rest are behind More.
   """
   @spec tabs() :: {[tuple()], [tuple()]}
   def tabs do
@@ -98,13 +81,10 @@ defmodule PluteusWeb.Chrome do
   @doc """
   Wraps a surface in the chrome.
 
-  The `Focus` hook sits on the outermost element rather than on the surface, because
-  §17.7's walk to the nearest surviving sibling has to be able to cross between the
-  chrome and the surface: a removable chip lives in the rail, so focus lost when one is
-  removed would otherwise land on the body with nothing to restore it.
+  The `Focus` hook sits on the outermost element, so focus can move between the chrome
+  and the surface (§17.7).
 
-  The live region sits here for the same reason — one per document, rendered
-  unconditionally and empty, so every surface has one and none has two.
+  The live region is rendered here: one per document, unconditionally and empty.
   """
   attr :principal_name, :string,
     default: nil,
@@ -313,13 +293,10 @@ defmodule PluteusWeb.Chrome do
     """
   end
 
-  # The rail holds the current query and never the whole vocabulary, which is why the
-  # chips are here and the facet groups are on the surface: what a person has chosen
-  # belongs beside the modes, and what they could choose next belongs beside the results.
+  # The rail holds the current query. The facet groups are on the surface.
   #
-  # Each active facet is removable on its own, so each chip carries the address of the
-  # query without that one value — not without its axis, which would drop a second decade
-  # a person meant to keep.
+  # Each active facet is removable on its own. Its chip carries the address of the query
+  # without that one value, and keeps its axis.
   attr :query, :any, default: nil
   attr :labels, :map, default: %{}
 
@@ -332,8 +309,7 @@ defmodule PluteusWeb.Chrome do
     <div :if={@narrowings != [] or @query.term} class="flex flex-col gap-2 px-3 pt-6">
       <h2 class="text-title-md font-medium text-on-surface-strong">Narrowed by</h2>
 
-      <%!-- §9.5: the term is one more narrowing, carried here with the rest. Removing it
-            leaves the search for the mode it was searching, with the facets still on. --%>
+      <%!-- §9.5: the term is one more narrowing. Removing it keeps the mode and the facets. --%>
       <button
         :if={@query.term}
         type="button"
@@ -377,8 +353,7 @@ defmodule PluteusWeb.Chrome do
     ]
   end
 
-  # A kind carries its category's glyph in its class hue, as its tile does, so the chip is
-  # recognised as the same thing that was chosen.
+  # A kind carries its category's glyph in its class hue, as its tile does.
   attr :axis, :string, required: true
   attr :value, :string, required: true
 
@@ -399,8 +374,7 @@ defmodule PluteusWeb.Chrome do
   The address a query is shown at: its mode's own, carrying the facets, or the search
   surface's where it carries a term.
 
-  The one place a query becomes a link, so a count promising what a value would leave
-  and the link that value follows are about the same query.
+  The one place a query becomes a link.
   """
   @spec address(Query.t()) :: String.t()
   def address(%Query{term: nil} = query) do
@@ -434,8 +408,7 @@ defmodule PluteusWeb.Chrome do
   defp label(axis, @none, _labels), do: absent(axis)
   defp label("looked", "no", _labels), do: "Not looked at by you"
 
-  # A category reaches a person as the noun they would use for the things it holds, the
-  # one its tile is named by, never as the model's own spelling of it.
+  # A category is shown by the name its tile is named by.
   defp label("category", value, _labels), do: Surfaces.category_icon(value).name
 
   # A day is carried as the address spells it and read as a person writes it.
@@ -450,8 +423,7 @@ defmodule PluteusWeb.Chrome do
 
   defp label(_axis, value, _labels), do: value
 
-  # A name the household gave, which may run in either direction, rather than words this
-  # interface says.
+  # A name the household gave may run in either direction. It is not interface text.
   defp identified?(_axis, @none), do: false
   defp identified?(axis, _value), do: axis in ["person", "place"]
 
@@ -464,9 +436,8 @@ defmodule PluteusWeb.Chrome do
 
   defp said_label(axis, value, labels), do: label(axis, value, labels)
 
-  # §14.1: every surface states which principal it is acting as, continuously and
-  # without being asked. The name is text rather than an initial, because a letter in a
-  # disc is not a statement of who someone is.
+  # §14.1: every surface states which principal it is acting as. The name is text, not an
+  # initial.
   attr :principal_name, :string, default: nil
   attr :collapsed, :boolean, default: false
 
@@ -501,7 +472,7 @@ defmodule PluteusWeb.Chrome do
       "flex items-center gap-3 pt-4",
       "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
-      <%!-- §14.1's statement wraps rather than truncates: cut, it says nobody in particular. --%>
+      <%!-- §14.1's statement wraps and is not truncated. --%>
       <span
         id="identity-principal"
         class="min-w-0 grow break-words text-body-md text-on-surface-strong"
@@ -530,23 +501,15 @@ defmodule PluteusWeb.Chrome do
   end
 
   # Who the surface is acting as, in words, for every place that states it. A principal
-  # with no person of its own has no name to resolve, and saying so is the statement §14.1
-  # asks for; an empty one would read as a name that failed to load.
+  # with no person of its own is said so in words (§14.1).
   defp who(nil), do: "a principal with no person of its own"
   defp who(principal_name), do: principal_name
 
-  # The same, as a sentence composed in code carries it: the name isolated ([spec-10] §7).
-  # A template places the name inside `<bdi>`, or alone in an element whose direction is
-  # its own, since a name already isolated offers that element no letter to take a
-  # direction from.
+  # The name is isolated ([spec-10] §7). A template places it inside `<bdi>`, or alone in
+  # an element with its own direction.
   defp said_who(nil), do: who(nil)
   defp said_who(principal_name), do: PluteusWeb.Words.isolated(principal_name)
 
-  # §9.5 makes search its own surface, and none exists, so the field is disabled and says
-  # so rather than reaching a browse results page, which criterion 52 forbids it sharing.
-  # Collapsed, the field is the control it opens with: a surface that took the width still
-  # has to carry every entry point the wide rail does, and one that disappeared with the
-  # width would be reachable on a gateway and nowhere else.
   attr :collapsed, :boolean, default: false
   attr :query, :any, default: nil
 
@@ -572,9 +535,8 @@ defmodule PluteusWeb.Chrome do
     """
   end
 
-  # §9.5: a query is one more term over the current selection, so the form carries the
-  # mode and the facets this surface is showing beside what is typed. Submitted, it is
-  # answered on whichever surface drew it, by `PluteusWeb.Live.Search`.
+  # §9.5: the form carries the mode and the facets this surface is showing. Submitted, it
+  # is answered by `PluteusWeb.Live.Search` on the surface that drew it.
   defp search(assigns) do
     ~H"""
     <form id="rail-search-form" role="search" phx-submit="search" class="px-4 pb-4">
@@ -664,15 +626,12 @@ defmodule PluteusWeb.Chrome do
   end
 
   # Collapsed, the word goes to the accessible name and the glyph carries the face. The
-  # current mode's starting edge becomes an edge all round, since one component-width edge
-  # on a 64px square is a mark nobody finds; the box is sized with its border, so the
-  # glyph does not move.
+  # current mode's starting edge becomes an edge all round. The box is sized with its
+  # border, so the glyph does not move.
   #
-  # Only the current mode has an edge at all; the rest take its width as padding instead.
-  # A transparent edge is still an edge under forced colours, where the system draws every
-  # border in its own colour, so an edge on every mode would mark them all current (A.2.7).
-  # The ground and the ink step are colour, and the system's for every mode alike there,
-  # so the edge is what says which is current.
+  # Only the current mode has an edge; the rest take its width as padding. A transparent
+  # edge is still an edge under forced colours (A.2.7), so an edge on every mode would
+  # mark them all current. The ground and ink are colour; the edge says which is current.
   defp mode_face(current, collapsed) do
     [
       "min-h-target-touch flex items-center rounded-md",
@@ -695,27 +654,23 @@ defmodule PluteusWeb.Chrome do
 
   @doc """
   What the findings link counts: every finding nobody has cleared, every pair of holdings
-  nobody has decided, and every file a check found damaged, which are the things the
-  findings surface asks a person to act on ([spec-10] §16.1). All are the household's, so
-  the figure is the same on every surface and for every principal.
+  nobody has decided, and every file a check found damaged ([spec-10] §16.1). The figure
+  is the same for every principal.
 
-  A file nobody has checked within its interval is on that surface too, and not in this
-  figure: a check ends it, which the schedule reaches whether or not anybody presses
-  anything, and a household whose interval lapses for every file at once would see the
-  figure become the size of the catalogue.
+  A file not checked within its interval is on the findings surface, and not in this
+  figure.
   """
   @spec outstanding() :: non_neg_integer()
   def outstanding,
     do: Ingest.open_finding_count() + Dedup.undecided_count() + length(Assets.findings())
 
-  # The findings link is on every surface, carrying how many are uncleared. A finding is
-  # the household's rather than a principal's, so the figure is nobody's consumption.
+  # The findings link is on every surface, carrying how many are uncleared. Findings belong
+  # to the household, not to a principal.
   attr :findings, :integer, required: true
   attr :collapsed, :boolean, default: false
   attr :current, :boolean, default: false
 
-  # Marked current on the findings surface as a mode is on its own: the edge and
-  # `aria-current`, which say where the person is to a reader that cannot see the page.
+  # Marked current on the findings surface: the edge and `aria-current`.
   defp findings_link(assigns) do
     ~H"""
     <.link
@@ -727,9 +682,7 @@ defmodule PluteusWeb.Chrome do
     >
       <.icon name="hero-exclamation-triangle-mini" class="text-status-warning" />
 
-      <%!-- Collapsed, the number is carried on the glyph rather than beside it: how many
-            there are is the thing that decides whether a person goes and looks, and a
-            count only a pointer can reveal is a count nobody reads. --%>
+      <%!-- Collapsed, the number is carried on the glyph. --%>
       <span
         :if={@collapsed && @findings > 0}
         aria-hidden="true"
@@ -749,8 +702,8 @@ defmodule PluteusWeb.Chrome do
   defp findings_said(1), do: "finding"
   defp findings_said(_many), do: "findings"
 
-  # A page the rail reaches that is not a mode. A live navigation, like every other link
-  # here, so reaching it keeps what is playing.
+  # A page the rail reaches that is not a mode. A live navigation, so reaching it keeps
+  # what is playing.
   attr :id, :string, required: true
   attr :to, :string, required: true
   attr :glyph, :string, required: true
@@ -843,18 +796,14 @@ defmodule PluteusWeb.Chrome do
     """
   end
 
-  # The rail carries this where there is one and the top bar below its breakpoint, so a
-  # context is not a thing only a wide screen can choose.
+  # The rail carries this where there is one, and the top bar below its breakpoint.
   #
-  # A disclosure rather than a button and a state: the press that chooses a context is
-  # handled on the document, so a second copy of the group needs nothing of its own to
-  # work. Collapsed, each place spends one row on it rather than the whole vocabulary.
+  # A disclosure. The press that chooses a context is handled on the document. Collapsed,
+  # each place spends one row on it.
   #
-  # The top bar's also holds the way to the account and the notices, which the rail carries
-  # beside the findings. The top bar has no width for controls of their own: the
-  # principal's name is what one added there takes its width from, and §14.1 requires that
-  # name be stated. And it is drawn on every surface, the player included, where the tab
-  # bar is not.
+  # The top bar also holds the account and notices links, which the rail carries beside
+  # the findings. It is drawn on every surface, the player included, where the tab bar is
+  # not.
   attr :contexts, :map, required: true
   attr :at, :string, required: true, values: ~w(rail top-bar)
   attr :page, :string, default: nil
