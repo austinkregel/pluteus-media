@@ -487,7 +487,6 @@ const Player = {
     })
   },
 
-  // Re-renders the subtitles only.
   updated() { this.captioned() },
 
   destroyed() {
@@ -1344,7 +1343,6 @@ const MediaSession = {
     this.pushEvent("transport-position", {res: res, position_ms: this.reached})
   },
 
-  // Draws the transport from the element's current time.
   drawn(elapsed) {
     const slider = this.el.querySelector("#transport-position")
     const elapsedAt = this.el.querySelector("#transport-elapsed")
