@@ -5,12 +5,10 @@ defmodule Pluteus.Presentation.Registry do
   the trickplay and key-frame profiles, and the waveform resolutions.
 
   **The set of profile names is closed** (spec-10 §11.1). A surface asks for an
-  artefact by name, and a request naming dimensions is refused, because an
-  endpoint that accepts arbitrary width and height is an unbounded transcoder
-  addressable by anyone who can construct a query string.
+  artefact by name. A request naming dimensions is refused.
 
-  A profile declares its own resolution, so a surface can tell what it is holding
-  and MUST NOT offer a zoom finer than the stored artefact supports.
+  A profile declares its own resolution. No zoom finer than the stored artefact supports
+  is offered.
   """
 
   alias Pluteus.Registry
@@ -57,9 +55,8 @@ defmodule Pluteus.Presentation.Registry do
   The image profile an OpenSubsonic `size` maps to: the smallest whose width is
   at or above it (spec-07 §6.7, spec-10 §11.1).
 
-  A request naming no size takes the default. A size above the widest profile
-  takes the widest, and the response names what it served — the closed set is
-  not widened by asking for more than it holds.
+  A request naming no size takes the default. A size above the widest profile takes the
+  widest.
   """
   @spec image_profile_for_size(pos_integer() | nil) :: map()
   def image_profile_for_size(nil), do: default_image_profile()
@@ -88,8 +85,7 @@ defmodule Pluteus.Presentation.Registry do
   (spec-10 §11.2), or nil for a companion kind that is never presented as a
   holding (spec-10 §12.2).
 
-  A category the registry does not name raises: a surface that guessed a ratio
-  would reflow the moment the real geometry arrived.
+  A category the registry does not name raises `KeyError`.
   """
   @spec assumed_aspect_ratio(String.t()) :: float() | nil
   def assumed_aspect_ratio(category), do: Map.fetch!(fetch("assumed_aspect_ratio"), category)
@@ -114,11 +110,8 @@ defmodule Pluteus.Presentation.Registry do
   def trickplay, do: fetch("trickplay")
 
   @doc """
-  Where in a moving image the poster frame is taken.
-
-  A proportion rather than a fixed offset, so it clears a logo and a cold open;
-  bounded at both ends, so a short clip does not take frame zero and a long film
-  does not take a frame far enough in to spoil it.
+  Where in a moving image the poster frame is taken: a proportion of the duration,
+  bounded at both ends.
   """
   @spec key_frame() :: map()
   def key_frame, do: fetch("key_frame")
@@ -175,11 +168,8 @@ defmodule Pluteus.Presentation.Registry do
   def plain_text_page, do: Map.fetch!(fetch("plain_text_page"), "characters")
 
   @doc """
-  The profiles generated at ingest because they are cheap and universally needed
-  (spec-10 §11.6). Everything else is generated on demand.
-
-  Nothing here is exempt from eviction. These return on the next scheduling pass,
-  which is what makes the eviction bound safe.
+  The profiles generated at ingest (spec-10 §11.6). Everything else is generated on
+  demand. These are subject to eviction like every other profile.
   """
   @spec generated_at_ingest() :: [String.t()]
   def generated_at_ingest, do: fetch("generated_at_ingest")
