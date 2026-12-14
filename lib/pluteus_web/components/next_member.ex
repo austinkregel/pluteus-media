@@ -3,15 +3,11 @@ defmodule PluteusWeb.NextMember do
   The offer of the next member, where one thing has played through and another follows it
   ([spec-10] §12.4).
 
-  It carries how long it has left before it acts, since something about to happen by itself
-  has to be seen coming, and a way to stop it. Taking it is the one press that starts the
-  next playing: the interval running out moves on and leaves it paused.
+  The offer says how many seconds it has left and can be declined. Taking it starts the next
+  member playing; the interval running out moves on and leaves it paused.
 
-  Moving on by itself is auto-advance, which §17.8 has reduced motion disable whatever else
-  is set. Under it the offer stands until it is taken or declined, and counts nothing.
-
-  Shared by the transport and by a surface holding its own medium, so the offer reads and
-  acts the same wherever something ends.
+  §17.8 has reduced motion disable auto-advance, so under it the offer counts nothing and
+  stands until it is taken or declined.
   """
 
   use PluteusWeb, :html
@@ -28,8 +24,8 @@ defmodule PluteusWeb.NextMember do
   @doc """
   How many seconds the offer stands before it acts, or nil where it acts only when taken.
 
-  `still?` is whether the browser asks for reduced motion, which is what a principal who
-  left the preference to the system is answered by.
+  `still?` is whether the browser asks for reduced motion. It answers a principal whose
+  preference is `system`.
   """
   @spec seconds(Ecto.UUID.t(), boolean()) :: pos_integer() | nil
   def seconds(principal_id, still?) do
@@ -61,8 +57,8 @@ defmodule PluteusWeb.NextMember do
         "bg-surface-overlay"
       ]}
     >
-      <%!-- Written compactly and kept from the formatter: a line break beside the name is a
-            space before the comma that follows it. --%>
+      <%!-- `phx-no-format`: a line break beside the name renders as a space before the comma
+            that follows it. --%>
       <p class="min-w-0 grow text-body-sm text-on-surface-strong" phx-no-format>Next: <bdi>{@name}</bdi>{counted(@seconds)}<span :if={@missing > 0} id={"#{@id}-missing"} class="block text-on-surface-muted">{passed_over(@missing)}</span></p>
 
       <.button type="button" id={"#{@id}-take"} phx-click={@take} variant="strong" class="shrink-0">
