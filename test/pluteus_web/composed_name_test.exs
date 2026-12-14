@@ -193,9 +193,6 @@ defmodule PluteusWeb.ComposedNameTest do
       {:ok, %{res: miles}} = Catalog.create_named_res(:person, "Miles Davis")
       {:ok, _} = Catalog.credit_creator(work.id, miles.id)
 
-      # The work resolves to a name of its own, so ask about something that does
-      # not: a note on it takes the work's name, and the work's own composition is
-      # what a nameless work would have shown.
       composed = ComposedName.for_one(Repo.get!(Res, work.id), %Profile{})
 
       assert composed == "A holding, with Miles Davis."
