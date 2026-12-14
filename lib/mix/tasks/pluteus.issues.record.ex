@@ -4,10 +4,6 @@ defmodule Mix.Tasks.Pluteus.Issues.Record do
   @moduledoc """
   Reads who issued every release and reading already in the catalogue, and on what.
 
-  Placement reads a track's label and carrier, and a reading's publisher, as it places
-  them. A holding placed before that carries none of them. This reads them through
-  placement's own path.
-
   Running it again records nothing new: a release or a reading already related to its
   issuer, and a medium already carrying a carrier, are left as they are.
 
