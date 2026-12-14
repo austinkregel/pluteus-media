@@ -2,11 +2,11 @@ defmodule Pluteus.Catalog.Cover do
   @moduledoc """
   The cover a holding is known by.
 
-  spec-04 §4.6 catalogues a cover as a holding of its own; [spec-10] §12.2 has the render
-  boundary present it as a property of what it describes instead.
+  A cover is catalogued as a holding of its own (spec-04 §4.6) and presented as a property
+  of what it describes (spec-10 §12.2).
 
-  Answered as the manifestation carrying it, so a surface asks the presentation layer for
-  the size it draws at (§11.1) rather than reaching the stored bytes (spec-03 §10).
+  Answered as the manifestation carrying it. A surface asks the presentation layer for the
+  size it draws at (§11.1), not the stored bytes (spec-03 §10).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -20,8 +20,8 @@ defmodule Pluteus.Catalog.Cover do
   alias Pluteus.Repo
 
   @doc """
-  The cover each of the given works wears, keyed by work, in one query. A work with none
-  is absent rather than present with nothing.
+  The cover each of the given works wears, keyed by work, in one query. A work with no
+  cover is absent from the map.
   """
   @spec for_works([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
   def for_works([]), do: %{}
