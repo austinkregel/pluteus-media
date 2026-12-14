@@ -16,12 +16,15 @@ defmodule PluteusWeb.SubsonicController do
   alias PluteusWeb.Subsonic.Own
   alias PluteusWeb.Subsonic.Response
   alias PluteusWeb.Subsonic.Retrieval
+  alias PluteusWeb.Subsonic.Scanning
 
   @extensions [
     %{"name" => "apiKeyAuthentication", "versions" => [1]},
     %{"name" => "formPost", "versions" => [1]},
     %{"name" => "songLyrics", "versions" => [1]},
-    %{"name" => "indexBasedQueue", "versions" => [1]}
+    %{"name" => "indexBasedQueue", "versions" => [1]},
+    %{"name" => "topSongsByArtistId", "versions" => [1]},
+    %{"name" => "playbackReport", "versions" => [1]}
   ]
 
   @doc """
@@ -31,7 +34,7 @@ defmodule PluteusWeb.SubsonicController do
   @spec extensions() :: [map()]
   def extensions, do: @extensions
 
-  @surfaces [Browse, Lists, Retrieval, Own]
+  @surfaces [Browse, Lists, Retrieval, Own, Scanning]
 
   @doc """
   The surfaces whose endpoints carry a grant.
