@@ -2,10 +2,9 @@ defmodule Pluteus.Browse.EntriesTest do
   @moduledoc """
   What a browse surface lists (spec-10 §8.1, §9.3).
 
-  The structures are built through `Pluteus.Catalog` rather than by placing files,
-  because what is under test is the shape of the relations and not how ingest arrives at
-  it: a release aggregating its tracks is the same shape whether it came from twelve
-  files or from one with a cue sheet.
+  The structures are built through `Pluteus.Catalog` rather than by placing files: a
+  release aggregating its tracks has the same shape whether it came from twelve files or
+  from one with a cue sheet.
   """
 
   use Pluteus.DataCase, async: true
@@ -39,8 +38,8 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "a release is an entry although it embodies its own media, which are parts" do
-      # The half of the rule that is easy to get wrong: asking that none of a work's
-      # manifestations be a part would present a release by its own discs.
+      # Asking that none of a work's manifestations be a part would present a release by its
+      # own discs.
       %{release: release} = release_of("Bitches Brew", ["Pharaoh's Dance"])
 
       assert release in all()
@@ -56,10 +55,9 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "the film is still an entry although its manifestation carries another work" do
-      # The half that is easy to get wrong: excluding a work whose manifestation carries
-      # another work's expression would exclude the film too, since the relation is one
-      # row read from either side. What distinguishes them is which of the two is
-      # augmenting, and only the commentary is.
+      # Excluding a work whose manifestation carries another work's expression would exclude
+      # the film too, since the relation is one row read from either side. What distinguishes
+      # them is which of the two is augmenting, and only the commentary is.
       %{film: film} = film_with_commentary("Stalker")
 
       assert film in all()
@@ -224,9 +222,8 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "a corrected category is counted once, under the correction" do
-      # The defect this exists to prevent: a work corrected by a member carries two
-      # category rows, and matching either would put it under two categories and stop
-      # the counts summing to the total.
+      # A work corrected by a member carries two category rows, and matching either would
+      # put it under two categories and stop the counts summing to the total.
       work = standalone("A letter", "photograph")
       {:ok, _} = Catalog.correct_category(work, Place.category_scheme(), "document")
 
@@ -264,10 +261,9 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "an axis this release does not narrow on raises rather than listing everything" do
-      # Built directly, because a parsed query refuses such an axis before it gets here.
-      # This is the guard for the two disagreeing: an axis a query may express and
-      # nothing narrows by would otherwise list everything, stating a narrowing that did
-      # not happen.
+      # Built directly, because a parsed query refuses such an axis before it gets here. An
+      # axis a query may express and nothing narrows by would otherwise list everything,
+      # stating a narrowing that did not happen.
       query = %Query{mode: "everything", facets: %{"language" => ["en"]}}
 
       assert_raise ArgumentError, ~r/not a facet axis this release narrows on/, fn ->
@@ -299,10 +295,9 @@ defmodule Pluteus.Browse.EntriesTest do
     Repo.aggregate(from(w in Entries.without_category(Entries.base()), select: w.id), :count)
   end
 
-  # A work nothing has categorized. No placement path leaves one — every one of them
-  # applies at least its class default — so this is built directly: what is under test is
-  # that the arithmetic accounts for the state the model permits, which is what would
-  # surface a path that stopped categorizing.
+  # A work nothing has categorized. No placement path leaves one, since every one of them
+  # applies at least its class default, so this is built directly. The arithmetic must
+  # account for the state the model permits.
   defp unkinded(name) do
     {:ok, %{work: work}} = Catalog.create_work(%{nomen_string: name, provenance: :automatic})
 
@@ -345,8 +340,7 @@ defmodule Pluteus.Browse.EntriesTest do
   end
 
   # A file carrying the work's manifestation, released from the inbox at `at`. Written
-  # directly, because what is under test is what the relation reads and not how
-  # placement wrote it.
+  # directly, without placement.
   defp arrived(work_id, at) do
     [expression | _rest] = Catalog.expressions_of(work_id)
     [manifestation | _more] = Catalog.manifestations_of(expression.id)
