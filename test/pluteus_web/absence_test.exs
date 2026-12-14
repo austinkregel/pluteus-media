@@ -50,8 +50,7 @@ defmodule PluteusWeb.AbsenceTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # The identifier, the kind and the lifecycle state are properties of the
-      # row's existence rather than things the household may or may not know.
+      # The identifier, kind and state describe the row's existence.
       for key <- @envelope do
         assert is_binary(body[key]), "#{key} is not a plain value"
       end
@@ -65,8 +64,8 @@ defmodule PluteusWeb.AbsenceTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # Nothing has been recorded about who made it, and the representation says
-      # so in the place the answer would have gone.
+      # Nothing is recorded about who made it. The representation states that in the
+      # creators field.
       assert Map.has_key?(body["related"], "creators")
       assert body["related"]["creators"] == %{"state" => "not_yet_examined"}
       refute Map.has_key?(body["related"]["creators"], "value")
@@ -184,8 +183,7 @@ defmodule PluteusWeb.AbsenceTest do
       body = conn |> get("/manifestations/#{manifestation.id}") |> json_response(200)
       assert body["own"]["loudness"] == %{"state" => "attempted_failed"}
 
-      # Clearing a finding is a person asking for it to be tried again, so the
-      # field returns to the state that says nobody has an answer yet.
+      # Clearing a finding returns the field to the state that says nobody has an answer yet.
       {:ok, _cleared} = Ingest.clear_finding(finding.id, principal.id)
 
       body = conn |> get("/manifestations/#{manifestation.id}") |> json_response(200)
