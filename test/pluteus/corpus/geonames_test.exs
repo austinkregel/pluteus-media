@@ -4,8 +4,7 @@ defmodule Pluteus.Corpus.GeonamesTest do
   so that a coordinate is answered from a copy the household holds (§9.7, criterion 31).
 
   Against a real HTTP server on this host serving a small dump laid out as the publisher
-  lays out its own, because what is under test is what a publisher announces and what the
-  fetch and the import make of it.
+  lays out its own, so the fetch and the import act on what a publisher announces.
 
   Not async: an import exchanges the `geonames` schema itself, which no other test may be
   reading at the time.
