@@ -3,8 +3,8 @@ defmodule Pluteus.Catalog.GroupingTest do
   A res carrying ordered members, and the order it carries them in ([spec-10] §8.3).
 
   §8.3 gives two relations that may carry an order and forbids presenting one's positions
-  as the other's, so what is asserted here is that exactly one answers for each shape,
-  and that the order is the one that relation holds.
+  as the other's. Exactly one answers for each shape, and the order is the one that relation
+  holds.
   """
 
   use Pluteus.DataCase, async: true
@@ -34,8 +34,8 @@ defmodule Pluteus.Catalog.GroupingTest do
     end
 
     test "the order follows the positions rather than the order of creation" do
-      # Written out of order on purpose: a query returning rows in insertion order would
-      # pass a test that built them in the order it expected.
+      # Written out of order: a query returning rows in insertion order would pass a test
+      # that built them in the order it expected.
       %{release: release, tracks: [a, b, c]} = a_release(["A", "B", "C"], positions: [3, 1, 2])
 
       assert Grouping.members_of(release) == [b, c, a]
