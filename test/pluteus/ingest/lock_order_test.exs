@@ -1,18 +1,15 @@
 defmodule Pluteus.Ingest.LockOrderTest do
   @moduledoc """
-  The order a placement takes the rows two placements contend for (spec-04 §6.1).
+  The order a placement takes the rows that two placements contend for (spec-04 §6.1).
 
-  Two placements running at once meet on a grouping key, on the artist keys their credits
-  name, on the time-span key for the date their containers state, and on the issuer key
-  for the label a release names. Taking them in one
-  order is what makes them queue; taking them in two orders is a deadlock.
+  Two placements contend on the grouping key, the artist keys their credits name, the
+  time-span key for the date their containers state, and the issuer key for the label a
+  release names. Taking them in one order makes them queue. Taking them in two orders can
+  deadlock. The order applies across every placement in one transaction, which holds the
+  rows each has taken.
 
-  The order is the transaction's rather than one placement's, because several placements
-  in one transaction hold what each of them took: a later one asking for a row in a
-  different order than an earlier one closes the same cycle.
-
-  Not async: the assertion is over every query the repo ran, and a test running beside it
-  would put its own there too.
+  Not async: the assertions capture every query the repo runs, so a concurrent test's
+  queries would be captured too.
   """
 
   use Pluteus.DataCase, async: false
@@ -34,9 +31,8 @@ defmodule Pluteus.Ingest.LockOrderTest do
   test "a release key is held before any artist key is taken", %{inbox: inbox} do
     acquisition = identified_track(inbox)
 
-    # A key whose release has gone no longer groups anything and a new release takes it
-    # over. That is the one path on which a placement creates a release while the key row
-    # is already there, and so the one on which the key could be reached last.
+    # A key whose release has gone is taken over by a new release. This is the path on
+    # which a placement creates a release while the key row already exists.
     {:ok, key} = Place.release_key(acquisition, Streams.tags(acquisition.probe))
     now = DateTime.utc_now()
     {1, _} = Repo.insert_all(ReleaseKey, [%{key: key, inserted_at: now, updated_at: now}])
@@ -52,11 +48,6 @@ defmodule Pluteus.Ingest.LockOrderTest do
   end
 
   test "a time-span key is held before any artist key is taken", %{inbox: inbox} do
-    # A date is shared by every holding issued then, so it is as contended as an artist
-    # is. Taking it where the date was recorded put it after the artist keys, and a
-    # transaction placing a dated holding and then a credited one held the span while
-    # wanting an artist, against another holding the artist and wanting the span. The
-    # database detected the cycle and the holding was left unplaced.
     drop!(inbox, "ESP/01.flac", media!(:flac, tags: dated_track()))
 
     inbox |> acquire_settled!(@t0) |> acquired()
@@ -71,9 +62,6 @@ defmodule Pluteus.Ingest.LockOrderTest do
     assert held < artist, "the artist key was taken before the time-span key was held"
   end
 
-  # A label is shared by every release it issued, so it is as contended as an artist and a
-  # date are, and it takes its place in the same order: after the date, before the release
-  # and the artists.
   test "an issuer key is held after the time-span key and before the release and artist keys",
        %{inbox: inbox} do
     drop!(inbox, "ESP/01.flac", media!(:flac, tags: Map.put(dated_track(), "label", "Columbia")))
@@ -95,8 +83,7 @@ defmodule Pluteus.Ingest.LockOrderTest do
   end
 
   test "an artist key is held from the read rather than from the write" do
-    # Two placements naming one artist queue on the key, so one artist is made for the
-    # name. An insert that conflicts locks nothing, so the read is what holds it.
+    # An insert that conflicts takes no lock, so the read holds the key.
     queries = queries_during(fn -> Credits.artist_for("Bill Evans", nil) end)
 
     assert Enum.any?(queries, &(&1 =~ "artist_keys" and &1 =~ "FOR UPDATE"))
