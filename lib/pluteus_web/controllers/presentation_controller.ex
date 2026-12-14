@@ -2,28 +2,17 @@ defmodule PluteusWeb.PresentationController do
   @moduledoc """
   A derived artefact, asked for by profile name ([spec-10] §11.1).
 
-  **The absence of a presentation asset is never an error** (§11.6, §16). Every
-  absence is answered in the 2xx range, so that holds on the wire and not only in
-  prose: an artefact that can be generated is `202` with the job queued, and one with
-  nothing to generate from, or one a tool tried to make and could not, is `204`. A
-  client that treated any of them as a failure would be reading a status code, not a
-  story the deployment tells about itself.
+  The absence of a presentation asset is not an error (§11.6, §16). An artefact that
+  can be generated is answered `202` with the job queued. One with nothing to generate
+  from, or one a tool tried to make and failed, is answered `204`.
 
-  The refusals are taken in this order:
+  The refusals are checked in this order:
 
-  1. **A dimension parameter is refused first**, before the profile is even looked
-     up, so `?width=700` on a profile that exists is refused rather than quietly
-     served at the profile's own width. §11.1 forbids arbitrary dimensions because
-     an endpoint accepting them is an unbounded transcoder addressable by anyone
-     who can write a query string, and a refusal that depends on the profile being
-     wrong would leave the hole open for every profile that is right.
-  2. **An unknown profile is `400`**, not `404`. The closed set is part of the
-     request's grammar, so a name outside it is a malformed request whatever res it
-     names.
-  3. **Recycled and purged are `410`**, as `PluteusWeb.ContentController` answers
-     them, because the subject's lifecycle outranks anything about derivatives.
-  4. **A profile the subject cannot have is `404`.** A waveform of a photograph is
-     not missing; it does not exist.
+  1. **A dimension parameter is refused first**, before the profile is looked up,
+     whatever profile it accompanies (§11.1).
+  2. **An unknown profile is `400`.**
+  3. **Recycled and purged are `410`**, as `PluteusWeb.ContentController` answers them.
+  4. **A profile the subject cannot have is `404`**, such as a waveform of a photograph.
   """
 
   use PluteusWeb, :controller
@@ -37,14 +26,11 @@ defmodule PluteusWeb.PresentationController do
   alias PluteusWeb.Problem
   alias PluteusWeb.StoredBytes
 
-  # Every spelling of "give me this many pixels". The list is closed, because a
-  # refusal of unknown parameters generally would also refuse the ones spec-01 §9.1
-  # puts in a deep link.
+  # Parameter names that ask for a size. Parameters not listed here are not refused.
   @dimensions ~w(width height size w h scale)
 
   def show(conn, %{"id" => id, "profile" => profile} = params) do
-    # §9.1 fixes the kind by the path, so an identifier belonging to another kind is
-    # not found here rather than answered for.
+    # The kind comes from the path (§9.1). An identifier of another kind is not found.
     kind = conn.assigns.kind
 
     with :ok <- no_dimensions(params),
@@ -76,8 +62,7 @@ defmodule PluteusWeb.PresentationController do
     end
   end
 
-  # §11.1. A dimension is refused whatever profile it accompanies, and the refusal
-  # names the closed set so a client can correct itself in one step.
+  # The refusal names the profiles served (§11.1).
   defp no_dimensions(params) do
     case Enum.filter(@dimensions, &Map.has_key?(params, &1)) do
       [] ->
@@ -118,11 +103,8 @@ defmodule PluteusWeb.PresentationController do
     end
   end
 
-  # §12.1's page reader asks for page *n* of a container of pages, and a page is part of
-  # what identifies the artefact rather than a dimension of it: §11.1's prohibition is on
-  # asking for a size, and this asks which of the holding's pages. A path segment rather
-  # than a parameter, because the three columns that identify an artefact are the
-  # subject, the profile and the ordinal, and this is the third of them.
+  # Page n of a container of pages (§12.1). With the subject and the profile, it
+  # identifies the artefact.
   defp page(%{"page" => page}) do
     case Integer.parse(page) do
       {ordinal, ""} when ordinal >= 0 ->
@@ -139,8 +121,7 @@ defmodule PluteusWeb.PresentationController do
 
   defp page(_whole_holding), do: {:ok, 0}
 
-  # Present, absent with a source, absent without one. Nothing else is a state a
-  # client can be in here, because a row exists exactly where the bytes do.
+  # Serves the held asset, or answers its absence.
   defp answer(conn, subject_id, declared, ordinal) do
     profile = Map.fetch!(declared, "name")
 
@@ -160,10 +141,8 @@ defmodule PluteusWeb.PresentationController do
     end
   end
 
-  # 202 queues the work and says so; the job's uniqueness is what keeps a page of
-  # tiles asking at once from encoding the same artefact many times. 204 queues
-  # nothing: there is nothing to generate from, or a tool tried and could not, which a
-  # finding says and which asking again would only say again.
+  # 202 queues the work. 204 queues nothing: there is nothing to generate from, or a
+  # tool attempted it and failed.
   defp awaited(conn, subject_id, profile, ordinal) do
     conn = put_resp_header(conn, "presentation-profile", profile)
 
