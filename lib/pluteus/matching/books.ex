@@ -5,8 +5,7 @@ defmodule Pluteus.Matching.Books do
 
     * **Key** reads each placed text holding's ISBN (`Pluteus.Matching.BookKeys`) and
       records it on a match record about the holding's manifestation, the level an ISBN
-      identifies (§4.1). A holding carrying none is recorded empty, so it is not read
-      again on every pass.
+      identifies (§4.1). A holding carrying none is recorded empty.
     * **Resolve** answers each keyed record from the snapshot in use with the editions
       carrying the ISBN and the works each belongs to (`Pluteus.Corpus.Bibliography`),
       unaltered. A corpus holding nothing for it is silent (§5.2), and the record is
@@ -16,15 +15,14 @@ defmodule Pluteus.Matching.Books do
       manifestation embodies — each assigned by Open Library (§8.2). Two works carrying
       one Open Library work identifier are one work (§8.4, `Pluteus.Matching.Equation`).
 
-  **The level trap (§9.3).** An ISBN identifies one edition in one format, so two
-  holdings carrying one ISBN are not concluded to be one manifestation, and two carrying
-  different ISBNs are not concluded to be two works. Only the work identifier equates
-  anything, and only at the work.
+  An ISBN identifies one edition in one format (§9.3). Two holdings carrying one ISBN are
+  not concluded to be one manifestation, and two carrying different ISBNs are not
+  concluded to be two works. Only the work identifier equates anything, and only at the
+  work.
 
-  A work is written only where the manifestation embodies one expression: an anthology
-  embodying several is one edition of several works, and the edition's work is not
-  theirs. An edition stating several works, or several editions carrying one ISBN, leave
-  the work unwritten, and the record says how many there were.
+  A work is written only where the manifestation embodies one expression. An edition
+  stating several works, or several editions carrying one ISBN, leaves the work unwritten,
+  and the record states how many there were.
 
   Nothing here asks anyone outside the house, runs inside placement's transaction, or runs
   because someone looked at anything (§14). Catalog writes are the System principal's.
