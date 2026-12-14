@@ -4,12 +4,8 @@ defmodule Pluteus.Events do
 
   §11.2 scopes events to the principal and forbids exposing one principal's
   events to another through any aggregate, recommendation surface, or resumption
-  list. That is a property of this module's shape rather than of its callers:
-  every read here takes the principal whose events are being read as its first
+  list. Every read takes the principal whose events are being read as its first
   argument, and none returns events across principals.
-
-  Adding a function that does not is the way §11.2 would be violated, so the
-  exported set is asserted in the conformance suite.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -100,11 +96,9 @@ defmodule Pluteus.Events do
   A report is stored with the `reported_at` and `sequence` it was made with, so one
   flushed from an offline queue is weighed by §13.3 against its contemporaries.
 
-  A position above the ceiling is not kept, and the res is recorded as consumed, once
-  for each time it is finished: spec-01 §11.3 makes *completed* something the deployment
-  establishes rather than something a client reports, so that a surface and a count
-  cannot disagree about what finishing means. The positions held for it are cleared, so
-  nothing offers to return the principal to something they have finished.
+  A position above the ceiling is not kept. The res is recorded as *completed*
+  (spec-01 §11.3) once for each time it is finished, and every position held for it is
+  cleared.
   """
   @spec report_position(map()) ::
           {:ok, ResumePosition.t()}
@@ -146,9 +140,6 @@ defmodule Pluteus.Events do
   @doc """
   What one principal has left part-way through, one entry per res, most recently
   interacted with first ([spec-10] §13.4).
-
-  Recency is a fact the person generated and can predict. Every other ordering is
-  a judgement about what they should return to, computed from their behaviour.
   """
   @spec resumable(Ecto.UUID.t(), DateTime.t()) :: [ResumePosition.t()]
   def resumable(principal_id, now \\ DateTime.utc_now()) do
@@ -173,14 +164,12 @@ defmodule Pluteus.Events do
     )
   end
 
-  # Finishing is finishing, on whichever device: every position this principal held for the
-  # res up to now is a place in something they are through with, and one kept would go on
-  # offering to take them back to it. One reported since, by a device flushing its queue
-  # late, is a later sitting's and stays.
+  # Clears this principal's positions for the res on every device, except one reported after
+  # this report, which belongs to a later sitting.
   #
-  # A session goes on reporting through the credits, so one finishing arrives as several
-  # reports past the ceiling. The first of them is the one that finds a position to clear,
-  # or that nothing was ever finished before.
+  # A session goes on reporting through the credits, so one finish arrives as several
+  # reports past the ceiling. Only the first is recorded: it clears a position, or the res
+  # was never completed before.
   defp consumed(report) do
     {:ok, _finished} =
       Repo.transaction(fn ->
