@@ -7,10 +7,8 @@ defmodule Pluteus.Repo.Migrations.CreateWemi do
       timestamps(type: :utc_datetime_usec)
     end
 
-    # LRM-R2 is 1 to M: an expression realizes exactly one work. A scalar column
-    # is the constraint — there is no shape in which an expression names two.
-    # The reference targets `works` rather than `res` so that an expression
-    # cannot be pointed at a place or a nomen.
+    # LRM-R2 is 1 to M: an expression realizes exactly one work, held as a scalar column.
+    # The reference targets `works`, so an expression cannot point at a place or a nomen.
     create table(:expressions, primary_key: false) do
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
@@ -38,9 +36,8 @@ defmodule Pluteus.Repo.Migrations.CreateWemi do
 
     create index(:items, [:manifestation_id])
 
-    # LRM-R3 is the only many-to-many among the four structural entities, which
-    # is what makes an aggregate expressible: one manifestation embodying
-    # several parallel expressions (§5.3).
+    # LRM-R3 is the only many-to-many among the four structural entities: one
+    # manifestation embodies several expressions (§5.3).
     create table(:embodiments, primary_key: false) do
       add :expression_id, references(:expressions, type: :uuid, on_delete: :nothing), null: false
 
