@@ -2,19 +2,15 @@ defmodule PluteusWeb.Live.Search do
   @moduledoc """
   The chrome's search field, answered on every surface ([spec-10] §9.5, criterion 52).
 
-  §9.5 requires search to be reachable from every mode, and reaching it to keep the
-  active facet set. The field is the chrome's, so the surface it is drawn on receives its
-  submission whichever surface that is; this answers it in one place for all of them, by
-  navigating to the search the form describes. A navigation and not a page load, so what
-  the transport is playing goes on playing.
+  Search is reachable from every mode and keeps the active facet set (§9.5). The field
+  is the chrome's, so every surface receives its submission. This answers it for all of
+  them by navigating to the search the form describes. It is a navigation, not a page
+  load, so playback continues.
 
   The form carries the mode and the facets of the surface it was submitted from as well
-  as the term, which is what makes the search one more term over the current selection
-  rather than a fresh query.
+  as the term, so the search adds one term to the current selection.
 
-  The hook answers only the search event and hands every other event on untouched: it is
-  attached to every surface, and the surface's own handlers are the ones that answer the
-  rest.
+  The hook answers only the search event and passes every other event on.
   """
 
   import Phoenix.LiveView
@@ -26,8 +22,7 @@ defmodule PluteusWeb.Live.Search do
     {:cont, attach_hook(socket, :search, :handle_event, &searched/3)}
   end
 
-  # The form's own parameters, so a refusal here is a field the chrome drew wrongly and
-  # raises rather than being answered with a search nobody asked for.
+  # The parameters come from the chrome's own form. A parse failure raises.
   defp searched("search", params, socket) do
     {:ok, query} = Query.parse_search(params)
 
