@@ -3,8 +3,7 @@ defmodule PluteusWeb.NotFoundError do
   Raised where a path names nothing: an identifier that is not one, a work that is not
   held, or a surface the res's category is not presented on.
 
-  Asking a film to be read is not found rather than answered with something else, which
-  spec-10 §10.1 requires of a subordinate path.
+  Asking a film to be read is not found (spec-10 §10.1).
   """
   defexception [:message]
 
@@ -19,8 +18,8 @@ defmodule PluteusWeb.BadRequestError do
   Raised where the request itself is malformed: a deep link whose selector names no type,
   or names one invalid at the kind's level.
 
-  Refused before the res is looked up, so the answer is the same whatever the res's
-  state — which is what spec-01 §9 requires of a selector.
+  Refused before the res is looked up, so the answer does not depend on its state
+  (spec-01 §9).
   """
   defexception [:message]
 
@@ -34,10 +33,9 @@ defmodule PluteusWeb.GoneError do
   @moduledoc """
   Raised where a res was held and is not: recycled into the bin, or purged.
 
-  The identifier stays refused rather than reused, so this is not a 404. What a person
-  is shown is the deployment's error page for the status; the entity URI answers the
-  same two states as a problem document, which is where a client reads the restore
-  window from.
+  The identifier is never reused, so this is not a 404. A person is shown the deployment's
+  error page for the status. The entity URI answers the same two states as a problem
+  document, which carries the restore window.
   """
   defexception [:message]
 
