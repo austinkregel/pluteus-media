@@ -2,9 +2,7 @@ defmodule Pluteus.Browse.EntriesTest do
   @moduledoc """
   What a browse surface lists (spec-10 §8.1, §9.3).
 
-  The structures are built through `Pluteus.Catalog` rather than by placing files: a
-  release aggregating its tracks has the same shape whether it came from twelve files or
-  from one with a cue sheet.
+  The structures are built through `Pluteus.Catalog`.
   """
 
   use Pluteus.DataCase, async: true
@@ -64,9 +62,8 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "a set the household made is an entry, and so is each thing in it" do
-      # A set aggregates its members exactly as a release aggregates its tracks. What
-      # separates them is that placement categorized the release and nobody categorizes a
-      # set, so reading the relation alone would hide every holding a person put in one.
+      # A set aggregates its members as a release aggregates its tracks. Placement
+      # categorizes a release; nobody categorizes a set.
       first = standalone("Letter to Marie", "document")
       second = standalone("Ration book", "document")
       {:ok, set} = Sets.make(Actor.current(), "Eleanor's wartime letters", [first, second])
@@ -261,9 +258,7 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "an axis this release does not narrow on raises rather than listing everything" do
-      # Built directly, because a parsed query refuses such an axis before it gets here. An
-      # axis a query may express and nothing narrows by would otherwise list everything,
-      # stating a narrowing that did not happen.
+      # Built directly: a parsed query refuses such an axis first.
       query = %Query{mode: "everything", facets: %{"language" => ["en"]}}
 
       assert_raise ArgumentError, ~r/not a facet axis this release narrows on/, fn ->
