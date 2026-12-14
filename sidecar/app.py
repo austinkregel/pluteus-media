@@ -1,15 +1,13 @@
 """The analysing sidecar (spec-04 §8.2, §8.3).
 
-It measures what the deployment's native tools cannot: constant-Q chroma and
-the key and mode estimated from it, beat and onset tracking, and an acoustic
-fingerprint. It meets the same contract as every tool: it describes itself
-without analysing anything, analyses one input per request, returns
-measurements by name as it computed them, and writes nothing. It holds no
-database credentials, reads storage through a read-only mount, and refuses a
-path outside the roots it is given.
+It measures constant-Q chroma and the key and mode estimated from it, beat and
+onset tracking, and an acoustic fingerprint. It describes itself without
+analysing anything, analyses one input per request, returns measurements by
+name, and writes nothing. It holds no database credentials, reads storage
+through a read-only mount, and refuses a path outside its roots.
 
-A request the sidecar can never satisfy — a path outside its roots, bytes that
-do not decode — is answered 422, which the deployment records as a permanent
+A request it can never satisfy, such as a path outside its roots or bytes that
+do not decode, is answered 422, which the deployment records as a permanent
 failure. Anything else that goes wrong is answered 500, which it retries.
 """
 
