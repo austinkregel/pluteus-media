@@ -2,21 +2,14 @@ defmodule PluteusWeb.Settings do
   @moduledoc """
   A preference as a control, drawn from the domain §20 gives its key.
 
-  Every bound, every value and every step is the registry's: a control that offered a
-  size the registry does not admit would be offering a setting nobody could hold, and
-  one that chose its own increment would be settling how many settings there are.
+  Every bound, every value and every step is the registry's.
 
-  A named set is offered as a group of choices and a quantity as a slider, because a
-  quantity's domain is a range and buttons standing for chosen points on it would be a
-  handful of values the registry never named. The slider carries its value in words
-  beside it, since a number on a track says nothing about what it is a number of, and a
-  step either way as a button of its own, by the registry's step: §17.5 gives a range a
-  path that is not dragging, and a pointer that cannot hold and slide is one that
-  presses.
+  A named set is offered as a group of choices. A quantity is offered as a slider. The
+  slider shows its value in words beside it. A step either way is a button of its own,
+  by the registry's step (§17.5).
 
-  What each surface offers is the surface's own — a reader offers how it reads and a
-  player offers how a caption is drawn — and the key a control carries is the only thing
-  the event needs, so one handler answers all of them.
+  What each surface offers is the surface's own. The key a control carries is the only
+  thing the event needs.
   """
 
   use PluteusWeb, :html
@@ -26,22 +19,18 @@ defmodule PluteusWeb.Settings do
   alias Pluteus.Preferences.Registry, as: Preferences
 
   # Face, then the three that decide how much of a line a person takes in at once, then
-  # the two that space what is inside it, then how a line ends, then the theme. A person
-  # changing the face wants the size next, and the leading and measure are what they
-  # judge together.
+  # the two that space what is inside it, then how a line ends, then the theme.
   @reading ~w(reading_face reading_size reading_line_height reading_measure
               reading_letter_spacing reading_word_spacing reading_alignment
               reading_hyphenation reading_theme)
 
-  # §17.4's caption presentation. The ground comes before the edge because the edge is
-  # what compensates for removing the ground.
+  # §17.4's caption presentation, in order.
   @captions ~w(caption_face caption_size caption_ground caption_edge)
 
   @doc """
   The keys a surface offers, in the order it offers them.
 
-  The set is the registry's: a key it carries under a group's prefix and this order
-  omits raises, rather than being a preference a person holds and no surface offers.
+  A key the registry carries under a group's prefix that this order omits raises.
   """
   @spec keys(:reading | :captions) :: [String.t()]
   def keys(:reading), do: offered("reading_", @reading)
@@ -235,9 +224,7 @@ defmodule PluteusWeb.Settings do
   defp decimal(number) when is_integer(number), do: Decimal.new(number)
   defp decimal(number) when is_float(number), do: Decimal.from_float(number)
 
-  # The key, less the prefix that says which kind of thing it governs. The registry names
-  # the properties and this is that name said in the household's words, so a property
-  # added there is offered under its own name rather than one typed here.
+  # The key, less the prefix that says which kind of thing it governs.
   @doc """
   What a key is called where its group is already named.
   """
@@ -252,12 +239,10 @@ defmodule PluteusWeb.Settings do
   defp said("foreign_audio"), do: "Foreign audio"
   defp said(value), do: String.replace(value, ~r/^./, &String.upcase(&1))
 
-  # A unit as a reader would say it rather than as the registry keys it, because the
-  # figure is read out by a screen reader and `ratio` is not a word about lines.
+  # A unit is said as a reader would say it, not as the registry keys it.
   #
-  # A measure is said as what it is and as what it holds: A.3.4 sets it in `ch`, and a
-  # `ch` is not a character, so the count of prose characters in the face chosen is said
-  # beside it rather than the figure being passed off as one.
+  # A `ch` is not a character (A.3.4), so the count of prose characters in the chosen face
+  # is said beside it.
   defp quantity(value, "percent", _face), do: "#{value} per cent"
   defp quantity(value, "ratio", _face), do: "#{value} times the size"
   defp quantity(value, "em", _face), do: "#{value} em"
