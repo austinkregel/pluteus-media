@@ -4,10 +4,9 @@ defmodule Pluteus.Workers.FetchCorpusFile do
   §5.7).
 
   The fetch stops at its deadline with what has arrived kept, and the job snoozes and
-  resumes from there; a snooze consumes no attempt, so a slow publisher is waited out
-  rather than counted as failing. Twenty minutes is well inside the lifeline's thirty,
-  which would otherwise take a job still downloading for an abandoned one and run it a
-  second time beside itself, both writing the one partial file.
+  resumes from there. A snooze consumes no attempt. The deadline is twenty minutes,
+  inside the lifeline's thirty, so a job still downloading is not taken for an abandoned
+  one and run a second time beside itself, both writing the one partial file.
 
   The job that brings in the last file the snapshot lacks verifies it and queues the
   import. A file that is not the size announced refuses the snapshot, and the files still
