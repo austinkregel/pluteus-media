@@ -1,9 +1,7 @@
 defmodule Pluteus.Repo.Migrations.CreateAppellationConstraint do
   use Ecto.Migration
 
-  # §6.1. A nomen is itself a res, so naming every name has no end; a reified
-  # address is identified by the region it selects, and a name per subtitle cue
-  # would restate the selector. Every other kind carries a name.
+  # §6.1: nomen and address kinds are exempt. Every other kind carries a nomen.
   @exempt ~w(nomen address)
 
   def up do
@@ -24,9 +22,7 @@ defmodule Pluteus.Repo.Migrations.CreateAppellationConstraint do
     $$ LANGUAGE plpgsql;
     """)
 
-    # §6.2 makes this a creation-time obligation rather than a perpetual
-    # invariant: INSERT only, so that §7.5 can replace the whole shipped name
-    # set without the removal being refused.
+    # §6.2: a creation-time obligation. The trigger fires on INSERT only.
     execute("""
     CREATE CONSTRAINT TRIGGER res_must_have_nomen
       AFTER INSERT ON res
