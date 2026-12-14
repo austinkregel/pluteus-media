@@ -162,6 +162,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/tv.svg"
     },
     {
+      "path": "16/solid/user-circle.svg",
+      "sha256": "976c7903d2befca7d63733d2ed8fb99e9030e9667f07fb05083363b486d8d7a1",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/user-circle.svg"
+    },
+    {
       "path": "16/solid/user.svg",
       "sha256": "7e040f9406171b34c8b9cbe4696a2879e7f615eede466ecc50127977944876e3",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/user.svg"
@@ -335,6 +340,11 @@
       "path": "20/solid/tv.svg",
       "sha256": "279496a6a792e85e6cf3e0e9344afea4b6ec69e64972780b01767e41014da7ce",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/tv.svg"
+    },
+    {
+      "path": "20/solid/user-circle.svg",
+      "sha256": "0c7ffe6bad98b5c481e36cfc6b5ad0e4e40555922ef40a45bc2cf97aa3eaeb8b",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/user-circle.svg"
     },
     {
       "path": "20/solid/user.svg",
@@ -512,6 +522,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/tv.svg"
     },
     {
+      "path": "24/outline/user-circle.svg",
+      "sha256": "e7b3b12455abf9c50021cd2fe1dd7de469d80f04c3eb011a142e0c126083ce95",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/user-circle.svg"
+    },
+    {
       "path": "24/outline/user.svg",
       "sha256": "73fa969e35b58fdf764fb90fce1f848c4ca4c4b20184ce8bf9bd442700456356",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/user.svg"
@@ -570,6 +585,7 @@
     "chevron-left",
     "chevron-right",
     "minus",
+    "user-circle",
     "square-2-stack",
     "link",
     "question-mark-circle"
