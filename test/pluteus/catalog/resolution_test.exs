@@ -72,9 +72,7 @@ defmodule Pluteus.Catalog.ResolutionTest do
     end
 
     test "clause 3 does not swallow clause 4" do
-      # §6.1 requires the word *all* in clause 3 for exactly this shape: without
-      # it, a seeded name in a language nobody asked for displaces the
-      # household's own untagged one, which §7.2 leaves untagged.
+      # §6.1's clause 3 requires *all*, so this shape is answered by clause 4.
       household = nomen("Amma", provenance: :automatic)
       seeded = nomen("grand-mère", language: "fr", provenance: :seeded)
 
@@ -122,8 +120,8 @@ defmodule Pluteus.Catalog.ResolutionTest do
     end
 
     test "a profile asking for a variant does not take the bare language through clause 2" do
-      # `en` does not match the range `en-GB`, so clause 2 finds nothing, and
-      # clause 4 answers with the untagged name rather than the English one.
+      # `en` does not match the range `en-GB`, so clause 2 finds nothing and clause 4 answers
+      # with the untagged name.
       english = nomen("Color Chart", language: "en", provenance: :automatic)
       untagged = nomen("The Chart")
 
