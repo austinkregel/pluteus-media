@@ -6,12 +6,10 @@ defmodule Pluteus.Backup do
   The division is regenerability. Acquired originals, normalized masters,
   authored annotations, events and the catalog itself cannot be recomputed from
   anything else the household keeps; derived assets and derived annotations can,
-  from a master and a recipe. The catalog is the easiest thing to leave out,
-  because it is not a media file, and the only thing that makes the media files
-  more than a directory of unnamed bytes.
+  from a master and a recipe.
 
   Every table is classified here. A table missing from the classification is a
-  test failure, so a new one cannot be left out of the backup by oversight.
+  test failure.
 
   An asset's record and its bytes are selected apart. The bytes of an acquired original
   in a library root are backed up by whatever keeps the root, and the deployment's backup
@@ -19,10 +17,8 @@ defmodule Pluteus.Backup do
   is catalogue, and is backed up with the rest of it. So `selection("assets")` is the
   rows the backup holds, and `bytes/0` is the assets whose bytes it copies.
 
-  That holds for every database. The queue and the corpora have servers of their own, and a
-  classification that only covered the catalogue would make the guarantee above true of one
-  database and silently untrue of the others — so `queue_classification/0` answers for the
-  queue's and `corpus_classification/0` for the corpora's, where everything is excluded:
+  Each other database has its own classification: `queue_classification/0` for the
+  queue's and `corpus_classification/0` for the corpora's. Everything in both is excluded:
   the queue is operational state the schedule rebuilds, and a corpus is refetched.
   """
 
@@ -58,8 +54,8 @@ defmodule Pluteus.Backup do
   #
   # A presentation asset is regenerable from the master it names ([spec-10] §11.1),
   # which is why it is evictable at all; copying one would spend capacity on
-  # something the deployment throws away on purpose. Its eviction log is the record
-  # of that throwing away, and means nothing once the rows it counted are gone.
+  # something the deployment evicts. Its eviction log is the record of those evictions,
+  # and means nothing once the rows it counted are gone.
   @excluded ~w(
     tool_versions derivations inbox_sightings library_sightings now_playing
     presentation_assets presentation_evictions
@@ -103,11 +99,6 @@ defmodule Pluteus.Backup do
 
   @doc """
   Every table of the queue's database, which is all of them and all excluded.
-
-  Said as a classification rather than as a sentence, so that a table appearing in that
-  database is answered for by the same test that answers for the catalogue's. A queue
-  that grew a table nobody had thought about would otherwise be the one place the
-  guarantee above does not reach.
   """
   @spec queue_classification() :: %{String.t() => :excluded}
   def queue_classification, do: Map.new(@queue, &{&1, :excluded})
