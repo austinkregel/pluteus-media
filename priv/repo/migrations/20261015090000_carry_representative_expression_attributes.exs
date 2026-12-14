@@ -5,12 +5,11 @@ defmodule Pluteus.Repo.Migrations.CarryRepresentativeExpressionAttributes do
   # carries values of the same attributes. The distance between the two is what orders
   # competing expressions of one work (§8.6).
   #
-  # A map rather than a column each, because the attribute set differs per category of work
-  # and a column each would be a migration per category. Which keys a map may hold is the
-  # registry's, and the changeset refuses one the work's type does not name.
+  # The attribute set differs per category of work, so each column is a map. Which keys a
+  # map may hold is the registry's, and the changeset refuses one the work's type does not
+  # name.
   #
-  # An empty map is the absence of any recorded attribute, which is what §6.5's "MAY carry"
-  # admits. There is no second spelling of it: a null would say the same thing.
+  # An empty map is the absence of any recorded attribute (§6.5).
   def up do
     alter table(:works) do
       add :representative_attributes, :map, null: false, default: "{}"
