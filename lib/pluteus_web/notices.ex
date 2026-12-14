@@ -22,9 +22,7 @@ defmodule PluteusWeb.Notices do
   @external_resource @heroicons_licence
   @external_resource @dtcg
 
-  # A.3.5's faces, composed from the one list that pins them rather than described a
-  # second time here. A face added or moved to another upstream version appears with
-  # that version, because nothing in this entry is typed.
+  # Faces from `Faces.all/0` (A.3.5). Each face's name and version come from that list.
   @faces Enum.map(Faces.all(), fn face ->
            %{
              name: face.family,
@@ -84,11 +82,10 @@ defmodule PluteusWeb.Notices do
   Every corpus the household holds a snapshot of, credited as its terms oblige
   ([spec-05] §6.4).
 
-  A corpus is data the deployment fetched rather than material committed here, so it is
-  listed once a snapshot of it is held and not before, with the date of the snapshot the
-  household reads. One held whose registry entry states no attribution raises rather
-  than going uncredited. Each carries the registry's key for it, which is what an element
-  naming it is identified by: a publisher's name for its data may hold a space.
+  A corpus is fetched data, not committed material. It is listed once a snapshot is held,
+  with the snapshot's date. A held corpus whose registry entry states no attribution
+  raises. Each entry carries the registry key, which identifies it in an element; the
+  publisher's name may contain a space.
   """
   @spec corpora() :: [map()]
   def corpora do
