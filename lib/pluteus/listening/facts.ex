@@ -23,11 +23,10 @@ defmodule Pluteus.Listening.Facts do
   alias Pluteus.Catalog.Refinements
   alias Pluteus.Catalog.Res
   alias Pluteus.Catalog.Resolution
-  alias Pluteus.Events
+  alias Pluteus.Events.Stopped
   alias Pluteus.Ingest.Registry, as: IngestRegistry
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
-  alias Pluteus.Principals.Device
   alias Pluteus.Repo
   alias Pluteus.Representation.Absence
   alias Pluteus.Surfaces.Registry, as: Surfaces
@@ -163,25 +162,16 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # §13.3's winning position for this principal, wherever it was reported from. The
-  # device is said as this one or by the label it was enrolled under, which is a display
-  # string and never an identifier.
+  # A reading's position is a time, which §13.2 fixes for the category.
   defp stopped(principal_id, borne, device_id) do
-    case Events.resume_position(principal_id, borne) do
+    case Stopped.of(principal_id, borne, device_id) do
       nil ->
         nil
 
-      position ->
-        %{
-          position_ms: position.position,
-          on: on(position.device_id, device_id),
-          at: position.reported_at
-        }
+      %{unit: :millisecond, position: position} = stopped ->
+        %{position_ms: position, on: stopped.on, at: stopped.at}
     end
   end
-
-  defp on(same, same), do: :this
-  defp on(device_id, _another), do: Repo.get!(Device, device_id).label
 
   # The bytes as they arrived, in the order they are read in: what §16.2's standing is
   # about and what the probe read. A recycled or purged copy holds nothing any more.
