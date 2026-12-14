@@ -164,7 +164,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     end
   end
 
-  describe "spec-07 §3.4. Not reachable by a client key" do
+  describe "spec-07 §3.4. Not reachable by an app password" do
     test "the resource is behind forward authentication", %{conn: conn} do
       # The `:api` pipeline is what carries it, so a request without the proxy's
       # header is refused before the controller is reached.
