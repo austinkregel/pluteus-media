@@ -458,12 +458,39 @@ defmodule Pluteus.Music do
   end
 
   @doc """
-  One album artist, with the identifiers of the albums credited to it, or nil where the
-  identifier names none.
+  One artist, with the identifiers of its albums, or nil where the identifier names none.
   """
-  @spec artist(String.t(), Profile.t()) :: {Artist.t(), [Ecto.UUID.t()]} | nil
-  def artist(id, profile),
-    do: Enum.find(artists(profile), fn {artist, _album_ids} -> artist.id == id end)
+  @spec artist(Ecto.UUID.t(), Profile.t()) :: {Artist.t(), [Ecto.UUID.t()]} | nil
+  def artist(id, profile), do: [id] |> artists_among(profile) |> List.first()
+
+  @doc """
+  The artists among the res given, in the order given, each with the identifiers of its
+  albums: those credited to it or, for an artist credited on songs alone, those holding
+  its songs.
+  """
+  @spec artists_among([Ecto.UUID.t()], Profile.t()) :: [{Artist.t(), [Ecto.UUID.t()]}]
+  def artists_among(ids, profile) do
+    with_albums = profile |> artists() |> Map.new(&by_artist/1)
+
+    {tracks, by_song} =
+      ids |> Enum.reject(&is_map_key(with_albums, &1)) |> Billing.songs_by(profile)
+
+    performers = tracks |> Billing.performers(by_song) |> Map.new(&by_artist/1)
+
+    for id <- ids, found = with_albums[id] || performers[id], do: found
+  end
+
+  defp by_artist({%Artist{id: id}, _album_ids} = entry), do: {id, entry}
+
+  @doc """
+  The live tracks of the songs by any of the artists given, each on the album minted
+  first of those it is on.
+  """
+  @spec tracks_by([Ecto.UUID.t()], Profile.t()) :: [Shelf.track()]
+  def tracks_by(artist_ids, profile) do
+    {tracks, _by_song} = Billing.songs_by(artist_ids, profile)
+    Enum.uniq_by(tracks, & &1.id)
+  end
 
   # --- Search -------------------------------------------------------------------
 
