@@ -15,10 +15,9 @@ config :pluteus,
   ecto_repos: [Pluteus.Repo, Pluteus.Jobs.Repo, Pluteus.Corpus.Repo],
   generators: [timestamp_type: :utc_datetime, binary_id: true]
 
-# Where each repo's migrations are, in every environment. It belongs here rather than in
-# the repo module because that is where `mix ecto.migrate` reads it; left unset it falls
-# back to `priv/` plus the module's last segment, which is `repo` — so the database would
-# be handed the catalogue's migrations and would take them.
+# Where each repo's migrations are, in every environment. `mix ecto.migrate` reads it
+# here; left unset it defaults to `priv/` plus the module's last segment, which is `repo`,
+# so the database would be handed the catalogue's migrations and would take them.
 config :pluteus, Pluteus.Jobs.Repo, priv: "priv/jobs_repo"
 config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo"
 
@@ -186,8 +185,8 @@ config :pluteus, Pluteus.Analysis,
 config :pluteus, Pluteus.Analysis.Sidecar, url: "http://sidecar:8000", timeout_ms: 600_000
 
 # spec-04 §6.4. Credits are resolved against MusicBrainz only with a contact
-# for its User-Agent, which MusicBrainz requires. There is deliberately no
-# default: a deployment sets one, or makes no request.
+# for its User-Agent, which MusicBrainz requires. There is no default: a deployment
+# sets one, or makes no request.
 config :pluteus, Pluteus.Ingest.MusicBrainz, contact: nil
 
 # Identity arrives from a reverse proxy running forward auth. The subject is
