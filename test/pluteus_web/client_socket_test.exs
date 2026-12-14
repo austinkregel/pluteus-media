@@ -33,13 +33,15 @@ defmodule PluteusWeb.ClientSocketTest do
       end
     end
 
-    test "a client key is not a credential for it", %{actor: actor} do
-      %{key: key} = PrincipalFixtures.a_key(actor.id, "Phone")
+    test "an app password is not a credential for it", %{actor: actor} do
+      %{password: password} = PrincipalFixtures.an_app_password(actor.id, "Phone")
       config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
       secret = {Keyword.fetch!(config, :secret_header), Keyword.fetch!(config, :secret)}
 
       assert {:error, "unauthenticated"} =
-               connect(ClientSocket, %{"apiKey" => key}, connect_info: %{x_headers: [secret]})
+               connect(ClientSocket, %{"apiKey" => password},
+                 connect_info: %{x_headers: [secret]}
+               )
     end
 
     test "a retired principal is refused" do
