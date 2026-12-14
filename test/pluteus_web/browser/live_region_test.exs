@@ -2,19 +2,13 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
   @moduledoc """
   Criterion 43: no live region contains a position, a buffer state or a progress value.
 
-  [spec-10] §17.7 gives the reason in its heading — "A live region is not a telemetry
-  channel" — and the detail beneath it: playback position, buffer state and scan progress
-  are rendered outside any live region, and the position slider is never inside one,
-  because its value is announced when a person moves it and a live region makes it
-  announce continuously.
+  [spec-10] §17.7: playback position, buffer state and scan progress are rendered outside
+  any live region, and the position slider is never inside one.
 
-  The criterion is about every live region and every value, so the structural check takes
-  all of each: every element whose politeness is not off, against every element carrying
-  a value a person scrubs or watches. And the failure the section exists for is something
-  that *ticks* — a value that changes as playback runs — which a list of selectors can
-  miss and a document watched while something plays cannot. So the second check plays a
-  real recording, records every node that changes, and asks whether any of them is inside
-  a region.
+  The structural check covers every element whose politeness is not off, against every
+  element carrying a value a person scrubs or watches. A value that changes as playback
+  runs is not found by a list of selectors, so a second check plays a real recording,
+  records every node that changes, and asks whether any of them is inside a region.
 
   Both are measured against a release actually playing, because that is the state in
   which the values exist and change.
@@ -76,10 +70,7 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
          %{release: release} do
       browser = playing!(release)
 
-      # Watched only once it is playing, so what is recorded is what changes as playback
-      # runs rather than what changed once when it started. A region saying "now playing"
-      # when a person presses play is a message; a region changing every second is the
-      # telemetry the section forbids.
+      # Watched once it is playing, so what is recorded is what changes during playback.
       Browser.evaluate(browser, """
       #{@live}
       window.__changed = [];
