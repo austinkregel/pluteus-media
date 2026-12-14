@@ -481,6 +481,8 @@ one, and a request naming a username means the principal's own in any case.
 | `formPost` | 1 | every endpoint by `application/x-www-form-urlencoded` POST |
 | `songLyrics` | 1 | `getLyricsBySongId`, from lyrics companions (spec-04 §4.6) |
 | `indexBasedQueue` | 1 | `getPlayQueueByIndex`, `savePlayQueueByIndex` |
+| `topSongsByArtistId` | 1 | the `id` `getTopSongs` accepts in place of a name |
+| `playbackReport` | 1 | `reportPlayback`, and the timeline `getNowPlaying` carries (§6.5) |
 | `transcoding` | 1 | `getTranscodeDecision`, `getTranscodeStream` (§6.7) |
 | `transcodeOffset` | 1 | the start offset `getTranscodeStream` accepts (§6.7) |
 
@@ -494,14 +496,20 @@ to §6.3's Browsing group.
 | --- | --- |
 | System | `ping`, `getLicense`, `getOpenSubsonicExtensions`, `tokenInfo` |
 | Browsing | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getGenres`, `getArtists`, `getArtist`, `getAlbum`, `getSong`, `getArtistInfo2`, `getAlbumInfo2`, `getCoverArt` |
-| Lists | `getAlbumList`, `getAlbumList2`, `getRandomSongs`, `getSongsByGenre`, `getNowPlaying`, `getStarred`, `getStarred2` |
+| Lists | `getAlbumList`, `getAlbumList2`, `getRandomSongs`, `getSongsByGenre`, `getTopSongs`, `getNowPlaying`, `getStarred`, `getStarred2` |
 | Searching | `search2`, `search3` |
 | Retrieval | `stream`, `download`, `getTranscodeDecision`, `getTranscodeStream` |
-| Annotation | `star`, `unstar`, `setRating`, `scrobble`, `getLyricsBySongId` |
+| Annotation | `star`, `unstar`, `setRating`, `scrobble`, `reportPlayback`, `getLyricsBySongId` |
 | Playlists | `getPlaylists`, `getPlaylist`, `createPlaylist`, `updatePlaylist`, `deletePlaylist` |
 | Play queue | `getPlayQueue`, `savePlayQueue`, `getPlayQueueByIndex`, `savePlayQueueByIndex` |
 | Bookmarks | `getBookmarks`, `createBookmark`, `deleteBookmark` |
 | Users | `getUser`, for the requesting principal only |
+| Scanning | `getScanStatus`, `startScan` |
+
+`startScan` asks for the pass over the library roots (spec-04 §4.8) ahead of its
+schedule, and one already under way is the one asked for. `getScanStatus` says
+whether one is, how many songs and albums are held, and when the last one
+finished.
 
 Any other endpoint MUST answer error 0 naming the endpoint as not provided, and
 MUST NOT answer with an empty success. A client that asked for podcasts told
@@ -534,6 +542,11 @@ and match an album or a song by the names of the artists credited on it as
 well: a person searching for a band means its records, and a release is rarely
 titled after whoever made it.
 
+An artist's albums are those credited to it. `getArtists` and `getIndexes` list
+the artists that have one. An artist credited on songs alone is found by search
+and by identifier, is starred and rated as any other is, and its albums are those
+holding its songs.
+
 `getIndexes` and `getMusicDirectory` present the same catalog as directories:
 artists at the top, an artist's albums within it, an album's songs within that.
 The directories are a presentation of the catalog, and name nothing the
@@ -548,11 +561,27 @@ are consumption data, and each principal's are its own (spec-06 §6.3):
   played it, its bookmark position, its star and its rating, and no trace of
   anyone else's.
 - `getNowPlaying` returns only the requesting principal's own sessions.
+- `getTopSongs` returns the songs of an artist that the requesting principal has
+  played, the most played first and, of those played as often, the one played
+  last. A song it has not played is not among them. Where a name is given rather
+  than an identifier, the songs are those of every artist carrying the name.
 - `getStarred`, `getStarred2` and the `starred`, `highest`, `frequent` and
   `recent` album lists read only the requesting principal's own data.
 - `scrobble` with `submission=true` records a playback event of the requesting
   principal (spec-01 §11); with `submission=false` it records what that
   principal is playing now, which is not kept as an event.
+- `reportPlayback` records where the requesting principal's player is: the song,
+  what the player is doing, how far in it is and how fast it plays. Between
+  reports the position is worked out from the last one, moves only while the
+  player is playing, and stops at the end of the song. `starting`, or another
+  song, begins a new session and `stopped` ends one. A player that says nothing
+  for the period spec-10 §20 names after its song would have ended is no longer
+  playing it.
+- Where `reportPlayback` is sent without `ignoreScrobble`, the deployment records
+  the playback event itself, once a session, when the principal has heard as much
+  of the song as spec-10 §20 says makes a play. What is counted is how long the
+  song has played, so a seek counts for nothing. With `ignoreScrobble` the client
+  says what was played, with `scrobble`.
 - A play queue and a bookmark belong to their principal, and the bookmark is the
   principal's resume position (spec-01 §11). A queue holding entries names one
   of them current, as [OPENSUBSONIC] requires; a queue saved without one is at
@@ -669,8 +698,9 @@ missing. The native API (§4.5) is where the difference is told.
 17. An album is a release, a song a track, and an artist the agent a credit
     names, which any principal may star and rate whether or not it has been
     narrowed; every name is the preferred nomen under the principal's profile.
-18. Stars, ratings, playlists, the play queue, bookmarks and now-playing are per
-    principal, and no list or count on the surface reflects another principal's.
+18. Stars, ratings, playlists, the play queue, bookmarks, plays and now-playing
+    are per principal, and no list or count on the surface reflects another
+    principal's.
 19. Another principal's playlist answers error 70 whether read, changed or
     deleted, and a playlist cannot be made public.
 20. `stream` serves the normalized master as stored, with byte ranges, where the
@@ -700,6 +730,12 @@ missing. The native API (§4.5) is where the difference is told.
 28. A page at another origin reads the OpenSubsonic surface's answers and no
     other's, and its browser's `OPTIONS` request is answered without a
     credential.
+29. A reported player is shown at the position its last report puts it at now, and
+    is not shown once it has stopped or been silent for the period named. A
+    session the deployment counts is one playback event, and one whose client
+    counts for itself is none.
+30. Every agent a song's credit names is browsable by identifier, whether or not
+    an album is credited to it.
 
 ---
 
@@ -750,9 +786,8 @@ consumption data, which travels only on a principal's own topic.
   its parameters may not be reconstructed, and §13.1 the cut §6.7 serves.
 - **[RFC8628]** OAuth 2.0 Device Authorization Grant, by which §3.4's third
   surface enrols.
-- **[OPENSUBSONIC]** OpenSubsonic API, <https://opensubsonic.netlify.app/>: the
-  `subsonic-response` fields, the endpoints of §6.3, and the extensions
-  `apiKeyAuthentication`, `formPost`, `songLyrics` and `indexBasedQueue`.
+- **[OPENSUBSONIC]** OpenSubsonic API, <https://opensubsonic.github.io/>: the
+  `subsonic-response` fields, the endpoints of §6.3, and the extensions of §6.2.
 - **[RFC9110]** HTTP Semantics, §14 (range requests).
 - **[RFC9457]** Problem Details for HTTP APIs.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
