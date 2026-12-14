@@ -22,6 +22,7 @@ defmodule PluteusWeb.Settings do
   use PluteusWeb, :html
 
   alias Pluteus.Design.Faces
+  alias Pluteus.Languages
   alias Pluteus.Preferences.Registry, as: Preferences
 
   # Face, then the three that decide how much of a line a person takes in at once, then
@@ -50,7 +51,8 @@ defmodule PluteusWeb.Settings do
   Every key any surface may set, which is what an event is answered against.
   """
   @spec settable() :: [String.t()]
-  def settable, do: keys(:reading) ++ keys(:captions) ++ ["subtitle_visibility"]
+  def settable,
+    do: keys(:reading) ++ keys(:captions) ++ ~w(subtitle_visibility subtitle_language)
 
   defp offered(prefix, order) do
     case Enum.filter(Preferences.keys(), &String.starts_with?(&1, prefix)) -- order do
@@ -147,6 +149,40 @@ defmodule PluteusWeb.Settings do
       </span>
     </div>
     """
+  end
+
+  defp drawn(%{domain: %{"kind" => "language_range", "reserved" => any}} = assigns) do
+    assigns = assign(assigns, :options, [{"Any", any} | languages(assigns.value, any)])
+
+    ~H"""
+    <form id={"preference-#{@key}-form"} phx-change="prefer" class="flex flex-col gap-1">
+      <input type="hidden" name="key" value={@key} />
+      <label for={"preference-#{@key}"} class="text-caption text-on-surface-muted">
+        {@label}
+      </label>
+      <select
+        id={"preference-#{@key}"}
+        name="value"
+        class={[
+          "min-h-target-touch w-full rounded-md bg-fill-subtle px-3 text-body-sm",
+          "border-[length:var(--sys-border-width-component)] border-border-component",
+          "text-on-surface-strong hover:border-border-component-strong"
+        ]}
+      >
+        {Phoenix.HTML.Form.options_for_select(@options, @value)}
+      </select>
+    </form>
+    """
+  end
+
+  # A range the list does not hold, such as one naming a region, is offered as itself while
+  # it is the one held.
+  defp languages(held, any) do
+    listed = Enum.map(Languages.all(), &{&1.name, &1.tag})
+
+    if held == any or List.keymember?(listed, held, 1),
+      do: listed,
+      else: [{Languages.name(held), held} | listed]
   end
 
   # One step of the registry's either way, to the bound and no further: at the bound the
