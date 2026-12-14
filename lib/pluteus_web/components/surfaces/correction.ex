@@ -6,8 +6,7 @@ defmodule PluteusWeb.Surfaces.Correction do
   Two kinds of holding are corrected this way. A reading's name, who wrote it, who read
   it, who published it and when are each a field; a release's name, the label it was
   issued on and when. The household's values are recorded beside the tags' by
-  `Pluteus.Listening.Corrections`, which outrank them and leave them in place, so each
-  field can be put back.
+  `Pluteus.Listening.Corrections`, which outrank them and leave them in place.
 
   Nothing is written until Record these, and only what was changed is written then. The
   form's events are the surface's: `draft` as it is typed into, `draft-add` and
@@ -178,18 +177,16 @@ defmodule PluteusWeb.Surfaces.Correction do
   # A list of agents: each one held a button taking it off, and a field finding someone
   # to add, with what it found as a list of buttons beneath it.
   #
-  # Not WAI-ARIA's combobox, whose options are generic elements given a role: A.2.7
-  # assigns forced colours from element semantics, so such an option gets no mapping and
-  # the one that is active is shown by nothing. Each thing found is a native button
-  # instead, reached by real focus — the down arrow from the field, the arrows between
-  # them, Escape or typing back to the field — so the house focus ring marks the one Enter
-  # takes, under every contrast and colour mode. The same four directions, confirm and back
-  # are a remote's (§17.5): the down arrow past the last leaves the list for the control
-  # after it, so nothing below is out of reach. A line beneath the field says how many were
-  # found and how to reach them, and the shell's live region says it as it changes. While
-  # what was typed has not been answered the list is inert and the line says it is looking,
-  # so nothing found for earlier text is taken by any key. A name nobody here is known by is
-  # added only by the button saying so, and Enter in the field never submits the form.
+  # Each thing found is a native button, not a WAI-ARIA combobox option: forced colours are
+  # assigned from element semantics (A.2.7), so a generic option given a role gets no
+  # mapping. It is reached by real focus: the down arrow from the field, the arrows between
+  # them, Escape or typing back to the field. The focus ring marks the one Enter takes.
+  # The same four directions, confirm and back are a remote's (§17.5). The down arrow past
+  # the last leaves the list for the control after it. A line beneath the field says how many
+  # were found and how to reach them, and the shell's live region says it as it changes. While
+  # what was typed has not been answered the list is inert and the line says it is looking.
+  # A name nobody here is known by is added only by the button saying so. Enter in the
+  # field never submits the form.
   attr :kind, :atom, required: true
   attr :id, :string, required: true
   attr :field, :atom, required: true
@@ -266,9 +263,8 @@ defmodule PluteusWeb.Surfaces.Correction do
         <span data-looking hidden>Looking for who is known by that…</span>
       </span>
 
-      <%!-- A picker, so on the overlay surface at the overlay's radius (A.4.3), and A.6:
-            its edge is what says where it ends, so it takes the strong border at a
-            boundary's width rather than a separator's. --%>
+      <%!-- A picker on the overlay surface, at the overlay's radius (A.4.3). Its edge marks
+            where it ends, so it takes the strong border at a boundary's width (A.6). --%>
       <ul
         :if={@offers != []}
         id={"#{@id}-offers-#{@key}"}
@@ -392,16 +388,14 @@ defmodule PluteusWeb.Surfaces.Correction do
       else: Enum.join(ids, " ")
   end
 
-  # A chip is known by whom it holds, so taking one off leaves the next with its own
-  # identity rather than the one removed (§17.7): an agent by its identifier, and one the
+  # A chip is known by whom it holds (§17.7): an agent by its identifier, and one the
   # household names for the first time by that name.
   defp held_as(%{id: id}) when is_binary(id), do: id
 
   defp held_as(%{id: nil, name: name}),
     do: "new-" <> (name |> String.downcase() |> String.replace(~r/[^\p{L}\p{N}]+/u, "-"))
 
-  # A release's name is not only ever its tags': matching names a release too, so where
-  # its name came from is not stated as theirs.
+  # A release's name is not only ever its tags'. Matching names a release too.
   defp from_words(kind, field, draft, corrected, files) do
     cond do
       not unchanged?(field, draft) ->
@@ -518,8 +512,7 @@ defmodule PluteusWeb.Surfaces.Correction do
 
   @doc """
   What a field finding someone says it found: nothing until something is typed, then how
-  many were found, whether the name can be added as someone new, and how to reach them —
-  since a list appearing is not something a person who cannot see it learns of otherwise.
+  many were found, whether the name can be added as someone new, and how to reach them.
   """
   @spec found_in_words(kind(), atom(), String.t(), [map()]) :: String.t()
   def found_in_words(_kind, _field, "", _offers), do: ""
