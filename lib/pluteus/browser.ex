@@ -5,36 +5,26 @@ defmodule Pluteus.Browser do
   Development tooling. Nothing supervises it, nothing in the application calls it, and no
   surface depends on it existing.
 
-  ## Why this exists rather than a dead render
+  ## What it checks
 
-  [spec-10] §17.7 names four obligations that "are broken by that mechanism and by nothing
-  else, and they are invisible to automated checks and to sighted people using a pointer"
-  — the mechanism being the patched live document. A dead render is an automated check, so
-  the thing that breaks them is the thing a dead render cannot show. Focus after a patch,
-  a live region's second announcement of an unchanged message, and whether a collection
-  moves as its images arrive are answerable in a browser and nowhere else.
-
-  The same is true of the ordinary case: a page that renders wrongly, or a navigation that
-  crashes and recovers by reloading, leaves a green suite behind it.
+  [spec-10] §17.7 names four obligations broken by the patched live document. They are
+  invisible to automated checks and to sighted people using a pointer. Focus after a
+  patch, a live region's second announcement of an unchanged message, and whether a
+  collection moves as its images arrive are checked in a browser. A page that renders
+  wrongly, or a navigation that crashes and recovers by reloading, leaves a green suite.
 
   ## What it speaks
 
-  W3C WebDriver, which is HTTP and JSON, to the `chromedriver` the image installs beside
-  the browser it drives. That is the whole reason there is no dependency here: `:inets`
-  and Jason are already the application's, so a driver library would add a tree to do what
-  `request/3` does.
+  W3C WebDriver, over HTTP and JSON, to the `chromedriver` the image installs beside the
+  browser it drives. It uses `:inets` and Jason, which the application already depends on.
 
-  Every call raises on anything but the status it expects. A browser that did not start, a
-  session that was refused and a script that threw are each a thing to be told about
-  rather than a nil to carry forward.
+  Every call raises on any status other than the one it expects.
 
   ## What a page needs before it will render
 
-  Two cookies and no headers, which is a property of the development proxy rather than of
-  this module. The proxy injects the forward-auth secret into every request it passes and
-  reads `pluteus_dev_subject` to decide whose identity to assert, and §4.4 makes the
-  surface a declaration the device carries in `pluteus_surface`. So `open/2` sets those
-  two and the request that arrives is indistinguishable from a person's.
+  The development proxy injects the forward-auth secret into every request it passes and
+  reads the `pluteus_dev_subject` cookie to decide whose identity to assert. The surface is
+  declared in the `pluteus_surface` cookie (§4.4). `open/2` sets both.
 
   A cookie cannot be set for a domain the browser has not visited, so `open/2` loads the
   origin, sets them, and loads the path.
@@ -52,14 +42,11 @@ defmodule Pluteus.Browser do
   @doc """
   Starts a browser and opens `path` on `origin` as a principal on a declared surface.
 
-  `width` and `height` are the viewport, because what a surface does at 390px is a
-  different answer from what it does at 1280 and §9.3's rail becomes a tab bar between
-  them.
+  `width` and `height` set the viewport.
 
-  The viewport is set through the DevTools protocol rather than left to the window, since
-  Chromium will not draw a window narrower than 500px and says nothing when it widens one.
-  The width §4.2 holds the interface complete at is 320, so a viewport the browser did not
-  draw raises rather than being measured as though it had.
+  The viewport is set through the DevTools protocol, since Chromium will not draw a window
+  narrower than 500px and says nothing when it widens one. A viewport the browser did not
+  draw raises.
   """
   @spec open(String.t(), keyword()) :: t()
   def open(url, options \\ []) do
@@ -171,8 +158,7 @@ defmodule Pluteus.Browser do
   @doc """
   Evaluates JavaScript in the page and answers with what it returned.
 
-  The script's own `return` is what comes back, so a measurement is taken in the page
-  rather than inferred from its markup.
+  The script's `return` value is returned.
   """
   @spec evaluate(t(), String.t(), [term()]) :: term()
   def evaluate(%{session: session}, script, arguments \\ []) do
@@ -259,8 +245,7 @@ defmodule Pluteus.Browser do
   @doc """
   What the document is focusing, as `{tag, id}`.
 
-  §17.7's assertion point: after a patch the answer must be the nearest surviving sibling
-  rather than the body, and only the document knows.
+  After a patch the answer is the nearest surviving sibling, not the body (§17.7).
   """
   @spec focused(t()) :: {String.t(), String.t()}
   def focused(browser) do
@@ -329,16 +314,12 @@ defmodule Pluteus.Browser do
   end
 
   @doc """
-  Whatever the page logged, which is where a client-side failure says so.
+  Whatever the page logged.
 
-  Not what the live-reload frame logged. In development Phoenix loads an iframe that
-  echoes the whole server log to the console, and that is a different document's — so a
-  page that said nothing would report hundreds of messages and the one line worth reading
-  would be somewhere among them.
+  The live-reload frame's messages are not included. It is a different document, and in
+  development it echoes the server log to the console.
   """
-  # The session asks for the browser log in its capabilities, so a driver that does not
-  # offer it has not done what it was asked, and that raises rather than reading as a page
-  # that said nothing.
+  # Raises if the driver does not offer the browser log that the session requested.
   @spec console(t()) :: [String.t()]
   def console(%{session: session}) do
     types = request(:get, "/session/#{session}/se/log/types", nil)
