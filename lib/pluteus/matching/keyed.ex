@@ -118,11 +118,10 @@ defmodule Pluteus.Matching.Keyed do
   as the System principal. `conclude` writes what a record's answer licenses and answers
   the state it leaves the record in.
 
-  A record about a res in the bin is not due: the catalog does not hold what its answer is
-  about, and an equation that recycled it has given what it held to the res it was equated
-  with. The record keeps its answer, and is due again if the res is restored. An equation
-  one record licenses may recycle the res a later one in the same pass is about, so each
-  is asked about again at its turn, and answers `:waiting`.
+  A record about a res in the bin is not due. The record keeps its answer, and is due again
+  if the res is restored. An equation one record licenses may recycle the res a later one
+  in the same pass is about; that record is checked again at its turn and answers
+  `:waiting`.
   """
   @spec apply_due(String.t(), pos_integer(), (MatchRecord.t() -> atom())) ::
           [{Ecto.UUID.t(), term()}]
