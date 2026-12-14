@@ -3,8 +3,7 @@ defmodule Pluteus.Corpus.Repo.Migrations.RecordWhichSnapshotOfACorpusIsHeld do
 
   # spec-05 §5.6: every corpus records the date of the data it holds, and every match drawn
   # from one records that snapshot. §5.7: a fetched snapshot is verified before anything
-  # reads it, and the one in use stays in use until its successor is verified and imported,
-  # so a snapshot moves through states rather than appearing whole.
+  # reads it, and the one in use stays in use until its successor is verified and imported.
   def change do
     create table(:corpus_snapshots) do
       add :corpus, :text, null: false
@@ -17,8 +16,8 @@ defmodule Pluteus.Corpus.Repo.Migrations.RecordWhichSnapshotOfACorpusIsHeld do
       timestamps(type: :utc_datetime_usec)
     end
 
-    # One snapshot of one corpus per date the publisher states, so a fetch that runs twice
-    # meets the row the first one made.
+    # One snapshot of one corpus per date the publisher states. A second fetch of the same
+    # date finds the row the first one made.
     create unique_index(:corpus_snapshots, [:corpus, :stated_on])
 
     create constraint(:corpus_snapshots, :snapshot_state_is_known,
