@@ -1,7 +1,6 @@
 defmodule Pluteus.MusicFixtures do
   @moduledoc """
-  A small music library, placed and normalized by the real pipeline, and a
-  client key to reach it on the OpenSubsonic surface.
+  A small music library, placed and normalized by the real pipeline.
 
   "Kind of Blue" holds two tracks credited to "Miles Davis" as album artist:
   "So What" with a picture embedded and an LRC lyrics companion, and "Freddie
