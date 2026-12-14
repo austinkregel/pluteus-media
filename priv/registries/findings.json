@@ -355,6 +355,24 @@
       "happened": "The file has an ID3 tag at its start, and the tag could not be read, so no identifiers were taken from it.",
       "remedy": "matched"
     },
+    "subtitles_not_read": {
+      "title": "Subtitles could not be read out of a file",
+      "attempted": "Reading the subtitles of a video",
+      "happened": "The video tool stopped with an error before it had read this subtitle track, so it cannot be shown. The file itself is unchanged.",
+      "remedy": "made"
+    },
+    "subtitles_not_understood": {
+      "title": "Subtitles are written in a way that could not be followed",
+      "attempted": "Reading the subtitles of a video",
+      "happened": "The subtitle track was read, and a line of it is not written the way its format requires, so it cannot be shown. The file itself is unchanged.",
+      "remedy": "made"
+    },
+    "subtitles_not_utf8": {
+      "title": "The characters of some subtitles could not be read",
+      "attempted": "Reading the subtitles of a video",
+      "happened": "The subtitles are not written in the character encoding this library reads, so they cannot be shown. The file itself is unchanged.",
+      "remedy": "made"
+    },
     "text_has_no_layout": {
       "title": "A text has no pages to place its words on",
       "attempted": "Finding where each word sits on a page",
