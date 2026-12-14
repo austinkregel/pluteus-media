@@ -4,8 +4,8 @@ defmodule Pluteus.Listening.Facts do
   who wrote and who read it, when it was issued, what is known of its bytes, what they are
   held as and in, and where the requesting principal stopped.
 
-  Gathered for the page rather than per band, so the surface costs a fixed number of
-  queries whatever the reading's length or the number of files it is held in.
+  Gathered for the page as a whole. The number of queries does not depend on the reading's
+  length or on the number of files it is held in.
   """
 
   import Ecto.Query, only: [from: 2, subquery: 1]
@@ -71,8 +71,8 @@ defmodule Pluteus.Listening.Facts do
 
   # The state the line says where it holds no credit or no date (spec-10 §5.2): what a
   # person asserted about the field, then a failure at the current tool version, and
-  # otherwise *unknown* — the files' tags were read at placement and stated none. A date
-  # asserted about the copy being read outranks one asserted about the work.
+  # otherwise *unknown*. A date asserted about the copy being read outranks one asserted
+  # about the work.
   defp absent(work_id, borne) do
     evidence = Absence.for_res([work_id, borne])
     for_work = Map.fetch!(evidence, work_id)
@@ -89,8 +89,7 @@ defmodule Pluteus.Listening.Facts do
   end
 
   @doc """
-  Whether the reading's author and its reader are the same people, which is said once as
-  "Written and read by" rather than as two lines naming everyone twice.
+  Whether the reading's author and its reader are the same people.
   """
   @spec read_by_its_authors?([%{role: atom(), agents: [agent()]}]) :: boolean()
   def read_by_its_authors?(credits) do
@@ -102,9 +101,8 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # spec-04 §6.9 credits the author on the text and the narrator on the reading of it, so
-  # both levels are read. Each role keeps its people in the order they are credited in, and
-  # a role a member corrected is read as the member said it.
+  # Both levels are read (spec-04 §6.9). Each role keeps its people in credit order. A role
+  # a member corrected is read as the member said it.
   defp credits(work_id, profile) do
     in_force =
       Repo.all(
@@ -132,9 +130,8 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # Who published the reading (LRM-R7), by the names they are known by: placement records
-  # the publisher its files' tags name on the reading's manifestation, and a publisher a
-  # member named outranks it.
+  # Who published the reading (LRM-R7), by the names they are known by. Placement records
+  # the publisher the files' tags name; a publisher a member named outranks it.
   defp issuers(borne, profile) do
     agents = Catalog.in_force(borne, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
@@ -143,7 +140,7 @@ defmodule Pluteus.Listening.Facts do
   end
 
   # The earliest date any of its containers stated, as its year where it has one and as
-  # stated where it does not: a date known only to a decade has no year to be said as.
+  # stated where it does not.
   defp issued(work_id) do
     stated =
       Repo.one(
@@ -162,7 +159,7 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # A reading's position is a time, which §13.2 fixes for the category.
+  # A reading's position is a time (§13.2).
   defp stopped(principal_id, borne, device_id) do
     case Stopped.of(principal_id, borne, device_id) do
       nil ->
@@ -173,8 +170,8 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # The bytes as they arrived, in the order they are read in: what §16.2's standing is
-  # about and what the probe read. A recycled or purged copy holds nothing any more.
+  # The bytes as they arrived, in reading order. A recycled or purged copy is excluded
+  # (§16.2).
   defp acquired(borne) do
     Repo.all(
       from a in Asset,
@@ -190,10 +187,9 @@ defmodule Pluteus.Listening.Facts do
     )
   end
 
-  # Each distinct way the files are encoded, in a person's words: the codec, the bit rate
-  # where the probe read one, the sampling rate and the channels. A reading held in ten
-  # files encoded alike is held as one thing, and since a bit rate differs from file to
-  # file its files are said as the range they span.
+  # Each distinct encoding, in words a person reads: the codec, the bit rate where the probe
+  # read one, the sampling rate and the channels. A bit rate that differs between files is
+  # given as the range they span.
   defp held_as([]), do: []
 
   defp held_as(acquired) do
@@ -222,8 +218,7 @@ defmodule Pluteus.Listening.Facts do
   defp range(same, same), do: "#{same} kbps"
   defp range(low, high), do: "#{low}–#{high} kbps"
 
-  # Bytes that were read and carry no audio are no reading, and raise rather than being
-  # described as nothing.
+  # Bytes that carry no audio stream raise.
   defp encoded(probe) do
     stream =
       Enum.find(Map.get(probe, "streams", []), &(&1["codec_type"] == "audio")) ||
