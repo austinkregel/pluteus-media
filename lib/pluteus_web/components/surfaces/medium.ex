@@ -9,6 +9,8 @@ defmodule PluteusWeb.Surfaces.Medium do
 
   use PluteusWeb, :html
 
+  alias Pluteus.Continuity.Registry, as: Continuity
+  alias Pluteus.Playback
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
   @doc """
@@ -123,33 +125,61 @@ defmodule PluteusWeb.Surfaces.Medium do
   The position slider sits outside the toolbar (A.9.4): a slider consumes the arrow keys
   a toolbar navigates with. Each control is disabled until the hook reaches the medium
   and enables it, so one that cannot act never looks as though it can (§17.3).
+
+  Identified by the res it plays, so a page moving from one episode to the next gets
+  controls of that episode's own rather than the last one's with its length and its frames
+  still on them, while the element and the stage around it stay where they are.
+
+  The parts travel as data because a holding in several files is one sequence: a position
+  is against the whole, which no single source can express.
   """
   attr :medium, :string, required: true
+  attr :res, :string, required: true, doc: "the manifestation a position is reported against"
+  attr :parts, :list, required: true, doc: "the files in order, as `Pluteus.Playback` answers"
+  attr :from, :any, default: nil, doc: "where the holding begins in what carries it"
+  attr :to, :any, default: nil, doc: "where the holding ends in what carries it"
+  attr :at, :integer, default: 0, doc: "where in the holding it is opened"
+  attr :starting?, :boolean, default: false, doc: "whether a person asked for it to play"
   attr :extent, :any, required: true
   attr :marks, :list, default: []
   attr :trickplay, :any, default: nil
 
   def controls(assigns) do
-    assigns = assign(assigns, :seek, Surfaces.seek_intervals())
+    assigns =
+      assigns
+      |> assign(:seek, Surfaces.seek_intervals())
+      |> assign(:steps, Surfaces.seek_granularity("millisecond"))
+      |> assign(:interval, Continuity.reporting_interval_ms())
 
     ~H"""
     <div
-      id="player-transport"
+      id={"player-transport-#{@res}"}
       phx-hook="Player"
       phx-update="ignore"
       data-medium={@medium}
+      data-parts={sources(@parts)}
+      data-from={@from}
+      data-to={@to}
+      data-at={@at}
+      data-starting={to_string(@starting?)}
+      data-interval={@interval}
       data-back={@seek.back}
       data-forward={@seek.forward}
-      class="flex shrink-0 flex-col gap-3"
+      data-small={@steps["small"]}
+      data-large={@steps["large"]}
+      class={[
+        "flex shrink-0 flex-col gap-3",
+        "in-[:fullscreen]:rounded-md in-[:fullscreen]:bg-surface-overlay in-[:fullscreen]:p-3"
+      ]}
     >
       <%!-- A timeline runs as time does, from the start at the left, whatever the
             direction of the words around it ([spec-10] §7). --%>
       <div dir="ltr" class="flex items-center gap-3">
         <span
           id="player-elapsed"
-          class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted"
+          class="w-16 shrink-0 text-end font-mono text-caption text-on-surface-muted"
         >
-          {clock(0)}
+          {clock(@at)}
         </span>
 
         <div class="relative flex grow items-center">
@@ -159,9 +189,10 @@ defmodule PluteusWeb.Surfaces.Medium do
             id="player-position"
             min="0"
             max={@extent || 0}
-            value="0"
+            step="1000"
+            value={@at}
             disabled
-            aria-valuetext={spoken(0, @extent)}
+            aria-valuetext={spoken(@at, @extent)}
             class="min-h-target-touch w-full accent-fill-solid"
           />
 
@@ -199,7 +230,7 @@ defmodule PluteusWeb.Surfaces.Medium do
 
         <span
           id="player-remaining"
-          class="w-12 shrink-0 font-mono text-caption text-on-surface-muted"
+          class="w-16 shrink-0 font-mono text-caption text-on-surface-muted"
         >
           {clock(@extent)}
         </span>
@@ -295,6 +326,19 @@ defmodule PluteusWeb.Surfaces.Medium do
       </div>
     </div>
     """
+  end
+
+  @doc """
+  The files a holding is played from, in order, as a hook reads them: where each is served
+  from and how long it runs.
+  """
+  @spec sources([Playback.part()]) :: String.t()
+  def sources(parts) do
+    Jason.encode!(
+      for part <- parts do
+        %{src: ~p"/assets/#{part.asset_id}/content", duration_ms: part.duration_ms}
+      end
+    )
   end
 
   @doc """
