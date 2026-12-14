@@ -4,15 +4,13 @@ defmodule Mix.Tasks.Pluteus.Probes.Record do
   @moduledoc """
   Puts each placed holding's probe where a surface looks for it.
 
-  spec-04 §6.1 makes a derivation's input the res whose bytes it read, which for a probe
-  is the asset. A holding placed before that was so carries its reading against the
-  manifestation instead: a true reading that nothing asks about, so [spec-10] §11.2's
-  box is reserved at §20's assumed shape for the category rather than at the holding's
-  own, and a grid of photographs is drawn as though every one of them were the same
-  shape.
+  spec-04 §6.1: a derivation's input is the res whose bytes it read, which for a probe is
+  the asset. A holding placed earlier has its reading recorded against the manifestation
+  instead. Its box is then reserved at §20's assumed shape for the category (spec-10
+  §11.2), so a grid of photographs is drawn with one shape.
 
-  This reads the probe already on each acquisition, through placement's own path. A
-  holding already recorded is left as it is, so it can be run after any ingest.
+  This reads the probe on each acquisition, through placement's own path. A holding
+  already recorded is left as it is.
   """
 
   use Mix.Task
