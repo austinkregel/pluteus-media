@@ -2,12 +2,11 @@ defmodule Pluteus.Ingest.Affects do
   @moduledoc """
   What each of many findings is about, said as the things a person would recognise.
 
-  A finding is recorded against whatever its stage was working on, and that is rarely
-  something a person has a page for: an acquisition record, an analysis input that is a
-  stream inside a container, the asset one part of a reading was held in. Each is brought
-  back to the holding it belongs to, which is what a person can open and act on. Where
-  nothing is held for it — a file that never became a holding, bytes that outlived their
-  record, a corpus — it is said as that instead.
+  A finding is recorded against whatever its stage was working on: an acquisition record,
+  an analysis input that is a stream inside a container, or the asset one part of a
+  reading was held in. Each is mapped to the holding it belongs to. Where no holding
+  exists (a file that never became a holding, bytes whose record is gone, a corpus), the
+  answer names that instead.
 
   ## What an answer is
 
@@ -23,14 +22,11 @@ defmodule Pluteus.Ingest.Affects do
     * `{:artist, musicbrainz_id}` — an artist a corpus names that the catalogue does not.
     * `{:gone, res_id}` — something the finding names that the catalogue no longer holds.
 
-  The last is stated rather than dropped: a finding about a holding since purged still
-  says what happened to it, and a list that left it out would say the finding was about
-  nothing.
+  A finding about a holding that has since been purged is `{:gone, res_id}`.
 
   ## A fixed number of queries
 
-  A pass that could not do one thing to two hundred files records two hundred findings,
-  so this asks about them together: a query per kind of subject, whatever the count.
+  Queries are issued per kind of subject, not per finding.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -75,9 +71,8 @@ defmodule Pluteus.Ingest.Affects do
   end
 
   @doc """
-  What each of many digital items is to a person: the holding it belongs to, or something
-  the catalogue no longer holds. Keyed by the item, in a fixed number of queries whatever
-  the count.
+  What each digital item belongs to: the holding it is part of, or `{:gone, res_id}` where
+  the catalogue no longer holds it. Keyed by the item.
   """
   @spec items([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => affected()}
   def items(item_ids) do
@@ -122,16 +117,15 @@ defmodule Pluteus.Ingest.Affects do
     placed ++ named ++ input ++ named_in(finding.detail)
   end
 
-  # What a finding's detail names as well as its subject: the releases a companion's
-  # folder produced, which it could describe any of, and the series a place was taken in.
+  # What a finding's detail names besides its subject: the releases a companion's folder
+  # names, and the series a place was taken in.
   defp named_in(detail) do
     List.wrap(detail["releases"]) ++ List.wrap(detail["serial_manifestation_id"])
   end
 
-  # A file that never became a holding, or whose holding is gone, is said as it arrived:
-  # the name the household gave it is the one thing about it still recorded.
+  # A file with no holding, or whose holding is gone, is named by its inbox path.
   #
-  # A file in a library root is said by its path there whatever became of it.
+  # A file in a library root is named by its path there, whatever became of it.
   defp arrived(finding, acquisitions, held) do
     case acquisitions[finding.acquisition_id] do
       nil ->
