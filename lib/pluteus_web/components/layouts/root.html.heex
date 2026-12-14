@@ -11,20 +11,17 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
     <script>
-      // Annex A.10.1's context attributes. Two are recorded per modifier — the
-      // resolved value and the person's intent — so that "follow the system" is a
-      // third state rather than a lost one. Inline and ahead of the body, because an
-      // attribute written after the first paint is a flash of the wrong theme.
+      // Annex A.10.1's context attributes. Each modifier records its resolved value and
+      // the person's intent, and "system" is an intent of its own.
       //
-      // A browser refusing site data throws on the first read here and nothing below
-      // runs: what the server rendered stays on the root, and where it rendered nothing
-      // the generated stylesheet's `prefers-color-scheme`, `prefers-contrast` and
-      // `prefers-reduced-motion` queries are what answers, which is why they exist.
+      // If the browser refuses site data, the first read here throws and nothing below
+      // runs. The server-rendered attributes stay on the root. Where the server rendered
+      // nothing, the stylesheet's `prefers-color-scheme`, `prefers-contrast` and
+      // `prefers-reduced-motion` queries answer.
       //
-      // Where the server named a principal's intent, that is what this follows.
-      // `localStorage` is then the carrier for a page with nobody signed in and for
-      // `distance`, which spec-10 §4.4 records with the device — never for a preference
-      // §14.5 makes one person's.
+      // A server-named intent is followed. Otherwise `localStorage` holds the choice, for
+      // a page with nobody signed in and for `distance` (spec-10 §4.4). Preferences that
+      // §14.5 makes one person's are not stored there.
       (() => {
         // Each modifier that has a system signal, with the context its query means
         // and the context its absence means.
@@ -49,27 +46,21 @@
         const key = (modifier) => `pluteus:${modifier}`;
         const modifiers = Object.keys(defaults);
 
-        // The modifiers the server holds an intent for. It names them, so nothing here
-        // decides which belong to the person and which to the device.
+        // The modifiers the server holds an intent for.
         const stored = new Set((root.dataset.stored || "").split(" ").filter(Boolean));
 
         // The modifiers §4.4 makes a declaration of the device's. The server renders them.
         const declared = new Set((root.dataset.declared || "").split(" ").filter(Boolean));
 
-        // Read once, before anything below writes an attribute: `apply` writes these same
-        // names, and reading them later would return whatever it had just put there.
+        // Read before `apply` writes these attributes.
         const intents = {};
         modifiers.forEach((modifier) => {
           const rendered = root.getAttribute(`data-${modifier}-intent`);
           if (rendered) intents[modifier] = rendered;
         });
 
-        // A stored modifier never reads this browser's own key. That key is the device's
-        // carrier — what someone chose here before the proxy named anybody — and on a
-        // shared browser it is equally the last person's, which §14.5 forbids applying to
-        // this one. It is left alone rather than removed: it is not this principal's to
-        // store and not this principal's to destroy, and it is what answers again once
-        // nobody is signed in.
+        // A stored modifier does not read this browser's key. The key is left in place; it
+        // answers again once nobody is signed in.
         const intentOf = (modifier) =>
           intents[modifier] ||
           (stored.has(modifier) ? null : localStorage.getItem(key(modifier))) ||
@@ -93,8 +84,7 @@
 
         modifiers.forEach(apply);
 
-        // A system preference changing mid-session moves the resolved value without
-        // touching the intent, which is the whole reason the two are separate.
+        // A system preference change moves the resolved value and leaves the intent.
         Object.entries(systems).forEach(([modifier, [query]]) => {
           window.matchMedia(query).addEventListener("change", () => apply(modifier));
         });
@@ -104,10 +94,8 @@
           if (modifiers.includes(modifier)) apply(modifier);
         });
 
-        // A stored modifier's choice goes to the store and nowhere else. The page moves
-        // first so the control answers the press at once, and moves back if the store
-        // refuses: a control left showing a context that was never written would be
-        // reporting a preference this person does not have.
+        // A stored modifier's choice goes to the store. The page updates first; if the store
+        // refuses, the page moves back.
         const persist = (modifier, context, previous) =>
           fetch("/preferences", {
             method: "PUT",
@@ -121,14 +109,10 @@
             throw new Error(`${modifier} was not stored: ${response.status}`);
           });
 
-        // A declaration is recorded with the device by a request, and the page is reloaded
-        // to be drawn under it. The modifier is the parameter name and not the path:
-        // §4.4 gives the declaration one address, and a surface is not a res, so there
-        // is no per-modifier route for this to reach.
+        // A declaration is posted to `/surface`, and the page is reloaded. The modifier is
+        // the parameter name (§4.4).
         //
-        // The return carries the search as well as the path. A narrowing lives in the
-        // query, so returning to the path alone would answer a declaration made from a
-        // narrowed surface by discarding the narrowing.
+        // `return_to` carries the query string as well as the path.
         const declare = (modifier, context) => {
           const token = document.querySelector("meta[name='csrf-token']").content;
           const body = new URLSearchParams({
