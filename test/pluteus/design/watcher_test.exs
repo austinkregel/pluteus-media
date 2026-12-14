@@ -40,7 +40,7 @@ defmodule Pluteus.Design.WatcherTest do
       File.write!(path(), String.replace(original, ~s("#101113"), ~s("#0d0e10")))
 
       assert Tokens.resolve!("base.grey.01")["hex"] == before,
-             "the cache is what this test exists to be about; it did not hold the value"
+             "the cached value changed when the file did, without `Tokens.forget/0`"
 
       Tokens.forget()
 
