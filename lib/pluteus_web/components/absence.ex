@@ -5,23 +5,14 @@ defmodule PluteusWeb.Absence do
 
   §5.3: an absence is rendered "in the place the value would have gone, in words, as an
   assertion" — never a dash, a blank cell, a zero, an epoch date or a synthesised value,
-  and never conveyed by emptiness, because an empty cell is indistinguishable from a cell
-  that failed to render.
+  and never conveyed by emptiness.
 
-  One module holds the words because §5.2's own point is that the states are different
-  facts and an interface that renders them alike tells the household something false. Two
-  surfaces wording one state differently would be the same failure arriving by a longer
-  route: a reader cannot learn a vocabulary that changes per page.
-
-  A state with no words raises rather than rendering as nothing. A.8.8 makes that an
-  invariant rather than a convention — the state may never be left unset — and
-  `Pluteus.Representation.Field` is where the set of states is fixed, so a state added
-  there and not worded here fails loudly the first time a surface meets it.
+  A state with no words raises. The set of states is fixed in
+  `Pluteus.Representation.Field`.
   """
   use PluteusWeb, :html
 
-  # §5.2's seven absences. *Held* is not among them: it is the value being there, and
-  # A.8.8 gives it no marker for the same reason.
+  # §5.2's seven absences. *Held* has no words and no marker (A.8.8).
   @words %{
     "not_held" => "not held",
     "not_yet_examined" => "not yet examined",
@@ -65,8 +56,7 @@ defmodule PluteusWeb.Absence do
   @doc """
   The words a state is said in.
 
-  Raises where a state has none, which is what makes an unworded state a loud failure
-  rather than a surface that renders nothing in the value's place.
+  Raises where a state has none.
   """
   @spec words(String.t()) :: String.t()
   def words(state), do: Map.fetch!(@words, state)
@@ -91,10 +81,8 @@ defmodule PluteusWeb.Absence do
   An absence, in words, in the place the value would have gone, under A.8.8's marker for
   its state.
 
-  Muted rather than hidden: it is the value's own place and it reaches assistive
-  technology as content, which §5.3 requires of it. The marker goes with the words
-  wherever they go, because A.8.8 makes every state but *held* marked — and *not yet
-  examined* above all, which would otherwise read as a value never computed.
+  Muted, not hidden: it is in the value's place and reaches assistive technology as
+  content (§5.3). The marker goes with the words; A.8.8 marks every state but *held*.
   """
   attr :state, :string, required: true
   attr :class, :any, default: nil
@@ -111,9 +99,8 @@ defmodule PluteusWeb.Absence do
   A field as the wire carries it: its value where it is held, its absence in words where
   it is not.
 
-  The held value is the caller's to render, because formatting one is a property of what
-  the field holds rather than of absence. The slot is only reached where the state is
-  held, so a caller may format a value without guarding for its absence.
+  The held value is rendered by the caller. The slot is reached only where the state is
+  held.
 
   ## Examples
 
