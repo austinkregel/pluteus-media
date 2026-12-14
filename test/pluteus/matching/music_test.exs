@@ -687,7 +687,7 @@ defmodule Pluteus.Matching.MusicTest do
 
   # Who a song is by, as the music surfaces read it.
   defp performers(acquisition_id) do
-    [song] = Library.songs([manifestation(acquisition_id)], %Profile{})
+    [{song, _album}] = Library.songs([manifestation(acquisition_id)], %Profile{})
     Enum.map(song.artists, & &1.name)
   end
 
