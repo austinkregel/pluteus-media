@@ -2,15 +2,13 @@ defmodule Pluteus.Ingest.Document do
   @moduledoc """
   Reads a metadata document's fields as embedded tags (spec-04 §5, §6.3).
 
-  The document comes from the inbox, so it is hostile input and spec-04 §11 governs it.
-  `Pluteus.Xml` holds what that means for any document from outside; what this adds is
-  that **no tree is built**. A flat map of the root's own fields is all §6.3 reads, so a
-  document declaring a million elements costs a million events and no records.
+  The document comes from the inbox and is untrusted input (spec-04 §11). `Pluteus.Xml`
+  handles untrusted documents. This module builds no tree. It keeps a flat map of the
+  root's own fields, which is all §6.3 reads.
 
-  There is no schema and no field vocabulary. A field is whatever the document's root
-  carries, named as the document names it, and §6.3 decides what any of it means. A
-  document whose root carries structure rather than a value contributes nothing, since a
-  tag is a value.
+  No schema or field vocabulary is applied. A field is whatever the root carries, named as
+  the document names it. §6.3 decides what it means. A root that carries structure rather
+  than a value contributes no fields.
   """
 
   alias Pluteus.Xml
@@ -36,10 +34,8 @@ defmodule Pluteus.Ingest.Document do
     end
   end
 
-  # The root is depth 1 and its own children are depth 2, which are the fields. Anything
-  # deeper is structure the root holds rather than a value it states, and opening one
-  # abandons the field it sits inside so that a parent holding elements contributes
-  # nothing.
+  # The root is depth 1; its children at depth 2 are fields. Opening an element deeper than
+  # that clears the enclosing field, so a field holding elements contributes nothing.
   defp accumulate({:startElement, _uri, name, _qname, _attributes}, _location, state) do
     depth = state.depth + 1
 
