@@ -230,9 +230,8 @@ defmodule Pluteus.Consumption do
   One place in a queue: the res, and the grouping it was queued from.
 
   [spec-10] §12.3 requires the second be recorded rather than inferred, so an entry is a
-  pair and never a bare identifier. `queued_from` is nil for an entry queued on its own,
-  which is what there is to record about one — and is what the OpenSubsonic surface
-  supplies, since spec-07 §6.5's request carries no grouping.
+  pair and never a bare identifier. `queued_from` is nil for an entry queued on its own.
+  The OpenSubsonic surface supplies nil, since spec-07 §6.5's request carries no grouping.
   """
   @type entry :: %{res_id: Ecto.UUID.t(), queued_from: Ecto.UUID.t() | nil}
 
@@ -305,9 +304,9 @@ defmodule Pluteus.Consumption do
   @doc """
   Records how far into its current entry the principal's queue has reached.
 
-  Separate from `save_play_queue/5` so that moving a position does not rewrite a list
-  nobody touched. It advances with the resume record (spec-01 §11.4), which is the same
-  fact kept for spec-07 §6.5's purpose, or the two disagree.
+  Writes only the position, not the entries (see `save_play_queue/5`). It advances with
+  the resume record (spec-01 §11.4), which is the same fact kept for spec-07 §6.5's
+  purpose; the two must not disagree.
   """
   @spec reached(Ecto.UUID.t(), non_neg_integer(), Ecto.UUID.t()) :: :ok | {:error, :no_queue}
   def reached(principal_id, position_ms, device_id) do
@@ -336,10 +335,8 @@ defmodule Pluteus.Consumption do
   Sets a bookmark, which is the principal's resume position with a comment
   (spec-07 §6.5).
 
-  **No threshold is applied.** [spec-10] §13.2's floor and ceiling are what a
-  reporting *session* is weighed by; a bookmark is a person's explicit act, and
-  discarding one for being near the start would silently drop what they asked to
-  keep.
+  **No threshold is applied.** [spec-10] §13.2's floor and ceiling weigh a reporting
+  *session*. A bookmark is kept whatever its position.
   """
   @spec bookmark(
           Ecto.UUID.t(),
