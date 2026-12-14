@@ -27,12 +27,13 @@ defmodule PluteusWeb.BrowserDeviceTest do
       assert answered.resp_cookies[Device.cookie()].value == device.id
     end
 
-    test "the credential carries no key, so no key can reach it", %{conn: conn} do
-      # A browser authenticates through the proxy. A credential with a key would be a
-      # second way in that nobody minted and nobody could revoke knowingly.
+    test "the credential holds no app password, so none can reach it", %{conn: conn} do
+      # A browser authenticates through the proxy. An app password on its credential would
+      # be a second way in that nobody made and nobody could revoke knowingly.
       get(conn, ~p"/everything")
 
-      assert [%DeviceCredential{key_digest: nil, revoked_at: nil}] = Repo.all(DeviceCredential)
+      assert [%DeviceCredential{password_digest: nil, password_sealed: nil, revoked_at: nil}] =
+               Repo.all(DeviceCredential)
     end
 
     test "the same browser returning is the same device", %{conn: conn} do
