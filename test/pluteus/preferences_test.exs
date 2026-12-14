@@ -4,9 +4,9 @@ defmodule Pluteus.PreferencesTest do
   are not household-visible, and disclose a disability as a play history discloses a
   taste.
 
-  What is asserted here is that the store keeps that guarantee by its shape rather
-  than by a check — there is no function taking one principal and answering another's
-  — and that §20's rule holds: a value the registry omits cannot reach a row.
+  The store keeps that guarantee by its shape rather than by a check — there is no
+  function taking one principal and answering another's — and §20's rule holds: a value
+  the registry omits cannot reach a row.
   """
 
   use Pluteus.DataCase, async: true
@@ -54,7 +54,7 @@ defmodule Pluteus.PreferencesTest do
 
     test "§9.2's seven modes are each hideable, and nothing else is" do
       # §9.2 fixes the modes, so the key set is closed and a mode without a key would
-      # be one a principal cannot hide. Continue is among them deliberately: the
+      # be one a principal cannot hide. Continue is among them: the
       # section calls it "the most-used entry point in a household media system", and
       # a person may still not want it.
       modes = ~w(continue recently_added people places time sets everything)
