@@ -1,9 +1,8 @@
 defmodule Pluteus.Ingest.RegistryTest do
   @moduledoc """
-  The media type a format is served as (spec-07 §4.4). The formats here are
-  those a real library was found to hold: PRONOM distinguishes versions of a
-  format and codecs within a container, and each identifier it reports must be
-  mapped or the bytes are served as an unknown stream.
+  The media type a format is served as (spec-07 §4.4). PRONOM reports versions of a
+  format, and codecs within a container. Each identifier it reports must be mapped,
+  or the bytes are served as an unknown stream.
   """
 
   use ExUnit.Case, async: true
@@ -37,9 +36,7 @@ defmodule Pluteus.Ingest.RegistryTest do
 
   describe "the registry's vocabularies are the schema's" do
     test "every essence and class the registry admits is one a holding can be recorded as" do
-      # The registry maps its strings to atoms written out as literals rather than converted,
-      # so the atoms exist whenever this module does. Written out they could drift from the
-      # column's own vocabulary, which is what this refuses.
+      # The registry's atoms are literals, so they exist whenever this module does.
       %{essences: essences, classes: classes} = Registry.vocabularies()
 
       assert Enum.sort(essences) == Enum.sort(Acquisition.essences())
@@ -100,21 +97,18 @@ defmodule Pluteus.Ingest.RegistryTest do
     end
 
     test "34. a photographic edit sidecar is a companion, never a document" do
-      # Each names an edit made to the photograph beside it and holds none of the
-      # image itself, so placing one as a document of its own would catalogue a
-      # description as a holding.
+      # Each names an edit made to the photograph beside it and holds none of the image.
       assert Registry.companion_kind("IMG_0001.pp3") == "metadata"
       assert Registry.companion_kind("IMG_0001.dop") == "metadata"
       assert Registry.companion_kind("IMG_0001.aae") == "metadata"
     end
 
     test "34. a .info.json is a companion, which no extension alone can express" do
-      # `Path.extname/1` answers `.json` and the rootname is `video.info`, so
-      # neither the extension form nor the whole-name form reaches it.
+      # `Path.extname/1` gives `.json`, and the rootname is `video.info`.
       assert Registry.companion_kind("video.info.json") == "metadata"
       assert Registry.companion_kind("Some Film (2019).info.json") == "metadata"
 
-      # A plain .json is not a companion: the second extension is what says so.
+      # A plain .json is not a companion.
       assert Registry.companion_kind("notes.json") == nil
     end
 
@@ -123,7 +117,7 @@ defmodule Pluteus.Ingest.RegistryTest do
 
       assert Registry.companion_kind("gamelist.xml", gamelist) == "metadata"
 
-      # Matching the root rather than the name catches one a person renamed.
+      # Matching is by root element, so a renamed file matches.
       assert Registry.companion_kind("snes.xml", gamelist) == "metadata"
     end
 
@@ -141,7 +135,7 @@ defmodule Pluteus.Ingest.RegistryTest do
       assert Registry.container_document?(~s(<ComicInfo><Series>Saga</Series></ComicInfo>))
       assert Registry.container_document?(~s(<MetronInfo><Series>Saga</Series></MetronInfo>))
 
-      # A page is never opened to ask: the listing already says it is not a candidate.
+      # Candidacy is decided from the name alone.
       refute Registry.container_candidate?("page-001.jpg")
       refute Registry.container_candidate?("images/")
     end
@@ -151,8 +145,7 @@ defmodule Pluteus.Ingest.RegistryTest do
                ~s(<?xml version="1.0"?><invoice><total>3</total></invoice>)
              )
 
-      # Content no surface can render, which is what makes the archive say so rather than
-      # take an unnamed document for a page.
+      # Content no surface can render.
       refute Registry.renderable_entry?("invoice.xml")
     end
 
