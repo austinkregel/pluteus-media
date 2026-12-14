@@ -2,10 +2,8 @@ defmodule Pluteus.Browse.Query do
   @moduledoc """
   What a browse surface is currently showing: a mode, and the facets narrowing it.
 
-  One value is the whole of a surface's state, which is what lets the counts be
-  computed against it rather than against the catalog. Every count a surface displays
-  answers the question "how many holdings would I be left with", so a count taken against
-  anything but the query in hand is a false statement about what selecting it will do.
+  The query is the whole of a surface's state. Every count a surface displays answers how
+  many holdings would be left, so each count is taken against the query in hand.
 
   ## Disjunctive within an axis, conjunctive across them
 
@@ -32,19 +30,18 @@ defmodule Pluteus.Browse.Query do
 
   **Whose query it is, is part of it.** §14.3 makes Continue the requesting principal's
   own resume list and forbids composing a surface from more than one principal's
-  consumption, so the principal is carried here rather than passed beside it: what a
-  mode selects and what every facet count is computed against are then the same
-  statement, and a count that quietly answered for the household could not arise. It is
-  not a parameter — no request names it and no address carries it.
+  consumption. The principal is carried in the query, so what a mode selects and what
+  every facet count is computed against are the same statement. It is not a parameter —
+  no request names it and no address carries it.
 
   ## A search is one more term over the same selection
 
   [spec-10] §9.5 makes search a surface of its own and a query "one more term over the
   current selection", so the term sits beside the facets rather than among them: it has
   no values to count and no vocabulary to refuse against, and what it narrows is the
-  mode's selection, exactly as the facets do. The profile is carried with it for the same
-  reason the principal is — which names a term may match is a question about whose names
-  are visible, and §7.3 keeps one person's word for a thing with that person.
+  mode's selection, exactly as the facets do. The profile is carried with it, as the
+  principal is, since which names a term may match depends on whose names are visible
+  (§7.3).
 
   A browse address never carries a term. `to_params/1` is the facets alone, and the term
   is only read by `parse_search/1`, so §9.5's rule that browsing and searching do not
@@ -78,14 +75,13 @@ defmodule Pluteus.Browse.Query do
           | {:not_looked, String.t()}
           | {:no_absence, String.t()}
 
-  # The axes a query may narrow on. Declared here rather than where the narrowing is
-  # implemented, because what a query can express is what an address can ask for: a
-  # request naming any other axis is refused before anything tries to answer it.
+  # The axes a query may narrow on. A request naming any other axis is refused before
+  # anything tries to answer it.
   @narrowable ~w(category decade year arrived person place)
 
   # What a work recording nothing on an axis carries there, as `Pluteus.Browse.Entries`
-  # counts and narrows it. Stated here as well because a category is refused against a
-  # closed vocabulary, and the absence is the one value outside it that names something.
+  # counts and narrows it. A category is refused against a closed vocabulary, and this is
+  # the one value outside it that names something.
   @none "none"
 
   @doc """
