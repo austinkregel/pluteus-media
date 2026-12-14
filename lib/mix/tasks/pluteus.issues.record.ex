@@ -5,16 +5,14 @@ defmodule Mix.Tasks.Pluteus.Issues.Record do
   Reads who issued every release and reading already in the catalogue, and on what.
 
   Placement reads a track's label and carrier, and a reading's publisher, as it places
-  them, so holdings placed before it read them carry none, and their surfaces have no
-  issuer to name and no carrier to say a release was ripped from. This reads them now,
-  through placement's own path, so what it records is what placement would have.
+  them. A holding placed before that carries none of them. This reads them through
+  placement's own path.
 
   Running it again records nothing new: a release or a reading already related to its
   issuer, and a medium already carrying a carrier, are left as they are.
 
-  A holding whose container names neither is left alone and counted, because its issuer
-  is unexamined rather than missed; a holding on no release that is no reading is counted
-  apart, and so is one that was purged.
+  A holding whose container names neither is left alone and counted as unexamined. A
+  holding on no release and no reading is counted apart, as is one that was purged.
   """
 
   use Mix.Task
