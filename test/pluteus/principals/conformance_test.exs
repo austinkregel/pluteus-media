@@ -224,6 +224,44 @@ defmodule Pluteus.Principals.ConformanceTest do
     end
   end
 
+  describe "A principal admitted by the provider has a username" do
+    test "which is its identity's name, numbered where somebody has that already" do
+      name = "cousin#{System.unique_integer([:positive])}"
+
+      assert Principals.admit(@issuer, "#{name}@elsewhere.test").username == name
+      assert Principals.admit(@issuer, "#{String.upcase(name)}@other.test").username =~ ~r/2$/
+      assert Principals.admit(@issuer, "#{name}@third.test").username == name <> "3"
+    end
+
+    test "which is one word and no longer than one may be, whatever the identity says" do
+      unique = System.unique_integer([:positive])
+      long = String.duplicate("a", 80) <> "#{unique}@elsewhere.test"
+
+      assert Principals.admit(@issuer, "Aunt May#{unique}@elsewhere.test").username ==
+               "AuntMay#{unique}"
+
+      assert @issuer |> Principals.admit(long) |> Map.fetch!(:username) |> String.length() ==
+               Principal.longest_username() - 4
+    end
+
+    test "which it may change to any other free word", %{ada: ada, bo: bo} do
+      name = "ada#{System.unique_integer([:positive])}"
+      assert {:ok, %{username: ^name}} = Principals.change_username(ada, " #{name} ")
+
+      assert refused(Principals.change_username(bo, String.upcase(name))) == "is already taken"
+      assert refused(Principals.change_username(bo, "two words")) == "can't contain spaces"
+      assert refused(Principals.change_username(bo, " ")) == "can't be empty"
+
+      long = String.duplicate("a", Principal.longest_username() + 1)
+      assert refused(Principals.change_username(bo, long)) =~ "can't be longer than"
+    end
+
+    defp refused({:error, changeset}) do
+      assert [{message, _opts} | _rest] = Keyword.get_values(changeset.errors, :username)
+      message
+    end
+  end
+
   describe "10. Principal A cannot observe principal B's events through any endpoint" do
     test "lists, counts and resumption are each one principal's", %{ada: ada, bo: bo, work: work} do
       {:ok, _} = Events.record(bo.id, work.id, "played")
