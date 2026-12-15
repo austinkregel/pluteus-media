@@ -113,7 +113,7 @@ defmodule Pluteus.Presentation.RegistryTest do
 
     test "every category the series names has one" do
       for category <- ~w(album music_recording audiobook podcast_episode film
-                         television_episode home_video photograph scan document
+                         television_episode home_video music_video photograph scan document
                          ebook comic_issue video_game) do
         assert is_float(Registry.assumed_aspect_ratio(category)),
                "#{category} has no assumed aspect ratio"
