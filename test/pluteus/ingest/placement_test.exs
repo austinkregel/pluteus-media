@@ -33,6 +33,7 @@ defmodule Pluteus.Ingest.PlacementTest do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Credits
+  alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.NarrationKey
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.Registry
@@ -652,6 +653,107 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert Catalog.inspirations_of(work_of(video)) == []
       assert Catalog.wholes_of(manifestation_of(video)) == []
+    end
+  end
+
+  describe "a file name's season and episode are offered to a person, never taken as a number" do
+    defp offered(acquisition) do
+      for %{acquisition_id: id, kind: "numbered_only_by_file_name"} = finding <-
+            Ingest.open_findings(),
+          id == acquisition.id,
+          do: finding
+    end
+
+    defp a_member do
+      {:ok, member} = Principals.create_principal(%{role: "member"})
+      member.id
+    end
+
+    test "an episode its file name alone numbers joins its series unnumbered, and is offered",
+         %{inbox: inbox} do
+      episode = an_episode(inbox, "Pinwheel", "Season 3/Pinwheel - S03E07 - Square Peg.mkv")
+
+      assert [%{position: nil}] = Catalog.parts_of(serial_manifestation(episode))
+
+      assert [%{stage: :place, detail: %{"season" => 3, "episode" => 7}}] = offered(episode)
+    end
+
+    test "a special is offered in season 0", %{inbox: inbox} do
+      episode = an_episode(inbox, "Pinwheel", "Specials/Pinwheel.s00.e02.Holiday.mkv")
+
+      assert [%{detail: %{"season" => 0, "episode" => 2}}] = offered(episode)
+    end
+
+    test "a file name carrying no season and episode offers nothing", %{inbox: inbox} do
+      episode = an_episode(inbox, "Pinwheel", "Season 01/101 - Pilot.mkv")
+
+      assert offered(episode) == []
+    end
+
+    test "a word that only contains the letters is not a season and episode",
+         %{inbox: inbox} do
+      episode = an_episode(inbox, "Pinwheel", "Season 01/Plans01e02.mkv")
+
+      assert offered(episode) == []
+    end
+
+    test "an episode a match file numbers is offered nothing", %{inbox: inbox} do
+      prefix = unique_prefix()
+      file = "#{prefix}/Season 3/Pinwheel - S03E07 - Square Peg.mkv"
+
+      drop!(inbox, file, media!(:film))
+
+      drop!(
+        inbox,
+        "#{prefix}/.plexmatch",
+        "Title: Pinwheel\nEpisode: S03E07: Season 3/Pinwheel - S03E07 - Square Peg.mkv\n"
+      )
+
+      acquire_settled!(inbox, @t0)
+      place_all!(inbox)
+
+      [episode] = Ingest.acquisitions_from(file)
+
+      assert [%{position: 3007}] = Catalog.parts_of(serial_manifestation(episode))
+      assert offered(episode) == []
+    end
+
+    test "numbering it puts it at the place its file name gives, cleared by whoever numbered it",
+         %{inbox: inbox} do
+      episode = an_episode(inbox, "Pinwheel", "Season 3/Pinwheel - S03E07 - Square Peg.mkv")
+      [finding] = offered(episode)
+      member = a_member()
+
+      assert {:ok, 3007} = Place.number_from_file_name(finding.id, member)
+
+      assert [%{position: 3007}] = Catalog.parts_of(serial_manifestation(episode))
+      assert %{cleared_by: ^member} = Repo.get!(Finding, finding.id)
+    end
+
+    test "a place another episode holds is refused, and the offer stays open",
+         %{inbox: inbox} do
+      prefix = unique_prefix()
+      first = "#{prefix}/TV/Pinwheel/Season 3/Pinwheel - S03E07 - Square Peg.mkv"
+      second = "#{prefix}/TV/Pinwheel/Season 3/Pinwheel - S03E07 - Square Peg (copy).mkv"
+
+      drop!(inbox, first, media!(:film))
+      drop!(inbox, second, media!(:film, duration: 2))
+      acquire_settled!(inbox, @t0)
+      place_all!(inbox)
+
+      [placed_first] = Ingest.acquisitions_from(first)
+      [placed_second] = Ingest.acquisitions_from(second)
+      [first_offer] = offered(placed_first)
+      [second_offer] = offered(placed_second)
+      member = a_member()
+
+      assert {:ok, 3007} = Place.number_from_file_name(first_offer.id, member)
+      assert {:error, :position_taken} = Place.number_from_file_name(second_offer.id, member)
+
+      assert [%{position: 3007}, %{position: nil}] =
+               Catalog.parts_of(serial_manifestation(placed_first))
+
+      assert [%{cleared_at: nil}] = offered(placed_second)
     end
   end
 
