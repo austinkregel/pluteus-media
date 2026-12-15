@@ -15,6 +15,13 @@ defmodule Pluteus.Ingest.Plexmatch do
   episode are the ones the line states, and a line stating a season and no episode states
   only the season.
 
+      Episode: SP07: Specials/Overlord - S00E07.mkv
+      Episode: S03E18-E19-E20-E21: Season 3/Sozin's Comet.mkv
+
+  `SP` numbers a special, which is an episode of season 0. A line numbering several
+  episodes names one file holding all of them, and states the first of them as its
+  episode.
+
   A line that is not of this shape is not a member. A file the document does not name is
   one the document says nothing about.
   """
@@ -26,7 +33,7 @@ defmodule Pluteus.Ingest.Plexmatch do
           fields: %{String.t() => String.t()},
           members: [
             %{
-              season: pos_integer(),
+              season: non_neg_integer(),
               episode: pos_integer() | nil,
               path: String.t()
             }
@@ -95,8 +102,12 @@ defmodule Pluteus.Ingest.Plexmatch do
     end
   end
 
-  defp numbered(marker),
-    do: Regex.named_captures(~r/^s(?<season>\d+)(e(?<episode>\d+))?$/i, marker)
+  defp numbered(marker) do
+    case Regex.named_captures(~r/^sp(?<episode>\d+)$/i, marker) do
+      nil -> Regex.named_captures(~r/^s(?<season>\d+)(e(?<episode>\d+)(-e\d+)*)?$/i, marker)
+      special -> Map.put(special, "season", "0")
+    end
+  end
 
   # A line stating a season and no episode states only the season. An empty episode
   # capture is read as nil.
