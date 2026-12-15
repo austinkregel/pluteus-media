@@ -548,6 +548,15 @@
             "artist"
           ]
         }
+      },
+      "music_video": {
+        "work": {
+          "artist": [
+            "artists",
+            "artist",
+            "album_artist"
+          ]
+        }
       }
     }
   },
@@ -686,6 +695,10 @@
       },
       "home videos": {
         "category": "home_video",
+        "classes": ["video"]
+      },
+      "music videos": {
+        "category": "music_video",
         "classes": ["video"]
       },
       "photos": {
