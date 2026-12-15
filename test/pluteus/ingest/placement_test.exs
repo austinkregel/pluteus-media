@@ -444,6 +444,39 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert [%{position: 11_001}] = Catalog.parts_of(serial_manifestation(episode))
     end
 
+    test "the year a match file states is the show's and dates no episode", %{inbox: inbox} do
+      prefix = unique_prefix()
+
+      episode =
+        ingest!(inbox, %{
+          "#{prefix}/Season 11/1101 - The Peggy Horror Picture Show.mkv" => media!(:film),
+          "#{prefix}/.plexmatch" =>
+            match_file("King of the Hill", [
+              {"11", "01", "Season 11/1101 - The Peggy Horror Picture Show.mkv"}
+            ])
+        })
+        |> only_media()
+
+      assert issued(manifestation_of(episode)) == []
+      assert episode.container_tags["showyear"] == "1997"
+    end
+
+    test "the year and premiere a show's document states date no episode", %{inbox: inbox} do
+      folder = filed("TV")
+
+      episode =
+        ingest!(inbox, %{
+          "#{folder}/Pinwheel - 1x01.mkv" => media!(:film),
+          "#{folder}/tvshow.nfo" =>
+            "<tvshow><title>Pinwheel</title><year>1977</year>" <>
+              "<premiered>1977-12-01</premiered></tvshow>"
+        })
+        |> only_media()
+
+      assert issued(manifestation_of(episode)) == []
+      assert episode.container_tags["showpremiered"] == "1977-12-01"
+    end
+
     # A match file speaks for the files it names and no others.
     test "a file the match file does not name is not spoken for", %{inbox: inbox} do
       prefix = unique_prefix()
