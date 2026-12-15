@@ -32,6 +32,7 @@ defmodule PluteusWeb.PageController do
       {"audiobook", "hero-book-open"},
       {"comic-issue", nil},
       {"music-recording", nil},
+      {"music-video", "hero-tv"},
       {"video-game", nil}
     ]
   end
