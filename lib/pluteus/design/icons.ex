@@ -86,8 +86,8 @@ defmodule Pluteus.Design.Icons do
   defp questions, do: ~w(question-mark-circle)
 
   # A.8.6's category table, wherever it names a base-set glyph rather than a drawn one.
-  # The five drawn categories — music recording, audiobook, scan, comic issue and video
-  # game — are `Glyphs.names/0`'s.
+  # The six drawn categories — music recording, music video, audiobook, scan, comic issue
+  # and video game — are `Glyphs.names/0`'s.
   defp category,
     do: ~w(film tv video-camera microphone photo document-text book-open)
 
