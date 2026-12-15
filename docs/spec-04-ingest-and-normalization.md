@@ -674,7 +674,8 @@ several files, the one it is about is not stated, and it speaks for none of them
 document taken from the inbox speaks while its holding is live, and not once it is
 recycled or purged. A document about what the files belong to — an `album`, a `tvshow` —
 speaks for every file in its directory, and its title is the album's or the show's and
-not any file's.
+not any file's. An album's date is its release's, and so its tracks'. A show's year and
+premiere are when the show began, and date no episode.
 
 A document that speaks for a file and cannot be read is a finding naming it, and the file
 is not taken (§4.3) or placed (§4.8) until the document reads or is gone.
