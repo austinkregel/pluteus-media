@@ -11,6 +11,8 @@ defmodule Pluteus.Ingest.SidecarTest do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Sidecar
+  alias Pluteus.Lifecycle
+  alias Pluteus.Principals
 
   @episode """
   <details>
@@ -119,6 +121,40 @@ defmodule Pluteus.Ingest.SidecarTest do
     refute Repo.exists?(
              from f in Finding, where: f.acquisition_id == ^film.id and is_nil(f.cleared_at)
            )
+  end
+
+  test "a document taken from the inbox speaks while it is held, and not once it is deleted",
+       %{inbox: inbox} do
+    filed!(inbox, %{
+      "movies/Aladdin (1992)/Aladdin.1992.mkv" => media!(:film),
+      "movies/Aladdin (1992)/movie.nfo" => "<movie><title>Aladdin</title></movie>"
+    })
+
+    acquire_settled!(inbox, ~U[2026-09-18 12:00:00.000000Z])
+    place_all!(inbox)
+
+    assert {:ok, %{fields: %{"title" => "Aladdin"}}} =
+             Sidecar.evidence(inbox, "movies/Aladdin (1992)/Aladdin.1992.mkv")
+
+    [document] = Ingest.acquisitions_from("movies/Aladdin (1992)/movie.nfo")
+    {:ok, _recycling} = Lifecycle.recycle(document.digital_item_id, Principals.system!().id)
+
+    assert Sidecar.evidence(inbox, "movies/Aladdin (1992)/Aladdin.1992.mkv") ==
+             {:ok, %{category: nil, fields: %{}}}
+  end
+
+  test "a file taken from a directory still counts against a document named after neither",
+       %{inbox: inbox} do
+    filed!(inbox, %{
+      "movies/Aladdin (1992)/Aladdin.1992.mkv" => media!(:film),
+      "movies/Aladdin (1992)/movie.nfo" => "<movie><title>Aladdin</title></movie>"
+    })
+
+    acquire_settled!(inbox, ~U[2026-09-18 12:00:00.000000Z])
+    filed!(inbox, %{"movies/Aladdin (1992)/Aladdin.trailer.mkv" => "a trailer"})
+
+    assert Sidecar.evidence(inbox, "movies/Aladdin (1992)/Aladdin.trailer.mkv") ==
+             {:ok, %{category: nil, fields: %{}}}
   end
 
   test "a directory that cannot be listed stops the pass", %{inbox: inbox} do
