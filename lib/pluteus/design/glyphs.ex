@@ -2,7 +2,7 @@ defmodule Pluteus.Design.Glyphs do
   @moduledoc """
   The drawn glyphs (Annex A.8.6 and A.8.7), at all three of A.8.2's grids.
 
-  A.8.7's fifteen. Five carry a category: the glyph identifies the category within its
+  A.8.7's sixteen. Six carry a category: the glyph identifies the category within its
   broad class (A.2.6). The rest are commands and conditions the base set has no mark for.
 
   ## Each grid states its own geometry
@@ -30,7 +30,7 @@ defmodule Pluteus.Design.Glyphs do
   """
   @spec names() :: [String.t()]
   def names do
-    ~w(audiobook comic-issue music-recording scan video-game) ++
+    ~w(audiobook comic-issue music-recording music-video scan video-game) ++
       ~w(previous next back-10 forward-30 shuffle repeat-one) ++
       ~w(captions audio-description face-tag integrity-overdue) ++
       Enum.map(markers(), fn {state, _contour, _field, _mark} -> "state-#{state}" end)
@@ -153,6 +153,52 @@ defmodule Pluteus.Design.Glyphs do
     [
       disk: [
         Glyph.ribbon(Glyph.circle(8, 8, 6, 16), Glyph.circle(8, 8, 1.5, 16, reverse: true))
+      ]
+    ]
+  end
+
+  # ## music-video — a screen with a disk at its centre (A.8.6)
+  #
+  # A disk with its centre hole, `music-recording`'s motif, on a screen with no stand,
+  # which separates it from `tv`. At the filled grids the screen is filled and a ring
+  # knocked out of it sets the disk apart. The disk and its hole grow as a share of the
+  # box as the grid shrinks (A.8.5), so the hole stays open at 16.
+  defp draw("music-video", 24) do
+    [
+      screen: [Glyph.rect(2.25, 3.75, 19.5, 16.5, 1.875, 24)],
+      disk: [Glyph.circle(12, 12, 4.5, 24)],
+      hole: [Glyph.circle(12, 12, 1.5, 24)]
+    ]
+  end
+
+  defp draw("music-video", 20) do
+    [
+      screen: [
+        Enum.join(
+          [
+            Glyph.rect(1.75, 3, 16.5, 14, 1.75, 20),
+            Glyph.circle(10, 10, 5.5, 20, reverse: true),
+            Glyph.circle(10, 10, 4, 20),
+            Glyph.circle(10, 10, 1.5, 20, reverse: true)
+          ],
+          " "
+        )
+      ]
+    ]
+  end
+
+  defp draw("music-video", 16) do
+    [
+      screen: [
+        Enum.join(
+          [
+            Glyph.rect(1, 2, 14, 12, 1.5, 16),
+            Glyph.circle(8, 8, 4.5, 16, reverse: true),
+            Glyph.circle(8, 8, 3.25, 16),
+            Glyph.circle(8, 8, 1.25, 16, reverse: true)
+          ],
+          " "
+        )
       ]
     ]
   end
