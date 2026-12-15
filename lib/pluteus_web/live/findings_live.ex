@@ -21,6 +21,10 @@ defmodule PluteusWeb.FindingsLive do
   Other findings are grouped by what went wrong and by the stage that raised them, one card
   per group.
 
+  An episode numbered only by its file name is numbered from it by "Number it", or all of a
+  card's at once, at the season and episode the name gives. One whose place another episode
+  holds stays as it is. Clearing it leaves the episode in its series without a place.
+
   Files not checked within their interval are one card (spec-03 §5.3). It is not cleared;
   "Verify now" queues a check for each file. The card is drawn again as each check finishes.
 
@@ -45,6 +49,7 @@ defmodule PluteusWeb.FindingsLive do
   alias Pluteus.Ingest.Affects
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
+  alias Pluteus.Ingest.Place
   alias Pluteus.Repo
   alias Pluteus.Storage
   alias PluteusWeb.Absence
@@ -55,6 +60,9 @@ defmodule PluteusWeb.FindingsLive do
   alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
+
+  # An episode its file name alone numbers: a person numbers it from the name, or clears it.
+  @numbered_by_name "numbered_only_by_file_name"
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -142,6 +150,53 @@ defmodule PluteusWeb.FindingsLive do
     said = "Cleared #{Words.number(group.count)}."
 
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
+  end
+
+  def handle_event("number-from-name", %{"id" => id}, socket) do
+    finding = numbered_by_name!(socket, id)
+    holding = numbered_holding(socket, finding)
+    place = episode_named(finding.detail)
+
+    case Place.number_from_file_name(finding.id, socket.assigns.principal_id) do
+      {:ok, _position} ->
+        notice = %{
+          said: "You put #{Words.isolated(holding.name)} at #{place}.",
+          at: holding.at,
+          opened: "Open the episode"
+        }
+
+        {:noreply, socket |> gathered() |> assign(decided: notice, announcement: notice.said)}
+
+      {:error, :position_taken} ->
+        said =
+          "Another episode already holds #{place}, so #{Words.isolated(holding.name)} " <>
+            "was not numbered."
+
+        {:noreply, socket |> gathered() |> put_flash(:error, said) |> assign(:announcement, said)}
+    end
+  end
+
+  # Each episode is numbered on its own: one whose place another holds stays as it is, and
+  # the rest are numbered.
+  def handle_event("number-group-from-names", %{"key" => key}, socket) do
+    group =
+      Enum.find(socket.assigns.groups, &(&1.key == key and numbered_by_name?(&1.kind))) ||
+        raise ArgumentError, "#{key} is not a group of episodes numbered by their file names"
+
+    principal = socket.assigns.principal_id
+
+    outcomes =
+      Enum.group_by(group.findings, fn finding ->
+        case Place.number_from_file_name(finding.id, principal) do
+          {:ok, _position} -> :numbered
+          {:error, :position_taken} -> :taken
+        end
+      end)
+
+    numbered = length(Map.get(outcomes, :numbered, []))
+    taken = length(Map.get(outcomes, :taken, []))
+
+    {:noreply, socket |> gathered() |> numbered_shown(numbered, taken)}
   end
 
   # Queues a check for each file not already being checked. The worker runs one check per
@@ -251,6 +306,20 @@ defmodule PluteusWeb.FindingsLive do
     Enum.find(socket.assigns.pairs, &(&1.id == id)) ||
       Enum.find_value(socket.assigns.equations, &(&1.card.id == id && &1.card)) ||
       raise ArgumentError, "#{id} is not a pair this surface shows"
+  end
+
+  defp numbered_by_name!(socket, id) do
+    Enum.find(socket.assigns.findings, &(&1.id == id and numbered_by_name?(&1.kind))) ||
+      raise ArgumentError, "#{id} is not an episode numbered by its file name this surface shows"
+  end
+
+  defp numbered_by_name?(kind), do: kind == @numbered_by_name
+
+  # The episode a finding offers a place to, as this surface names and links it.
+  defp numbered_holding(socket, finding) do
+    %{each: each} = Enum.find(socket.assigns.groups, &numbered_by_name?(&1.kind))
+    [{:holding, work}] = Map.fetch!(each, finding.id)
+    Map.fetch!(socket.assigns.holdings, work)
   end
 
   defp equation!(socket, id) do
@@ -757,11 +826,21 @@ defmodule PluteusWeb.FindingsLive do
 
       <div class="flex flex-wrap gap-3">
         <.button
+          :if={numbered_by_name?(@group.kind)}
+          type="button"
+          id={"number-group-#{@group.key}"}
+          phx-click="number-group-from-names"
+          phx-value-key={@group.key}
+          variant="strong"
+        >
+          {number_all(@group.count)}
+        </.button>
+        <.button
           type="button"
           id={"clear-group-#{@group.key}"}
           phx-click="clear-group"
           phx-value-key={@group.key}
-          variant="strong"
+          variant={if numbered_by_name?(@group.kind), do: "subtle", else: "strong"}
         >
           {clear_all(@group.count)}
         </.button>
@@ -1113,6 +1192,42 @@ defmodule PluteusWeb.FindingsLive do
   defp clear_all(1), do: "Clear"
   defp clear_all(count), do: "Clear all #{Words.number(count)}"
 
+  defp number_all(1), do: "Number it"
+  defp number_all(count), do: "Number all #{Words.number(count)} from their file names"
+
+  # What numbering a card's episodes did, shown where a decision's outcome is shown; where
+  # none was numbered, shown as the error it is.
+  defp numbered_shown(socket, 0, taken) do
+    said = left_unnumbered(taken)
+    socket |> put_flash(:error, said) |> assign(:announcement, said)
+  end
+
+  defp numbered_shown(socket, numbered, taken) do
+    said = numbered_said(numbered, taken)
+    assign(socket, decided: %{said: said, at: nil, opened: nil}, announcement: said)
+  end
+
+  defp numbered_said(1, 0), do: "You numbered one episode from its file name."
+
+  defp numbered_said(numbered, 0),
+    do: "You numbered #{Words.number(numbered)} episodes from their file names."
+
+  defp numbered_said(numbered, taken),
+    do: "#{numbered_said(numbered, 0)} #{left_unnumbered(taken)}"
+
+  defp left_unnumbered(1),
+    do: "One was left as it was: another episode already holds the place its file name gives."
+
+  defp left_unnumbered(count),
+    do:
+      "#{Words.capitalized(Words.number(count))} were left as they were: another episode " <>
+        "already holds the place each one's file name gives."
+
+  defp episode_named(%{"season" => 0, "episode" => episode}), do: "special #{episode}"
+
+  defp episode_named(%{"season" => season, "episode" => episode}),
+    do: "season #{season}, episode #{episode}"
+
   # What a finding is about, said as the thing a person recognises: a holding by its name,
   # leading to it, and anything nothing holds said as what it is.
   attr :affected, :any, required: true
@@ -1219,6 +1334,17 @@ defmodule PluteusWeb.FindingsLive do
       </span>
 
       <.button
+        :if={numbered_by_name?(@finding.kind)}
+        type="button"
+        id={"number-#{@finding.id}"}
+        phx-click="number-from-name"
+        phx-value-id={@finding.id}
+        variant="subtle"
+        class="shrink-0"
+      >
+        Number it
+      </.button>
+      <.button
         type="button"
         id={"clear-#{@finding.id}"}
         phx-click="clear"
@@ -1252,6 +1378,10 @@ defmodule PluteusWeb.FindingsLive do
     do: Map.delete(detail, "bytes")
 
   defp detail_beside(%Finding{kind: kind}) when kind in @played_through, do: %{}
+
+  defp detail_beside(%Finding{kind: @numbered_by_name, detail: detail}),
+    do: %{"File name says" => Words.capitalized(episode_named(detail))}
+
   defp detail_beside(%Finding{detail: detail}), do: detail
 
   attr :detail, :map, required: true
