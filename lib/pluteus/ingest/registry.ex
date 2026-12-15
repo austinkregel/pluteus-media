@@ -466,8 +466,8 @@ defmodule Pluteus.Ingest.Registry do
   (spec-04 §6.3).
 
   Segments are compared whole and case-folded: a directory called `TV` decides, and one
-  called `TV Rips` does not. The first segment the registry names is the one that answers,
-  and deeper directories state nothing further.
+  called `TV Rips` does not. Of the segments the registry names, the one nearest the file
+  answers: a `Films` directory inside a show's holds films.
 
   The answer carries the category and the serial the path names where the rule says a
   segment names one. A path numbers nothing: a file name beginning with digits is not read
@@ -495,6 +495,7 @@ defmodule Pluteus.Ingest.Registry do
   defp filed_under(directories, media_class) do
     directories
     |> Enum.with_index()
+    |> Enum.reverse()
     |> Enum.find_value(fn {segment, index} ->
       rule = of_segment()[String.downcase(segment)]
 
