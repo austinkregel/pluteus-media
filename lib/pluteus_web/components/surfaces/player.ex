@@ -1,7 +1,7 @@
 defmodule PluteusWeb.Surfaces.Player do
   @moduledoc """
-  The player: the surface a film, a television episode and a home video are presented on
-  ([spec-10] §12.1).
+  The player: the surface a film, a television episode, a home video and a music video
+  are presented on ([spec-10] §12.1).
 
   The picture is the page, and beside it the choices §12.2 keeps apart: which audio
   track and which subtitle track. They are separate states; turning subtitles off keeps
