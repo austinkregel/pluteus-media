@@ -1915,6 +1915,144 @@ defmodule Pluteus.Ingest.Place do
     if named == [], do: :unchanged, else: :retitled
   end
 
+  @doc """
+  Records `tags` as what the documents beside a file state about it, and corrects what
+  placement read from what was recorded before.
+
+  A placed holding takes the names and the issue date the new evidence gives, where
+  placement wrote the old ones. A file not yet placed is no longer held back by a finding
+  placement recorded against it, so the next pass places it from the new evidence.
+
+  Raises where the change would move a placed holding to another release, serial or
+  position, or change its credits, issuer or carrier. Those are not corrected here.
+  """
+  @spec restate(Acquisition.t(), map()) :: :unchanged | :restated | :purged
+  def restate(%Acquisition{container_tags: tags}, tags), do: :unchanged
+
+  def restate(%Acquisition{state: :identified} = acquisition, tags) do
+    Actor.as(Principals.system!().id, fn ->
+      acquisition |> Ecto.Changeset.change(container_tags: tags) |> Repo.update!()
+
+      for finding <-
+            Repo.all(
+              from f in Finding,
+                where: f.acquisition_id == ^acquisition.id and f.stage == :place,
+                where: is_nil(f.cleared_at)
+            ),
+          do: {:ok, _} = Ingest.clear_finding(finding.id, Principals.system!().id)
+
+      :restated
+    end)
+  end
+
+  def restate(%Acquisition{state: :placed} = acquisition, tags) do
+    case Repo.get(DigitalItem, acquisition.digital_item_id) do
+      nil ->
+        :purged
+
+      item ->
+        restated = %{acquisition | container_tags: tags}
+        :ok = same_readings!(acquisition, restated)
+
+        Actor.as(Principals.system!().id, fn ->
+          :ok = rename(acquisition, title(acquisition), title(restated), item)
+          :ok = redate(item.manifestation_id, issued_date(acquisition), issued_date(restated))
+          acquisition |> Ecto.Changeset.change(container_tags: tags) |> Repo.update!()
+          :restated
+        end)
+    end
+  end
+
+  defp same_readings!(was, now) do
+    case Enum.reject(Map.keys(readings(was)), &(readings(was)[&1] == readings(now)[&1])) do
+      [] ->
+        :ok
+
+      changed ->
+        raise ArgumentError,
+              "#{was.inbox_path} would be placed differently in #{Enum.join(changed, ", ")}, " <>
+                "which restating its evidence does not correct"
+    end
+  end
+
+  # What placement reads from the evidence other than names and the issue date.
+  defp readings(acquisition) do
+    tags = embedded_tags(acquisition)
+    category = acquisition.category
+    separator = separator(acquisition)
+
+    %{
+      serial: serial_reading(category, tags),
+      credits: credit_reading(category, tags, separator),
+      artists: Credits.from_tags(tags, :artist, separator),
+      issuer: issuer(acquisition),
+      carrier: Streams.first(tags, Registry.carriers_stated_by()),
+      book: Streams.first(tags, Registry.audiobook().titled_by),
+      release: if(acquisition.media_class == :audio, do: release_key(acquisition, tags))
+    }
+  end
+
+  defp serial_reading(category, tags) when is_binary(category) do
+    case Registry.serial_of(category) do
+      nil -> nil
+      rule -> {Streams.first(tags, rule.named_by), arranged(rule, tags)}
+    end
+  end
+
+  defp serial_reading(nil, _tags), do: nil
+
+  defp credit_reading(category, tags, separator) when is_binary(category) do
+    for {_level, roles} <- Registry.credits_of_category(category) || [],
+        {role, names} <- roles,
+        do: {role, Credits.named_by(tags, names, separator)}
+  end
+
+  defp credit_reading(nil, _tags, _separator), do: []
+
+  defp rename(_acquisition, same, same, _item), do: :ok
+
+  defp rename(acquisition, was, now, %DigitalItem{manifestation_id: manifestation_id}) do
+    expressions = Catalog.expressions_in(manifestation_id)
+
+    languages = [nil | for(%{"language" => language} <- acquisition.streams, do: language)]
+
+    renamed =
+      for language <- Enum.uniq(languages),
+          {from, to} <- [{was, now}, {commentary_name(was), commentary_name(now)}],
+          into: %{},
+          do: {expression_name(from, language), expression_name(to, language)}
+
+    Repo.all(
+      from n in Nomen,
+        where:
+          n.res_id in ^[
+            manifestation_id
+            | Enum.map(expressions, & &1.id) ++ Enum.map(expressions, & &1.work_id)
+          ],
+        where: n.provenance == :automatic and n.nomen_string in ^Map.keys(renamed)
+    )
+    |> Enum.each(fn nomen ->
+      nomen |> Ecto.Changeset.change(nomen_string: renamed[nomen.nomen_string]) |> Repo.update!()
+    end)
+  end
+
+  defp redate(_manifestation_id, same, same), do: :ok
+
+  defp redate(manifestation_id, was, now) do
+    if was do
+      %TimeSpanKey{time_span_id: span} = Repo.get!(TimeSpanKey, was)
+
+      Repo.delete_all(
+        from a in Association,
+          where: a.subject_id == ^manifestation_id and a.object_id == ^span,
+          where: a.refinement == ^Refinements.name!("time-of-publication-or-manufacture"),
+          where: a.provenance == :automatic
+      )
+    end
+
+    if now, do: relate(manifestation_id, time_span_for(now)), else: :ok
+  end
+
   # --- Companions (§4.6) ------------------------------------------------------------
 
   @doc """
