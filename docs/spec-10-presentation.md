@@ -955,7 +955,7 @@ is the shape it takes.
 | --- | --- | --- | --- |
 | music recording | transport and queue | `temporal`, `track` | overview waveform, cover profiles |
 | audiobook, podcast episode | transport and chapter list | `temporal` | chapters, cover profiles |
-| film, television episode, home video | player | `temporal`, `spatiotemporal`, `track` | key frame, trickplay, chapters |
+| film, television episode, home video, music video | player | `temporal`, `spatiotemporal`, `track` | key frame, trickplay, chapters |
 | photograph | viewer in a justified grid | `spatial` | image profiles, geometry |
 | scan | scan beside its transcript | `spatial`, `page`, `text_quote` | image profiles or tiles, word positions |
 | document, ebook | reader | `text_quote`, `text_position`, `page` | extracted text, position list |
