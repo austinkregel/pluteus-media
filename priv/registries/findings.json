@@ -16,7 +16,8 @@
     "library": "It is tried again on every pass over the library's folders. Clearing it records that you have seen it.",
     "gone": "It is resolved on its own when the file comes back, turns up elsewhere in the library's folders, or a new copy is filed where it was. Clearing it records that you have seen it, and the item stays as it is.",
     "whole_copy": "Filing a whole copy in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is.",
-    "corrected_copy": "Filing a corrected file in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is."
+    "corrected_copy": "Filing a corrected file in its place in the library's folders answers it: this is then cleared on its own, and the new file is played through. Clearing it records that you have seen it, and the recording stays as it is.",
+    "numbered": "Numbering it puts it at the season and episode its file name gives, unless another episode is already there. Clearing it leaves it in its series without a place."
   },
   "of_kind": {
     "analysis_failed": {
@@ -240,6 +241,12 @@
       "attempted": "Making a standard copy of a lossless file",
       "happened": "The copy's sound or picture does not decode to exactly what the original's does, so it is not used and was deleted. The original file is kept as it was.",
       "remedy": "standardized"
+    },
+    "numbered_only_by_file_name": {
+      "title": "An episode's place is given only by its file name",
+      "attempted": "Putting an episode in its place in its series",
+      "happened": "Neither the file's own tags nor a document beside it number the episode, but its file name carries a season and an episode. A file name is not taken as a number on its own, so the episode joined its series without a place.",
+      "remedy": "numbered"
     },
     "orientation_not_applied": {
       "title": "A picture came out turned the wrong way",
