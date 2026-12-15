@@ -47,6 +47,7 @@ defmodule Pluteus.Representation.ComposedName do
     "film" => "a film",
     "television_episode" => "an episode",
     "home_video" => "a home video",
+    "music_video" => "a music video",
     "photograph" => "a photograph",
     "scan" => "a scan",
     "document" => "a document",
