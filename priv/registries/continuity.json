@@ -28,6 +28,10 @@
       "regime": "proportional", "unit": "millisecond",
       "floor": 0.05, "ceiling": 0.95, "minimum_length_ms": 300000
     },
+    "music_video": {
+      "regime": "proportional", "unit": "millisecond",
+      "floor": 0.05, "ceiling": 0.95, "minimum_length_ms": 600000
+    },
     "document": {
       "regime": "proportional", "unit": "page",
       "floor": 0.02, "ceiling": 0.95, "minimum_length_pages": 20
