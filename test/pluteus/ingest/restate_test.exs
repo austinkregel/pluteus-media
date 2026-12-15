@@ -44,16 +44,30 @@ defmodule Pluteus.Ingest.RestateTest do
     Place.restate(acquisition, fields)
   end
 
-  defp names_of(%Acquisition{digital_item_id: item}) do
-    manifestation = Repo.get!(DigitalItem, item).manifestation_id
-    expressions = Catalog.expressions_in(manifestation)
-    held = [manifestation | Enum.map(expressions, & &1.id) ++ Enum.map(expressions, & &1.work_id)]
+  defp names_of(acquisition) do
+    held = held_by(acquisition)
 
     Repo.all(
       from n in Nomen, where: n.res_id in ^held and is_nil(n.scheme), select: n.nomen_string
     )
     |> Enum.uniq()
     |> Enum.sort()
+  end
+
+  defp misread!(%Acquisition{id: id} = acquisition, tags, name, misread_name) do
+    held = held_by(acquisition)
+    Repo.update_all(from(a in Acquisition, where: a.id == ^id), set: [container_tags: tags])
+
+    Repo.update_all(
+      from(n in Nomen, where: n.res_id in ^held and n.nomen_string == ^name),
+      set: [nomen_string: misread_name]
+    )
+  end
+
+  defp held_by(%Acquisition{digital_item_id: item}) do
+    manifestation = Repo.get!(DigitalItem, item).manifestation_id
+    expressions = Catalog.expressions_in(manifestation)
+    [manifestation | Enum.map(expressions, & &1.id) ++ Enum.map(expressions, & &1.work_id)]
   end
 
   defp dated?(%Acquisition{digital_item_id: item}, date) do
@@ -113,6 +127,32 @@ defmodule Pluteus.Ingest.RestateTest do
     end
 
     assert only!(episode).container_tags["title"] == "The Pilot"
+  end
+
+  test "a file beside an album document is named for itself and not for the album",
+       %{inbox: inbox} do
+    folder = "#{unique_prefix()}/Recovery"
+    notes = "#{folder}/About_album"
+
+    filed!(inbox, %{
+      notes => "Recorded in 2010.",
+      "#{folder}/01.flac" => media!(:flac, tags: %{"title" => "Cold Wind Blows"}),
+      "#{folder}/album.nfo" => "<album><title>Recovery</title></album>"
+    })
+
+    acquire_settled!(inbox, ~U[2026-09-18 12:00:00.000000Z])
+    place_all!(inbox)
+
+    placed = only!(notes)
+    assert placed.container_tags == %{"album" => "Recovery"}
+    assert names_of(placed) == ["About_album"]
+
+    misread!(placed, %{"title" => "Recovery"}, "About_album", "Recovery")
+    assert names_of(only!(notes)) == ["Recovery"]
+
+    assert restated(inbox, notes) == :restated
+    assert only!(notes).container_tags == %{"album" => "Recovery"}
+    assert names_of(only!(notes)) == ["About_album"]
   end
 
   test "a file held back by a number another document gave it is placed once that is gone",
