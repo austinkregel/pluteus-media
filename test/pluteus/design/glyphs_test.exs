@@ -12,7 +12,8 @@ defmodule Pluteus.Design.GlyphsTest do
   A.8.6 names those two pairs. *scan* against a document: both are a sheet, and the
   scanner bar crossing **beyond** the sheet's edges is the whole separator. *audiobook*
   against an ebook: both are an open book, and the arc rising **clear of** the book's
-  outer edge is the separator.
+  outer edge is the separator. A.8.6 also separates *music video* from *television
+  episode*, both a screen: the music video's has no stand, and its disk's hole stays open.
   """
 
   use ExUnit.Case, async: true
@@ -192,6 +193,42 @@ defmodule Pluteus.Design.GlyphsTest do
                  "at #{box} an arc starts at #{arc_left}, over the book's edge at #{book_right}"
         end
       end
+    end
+
+    test "the music video's screen stands on nothing" do
+      # Against `tv`, which is a screen on a stand: nothing is drawn below the screen's
+      # bottom edge.
+      for {box, bottom} <- [{24, 20.25}, {20, 17}, {16, 14}] do
+        lowest =
+          for {_part, shapes} <- Glyphs.parts("music-video", box),
+              shape <- shapes,
+              {_x, y} <- endpoints(shape),
+              do: y
+
+        assert Enum.max(lowest) == bottom,
+               "at #{box} something is drawn at #{Enum.max(lowest)}, below the screen"
+      end
+    end
+
+    test "the music video's disk keeps an open hole that grows as a share of the box" do
+      # At the filled grids the hole is a subpath wound against the disk, so it is open
+      # under the nonzero rule; at 24 it is a stroked ring of its own.
+      assert [hole] = Glyphs.parts("music-video", 24)[:hole]
+      assert radii(hole) |> Enum.uniq() == [1.5]
+
+      shares =
+        for box <- [20, 16] do
+          [screen] = Glyphs.parts("music-video", box)[:screen]
+          subpaths = Regex.split(~r/(?=M)/, screen, trim: true)
+          smallest = subpaths |> Enum.flat_map(&radii/1) |> Enum.min()
+          [hole] = Enum.filter(subpaths, &(Enum.uniq(radii(&1)) == [smallest]))
+
+          assert winding(hole) == :counter_clockwise, "at #{box} the hole is filled in"
+          smallest / box
+        end
+
+      assert Enum.sort([1.5 / 24 | shares]) == [1.5 / 24 | shares],
+             "the hole shrinks as a share of the box: #{inspect([1.5 / 24 | shares])}"
     end
 
     test "the arcs reduce in count at 16, where the pages become one region" do
