@@ -669,8 +669,10 @@ television directory is still a podcast.
 
 A document about a holding — an `episodedetails`, a `movie` — speaks for the file it is
 named after, and one named after no file there for the only file in its directory that is
-not a companion. Beside several files, the one it is about is not stated, and it speaks
-for none of them. A document about what the files belong to — an `album`, a `tvshow` —
+not a companion, counting the files already taken from the inbox's directory. Beside
+several files, the one it is about is not stated, and it speaks for none of them. A
+document taken from the inbox speaks while its holding is live, and not once it is
+recycled or purged. A document about what the files belong to — an `album`, a `tvshow` —
 speaks for every file in its directory, and its title is the album's or the show's and
 not any file's.
 
