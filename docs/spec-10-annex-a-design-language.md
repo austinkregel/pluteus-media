@@ -273,7 +273,7 @@ class per holding, and spec-04 §6.3's finer category — which bytes cannot dec
 
 | Class | OKLCH | sRGB | Hue family | Covers |
 | --- | --- | --- | --- | --- |
-| video | `oklch(0.72 0.146 275)` | `#8b9bff` | indigo | film, television episode, home video |
+| video | `oklch(0.72 0.146 275)` | `#8b9bff` | indigo | film, television episode, home video, music video |
 | audio | `oklch(0.72 0.150 75)` | `#da950b` | amber | music recording, audiobook, podcast episode |
 | software | `oklch(0.72 0.170 138)` | `#6abd4b` | green | video game |
 | image | `oklch(0.72 0.126 185)` | `#08beaf` | teal | photograph, scan |
@@ -852,6 +852,7 @@ A.2.6 makes the glyph the carrier of category. One glyph per value of spec-04
 | film | video | a film strip: a frame with sprocket columns down both edges | `film` |
 | television episode | video | a screen on a stand | `tv` |
 | home video | video | a camcorder: a body and a lens wedge | `video-camera` |
+| music video | video | a screen with no stand, and a disk with its centre hole at its middle | drawn |
 | music recording | audio | a disk: a centre hole and one groove | drawn |
 | audiobook | audio | an open book with one sound arc rising clear of its outer edge | drawn |
 | podcast episode | audio | a microphone: a capsule on a stem, on a base | `microphone` |
@@ -890,6 +891,16 @@ two are also the pair where class colour helps least, because rose and amber are
 the tightest pair in A.2.6 at 134 rgb units, which is a further reason the glyph
 carries it.
 
+*music video* shares its class colour with *television episode*, and both are a
+screen, so the glyph alone separates them: the television stands on a stand, and
+the music video has no stand and carries a disk with its centre hole, the motif of
+*music recording*, at its middle. At the filled grids a ring knocked out of the
+screen sets the disk apart, so the disk is a region and not a line that could thin
+away, and the disk and its hole grow as a share of the box as the grid shrinks, so
+the hole stays open at 16. Against *audio description*, also a frame with something
+inside it, the disk sits whole at the centre where that glyph's point sits off to
+one side with sound coming off it.
+
 *comic issue* against *photograph* needs less care than it looks to: both are a
 frame, but a print carries a horizon and a sun inside one field while a comic
 page is divided, and A.8.5's rule that a divider becomes two knocked-out frames
@@ -900,12 +911,13 @@ need a colour: it takes its class's, and A.2.6 gives every class one.
 
 ### A.8.7 The drawn inventory
 
-Fifteen glyphs are drawn because nothing in the base set's 324 serves them. Each
+Sixteen glyphs are drawn because nothing in the base set's 324 serves them. Each
 carries all three grids.
 
 | Glyph | Why the base set does not serve it |
 | --- | --- |
 | music recording | `musical-note` is a notated pitch |
+| music video | `tv` is the television episode; nothing in the set shows music on a screen |
 | audiobook | `book-open` is the ebook; nothing in the set is a book that is heard |
 | comic issue | no panelled page; `squares-2x2` is a grid control and `rectangle-stack` a stack of cards |
 | video game | no gamepad; `puzzle-piece` means an extension and `cpu-chip` means hardware |
