@@ -444,6 +444,35 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert [%{position: 11_001}] = Catalog.parts_of(serial_manifestation(episode))
     end
 
+    test "a special sits in season 0, and a file of several episodes at the first",
+         %{inbox: inbox} do
+      prefix = unique_prefix()
+      special = "#{prefix}/Specials/Pinwheel - S00E07.mkv"
+      several = "#{prefix}/Season 3/Pinwheel - S03E18-E21.mkv"
+
+      drop!(inbox, special, media!(:film))
+      drop!(inbox, several, media!(:film, duration: 2))
+
+      drop!(
+        inbox,
+        "#{prefix}/.plexmatch",
+        "Title: Pinwheel\nEpisode: SP07: Specials/Pinwheel - S00E07.mkv\n" <>
+          "Episode: S03E18-E19-E20-E21: Season 3/Pinwheel - S03E18-E21.mkv\n"
+      )
+
+      acquire_settled!(inbox, @t0)
+      place_all!(inbox)
+
+      [placed_special] = Ingest.acquisitions_from(special)
+      [placed_several] = Ingest.acquisitions_from(several)
+
+      positions =
+        placed_special |> serial_manifestation() |> Catalog.parts_of() |> Enum.map(& &1.position)
+
+      assert Enum.sort(positions) == [7, 3018]
+      assert serial_manifestation(placed_several) == serial_manifestation(placed_special)
+    end
+
     test "the year a match file states is the show's and dates no episode", %{inbox: inbox} do
       prefix = unique_prefix()
 
@@ -572,6 +601,22 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert %{category: "television_episode", serial_name: "Pinwheel"} =
                Registry.path_evidence("TV/Pinwheel/Season 01/101 - Pilot.mkv", :video)
+    end
+
+    test "the household's own kinds of show name their series as television does" do
+      for kind <- ["Anime", "Bad Anime", "Cartoons", "Adult Cartoons", "Live Action"] do
+        assert %{category: "television_episode", serial_name: "Pinwheel"} =
+                 Registry.path_evidence("#{kind}/Pinwheel/Season 1/Pilot.mkv", :video)
+      end
+    end
+
+    test "the directory nearest the file decides", %{inbox: inbox} do
+      film = "Live Action/Pinwheel/Films/Pinwheel - The Movie/Pinwheel - The Movie.avi"
+
+      assert %{category: "film"} = Registry.path_evidence(film, :video)
+
+      placed = ingest!(inbox, %{film => media!(:film)})
+      assert categories(placed) == %{film => "film"}
     end
   end
 
