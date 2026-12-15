@@ -668,6 +668,11 @@ The nearer statement wins: a recording tagged as a podcast sitting under the
 television directory is still a podcast. Of the directories a path names, the one
 nearest the file decides: films kept in a show's directory are films.
 
+A path numbers nothing. An episode nothing beside it numbers joins its series without a
+place. Where its file name carries a season and an episode as a media manager writes
+them, `S03E07`, placement records a finding offering that place, and a person numbers
+the episode from it or clears it. A place another episode already holds is refused.
+
 A document about a holding — an `episodedetails`, a `movie` — speaks for the file it is
 named after, and one named after no file there for the only file in its directory that is
 not a companion, counting the files already taken from the inbox's directory. Beside
