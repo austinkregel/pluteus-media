@@ -611,6 +611,16 @@ defmodule Pluteus.Ingest.PlacementTest do
       end
     end
 
+    test "a video filed under music videos is a music video, wherever the folder sits",
+         %{inbox: inbox} do
+      direct = "Music Videos/Pinwheel videos/Pinwheel - Square Peg.mp4"
+      nested = "Music Videos/Pinwheel videos/Music Videos/Pinwheel - Round Hole.mp4"
+
+      placed = ingest!(inbox, %{direct => media!(:film), nested => media!(:film, duration: 2)})
+
+      assert categories(placed) == %{direct => "music_video", nested => "music_video"}
+    end
+
     test "the directory nearest the file decides", %{inbox: inbox} do
       film = "Live Action/Pinwheel/Films/Pinwheel - The Movie/Pinwheel - The Movie.avi"
 
