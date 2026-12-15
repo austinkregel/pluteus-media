@@ -1981,16 +1981,30 @@ defmodule Pluteus.Ingest.Place do
     category = acquisition.category
     separator = separator(acquisition)
 
+    Map.merge(
+      %{
+        serial: serial_reading(category, tags),
+        credits: credit_reading(category, tags, separator)
+      },
+      audio_readings(acquisition, category, tags, separator)
+    )
+  end
+
+  defp audio_readings(%Acquisition{media_class: :audio} = acquisition, "audiobook", tags, _sep),
+    do: %{book: Streams.first(tags, Registry.audiobook().titled_by), issuer: issuer(acquisition)}
+
+  defp audio_readings(%Acquisition{media_class: :audio}, "podcast_episode", _tags, _sep), do: %{}
+
+  defp audio_readings(%Acquisition{media_class: :audio} = acquisition, _track, tags, separator) do
     %{
-      serial: serial_reading(category, tags),
-      credits: credit_reading(category, tags, separator),
+      release: release_key(acquisition, tags),
       artists: Credits.from_tags(tags, :artist, separator),
       issuer: issuer(acquisition),
-      carrier: Streams.first(tags, Registry.carriers_stated_by()),
-      book: Streams.first(tags, Registry.audiobook().titled_by),
-      release: if(acquisition.media_class == :audio, do: release_key(acquisition, tags))
+      carrier: Streams.first(tags, Registry.carriers_stated_by())
     }
   end
+
+  defp audio_readings(%Acquisition{}, _category, _tags, _separator), do: %{}
 
   defp serial_reading(category, tags) when is_binary(category) do
     case Registry.serial_of(category) do
