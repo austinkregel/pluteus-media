@@ -27,6 +27,7 @@ defmodule Pluteus.Ingest.Sidecar do
   alias Pluteus.Ingest.Plexmatch
   alias Pluteus.Ingest.Registry
   alias Pluteus.Library
+  alias Pluteus.Lifecycle
   alias Pluteus.Repo
   alias Pluteus.Storage
 
@@ -50,12 +51,10 @@ defmodule Pluteus.Ingest.Sidecar do
   """
   @spec evidence(lying_in(), String.t()) :: {:ok, evidence()} | {:error, {String.t(), map()}}
   def evidence(lying_in, relative) do
-    base = base(lying_in)
-
     stated =
       lying_in
       |> documents(relative)
-      |> Enum.map(fn {directory, name, at} -> stated(base, directory, name, at, relative) end)
+      |> Enum.map(fn {directory, name, at} -> stated(lying_in, directory, name, at, relative) end)
       |> Enum.reject(&is_nil/1)
 
     case Enum.find(stated, &match?({:error, _unreadable}, &1)) do
@@ -137,15 +136,22 @@ defmodule Pluteus.Ingest.Sidecar do
         do: {taken.inbox_directory, Path.basename(taken.inbox_path), Storage.path(taken.location)}
   end
 
+  # A document placed and since recycled or purged is not held, and says nothing.
   defp taken_from(directories) do
-    Repo.all(
-      from a in Acquisition,
-        where: is_nil(a.root),
-        where: a.inbox_directory in ^directories,
-        where: a.companion_kind == "metadata",
-        where: not is_nil(a.inbox_released_at),
-        order_by: a.id
-    )
+    taken =
+      Repo.all(
+        from a in Acquisition,
+          where: is_nil(a.root),
+          where: a.inbox_directory in ^directories,
+          where: a.companion_kind == "metadata",
+          where: not is_nil(a.inbox_released_at),
+          order_by: a.id
+      )
+
+    live =
+      taken |> Enum.map(& &1.digital_item_id) |> Enum.reject(&is_nil/1) |> Lifecycle.live_among()
+
+    Enum.filter(taken, &(&1.state != :placed or MapSet.member?(live, &1.digital_item_id)))
   end
 
   # The file's own directory and every directory it sits under, inside the inbox or root.
@@ -170,11 +176,11 @@ defmodule Pluteus.Ingest.Sidecar do
 
   # What one document states about this file, or nil where it states nothing: a root the
   # registry does not name, bytes that are not markup, or a document about another file.
-  defp stated(base, directory, name, at, relative) do
+  defp stated(lying_in, directory, name, at, relative) do
     bytes = leading(at)
 
     case Registry.members_named_by(name) do
-      nil -> as_markup(base, directory, name, relative, bytes)
+      nil -> as_markup(lying_in, directory, name, relative, bytes)
       rule -> as_member(directory, relative, bytes, rule)
     end
   end
@@ -208,13 +214,13 @@ defmodule Pluteus.Ingest.Sidecar do
   defp numbered(%{season: season, episode: episode}),
     do: %{"season" => to_string(season), "episode" => to_string(episode)}
 
-  defp as_markup(base, directory, name, relative, bytes) do
+  defp as_markup(lying_in, directory, name, relative, bytes) do
     root = Registry.document_root(bytes)
     scope = scope(name, relative)
 
     with true <- directory == Path.dirname(relative),
          %{describes: describes} <- Registry.sidecar_document(root),
-         true <- describes?(describes, scope, base, directory) do
+         true <- describes?(describes, scope, lying_in, directory) do
       case Document.fields(bytes) do
         {:ok, fields} -> {:ok, read_as(root, scope, fields)}
         {:error, refusal} -> {:error, unreadable(Path.join(directory, name), refusal)}
@@ -226,9 +232,9 @@ defmodule Pluteus.Ingest.Sidecar do
 
   # A document about a holding describes the file it is named after, or the one file its
   # directory holds that is not a companion (§4.6).
-  defp describes?(:whole, _scope, _base, _directory), do: true
-  defp describes?(:holding, :file, _base, _directory), do: true
-  defp describes?(:holding, :directory, base, directory), do: alone?(base, directory)
+  defp describes?(:whole, _scope, _lying_in, _directory), do: true
+  defp describes?(:holding, :file, _lying_in, _directory), do: true
+  defp describes?(:holding, :directory, lying_in, directory), do: alone?(lying_in, directory)
 
   defp read_as(root, scope, fields) do
     rule = Registry.sidecar_document(root, fields)
@@ -244,15 +250,33 @@ defmodule Pluteus.Ingest.Sidecar do
      %{document: document, reason: refusal |> inspect() |> String.slice(0, 500)}}
   end
 
-  # Counts the regular files in the directory that are not companions.
-  defp alone?(base, directory) do
-    at = Path.join(base, directory)
+  # Counts the files in the directory that are not companions: those lying in it, and for
+  # the inbox, those already taken from it.
+  defp alone?(lying_in, directory) do
+    at = Path.join(base(lying_in), directory)
 
-    1 ==
+    lying =
       at
       |> entries()
-      |> Enum.filter(&File.regular?(Path.join(at, &1)))
-      |> Enum.count(&(Registry.companion_kind(&1, fn -> leading(Path.join(at, &1)) end) == nil))
+      |> Enum.filter(&(File.regular?(Path.join(at, &1)) and not companion?(at, &1)))
+
+    1 == lying |> Enum.concat(taken_media(lying_in, directory)) |> Enum.uniq() |> length()
+  end
+
+  defp companion?(at, name),
+    do: Registry.companion_kind(name, fn -> leading(Path.join(at, name)) end) != nil
+
+  defp taken_media(%Library.Root{}, _directory), do: []
+
+  defp taken_media(inbox, directory) when is_binary(inbox) do
+    Repo.all(
+      from a in Acquisition,
+        where: is_nil(a.root) and a.inbox_directory == ^directory,
+        where: not is_nil(a.inbox_released_at) and is_nil(a.companion_kind),
+        where: a.state != :vanished,
+        select: a.inbox_path
+    )
+    |> Enum.map(&Path.basename/1)
   end
 
   defp scope(name, relative) do
