@@ -1841,6 +1841,7 @@ defmodule Pluteus.Ingest.Place do
 
     categorize(work.id, acquisition)
     position_within(within, work.id, manifestation.id)
+    offer_file_name_number(acquisition, within)
 
     parallel =
       for language <- Enum.drop(languages, 1) do
@@ -1876,6 +1877,80 @@ defmodule Pluteus.Ingest.Place do
   defp expression_name(name, language), do: "#{name} (#{language})"
 
   defp commentary_name(name), do: "#{name}, commentary"
+
+  # --- An episode numbered only by its file name --------------------------------------
+
+  @numbered_by_name "numbered_only_by_file_name"
+
+  # A season and an episode as a media manager writes them into a file name: S03E07,
+  # s03.e07, S00 E01.
+  @file_name_marker ~r/(?<![[:alnum:]])s(?<season>\d{1,3})[ ._-]?e(?<episode>\d{1,4})(?!\d)/i
+
+  # A path numbers nothing (§6.3), so an episode nothing else numbers joins its series
+  # without a place. The season and episode its file name carries are offered to a person,
+  # who numbers it from them or clears the offer.
+  defp offer_file_name_number(acquisition, %{position: nil}) do
+    offer_number(
+      acquisition,
+      Registry.serial_of(category_of(acquisition)),
+      Regex.named_captures(@file_name_marker, Path.basename(acquisition.inbox_path))
+    )
+  end
+
+  defp offer_file_name_number(_acquisition, _within), do: :ok
+
+  # A serial numbered without seasons has no place a season and an episode name, and an
+  # episode at or past the season's stride would sit in the next season.
+  defp offer_number(_acquisition, %{episodes_per_season: nil}, _marker), do: :ok
+  defp offer_number(_acquisition, _rule, nil), do: :ok
+
+  defp offer_number(acquisition, rule, %{"season" => season, "episode" => episode}) do
+    season = String.to_integer(season)
+    episode = String.to_integer(episode)
+
+    if episode < rule.episodes_per_season and season * rule.episodes_per_season + episode > 0,
+      do: record_finding_once(acquisition, @numbered_by_name, %{season: season, episode: episode})
+
+    :ok
+  end
+
+  @doc """
+  Numbers an episode at the season and episode its file name carries, as the finding given
+  offers them, on behalf of the person asking, who clears the finding. A place in the series
+  another episode holds is refused, and the finding stays open.
+  """
+  @spec number_from_file_name(Ecto.UUID.t(), Ecto.UUID.t()) ::
+          {:ok, pos_integer()} | {:error, :position_taken}
+  def number_from_file_name(finding_id, principal_id) do
+    %Finding{kind: @numbered_by_name, cleared_at: nil, detail: detail} =
+      finding = Repo.get!(Finding, finding_id)
+
+    acquisition = Repo.get!(Acquisition, finding.acquisition_id)
+    manifestation_id = Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
+    [%ManifestationPart{whole_id: serial}] = Catalog.wholes_of(manifestation_id)
+    %{episodes_per_season: per_season} = Registry.serial_of(category_of(acquisition))
+    position = detail["season"] * per_season + detail["episode"]
+
+    Actor.as(principal_id, fn ->
+      case occupant(serial, position) do
+        nil ->
+          {1, _} =
+            Repo.update_all(
+              from(p in ManifestationPart,
+                where: p.whole_id == ^serial and p.part_id == ^manifestation_id,
+                where: is_nil(p.position)
+              ),
+              set: [position: position, updated_at: DateTime.utc_now()]
+            )
+
+          {:ok, _cleared} = Ingest.clear_finding(finding.id, principal_id)
+          {:ok, position}
+
+        _held ->
+          {:error, :position_taken}
+      end
+    end)
+  end
 
   @doc """
   Takes the language off the names placement gave a container's works and its
