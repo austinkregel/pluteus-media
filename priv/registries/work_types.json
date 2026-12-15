@@ -57,6 +57,7 @@
     "film": "moving_image",
     "television_episode": "moving_image",
     "home_video": "moving_image",
+    "music_video": "moving_image",
     "document": "textual",
     "ebook": "textual",
     "comic_issue": "graphic_narrative",
