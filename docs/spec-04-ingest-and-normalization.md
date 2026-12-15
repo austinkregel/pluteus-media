@@ -665,7 +665,8 @@ nothing else. The evidence, nearest first:
 | The broad class | what the bytes are made of, **only where the class means one kind of thing** | software is a game; a package is an archive of pages; text, once an ebook's format is told from it, is a document |
 
 The nearer statement wins: a recording tagged as a podcast sitting under the
-television directory is still a podcast.
+television directory is still a podcast. Of the directories a path names, the one
+nearest the file decides: films kept in a show's directory are films.
 
 A document about a holding — an `episodedetails`, a `movie` — speaks for the file it is
 named after, and one named after no file there for the only file in its directory that is
