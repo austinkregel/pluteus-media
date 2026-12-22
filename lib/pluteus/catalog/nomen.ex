@@ -1,32 +1,5 @@
 defmodule Pluteus.Catalog.Nomen do
-  @moduledoc """
-  A designation and the res it refers to, held as an entity in its own right.
-
-  Names carry attributes a string cannot: the scheme they belong to, the script
-  they are written in, who assigned them, the context they are used in. External
-  identifiers are held here (spec-01 §4.3).
-
-  Nothing enforces uniqueness on `nomen_string` and `scheme` together. Two
-  entities may carry the same external identifier (§4.3).
-
-  `provenance` records which layer a name belongs to. Seeded names are replaced
-  wholesale by an upgrade; automatic ones are replaced by the next match; local
-  ones are the household's own and are replaced by nothing.
-
-  `derived_from_id` carries LRM-R17, where one name is built out of another —
-  a transliteration, an abbreviation, a shortened form. The database will only
-  accept a derivation between two names of the same res.
-
-  `assigner_id` carries LRM-R14, `Agent assigned Nomen`, and accepts only a
-  person or a collective agent. It is not a principal (§10.1).
-
-  `language` takes three values and §7.2 requires all three be distinguishable:
-  a language, absent, or unknown. A null is **absent**: the name belongs to no
-  language in the relevant sense. Unknown is carried by `language_unknown`
-  beside it, and the two cannot both hold. A name from a source that stated no
-  language is unknown ([spec-05] §8.1). Resolution treats unknown and absent
-  alike ([spec-10] §6.1).
-  """
+  @moduledoc "A designation and the res it refers to, held as an entity in its own right."
 
   use Ecto.Schema
 
@@ -80,23 +53,11 @@ defmodule Pluteus.Catalog.Nomen do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @doc """
-  Every provenance layer, ranked with the most authoritative first.
-
-  A person's own correction outranks a matched name, which outranks a shipped
-  one. Resolution reads this order and nothing else decides it.
-  """
+  @doc "Every provenance layer, ranked with the most authoritative first."
   @spec provenance_rank() :: [atom()]
   def provenance_rank, do: [:local, :automatic, :seeded]
 
-  @doc """
-  Builds a changeset for a nomen.
-
-  `language` and `assigner_id` are not required. A null language means the name
-  belongs to no language (§7.2); `language_unknown` carries a language nobody has
-  established. A null assigner means the household's shared vocabulary (§7.3).
-  Neither is inferred when missing.
-  """
+  @doc "Builds a changeset for a nomen."
   def changeset(nomen, attrs) do
     nomen
     |> cast(attrs, @castable)
