@@ -1338,13 +1338,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-said #listening-issuer-absent",
-               "Publisher: unknown — a source was consulted and stated none"
+               "Publisher: unknown"
              )
 
       assert has_element?(
                live,
                "#listening-said #listening-issued-absent",
-               "Date: unknown — a source was consulted and stated none"
+               "Date: unknown"
              )
 
       assert has_element?(live, "#listening-issuer-absent svg")
@@ -1367,7 +1367,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
-      assert has_element?(live, "#listening-issued-absent", "Date: looked for and not found")
+      assert has_element?(live, "#listening-issued-absent", "Date: sought, not found")
       refute has_element?(live, "#listening-issued-absent", "unknown")
     end
 
@@ -1411,13 +1411,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-correct-author-from",
-               "Changed here: #{isolated("Ursula K. Le Guin")} taken off. The file's tags name one."
+               "Not yet recorded · #{isolated("Ursula K. Le Guin")} taken off · the file's tags name one"
              )
 
       assert has_element?(
                live,
                "#listening-found-author",
-               "Nobody here is known by that name. The down arrow reaches adding them as someone new."
+               "No one named “#{isolated("Ursula Le Guin")}”"
              )
 
       live
@@ -1434,13 +1434,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-stated",
-               "Who wrote it as corrected here on #{corrected_today()}; the name and who read it as the file's tags state them"
+               "Corrected on #{corrected_today()}: who wrote it; the name and who read it as the file's tags state them"
              )
 
       assert has_element?(
                live,
                "#listening-recorded",
-               "Recorded who wrote it. The file's tags are kept as they were."
+               "Recorded: who wrote it · file's tags unchanged"
              )
     end
 
@@ -1460,7 +1460,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-offers-narrator button[data-offer]",
-               "Credited on 1 holding here"
+               "Credited on 1 holding"
              )
 
       refute has_element?(live, "#listening-correcting [role=option]")
@@ -1469,8 +1469,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       # §17.7: said through the shell's region, which exists before the form does, and
       # written beneath the field. "inglis" matches no name exactly, so the list also offers
       # it as someone new.
-      found =
-        "One found here, then a way to add the name as someone new. The down arrow reaches them."
+      found = "1 person"
 
       assert has_element?(live, "#shell-announcement", found)
       refute has_element?(live, "#listening-correcting [role=status]")
@@ -1501,7 +1500,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#listening-put-back-issued") |> render_click()
 
       refute credit_line(live) =~ "1968"
-      assert has_element?(live, "#listening-recorded", "Put back what the tags say of the date.")
+      assert has_element?(live, "#listening-recorded", "Put back from the tags: the date")
 
       # The tags state no date, so the line says nothing of one being as they state it.
       assert has_element?(
@@ -1520,7 +1519,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-correct-issued-refused",
-               "Write the date as a year, a month or a day, such as 1987-06-14."
+               "Not a date · 1987, 1987-06 or 1987-06-14"
              )
 
       assert has_element?(live, ~s|#listening-correct-issued[aria-invalid="true"]|)
@@ -1533,7 +1532,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#shell-announcement",
-               "Not recorded. Write the date as a year, a month or a day"
+               "Not recorded · Not a date"
              )
 
       refute has_element?(live, "#listening-recorded")
@@ -1733,10 +1732,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#release-recorded",
-               "Recorded the name. The files' tags are kept as they were."
+               "Recorded: the name · files' tags unchanged"
              )
 
-      assert has_element?(live, "#release-stated", "The name as corrected here on ")
+      assert has_element?(live, "#release-stated", "Corrected on ")
 
       {:ok, again, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1765,13 +1764,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(live, "#release-said", "1997")
       refute has_element?(live, "#release-said", "1959")
-      assert has_element?(live, "#release-stated", "The date as corrected here on ")
+      assert has_element?(live, "#release-stated", "Corrected on ")
 
       live |> element("#release-not-right") |> render_click()
       live |> element("#release-put-back-issued") |> render_click()
 
       assert has_element?(live, "#release-said", "1959")
-      assert has_element?(live, "#release-recorded", "Put back what the tags say of the date.")
+      assert has_element?(live, "#release-recorded", "Put back from the tags: the date")
     end
 
     # The label is found among the labels known here, or named as one of its own, as a
@@ -1791,7 +1790,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#release-found-issuer",
-               "No label here is known by that name."
+               "No label named “#{isolated("Blue Note")}”"
              )
 
       live |> element("#release-offer-issuer-new-blue-note") |> render_click()
