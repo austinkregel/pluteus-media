@@ -1,12 +1,5 @@
 defmodule PluteusWeb.OnboardingController do
-  @moduledoc """
-  Claims the one-time onboarding secret (spec-06 §6.5).
-
-  The claimant must already be authenticated through the proxy; the secret is
-  the evidence of host access, and the identity is what the first
-  Administrator is mapped to. Once any principal exists the route answers as if
-  it were not there.
-  """
+  @moduledoc "Claims the one-time onboarding secret for the first Administrator."
 
   use PluteusWeb, :controller
 
