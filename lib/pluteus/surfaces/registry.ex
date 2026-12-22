@@ -1,17 +1,5 @@
 defmodule Pluteus.Surfaces.Registry do
-  @moduledoc """
-  The surface values spec-10 §20 holds: the nomen schemes of §6.4, the browse modes of
-  §9.2 with the facets of §9.3, the per-category presentation of §12.1, the seek
-  granularities of §12.3, the text track classifications of §17.4 and the accessibility
-  vocabularies of §17.3.
-
-  **§12.1 carries the shape of the category table and this registry carries its values.**
-  `category_presentation/1` raises on a category this registry omits.
-
-  **An affordance is here only where something can establish it** (§17.3): each one is
-  read from a container's own stream dispositions, and a hazard is not establishable from
-  bytes at all, so every hazard is one a person asserts.
-  """
+  @moduledoc "The surface values the registry holds."
 
   alias Pluteus.Catalog.Credit
   alias Pluteus.Matching.Registry, as: MatchingRegistry
@@ -19,108 +7,58 @@ defmodule Pluteus.Surfaces.Registry do
 
   @source "surfaces"
 
-  @doc """
-  The scheme reserved for an ordering nomen (§6.4).
-
-  An ordering nomen is a nomen of its own and never a transliteration of another (§6.4).
-  """
+  @doc "The scheme reserved for an ordering nomen."
   @spec ordering_scheme() :: String.t()
   def ordering_scheme, do: Map.fetch!(fetch("nomen_schemes"), "ordering")
 
-  @doc """
-  Every scheme a nomen may be in: the interface's own, and the external identifier schemes
-  spec-05 registers.
-  """
+  @doc "Every scheme a nomen may be in."
   @spec nomen_schemes() :: [String.t()]
   def nomen_schemes,
     do: Map.fetch!(fetch("nomen_schemes"), "known") ++ MatchingRegistry.schemes()
 
-  @doc """
-  Every browse mode of §9.2, in the order the top level offers them.
-  """
+  @doc "Every browse mode, sorted by name."
   @spec browse_modes() :: [String.t()]
   def browse_modes, do: modes() |> Map.keys() |> Enum.sort()
 
-  @doc """
-  One browse mode: what it is, the facets its surface opens with, and the facets that may
-  bound an index too long to be one.
-  """
+  @doc "One browse mode."
   @spec browse_mode(String.t()) :: map()
   def browse_mode(mode), do: Map.fetch!(modes(), mode)
 
-  @doc """
-  The axes a facet may be taken on (§9.3).
-  """
+  @doc "The axes a facet may be taken on."
   @spec facets() :: [String.t()]
   def facets, do: fetch("browse_modes") |> Map.fetch!("facets") |> Map.fetch!("known")
 
-  @doc """
-  The narrowings taken over the requesting principal's own consumption (§14.3): carried
-  by an address like a facet, and never counted.
-  """
+  @doc "The narrowings taken over the requesting principal's own consumption."
   @spec own_narrowings() :: [String.t()]
   def own_narrowings,
     do: fetch("browse_modes") |> Map.fetch!("own_narrowings") |> Map.fetch!("known")
 
-  @doc """
-  How a category is presented: the primary surface, the selectors it honours, and the
-  presentation assets it requires (§12.1).
-
-  A category the registry does not name raises.
-  """
+  @doc "How a category is presented: its primary surface, selectors and assets."
   @spec category_presentation(String.t()) :: map()
   def category_presentation(category), do: Map.fetch!(presentations(), category)
 
-  @doc """
-  Every category the registry holds a presentation for.
-  """
+  @doc "Every category the registry holds a presentation for."
   @spec presented_categories() :: [String.t()]
   def presented_categories, do: presentations() |> Map.keys() |> Enum.sort()
 
-  @doc """
-  Whether a holding of this category is played rather than read or looked at.
-
-  Only a transport with a queue, a transport with a chapter list, and a player run a
-  medium against a clock (§12.1).
-
-  There is no catch-all clause: a surface without a clause raises.
-  """
+  @doc "Whether a holding of this category is played rather than read or looked at."
   @spec plays?(String.t()) :: boolean()
   def plays?(category), do: surface_of(category) == "play"
 
-  @doc """
-  Whether a holding of this category is watched: played by a surface holding its own
-  picture.
-
-  A holding nothing has categorized is not known to be, and is answered as that.
-  """
+  @doc "Whether a holding of this category is watched."
   @spec watched?(String.t() | nil) :: boolean()
   def watched?(nil), do: false
 
   def watched?(category),
     do: category_presentation(category)["primary_surface"] == "player"
 
-  @doc """
-  The path segment beneath a res's own address at which its category is presented, or
-  nil where the category is presented by the entity page itself.
-
-  §10.1 admits a path subordinate to the address a res already has, and §12.1 says which
-  surface belongs to which category. Three segments carry the eight surfaces that are
-  not the entity page, because what a person does with a holding is play it, read it or
-  look at it — a transport with a queue and a transport with a chapter list differ in
-  what they draw beside the medium and not in that.
-
-  One clause per surface the registry names, and no catch-all: a surface added to that
-  table raises here until someone says where it is addressed.
-  """
+  @doc "The path segment beneath a res's own address at which its category is presented, or nil."
   @spec surface_of(String.t()) :: String.t() | nil
   def surface_of(category) do
     category |> category_presentation() |> Map.fetch!("primary_surface") |> addressed()
   end
 
-  @doc """
-  Every path segment a surface is addressed at, which is what the router builds from.
-  """
+  @doc "Every path segment a surface is addressed at."
   @spec surfaces() :: [String.t()]
   def surfaces do
     presented_categories()
@@ -142,14 +80,7 @@ defmodule Pluteus.Surfaces.Registry do
   defp addressed("its entity page, and no player"), do: nil
   defp addressed("never its own surface"), do: nil
 
-  @doc """
-  How a category is identified on a surface: the glyph that says which it is, the broad
-  class whose colour groups it, the word a household uses for them, the word for one of
-  them, and the word a list of them is counted by.
-
-  Raises for a category nothing draws. A companion is not presented as a holding, so it
-  has no glyph and no colour.
-  """
+  @doc "How a category is identified on a surface."
   @spec category_icon(String.t()) :: %{
           glyph: String.t(),
           class: String.t(),
@@ -172,14 +103,7 @@ defmodule Pluteus.Surfaces.Registry do
     }
   end
 
-  @doc """
-  The words a pair of holdings is asked about in (spec-03 §8.3): what each level of
-  sameness is called, and the noun for each kind of res a decision can put in the bin.
-
-  Halves of one category take its words, and `nil` stands for halves of two categories
-  or of none, which take the unshared words. Every category a holding is placed as has
-  words, a companion's among them; any other raises.
-  """
+  @doc "The words a pair of holdings is asked about in."
   @spec sameness(String.t() | nil) :: %{
           levels: %{atom() => String.t()},
           nouns: %{atom() => String.t()},
@@ -211,20 +135,12 @@ defmodule Pluteus.Surfaces.Registry do
     }
   end
 
-  @doc """
-  The sentences a level of sameness is described in, each with the placeholders the
-  `sameness` entry names. Keyed by the sentence's name in the registry.
-  """
+  @doc "The sentences a level of sameness is described in, keyed by name."
   @spec sameness_said() :: %{String.t() => String.t()}
   def sameness_said,
     do: fetch("sameness") |> Map.fetch!("said") |> Map.drop(~w(digital_item item))
 
-  @doc """
-  How a category's maker is named for several holdings at once: the credit role it is
-  recorded in, and the words the selection's action is said in, with `{count}` where the
-  number selected goes. Nil for a category that credits no maker a person names here,
-  which is a designed absence: the action is not offered for it.
-  """
+  @doc "How a category's maker is named for several holdings at once, or nil."
   @spec maker(String.t()) ::
           %{
             role: atom(),
@@ -252,24 +168,16 @@ defmodule Pluteus.Surfaces.Registry do
     end
   end
 
-  # A role is matched against the credit schema's roles. No atom is created from the
-  # registry's spelling.
   defp credit_role!(role) do
     Enum.find(Credit.roles(), &(Atom.to_string(&1) == role)) ||
       raise ArgumentError, "the makers registry names #{role}, which no credit is held in"
   end
 
-  @doc """
-  Every category whose maker a selection may name.
-  """
+  @doc "Every category whose maker a selection may name."
   @spec maker_categories() :: [String.t()]
   def maker_categories, do: fetch("makers") |> Map.fetch!("of_category") |> Map.keys()
 
-  @doc """
-  What one value of the performance attribute is called: its name, what choosing it
-  claims, and how one recording of the kind is said in a sentence. A value the registry
-  does not word raises.
-  """
+  @doc "What one value of the performance attribute is called."
   @spec recording_kind(String.t()) :: %{name: String.t(), described: String.t(), one: String.t()}
   def recording_kind(value) do
     %{"name" => name, "described" => described, "one" => one} =
@@ -278,49 +186,34 @@ defmodule Pluteus.Surfaces.Registry do
     %{name: name, described: described, one: one}
   end
 
-  @doc """
-  Every value of the performance attribute the registry words.
-  """
+  @doc "Every value of the performance attribute the registry words."
   @spec recording_kinds() :: [String.t()]
   def recording_kinds, do: fetch("recording_kinds") |> Map.fetch!("of_value") |> Map.keys()
 
-  @doc """
-  What choosing no kind is called.
-  """
+  @doc "What choosing no kind is called."
   @spec unsaid_kind() :: String.t()
   def unsaid_kind, do: fetch("recording_kinds") |> Map.fetch!("unsaid")
 
-  @doc """
-  Every category whose pairs are asked about in its own words.
-  """
+  @doc "Every category whose pairs are asked about in its own words."
   @spec sameness_categories() :: [String.t()]
   def sameness_categories,
     do: fetch("sameness") |> Map.fetch!("of_category") |> Map.keys() |> Enum.sort()
 
-  @doc """
-  Every category something draws.
-  """
+  @doc "Every category something draws."
   @spec drawn_categories() :: [String.t()]
   def drawn_categories,
     do: fetch("category_icons") |> Map.fetch!("of_category") |> Map.keys() |> Enum.sort()
 
-  @doc """
-  The small and large position steps of §12.3, in the unit the medium is measured along.
-  """
+  @doc "The small and large position steps, in the unit the medium is measured along."
   @spec seek_granularity(String.t() | atom()) :: map()
   def seek_granularity(unit),
     do: fetch("seek_granularities") |> Map.fetch!("of_unit") |> Map.fetch!(to_string(unit))
 
-  @doc """
-  Whether a category is browsed as a tile in §12.1's justified grid.
-  """
+  @doc "Whether a category is browsed as a tile in the justified grid."
   @spec gridded?(String.t() | nil) :: boolean()
   def gridded?(category), do: category in Map.fetch!(fetch("justified_grid"), "categories")
 
-  @doc """
-  How far one press of a player's back and forward controls moves its position, in
-  milliseconds (A.8.7).
-  """
+  @doc "How far one press of a player's back and forward controls moves its position, in milliseconds."
   @spec seek_intervals() :: %{back: pos_integer(), forward: pos_integer()}
   def seek_intervals do
     %{"back" => back, "forward" => forward} = fetch("seek_intervals")
@@ -328,10 +221,7 @@ defmodule Pluteus.Surfaces.Registry do
     %{back: back, forward: forward}
   end
 
-  @doc """
-  What a person calls the codec an audio stream is encoded in (§8.5). A codec the registry
-  names in neither table raises.
-  """
+  @doc "What a person calls the codec an audio stream is encoded in."
   @spec audio_codec_name(String.t()) :: String.t()
   def audio_codec_name(codec) do
     names = fetch("audio_codec_names")
@@ -349,28 +239,19 @@ defmodule Pluteus.Surfaces.Registry do
     end
   end
 
-  @doc """
-  Whether a category carries spoken word, which is where §12.3 offers a playback speed.
-  """
+  @doc "Whether a category carries spoken word, where a playback speed is offered."
   @spec spoken_word?(String.t() | nil) :: boolean()
   def spoken_word?(category), do: category in Map.fetch!(fetch("spoken_word"), "categories")
 
-  @doc """
-  The classifications a text track may carry (§17.4).
-  """
+  @doc "The classifications a text track may carry."
   @spec text_track_classifications() :: [String.t()]
   def text_track_classifications, do: Map.fetch!(fetch("text_track_classifications"), "known")
 
-  @doc """
-  The classification a text track carries where no container flag establishes one.
-  """
+  @doc "The classification a text track carries where no container flag establishes one."
   @spec unknown_classification() :: String.t()
   def unknown_classification, do: Map.fetch!(fetch("text_track_classifications"), "default")
 
-  @doc """
-  The classifications a text track's container flags establish, in the order §17.4 lists
-  them, or the unknown one alone where no flag it carries establishes any.
-  """
+  @doc "The classifications a text track's container flags establish, or the unknown one alone."
   @spec classifications_of([String.t()]) :: [String.t()]
   def classifications_of(dispositions) do
     of_disposition = Map.fetch!(fetch("text_track_classifications"), "of_disposition")
@@ -382,10 +263,7 @@ defmodule Pluteus.Surfaces.Registry do
     end
   end
 
-  @doc """
-  The dispositions the marks in a subtitle file's name stand for. A mark the registry does
-  not list stands for none.
-  """
+  @doc "The dispositions the marks in a subtitle file's name stand for."
   @spec dispositions_marked([String.t()]) :: [String.t()]
   def dispositions_marked(marks) do
     of_mark = Map.fetch!(fetch("text_track_classifications"), "file_marks")
@@ -393,17 +271,12 @@ defmodule Pluteus.Surfaces.Registry do
     marks |> Enum.flat_map(&List.wrap(of_mark[String.downcase(&1)])) |> Enum.uniq()
   end
 
-  @doc """
-  What a classification is called in a track picker.
-  """
+  @doc "What a classification is called in a track picker."
   @spec classification_name(String.t()) :: String.t()
   def classification_name(classification),
     do: fetch("text_track_classifications") |> Map.fetch!("named") |> Map.fetch!(classification)
 
-  @doc """
-  What an audio track's container flags say it is, in a track picker's words, in the
-  order the registry lists them.
-  """
+  @doc "What an audio track's container flags say it is, in a track picker's words."
   @spec audio_kinds_of([String.t()]) :: [String.t()]
   def audio_kinds_of(dispositions) do
     fetch("audio_track_kinds")
@@ -413,10 +286,7 @@ defmodule Pluteus.Surfaces.Registry do
     |> Enum.map(fn {_flag, said} -> said end)
   end
 
-  @doc """
-  Whether a subtitle codec carries pictures of text rather than the text. A codec the
-  registry lists as neither raises.
-  """
+  @doc "Whether a subtitle codec carries pictures of text rather than the text."
   @spec image_subtitle?(String.t()) :: boolean()
   def image_subtitle?(codec) do
     %{"image" => image, "text" => text} = fetch("subtitle_codecs")
@@ -433,15 +303,11 @@ defmodule Pluteus.Surfaces.Registry do
     end
   end
 
-  @doc """
-  The accessibility affordances a res may be recorded as carrying (§17.3).
-  """
+  @doc "The accessibility affordances a res may be recorded as carrying."
   @spec affordances() :: [String.t()]
   def affordances, do: fetch("accessibility") |> Map.fetch!("affordances") |> Map.keys()
 
-  @doc """
-  The hazards a res may be recorded as carrying (§17.3), each of them a person's assertion.
-  """
+  @doc "The hazards a res may be recorded as carrying, each asserted by a person."
   @spec hazards() :: [String.t()]
   def hazards, do: fetch("accessibility") |> Map.fetch!("hazards") |> Map.keys()
 
