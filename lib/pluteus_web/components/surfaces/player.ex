@@ -1,15 +1,5 @@
 defmodule PluteusWeb.Surfaces.Player do
-  @moduledoc """
-  The player: the surface a film, a television episode, a home video and a music video
-  are presented on ([spec-10] §12.1).
-
-  The picture is the page, and beside it the choices §12.2 keeps apart: which audio
-  track and which subtitle track. They are separate states; turning subtitles off keeps
-  the chosen track.
-
-  §11.2 reserves the box at the ratio the bytes were measured at, or at §20's assumed
-  ratio where nothing has probed them. The box does not collapse to zero.
-  """
+  @moduledoc "The player: the surface a film, an episode or a video is presented on."
 
   use PluteusWeb, :html
 
@@ -78,7 +68,6 @@ defmodule PluteusWeb.Surfaces.Player do
 
       <div class="flex flex-1 flex-col lg:flex-row">
         <div class="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
-          <%!-- The element that goes full screen: the picture, its controls and the offer. --%>
           <div
             id="player-stage"
             class={[
@@ -110,9 +99,6 @@ defmodule PluteusWeb.Surfaces.Player do
                 cancel="offer-cancel"
               />
 
-              <%!-- The controls are `phx-update="ignore"`. Keyed by what they play, the next
-                    episode's are sent whole; unkeyed, LiveView sends only what differs from
-                    the last episode's and the rest of the new element is empty. --%>
               <Medium.controls
                 :for={res <- if(match?({:ok, _ready}, @playable), do: [@res], else: [])}
                 :key={res}
@@ -170,9 +156,6 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  # Where the medium opens and which device that position came from, with a way back to the
-  # beginning. Where this browser had got further, the position is a move backwards, which
-  # §13.3 requires a surface to state: the further position is given with a way to it.
   attr :res, :string, required: true
   attr :stopped, :map, required: true
   attr :extent, :any, required: true
@@ -180,8 +163,6 @@ defmodule PluteusWeb.Surfaces.Player do
   defp resuming(assigns) do
     ~H"""
     <div id="player-resume" class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <%!-- `phx-no-format`: a line break beside the position renders as a space before the
-            comma that follows it. --%>
       <p
         id="player-resume-said"
         class="text-body-sm text-on-surface-muted"
@@ -263,8 +244,6 @@ defmodule PluteusWeb.Surfaces.Player do
       ]}
       style={box(@reserved)}
     >
-      <%!-- The poster is §11.3's key frame, absent where none is derived. The controls' hook
-            gives the element its source, which depends on where in the holding it opens. --%>
       <video
         id="player-medium"
         preload="metadata"
@@ -282,8 +261,6 @@ defmodule PluteusWeb.Surfaces.Player do
         />
       </video>
 
-      <%!-- The cues, drawn by the Captions hook in the person's settings and on the dark
-            ramp in every theme. --%>
       <div
         id="player-captions-shown"
         phx-hook="Captions"
@@ -328,8 +305,6 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp first_source(playable), do: ~p"/assets/#{first_part(playable).asset_id}/content"
 
-  # How the glyphs of a caption are drawn (§17.4). The edge is drawn only where the ground
-  # does not already separate the glyph from the picture.
   defp ink(preferences) do
     ground = preferences["caption_ground"]
 
@@ -364,13 +339,9 @@ defmodule PluteusWeb.Surfaces.Player do
     do:
       "[text-shadow:0_0.05em_0.15em_var(--sys-color-surface-base),0_0_0.3em_var(--sys-color-surface-base)]"
 
-  # What the transport's subtitles button does: turn them off, turn them on, or nothing,
-  # where there are none to show.
   defp toggled(%{in_use: nil}), do: "none"
   defp toggled(%{shown: {shown, _why}}), do: Atom.to_string(shown)
 
-  # The stored bytes, under the media type they are served as. Whether the browser plays
-  # them is known only where it reports a failure, so nothing is claimed about it.
   attr :playable, :any, required: true
 
   defp delivery(assigns) do
@@ -385,8 +356,6 @@ defmodule PluteusWeb.Surfaces.Player do
     """
   end
 
-  # The bytes are held and this browser will not play them, which stays on the surface for
-  # as long as the holding is open.
   attr :refusal, :map, required: true
 
   defp stopped(assigns) do
@@ -430,10 +399,6 @@ defmodule PluteusWeb.Surfaces.Player do
         "bg-surface-raised"
       ]}
     >
-      <%!-- §12.2's three states are kept apart: whether subtitles are shown, which
-            subtitle track is chosen, and which audio track is chosen. Whether subtitles
-            are shown is a setting of this principal's and outlives the holding
-            (§14.5). --%>
       <section id="player-shown" aria-labelledby="player-shown-heading">
         <h2
           id="player-shown-heading"
@@ -476,7 +441,6 @@ defmodule PluteusWeb.Surfaces.Player do
         chosen={@chosen.audio || default(@carries.audio)}
       />
 
-      <%!-- §17.4: caption presentation is adjustable and kept per principal. --%>
       <section id="player-captions" aria-labelledby="player-captions-heading">
         <h2
           id="player-captions-heading"
@@ -503,13 +467,6 @@ defmodule PluteusWeb.Surfaces.Player do
   attr :options, :list, required: true
   attr :chosen, :any, required: true
 
-  # A.9.3: a track is a value, so the tracks are a listbox and each one an option rather
-  # than a button. The heading names the list, and nothing else does, so a screen reader
-  # meets "Audio" once.
-  #
-  # The track in use is drawn as chosen, whether or not a person chose it. The list is one
-  # tab stop, on the chosen option or else the first, and the Listbox hook moves it with
-  # focus.
   defp choice(assigns) do
     assigns = assign(assigns, :stop, assigns.chosen || first_key(assigns.options))
 
@@ -568,7 +525,6 @@ defmodule PluteusWeb.Surfaces.Player do
   defp first_key([]), do: nil
   defp first_key([option | _rest]), do: option.key
 
-  # A subtitle track, or an audio one, as an option of its list.
   defp option(%{state: _cues} = track) do
     %{
       key: track.key,
@@ -587,7 +543,6 @@ defmodule PluteusWeb.Surfaces.Player do
     }
   end
 
-  # The audio track in use until a person chooses: the one the container marks default.
   defp default(tracks) do
     case Enum.find(tracks, & &1.default?) do
       nil -> nil
@@ -595,7 +550,6 @@ defmodule PluteusWeb.Surfaces.Player do
     end
   end
 
-  # What the switch comes to for this holding, where the switch itself does not say it.
   defp shown_said(%{shown: {:hidden, :off}}, _preferences), do: nil
   defp shown_said(%{shown: {:hidden, :nothing}, tracks: []}, _preferences), do: nil
 
@@ -621,8 +575,6 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp shown_said(%{shown: {:shown, :on}}, _preferences), do: nil
 
-  # §17.4: the language, then the kind of track: the classification a subtitle track's
-  # flags establish, or what an audio track's flags say it is.
   defp named(%{state: _cues} = track) do
     Enum.join(
       [
@@ -639,12 +591,9 @@ defmodule PluteusWeb.Surfaces.Player do
   defp named(%{kind: "audio"} = track),
     do: Enum.join([spoken(track) | Surfaces.audio_kinds_of(track.disposition)], " · ")
 
-  # A language nothing recorded is said as that. Languages are not inferred (spec-01 §7.2).
   defp spoken(%{language: nil}), do: "Language not recorded"
   defp spoken(%{language: language}), do: Languages.name(language)
 
-  # The title tells apart two tracks in one language, as does the count of lines: a track
-  # of signs has few. An audio track's codec is named in the household's words (§8.5).
   defp described(%{state: state} = track) do
     [
       track.title && Words.isolated(track.title),
@@ -681,8 +630,6 @@ defmodule PluteusWeb.Surfaces.Player do
   defp read(:failed), do: "could not be read from the file"
   defp read(:pictures), do: "image-based · cannot be searched or shown"
 
-  # The end of the region where the holding is carried by part of a larger medium, and
-  # of the whole otherwise.
   defp extent({:error, _refusal}), do: nil
   defp extent({:ok, %{to_ms: to, from_ms: from}}) when is_integer(to), do: to - from
 
@@ -692,22 +639,15 @@ defmodule PluteusWeb.Surfaces.Player do
     if Enum.any?(durations, &is_nil/1), do: nil, else: Enum.sum(durations)
   end
 
-  # The line beneath the name: who made it and when, as the surface was handed them, then
-  # how long it runs where that is recorded.
   defp said(made, nil), do: made
   defp said(made, extent), do: made ++ [Medium.clock(extent)]
 
-  # A category §20 reserves nothing for leaves the box to the medium.
   defp box(nil), do: nil
   defp box(ratio), do: "aspect-ratio: #{ratio}"
 
   defp first_part({:ok, %{parts: [part | _rest]}}), do: part
 
-  @doc """
-  What a media element's own error code says, in words.
-
-  Codes 1 to 4 are the ones a media element defines. Any other says only that it stopped.
-  """
+  @doc "What a media element's own error code says, in words."
   @spec refusal(integer() | nil) :: String.t()
   def refusal(1), do: "Stopped before it finished"
   def refusal(2), do: "Bytes stopped arriving part way through"
