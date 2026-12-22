@@ -81,7 +81,7 @@ defmodule PluteusWeb.SelectionTest do
 
       assert has_element?(live, "#selection-count", "2 selected")
       assert has_element?(live, "#select-#{one.work}[checked]")
-      assert has_element?(live, "#selection", "Each correction is recorded against")
+      assert has_element?(live, "#selection", "Recorded against")
 
       live |> element("#selection-clear") |> render_click()
 
@@ -143,7 +143,7 @@ defmodule PluteusWeb.SelectionTest do
       live |> element("#selection-date") |> render_click()
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "1962-08"})
 
-      assert has_element?(live, "#selection-notice", "The date August 1962 is set on two.")
+      assert has_element?(live, "#selection-notice", "August 1962 set on two")
 
       assert Bulk.dates([pier.work, lighthouse.work]) == %{
                pier.work => "1962-08",
@@ -204,6 +204,19 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(live, "#selection-maker-commit[disabled]", "Name the hand on 2")
 
       live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor Kregel"})
+
+      assert has_element?(
+               live,
+               "#selection-maker-found",
+               "No one named “#{isolated("Eleanor Kregel")}”"
+             )
+
+      assert has_element?(
+               live,
+               "#selection-maker-offer-new-0",
+               "Add “#{isolated("Eleanor Kregel")}” as someone new"
+             )
+
       live |> element("#selection-maker-offer-new-0") |> render_click()
 
       assert has_element?(live, "#selection-maker-chosen", "Eleanor Kregel")
@@ -213,7 +226,7 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-notice",
-               "#{isolated("Eleanor Kregel")} is named on two."
+               "#{isolated("Eleanor Kregel")} named on two"
              )
 
       assert Bulk.named([one.work, two.work], :author, %Profile{}) == %{
@@ -234,7 +247,7 @@ defmodule PluteusWeb.SelectionTest do
       select(live, two)
       live |> element("#selection-maker") |> render_click()
 
-      assert has_element?(live, "#selection-maker-already", "Already named on 1 of them")
+      assert has_element?(live, "#selection-maker-already", "1 of 2 already named")
 
       assert has_element?(
                live,
@@ -243,21 +256,18 @@ defmodule PluteusWeb.SelectionTest do
 
       live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor"})
 
+      assert has_element?(live, "#selection-maker-found", "1 person")
+      assert has_element?(live, "#selection-maker-offer-new-1", "as someone new")
+
       assert has_element?(
                live,
-               "#selection-maker-found",
-               "One found. The down arrow reaches them, and then adding the name as someone new."
+               "#selection-maker-find[aria-controls=selection-maker-offers]"
              )
 
       live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor Kregel"})
 
-      assert has_element?(
-               live,
-               "#selection-maker-found",
-               "One found. The down arrow reaches them."
-             )
-
-      refute has_element?(live, "#selection-maker-found", "someone new")
+      assert has_element?(live, "#selection-maker-found", "1 person")
+      refute has_element?(live, "#selection-maker-offer-new-1")
     end
 
     test "is not offered for holdings of several kinds, and says why", %{
@@ -275,7 +285,7 @@ defmodule PluteusWeb.SelectionTest do
       live |> element("#select-#{film.id}") |> render_click()
 
       assert has_element?(live, "#selection-maker[disabled]", "Name who made them")
-      assert has_element?(live, "#selection-maker-why", "more than one kind")
+      assert has_element?(live, "#selection-maker-why", "More than one kind selected")
     end
   end
 
@@ -292,12 +302,12 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(live, "#selection-date-heading", "When were these 2 made?")
 
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "March 1943"})
-      assert has_element?(live, "#selection-date-refused", "a year, a month or a day")
+      assert has_element?(live, "#selection-date-refused", "Not a date")
       assert Bulk.dates([one.work]) == %{}
 
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "1943-03"})
 
-      assert has_element?(live, "#selection-notice", "The date March 1943 is set on two.")
+      assert has_element?(live, "#selection-notice", "March 1943 set on two")
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943-03", two.work => "1943-03"}
     end
 
@@ -324,7 +334,7 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-date-already",
-               "Two of them have a date already: 1943 and 14 March 1943."
+               "2 of 3 already dated: 1943 and 14 March 1943."
              )
 
       assert has_element?(
@@ -479,7 +489,7 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-notice",
-               "Made the set #{isolated("Eleanor's wartime letters")}"
+               "#{isolated("Eleanor's wartime letters")} made · two in it"
              )
 
       [%{id: set, members: [first, second]}] = Sets.all(%Profile{})
@@ -497,9 +507,9 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-set-#{set}-said",
-               "2 in it now, #{isolated("Letter to Marie")} and " <>
-                 "#{isolated("Letter in an unrecognised hand")} among them; " <>
-                 "the other one goes at the end"
+               "2 in it · #{isolated("Letter to Marie")} and " <>
+                 "#{isolated("Letter in an unrecognised hand")} among them · " <>
+                 "the other goes at the end"
              )
 
       assert has_element?(live, "#selection-set-commit", "Add 1 to #{set_name}")
@@ -509,7 +519,7 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-notice",
-               "Added one to #{set_name}. Two were in it already and keep their places."
+               "One added to #{set_name} · two already in it"
              )
 
       assert [%{members: members}] = Sets.all(%Profile{})
@@ -542,7 +552,7 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-set-#{set}-said",
-               "1 in it now; these go at the end, in the order they are listed"
+               "1 in it · these go at the end"
              )
 
       listed = live |> render() |> listed_order([two.work, three.work])
