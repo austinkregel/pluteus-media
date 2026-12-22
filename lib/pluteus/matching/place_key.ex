@@ -1,8 +1,5 @@
 defmodule Pluteus.Matching.PlaceKey do
-  @moduledoc """
-  The place res a gazetteer's identifier names, so a place is one res however many
-  photographs were taken in it (spec-05 §9.7).
-  """
+  @moduledoc "The place res a gazetteer identifier names."
 
   use Ecto.Schema
 
