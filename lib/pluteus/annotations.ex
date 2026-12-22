@@ -1,20 +1,5 @@
 defmodule Pluteus.Annotations do
-  @moduledoc """
-  What a person asserts about a region and what code computes about one
-  (spec-02).
-
-  The two are one structure with different provenance and sharply different
-  durability. Authored annotations are not regenerable, are backed up, survive
-  the purge of what they were about, and are never superseded. Derived ones are
-  regenerable by construction, go with their target, and are superseded by a
-  newer run of the same tool over the same input.
-
-  Supersession is decided by derivation identity alone (spec-02 §5.2). A confidence
-  score in a body is never consulted. Superseded annotations are kept and identifiable.
-
-  Authored annotations are household-visible, as names are (spec-01 §7.3), so
-  nothing here filters by who is asking.
-  """
+  @moduledoc "What a person asserts about a region, and what code computes about one."
 
   import Ecto.Query, only: [from: 2]
 
@@ -29,13 +14,7 @@ defmodule Pluteus.Annotations do
   alias Pluteus.Repo
   alias Pluteus.Representation.Registry, as: FieldRegistry
 
-  @doc """
-  Records one run of a tool over an input.
-
-  Takes `:tool`, `:version`, `:input_id`, `:parameters` and `:derived_at`, and
-  optionally `:agent_id` for whoever ran it. The tool version is recorded the
-  first time it is seen, which fixes its place in the order supersession reads.
-  """
+  @doc "Records one run of a tool over an input."
   @spec record_derivation(map()) :: {:ok, Derivation.t()} | {:error, term()}
   def record_derivation(attrs) do
     Multi.new()
@@ -59,31 +38,18 @@ defmodule Pluteus.Annotations do
     end
   end
 
-  @doc """
-  Records a tool's version the first time it is seen, before anything has been
-  derived at it, and returns it. spec-04 §8.4 makes a newly reported version
-  the moment everything analysed at an earlier one becomes due.
-  """
+  @doc "Records a tool's version the first time it is seen, and returns it."
   @spec record_tool_version(String.t(), String.t()) :: {:ok, ToolVersion.t()} | {:error, term()}
   def record_tool_version(tool, version), do: tool_version(Repo, tool, version)
 
-  @doc """
-  Records an address a derivation produced: a segment boundary, a detected
-  scene, an OCR word position. Nothing authored may be anchored to one.
-  """
+  @doc "Records an address a derivation produced."
   @spec derive_address(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
   def derive_address(derivation_id, target_id, selector) do
     Catalog.create_address(target_id, Map.put(selector, :derivation_id, derivation_id))
   end
 
-  @doc """
-  Records an annotation.
-
-  Give `:principal_id` for an authored one, with `:agent_id` where the
-  principal asserted on someone's behalf, or `:derivation_id` for a derived one.
-  Never both, never neither.
-  """
+  @doc "Records an annotation, authored by a principal or derived by a run of a tool."
   @spec annotate(map()) :: {:ok, Annotation.t()} | {:error, term()}
   def annotate(attrs) do
     Multi.new()
@@ -101,10 +67,7 @@ defmodule Pluteus.Annotations do
     end
   end
 
-  @doc """
-  The run of a tool over an input that currently stands: the newest version,
-  and of runs at that version the latest.
-  """
+  @doc "The run of a tool over an input that currently stands."
   @spec current_derivation(String.t(), Ecto.UUID.t()) :: Derivation.t() | nil
   def current_derivation(tool, input_id) do
     Repo.one(
@@ -116,11 +79,7 @@ defmodule Pluteus.Annotations do
     )
   end
 
-  @doc """
-  Every annotation on a target that currently stands: every authored one, and
-  each derived one whose derivation is still the current run of its tool over
-  its input.
-  """
+  @doc "Every annotation on a target that currently stands."
   @spec current_on(Ecto.UUID.t()) :: [Annotation.t()]
   def current_on(target_id) do
     Repo.all(
@@ -130,12 +89,7 @@ defmodule Pluteus.Annotations do
     )
   end
 
-  @doc """
-  Every authored annotation on any of many targets, oldest first.
-
-  A surface showing what people have marked in one holding asks about every region of
-  it at once: a query per region would make the panel cost what the reading is long.
-  """
+  @doc "Every authored annotation on any of many targets, oldest first."
   @spec authored_on_many([Ecto.UUID.t()]) :: [Annotation.t()]
   def authored_on_many([]), do: []
 
@@ -147,12 +101,7 @@ defmodule Pluteus.Annotations do
     )
   end
 
-  @doc """
-  The current derived annotations of one type on any of many targets, as a query.
-
-  Which derivation is current is decided among the runs over the same inputs as the
-  targets asked about.
-  """
+  @doc "The current derived annotations of one type on any of many targets, as a query."
   @spec current([Ecto.UUID.t()], String.t()) :: Ecto.Query.t()
   def current(target_ids, body_type) do
     asked = from a in Annotation, where: a.target_id in ^target_ids and a.body_type == ^body_type
@@ -165,26 +114,14 @@ defmodule Pluteus.Annotations do
       order_by: a.id
   end
 
-  @doc """
-  The current derived body of one type on each of many targets, keyed by
-  target. A target with none is absent.
-  """
+  @doc "The current derived body of one type on each of many targets, keyed by target."
   @spec current_bodies([Ecto.UUID.t()], String.t()) :: %{Ecto.UUID.t() => map()}
   def current_bodies([], _body_type), do: %{}
 
   def current_bodies(target_ids, body_type),
     do: Map.new(Repo.all(from a in current(target_ids, body_type), select: {a.target_id, a.body}))
 
-  @doc """
-  The current derived bodies of one type on each of many targets, kept apart by the tool
-  that derived each, with that tool's version.
-
-  Several tools may derive a body of one type over the same input — an in-process tool
-  and the sidecar each write `measurements` of a track — and each body is that tool's
-  account alone. A reader asking for one measure has to be able to say whose it wants,
-  which `current_bodies/2`'s one body per target cannot answer. A target with none is
-  absent.
-  """
+  @doc "The current derived bodies of one type on each of many targets, by the tool that derived each."
   @spec current_by_tool([Ecto.UUID.t()], String.t()) :: %{
           Ecto.UUID.t() => %{String.t() => %{version: String.t(), body: map()}}
         }
@@ -201,10 +138,7 @@ defmodule Pluteus.Annotations do
     |> by_tool()
   end
 
-  @doc """
-  As `current_by_tool/2`, with each body cut down to the one key named. A body without the
-  key is absent.
-  """
+  @doc "As `current_by_tool/2`, with each body cut down to the one key named."
   @spec current_by_tool([Ecto.UUID.t()], String.t(), String.t()) :: %{
           Ecto.UUID.t() => %{String.t() => %{version: String.t(), body: map()}}
         }
@@ -233,10 +167,7 @@ defmodule Pluteus.Annotations do
     end)
   end
 
-  @doc """
-  Every derived annotation on a target that a newer run has superseded. They
-  are kept, so that a supersession can be reviewed before anything is deleted.
-  """
+  @doc "Every derived annotation on a target that a newer run has superseded."
   @spec superseded_on(Ecto.UUID.t()) :: [Annotation.t()]
   def superseded_on(target_id) do
     Repo.all(
@@ -247,10 +178,7 @@ defmodule Pluteus.Annotations do
     )
   end
 
-  @doc """
-  Every annotation a tool produced at a version recorded before the given one:
-  the set a re-derivation would redo.
-  """
+  @doc "Every annotation a tool produced at a version recorded before the given one."
   @spec produced_before(String.t(), String.t()) :: [Annotation.t()]
   def produced_before(tool, version) do
     pivot = Repo.get_by!(ToolVersion, tool: tool, version: version)
@@ -265,13 +193,7 @@ defmodule Pluteus.Annotations do
     )
   end
 
-  @doc """
-  The regions the current run of a tool produced that contain the instant an
-  authored address begins at.
-
-  spec-02 §3.3: this is a query, not a stored reference. A re-segmentation moves the answer
-  without moving the authored address.
-  """
+  @doc "The regions the current run of a tool produced that contain the instant an authored address begins at."
   @spec covering(Address.t(), String.t()) :: [Address.t()]
   def covering(%Address{selector_type: type} = authored, tool)
       when type in [:temporal, :spatiotemporal] do
@@ -290,14 +212,7 @@ defmodule Pluteus.Annotations do
     end
   end
 
-  @doc """
-  Assembles named measurements into a vector for distance computation.
-
-  The layout is the assembling component's (spec-02 §6.3). It is applied to the stored body,
-  and the media is not read (§7). An array measurement contributes its elements in index
-  order. Raises if the layout names a measurement the body lacks. Measurements the layout
-  does not name are ignored.
-  """
+  @doc "Assembles named measurements into a vector for distance computation."
   @spec assemble(map(), [{String.t(), number(), number(), number()}]) :: [float()]
   def assemble(body, layout) do
     Enum.flat_map(layout, fn {name, low, high, weight} ->
@@ -308,14 +223,7 @@ defmodule Pluteus.Annotations do
     end)
   end
 
-  @doc """
-  An annotation as it should be shown, including what it was about and where
-  that stands now.
-
-  A purged target is reported, not raised: an authored annotation outliving the
-  thing it described is an orphan by design (spec-02 §8.1), and its target is
-  named by identifier.
-  """
+  @doc "An annotation as it should be shown, including what it was about and where that stands now."
   @spec present(Ecto.UUID.t()) :: map()
   def present(annotation_id) do
     annotation = Repo.get!(Annotation, annotation_id)
@@ -382,15 +290,11 @@ defmodule Pluteus.Annotations do
       select: d.id
   end
 
-  # The same, decided only among the runs over the inputs some given derivations read.
-  # A run supersedes another by tool and input, so narrowing to those inputs cannot
-  # change which run wins — it changes how many rows have to be ordered to find out.
   defp current_derivations(among) do
     from d in current_derivations(),
       where: d.input_id in subquery(from(a in among, select: a.input_id))
   end
 
-  # Validates the version before the lookup.
   defp tool_version(repo, tool, version) do
     with %Ecto.Changeset{valid?: true} = changeset <-
            ToolVersion.changeset(%ToolVersion{}, %{tool: tool, version: version}),
@@ -414,9 +318,6 @@ defmodule Pluteus.Annotations do
   defp put_agent_kind(attrs, nil), do: attrs
   defp put_agent_kind(attrs, kind), do: Map.put(attrs, :agent_kind, kind)
 
-  # spec-02 §6.5. The registry names which kinds a field may be asserted about, so
-  # "no assets" is refused about a work and accepted about a digital item. The
-  # changeset checks the vocabulary; the kind needs the target, which is here.
   defp absence_subject(repo, attrs) do
     if attrs[:body_type] == Annotation.absence() do
       about(repo, attrs[:target_id], get_in(attrs, [:body, "field"]))
@@ -425,10 +326,6 @@ defmodule Pluteus.Annotations do
     end
   end
 
-  # A body naming no field is refused by the changeset, and a target that is not
-  # there by the foreign key, so neither is decided here. Nor is a field outside
-  # the vocabulary: the changeset owns that question and names the field in its
-  # message, where a kind mismatch here would report the wrong thing.
   defp about(_repo, _target_id, field) when not is_binary(field), do: {:ok, nil}
 
   defp about(repo, target_id, field) do
