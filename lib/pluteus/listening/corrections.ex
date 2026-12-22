@@ -218,19 +218,13 @@ defmodule Pluteus.Listening.Corrections do
     |> Map.new()
   end
 
-  defp refusal(:name, ""), do: "A name has to say something."
+  defp refusal(:name, ""), do: "Needs a name"
   defp refusal(:name, _said), do: nil
-  defp refusal(:author, []), do: "Name somebody who wrote it, or leave it as it is."
-  defp refusal(:narrator, []), do: "Name somebody who read it, or leave it as it is."
-  defp refusal(:issuer, []), do: "Name who published it, or leave it as it is."
-
-  defp refusal(role, []) when role in [:artist, :album_artist],
-    do: "Name who performs it, or leave it as it is."
-
+  defp refusal(field, []) when field in [:issuer | @people], do: "Needs at least one name"
   defp refusal(field, [_ | _]) when field in [:issuer | @people], do: nil
 
   defp refusal(:issued, date) do
-    unless date?(date), do: "Write the date as a year, a month or a day, such as 1987-06-14."
+    unless date?(date), do: "Not a date · 1987, 1987-06 or 1987-06-14"
   end
 
   # --- Writing --------------------------------------------------------------------
