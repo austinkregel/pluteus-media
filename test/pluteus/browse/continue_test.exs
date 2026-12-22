@@ -1,7 +1,5 @@
 defmodule Pluteus.Browse.ContinueTest do
-  @moduledoc """
-  A principal's Continue list ([spec-10] §13.4).
-  """
+  @moduledoc "A principal's Continue list."
 
   use Pluteus.DataCase, async: true
 
@@ -37,7 +35,7 @@ defmodule Pluteus.Browse.ContinueTest do
     }
   end
 
-  describe "Something left part way through" do
+  describe "spec-10 §13.4 Something left part way through" do
     test "is listed, most recently left off first", %{ada: ada} do
       earlier = resumable_work!(ada.id, "The Long Goodbye")
       later = resumable_work!(ada.id, "Harbour")
@@ -90,7 +88,7 @@ defmodule Pluteus.Browse.ContinueTest do
     end
   end
 
-  describe "The next member after a finished one" do
+  describe "spec-10 §13.4 The next member after a finished one" do
     test "is the episode after it, at the time that one was finished",
          %{ada: ada, inbox: inbox} do
       %{series: series, episodes: [first, second]} =
@@ -157,7 +155,7 @@ defmodule Pluteus.Browse.ContinueTest do
     end
   end
 
-  describe "A dismissed entry" do
+  describe "spec-10 §13.4 A dismissed entry" do
     test "is not listed again for what was done before it was dismissed",
          %{ada: ada, device: device, inbox: inbox} do
       %{series: series, episodes: [first, second]} =
@@ -191,7 +189,7 @@ defmodule Pluteus.Browse.ContinueTest do
     end
   end
 
-  describe "What is said of an entry" do
+  describe "spec-10 §13.4 What is said of an entry" do
     test "an episode by its season and number, how far into it, and on what",
          %{ada: ada, device: device, inbox: inbox} do
       %{series: series, episodes: [_first, second]} =
@@ -230,7 +228,7 @@ defmodule Pluteus.Browse.ContinueTest do
     end
   end
 
-  describe "The surface" do
+  describe "spec-10 §13.4 The surface" do
     test "lists the holdings in that order, and counts them", %{ada: ada} do
       earlier = resumable_work!(ada.id, "The Long Goodbye")
       later = resumable_work!(ada.id, "Harbour")
