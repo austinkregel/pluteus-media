@@ -156,9 +156,10 @@ caller has saved its boards as files and named their path, find the board that
 draws the same spot (`grep -n -i` the board files) and quote its wording beside
 the finding; a page sentence that restates one of the canvas's sticky notes or
 a board's HTML comment is a violation by construction, and the finding names
-the note. When no board files were supplied, judge against the rule alone and
-put "page text not compared with the prototype boards: none supplied" under
-*Not checked*.
+the note. A board sentence that itself breaks the rule is no precedent: flag the
+page sentence and name the board line it copies. When no board files were
+supplied, judge against the rule alone and put "page text not compared with the
+prototype boards: none supplied" under *Not checked*.
 
 A test asserting a flagged sentence is part of the finding: give its
 file:line.
