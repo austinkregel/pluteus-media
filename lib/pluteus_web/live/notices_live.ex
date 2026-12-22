@@ -1,10 +1,5 @@
 defmodule PluteusWeb.NoticesLive do
-  @moduledoc """
-  The third-party notices, and the published data the household holds a copy of.
-
-  Required by [spec-10] Annex A.8.1 and [spec-05] §6.4. It is in the same live session as
-  every other page, so what is playing keeps playing. Every member is shown the same notices.
-  """
+  @moduledoc "The third-party notices, and the published data the household holds a copy of."
 
   use PluteusWeb, :surface
 
@@ -43,9 +38,6 @@ defmodule PluteusWeb.NoticesLive do
 
         <.header>Third-party notices</.header>
 
-        <%!-- A link or a path is one unbroken word, so each may break anywhere: at 320px
-              the longest is wider than the card, and a licence read by scrolling both ways
-              is the reflow §4.2 forbids. --%>
         <article :for={notice <- @notices} class="mb-8 rounded-md bg-surface-raised p-4">
           <h2 class="text-title-sm font-medium text-on-surface-strong">
             {notice.name} {notice.version}
