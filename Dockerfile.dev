@@ -1,15 +1,9 @@
 FROM hexpm/elixir:1.19.5-erlang-28.3.3-debian-bookworm-20260824-slim
 
-# build-essential and git build native dependencies (lazy_html ships a NIF).
-# inotify-tools backs Phoenix live reload; without it file_system falls back to
-# polling and code reloading stops working across the bind mount.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential git inotify-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# Siegfried identifies formats against PRONOM from the bytes themselves
-# (spec-03 §6). The upstream release is fetched by exact version, and the build
-# fails unless its digest matches.
 ARG SIEGFRIED_VERSION=1.11.8
 ARG SIEGFRIED_SHA256=667a61c80a9e0249b54c463c63d6a87b2c1da75f3e0dc126e648f15663d43ae9
 RUN apt-get update \
@@ -27,32 +21,23 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-# [spec-10] §11.5 and §11.2. The only tesseract language pack installed is English.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        poppler-utils tesseract-ocr tesseract-ocr-eng libvips-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# libarchive lists and extracts ZIP and RAR entries and reads RAR 5.0. A .cbz may be any
-# ZIP and a .cbr any RAR, so the entries decide the class (spec-04 §5). Page n is
-# extracted per spec-10 §12.1.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libarchive-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# lbzip2 decompresses one bzip2 stream across every core, where bzip2 uses one.
-# The MusicBrainz core dump (spec-05 §5.7) is a single 7.7 GB stream.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends lbzip2 \
     && rm -rf /var/lib/apt/lists/*
 
-# brotli lets fonttools write woff2 rather than ttf; without the module pyftsubset reports an
-# unsupported flavour. A name in another script falls to the metric-adjusted chain.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends fonttools python3-brotli \
     && rm -rf /var/lib/apt/lists/*
 
-# chromium and chromium-driver are installed at the same Debian version.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        chromium chromium-driver fonts-liberation \
