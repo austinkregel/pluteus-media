@@ -1,26 +1,5 @@
 defmodule Pluteus.Catalog.Asset do
-  @moduledoc """
-  One stored byte sequence realizing a digital item at one location.
-
-  The separation from the digital item is §3.2's layer boundary. A digital item
-  is a catalog fact and survives the loss of every copy of it; an asset is a
-  custody fact and is meaningful only while bytes exist somewhere. Collapsing
-  them makes deleting a file indistinguishable from deleting a holding.
-
-  Roles live in their own table, because §5.5 lets one byte sequence play
-  several and forbids storing it twice so that each may have a row.
-
-  `essence` records whether the bytes have already discarded information
-  (spec-04 §5.2). Only lossless essence is ever re-encoded. A lossy record is its
-  own normalized master, since re-encoding it compounds generation loss to no
-  purpose; so is one whose essence is unknown, since that is the only choice
-  that cannot lose fidelity whatever it turns out to be; and so is one with no
-  content streams, whose essence is not applicable.
-
-  `location` is not a name. It says where the bytes are filed; the name the
-  bytes arrived under is a nomen (§7), and normalization changes the one while
-  overwriting the other.
-  """
+  @moduledoc "One stored byte sequence realizing a digital item at one location."
 
   use Ecto.Schema
 
@@ -59,14 +38,7 @@ defmodule Pluteus.Catalog.Asset do
   @spec essences() :: [atom()]
   def essences, do: @essences
 
-  @doc """
-  Whether normalizing this asset may write a second one.
-
-  spec-03 §4.2: a lossless acquisition is re-encoded into the standard codec for
-  its media class, which produces a second asset. Every other essence is already
-  the normalized master whatever its format, so normalization adopts it in place
-  and writes nothing (spec-04 §7).
-  """
+  @doc "Whether normalizing this asset may write a second one."
   @spec normalization_plan(t()) :: :adopt | :re_encode
   def normalization_plan(%__MODULE__{essence: :lossless}), do: :re_encode
 
