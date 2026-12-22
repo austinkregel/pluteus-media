@@ -1,22 +1,5 @@
 defmodule Pluteus.Principals.DeviceCredential do
-  @moduledoc """
-  What a principal holds on a device (spec-06 §4.1, §4.2).
-
-  A device may hold a credential for more than one principal, each separately
-  revocable. The key is the pair: one row per principal per device, which is the unit
-  [spec-10] criterion 55 requires be revocable.
-
-  A device holding several credentials is an ambient session for the people enrolled on
-  it (§4.1). Whether a deployment holds one at a time is recorded in spec-10 §18.3.
-
-  `password_digest` and `password_sealed` are the credential's app password, as a digest
-  and encrypted (`Pluteus.Principals.AppPassword`, spec-07 §3.2). A credential holds both
-  or neither: a browser's holds neither, and neither does a revoked one.
-
-  `granted` is the grant recorded for this credential (§4.2) and is not widened when the
-  principal's role changes. `revocation_changeset/2` does not cast it. The vocabulary
-  (`@grants`) excludes administration and identity mapping.
-  """
+  @moduledoc "What a principal holds on a device."
 
   use Ecto.Schema
 
@@ -25,9 +8,6 @@ defmodule Pluteus.Principals.DeviceCredential do
   alias Pluteus.Principals.Device
   alias Pluteus.Principals.Principal
 
-  # spec-07 §3.4, spec-06 §4.2 and spec-10 §18.3 name the same grants. `own_consumption`
-  # covers reading and writing the principal's own consumption (§6.1). The
-  # `grant_is_grantable` check states this vocabulary in the database.
   @grants ~w(read_catalog stream own_consumption)a
 
   @primary_key false
@@ -48,18 +28,11 @@ defmodule Pluteus.Principals.DeviceCredential do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  Every operation a recorded grant may name.
-  """
+  @doc "Every operation a recorded grant may name."
   @spec grantable() :: [atom()]
   def grantable, do: @grants
 
-  @doc """
-  A credential a principal takes on a device.
-
-  `granted` has no default. Use `Pluteus.Authorization.grantable_to/1` for everything the
-  role permits.
-  """
+  @doc "A credential a principal takes on a device."
   def changeset(credential, attrs) do
     credential
     |> cast(attrs, [
@@ -79,9 +52,7 @@ defmodule Pluteus.Principals.DeviceCredential do
     |> foreign_key_constraint(:principal_id)
   end
 
-  @doc """
-  Revokes one credential and clears its app password. `granted` is not castable.
-  """
+  @doc "Revokes one credential and clears its app password."
   def revocation_changeset(credential, attrs) do
     credential
     |> cast(attrs, [:revoked_at, :revoked_by])
