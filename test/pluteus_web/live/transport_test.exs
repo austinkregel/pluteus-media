@@ -70,7 +70,7 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(
                player(live),
                ~s|[role="alert"]|,
-               "This browser would not start playing: NotAllowedError"
+               "Not started · NotAllowedError"
              )
     end
 
@@ -100,7 +100,7 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(
                player(live),
                ~s|[role="status"]|,
-               "That is no longer an entry of the queue."
+               "No longer in the queue"
              )
 
       refute has_element?(player(live), ~s|[role="alert"]|)
