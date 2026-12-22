@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.WaveHeaderTest do
-  @moduledoc """
-  The length a WAV file's header states ([RIFF], spec-04 §5.4).
-  """
+  @moduledoc "The length a WAV file's header states."
 
   use ExUnit.Case, async: true
 
@@ -9,7 +7,6 @@ defmodule Pluteus.Ingest.WaveHeaderTest do
 
   alias Pluteus.Ingest.WaveHeader
 
-  # One channel of 16-bit samples at 8 kHz: 16,000 bytes a second.
   @format <<"fmt ", 16::32-little, 1::16-little, 1::16-little, 8_000::32-little,
             16_000::32-little, 2::16-little, 16::16-little>>
 
