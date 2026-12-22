@@ -1,10 +1,5 @@
 defmodule Pluteus.Workers.EvictPresentationAssets do
-  @moduledoc """
-  Runs one pass of the eviction policy ([spec-10] §11.6).
-
-  It reports an overdue pass before running. A pass that crashes leaves its run row
-  unfinished, which is what the next pass reads.
-  """
+  @moduledoc "Runs one pass of the presentation asset eviction policy."
 
   use Oban.Worker, queue: :presentation, max_attempts: 1
 
