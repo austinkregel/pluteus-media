@@ -1,27 +1,5 @@
 defmodule Pluteus.Catalog.Grouping do
-  @moduledoc """
-  A res carrying ordered members, and the order it carries them in ([spec-10] §8.3).
-
-  A release and its tracks, a serial manifestation and its episodes, an anthology, a
-  photograph album, a correspondence file: each is one res carrying ordered members, and
-  what differs is which relation the order lives on.
-
-  ## One relation carries the order, and it is never the other
-
-  §8.3 gives two relations that carry order: whole-part positions, and an aggregation's
-  arrangement. One relation's positions are never presented as the other's. A release and
-  a serial carry parts; an aggregate the household composed carries an arrangement and no
-  parts.
-
-  Whole-part is not used between an aggregating work and what it aggregates (spec-01
-  §5.3), nor between a serial work and its episodes (§5.4). The order is read from the
-  manifestations, not the works.
-
-  ## Members are the leaves
-
-  A release's manifestation carries its media, and each medium carries its tracks. The walk
-  returns what carries nothing further: the tracks, not the discs.
-  """
+  @moduledoc "A res carrying ordered members, and the order it carries them in."
 
   import Ecto.Query, only: [from: 2]
 
@@ -31,10 +9,7 @@ defmodule Pluteus.Catalog.Grouping do
   alias Pluteus.Catalog.ManifestationPart
   alias Pluteus.Repo
 
-  @doc """
-  The works a grouping carries, in the order the relation carrying it puts them, or an
-  empty list where the res carries no members.
-  """
+  @doc "The works a grouping carries, in the order the relation carrying it puts them."
   @spec members_of(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def members_of(work_id) do
     case member_manifestations_of(work_id) do
@@ -43,13 +18,7 @@ defmodule Pluteus.Catalog.Grouping do
     end
   end
 
-  @doc """
-  The manifestations a grouping carries, in the same order.
-
-  Positions and extents are recorded against the manifestation ([spec-01] §8.4). The
-  relation carrying the order names one manifestation per member, so no expression is
-  selected for it.
-  """
+  @doc "The manifestations a grouping carries, in the same order."
   @spec member_manifestations_of(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def member_manifestations_of(work_id) do
     case own_manifestation(work_id) do
@@ -58,9 +27,7 @@ defmodule Pluteus.Catalog.Grouping do
     end
   end
 
-  @doc """
-  The grouping a work is a member of, or nil where it is a member of none.
-  """
+  @doc "The grouping a work is a member of, or nil."
   @spec grouping_of(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def grouping_of(work_id) do
     case aggregating(work_id) do
@@ -69,22 +36,11 @@ defmodule Pluteus.Catalog.Grouping do
     end
   end
 
-  @typedoc """
-  How a manifestation is a member of something: carried as a part by a grouping's own,
-  with every manifestation that grouping carries in order, or only arranged by one, which
-  names works and not copies of them.
-  """
+  @typedoc "How a manifestation is a member of something: carried as a part, or only arranged."
   @type membership ::
           {:carried, Ecto.UUID.t(), [Ecto.UUID.t(), ...]} | {:arranged, Ecto.UUID.t()}
 
-  @doc """
-  The grouping each of these manifestations is a member of, and how. One that is a member
-  of nothing is absent.
-
-  A recording on two releases is a member of the one this copy is on, and the members are
-  that copy's own. Being carried as a part comes before being arranged, so a track that is
-  also in a set is a member of its release.
-  """
+  @doc "The grouping each of these manifestations is a member of, and how."
   @spec memberships([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => membership()}
   def memberships(manifestation_ids) do
     carriers = outermost_of(manifestation_ids)
@@ -104,10 +60,7 @@ defmodule Pluteus.Catalog.Grouping do
     for {id, work} <- works, set = sets[work], into: carried, do: {id, {:arranged, set}}
   end
 
-  @doc """
-  The work whose own page presents each of these manifestations: the grouping carrying it,
-  or its own work where nothing does.
-  """
+  @doc "The work whose own page presents each of these manifestations."
   @spec presented_by([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
   def presented_by(manifestation_ids) do
     carriers = outermost_of(manifestation_ids)
@@ -119,12 +72,7 @@ defmodule Pluteus.Catalog.Grouping do
         do: {id, work}
   end
 
-  @doc """
-  Those of these manifestations with a position in everything carrying them.
-
-  An episode nothing numbered has none. It is listed after the numbered ones, and that
-  place in the list does not say what it comes after.
-  """
+  @doc "Those of these manifestations with a position in everything carrying them."
   @spec numbered([Ecto.UUID.t()]) :: MapSet.t(Ecto.UUID.t())
   def numbered(manifestation_ids) do
     unplaced =
@@ -137,9 +85,6 @@ defmodule Pluteus.Catalog.Grouping do
     manifestation_ids |> MapSet.new() |> MapSet.difference(MapSet.new(unplaced))
   end
 
-  # The manifestation a work is the work *of*: the one it embodies that is no part of
-  # another. A release embodies its media as well as the release itself, and the media are
-  # parts, so taking any embodiment would make a release the work of its own disc.
   defp own_manifestation(work_id) do
     Repo.one(
       from b in Embodiment,
@@ -153,12 +98,9 @@ defmodule Pluteus.Catalog.Grouping do
     )
   end
 
-  # Depth-first in position order, keeping what carries nothing further. A manifestation
-  # with no parts is not a member of itself.
   defp leaves_under(manifestation_id),
     do: leaves(manifestation_id, parts_beneath([manifestation_id]))
 
-  # A part carrying parts of its own contributes those rather than itself.
   defp leaves(whole, arranged) do
     arranged
     |> Map.get(whole, [])
@@ -167,7 +109,6 @@ defmodule Pluteus.Catalog.Grouping do
     end)
   end
 
-  # What each of these and everything beneath it carries, in order.
   defp parts_beneath(wholes, held \\ %{})
   defp parts_beneath([], held), do: held
 
@@ -185,8 +126,6 @@ defmodule Pluteus.Catalog.Grouping do
     |> parts_beneath(Map.merge(held, Enum.group_by(parts, &elem(&1, 0), &elem(&1, 1))))
   end
 
-  # Each member manifestation's own work, in the order the manifestations came in. The query
-  # does not keep the walk's order, so it is restored here.
   defp works_embodying(manifestation_ids) do
     works =
       Map.new(
@@ -204,8 +143,6 @@ defmodule Pluteus.Catalog.Grouping do
         do: work_id
   end
 
-  # §8.3's third row: an aggregate with no whole-part structure is ordered by the
-  # aggregation's own arrangement.
   defp by_arrangement(work_id) do
     Repo.all(
       from a in Aggregation,
@@ -221,7 +158,6 @@ defmodule Pluteus.Catalog.Grouping do
 
   defp aggregating(work_id), do: aggregating_each([work_id])[work_id]
 
-  # The lowest identifier where several gather one work.
   defp aggregating_each(work_ids) do
     Map.new(
       Repo.all(
@@ -238,9 +174,6 @@ defmodule Pluteus.Catalog.Grouping do
     )
   end
 
-  # Up the whole-part chain to the outermost manifestation, whose work is the grouping.
-  # A serial's episodes reach their serial this way: §5.4 connects the works only by
-  # inspiration, so the containment is at manifestation level and nowhere else.
   defp enclosing(work_id) do
     with manifestation_id when is_binary(manifestation_id) <- any_manifestation(work_id),
          %{^manifestation_id => outermost} <- outermost_of([manifestation_id]),
@@ -251,8 +184,6 @@ defmodule Pluteus.Catalog.Grouping do
     end
   end
 
-  # The work each embodies as content, ahead of a commentary embodied in the same
-  # manifestation as an augmentation.
   defp works_embodied_by(manifestation_ids) do
     Map.new(
       Repo.all(
@@ -279,7 +210,6 @@ defmodule Pluteus.Catalog.Grouping do
     )
   end
 
-  # The outermost manifestation carrying each of these, for those that are part of another.
   defp outermost_of(manifestation_ids) do
     carriers = wholes_of(manifestation_ids)
 
