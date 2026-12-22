@@ -56,7 +56,8 @@ defmodule PluteusWeb.ComposedNameTest do
   end
 
   describe "spec-10 §6.3 5. A res with nothing displayable carries a composed name" do
-    test "spec-07 criterion 23 spec-01 §6.1 a reified address is named by what it is a region of", %{conn: conn} do
+    test "spec-07 criterion 23 spec-01 §6.1 a reified address is named by what it is a region of",
+         %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Middlemarch")
 
       {:ok, %{address: address}} =
