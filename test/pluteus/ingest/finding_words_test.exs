@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.FindingWordsTest do
-  @moduledoc """
-  Every kind of finding is said in words a person reads, and one nobody worded is refused.
-  """
+  @moduledoc "Every kind of finding is said in words a person reads, and one nobody worded is refused."
 
   use Pluteus.DataCase, async: true
 
