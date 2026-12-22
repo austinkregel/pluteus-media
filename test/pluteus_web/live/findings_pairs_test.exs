@@ -79,7 +79,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(live, "#pair-#{pair.id}", "may be the same.")
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.left_id}")
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.right_id}")
-      assert html =~ "One pair to decide."
+      assert html =~ "One pair to decide"
       refute html =~ ~r/nobody has decided/i
       assert has_element?(live, "#rail-findings", "1 finding")
     end
@@ -113,7 +113,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(live, "label[for=kept-#{pair.id}-#{kept.holding}]", kept_name)
       refute has_element?(live, "#deciding-#{pair.id} input[name=level][checked]")
       assert has_element?(live, "#decide-#{pair.id}[disabled]", "Decide")
-      assert has_element?(live, "#decide-why-#{pair.id}", "Choose what they are first.")
+      assert has_element?(live, "#decide-why-#{pair.id}", "Needs a choice")
     end
 
     test "a level the pair does not admit is offered disabled, with its reason", %{
@@ -133,11 +133,7 @@ defmodule PluteusWeb.FindingsPairsTest do
 
       assert has_element?(live, "#level-#{again.id}-same_manifestation[disabled]")
 
-      assert has_element?(
-               live,
-               "#level-#{again.id}-same_manifestation-said",
-               "They are already one track."
-             )
+      assert has_element?(live, "#level-#{again.id}-same_manifestation-said", "Already one track")
 
       refute has_element?(live, "#level-#{again.id}-same_holding[disabled]")
     end
@@ -167,7 +163,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(
                live,
                "#deciding-#{pair.id}",
-               "Recorded against #{isolated("Ada Lovelace")}."
+               "Recorded against #{isolated("Ada Lovelace")}"
              )
     end
   end
@@ -196,7 +192,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert {:recycled, _, _} = Lifecycle.state(first.work)
 
       refute has_element?(live, "#pair-#{pair.id}")
-      assert has_element?(live, "#findings-decided", "is the same song as")
+      assert has_element?(live, "#findings-decided", "· same song as")
 
       assert has_element?(
                live,
@@ -214,7 +210,7 @@ defmodule PluteusWeb.FindingsPairsTest do
 
       assert Repo.get!(Candidate, pair.id).decision == :distinct
       assert Dedup.undecided() == []
-      assert has_element?(live, "#findings-decided", "are not the same")
+      assert has_element?(live, "#findings-decided", "· not the same")
       refute has_element?(live, "#findings-decided-open")
     end
 
