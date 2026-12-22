@@ -1,8 +1,5 @@
 defmodule PluteusWeb.PlayerTest do
-  @moduledoc """
-  Watching something on the player (spec-10 §12.4, §13): where a person is in it, where
-  they are taken back to, what finishing it does, and what follows it.
-  """
+  @moduledoc "Watching on the player: where it opens, what finishing does, and what follows."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -20,7 +17,6 @@ defmodule PluteusWeb.PlayerTest do
   alias Pluteus.Repo
   alias PluteusWeb.Device
 
-  # A request without the device cookie enrols another browser.
   setup %{conn: conn} do
     _system = Principals.system!()
     subject = a_subject()
@@ -132,7 +128,6 @@ defmodule PluteusWeb.PlayerTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
       reached(live, 600_000)
 
-      # Two reports past §13.2's ceiling, and then the end.
       reached(live, half_an_hour() - 30_000)
       reached(live, half_an_hour() - 20_000)
       finished(live)
@@ -225,8 +220,7 @@ defmodule PluteusWeb.PlayerTest do
       assert has_element?(live, "#player-transport-#{first.res}")
     end
 
-    # §17.8 has reduced motion disable auto-advance whatever else is set.
-    test "under reduced motion it waits to be taken",
+    test "§17.8 under reduced motion it waits to be taken",
          %{conn: conn, subject: subject, episodes: [first, second]} do
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
       finished(live, true)
@@ -352,16 +346,13 @@ defmodule PluteusWeb.PlayerTest do
     end
   end
 
-  # What the hook sends as the element plays.
   defp reached(live, position_ms, playing? \\ true) do
     render_hook(live, "medium-position", %{"position_ms" => position_ms, "playing" => playing?})
   end
 
-  # `still?` is whether the browser asks for reduced motion.
   defp finished(live, still? \\ false),
     do: render_hook(live, "medium-finished", %{"position_ms" => 1_000, "still" => still?})
 
-  # The offer standing now, which a tick is counted against.
   defp standing(live), do: :sys.get_state(live.pid).socket.assigns.offer
 
   defp tick(live), do: send(live.pid, {:offer_tick, standing(live)})
