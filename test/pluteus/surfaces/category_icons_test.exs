@@ -1,11 +1,5 @@
 defmodule Pluteus.Surfaces.CategoryIconsTest do
-  @moduledoc """
-  What identifies a category on a surface.
-
-  Three registries agree on a drawable category: the one that says a category may be
-  recorded, the one that says what draws it, and the glyph set on disk. A category that
-  reaches a surface with no glyph raises there.
-  """
+  @moduledoc "The glyph, class and words that identify a category on a surface."
 
   use ExUnit.Case, async: true
 
@@ -42,8 +36,7 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
       end
     end
 
-    # §8.5: an artist's page counts eleven releases, not eleven "Music".
-    test "each drawn category carries the word a list of them is counted by" do
+    test "spec-10 §8.5 each drawn category carries the word a list of them is counted by" do
       for category <- Surfaces.drawn_categories() do
         counted = Surfaces.category_icon(category).counted
 
@@ -57,8 +50,6 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
       assert Surfaces.category_icon("album").counted == "releases"
     end
 
-    # A surface about one holding names it as one: a release's page says Release, and a
-    # film's offers About this film.
     test "each drawn category carries the word for one of them" do
       for category <- Surfaces.drawn_categories() do
         one = Surfaces.category_icon(category).one
@@ -75,8 +66,6 @@ defmodule Pluteus.Surfaces.CategoryIconsTest do
     end
 
     test "every category placement can record is either drawn or a companion" do
-      # The gap this closes: a category added to ingest and not here would be listed by
-      # the browse surfaces and raise when something tried to draw it.
       companions = Registry.companion_kinds()
 
       for category <- Registry.recordable_categories(), category not in companions do
