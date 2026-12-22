@@ -1,5 +1,5 @@
 defmodule PluteusWeb.Subsonic.Retrieval do
-  @moduledoc "The `stream` and `download` endpoints, serving a song's stored bytes."
+  @moduledoc "Subsonic `stream` and `download`: a song's stored bytes."
 
   alias Pluteus.Music
   alias PluteusWeb.ContentController
