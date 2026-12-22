@@ -1,29 +1,11 @@
 defmodule Pluteus.Library do
-  @moduledoc """
-  The library roots: directories the household keeps media in, which the deployment
-  catalogues where they lie and never writes to ([spec-04] §4.7).
-
-  A root is configuration: a name, the path it is mounted at, and the verification
-  interval its assets take ([spec-03] §5.3). An asset records the root's name alongside
-  its path.
-
-  ## Mounted, or not read
-
-  An unmounted share is an empty directory. So a root is read only while its
-  `.pluteus/mount-check` file is there. The household places that file; the deployment
-  writes nothing in a root.
-
-  Primary storage and the inbox are checked before the application starts. A root is
-  checked by the pass about to read it.
-  """
+  @moduledoc "The library roots: directories the household keeps media in, never written to."
 
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
 
   defmodule Root do
-    @moduledoc """
-    One library root, as configured.
-    """
+    @moduledoc "One library root, as configured."
     @enforce_keys [:name, :path, :verification_interval_seconds]
     defstruct [:name, :path, :verification_interval_seconds]
 
@@ -34,13 +16,7 @@ defmodule Pluteus.Library do
           }
   end
 
-  @doc """
-  Every configured root. None is a deployment that keeps no library outside itself.
-
-  Raises for a root configured wrongly — a name that is not a plain lowercase word, a
-  relative path, an interval that is not a positive number of seconds, or a name or a
-  path given twice.
-  """
+  @doc "Every configured root."
   @spec roots() :: [Root.t()]
   def roots do
     configured =
@@ -57,19 +33,14 @@ defmodule Pluteus.Library do
     configured
   end
 
-  @doc """
-  The root a name stands for. Raises when no configured root carries the name.
-  """
+  @doc "The root a name stands for."
   @spec root!(String.t()) :: Root.t()
   def root!(name) do
     Enum.find(roots(), &(&1.name == name)) ||
       raise ArgumentError, "no library root is configured under the name #{inspect(name)}"
   end
 
-  @doc """
-  Raises unless the root carries its sentinel, naming the root and saying that nothing
-  was read.
-  """
+  @doc "Raises unless the root carries its sentinel."
   @spec ensure_mounted!(Root.t()) :: :ok
   def ensure_mounted!(%Root{} = root) do
     if mounted?(root) do
@@ -88,9 +59,7 @@ defmodule Pluteus.Library do
     end
   end
 
-  @doc """
-  Whether the root carries its sentinel.
-  """
+  @doc "Whether the root carries its sentinel."
   @spec mounted?(Root.t()) :: boolean()
   def mounted?(%Root{path: path}), do: File.regular?(Path.join(path, Mount.sentinel()))
 
