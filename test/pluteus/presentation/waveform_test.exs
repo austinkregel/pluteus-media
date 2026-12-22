@@ -1,8 +1,5 @@
 defmodule Pluteus.Presentation.WaveformTest do
-  @moduledoc """
-  [spec-10] §11.4's two waveform artefacts, and criterion 30: a surface does not offer
-  a waveform zoom finer than the stored artefact.
-  """
+  @moduledoc "Waveform artefacts: an overview and a detail waveform, and the zoom each supports."
 
   use Pluteus.DataCase, async: true
 
@@ -29,8 +26,6 @@ defmodule Pluteus.Presentation.WaveformTest do
     %{inbox: inbox!()}
   end
 
-  # Under a prefix of its own, because two async tests dropping one relative path
-  # contend on the sighting and acquisition rows for as long as the slower one runs.
   defp ingest!(inbox, files) do
     prefix = unique_prefix()
     for {path, bytes} <- files, do: drop!(inbox, Path.join(prefix, path), bytes)
@@ -82,8 +77,6 @@ defmodule Pluteus.Presentation.WaveformTest do
 
       assert length(peaks_of(short)) == length(peaks_of(long))
 
-      # A constant few kilobytes for a track or a nine-hour reading, which is what a
-      # transport bar needs and what distinguishes this from the detail waveform.
       assert_in_delta long.size, short.size, short.size
     end
 
@@ -106,7 +99,6 @@ defmodule Pluteus.Presentation.WaveformTest do
     test "the point count is the duration times the rate", %{inbox: inbox} do
       made = made!(a_recording(inbox, duration: 4), "waveform-detail-10")
 
-      # Four seconds at ten points a second.
       assert_in_delta length(peaks_of(made)), 40, 2
     end
 
@@ -140,8 +132,6 @@ defmodule Pluteus.Presentation.WaveformTest do
     test "a zoom finer than the stored resolution is not", %{inbox: inbox} do
       made = made!(a_recording(inbox, duration: 2), "waveform-detail-10")
 
-      # Decimating a stored waveform is a coarser view of the same shape. Interpolating
-      # one draws a shape the audio does not have.
       refute Presentation.supports_zoom?(made, 11)
       refute Presentation.supports_zoom?(made, 100)
     end
@@ -150,33 +140,24 @@ defmodule Pluteus.Presentation.WaveformTest do
          %{inbox: inbox} do
       made = made!(a_recording(inbox, duration: 10), "waveform-overview-1000")
 
-      # A thousand points over ten seconds is a hundred a second.
       assert_in_delta Waveform.resolution(made.descriptor), 100, 5
     end
 
     test "the profile chosen for a zoom is the coarsest that reaches it" do
-      # Ten seconds: the overview measures a hundred points a second over it, and the
-      # detail profiles ten and a hundred.
       assert Presentation.waveform_for_zoom(5, 10_000)["name"] == "waveform-detail-10"
       assert Presentation.waveform_for_zoom(10, 10_000)["name"] == "waveform-detail-10"
     end
 
     test "a tie goes to the artefact already generated at ingest" do
-      # Over ten seconds the overview's thousand points are a hundred a second, which
-      # is exactly the finest detail profile. Both reach a zoom of fifty; the overview
-      # is already there and the other would be encoded to say the same thing.
       assert Presentation.waveform_for_zoom(50, 10_000)["name"] == "waveform-overview-1000"
       assert "waveform-overview-1000" in Registry.generated_at_ingest()
     end
 
     test "over a long recording the fixed-count overview is too coarse" do
-      # Nine hours: a thousand points is one per thirty-two seconds, so a zoom of one
-      # point a second has to come from a detail profile.
       assert Presentation.waveform_for_zoom(1, 32_400_000)["name"] == "waveform-detail-10"
     end
 
     test "a zoom nothing reaches is answered with nothing, not with a stretch" do
-      # A surface asking for finer than anything measured is told so.
       assert Presentation.waveform_for_zoom(10_000, 10_000) == nil
     end
   end
@@ -214,7 +195,6 @@ defmodule Pluteus.Presentation.WaveformTest do
              Generate.run(manifestation_of(track), "waveform-overview-1000")
   end
 
-  # Sixteen-bit samples at 8,000 a second on one channel.
   defp a_wave!(samples) do
     data = for sample <- samples, into: <<>>, do: <<sample::little-signed-16>>
 
@@ -230,8 +210,6 @@ defmodule Pluteus.Presentation.WaveformTest do
 
   describe "the peaks are peaks, not means" do
     test "a burst is not averaged away", %{inbox: inbox} do
-      # `bursts` is a tone in 120 ms bursts once a second. Averaging would flatten the
-      # bursts towards the silence between them; taking peaks keeps them.
       [track] = ingest!(inbox, %{"music/a/bursts.flac" => media!(:bursts)})
       made = made!(manifestation_of(track), "waveform-overview-1000")
 
