@@ -17,8 +17,8 @@ defmodule PluteusWeb.SurfaceController do
   # What each context is said by. A.1.6 names the contexts; the words asking about them
   # are this deployment's, and they describe the screen.
   @said %{
-    "near" => {"Close up", "A phone, a tablet, a laptop or a monitor on a desk."},
-    "far" => {"Across the room", "A television or a projector, read from a few metres away."}
+    "near" => {"Close up", "Phone, tablet, laptop or desk monitor"},
+    "far" => {"Across the room", "Television or projector"}
   }
 
   def ask(conn, params) do
