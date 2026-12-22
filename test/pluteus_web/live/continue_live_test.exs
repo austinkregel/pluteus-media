@@ -1,7 +1,5 @@
 defmodule PluteusWeb.ContinueLiveTest do
-  @moduledoc """
-  The Continue page (spec-10 §13.4).
-  """
+  @moduledoc "The Continue page."
 
   use PluteusWeb.ConnCase, async: true
 
