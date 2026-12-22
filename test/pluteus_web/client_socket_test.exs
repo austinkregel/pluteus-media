@@ -1,7 +1,5 @@
 defmodule PluteusWeb.ClientSocketTest do
-  @moduledoc """
-  Who may hold the socket and join its topics: spec-07 criteria 1 and 13.
-  """
+  @moduledoc "Socket connection and topic join rules."
 
   use Pluteus.DataCase, async: true
 
