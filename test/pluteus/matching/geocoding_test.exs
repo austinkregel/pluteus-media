@@ -1,12 +1,5 @@
 defmodule Pluteus.Matching.GeocodingTest do
-  @moduledoc """
-  A photograph's EXIF position becomes where it was taken, at the granularity the
-  evidence supports, from the gazetteer the household holds (spec-05 §7, §9.7,
-  criteria 1, 2, 14, 15, 20, 25, 31, 39).
-
-  Photographs are placed by the real pipeline and run through the key, resolve and apply
-  stages against a small gazetteer in the corpora's database.
-  """
+  @moduledoc "A photograph's EXIF position, matched to the gazetteer the household holds."
 
   use Pluteus.DataCase, async: true
 
@@ -31,8 +24,7 @@ defmodule Pluteus.Matching.GeocodingTest do
 
   @t0 ~U[2026-11-07 12:00:00.000000Z]
 
-  # 42° 57' 48.24" N, 85° 40' 5.16" W: some ten metres from Grand Rapids's point.
-  @here [
+    @here [
     {0x0001, :ascii, "N"},
     {0x0002, :rational, [{42, 1}, {57, 1}, {4824, 100}]},
     {0x0003, :ascii, "W"},
@@ -117,9 +109,10 @@ defmodule Pluteus.Matching.GeocodingTest do
   end
 
   describe "39. A precise position records the locality it was taken in" do
-    test "the work is captured at the nearest settlement, within its division and country", %{
-      inbox: inbox
-    } do
+    test "criteria 1, 14 the work is captured at the nearest settlement, within its division and country",
+         %{
+           inbox: inbox
+         } do
       %{work: work, acquisition: acquisition} = photograph!(inbox, located(5))
 
       run_stages!()
@@ -128,7 +121,6 @@ defmodule Pluteus.Matching.GeocodingTest do
       assert within(place(4_994_358)) == [place(5_001_836)]
       assert within(place(5_001_836)) == [place(6_252_001)]
 
-      # 1, 14: what was asked, from which asset, against which snapshot, and what came of it.
       record = current_record(work)
       assert record.state == :applied
       assert record.asset_id == acquisition.id
@@ -211,8 +203,6 @@ defmodule Pluteus.Matching.GeocodingTest do
 
       assert captured_at(work) == [{place(4_994_358), :local}]
 
-      # A newer snapshot makes the match due again; the member's answer settles it, and the
-      # decided candidate is not raised again.
       "geonames" |> Corpus.begin(~D[2026-12-06]) |> Corpus.verified(%{}) |> Corpus.imported()
       run_stages!()
 
@@ -323,8 +313,6 @@ defmodule Pluteus.Matching.GeocodingTest do
       %{work: work} = photograph!(inbox, located(5))
       run_stages!()
 
-      # The next snapshot moves the settlement's point twenty kilometres away, so the
-      # coordinate now supports only the division.
       CorpusRepo.query!("UPDATE geonames.places SET latitude = 43.15 WHERE geonameid = 4994358")
 
       "geonames" |> Corpus.begin(~D[2026-12-06]) |> Corpus.verified(%{}) |> Corpus.imported()
