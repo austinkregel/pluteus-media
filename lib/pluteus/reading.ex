@@ -1,16 +1,5 @@
 defmodule Pluteus.Reading do
-  @moduledoc """
-  A publication's text as a surface reads it ([spec-10] §12.1, §11.5).
-
-  §11.5's extracted text is one string, divided at the form feeds the extractor wrote:
-  `pdftotext` writes one at each page break, and a publication's reader writes one
-  between its documents. A plain text is divided into pages of the registry's length
-  (§11.5).
-
-  The index over the whole publication is computed from those divisions.
-
-  **An absence is a state and not an error** (§11.6), reported in the vocabulary of §5.2.
-  """
+  @moduledoc "A publication's text, as a surface reads it."
 
   import Ecto.Query, only: [from: 2]
 
@@ -38,12 +27,7 @@ defmodule Pluteus.Reading do
 
   @profile "text-extracted"
 
-  @typedoc """
-  The text, divided as the publication divides it, with the offset each division begins
-  at and the length of the whole. Offsets and length are in characters, which is the
-  unit §11.5 indexes a publication in. Its lines are set where the reader that read it
-  kept the file's own line breaks, and flow where they end at the publication's elements.
-  """
+  @typedoc "The text, divided as the publication divides it, with where each division begins."
   @type reading :: %{
           divisions: [String.t()],
           offsets: [non_neg_integer()],
@@ -51,18 +35,11 @@ defmodule Pluteus.Reading do
           lines: :set | :flowing
         }
 
-  @doc """
-  The profile a reading's text is held under.
-  """
+  @doc "The profile a reading's text is held under."
   @spec profile() :: String.t()
   def profile, do: @profile
 
-  @doc """
-  Every copy of a work there is text to read, each named by the format it is held in.
-
-  A copy is a manifestation that embodies the work and holds bytes (spec-03 §8.3).
-  Recycled and purged copies are excluded.
-  """
+  @doc "Every copy of a work there is text to read, each named by the format it is held in."
   @spec copies(Ecto.UUID.t()) :: [%{id: Ecto.UUID.t(), format: String.t()}]
   def copies(work_id) do
     Repo.all(
@@ -83,9 +60,7 @@ defmodule Pluteus.Reading do
     |> Enum.map(fn {id, format} -> %{id: id, format: Formats.format_name(format)} end)
   end
 
-  @doc """
-  Who a publication credits, in the order the catalog holds them.
-  """
+  @doc "Who a publication credits, in the order the catalog holds them."
   @spec credited(Ecto.UUID.t(), Profile.t()) :: [String.t()]
   def credited(work_id, %Profile{} = profile) do
     agents =
@@ -101,10 +76,7 @@ defmodule Pluteus.Reading do
     for agent <- agents, nomen = names[agent], do: nomen.nomen_string
   end
 
-  @doc """
-  When the copy being read was issued, as its container stated it or as a member
-  corrected it. Read from the copy, not the work.
-  """
+  @doc "When the copy being read was issued."
   @spec stated(Ecto.UUID.t()) :: String.t() | nil
   def stated(manifestation_id) do
     refinement = Refinements.name!("time-of-publication-or-manufacture")
@@ -120,18 +92,12 @@ defmodule Pluteus.Reading do
     )
   end
 
-  @doc """
-  The year a stated date falls in: its first four characters, or the whole string where it
-  has fewer.
-  """
+  @doc "The year a stated date falls in."
   @spec year(String.t()) :: String.t()
   def year(<<year::binary-size(4), _rest::binary>>), do: year
   def year(stated) when is_binary(stated), do: stated
 
-  @doc """
-  One holding's text, or the state of its absence. A text a tool tried to read and failed
-  to read carries the finding that says why.
-  """
+  @doc "One holding's text, or the state of its absence."
   @spec read(Ecto.UUID.t()) ::
           {:read, reading()}
           | {:absent, String.t()}
@@ -150,16 +116,11 @@ defmodule Pluteus.Reading do
     end
   end
 
-  @doc """
-  Queues the text to be read out of a holding's bytes (see `Pluteus.Presentation.ask/3`).
-  A holding with nothing to read from returns `:nothing_to_generate`.
-  """
+  @doc "Queues the text to be read out of a holding's bytes."
   @spec ask(Ecto.UUID.t()) :: :queued | :nothing_to_generate
   def ask(subject_id), do: Presentation.ask(subject_id, @profile)
 
-  @doc """
-  Which division a position in characters falls in.
-  """
+  @doc "Which division a position in characters falls in."
   @spec division_at(reading(), non_neg_integer()) :: non_neg_integer()
   def division_at(%{offsets: offsets}, position) do
     offsets
@@ -169,10 +130,7 @@ defmodule Pluteus.Reading do
     |> max(0)
   end
 
-  @doc """
-  How far through the publication a division begins, as a whole number of per cent. A
-  publication of no characters gives 0.
-  """
+  @doc "How far through the publication a division begins, as a whole number of per cent."
   @spec share(reading(), non_neg_integer()) :: non_neg_integer()
   def share(%{characters: 0}, _division), do: 0
 
@@ -180,11 +138,7 @@ defmodule Pluteus.Reading do
     offsets |> Enum.at(division) |> Kernel.*(100) |> div(characters)
   end
 
-  @doc """
-  What people have marked in a reading: the passage, who marked it, and when.
-
-  Authored annotations only (spec-02 §10).
-  """
+  @doc "What people have marked in a reading: the passage, who marked it, and when."
   @spec marks(Ecto.UUID.t()) :: [map()]
   def marks(subject_id) do
     quotes =
