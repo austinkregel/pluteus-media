@@ -1,8 +1,5 @@
 defmodule Pluteus.Presentation.TextTrackTest do
-  @moduledoc """
-  [spec-10] §11.5: a video's subtitle tracks, and a subtitle file held beside one, as
-  WebVTT.
-  """
+  @moduledoc "A video's subtitle tracks, and a subtitle file held beside one, as WebVTT."
 
   use Pluteus.DataCase, async: true
 
@@ -61,7 +58,6 @@ defmodule Pluteus.Presentation.TextTrackTest do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  # FLAC, because an AAC stream's priming moves every other stream of the file.
   defp film!(inbox, subtitles) do
     bytes = media!(:film, audio: [{"eng", "flac", nil}], subtitles: subtitles)
     %{"birthday.mkv" => film} = placed!(inbox, %{"home video/birthday.mkv" => bytes})
@@ -79,7 +75,7 @@ defmodule Pluteus.Presentation.TextTrackTest do
 
   defp text(made), do: made.location |> Storage.path() |> File.read!()
 
-  test "a track is written as WebVTT with its count of cues", %{inbox: inbox} do
+  test "spec-10 §11.5 a track is written as WebVTT with its count of cues", %{inbox: inbox} do
     assert {:ok, made} = Generate.run(film!(inbox, [{"eng", "default", @ass}]), @profile)
 
     assert made.media_type == "text/vtt; charset=utf-8"
