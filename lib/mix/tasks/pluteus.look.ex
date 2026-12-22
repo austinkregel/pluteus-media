@@ -1,37 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Look do
   @shortdoc "Draws a surface in a browser and writes what it looks like"
 
-  @moduledoc """
-  Loads a path in a real browser and writes the picture, the document and anything the
-  page logged.
-
-  Other checks read the markup the server sent. A surface is a live document, which differs
-  from that markup once it runs. A page that renders wrongly, or whose first live navigation
-  crashes and recovers by reloading, leaves every test green.
-
-      mix pluteus.look /everything
-      mix pluteus.look /everything --at 390
-      mix pluteus.look /works/01a0.../play --as someone@household.test --wait "#transport"
-      mix pluteus.look /everything --far
-
-  ## Where it looks
-
-  The development proxy. A surface reads its identity from a forward authenticating proxy
-  and refuses a request that carries none. Inside the compose network that is
-  `http://proxy`, which is the same path a browser on the host takes to 4101. `--url`
-  overrides the origin.
-
-  ## Options
-
-    * `--at` — the viewport width in CSS pixels. Default 1280. §9.3's rail becomes a tab
-      bar below 768.
-    * `--tall` — the viewport height. Default 900.
-    * `--as` — the subject the proxy should assert. Default is the proxy's own.
-    * `--far` — declare the far surface (§4.4) instead of the near one.
-    * `--wait` — a CSS selector to wait for before drawing, so a live mount settles first.
-    * `--out` — where to write. Default `tmp/looks`.
-    * `--url` — the origin to load from. Default `http://proxy`.
-  """
+  @moduledoc "Draws a path in a real browser and writes the picture, the document and the console."
 
   use Mix.Task
 
@@ -99,8 +69,6 @@ defmodule Mix.Tasks.Pluteus.Look do
 
     said = Browser.console(browser)
 
-    # A page that logged nothing is reported as such: the absence matters where a surface
-    # was expected to complain and did not.
     if said == [] do
       Mix.shell().info("logged  nothing")
     else
@@ -115,8 +83,6 @@ defmodule Mix.Tasks.Pluteus.Look do
     end
   end
 
-  # Named for what was looked at and how wide, so two widths of one surface do not
-  # overwrite each other and a directory of them reads as a record.
   defp name(path, width) do
     slug =
       path
