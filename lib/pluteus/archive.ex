@@ -1,53 +1,26 @@
 defmodule Pluteus.Archive do
-  @moduledoc """
-  Lists what an archive holds and reads one entry out of it, with `bsdtar`
-  (spec-04 §5.3, [spec-10] §12.1).
-
-  Identification corroborates a comic archive from its entries, and §12.1's page reader
-  extracts page *n* to make an image profile.
-
-  **A container's bytes say nothing about what it holds.** A `.cbz` identifies as
-  `x-fmt/263`, which is any ZIP, and a `.cbr` as `fmt/613`, which is any RAR. The entries
-  are the only evidence of what an archive holds.
-
-  The entries are read by name. §4.5 prohibits consulting a *holding's* name for its own
-  format; the names an archive states about itself are read.
-
-  This parses arbitrary bytes from the inbox in a child process of the application
-  (spec-04 §11). `bsdtar`'s output is read through a port under a byte ceiling and a
-  deadline, and the ceiling refuses output while it is still arriving.
-  """
+  @moduledoc "Lists what an archive holds and reads one entry out of it, with `bsdtar`."
 
   alias Pluteus.Storage
 
-  # Archives declaring more entries than this are refused.
   @entry_ceiling 5_000
 
-  # Bytes of listing output: 5,000 paths of up to 4,096 bytes each.
   @listing_ceiling 5_000 * 4_096
 
-  # Milliseconds before `bsdtar` is abandoned.
   @deadline 30_000
 
-  @typedoc """
-  Why an archive could not be read: it declares more than the ceiling admits, it holds an
-  entry longer than the caller allowed, `bsdtar` refused it, or `bsdtar` did not finish.
-  """
+  @typedoc "Why an archive could not be read."
   @type refusal ::
           {:too_many, pos_integer()}
           | {:too_long, pos_integer()}
           | {:unreadable, non_neg_integer(), String.t()}
           | {:timed_out, pos_integer()}
 
-  @doc """
-  The names an archive holds, excluding the directories it declares.
-  """
+  @doc "The names an archive holds, excluding the directories it declares."
   @spec entries(String.t()) :: {:ok, [String.t()]} | {:error, refusal()}
   def entries(location), do: location |> Storage.path() |> entries_file()
 
-  @doc """
-  The same, for an archive at a path.
-  """
+  @doc "The names an archive at a path holds, excluding the directories it declares."
   @spec entries_file(Path.t()) :: {:ok, [String.t()]} | {:error, refusal()}
   def entries_file(path) do
     case bounded(["-tf", path], @listing_ceiling) do
@@ -67,23 +40,15 @@ defmodule Pluteus.Archive do
       else: {:ok, names}
   end
 
-  @doc """
-  The bytes of one entry, refused where it is longer than `limit`.
-
-  The limit is the caller's. An entry longer than it is refused, not truncated.
-  """
+  @doc "The bytes of one entry, refused where it is longer than `limit`."
   @spec read(String.t(), String.t(), pos_integer()) :: {:ok, binary()} | {:error, refusal()}
   def read(location, entry, limit), do: read_file(Storage.path(location), entry, limit)
 
-  @doc """
-  The same, for an archive at a path.
-  """
+  @doc "The bytes of one entry of an archive at a path, refused where it is longer than `limit`."
   @spec read_file(Path.t(), String.t(), pos_integer()) :: {:ok, binary()} | {:error, refusal()}
   def read_file(path, entry, limit), do: bounded(["-xOf", path, entry], limit)
 
-  @doc """
-  The most entries an archive may hold and still be read.
-  """
+  @doc "The most entries an archive may hold and still be read."
   @spec entry_ceiling() :: pos_integer()
   def entry_ceiling, do: @entry_ceiling
 
@@ -129,12 +94,6 @@ defmodule Pluteus.Archive do
 
   defp joined(chunks), do: chunks |> Enum.reverse() |> IO.iodata_to_binary()
 
-  # Abandoning a port leaves whatever it had already written queued in this process's
-  # mailbox, where the next `receive` in the stage would read it, so the close is followed
-  # by a flush of everything still addressed from it.
-  #
-  # `bsdtar` may exit between the decision to abandon it and the close, and closing a port
-  # that has closed itself raises.
   defp stop(port) do
     try do
       Port.close(port)
