@@ -1,10 +1,5 @@
 defmodule PluteusWeb.AccountLive do
-  @moduledoc """
-  What a principal signs apps in with: its username and its app passwords (spec-07 §3.2).
-
-  An app password is on the page once, after it is created, and nowhere once that panel is
-  closed or the page is left. Every principal sees and changes its own and no other's.
-  """
+  @moduledoc "What a principal signs apps in with: its username and its app passwords."
 
   use PluteusWeb, :surface
 
@@ -34,8 +29,6 @@ defmodule PluteusWeb.AccountLive do
      |> listing()}
   end
 
-  # An app is told the address this page was opened at, which is the one known to reach
-  # the deployment from where the person is.
   @impl Phoenix.LiveView
   def handle_params(_params, uri, socket) do
     address = URI.to_string(%{URI.parse(uri) | path: nil, query: nil, fragment: nil})
@@ -292,7 +285,6 @@ defmodule PluteusWeb.AccountLive do
     """
   end
 
-  # What an app's sign-in form asks for beside the app password.
   attr :id, :string, required: true
   attr :address, :string, required: true
   attr :username, :string, required: true
