@@ -1,8 +1,5 @@
 defmodule Pluteus.Matching.PlacesTest do
-  @moduledoc """
-  A gazetteer's answer is recorded at the granularity the evidence supports, and a finer
-  place is a candidate (spec-05 §9.7, criterion 39).
-  """
+  @moduledoc "A gazetteer's answer, recorded at the granularity the evidence supports."
 
   use ExUnit.Case, async: true
 
@@ -51,8 +48,6 @@ defmodule Pluteus.Matching.PlacesTest do
     end
 
     test "however accurate the coordinate, a place too far away is not where it was taken" do
-      # Precise, but the nearest settlement is twelve kilometres off: the photograph was
-      # taken near it, not in it, and the locality is not raised either.
       assert Places.answer(at(3.0), [place(1, 12_000.0), place(2, 14_000.0)], @thresholds) ==
                %{recorded: {:region, %{country_code: "US", admin1_code: "MI"}}, candidate: nil}
     end
