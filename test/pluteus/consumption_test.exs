@@ -1,8 +1,5 @@
 defmodule Pluteus.ConsumptionTest do
-  @moduledoc """
-  Each principal's own consumption data: spec-07 §6.5, §6.6 and criteria 10,
-  18 and 19, at the layer the surfaces are built on.
-  """
+  @moduledoc "Each principal's own consumption data: stars, ratings, playlists, queues and plays."
 
   use Pluteus.DataCase, async: true
 
@@ -253,9 +250,6 @@ defmodule Pluteus.ConsumptionTest do
       devices: devices,
       songs: [a, b | _]
     } do
-      # So that "clear the rest of this release" is answerable without guessing, which
-      # the res alone cannot answer: the same song queued from a release and queued on
-      # its own are different entries.
       {:ok, %{work: release}} = Catalog.create_work("Kind of Blue")
 
       {:ok, queue} =
@@ -305,14 +299,11 @@ defmodule Pluteus.ConsumptionTest do
       assert Consumption.bookmarks(ada.id) == []
     end
 
-    test "a bookmark is kept wherever a session's report would be discarded", %{
+    test "spec-10 §13.2 a bookmark is kept wherever a session's report would be discarded", %{
       ada: ada,
       devices: devices,
       songs: [song | _]
     } do
-      # [spec-10] §13.2's floor is what a reporting session is weighed by. A
-      # bookmark is a person's explicit act, so one near the start is kept where a
-      # session's report of the same position would be discarded as barely begun.
       {:ok, bookmark} = Consumption.bookmark(ada.id, song, devices["phone"], 1_000, "the intro")
 
       assert bookmark.position == 1_000
@@ -327,7 +318,6 @@ defmodule Pluteus.ConsumptionTest do
       {:ok, _} = Consumption.bookmark(ada.id, song, devices["phone"], 61_000, "on the phone")
       {:ok, _} = Consumption.bookmark(ada.id, song, devices["desk"], 4_000, "at the desk")
 
-      # Two rows, and the continue surface shows one entry for the res.
       assert [_, _] = Events.positions_for(ada.id, song)
       assert [one] = Consumption.bookmarks(ada.id)
       assert one.res_id == song
@@ -369,8 +359,7 @@ defmodule Pluteus.ConsumptionTest do
     setup %{ada: ada, devices: devices, songs: [song, next | _]} do
       began = ~U[2026-09-01 10:00:00.000000Z]
 
-      # A report of `song`, three minutes long, `seconds` after the session began.
-      report = fn seconds, state, position_s, changes ->
+      report =fn seconds, state, position_s, changes ->
         playback =
           Map.merge(
             %{
@@ -466,11 +455,9 @@ defmodule Pluteus.ConsumptionTest do
       :ok = context.report.(280, :playing, 0, res_id: next)
       assert [%{res_id: ^next, listened_ms: 0}] = Consumption.now_playing(ada.id)
 
-      # The recording the player moved on from is not the one it is told has stopped.
       :ok = context.report.(281, :stopped, 80, [])
       assert [%{res_id: ^next}] = Consumption.now_playing(ada.id)
 
-      # Three minutes to play, then half an hour.
       [session] = Consumption.now_playing(ada.id)
       half_an_hour_on = DateTime.add(session.updated_at, 180 + 1800, :second)
       refute NowPlaying.over?(session, half_an_hour_on, 180_000)
@@ -484,6 +471,5 @@ defmodule Pluteus.ConsumptionTest do
 
   defp entries(%{entries: entries}), do: Enum.map(entries, & &1.res_id)
 
-  # A queue of entries queued from nothing, which is what a list of res on its own is.
   defp queued(res_ids), do: for(res_id <- res_ids, do: %{res_id: res_id, queued_from: nil})
 end
