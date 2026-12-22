@@ -1,14 +1,5 @@
 defmodule PluteusWeb.Browser.ReflowTest do
-  @moduledoc """
-  The interface is complete at 320 CSS pixels ([spec-10] §4.2, through WCAG 2.2 §1.4.10).
-
-  The shell is `overflow-hidden`, so a control past the viewport's edge is cut off. The
-  exception is a container that scrolls along that axis itself, such as the tab bar, where
-  an element beyond the edge is one swipe away.
-
-  Measured: every element in the shell that ends past the edge, with no scrolling container
-  between it and the shell. A release is playing, so the transport draws all its controls.
-  """
+  @moduledoc "The interface is complete at 320 CSS pixels, with nothing cut off past the edge."
 
   use PluteusWeb.BrowserCase
 
@@ -37,7 +28,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
   };
   const named = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() +
     (e.closest("[id]") ? " in #" + e.closest("[id]").id : "");
-  // Sr-only text is laid out at full length and is excluded below.
   const drawn = [...shell.querySelectorAll("*")].filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" &&
@@ -51,8 +41,8 @@ defmodule PluteusWeb.Browser.ReflowTest do
   };
   """
 
-  describe "§4.2. Complete at 320 CSS pixels" do
-    test "nothing in the shell is cut off past the viewport's edge while music plays" do
+  describe "§4.2. Complete at 320 CSS pixels (WCAG 2.2 §1.4.10)" do
+    test "§12.3 nothing in the shell is cut off past the viewport's edge while music plays" do
       release = a_release!()
       browser = open!("/everything?category=album", width: 320, height: 640)
 
@@ -61,7 +51,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert_nothing_cut_off(browser)
 
-      # §12.3 asks for volume on the transport, and a phone is where it is most needed.
       %{"x" => x, "width" => width, "height" => height} =
         Browser.box(browser, "#transport-volume")
 
@@ -88,9 +77,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
       assert_nothing_cut_off(browser)
     end
 
-    test "nor while spoken word plays, which the transport gives a speed" do
-      # §12.3 gives a speed to the categories that carry spoken word and to nothing else,
-      # so a recording of music never draws the one control most likely to run wide.
+    test "§12.3 nor while spoken word plays, which the transport gives a speed" do
       book = a_reading!()
       browser = open!("/works/#{book}/play", width: 320, height: 640)
 
@@ -102,9 +89,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
     end
 
     test "a release's measurements keep their label on one line beside the tools" do
-      # The card is a narrow column beside the tracks at a desktop's width and the page's
-      # whole width on a phone, and the tools that measured are named with their versions,
-      # which run long; at neither width may the label give its line to them.
       release = a_release!()
       [expression | _rest] = Catalog.expressions_of(release)
       [held | _more] = Catalog.manifestations_of(expression.id)
@@ -120,7 +104,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert [_one, _two] = tracks
 
-      # The two tools and versions the household's own analysis records.
       measures = %{
         {"pluteus-native", "1"} => %{"loudness_lufs" => -9.2},
         {"pluteus-sidecar", "1+librosa1.0.0"} => %{"tempo_bpm" => 117.45}
@@ -171,10 +154,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
       end
     end
 
-    test "the top bar gives the principal's name the width its controls leave" do
-      # §14.1: the statement is the name, and a few letters and an ellipsis are not one. The
-      # words before it stand above it, so the name has the column to itself: 320 less the
-      # bar's padding and three 48px controls with their gaps, which is 108.
+    test "§14.1 the top bar gives the principal's name the width its controls leave" do
       browser = open!("/everything", width: 320, height: 640)
 
       %{"width" => width} = Browser.box(browser, "#top-bar-principal")
@@ -186,9 +166,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
       assert_nothing_cut_off(browser)
     end
 
-    test "the rail states who the page acts as in full" do
-      # §14.1 again, where the rail has room for a line and a principal with no person of
-      # its own is said in a sentence longer than one.
+    test "§14.1 the rail states who the page acts as in full" do
       browser = open!("/everything", width: 1440, height: 900)
 
       assert_whole(browser, "#identity-principal")
@@ -199,7 +177,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       Browser.click(browser, "#contexts-top-bar-summary")
 
-      # Drawn, and not merely present: the link is in the document with the menu closed.
       %{"x" => x, "width" => width, "height" => height} = Browser.box(browser, "#top-bar-notices")
 
       assert width > 0 and height >= 48, "the link is not drawn at a target's size"
@@ -295,7 +272,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
     end
   end
 
-  # A song held as one file on its own, answered as its work.
   defp song!(principal_id, name) do
     Pluteus.Actor.as(principal_id, fn ->
       {:ok, %{work: work, manifestation: held}} = Catalog.create_work(name)
@@ -308,7 +284,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
     end)
   end
 
-  # A holding made at a date, as placement records an issued one.
   defp dated!(work_id, date) do
     [expression | _rest] = Catalog.expressions_of(work_id)
     [manifestation | _more] = Catalog.manifestations_of(expression.id)
@@ -334,8 +309,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
     """)
   end
 
-  # Every letter of the element is drawn: nothing overflows its box to be clipped or ended
-  # with an ellipsis.
   defp assert_whole(browser, selector) do
     %{"text" => text, "clipped" => clipped} =
       Browser.evaluate(browser, """
@@ -354,7 +327,6 @@ defmodule PluteusWeb.Browser.ReflowTest do
     assert cut == [], "cut off past the 320px edge, where nothing reaches them: #{inspect(cut)}"
   end
 
-  # A reading placed and normalized from the inbox, answered as its work.
   defp a_reading! do
     inbox = IngestFixtures.inbox!()
 
