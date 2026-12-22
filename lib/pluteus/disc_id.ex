@@ -1,35 +1,5 @@
 defmodule Pluteus.DiscId do
-  @moduledoc """
-  A disc's table of contents, and the MusicBrainz disc ID it hashes to (spec-05 §9.1).
-
-  **The ID** is computed as libdiscid computes it ([MUSICBRAINZ] Disc ID Calculation):
-  SHA-1 over the first and last track numbers as two uppercase hexadecimal digits each,
-  the lead-out offset as eight, then one offset of eight per track slot from 1 to 99,
-  zero beyond the last track — 804 characters in all — encoded in base64 with `+`, `/`
-  and `=` written as `.`, `_` and `-`. Every offset is in sectors from the start of the
-  disc, 150 sectors before the first track's audio.
-
-  **The table of contents** is read from a cue sheet and the length of the one audio file
-  it describes. Each track's offset is 150 plus its `INDEX 01` in frames, plus any
-  `PREGAP` before it, which was on the disc and is not in the file; the lead-out is 150
-  plus the file's length in sectors of 588 samples, plus every pregap. A data track after
-  the audio, as an Enhanced CD carries in a session of its own, is not part of what the ID
-  encodes and is left out.
-
-  What a cue sheet does not say, the table of contents is not computed from. The ID is
-  not computed where:
-
-    * the first track is data, as on a mixed-mode disc: every audio track's offset then
-      depends on the data track's length, which neither the sheet nor the audio states;
-    * a data track sits between audio tracks, or in the same file as the audio;
-    * the audio tracks are in several files, whose lengths the sheet does not give;
-    * a track's type is not stated;
-    * the file's length is not a whole number of sectors, which a sector-exact rip always
-      is.
-
-  None of these is computed from part of the disc instead, which would name some other
-  disc (§9.1).
-  """
+  @moduledoc "A disc's table of contents, and the MusicBrainz disc ID it hashes to."
 
   @sectors_before_the_first_track 150
   @samples_per_sector 588
@@ -53,9 +23,7 @@ defmodule Pluteus.DiscId do
           | {:not_whole_sectors, pos_integer()}
           | :malformed
 
-  @doc """
-  The disc ID a table of contents hashes to.
-  """
+  @doc "The disc ID a table of contents hashes to."
   @spec id(toc()) :: String.t()
   def id(%{first: first, last: last, leadout: leadout, offsets: offsets}) do
     slots = offsets ++ List.duplicate(0, 99 - length(offsets))
@@ -81,10 +49,7 @@ defmodule Pluteus.DiscId do
   defp hex(value, width),
     do: value |> Integer.to_string(16) |> String.pad_leading(width, "0")
 
-  @doc """
-  The table of contents a cue sheet's tracks and the length in samples of the file they
-  are in make, where the sheet says enough for one.
-  """
+  @doc "The table of contents a cue sheet's tracks and their file make, where the sheet says enough."
   @spec toc([Pluteus.Ingest.Cue.track()], non_neg_integer()) ::
           {:ok, toc()} | {:error, not_computable()}
   def toc(tracks, samples) do
@@ -141,8 +106,6 @@ defmodule Pluteus.DiscId do
     end
   end
 
-  # Each track's offset carries every pregap up to and including its own, since a pregap
-  # comes before the track's INDEX 01.
   defp offsets(audio) do
     {offsets, _pregaps} =
       Enum.map_reduce(audio, 0, fn track, pregaps ->
@@ -155,8 +118,6 @@ defmodule Pluteus.DiscId do
 
   defp pregaps(audio), do: audio |> Enum.map(& &1.pregap_frames) |> Enum.sum()
 
-  # MusicBrainz accepts a table of contents whose offsets rise strictly, whose lead-out
-  # follows the last, and which has at most 99 tracks numbered from one without a gap.
   defp checked(%{last: last, leadout: leadout, offsets: offsets} = toc) do
     rising = offsets |> Enum.chunk_every(2, 1, :discard) |> Enum.all?(fn [a, b] -> a < b end)
 
