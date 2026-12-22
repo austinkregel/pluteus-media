@@ -1,24 +1,5 @@
 defmodule PluteusWeb.ForwardAuth do
-  @moduledoc """
-  Establishes who a request is from, as a reverse proxy running forward auth
-  has already decided.
-
-  The proxy asks the identity provider about every request and, on success,
-  copies the provider's identity headers onto the request it forwards
-  (Authentik's outpost headers, which aut.hair also sets). Pluteus runs no
-  login flow of its own; it reads those headers.
-
-  A request must carry the secret the proxy injects. Without it the identity headers
-  are not read at all.
-
-  The identity is the `(issuer, subject)` pair of spec-06 §3.2. The issuer is
-  the configured provider; the subject is read from the configured header.
-
-  An identity arriving for the first time becomes a Member (§6.1). A retired principal
-  is refused.
-
-  `require_principal: false` reads the identity and attaches no principal.
-  """
+  @moduledoc "Establishes who a request is from, as the reverse proxy's forward auth has decided."
 
   @behaviour Plug
 
@@ -44,11 +25,7 @@ defmodule PluteusWeb.ForwardAuth do
     end
   end
 
-  @doc """
-  The principal a set of request headers establishes, as `call/2` would
-  attach it. The socket (spec-07 §5.2) authenticates its upgrade request with
-  this, from the headers it is given.
-  """
+  @doc "The principal a set of request headers establishes, as `call/2` would attach it."
   @spec principal([{String.t(), String.t()}]) ::
           {:ok, Principal.t()} | {:error, String.t(), String.t()}
   def principal(headers) do
@@ -62,19 +39,12 @@ defmodule PluteusWeb.ForwardAuth do
     end
   end
 
-  @doc """
-  Whether a request came through the authenticating proxy: it carries the
-  secret the proxy injects, once. Used by the surface exempt from forward
-  authentication (spec-07 §3.2).
-  """
+  @doc "Whether a request came through the authenticating proxy."
   @spec from_proxy?(Plug.Conn.t()) :: boolean()
   def from_proxy?(conn),
     do: from_proxy(conn.req_headers, Application.fetch_env!(:pluteus, __MODULE__)) == :ok
 
-  @doc """
-  Whether the proxy's secret header is present, whatever its value. `from_proxy?/1` is
-  `false` both when the header is absent and when its value does not match.
-  """
+  @doc "Whether the proxy's secret header is present, whatever its value."
   @spec secret_presented?(Plug.Conn.t()) :: boolean()
   def secret_presented?(conn) do
     config = Application.fetch_env!(:pluteus, __MODULE__)
