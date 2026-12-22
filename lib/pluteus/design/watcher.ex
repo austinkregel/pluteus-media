@@ -1,19 +1,5 @@
 defmodule Pluteus.Design.Watcher do
-  @moduledoc """
-  Regenerates the stylesheet when the design language changes on disk.
-
-  Saving a file under `priv/design` regenerates `assets/css/tokens.css`, and Tailwind's
-  own watcher takes it from there (A.10.1).
-
-  **The cache is cleared first.** `Pluteus.Design.Tokens` holds each document in
-  `:persistent_term` for the life of the node, so a rebuild forgets it first.
-
-  Development only, by configuration. A release replaces `priv`; there is no `assets/`
-  directory to write to.
-
-  A token file that does not parse takes this process down with the error, which is the
-  report. Its supervisor restarts it, and the next save rebuilds.
-  """
+  @moduledoc "Regenerates the stylesheet when the design language changes on disk."
 
   use GenServer
 
@@ -22,7 +8,6 @@ defmodule Pluteus.Design.Watcher do
   alias Pluteus.Design.Build
   alias Pluteus.Design.Tokens
 
-  # Saves within this many milliseconds are coalesced into one rebuild.
   @settle 100
 
   @doc false
@@ -45,7 +30,6 @@ defmodule Pluteus.Design.Watcher do
     end
   end
 
-  # Stops when the watcher backend stops.
   @impl GenServer
   def handle_info({:file_event, _watcher, :stop}, state) do
     {:stop, :file_watcher_stopped, state}
