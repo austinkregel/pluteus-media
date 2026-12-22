@@ -53,7 +53,7 @@ defmodule Pluteus.Browse.Alike do
           do: Enum.zip(alike, values)
       end)
 
-    stated || Enum.map(alike, &{&1, "nothing recorded tells these #{length(alike)} apart"})
+    stated || Enum.map(alike, &{&1, "no recorded difference"})
   end
 
   # In the order a person would reach for them.
