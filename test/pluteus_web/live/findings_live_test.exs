@@ -1,11 +1,5 @@
 defmodule PluteusWeb.FindingsLiveTest do
-  @moduledoc """
-  The findings surface ([spec-10] §16.1), and the vocabulary it carries.
-
-  §16.1 shows a failure on the surface, not only in a log. §5.2 fixes what a surface may
-  say about a value that is not there, and tells *nobody looked* apart from *a tool tried
-  and could not*.
-  """
+  @moduledoc "The findings surface and the vocabulary of absence it carries."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -24,8 +18,6 @@ defmodule PluteusWeb.FindingsLiveTest do
   setup %{conn: conn} do
     _system = Principals.system!()
 
-    # §4.1 forks this address on what was asked for, and `*/*` is not HTML: without the
-    # header the request is answered as the representation and there is no session.
     conn =
       conn
       |> through_proxy(a_subject())
@@ -66,7 +58,6 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{card} dd", "in storage")
       assert has_element?(live, "#{card} dd", "Clear it to make it again.")
 
-      # The raw kind is never what a person reads.
       refute has_element?(live, card, "text_is_not_utf8")
     end
 
@@ -224,12 +215,9 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
   end
 
-  # spec-03 §5.3: unverified is not corrupt. The files are one card, ended by a check.
   describe "spec-03 §5.3. Files not checked within their interval" do
     test "the card says how many, since when, and which holdings, and the page counts them",
          %{conn: conn} do
-      # The interval runs from a file's last good check, or from its arrival where it has
-      # never been checked.
       never = "A letter never checked" |> held!() |> arrived!(95)
       lapsed = held!("A letter checked long ago")
       recent = held!("A letter checked a while ago")
@@ -249,7 +237,6 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#unverified", "nobody")
       assert has_element?(live, "#unverified-affects", "3 holdings · oldest overdue 41 days")
 
-      # Each by its name, leading to the surface its holding opens on.
       for %{work: work, name: name} <- [never, lapsed, recent] do
         assert has_element?(live, ~s|#unverified a[href^="/works/#{work}"]|, name)
       end
@@ -257,8 +244,6 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#verify-now", "Verify now")
     end
 
-    # A file waiting for its first check is due one, and the schedule reaches it; it is not
-    # late until its interval has passed since it arrived.
     test "a file that arrived within its interval and waits for its first check is not on it",
          %{conn: conn} do
       held!("A letter that arrived today")
@@ -317,9 +302,6 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
   end
 
-  # spec-03 §5.4: a mismatch is recorded and surfaced, and nothing overwrites or replaces
-  # the file. Recovery is a person putting the backup copy back, so each file says where it
-  # is kept, and a check asked for again says whether that worked.
   describe "spec-03 §5.4. Files a check found damaged" do
     test "a file whose bytes changed is listed with its holding and where it is kept",
          %{conn: conn} do
@@ -347,7 +329,6 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#damaged-file-#{changed.asset}", "Kept at #{location}")
       assert has_element?(live, "#damaged-mismatched dd", "Put the backup copy of each back")
 
-      # Counted by the findings link on every surface, since damage is something to act on.
       assert has_element?(live, "#rail-findings", "1 finding")
       refute has_element?(live, "#unverified")
     end
@@ -418,9 +399,6 @@ defmodule PluteusWeb.FindingsLiveTest do
       restored = held!("A restored letter")
       {:ok, _} = Assets.record_verification(restored.asset, :mismatched)
 
-      # The damage was found before anybody asked for the check again. A queued job is
-      # stamped with the database's `now()`, which inside the sandbox is when the test's
-      # transaction began, so the mismatch is dated before that too.
       earlier = DateTime.add(DateTime.utc_now(), -3600, :second)
 
       Pluteus.Repo.update_all(
@@ -458,11 +436,9 @@ defmodule PluteusWeb.FindingsLiveTest do
         assert has_element?(live, "#findings-vocabulary dt", name)
         assert has_element?(live, "#findings-vocabulary dd", means)
 
-        # A definition is what the state means, not its name said again.
         refute String.downcase(means) == String.downcase(name)
       end
 
-      # Every state a surface may report is among them.
       for state <- Absence.states() do
         assert Enum.any?(named, &(elem(&1, 0) == state)), "#{state} is not in the vocabulary"
       end
@@ -502,7 +478,6 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
   end
 
-  # A holding with one file in storage, checked every ninety days and never checked yet.
   defp held!(name) do
     {:ok, %{work: work, manifestation: edition}} =
       Catalog.create_work(%{nomen_string: name, provenance: :automatic})
@@ -527,7 +502,6 @@ defmodule PluteusWeb.FindingsLiveTest do
 
   defp days_ago(now, days), do: DateTime.add(now, -days * 86_400, :second)
 
-  # A holding whose file arrived the given number of days ago.
   defp arrived!(%{asset: asset} = held, days) do
     {1, _} =
       Pluteus.Repo.update_all(
@@ -538,8 +512,6 @@ defmodule PluteusWeb.FindingsLiveTest do
     held
   end
 
-  # A finding names what it is about, which the database holds it to: this one is about
-  # bytes at a location, which is the subject a stray-byte finding carries.
   defp recorded(kind) do
     Ingest.record_finding(%{
       stage: :normalize,
