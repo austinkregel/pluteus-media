@@ -114,18 +114,15 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§14.1. Every surface states which principal it is acting as" do
-    test "a principal with no person of its own is said to be one, in the rail too",
-         %{conn: conn} do
-      # The rail and the top bar are two renderings of one statement, and the rail's had
-      # no words for a principal without a person: it read "Acting as" and stopped.
+    test "a principal with no person is said to be one, in the rail too", %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert live |> element("#identity-principal") |> render() =~
-               "Acting as a principal with no person of its own"
+               "Acting as a principal with no person"
 
       assert has_element?(
                live,
-               ~s|#identity-switch[aria-label="Acting as a principal with no person of its own. Switch principal."]|
+               ~s|#identity-switch[aria-label="Acting as a principal with no person. Switch principal."]|
              )
     end
   end
