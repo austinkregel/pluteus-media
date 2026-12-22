@@ -236,7 +236,7 @@ defmodule PluteusWeb.SongPageTest do
 
       assert Repo.get!(Candidate, pair.id).decision == :distinct
       refute has_element?(live, "#song-also-#{pair.id}")
-      assert has_element?(live, "#song-decided", "are not the same")
+      assert has_element?(live, "#song-decided", "· not the same")
       assert has_element?(live, "#song-kind", "Song · 2 recordings")
     end
 
