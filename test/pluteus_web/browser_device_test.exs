@@ -155,7 +155,7 @@ defmodule PluteusWeb.BrowserDeviceTest do
     end
   end
 
-  describe "A device is enrolled only where a surface renders" do
+  describe "spec-01 §11.4 A device is enrolled only where a surface renders" do
     test "a device that has declared no surface is sent away before it is enrolled" do
       asked = get(through_proxy(Phoenix.ConnTest.build_conn(), a_subject()), ~p"/everything")
 
