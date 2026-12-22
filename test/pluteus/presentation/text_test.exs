@@ -1,8 +1,5 @@
 defmodule Pluteus.Presentation.TextTest do
-  @moduledoc """
-  [spec-10] §11.5's three text artefacts: extracted text, word positions, and the
-  position list.
-  """
+  @moduledoc "Text artefacts: extracted text, word positions and the position list."
 
   use Pluteus.DataCase, async: true
 
@@ -25,9 +22,6 @@ defmodule Pluteus.Presentation.TextTest do
     %{inbox: inbox!()}
   end
 
-  # Under a prefix of its own, because two async tests dropping one relative path
-  # contend on the sighting and acquisition rows for as long as the slower one runs, and
-  # reading a publication is slow.
   defp ingest!(inbox, files) do
     prefix = unique_prefix()
     for {path, bytes} <- files, do: drop!(inbox, Path.join(prefix, path), bytes)
@@ -51,8 +45,6 @@ defmodule Pluteus.Presentation.TextTest do
     manifestation_of(letter)
   end
 
-  # A PDF carrying real text at known positions, so a position can be checked rather
-  # than merely be present.
   defp pdf_with_words do
     """
     %PDF-1.4
@@ -84,8 +76,6 @@ defmodule Pluteus.Presentation.TextTest do
 
       made = made!(manifestation_of(note), "text-extracted")
 
-      # One newline convention and normal form C, so a phrase matches however the file
-      # spelled it.
       assert Storage.read(made.location) == "Dear Ada\nand Thomas"
       assert made.descriptor["source"] == "file"
     end
@@ -95,7 +85,6 @@ defmodule Pluteus.Presentation.TextTest do
 
       made = made!(manifestation_of(scan), "text-extracted")
 
-      # The source of a transcript is recorded, so a guessed one is labelled as guessed.
       assert made.descriptor["source"] == "tesseract"
       assert Storage.read(made.location) =~ "Dear"
     end
@@ -124,14 +113,11 @@ defmodule Pluteus.Presentation.TextTest do
       end
     end
 
-    test "the regions are percentages, never pixels", %{inbox: inbox} do
+    test "spec-01 §8.4 the regions are percentages, never pixels", %{inbox: inbox} do
       made = made!(a_letter(inbox), "text-word-positions")
 
       %{"words" => [first | _]} = Jason.decode!(Storage.read(made.location))
 
-      # The page is 200 points wide and the text starts at 20, so the first word begins
-      # a tenth of the way across. A pixel offset would not survive a re-encode, which
-      # spec-01 §8.4 is why this is a proportion.
       assert_in_delta first["x_percent"], 10.0, 0.5
       assert made.descriptor["units"] == "percent"
     end
@@ -185,9 +171,7 @@ defmodule Pluteus.Presentation.TextTest do
       assert index["pages"] == [0]
       assert index["total"] == String.length("Dear Ada and Thomas")
 
-      # A third of the way through is a number about the book, not about the reader's
-      # font size.
-      third = round(index["total"] / 3)
+      third =round(index["total"] / 3)
       assert third > 0 and third < index["total"]
     end
 
@@ -195,8 +179,6 @@ defmodule Pluteus.Presentation.TextTest do
          %{inbox: inbox} do
       [scan] = ingest!(inbox, %{"scans/letters/scan.png" => words_on_paper()})
 
-      # The registry settles this before any reader runs: a position list is an index
-      # over a publication, and one image is not one.
       assert Generate.run(manifestation_of(scan), "text-position-list") ==
                {:refused, :profile_does_not_apply}
     end
@@ -210,7 +192,6 @@ defmodule Pluteus.Presentation.TextTest do
   end
 
   describe "a plain text is divided where its paragraphs end" do
-    # Forty paragraphs of a thousand characters each, twice the registry's page.
     defp long_plain do
       Enum.map_join(1..40, "\n\n", fn n ->
         String.pad_trailing("Paragraph #{n} ", 1000, "word ")
@@ -227,7 +208,6 @@ defmodule Pluteus.Presentation.TextTest do
       assert [_first, _second | _more] = pages
       assert Enum.all?(pages, &(String.length(&1) <= limit))
 
-      # Every page begins with a paragraph and ends with one; nothing is cut inside.
       assert Enum.all?(pages, &String.starts_with?(&1, "Paragraph "))
       assert Enum.all?(pages, &(not String.ends_with?(&1, "\n")))
       assert Enum.join(pages, "\n\n") == long_plain()
