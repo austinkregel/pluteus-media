@@ -183,8 +183,8 @@ defmodule Pluteus.Browse.SearchTest do
 
       alike = searched(principal, name).alike
 
-      assert alike[one] == "nothing recorded tells these 2 apart"
-      assert alike[two] == "nothing recorded tells these 2 apart"
+      assert alike[one] == "no recorded difference"
+      assert alike[two] == "no recorded difference"
     end
 
     test "a result whose name is its own carries none", %{principal: principal} do
