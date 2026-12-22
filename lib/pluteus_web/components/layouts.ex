@@ -1,26 +1,13 @@
 defmodule PluteusWeb.Layouts do
-  @moduledoc """
-  Layout components wrapping every rendered page.
+  @moduledoc "The layouts that wrap every rendered page."
 
-  `root.html.heex` carries the HTML document shell and is rendered once per
-  request, outside the LiveView lifecycle, so its contents do not re-render on
-  live updates. A.10.1 requires the context attributes live on the document root
-  for the same reason: they sit outside the region the server patches, so they
-  survive navigation.
-  """
   use PluteusWeb, :html
 
   embed_templates "layouts/*"
 
-  @doc """
-  Shows the notice group with standard titles and content.
-
-  ## Examples
-
-      <.flash_group flash={@flash} />
-  """
-  attr :flash, :map, required: true, doc: "the map of flash messages"
-  attr :id, :string, default: "flash-group", doc: "the optional id of the notice container"
+  @doc "Shows the notice group."
+  attr :flash, :map, required: true, doc: "the flash messages"
+  attr :id, :string, default: "flash-group", doc: "the id of the notice container"
 
   def flash_group(assigns) do
     ~H"""
@@ -53,14 +40,7 @@ defmodule PluteusWeb.Layouts do
     """
   end
 
-  @doc """
-  The five context modifiers A.1.6 declares, and the contexts each admits.
-
-  The order is the resolver's `resolutionOrder`.
-
-  `system` is offered only where a media feature exists: theme, contrast and motion.
-  Density and distance are chosen outright.
-  """
+  @doc "The five context modifiers and the contexts each admits."
   @spec modifiers() :: [{String.t(), [String.t()]}]
   def modifiers do
     [
@@ -72,22 +52,7 @@ defmodule PluteusWeb.Layouts do
     ]
   end
 
-  @doc """
-  Puts a principal's contexts on the document root, so the first paint is right.
-
-  Two attributes per modifier where the intent is an outright choice, one where it is
-  `system`. A.10.1 requires both the resolved value and the intent. The server resolves
-  every intent except `system`, which a media feature decides in the browser.
-
-  A `system` intent renders `data-<modifier>-intent` and no `data-<modifier>`. The
-  stylesheet's fallbacks are scoped `:root:not([data-<modifier>])`.
-
-  An outright intent renders both, including where it names the default context. The
-  attribute overrides a media query: `data-theme="dark"` on a machine set to light.
-
-  `data-stored` names the modifiers the store answers for. `data-declared` names the one
-  the device declares. Both are absent until it has one (§4.4).
-  """
+  @doc "The document root attributes for a principal's contexts."
   @spec context_attributes(%{String.t() => String.t()}, String.t() | nil) ::
           [{String.t(), String.t()}]
   def context_attributes(contexts, distance) do
@@ -111,22 +76,11 @@ defmodule PluteusWeb.Layouts do
   defp resolved(_modifier, "system"), do: []
   defp resolved(modifier, intent), do: [{"data-#{modifier}", intent}]
 
-  @doc """
-  Renders the controls for A.1.6's five context modifiers.
-
-  Each is a radio group (A.9.4).
-
-  The buttons write the resolved value and the intent onto the document root.
-
-  A stored modifier's pressed state is rendered on the server. The script sets the
-  pressed state of any other modifier once the document exists.
-  """
+  @doc "The controls for the context modifiers."
   attr :contexts, :map,
     required: true,
-    doc: "the intent each stored modifier carries, as `PluteusWeb.Contexts` assembles it"
+    doc: "the intent each stored modifier carries"
 
-  # Focus restoration (§17.7) keys on the control's identity. The chrome draws this set in
-  # two places, so each carries its own `at`.
   attr :at, :string, default: "page", doc: "which of the page's control sets this is"
 
   def context_controls(assigns) do
@@ -154,8 +108,6 @@ defmodule PluteusWeb.Layouts do
             data-context={context}
             aria-pressed={to_string(Map.get(@contexts, modifier) == context)}
           >
-            <%!-- A.8.3's separate indicator: the edge alone is one system colour among
-                  others under forced colours, and the glyph is not. --%>
             <.icon name="hero-check-circle-micro" class="hidden shrink-0 group-aria-pressed:block" />
             {context}
           </button>
