@@ -1,41 +1,22 @@
 defmodule PluteusWeb.Finder do
-  @moduledoc """
-  The house finder: a field, what it found said beside it, and each thing found a
-  button, on the house `Finder` hook (`assets/js/app.js`).
-
-  The arrows move between the field and what it found, Escape goes back to the field,
-  and while the field holds text the offers were not found for, they are inert and the
-  line beneath says it is looking. What was found is said beside the field and announced
-  by the page ([spec-10] §17.7).
-
-  One component for every page that raises a pair. The markup is the contract the hook
-  reads (`data-found`, `data-found-words`, `data-looking`, `data-offers`, `data-offer`).
-
-  Each offer is `%{id, name, said, refused}`: the name it is known by, the line that tells
-  it from others of that name, and the reason it cannot be chosen, where there is one. An
-  offer refused is offered disabled, with its reason as its description.
-  """
+  @moduledoc "A search field with the offers it found, each a button."
 
   use PluteusWeb, :html
 
-  attr :id, :string, required: true, doc: "the prefix every id in the finder carries"
+  attr :id, :string, required: true, doc: "the prefix of every id in the finder"
 
-  attr :state, :map,
-    required: true,
-    doc: "what was typed, what the offers were found for, the offers, and what was found"
+  attr :state, :map, required: true, doc: "the typed text, the offers and what was found"
 
   attr :change, :string, required: true, doc: "the event the field sends as it changes"
   attr :choose, :string, required: true, doc: "the event an offer sends, with its id"
-  attr :cancel, JS, required: true, doc: "what Cancel does"
-  attr :looking, :string, required: true, doc: "what the line says while it looks"
+  attr :cancel, JS, required: true, doc: "the Cancel action"
+  attr :looking, :string, required: true, doc: "the line shown while looking"
   attr :offered, :string, required: true, doc: "the accessible name of the offers' list"
 
-  attr :unready, :string,
-    default: nil,
-    doc: "why nothing can be chosen yet, where something above the field must be first"
+  attr :unready, :string, default: nil, doc: "why no offer can be chosen yet"
 
   slot :question, required: true, doc: "the field's label"
-  slot :inner_block, doc: "what must be answered before the field, where anything must be"
+  slot :inner_block, doc: "the field that must be answered first"
 
   def finder(assigns) do
     ~H"""
