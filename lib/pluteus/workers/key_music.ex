@@ -1,9 +1,5 @@
 defmodule Pluteus.Workers.KeyMusic do
-  @moduledoc """
-  One pass of spec-05 §7's key stage for music: every placed track, and every release
-  ripped to one file, some scheme of which has no current MusicBrainz match record has the
-  identifiers it carries read and recorded.
-  """
+  @moduledoc "One pass of the key stage for music."
 
   use Oban.Worker,
     queue: :matching,
