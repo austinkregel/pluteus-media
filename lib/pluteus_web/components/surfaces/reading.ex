@@ -1,21 +1,5 @@
 defmodule PluteusWeb.Surfaces.Reading do
-  @moduledoc """
-  How long-form text is set, and the controls a person sets it with
-  ([ANNEX-A] A.3.6).
-
-  Nine properties, each one a preference of the requesting principal's. spec-10 §14.5
-  makes a text size confidential, and A.3.6 asks for the rest, so all nine are held in
-  the preference store and none of them is a property of the holding being read.
-
-  Every bound, every value and every step is the registry's, and `PluteusWeb.Settings`
-  draws each one as the control its domain asks for. What this module settles is the CSS
-  they become: a face is a family, a size is a proportion of long-form text's own step,
-  and a measure is the count of characters A.3.4 states a line in.
-
-  The theme is a region attribute, since it moves the palette the whole page draws from.
-  The generated stylesheet carries a scope for it. Everything else is a declaration on
-  the column the prose is set in.
-  """
+  @moduledoc "How long-form text is set, and the controls a person sets it with."
 
   use PluteusWeb, :html
 
@@ -24,25 +8,11 @@ defmodule PluteusWeb.Surfaces.Reading do
 
   @prefix "reading_"
 
-  @doc """
-  A.3.6's properties, in the order they are offered.
-  """
+  @doc "The properties, in the order they are offered."
   @spec keys() :: [String.t()]
   def keys, do: Settings.keys(:reading)
 
-  @doc """
-  The declarations long-form text is set with, from the preferences a principal holds
-  and the text being set.
-
-  A face and a theme are named, not measured. Each is matched against the registry's
-  values, and an unrecognised one raises.
-
-  The measure is the one chosen, except where the text's lines are set. Where the lines
-  are set, the column is as wide as the longest of them that is no longer than the
-  longest measure a person may choose, when that is wider than the one chosen. Every line
-  that can keep its own breaks keeps them, and one longer than any measure wraps. Lines
-  that flow are set at the measure chosen, however long or short each is.
-  """
+  @doc "The declarations long-form text is set with."
   @spec prose_style(%{String.t() => String.t()}, String.t(), :set | :flowing) :: String.t()
   def prose_style(held, text, lines) do
     Enum.map_join(
@@ -61,9 +31,7 @@ defmodule PluteusWeb.Surfaces.Reading do
     )
   end
 
-  @doc """
-  The theme the text is read in, or nil where it follows the interface.
-  """
+  @doc "The theme the text is read in, or nil where it follows the interface."
   @spec theme(%{String.t() => String.t()}) :: String.t() | nil
   def theme(held), do: reading_theme(held["reading_theme"])
 
@@ -71,8 +39,6 @@ defmodule PluteusWeb.Surfaces.Reading do
   defp reading_theme("dark"), do: "dark"
   defp reading_theme("light"), do: "light"
 
-  # A line is as wide as its characters, each with the letter spacing added, and its
-  # spaces with the word spacing added: the same arithmetic the browser sets it by.
   defp measure(held, _text, :flowing), do: "#{held["reading_measure"]}ch"
 
   defp measure(held, text, :set) do
@@ -107,21 +73,13 @@ defmodule PluteusWeb.Surfaces.Reading do
   defp hyphens("on"), do: "auto"
   defp hyphens("off"), do: "none"
 
-  # A percentage as a multiplier, so the size follows the root the browser's font setting
-  # moved (A.1.3).
   defp proportion(percent) do
     {number, ""} = Float.parse(percent)
 
     "#{number / 100}"
   end
 
-  @doc """
-  The nine controls, each bound to the domain the registry gives its key.
-
-  Closed until it is asked for. These are set rarely and read from constantly, and a
-  panel of nine controls standing over the text takes the room the text is for; a
-  disclosure keeps every one of them one press away without spending the page on them.
-  """
+  @doc "The reading controls, closed until opened."
   attr :held, :map, required: true
 
   def preferences(assigns) do
