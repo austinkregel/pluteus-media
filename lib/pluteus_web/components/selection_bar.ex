@@ -1,23 +1,5 @@
 defmodule PluteusWeb.SelectionBar do
-  @moduledoc """
-  What a person can do with the holdings they selected on a browse surface, as the
-  Results boards draw it ([spec-10] §15.2): how many are selected, the actions, who each
-  correction is recorded against, and Clear.
-
-  Five actions. *The same thing…* is offered for exactly two, and raises them as a pair
-  to decide on the findings surface. Naming who made them, setting a date and putting them
-  in a set each open a panel beneath the bar whose one commit is its strong button.
-  *Verify now* queues a check of their bytes at once and says so.
-
-  The bar keeps what a panel holds — what was typed, who was chosen, which set — and the
-  surface keeps what is selected. When an action is done the bar tells the surface what
-  to say, and the surface draws its rows again. A maker named or a date set is kept against
-  the surface's `address`, which the surface gives the bar, so it can be undone from there.
-
-  Naming who made them is said in the words of the kind of thing they are, and is not
-  offered where they are of several kinds, of none, or of a kind that credits no maker:
-  the control is there, disabled, and the reason is said beside it (§17.3).
-  """
+  @moduledoc "The actions on the holdings selected on a browse surface."
 
   use PluteusWeb, :live_component
 
@@ -55,8 +37,6 @@ defmodule PluteusWeb.SelectionBar do
      |> opened(socket.assigns.acting)}
   end
 
-  # What an open panel states about the selection is read when it opens and again when the
-  # selection changes.
   defp opened(socket, :maker) do
     case socket.assigns.maker do
       {:ok, %{role: role}} ->
@@ -205,9 +185,6 @@ defmodule PluteusWeb.SelectionBar do
     {:noreply, closed(socket)}
   end
 
-  # What was done, said to the surface with the change kept, where it can be undone: naming
-  # a maker and setting a date replace what the household said before, and the surface
-  # offers to put that back.
   defp done(socket, said, change \\ nil) do
     send(self(), {:selection, {:done, said, change}})
     {:noreply, closed(socket)}
@@ -387,8 +364,6 @@ defmodule PluteusWeb.SelectionBar do
     """
   end
 
-  # A panel's button stays a subtle one, and while its panel is open takes the engaged
-  # ground and the strong edge, as a pressed choice does.
   defp open_class,
     do: "aria-expanded:bg-fill-subtle-strong aria-expanded:border-border-strong"
 
@@ -417,7 +392,6 @@ defmodule PluteusWeb.SelectionBar do
   defp committed(%{commit: commit}, count),
     do: String.replace(commit, "{count}", Integer.to_string(count))
 
-  # Each already named, said once with how many of the selection it is on.
   defp already(named) do
     named
     |> Map.values()
@@ -575,7 +549,6 @@ defmodule PluteusWeb.SelectionBar do
   defp holdings_said(1), do: "1 holding"
   defp holdings_said(count), do: "#{count} holdings"
 
-  # The offer to add someone new is not one of the people found, and is not counted.
   defp found_words("", _found), do: ""
   defp found_words(term, []), do: "No one named “#{Words.isolated(term)}”"
   defp found_words(_term, [_one]), do: "1 person"
@@ -587,7 +560,6 @@ defmodule PluteusWeb.SelectionBar do
   defp recorded(name), do: Words.isolated(name)
 
   defp date_panel(assigns) do
-    # A date is stated year first, so the stated forms sort into the order they fall in.
     assigns =
       assign(
         assigns,
@@ -735,10 +707,6 @@ defmodule PluteusWeb.SelectionBar do
     """
   end
 
-  # How many are in the set now, and what happens to the selection in it: one already in it
-  # keeps its place, and the rest go at the end in the order they are listed. Where only
-  # some of the selection is in it, those are named, in the order the set keeps them,
-  # since "some of these" leaves a person to find out which.
   defp in_set(set, selected, names) do
     held = Enum.filter(set.members, &(&1 in selected))
     now = "#{length(set.members)} in it"
