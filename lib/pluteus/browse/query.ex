@@ -1,38 +1,5 @@
 defmodule Pluteus.Browse.Query do
-  @moduledoc """
-  What a browse surface is currently showing: a mode, and the facets narrowing it.
-
-  The query is the whole of a surface's state. Every count a surface displays answers how
-  many holdings would be left, so each count is taken against the query in hand.
-
-  ## Disjunctive within an axis, conjunctive across them
-
-  Two values on one axis widen: a holding is shown if it is a photograph *or* a scan. Two
-  axes narrow: a holding must satisfy both. The count beside a value is what the query
-  would hold with that value added to its own axis.
-
-  ## The query is the address
-
-  The query round-trips through URL parameters, so a narrowed surface can be linked to and
-  reloaded. Values are comma-separated within an axis; no axis value contains a comma.
-
-  A parameter that names no known axis is not a facet. Paging and format parameters share
-  the same map, and they are ignored here.
-
-  A value outside a closed vocabulary is refused.
-
-  The principal is part of the query (§14.3): one principal's consumption is never composed
-  with another's. It is not a URL parameter.
-
-  ## A search is one more term over the same selection
-
-  A search term is one more condition over the current selection (spec-10 §9.5). It has no
-  values to count. The profile is carried with it, since which names a term may match
-  depends on whose names are visible (§7.3).
-
-  A browse address never carries a term: `to_params/1` is the facets alone, and
-  `parse_search/1` reads the term (§9.5).
-  """
+  @moduledoc "What a browse surface is showing: a mode, and the facets narrowing it."
 
   alias Pluteus.Catalog.Profile
   alias Pluteus.Ingest.Registry
@@ -46,10 +13,7 @@ defmodule Pluteus.Browse.Query do
             profile: nil,
             continued: nil
 
-  @typedoc """
-  `continued` is the holdings Continue lists, in its order. Where it is nil they are read
-  when needed.
-  """
+  @typedoc "The surface's query, with the holdings Continue lists where already read."
   @type t :: %__MODULE__{
           mode: String.t(),
           facets: %{String.t() => [String.t()]},
@@ -59,9 +23,7 @@ defmodule Pluteus.Browse.Query do
           continued: [Ecto.UUID.t()] | nil
         }
 
-  @typedoc """
-  Why a request named no query this release can answer.
-  """
+  @typedoc "Why a request named no query this release can answer."
   @type refusal ::
           {:unknown_mode, String.t()}
           | {:unknown_category, String.t()}
@@ -71,27 +33,15 @@ defmodule Pluteus.Browse.Query do
           | {:not_looked, String.t()}
           | {:no_absence, String.t()}
 
-  # The axes a query may narrow on. A request naming any other axis is refused before
-  # anything tries to answer it.
   @narrowable ~w(category decade year arrived person place)
 
-  # What a work recording nothing on an axis carries there, as `Pluteus.Browse.Entries`
-  # counts and narrows it. A category is refused against a closed vocabulary, and this is
-  # the one value outside it that names something.
   @none "none"
 
-  @doc """
-  The axes a query may narrow on. The rest are named and inert.
-  """
+  @doc "The axes a query may narrow on."
   @spec narrowable_axes() :: [String.t()]
   def narrowable_axes, do: @narrowable
 
-  @doc """
-  The query a mode and a request's parameters name.
-
-  Parameters the facet axes do not name are left alone, so a surface may carry its own
-  without them reaching the query.
-  """
+  @doc "The query a mode and a request's parameters name."
   @spec parse(String.t(), map()) :: {:ok, t()} | {:error, refusal()}
   def parse(mode, params) do
     with :ok <- known_mode(mode),
@@ -100,14 +50,7 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
-  @doc """
-  The search a request's parameters name: the term in `q`, over the selection of the mode
-  in `in`, narrowed by the facets beside them.
-
-  The mode defaults to Everything, because a search reached from no mode — from an
-  entity page, say — is a search of the whole catalogue. A request naming no term is a
-  search not yet asked, which the surface answers by offering the field.
-  """
+  @doc "The search a request's parameters name, over the selection of its mode."
   @spec parse_search(map()) :: {:ok, t()} | {:error, refusal()}
   def parse_search(params) do
     with {:ok, query} <- parse(Map.get(params, "in", "everything"), params) do
@@ -115,10 +58,7 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
-  @doc """
-  The same selection searched for a term. Surrounding space is not part of what anybody
-  typed, and a term of nothing is no term.
-  """
+  @doc "The same selection searched for a term."
   @spec search(t(), String.t() | nil) :: t()
   def search(%__MODULE__{} = query, nil), do: %{query | term: nil}
 
@@ -129,11 +69,7 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
-  @doc """
-  The parameters a query is carried by, which is what a link to it holds.
-
-  An axis narrowing nothing is absent, not empty.
-  """
+  @doc "The parameters a query is carried by, as a link holds them."
   @spec to_params(t()) :: %{String.t() => String.t()}
   def to_params(%__MODULE__{facets: facets}) do
     for {axis, [_one | _more] = values} <- facets,
@@ -141,10 +77,7 @@ defmodule Pluteus.Browse.Query do
         do: {axis, Enum.join(Enum.sort(values), ",")}
   end
 
-  @doc """
-  The parameters a search is carried by: the facets, the term, and the mode it searches
-  within where that is not Everything.
-  """
+  @doc "The parameters a search is carried by."
   @spec search_params(t()) :: %{String.t() => String.t()}
   def search_params(%__MODULE__{} = query) do
     query
@@ -153,46 +86,27 @@ defmodule Pluteus.Browse.Query do
     |> then(&if query.mode == "everything", do: &1, else: Map.put(&1, "in", query.mode))
   end
 
-  @doc """
-  The same query with one more value on an axis. Adding one it already carries changes
-  nothing, so a chip rendered twice cannot narrow twice.
-  """
+  @doc "The same query with one more value on an axis."
   @spec narrow(t(), String.t(), String.t()) :: t()
   def narrow(%__MODULE__{} = query, axis, value) do
     put(query, axis, Enum.uniq([value | Map.get(query.facets, axis, [])]))
   end
 
-  @doc """
-  The same query with one value gone from an axis.
-
-  Removes one value, not the axis: a surface narrowed to two decades and one category
-  loses the decade removed and keeps the other.
-  """
+  @doc "The same query with one value gone from an axis."
   @spec widen(t(), String.t(), String.t()) :: t()
   def widen(%__MODULE__{} = query, axis, value) do
     put(query, axis, List.delete(Map.get(query.facets, axis, []), value))
   end
 
-  @doc """
-  The same mode with nothing narrowing it.
-
-  What a narrowed surface counts against to say how much of the whole it is showing.
-  """
+  @doc "The same mode with nothing narrowing it."
   @spec unnarrowed(t()) :: t()
   def unnarrowed(%__MODULE__{} = query), do: %{query | facets: %{}, term: nil}
 
-  @doc """
-  The same query with one axis carrying nothing.
-
-  What a facet's own counts are computed over: the axis's narrowing is removed.
-  """
+  @doc "The same query with one axis carrying nothing."
   @spec without(t(), String.t()) :: t()
   def without(%__MODULE__{} = query, axis), do: put(query, axis, [])
 
-  @doc """
-  Every value a query carries, as `{axis, value}` pairs in a stable order. What the
-  "Narrowed by" chips are rendered from.
-  """
+  @doc "Every value a query carries, as {axis, value} pairs in a stable order."
   @spec narrowings(t()) :: [{String.t(), String.t()}]
   def narrowings(%__MODULE__{facets: facets}) do
     for axis <- Enum.sort(Map.keys(facets)),
@@ -200,19 +114,14 @@ defmodule Pluteus.Browse.Query do
         do: {axis, value}
   end
 
-  @doc """
-  Whether anything narrows this query.
-  """
+  @doc "Whether anything narrows this query."
   @spec narrowed?(t()) :: boolean()
   def narrowed?(%__MODULE__{} = query), do: narrowings(query) != [] or query.term != nil
 
-  @doc """
-  The values a query carries on one axis.
-  """
+  @doc "The values a query carries on one axis."
   @spec on(t(), String.t()) :: [String.t()]
   def on(%__MODULE__{facets: facets}, axis), do: Map.get(facets, axis, [])
 
-  # An axis carries a set: values are stored sorted.
   defp put(%__MODULE__{} = query, axis, values) do
     case Enum.sort(values) do
       [] -> %{query | facets: Map.delete(query.facets, axis)}
@@ -248,8 +157,6 @@ defmodule Pluteus.Browse.Query do
     |> admissible(axis)
   end
 
-  # A category outside the registry is a malformed request. A decade or person value that
-  # names nothing selects nothing: the surface is empty.
   defp admissible(values, "category") do
     case Enum.reject(values, &(&1 == @none or &1 in Registry.recordable_categories())) do
       [] -> {:ok, values}
@@ -257,7 +164,6 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
-  # A year or day spelled otherwise is a malformed request.
   defp admissible(values, "year") do
     case Enum.reject(values, &String.match?(&1, ~r/\A\d{4}\z/)) do
       [] -> {:ok, values}
@@ -272,7 +178,6 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
-  # The looked axis narrows only to holdings the person has not looked at.
   defp admissible(values, "looked") do
     case Enum.reject(values, &(&1 == "no")) do
       [] -> {:ok, values}
@@ -280,7 +185,6 @@ defmodule Pluteus.Browse.Query do
     end
   end
 
-  # The absence is not an identifier, so it is refused for the person axis.
   defp admissible(values, "person") do
     if @none in values, do: {:error, {:no_absence, "person"}}, else: {:ok, values}
   end
