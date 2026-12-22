@@ -1,8 +1,5 @@
 defmodule PluteusWeb.AccountLiveTest do
-  @moduledoc """
-  The page a principal makes and revokes app passwords on, and changes its username on
-  (spec-07 §3.2).
-  """
+  @moduledoc "The account page: app passwords and username."
 
   use PluteusWeb.ConnCase, async: true
 
