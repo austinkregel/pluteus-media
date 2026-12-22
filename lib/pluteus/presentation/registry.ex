@@ -86,10 +86,7 @@ defmodule Pluteus.Presentation.Registry do
   @spec text_track() :: map()
   def text_track, do: fetch("text_track")
 
-  @doc """
-  How far each letter advances, as a proportion of the type size, and how far any letter
-  not listed does.
-  """
+  @doc "How far each letter advances, as a proportion of the type size."
   @spec letter_widths() :: %{letters: %{String.t() => float()}, any_other: float()}
   def letter_widths do
     %{"widths" => widths, "any_other" => other} = fetch("letter_widths")
