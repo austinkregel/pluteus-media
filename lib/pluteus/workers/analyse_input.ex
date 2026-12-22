@@ -1,15 +1,5 @@
 defmodule Pluteus.Workers.AnalyseInput do
-  @moduledoc """
-  Runs one tool over one input (spec-04 §8.3).
-
-  The tool runs outside any transaction, however long it takes; only recording
-  what it measured writes. A transient failure is retried with Oban's backoff a
-  bounded number of times, and the last attempt's failure is recorded as a
-  finding. So is an exception on the last attempt, which is then raised again
-  for Oban to record too. A tool that has moved to another version since the
-  job was queued is not run; the schedule queues the input again at the new
-  version.
-  """
+  @moduledoc "Runs one tool over one input."
 
   use Oban.Worker,
     queue: :analysis,
