@@ -154,7 +154,7 @@ defmodule PluteusWeb.Surfaces.Song do
             "border-[length:var(--sys-border-width-component)] border-border-component"
           ]}>
             <.icon name="hero-information-circle-mini" class="shrink-0" />
-            What a recording is, and what it is the same as, is visible to everyone in the household.
+            Kind and sameness · visible to everyone in the household
           </p>
         </div>
       </div>
@@ -164,8 +164,8 @@ defmodule PluteusWeb.Surfaces.Song do
 
   # The finder: each offer raises the pair with a track of the recording that plays and
   # opens its card on the findings surface, where the level they are the same at is
-  # decided. Nothing is joined from here. A recording held as several tracks asks which of
-  # them first, and offers nothing it could raise until it is answered.
+  # decided. A recording held as several tracks asks which of them first, and offers
+  # nothing it could raise until it is answered.
   attr :same_track, :map, required: true
   attr :name, :string, required: true
 
@@ -177,12 +177,9 @@ defmodule PluteusWeb.Surfaces.Song do
       change="same-track-find"
       choose="same-track-raise"
       cancel={JS.push("same-track") |> JS.focus(to: "#song-same")}
-      looking="Looking for the tracks known by that…"
-      offered="Tracks known by that"
-      explained="Choosing one raises the pair on Findings, where you decide what the two are. Nothing is joined from here."
-      unready={
-        if @same_track.this, do: nil, else: "Choose which of this recording's tracks it is first."
-      }
+      looking="Searching…"
+      offered="Matching tracks"
+      unready={if @same_track.this, do: nil, else: "Needs one of this recording's tracks"}
     >
       <form
         :if={length(@same_track.own) > 1}
@@ -198,7 +195,7 @@ defmodule PluteusWeb.Surfaces.Song do
             id="same-track-own-heading"
             class="mb-1 text-body-md font-medium text-on-surface-strong"
           >
-            This recording is held more than once. Which of them is it?
+            Which of this recording's tracks?
           </h3>
           <.choice
             :for={own <- @same_track.own}
@@ -270,7 +267,7 @@ defmodule PluteusWeb.Surfaces.Song do
       >
         <.icon name="hero-question-mark-circle-mini" class="mt-0.5 shrink-0" />
         <span>
-          {Words.capitalized(Words.number(length(@page.selection.tied)))} of these {@icon.counted} can't be told apart, so {where(
+          {Words.capitalized(Words.number(length(@page.selection.tied)))} {@icon.counted} can't be told apart · {where(
             @page.playing
           )} plays. Play that one from now on?
         </span>
@@ -319,7 +316,7 @@ defmodule PluteusWeb.Surfaces.Song do
         <h2 id="song-which" class="text-title-md font-medium text-on-surface-strong">
           Which plays for you
         </h2>
-        <p class="text-body-sm text-on-surface-muted">Your choice. Nobody else's changes.</p>
+        <p class="text-body-sm text-on-surface-muted">Yours alone</p>
       </div>
 
       <form id="song-choosing" phx-change="song-choose">
@@ -517,7 +514,7 @@ defmodule PluteusWeb.Surfaces.Song do
   defp kinds, do: WorkTypes.vocabulary("performance")
 
   # A recording told apart by where it is held, and by its kind where it is on no release.
-  defp version_label(%{places: []}), do: "No file is held for this one"
+  defp version_label(%{places: []}), do: "No file"
 
   defp version_label(version) do
     on = for %{album: album} = place <- version.places, album, do: on_release(place)
@@ -552,17 +549,15 @@ defmodule PluteusWeb.Surfaces.Song do
       end
 
     if version.expression_id == selection.expression.id,
-      do: "#{kind} · #{plays(selection.by)}",
+      do: "#{kind} · #{plays(selection)}",
       else: kind
   end
 
-  # Why the recording that plays is the one that does (§8.6: where it is not what the
-  # person asked for, it is said).
-  defp plays(:chosen), do: "plays for you, as you chose"
-  defp plays(:nearest), do: "plays now, being nearest what the song is"
-  defp plays(:preferred), do: "plays now, in the language you prefer"
-  defp plays(:tied), do: "plays now, being first of those alike"
-  defp plays(:only), do: "the only one"
+  defp plays(%{by: :chosen}), do: "plays · your choice"
+  defp plays(%{by: :nearest}), do: "plays · not chosen"
+  defp plays(%{by: :preferred}), do: "plays · your language"
+  defp plays(%{by: :tied, tied: tied}), do: "plays · first of #{length(tied)} alike"
+  defp plays(%{by: :only}), do: "the only one"
 
   defp where(%{places: [%{album: nil} | _rest]}), do: "the file on its own"
 
@@ -572,7 +567,7 @@ defmodule PluteusWeb.Surfaces.Song do
   defp performed_as(:automatic), do: "From the file's tags"
   defp performed_as(:local), do: "As the household corrected it"
   defp performed_as(:seeded), do: "From what the deployment was seeded with"
-  defp performed_as(nil), do: "Nobody is credited"
+  defp performed_as(nil), do: "No one credited"
 
   defp day(at), do: Calendar.strftime(at, "%-d %B %Y")
 end
