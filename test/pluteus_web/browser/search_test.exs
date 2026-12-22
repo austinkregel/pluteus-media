@@ -1,13 +1,5 @@
 defmodule PluteusWeb.Browser.SearchTest do
-  @moduledoc """
-  Criterion 52 in a browser: reaching search from a mode keeps the facet set, and keeps
-  what is playing.
-
-  Search is a surface of its own, so reaching it replaces the page's view, and whether
-  the transport survives that is a property of how the field's submission is answered — a
-  navigation keeps the player, a page load stops it — which only a page that is actually
-  playing can be watched for.
-  """
+  @moduledoc "Reaching search from a mode keeps the facet set, and keeps what is playing."
 
   use PluteusWeb.BrowserCase
 
@@ -16,7 +8,6 @@ defmodule PluteusWeb.Browser.SearchTest do
       release = a_release!()
       browser = playing!(release)
 
-      # Marked, so the medium afterwards can be told from a new one that merely started.
       Browser.evaluate(browser, """
       const m = document.querySelector("#transport-medium");
       m.__marked = true;
