@@ -1,28 +1,11 @@
 defmodule Pluteus.Presentation.Waveform do
-  @moduledoc """
-  The shape of a recording, at a stated resolution ([spec-10] §11.4).
-
-  Two artefacts: an **overview**, a fixed number of points however long the recording,
-  and a **detail**, whose point count scales with duration (§11.4).
-
-  **A waveform declares its own resolution.** A zoom finer than it is not offered.
-  Decimating a stored waveform is done; interpolating one is not.
-
-  A point is a peak, not a mean. Samples are decoded at a rate above the point rate, and
-  the largest magnitude in each bucket is kept.
-  """
+  @moduledoc "The shape of a recording, at a stated resolution."
 
   alias Pluteus.Storage
 
-  # The decoded stream is read in chunks of this many bytes.
   @chunk_bytes 1_048_576
 
-  @doc """
-  The peaks of a recording, one per point, each from 0 to 255.
-
-  `points` is how many to answer, which the caller computes from the profile: a fixed
-  count for an overview, and the duration times the point rate for a detail.
-  """
+  @doc "The peaks of a recording, one per point, each from 0 to 255."
   @spec peaks(String.t(), pos_integer(), pos_integer()) ::
           {:ok, [non_neg_integer()]} | {:error, String.t(), map()}
   def peaks(location, points, sample_rate) when points > 0 do
@@ -38,40 +21,26 @@ defmodule Pluteus.Presentation.Waveform do
     end
   end
 
-  @doc """
-  How many points a profile asks for, given the recording's duration.
-
-  An overview states its count. A detail states a rate, and a recording shorter than one
-  point at that rate gets one point.
-  """
+  @doc "How many points a profile asks for, given the recording's duration."
   @spec points(map(), non_neg_integer()) :: pos_integer()
   def points(%{"points" => points}, _duration_ms), do: points
 
   def points(%{"points_per_second" => rate}, duration_ms),
     do: max(round(duration_ms * rate / 1000), 1)
 
-  @doc """
-  The finest resolution an artefact supports, in points per second.
-
-  Criterion 30 compares a requested zoom against this value.
-  """
+  @doc "The finest resolution an artefact supports, in points per second."
   @spec resolution(map()) :: float()
   def resolution(%{"points_per_second" => rate}), do: rate / 1
 
   def resolution(%{"points" => points, "duration_ms" => duration_ms}) when duration_ms > 0,
     do: points * 1000 / duration_ms
 
-  @doc """
-  Whether an artefact can be drawn at this many points per second without inventing
-  anything.
-  """
+  @doc "Whether an artefact can be drawn at this many points per second."
   @spec supports_zoom?(map(), number()) :: boolean()
   def supports_zoom?(descriptor, points_per_second),
     do: resolution(descriptor) >= points_per_second
 
-  # Decoded to one channel (§20).
   defp decode(location, target, sample_rate) do
-    # ffmpeg is limited to two threads.
     args =
       ~w(-loglevel error -nostdin -y -threads 2 -i) ++
         [Storage.path(location)] ++
@@ -91,9 +60,6 @@ defmodule Pluteus.Presentation.Waveform do
     end
   end
 
-  # Point `n` answers with the largest magnitude among the samples from `n` to `n + 1`
-  # parts in `points` of the recording, so every sample is in one point. A recording of
-  # fewer samples than points has a point for each sample.
   defp bucket(decoded, samples, points) do
     points = min(points, samples)
 
@@ -127,6 +93,5 @@ defmodule Pluteus.Presentation.Waveform do
 
   defp magnitudes(<<>>, acc), do: Enum.reverse(acc)
 
-  # A signed 16-bit sample's magnitude reaches 32,768, which is 256 at this scale.
   defp to_byte(magnitude), do: min(div(magnitude, 128), 255)
 end
