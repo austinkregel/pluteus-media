@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.KeyTelevision do
-  @moduledoc """
-  One pass of spec-05 §7's key stage for television: every placed video with no current
-  IMDb match record has the match file naming it read, and what it states recorded.
-  """
+  @moduledoc "One pass of the key stage for television."
 
   use Oban.Worker,
     queue: :matching,
