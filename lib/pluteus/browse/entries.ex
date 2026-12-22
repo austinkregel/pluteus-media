@@ -1,38 +1,5 @@
 defmodule Pluteus.Browse.Entries do
-  @moduledoc """
-  What a browse surface is a list of.
-
-  A res is a browse entry where no other res in the catalog presents it. A res is
-  presented where an aggregating work selects its expression, or where its manifestation
-  is a part under a whole-part relation. A release carries the entry and its tracks do
-  not, and a complete serial manifestation carries the entry and its episodes do not. A
-  set presents nothing: it is an entry, and so is each thing in it ([spec-10] §8.1).
-
-  ## The entry is the work
-
-  A res, its work, the expression realizing it and the manifestation embodying it are each
-  an entry by that rule, since none of the three is presented by the other two. The work
-  is the entry here, so one holding is counted once. `work-category` is recorded on the
-  work, and `Pluteus.Catalog.works_of_many/1` maps any res to its work.
-
-  A work is an entry where no expression of it is aggregated by one of placement's
-  groupings, and it embodies at least one manifestation that is no part of another. Both
-  tests apply: a release work embodies its media as well as the release manifestation, and
-  the media are parts.
-
-  ## An augmentation is a track, not a holding
-
-  A manifestation carries an expression that augments it, such as a commentary. That
-  expression's work is embodied in the film's manifestation, is aggregated by nothing, and
-  is a track of the film, not a second holding. The embodiment is the work's own content,
-  not any embodiment. `Pluteus.Catalog.Embodiment` records it.
-
-  ## The category is the effective one
-
-  `Pluteus.Catalog.category_of/2` prefers a local assignment to an automatic one, and an
-  automatic one to a seed. A work corrected by a member can carry two category rows.
-  Narrowing and counting share one subquery that takes the effective row per work.
-  """
+  @moduledoc "What a browse surface lists: one entry per holding."
 
   import Ecto.Query
 
@@ -61,11 +28,7 @@ defmodule Pluteus.Browse.Entries do
   alias Pluteus.Repo
   alias Pluteus.Sets
 
-  @doc """
-  Every work a browse surface may list, before any narrowing.
-
-  A recycled or purged work is not listed. An entity page answers to the same rule.
-  """
+  @doc "Every work a browse surface may list, before any narrowing."
   @spec base() :: Ecto.Query.t()
   def base do
     from w in Work,
@@ -77,8 +40,6 @@ defmodule Pluteus.Browse.Entries do
       where: not exists(companion())
   end
 
-  # A companion has an address of its own but is never presented as a holding: the cover
-  # art of a release belongs to the release.
   defp companion do
     from c in Category,
       where: c.res_id == parent_as(:work).id,
@@ -87,9 +48,7 @@ defmodule Pluteus.Browse.Entries do
       select: 1
   end
 
-  @doc """
-  The works a query holds, narrowed by every facet it carries.
-  """
+  @doc "The works a query holds, narrowed by every facet it carries."
   @spec narrow(Ecto.Query.t(), Query.t()) :: Ecto.Query.t()
   def narrow(query, %Query{} = browse) do
     browse
@@ -98,17 +57,10 @@ defmodule Pluteus.Browse.Entries do
     |> Enum.reduce(query, &on(&1, &2, browse))
   end
 
-  @doc """
-  What a mode selects of the catalogue, before any facet narrows it.
-
-  A mode is a way of looking (§9.2), not a filter the chips carry. Every count on the
-  surface is computed against what the mode selects.
-  """
+  @doc "What a mode selects of the catalogue, before any facet narrows it."
   @spec selected(Query.t()) :: Ecto.Query.t()
   def selected(%Query{} = browse), do: browse.mode |> selects(browse) |> searched(browse)
 
-  # §9.5's term is one more condition on what the mode selects. A term with no profile
-  # raises.
   defp searched(query, %Query{term: nil}), do: query
 
   defp searched(_query, %Query{profile: nil}) do
@@ -119,18 +71,12 @@ defmodule Pluteus.Browse.Entries do
     from [work: w] in query, where: w.id in subquery(Search.works(term, profile))
   end
 
-  @doc """
-  Every identifier a query holds, in no particular order.
-
-  What a search orders itself, since §6.4's order is by a name that resolution decides
-  and no query can express.
-  """
+  @doc "Every identifier a query holds, in no particular order."
   @spec held(Query.t()) :: [Ecto.UUID.t()]
   def held(%Query{} = browse) do
     browse |> selected() |> narrow(browse) |> select([work: w], w.id) |> Repo.all()
   end
 
-  # A mode with no clause here raises.
   defp selects("everything", _browse), do: base()
   defp selects("recently_added", _browse), do: base()
   defp selects("time", _browse), do: base()
@@ -138,12 +84,10 @@ defmodule Pluteus.Browse.Entries do
   defp selects("places", _browse), do: base()
   defp selects("sets", _browse), do: from(w in base(), where: exists(aggregates()))
 
-  # One principal's, never composed with another's (§13.4, §14.3).
   defp selects("continue", %Query{} = browse) do
     from w in base(), where: w.id in ^continued(browse)
   end
 
-  # A query carrying no principal raises rather than answering.
   defp continued(%Query{principal_id: nil}) do
     raise ArgumentError, "Continue is one principal's own, and this query names none"
   end
@@ -154,20 +98,15 @@ defmodule Pluteus.Browse.Entries do
 
   defp continued(%Query{continued: holdings}), do: holdings
 
-  @doc """
-  How many works a query holds.
-  """
+  @doc "How many works a query holds."
   @spec count(Query.t()) :: non_neg_integer()
   def count(%Query{} = browse) do
     Repo.aggregate(from(w in narrow(selected(browse), browse), select: w.id), :count)
   end
 
-  @doc """
-  The identifiers a query holds, in the order its mode puts them in, bounded.
-  """
+  @doc "The identifiers a query holds, in the order its mode puts them in, bounded."
   @spec ids(Query.t(), pos_integer()) :: [Ecto.UUID.t()]
   def ids(%Query{mode: "continue"} = browse, limit) do
-    # Most recently left off first, by the report of each res that §13.3 lets stand.
     holdings = continued(browse)
     left_off = holdings |> Enum.with_index() |> Map.new()
 
@@ -190,10 +129,6 @@ defmodule Pluteus.Browse.Entries do
     |> Repo.all()
   end
 
-  # Recently added orders by when the file was released into the inbox, not by when the
-  # catalogue got round to placing it. Everywhere else the order is the identifier,
-  # which for a UUIDv7 is the order the household acquired things in and is stable
-  # under paging.
   defp ordered(query, "recently_added") do
     from w in query,
       left_join: arrived in subquery(arrivals()),
@@ -203,14 +138,7 @@ defmodule Pluteus.Browse.Entries do
 
   defp ordered(query, _mode), do: order_by(query, [work: w], w.id)
 
-  @doc """
-  When each work's files arrived. A release read from twelve files arrived when the last
-  of them did.
-
-  The files are wherever the bytes are: on the manifestations the work answers for, its
-  own and those of the tracks it aggregates, and on every part beneath them, since a
-  reading split across files holds its bytes on the parts and not on the whole.
-  """
+  @doc "When each work's files arrived, as the latest arrival among them."
   @spec arrivals() :: Ecto.Query.t()
   def arrivals do
     from u in subquery(beneath()),
@@ -222,7 +150,6 @@ defmodule Pluteus.Browse.Entries do
       select: %{work_id: u.work_id, at: max(a.inbox_released_at)}
   end
 
-  # Every manifestation a work answers for, and every part beneath each of them.
   defp beneath do
     answered =
       from m in subquery(answers_for()),
@@ -244,10 +171,7 @@ defmodule Pluteus.Browse.Entries do
     |> with_cte("beneath", as: ^union(answered, ^deeper))
   end
 
-  @doc """
-  The day each work arrived, by `arrivals/0`, as the facet carries it. A work whose files
-  are all still in the inbox has not arrived and carries none.
-  """
+  @doc "The day each work arrived, as the arrived facet carries it."
   @spec arrival_days() :: Ecto.Query.t()
   def arrival_days do
     from a in subquery(arrivals()),
@@ -255,8 +179,6 @@ defmodule Pluteus.Browse.Entries do
       select: %{res_id: a.work_id, value: fragment("to_char(?, 'YYYY-MM-DD')", a.at)}
   end
 
-  # A work that gathers others: a release against its tracks. The aggregating side of
-  # LRM-R25, which is the relation §9.2's Sets mode is a way of looking at.
   defp aggregates do
     from x in Expression,
       join: a in Aggregation,
@@ -265,10 +187,7 @@ defmodule Pluteus.Browse.Entries do
       select: 1
   end
 
-  @doc """
-  The effective category of each work: the row its provenance makes authoritative, one
-  per work, which both a narrowing and a count read.
-  """
+  @doc "The effective category of each work, one row per work."
   @spec effective_categories() :: Ecto.Query.t()
   def effective_categories do
     ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
@@ -283,10 +202,7 @@ defmodule Pluteus.Browse.Entries do
       select: %{res_id: c.res_id, value: c.value}
   end
 
-  @doc """
-  The effective category of each of many works, keyed by work. A work no category is
-  recorded for is absent.
-  """
+  @doc "The effective category of each of many works, keyed by work."
   @spec categories_of([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => String.t()}
   def categories_of([]), do: %{}
 
@@ -299,12 +215,7 @@ defmodule Pluteus.Browse.Entries do
     |> Map.new()
   end
 
-  @doc """
-  The same selection with each work's effective category beside it, bound as `:category`.
-
-  Both a narrowing and a count read the category through this, so neither is free to
-  decide which of a corrected work's rows is authoritative.
-  """
+  @doc "The same selection with each work's effective category beside it, bound as :category."
   @spec with_category(Ecto.Query.t()) :: Ecto.Query.t()
   def with_category(query) do
     from [work: w] in query,
@@ -313,30 +224,13 @@ defmodule Pluteus.Browse.Entries do
       on: c.res_id == w.id
   end
 
-  @doc """
-  The same selection holding only the works no category row names a kind for.
-
-  A kind is what the first band groups by and the only axis whose vocabulary is closed,
-  so a holding without one is in the total and in no kind's figure. What the band leaves
-  out has to be counted against what the band actually took, so this reads the same
-  relation `with_category/1` joins on.
-
-  It asks whether a row exists rather than which row is authoritative, and the two are
-  the same question here: `effective_categories/0` picks one row *per res that has any*,
-  so its inner join drops a work exactly where no row of the scheme names it, and which
-  provenance would have won is a question about works this does not count.
-  """
+  @doc "The same selection holding only the works no category row names a kind for."
   @spec without_category(Ecto.Query.t()) :: Ecto.Query.t()
   def without_category(query) do
     from [work: w] in query, where: not exists(records_a_kind())
   end
 
-  @doc """
-  Whether a kind is recorded for the work the enclosing query names as `:work`.
-
-  The existence form of what `with_category/1` joins on, for counting rather than
-  narrowing.
-  """
+  @doc "Whether a kind is recorded for the work the enclosing query names as :work."
   @spec records_a_kind() :: Ecto.Query.t()
   def records_a_kind do
     from c in Category,
@@ -345,14 +239,7 @@ defmodule Pluteus.Browse.Entries do
       select: 1
   end
 
-  @doc """
-  The decade each work's date falls in, from the date its container stated.
-
-  A work carries a decade for each manifestation's issue date, so this is a set, not a
-  column.
-
-  The decade is the stated date's first three digits.
-  """
+  @doc "The decade each work's date falls in."
   @spec decades() :: Ecto.Query.t()
   def decades do
     from d in subquery(dates()),
@@ -360,10 +247,7 @@ defmodule Pluteus.Browse.Entries do
       select: %{res_id: d.res_id, value: fragment("substr(?, 1, 3) || '0s'", d.value)}
   end
 
-  @doc """
-  The year each work's date falls in, for every date stated to a year or better. A date
-  stated only to a decade or a season has no year and carries none.
-  """
+  @doc "The year each work's date falls in, where a date states one."
   @spec years() :: Ecto.Query.t()
   def years do
     from d in subquery(dates()),
@@ -372,16 +256,7 @@ defmodule Pluteus.Browse.Entries do
       select: %{res_id: d.res_id, value: fragment("substr(?, 1, 4)", d.value)}
   end
 
-  @doc """
-  Every date each work's containers stated, as they stated it.
-
-  A work carries as many as its manifestations were issued in, so this is a set. What a
-  surface shows beside a name is the earliest of them, which is the caller's to take:
-  the relation is what is recorded and the choice of one is a presentation.
-
-  A manifestation a member dated is dated as the member said and not also as its tags
-  said: a correction outranks placement's reading, which stays recorded beside it.
-  """
+  @doc "Every date each work's containers stated, as they stated it."
   @spec dates() :: Ecto.Query.t()
   def dates do
     refinement = Refinements.name!("time-of-publication-or-manufacture")
@@ -395,10 +270,6 @@ defmodule Pluteus.Browse.Entries do
       select: %{res_id: m.work_id, value: n.nomen_string}
   end
 
-  # The manifestations a work answers for: its own, and those of the expressions it
-  # aggregates. A date is recorded against the edition it was stated for, so a release
-  # read from twelve files carries the date on each track and not on itself — and the
-  # release is the entry, so without this the date belongs to nothing anyone can see.
   defp answers_for do
     own =
       from x in Expression,
@@ -417,13 +288,7 @@ defmodule Pluteus.Browse.Entries do
     union(own, ^presented)
   end
 
-  @doc """
-  The agents each work credits.
-
-  A credit names the work it is a credit on, so a release is reached by the artist it is
-  credited to and a track by its own. A track is not an entry — its release presents it —
-  so what a browse surface sees through this is the artist a release is credited to.
-  """
+  @doc "The agents each work credits."
   @spec creditors() :: Ecto.Query.t()
   def creditors do
     from c in Credit.in_force(),
@@ -432,33 +297,15 @@ defmodule Pluteus.Browse.Entries do
       select: %{res_id: c.work_id, value: type(c.agent_id, :string)}
   end
 
-  @doc """
-  The works the people band reaches: every entry some credit names.
-
-  Read through `creditors/0` rather than from `credits` directly, so a holding excluded by
-  this is exactly a holding that band left out, since that function already drops a credit
-  carrying no work. `work_id` is
-  nullable since a credit may name an expression, and one null inside `NOT IN` makes the
-  whole predicate null, so taken from the column a band would silently report none.
-  """
+  @doc "The works some credit names."
   @spec credited_works() :: Ecto.Query.t()
   def credited_works, do: from(c in subquery(creditors()), select: c.res_id)
 
-  @doc """
-  The works some date is recorded for, by `dates/0`. The decade axis's `"none"` and the
-  No date recorded door count the rest.
-  """
+  @doc "The works some date is recorded for."
   @spec dated_works() :: Ecto.Query.t()
   def dated_works, do: from(d in subquery(dates()), select: d.res_id)
 
-  @doc """
-  Every place each work was made in, and every place containing one of those, outward.
-
-  A work carries the place it was captured in and each place containing that place, so
-  selecting any of them holds it.
-
-  The union keeps each pair once, so the walk stops where it has been.
-  """
+  @doc "Every place each work was made in, and every place containing one of those."
   @spec places() :: Ecto.Query.t()
   def places do
     capture = Refinements.name!("place-of-capture")
@@ -486,9 +333,7 @@ defmodule Pluteus.Browse.Entries do
     |> with_cte("placed", as: ^union(captured, ^outward))
   end
 
-  @doc """
-  The works some place of capture is recorded for.
-  """
+  @doc "The works some place of capture is recorded for."
   @spec placed_works() :: Ecto.Query.t()
   def placed_works do
     capture = Refinements.name!("place-of-capture")
@@ -498,16 +343,7 @@ defmodule Pluteus.Browse.Entries do
       select: a.subject_id
   end
 
-  @doc """
-  The works a principal has looked at.
-
-  An event names the res a person acted on. The works reached are those reached directly,
-  through an expression, through a manifestation embodying one, or through a digital item
-  carrying that manifestation: the four hops of `Pluteus.Catalog.works_of_many/1`. Each hop
-  is a set, so a manifestation embodying expressions of two works counts for both.
-
-  Only this principal's history is read (§14.3).
-  """
+  @doc "The works a principal has looked at."
   @spec looked_at(Ecto.UUID.t()) :: Ecto.Query.t()
   def looked_at(principal_id) do
     events = from e in Event, where: e.principal_id == ^principal_id
@@ -543,41 +379,21 @@ defmodule Pluteus.Browse.Entries do
     |> select([reached], reached.id)
   end
 
-  @doc """
-  The value an axis carries for a work that records nothing on it.
-
-  An absence is a value of its own axis: the decades and Undated answer the same question,
-  when something was made. The token is in no axis's vocabulary: a decade ends in `s`, a
-  person and a place are identifiers, and no category is called this.
-  """
+  @doc "The value an axis carries for a work that records nothing on it."
   @spec none() :: String.t()
   def none, do: "none"
 
-  @doc """
-  The axes on which a work can record nothing, and so carry `none/0`. Who a holding
-  credits is not among them: holdings crediting nobody are not offered as a narrowing.
-  """
+  @doc "The axes on which a work can record nothing."
   @spec absent_on() :: [String.t()]
   def absent_on, do: ~w(category decade place)
 
-  @doc """
-  The axes this release can narrow on. The rest are named and inert.
-  """
+  @doc "The axes this release can narrow on. The rest are named and inert."
   @spec narrowable_axes() :: [String.t()]
   defdelegate narrowable_axes(), to: Query
 
   @live "live"
 
-  @doc """
-  Each axis's values with how many of its own selection carry them.
-
-  Counted over distinct works: a work carried twice on an axis, such as two manifestations
-  issued in one decade, counts once.
-
-  **Every axis reads one derivation of the mode's selection.** The selection is stated once
-  as a materialized common table expression that the branches read. An axis's counts are
-  taken over the selection with that axis's own narrowing lifted.
-  """
+  @doc "Each axis's values with how many of its own selection carry them."
   @spec distributions([String.t()], Query.t()) :: %{String.t() => %{String.t() => integer()}}
   def distributions([], _browse), do: %{}
 
@@ -593,9 +409,6 @@ defmodule Pluteus.Browse.Entries do
     |> Map.new(fn {axis, counted} -> {axis, Map.new(counted)} end)
   end
 
-  # The axis is carried in the row because a union answers in one shape and the branches
-  # count different things: without it the caller would have to tell a category's values
-  # from a decade's by recognising them, which is a guess about the vocabularies.
   defp distribution_of(axis, browse) do
     from l in subquery(narrowed(axis, browse)),
       join: v in subquery(values_of(axis)),
@@ -604,8 +417,6 @@ defmodule Pluteus.Browse.Entries do
       select: %{axis: type(^axis, :string), value: v.value, count: count(l.id, :distinct)}
   end
 
-  # The selection an axis's own counts are taken over: the query with that axis lifted,
-  # less what it already holds. It is read from the shared selection.
   defp narrowed(axis, browse) do
     selection = narrow(from(l in @live, as: :work), Query.without(browse, axis))
 
@@ -629,16 +440,11 @@ defmodule Pluteus.Browse.Entries do
   defp values_of("person"), do: creditors()
   defp values_of("place"), do: or_none(places(), "place")
 
-  # An axis's values and its absence, as one relation. The values are read through a
-  # subquery first, since a union takes the ordering of its left side, and the category
-  # ordering names that side's table.
   defp or_none(values, axis) do
     from(v in subquery(values), select: %{res_id: v.res_id, value: v.value})
     |> union(^recording_none(axis))
   end
 
-  # The works an axis records nothing for, carrying the axis's absence as their value. These
-  # are the complement of the works the axis's values are read from.
   defp recording_none(axis) do
     from w in Work,
       where: w.id not in subquery(recorded_on(axis)),
@@ -649,7 +455,6 @@ defmodule Pluteus.Browse.Entries do
   defp recorded_on("decade"), do: dated_works()
   defp recorded_on("place"), do: placed_works()
 
-  # Disjunctive within the axis: a work carrying any of the values is held once.
   defp on({axis, values}, query, _browse)
        when axis in ["category", "decade", "year", "arrived", "person", "place"] do
     carrying =
@@ -658,7 +463,6 @@ defmodule Pluteus.Browse.Entries do
     from [work: w] in query, where: w.id in subquery(carrying)
   end
 
-  # §14.3: one principal's own looking. A query naming no principal raises.
   defp on({"looked", ["no"]}, _query, %Query{principal_id: nil}) do
     raise ArgumentError, "what a person has looked at is theirs, and this query names nobody"
   end
@@ -673,8 +477,6 @@ defmodule Pluteus.Browse.Entries do
             "The axes it narrows on are: #{Enum.join(narrowable_axes(), ", ")}."
   end
 
-  # The first presenting relation: this work is selected by an aggregating expression that
-  # placement made. A set the household made presents nothing (§8.1).
   defp aggregated do
     from x in Expression,
       join: a in Aggregation,
@@ -686,10 +488,6 @@ defmodule Pluteus.Browse.Entries do
       select: 1
   end
 
-  # The second: the work embodies a manifestation that is nobody's part.
-  #
-  # Only content embodiments count, not augmentations: a commentary carried in a film's
-  # manifestation is a track of the film, not a holding.
   defp embodies_a_whole do
     from x in Expression,
       join: e in Embodiment,
@@ -700,9 +498,7 @@ defmodule Pluteus.Browse.Entries do
       select: 1
   end
 
-  @doc """
-  Whether a res is live: it is neither recycled nor tombstoned.
-  """
+  @doc "Whether a res is live: neither recycled nor tombstoned."
   @spec live?(Ecto.UUID.t()) :: boolean()
   def live?(res_id) do
     Repo.exists?(
