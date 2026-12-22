@@ -1,14 +1,5 @@
 defmodule Pluteus.Corpus.GeonamesTest do
-  @moduledoc """
-  GeoNames is fetched, verified by size, and imported whole or not at all (spec-05 §5.7),
-  so that a coordinate is answered from a copy the household holds (§9.7, criterion 31).
-
-  Against a real HTTP server on this host serving a small dump laid out as the publisher
-  lays out its own, so the fetch and the import act on what a publisher announces.
-
-  Not async: an import exchanges the `geonames` schema itself, which no other test may be
-  reading at the time.
-  """
+  @moduledoc "GeoNames imports: the fetch, the size and date checks, and the rows held as the publisher wrote them."
 
   use Pluteus.DataCase, async: false
 
@@ -21,10 +12,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
 
   @corpus "geonames"
 
-  # A row of the publisher's geoname table, its nineteen columns in the readme's order:
-  # geonameid, name, asciiname, alternatenames, latitude, longitude, feature class, feature
-  # code, country code, cc2, admin1 to admin4, population, elevation, dem, timezone, and
-  # modification date. Elevation is left empty, as the publisher leaves it for most places.
   defp row(geonameid, name, {latitude, longitude}, {class, code}, admin2, population) do
     [
       geonameid,
@@ -60,7 +47,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
 
   defp lake, do: row("4996890", "Lake Michigan", {"44.0", "-87.0"}, {"H", "LK"}, "", "0")
 
-  # A name holding both characters a text-format COPY would take for syntax.
   defp corner,
     do: row("5000001", ~S(O"Neil's \ Corner), {"42.9", "-85.6"}, {"P", "PPL"}, "081", "0")
 
@@ -70,9 +56,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
 
     def init(files), do: files
 
-    # Serves `/<snapshot>/<file>` from what the test put in the agent: a body, and the
-    # last-modified time it announces. `/changing/` answers HEAD from one body and GET
-    # from another, as a file regenerated between the two would.
     def call(conn, files) do
       ["", snapshot, file] = String.split(conn.request_path, "/")
       {body, last_modified} = Agent.get(files, &Map.fetch!(&1, {snapshot, file, conn.method}))
@@ -98,8 +81,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
     %{files: files, origin: "http://127.0.0.1:#{port}"}
   end
 
-  # Publishes a dump under `/<snapshot>/`, every file last modified at `at` unless a file
-  # is given a time of its own.
   defp publish(files, snapshot, places, at, overrides \\ %{}) do
     published = %{
       "allCountries.zip" => zipped("allCountries.txt", tsv(places)),
@@ -121,9 +102,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
 
   defp tsv(rows), do: Enum.map_join(rows, &(Enum.join(&1, "\t") <> "\n"))
 
-  # As the publisher opens it: comment lines, the last of them its column header. The data
-  # row's postal code format holds a `#` and its pattern a backslash, neither of which marks
-  # anything.
   defp country_info do
     "# GeoNames.org Country Information\n" <>
       "# ================================\n" <>
@@ -280,7 +258,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
     } do
       publish(files, "changing", [grand_rapids()], ~U[2026-11-06 02:50:44Z])
 
-      # Regenerated between the HEAD and the GET: the body fetched is not the one announced.
       Agent.update(files, fn served ->
         Map.put(served, {"changing", "allCountries.zip", "GET"}, {
           zipped("allCountries.txt", tsv([grand_rapids(), walker()])),
@@ -347,7 +324,7 @@ defmodule Pluteus.Corpus.GeonamesTest do
       assert Corpus.current(@corpus).id == later.id
     end
 
-    test "the nearest populated place to a coordinate is answered from the index", %{
+    test "§9.7 criterion 31 the nearest populated place to a coordinate is answered from the index", %{
       files: files,
       origin: origin
     } do
@@ -378,7 +355,6 @@ defmodule Pluteus.Corpus.GeonamesTest do
       publish(files, "good", [grand_rapids()], ~U[2026-10-06 02:50:44Z])
       held = acquire(origin, "good")
 
-      # Eighteen columns where the readme gives nineteen.
       publish(files, "short", [Enum.drop(walker(), -1)], ~U[2026-11-06 02:50:44Z])
       {:ok, verified} = Acquire.fetch(@corpus, from: "#{origin}/short/")
 
