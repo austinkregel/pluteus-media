@@ -1,18 +1,5 @@
 defmodule PluteusWeb.Surfaces.Reader do
-  @moduledoc """
-  The reader: the surface a document and an ebook are read on ([spec-10] §12.1).
-
-  Three columns. What the publication is, what it divides into and what it is held as;
-  the text itself at A.3.6's settings; and what people have marked in it. §12.3's
-  position is counted in pages (§20), and the share of the whole is stated beside it.
-
-  The name sits at the head of the column, not in a band over the surface.
-
-  A copy is chosen by naming it, not by addressing it: the surface is the work's, and
-  §10.1 gives the manifestation no second address to read it at. So the choice is a
-  parameter of this surface, which is also what makes it patchable — moving between two
-  copies of one book does not reload the page or interrupt what is playing.
-  """
+  @moduledoc "The reader: the surface a document and an ebook are read on."
 
   use PluteusWeb, :html
 
@@ -111,9 +98,6 @@ defmodule PluteusWeb.Surfaces.Reader do
     """
   end
 
-  # Who it credits and when it was issued, in one line under the name. Each part is
-  # there where the catalog holds it. A publication nobody is credited on says the year
-  # alone.
   defp said(credited, nil), do: Enum.map_join(credited, ", ", &Words.isolated/1)
   defp said([], stated), do: stated
 
@@ -159,8 +143,6 @@ defmodule PluteusWeb.Surfaces.Reader do
     """
   end
 
-  # What went wrong is the finding's own account of it, in the words the findings list
-  # gives it, and so is what may be done about it.
   defp text(%{reading: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
     assigns = assign(assigns, :said, FindingWords.of(why))
 
@@ -304,8 +286,6 @@ defmodule PluteusWeb.Surfaces.Reader do
     """
   end
 
-  # A mark names whoever made it (spec-02 §10). A principal with no person recorded is
-  # still the one who marked it.
   defp marked_by(%{by: nil, marked_at: at}), do: "Marked #{said_date(at)}"
 
   defp marked_by(%{by: name, marked_at: at}),
@@ -313,8 +293,6 @@ defmodule PluteusWeb.Surfaces.Reader do
 
   defp said_date(%DateTime{} = at), do: Calendar.strftime(at, "%-d %B %Y")
 
-  # What stands in the text's place, said about the copy. A clause per state, with no
-  # catch-all.
   defp missing({:absent, "not_held"}), do: "No text"
   defp missing({:absent, "not_yet_examined"}), do: "No text yet"
 
@@ -333,8 +311,6 @@ defmodule PluteusWeb.Surfaces.Reader do
       "#{Reading.share(reading, division)}% in"
   end
 
-  # One face for every row that stands for somewhere to go. The row being read is shown as
-  # chosen.
   defp entry(current?) do
     [
       "min-h-target-touch flex shrink-0 items-center gap-3 rounded-md px-3",
