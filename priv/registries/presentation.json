@@ -25,7 +25,8 @@
   "placeholder_profile": {
     "name": "image-blur-16", "width": 16, "format": "jpeg", "quality": 40,
     "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
-    "pictured_classes": ["audio"]  },
+    "pictured_classes": ["audio"]
+  },
 
   "assumed_aspect_ratio": {
     "album": 1.0,
@@ -64,7 +65,8 @@
     "format": "jpeg",
     "media_type": "application/zip",
     "compliance_level": 0,
-    "extra_features": ["regionByPct", "sizeByW"]  },
+    "extra_features": ["regionByPct", "sizeByW"]
+  },
 
   "trickplay": {
     "name": "trickplay-320",
@@ -96,7 +98,8 @@
       "classes": ["audio"], "companion_kinds": [],
       "points": 1000, "bits": 8, "channels": 1,
       "media_type": "application/json",
-      "sample_rate": 8000    },
+      "sample_rate": 8000
+    },
     "detail": [
       { "name": "waveform-detail-10", "classes": ["audio"], "companion_kinds": [],
         "points_per_second": 10, "bits": 8, "channels": 1,
@@ -124,7 +127,8 @@
     "classes": ["video"],
     "companion_kinds": ["subtitles"],
     "cue_format": "webvtt",
-    "media_type": "text/vtt; charset=utf-8"  },
+    "media_type": "text/vtt; charset=utf-8"
+  },
 
   "letter_widths": {
     "widths": {
