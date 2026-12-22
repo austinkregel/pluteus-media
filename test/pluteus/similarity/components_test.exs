@@ -1,7 +1,5 @@
 defmodule Pluteus.Similarity.ComponentsTest do
-  @moduledoc """
-  The component set of some songs: spec-09 §7.3 and criterion 19.
-  """
+  @moduledoc "The component set of some songs."
 
   use ExUnit.Case, async: true
 
@@ -15,7 +13,6 @@ defmodule Pluteus.Similarity.ComponentsTest do
     :ok
   end
 
-  # Songs scattered about the direction of one measure.
   defp about(measure, count, scatter \\ 0.1) do
     middle = 0.0 |> List.duplicate(@measures) |> List.replace_at(measure - 1, 1.0)
     for _song <- 1..count, do: Enum.map(middle, &(&1 + scatter * :rand.normal()))
@@ -29,12 +26,12 @@ defmodule Pluteus.Similarity.ComponentsTest do
              %Components{centre: [0.6, 0.8, 0.0], lens: [1.0, 1.0, 1.0]}
   end
 
-  test "songs that sound alike are one component" do
+  test "spec-09 §7.3 songs that sound alike are one component" do
     assert [component] = Components.fit(about(1, 20), @spread)
     assert strongest(component) == 1
   end
 
-  test "songs in two groups that stand apart are two" do
+  test "spec-09 §7.3 songs in two groups that stand apart are two" do
     assert [_, _] = components = Components.fit(about(1, 8) ++ about(2, 8), @spread)
     assert components |> Enum.map(&strongest/1) |> Enum.sort() == [1, 2]
   end
