@@ -1,9 +1,5 @@
 defmodule PluteusWeb.ConformanceTest do
-  @moduledoc """
-  Conformance with the criteria of spec-01 §15 that are observed over HTTP.
-
-  Each `describe` block states one numbered criterion verbatim.
-  """
+  @moduledoc "Recycled and restored entities over HTTP."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -26,11 +22,9 @@ defmodule PluteusWeb.ConformanceTest do
     }
   end
 
-  # A second request as the same person, on a connection that carries none of the first
-  # one's state.
   defp viewer(subject), do: through_proxy(build_conn(), subject)
 
-  describe "27. A recycled entity returns 410 with no-store and a type distinct from purged" do
+  describe "spec-01 §15.27 A recycled entity returns 410 with no-store and a type distinct from purged" do
     test "a live entity is served", %{conn: conn, work: work} do
       conn = get(conn, "/works/#{work.id}")
 
@@ -101,7 +95,7 @@ defmodule PluteusWeb.ConformanceTest do
     end
   end
 
-  describe "28. A restored entity is reachable at its original identifier" do
+  describe "spec-01 §15.28 A restored entity is reachable at its original identifier" do
     test "the work answers at the URI it always had", %{
       conn: conn,
       work: work,
