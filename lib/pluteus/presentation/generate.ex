@@ -1,16 +1,5 @@
 defmodule Pluteus.Presentation.Generate do
-  @moduledoc """
-  Making a derivative from a master's bytes ([spec-10] §11).
-
-  **The bytes are written before the row.** The order is: encode to the location the key
-  derives from, measure the output, then record. A crash between the encode and the
-  record leaves bytes with no row, which the next eviction pass reclaims.
-
-  Every image derivative has its orientation applied and its metadata stripped
-  (criterion 29). ffmpeg applies a JPEG's EXIF orientation on input, so no filter is
-  added for it. `-map_metadata -1` strips the metadata, and where the source states a
-  turn the derivative's axes are checked against it.
-  """
+  @moduledoc "Making a derivative from a master's bytes."
 
   alias Pluteus.Annotations
   alias Pluteus.Archive
@@ -31,19 +20,11 @@ defmodule Pluteus.Presentation.Generate do
   alias Pluteus.Storage
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
-  # ffmpeg is limited to two threads.
   @threads ~w(-threads 2)
 
-  # An archive entry larger than this is refused as a page.
   @page_ceiling 64 * 1_024 * 1_024
 
-  @doc """
-  Generates one artefact, or records why it could not.
-
-  An unknown profile, a subject with no master, or a profile that does not apply to
-  the subject are all refusals rather than failures: nothing was asked for that could
-  have been made.
-  """
+  @doc "Generates one artefact, or records why it could not."
   @spec run(Ecto.UUID.t(), String.t(), non_neg_integer()) ::
           {:ok, Presentation.Asset.t()}
           | {:refused, atom()}
@@ -62,7 +43,6 @@ defmodule Pluteus.Presentation.Generate do
 
   defp declared(profile), do: Registry.profile(profile)
 
-  # The version of each family's algorithm. Failures are recorded against it (spec-04 §9).
   @versions %{
     waveform: "2",
     trickplay: "1",
@@ -73,9 +53,7 @@ defmodule Pluteus.Presentation.Generate do
     text_track: "2"
   }
 
-  @doc """
-  The tool that makes a profile's artefacts, and its version (spec-04 §9, [spec-10] §5.2).
-  """
+  @doc "The tool that makes a profile's artefacts, and its version."
   @spec tool(map()) :: {String.t(), String.t()}
   def tool(declared) do
     family =
@@ -88,8 +66,6 @@ defmodule Pluteus.Presentation.Generate do
     {"pluteus-presentation-#{family}", Map.fetch!(@versions, family)}
   end
 
-  # The family is read from the keys the profile declares. The three text artefacts are
-  # told apart by name.
   defp family(%{"points" => _}), do: :waveform
   defp family(%{"points_per_second" => _}), do: :waveform
   defp family(%{"tile_columns" => _}), do: :trickplay
@@ -108,8 +84,6 @@ defmodule Pluteus.Presentation.Generate do
       :trickplay -> trickplay(subject_id, declared, source)
       :pyramid -> pyramid(subject_id, declared, source)
       :key_frame -> key_frame(subject_id, declared, source)
-      # An ordinal is a page of an image and a track of a file's subtitles. The other
-      # families are of the whole holding and take none.
       :image -> image(subject_id, declared, source, ordinal)
       :text_track -> text_track(subject_id, declared, source, ordinal)
       {:text, artefact} -> text(subject_id, declared, source, artefact)
@@ -154,9 +128,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # Which bytes this profile is made from. A holding carried by one file is that file. For
-  # an archive the ordinal is the page, and the bytes are that page's entry (§11.6). A
-  # holding whose class the profile serves only by its picture is drawn from that picture.
   defp shown(subject_id, declared, %Asset{format: format} = source, ordinal) do
     case {pictured_class?(subject_id, declared), Formats.archive_format(format), ordinal} do
       {true, _archive, 0} -> picture(subject_id, source)
@@ -172,8 +143,6 @@ defmodule Pluteus.Presentation.Generate do
     Atom.to_string(class) in Map.get(declared, "pictured_classes", [])
   end
 
-  # The picture is copied out of the file as stored, then encoded as any still is. Its
-  # orientation is read from its own bytes.
   defp picture(subject_id, source) do
     with {:ok, probe} <- probed(source.location),
          %{} = stream <- Streams.attached_picture(probe) || {:error, "picture_not_held", %{}} do
@@ -200,7 +169,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # The entry is written under `presentation/`, used, and removed.
   defp page(subject_id, source, ordinal) do
     case Container.read(source.location) do
       {:ok, %{content: content}} ->
@@ -229,21 +197,11 @@ defmodule Pluteus.Presentation.Generate do
 
   defp extension_of(entry), do: entry |> Path.extname() |> String.trim_leading(".")
 
-  # Bytes copied out to make a derivative are named per run, so concurrent runs do not
-  # share a file.
   defp scratch(kind), do: "#{kind}-#{Ecto.UUID.generate()}"
 
-  # A run writes an artefact at a location of its own. A finished file is moved to the
-  # artefact's location when its row is recorded.
   defp working(subject_id, declared, ordinal, extension),
     do: Presentation.location_for(subject_id, scratch(declared["name"]), ordinal, extension)
 
-  # §11.2. Above §20's threshold the pyramid is built. Below it the profile is refused
-  # (:below_the_tiling_threshold).
-  #
-  # dzsave names the entries inside the archive after the file it writes. The run writes
-  # a file of the served name in a directory of its own, and removes the directory once
-  # the file has been moved out of it or deleted.
   defp pyramid(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     served_at = Presentation.location_for(subject_id, profile, 0, "zip")
@@ -276,9 +234,6 @@ defmodule Pluteus.Presentation.Generate do
     made
   end
 
-  # §11.5. Each of the three is one reading of the publication, written in the form the
-  # registry states: the text as text, the other two as JSON. Each artefact records the
-  # reader that produced it in its descriptor.
   defp text(subject_id, declared, %Asset{} = source, artefact) do
     profile = Map.fetch!(declared, "name")
     extension = if artefact == :extracted, do: "txt", else: "json"
@@ -314,7 +269,6 @@ defmodule Pluteus.Presentation.Generate do
 
   defp text_descriptor(:position_list, index), do: index
 
-  # §11.4. The peaks are written as JSON with the resolution beside them (criterion 30).
   defp waveform(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     location = working(subject_id, declared, 0, "json")
@@ -335,7 +289,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # §11.3. One still, taken at a proportion of the duration bounded at both ends.
   defp key_frame(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     location = working(subject_id, declared, 0, "jpg")
@@ -359,8 +312,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # §11.3. Frames at a fixed interval, tiled, with the index a client needs to map a time
-  # to a tile and a rectangle within it.
   defp trickplay(subject_id, declared, %Asset{} = source) do
     profile = Map.fetch!(declared, "name")
     location = working(subject_id, declared, 0, "jpg")
@@ -368,7 +319,6 @@ defmodule Pluteus.Presentation.Generate do
     columns = Map.fetch!(declared, "tile_columns")
     rows = Map.fetch!(declared, "tile_rows")
 
-    # A recording shorter than one interval has no frames at that interval, and is refused.
     with {:ok, duration_ms} <- duration_of(source.location),
          frames = div(duration_ms, interval_ms),
          true <- frames > 0,
@@ -393,7 +343,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # §11.5. The ordinal is the track's place among all subtitle tracks, pictures included.
   defp text_track(subject_id, declared, %Asset{} = source, ordinal) do
     case subtitle_tracks(source) do
       {:ok, tracks} ->
@@ -435,8 +384,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # Reading one track reads the whole file, so every other text track neither held nor
-  # failed is read in the same pass.
   defp unread(subject_id, declared, source, tracks) do
     %{held: held, failed: failed} =
       Presentation.ordinals(subject_id, Map.fetch!(declared, "name"))
@@ -447,8 +394,6 @@ defmodule Pluteus.Presentation.Generate do
     end)
   end
 
-  # ffmpeg stops at the first track it cannot read. When a pass over several fails, the
-  # track asked for is read on its own.
   defp lifted(subject_id, declared, source, asked, others) do
     scripts =
       for track <- [asked | others],
@@ -474,8 +419,6 @@ defmodule Pluteus.Presentation.Generate do
     failed(subject_id, Map.fetch!(declared, "name"), ordinal, location, kind, detail)
   end
 
-  # An SSA or ASS track is copied, which keeps its header. Any other codec is written as ASS.
-  # Times are the file's own (-copyts).
   defp lift(subject_id, source, [{_track, first} | _rest] = scripts) do
     first |> Storage.path() |> Path.dirname() |> File.mkdir_p!()
 
@@ -499,7 +442,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # ffmpeg stops on a subtitle file of its own that is neither UTF-8 nor UTF-16.
   defp unread_kind(subject_id, source) do
     with {:companion, "subtitles"} <- Presentation.classification(subject_id),
          false <- source.location |> Storage.path() |> File.read!() |> String.valid?() do
@@ -537,8 +479,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # The scale keeps the aspect ratio and never enlarges the source. `iw` is the decoded
-  # width, which is already the turned one where an orientation was applied.
   defp encode(source, location, declared) do
     target = Storage.path(location)
     File.mkdir_p!(Path.dirname(target))
@@ -560,9 +500,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # Where the source states a quarter turn, the derivative's long axis must be the
-  # other one. A square source says nothing either way and is not checked. A probe reports
-  # the dimensions as stored, before any orientation is applied.
   defp turned(source, dimensions, orientation) do
     if Orientation.turns?(orientation),
       do: exchanged(source, dimensions, orientation),
@@ -594,8 +531,6 @@ defmodule Pluteus.Presentation.Generate do
   defp landscape?(width, height), do: width > height
 
   defp quality(%{"quality" => quality}) when is_integer(quality) do
-    # ffmpeg's mjpeg scale runs from 2 (best) to 31 (worst); the registry states a
-    # percentage.
     ["-q:v", Integer.to_string(round(2 + (100 - quality) / 100 * 29))]
   end
 
@@ -621,7 +556,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # What the artefact declares about itself (criterion 30).
   defp descriptor(declared, orientation) do
     %{
       "width" => Map.fetch!(declared, "width"),
@@ -641,8 +575,6 @@ defmodule Pluteus.Presentation.Generate do
   defp image_media_type("webp"), do: "image/webp"
   defp image_media_type("png"), do: "image/png"
 
-  # The one place a row is written. The finished file is moved to the artefact's location
-  # first.
   defp record(subject_id, declared, %Asset{} = source, working, measured, own) do
     profile = Map.fetch!(declared, "name")
     ordinal = Map.get(own, :ordinal, 0)
@@ -669,7 +601,6 @@ defmodule Pluteus.Presentation.Generate do
     })
   end
 
-  # The finding names subject, profile and ordinal (§11.6), and the tool and its version.
   defp failed(subject_id, profile, ordinal, location, kind, detail) do
     _ = Storage.delete(location)
 
@@ -699,7 +630,6 @@ defmodule Pluteus.Presentation.Generate do
     end
   end
 
-  # Zero where the container states no duration.
   defp duration_of(location) do
     with {:ok, probe} <- probed(location) do
       case get_in(probe, ["format", "duration"]) do
@@ -717,7 +647,6 @@ defmodule Pluteus.Presentation.Generate do
     |> Map.merge(%{"duration_ms" => duration_ms, "points_measured" => length(peaks)})
   end
 
-  # §20's proportion, bounded at both ends.
   defp frame_position(declared, duration_ms) do
     proportion = Map.fetch!(declared, "proportion")
     minimum = Map.fetch!(declared, "minimum_ms")
