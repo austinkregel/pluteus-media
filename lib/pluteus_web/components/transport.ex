@@ -1,16 +1,5 @@
 defmodule PluteusWeb.Transport do
-  @moduledoc """
-  The persistent transport ([spec-10] §12.3), rendered from the queue's current entry.
-
-  A control's accessible name states the action it will perform, so play reads *Play*
-  while paused. The position's readable value is in `aria-valuetext`, which is announced
-  on every change where a name is announced once.
-
-  Volume and mute are the client's own and reach no server.
-
-  Playback speed is drawn for the categories that carry spoken word and for nothing else
-  (§12.3), which the surfaces registry's `spoken_word` table names.
-  """
+  @moduledoc "The persistent transport, rendered from the queue's current entry."
   use PluteusWeb, :html
 
   alias Pluteus.Continuity.Registry, as: Continuity
@@ -24,14 +13,12 @@ defmodule PluteusWeb.Transport do
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
 
-  @doc """
-  The bar, from what the transport is showing.
-  """
+  @doc "The bar, from what the transport is showing."
   attr :showing, :map, required: true
 
   attr :cover, :map,
     default: nil,
-    doc: "the thumbnail of what is playing, from `PluteusWeb.Pictures`"
+    doc: "the thumbnail of what is playing"
 
   attr :moved, :integer, required: true, doc: "how many times the server has moved the element"
   attr :speed, :string, required: true, doc: "the principal's playback speed"
@@ -55,8 +42,6 @@ defmodule PluteusWeb.Transport do
       |> assign(:refusal, refusal(assigns.showing))
 
     ~H"""
-    <%!-- Two rows: the position over the whole width, so the slider is as long as the bar
-          allows, and beneath it what is playing and the controls acting on it. --%>
     <div
       id="transport"
       phx-hook="MediaSession"
@@ -107,8 +92,6 @@ defmodule PluteusWeb.Transport do
           >
             {@refusal || by(@showing)}
           </span>
-          <%!-- A reading says which chapter it is in, which the hook keeps current as it
-                plays: the position here is where it was when this was rendered. --%>
           <span
             :if={!@refusal && @showing.chapters != []}
             id="transport-chapter"
@@ -118,8 +101,6 @@ defmodule PluteusWeb.Transport do
           </span>
         </span>
 
-        <%!-- Below the breakpoint the volume stays on the line with what is playing. The
-              controls and the speed each take a line of their own after it. --%>
         <div class="max-sm:order-1 max-sm:w-full">
           <.controls
             showing={@showing}
@@ -143,15 +124,10 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # §12.3's speed is for spoken word only: anything else plays as it was recorded,
-  # whatever the principal listens to a book at.
   defp speed_for(%{category: category}, speed) do
     if Surfaces.spoken_word?(category), do: speed, else: "1"
   end
 
-  # §12.3: chosen without dragging, as a group of choices. Native radios (A.2.7): the
-  # browser makes the group one tab stop and moves the choice with the arrow keys. Forced
-  # colours draw which is checked from the element itself. Each label is the whole target.
   attr :speed, :string, required: true
 
   defp speed(assigns) do
@@ -160,7 +136,6 @@ defmodule PluteusWeb.Transport do
 
     ~H"""
     <form id="transport-speed" phx-change="transport-speed">
-      <%!-- Wraps at 320px: the choices go to a second line. --%>
       <fieldset class="flex flex-wrap items-center gap-1">
         <legend class="sr-only">Playback speed</legend>
         <span aria-hidden="true" class="me-1 text-body-sm text-on-surface-muted">Speed</span>
@@ -188,8 +163,6 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # Said, not left to a glyph and a hue, which §5.3 and A.2.6 each forbid being the only
-  # carrier.
   defp by(%{credited: [], category: category}), do: kind_of(category)
 
   defp by(%{credited: credited, category: category}),
@@ -198,7 +171,6 @@ defmodule PluteusWeb.Transport do
   defp kind_of(nil), do: Absence.words("not_yet_examined")
   defp kind_of(category), do: Surfaces.category_icon(category).one
 
-  # The cover over the category glyph, or over A.8.8's marker where the kind is unrecorded.
   attr :showing, :map, required: true
   attr :cover, :map, default: nil
 
@@ -223,9 +195,6 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # A.9.3's toolbar: one tab stop, arrow keys within it, the seek pair among its buttons.
-  # Both sliders stay outside, per A.9.4 — a slider consumes the keys a toolbar navigates
-  # with.
   attr :showing, :map, required: true
   attr :playing?, :boolean, required: true
   attr :refused?, :boolean, required: true
@@ -246,10 +215,6 @@ defmodule PluteusWeb.Transport do
       |> assign(:no_next?, at == length(assigns.showing.chapters) - 1 and last?)
 
     ~H"""
-    <%!-- A reading steps by chapter: previous and next take the person to where the chapter
-          before or after begins, and past the first or the last to the entry beside it.
-          The hook does the stepping, since it is the one that knows which chapter is
-          playing now, and keeps each control's state as the chapter changes. --%>
     <div id="transport-controls" role="toolbar" aria-label="Transport" class={toolbar()}>
       <button
         type="button"
@@ -325,7 +290,6 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # A.8.5: at this size the glyph draws no numeral, so the interval is in the name.
   attr :seek, :map, required: true
   attr :disabled?, :boolean, required: true
 
@@ -387,8 +351,6 @@ defmodule PluteusWeb.Transport do
       aria-pressed="false"
       class={["group", control()]}
     >
-      <%!-- A.8.3's separate indicator, carried by the glyph because a pressed state
-            drawn in colour is the system's for both states under forced colours. --%>
       <.icon name="hero-speaker-wave-mini" class="group-aria-pressed:hidden" />
       <.icon name="hero-speaker-x-mark-mini" class="hidden group-aria-pressed:block" />
     </button>
@@ -418,14 +380,6 @@ defmodule PluteusWeb.Transport do
   defp queue_said(1), do: "The queue, 1 entry"
   defp queue_said(count), do: "The queue, #{count} entries"
 
-  # A native range with a step: §17.5 forbids requiring a drag, and A.2.7 assigns
-  # semantic colour from element semantics, which a div with a role does not receive.
-  #
-  # At every width: §12.3 asks for volume on the transport, and a phone is where a person
-  # most often has no other control of it to hand. Narrower there.
-  #
-  # The level is written beside it in figures, out of the accessible tree, since the
-  # slider's own value already says it to anyone hearing the page.
   defp volume(assigns) do
     ~H"""
     <div class="flex items-center gap-3">
@@ -458,9 +412,6 @@ defmodule PluteusWeb.Transport do
 
   defp position(assigns) do
     ~H"""
-    <%!-- A timeline runs as time does, from the start at the left, whatever the direction
-          of the words around it ([spec-10] §7): the clocks, the slider and its marks
-          are one figure and stay in that order. --%>
     <div dir="ltr" class="flex min-w-0 items-center gap-3">
       <span
         id="transport-elapsed"
@@ -483,10 +434,6 @@ defmodule PluteusWeb.Transport do
           class="min-h-target-touch w-full accent-fill-solid"
         />
 
-        <%!-- Where each chapter begins, above the track. Never in the accessible tree: the
-              slider says which chapter its value is in. Placed from the middle of the
-              slider's box, where its track sits, so they stay beside the track at the
-              height the touch floor gives the box. --%>
         <span
           :for={at <- Medium.marks(Listening.starts(@showing.chapters), @extent)}
           aria-hidden="true"
@@ -503,14 +450,11 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # Named for what it runs over, so the slider says whose position it is.
   defp position_named(%{category: nil}), do: "Position"
 
   defp position_named(%{category: category}),
     do: "Position in this #{Words.lowercased(Surfaces.category_icon(category).one)}"
 
-  # The parts travel as data because a holding in several files is one sequence: a
-  # position is against the whole, which no single source can express.
   attr :showing, :map, required: true
   attr :moved, :integer, required: true
   attr :speed, :string, required: true
@@ -570,8 +514,6 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  # A queue may hold one track twice, so an entry is named by its res and by which
-  # appearance of it this is. Counted from the queue's own order, not the index.
   defp appearances(queue) do
     {entries, _seen} =
       queue
@@ -584,7 +526,6 @@ defmodule PluteusWeb.Transport do
     entries
   end
 
-  # spec-01 §8.4's recorded figure, which §13.2's thresholds also measure against.
   defp extent(%{extent_ms: extent_ms}), do: extent_ms
 
   defp refusal(%{playable: {:error, refusal}}), do: Playback.why(refusal)
@@ -595,14 +536,10 @@ defmodule PluteusWeb.Transport do
   defp from(%{playable: {:ok, %{from_ms: from}}}), do: from
   defp to(%{playable: {:ok, %{to_ms: to}}}), do: to
 
-  # Where each chapter begins and what it is called, which is what the hook steps by and
-  # names as the reading plays.
   defp chapters(chapters) do
     Jason.encode!(for chapter <- chapters, do: %{name: chapter.name, start_ms: chapter.start_ms})
   end
 
-  # Which chapter a position is in: the last to begin at or before it. A position before
-  # the first begins is counted in the first, since there is no chapter before it to be in.
   defp chapter_at(chapters, position_ms) do
     chapters
     |> Enum.with_index()
@@ -611,7 +548,6 @@ defmodule PluteusWeb.Transport do
     |> elem(1)
   end
 
-  # The line beneath a reading's name, said the way the hook says it so the two agree.
   defp in_chapter(chapters, position_ms, extent) do
     at = chapter_at(chapters, position_ms)
     chapter = Enum.at(chapters, at)
@@ -623,8 +559,6 @@ defmodule PluteusWeb.Transport do
     end
   end
 
-  # A place in the whole, since a bare figure says nothing about how far through, and in a
-  # reading which chapter that place is in. In words, because it is heard.
   defp spoken(%{position_ms: position_ms, chapters: chapters}, extent) do
     whole =
       case extent do
@@ -642,17 +576,12 @@ defmodule PluteusWeb.Transport do
     end
   end
 
-  # Hours where there are hours, as the medium's own surfaces say them.
   defp clock(milliseconds), do: Medium.clock(milliseconds)
 
   defp seconds(milliseconds), do: div(milliseconds, 1000)
 
-  # Wraps at 320px: the buttons go to a second line.
-  # No gap below the breakpoint: every control is a 48px target with its own padding.
   defp toolbar, do: "flex flex-wrap items-center gap-0 sm:gap-1"
 
-  # The touch floor (A.4.2, §4.2). The engaged rung is the strong one. A.2.2 gives a raised
-  # surface and a resting fill the same ramp step.
   defp control do
     [
       "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
