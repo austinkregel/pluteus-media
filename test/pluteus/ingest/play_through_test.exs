@@ -1,9 +1,5 @@
 defmodule Pluteus.Ingest.PlayThroughTest do
-  @moduledoc """
-  Whether a recording plays for as long as its file says it does ([spec-04] §5.4).
-
-  Not async: each test configures a library root of its own.
-  """
+  @moduledoc "Whether a recording plays for as long as its file says it does."
 
   use Pluteus.DataCase, async: false
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -118,7 +114,6 @@ defmodule Pluteus.Ingest.PlayThroughTest do
   describe "a file that states no length" do
     test "an estimate is not compared with, so a second cover at its end is no finding",
          %{music: music} do
-      # The picture's bytes are counted as sound by an estimate, which is then too long.
       bytes = headerless_mp3!(8) <> "TAG" <> undecodable(120_000)
       estimated = adopted!(music, "#{@relative}.mp3", bytes)
 
@@ -218,8 +213,6 @@ defmodule Pluteus.Ingest.PlayThroughTest do
       assert is_nil(Repo.reload!(adopted).decoded_ms)
     end
 
-    # Its record says it is a recording and its bytes are not one, so there is nothing to
-    # decode: ffmpeg fails, and the job does.
     test "a file that cannot be decoded at all is held back until a person clears it",
          %{music: music} do
       adopted = adopted!(music, "#{@relative}.flac", media!(:flac, tags: tags(1)))
@@ -275,16 +268,12 @@ defmodule Pluteus.Ingest.PlayThroughTest do
     end
   end
 
-  # What playing it through found, beside anything another stage did: an untagged file is
-  # one nothing yet says the category of, and is played through all the same.
   defp found(acquisition),
     do: Enum.filter(Ingest.findings_for_acquisition(acquisition.id), &(&1.stage == :play))
 
   defp finding!(acquisition, kind),
     do: Enum.find(Ingest.findings_for_acquisition(acquisition.id), &(&1.kind == kind))
 
-  # A FLAC given a last block of padding 16 MiB longer than the length it states, and where
-  # its sound then begins.
   defp overpadded!(<<"fLaC", blocks::binary>>) do
     {blocks, sound} = unended(blocks, <<>>)
     stated = 100
@@ -293,7 +282,6 @@ defmodule Pluteus.Ingest.PlayThroughTest do
     {head <> sound, byte_size(head)}
   end
 
-  # Its blocks with none marked as the last, and the sound after them.
   defp unended(<<last::1, type::7, length::24, rest::binary>>, before) do
     <<body::binary-size(^length), rest::binary>> = rest
     blocks = before <> <<0::1, type::7, length::24>> <> body
@@ -308,8 +296,6 @@ defmodule Pluteus.Ingest.PlayThroughTest do
   defp tags(track),
     do: %{"album" => "An Album", "album_artist" => "An Artist", "track" => "#{track}"}
 
-  # An MP3 with no header frame to state its length, as an encoder that cannot seek back
-  # writes it.
   defp headerless_mp3!(seconds) do
     path = Path.join(System.tmp_dir!(), "headerless-#{System.unique_integer([:positive])}.mp3")
 
