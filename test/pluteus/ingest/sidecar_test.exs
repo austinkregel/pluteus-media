@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.SidecarTest do
-  @moduledoc """
-  What the documents beside a file say about it (spec-04 §6.3).
-  """
+  @moduledoc "What the documents beside a file say about it."
 
   use Pluteus.DataCase, async: true
 
