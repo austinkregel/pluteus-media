@@ -80,6 +80,5 @@ defmodule PluteusWeb.NextMember do
   That the members between the one finished and the next have nothing to play.
   """
   @spec passed_over(pos_integer()) :: String.t()
-  def passed_over(1), do: "The one before it cannot be played."
-  def passed_over(count), do: "The #{count} before it cannot be played."
+  def passed_over(count), do: "#{count} before it not playable"
 end
