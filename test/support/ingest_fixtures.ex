@@ -1,12 +1,5 @@
 defmodule Pluteus.IngestFixtures do
-  @moduledoc """
-  Inboxes, real media, and passes over them.
-
-  Every test gets an inbox of its own, and every byte an acquisition moves into
-  primary storage is removed when the test exits. Media are made by ffmpeg from
-  its own test sources, so a file has the codecs, streams, dispositions and tags
-  the test names and nothing borrowed.
-  """
+  @moduledoc "Inboxes, real media made by ffmpeg from its own test sources, and passes over them."
 
   import Ecto.Query
   import ExUnit.Callbacks, only: [on_exit: 1]
@@ -20,15 +13,7 @@ defmodule Pluteus.IngestFixtures do
 
   @settle 60
 
-  @doc """
-  A fresh, empty inbox, removed when the test exits.
-
-  The name carries the run as well as the test. `System.unique_integer/1` is unique
-  within one virtual machine and starts low in the next, so a run killed before its
-  `on_exit` fires can leave directories that a later run takes the names of.
-
-  `mkdir!` is used for the inbox itself, so a name that is still taken raises here.
-  """
+  @doc "A fresh, empty inbox, removed when the test exits."
   @spec inbox!() :: Path.t()
   def inbox! do
     root =
@@ -44,15 +29,7 @@ defmodule Pluteus.IngestFixtures do
     inbox
   end
 
-  @doc """
-  Bytes nothing can make sense of, and the same bytes on every run.
-
-  Drawing them at random is a lottery. ffmpeg's weakest demuxers accept at a probe
-  score of 5, so a draw that happens to look like one of them is identified rather
-  than refused, and a test that asked for undecodable bytes fails long after the
-  draw that caused it. The sequence comes from a fixed seed instead, so what nothing
-  can decode today is what nothing could decode yesterday.
-  """
+  @doc "Bytes nothing can decode, the same on every run from a fixed seed."
   @spec undecodable(pos_integer()) :: binary()
   def undecodable(length) do
     {bytes, _state} =
@@ -64,30 +41,11 @@ defmodule Pluteus.IngestFixtures do
     :binary.list_to_bin(bytes)
   end
 
-  @doc """
-  A directory name no other test will use, to drop a set of files under.
-
-  `inbox_sightings` is keyed on the relative path and `acquisitions` carries a unique
-  index on it, so two async tests dropping the same relative path contend on those rows:
-  each holds its own uncommitted, and the second waits for the first to finish. The
-  Repo's timeout is longer than a test's, so a slow test holding a common path does not
-  fail — it makes some other test using that path fail instead, somewhere else.
-
-  One prefix per set, so files dropped together keep the relative order their names give
-  them, and a directory's companions share a directory.
-  """
+  @doc "A directory name no other test uses, to drop a set of files under."
   @spec unique_prefix() :: String.t()
   def unique_prefix, do: "t#{System.unique_integer([:positive])}"
 
-  @doc """
-  An NES cartridge dump in the iNES container.
-
-  Four magic bytes and a twelve-byte header, then the one program and one character bank
-  the header declares, filled with `fill`. Two dumps built from different fills differ in
-  every byte of their content and identify as one format (spec-04 criterion 40).
-
-  The banks hold no instructions.
-  """
+  @doc "An NES cartridge dump in the iNES container, its banks filled with one byte."
   @spec ines_rom(binary()) :: binary()
   def ines_rom(fill) when byte_size(fill) == 1 do
     header = "NES\x1a" <> <<1, 1, 0, 0>> <> :binary.copy(<<0>>, 8)
@@ -95,14 +53,7 @@ defmodule Pluteus.IngestFixtures do
     header <> :binary.copy(fill, 16_384) <> :binary.copy(fill, 8_192)
   end
 
-  @doc """
-  A comic archive as a ZIP, which is what a `.cbz` is.
-
-  `entries` are `{name, bytes}` pairs, so a caller decides what the archive holds: pages
-  alone for a comic, something unrenderable for an archive that is not one. Built here
-  with `:zip.create/3`. The RAR fixture, `test/support/fixtures/comic.cbr`, is committed,
-  since nothing in Debian main writes that format.
-  """
+  @doc "A comic archive as a ZIP, which is what a `.cbz` is, holding the entries given."
   @spec cbz([{String.t(), binary()}]) :: binary()
   def cbz(entries) do
     files = for {name, bytes} <- entries, do: {String.to_charlist(name), bytes}
@@ -112,19 +63,11 @@ defmodule Pluteus.IngestFixtures do
     archive
   end
 
-  @doc """
-  A page of a comic: one small image, distinct per page so no two pages share bytes.
-  """
+  @doc "A page of a comic: one small image, distinct per page."
   @spec comic_page(pos_integer()) :: binary()
   def comic_page(number), do: StorageFixtures.png("page #{number}")
 
-  @doc """
-  A reading in an MP4 container, which is the shape a published one arrives in.
-
-  `chapters` are `{title, {from_ms, to_ms}}` within this file, as a container states them:
-  a part of a reading in several files numbers its own chapters from nought. `art: true`
-  embeds a picture as the file's own cover.
-  """
+  @doc "A reading in an MP4 container, with the chapters and cover given."
   @spec reading(keyword()) :: binary()
   def reading(opts) do
     tags =
@@ -141,12 +84,7 @@ defmodule Pluteus.IngestFixtures do
     )
   end
 
-  @doc """
-  A comic's metadata document, stating the fields given.
-
-  The elements are written in the capitalization the format uses, so the reader's folding
-  of a field's name is exercised.
-  """
+  @doc "A comic's metadata document, stating the fields given."
   @spec comic_info(keyword()) :: binary()
   def comic_info(fields) do
     elements = for {name, value} <- fields, do: "  <#{name}>#{value}</#{name}>"
@@ -159,11 +97,7 @@ defmodule Pluteus.IngestFixtures do
     """
   end
 
-  @doc """
-  An EPUB holding `package` as its package document and one chapter, laid out as the
-  format requires: the `mimetype` entry first and stored, then the container naming the
-  package.
-  """
+  @doc "An EPUB holding `package` as its package document and one chapter."
   @spec epub(String.t()) :: binary()
   def epub(package) do
     container = """
@@ -189,11 +123,7 @@ defmodule Pluteus.IngestFixtures do
     bytes
   end
 
-  @doc """
-  A package document stating `identifiers`, each `{value, attributes}` written as a
-  `dc:identifier`, and `refinements`, each written as a `meta` element as given. The
-  manifest and spine name one chapter, as `epub/1`'s does.
-  """
+  @doc "A package document stating the identifiers and refinements given."
   @spec package([{String.t(), String.t()}], [String.t()]) :: String.t()
   def package(identifiers, refinements \\ []) do
     stated =
@@ -215,9 +145,7 @@ defmodule Pluteus.IngestFixtures do
     """
   end
 
-  @doc """
-  Writes bytes into the inbox at a relative path.
-  """
+  @doc "Writes bytes into the inbox at a relative path."
   @spec drop!(Path.t(), String.t(), binary()) :: Path.t()
   def drop!(inbox, relative, bytes) do
     path = Path.join(inbox, relative)
@@ -226,10 +154,7 @@ defmodule Pluteus.IngestFixtures do
     path
   end
 
-  @doc """
-  Two passes a settle interval apart, so every file already in the inbox is
-  seen once and then acquired. Returns the second pass's report.
-  """
+  @doc "Two passes a settle interval apart, returning the second pass's report."
   @spec acquire_settled!(Path.t(), DateTime.t()) :: map()
   def acquire_settled!(inbox, from \\ DateTime.utc_now()) do
     first = pass!(inbox, from)
@@ -237,10 +162,7 @@ defmodule Pluteus.IngestFixtures do
     %{second | files: first.files ++ second.files, recovered: first.recovered ++ second.recovered}
   end
 
-  @doc """
-  One pass over the inbox at a given moment. Bytes it moves are removed when
-  the test exits.
-  """
+  @doc "One pass over the inbox at a given moment."
   @spec pass!(Path.t(), DateTime.t()) :: map()
   def pass!(inbox, now) do
     report = Ingest.acquire(inbox, now: now, settle_seconds: @settle)
@@ -252,30 +174,15 @@ defmodule Pluteus.IngestFixtures do
     report
   end
 
-  @doc """
-  The acquisition identifiers a report says were created.
-  """
+  @doc "The acquisition identifiers a report says were created."
   @spec acquired(map()) :: [Ecto.UUID.t()]
   def acquired(report), do: for({_path, {:acquired, {id, _}}} <- report.files, do: id)
 
-  @doc """
-  One placement pass over an inbox whose files are all expected to be placed,
-  raising where an acquisition was left unplaced and naming why.
-
-  Every stage of ingest reports a failure by recording a finding and leaving the holding
-  where it was. An unidentified file is not placed, and the pass reports nothing about it.
-
-  What is asserted is that no acquisition is left behind: a companion that could not be
-  linked is placed, and says so in its own state. A test that means to leave a holding
-  unplaced calls `Pluteus.Ingest.Place.place_due/1` and reads the outcome itself.
-  """
+  @doc "One placement pass over an inbox, raising where an acquisition is left unplaced."
   @spec place_all!(Path.t()) :: [{Ecto.UUID.t(), term()}]
   def place_all!(inbox) do
     outcomes = Place.place_due(inbox)
 
-    # A file the deployment examined and could not say the category of is not taken
-    # (spec-04 §6.3). It stays in the inbox, and its finding says so. It is not a holding
-    # left behind.
     examined =
       from f in Ingest.Finding,
         where: f.stage == :examine and is_nil(f.cleared_at),
@@ -304,51 +211,14 @@ defmodule Pluteus.IngestFixtures do
     end)
   end
 
-  @doc """
-  Removes an identifier's bytes when the test exits.
-  """
+  @doc "Removes an identifier's bytes when the test exits."
   @spec cleanup(Ecto.UUID.t()) :: :ok
   def cleanup(id) do
     location = Ingest.location_for(id)
     on_exit(fn -> Storage.delete(location) end)
   end
 
-  @doc """
-  The bytes of a media file made by ffmpeg.
-
-  Recipes:
-
-    * `:flac` — two seconds of tone; `tags:` become container tags, and
-      `art: true` embeds a JPEG as cover art
-    * `:cd_flac` — a CD's audio sample for sample: two channels at 44.1 kHz, exactly
-      `sectors:` sectors of 588 samples long, so a cue sheet beside it yields a disc's
-      table of contents; `tags:` become container tags
-    * `:mp3` — lossy audio
-    * `:opus` — lossy audio in an Ogg container, whose tags a probe reports on the audio
-      stream
-    * `:m4b` — lossy audio in an MP4 container, which separates several values in
-      one tag with a comma where ID3 and Vorbis use a semicolon; `chapters:` are
-      `{title, {from_ms, to_ms}}` pairs, and `art: true` embeds a JPEG as its cover
-    * `:bursts` — a tone in short bursts separated by silence
-    * `:wav` — PCM audio
-    * `:alac` — lossless audio in an MP4 container, a format normalization re-encodes;
-      `art: true` embeds a JPEG as its cover
-    * `:film` — a Matroska container of lossy H.264 video and the audio
-      streams `audio:` lists as `{language, codec, disposition}`; by default
-      Russian FLAC and an English AAC commentary. `track_titles:` gives the
-      audio streams their own titles, in the same order, and `duration:` is
-      how many seconds it runs, one unless it says. `subtitles:` are its subtitle
-      streams as `{language, disposition, script}`, each script an ASS or SubRip file's
-      text, or `:pictures` for a PGS stream. `starting_at:` is the second its
-      timestamps begin at, nought unless it says
-    * `:film_remuxed` — the default `:film` remuxed with its streams in
-      reverse order and its audio re-encoded to PCM, as a normalization might
-    * `:ffv1` — lossless video with no audio
-    * `:x264_444` — H.264 in the High 4:4:4 Predictive profile, which has a
-      lossless mode the probe cannot see
-    * `:png`, `:jpeg` — one still frame, 64×48 unless `size:` names another as
-      `"<width>x<height>"`
-  """
+  @doc "The bytes of a media file made by ffmpeg from the recipe named."
   @spec media!(atom(), keyword()) :: binary()
   def media!(recipe, opts \\ []) do
     dir = Path.join(System.tmp_dir!(), "pluteus-media-#{System.unique_integer([:positive])}")
@@ -400,9 +270,6 @@ defmodule Pluteus.IngestFixtures do
   defp args(:opus, opts, _dir),
     do: tone(opts) ++ ["-c:a", "libopus"] ++ tags(stated(opts))
 
-  # A 1 kHz tone in 120 ms bursts once a second for 5.3 seconds. Gating blocks
-  # that overlap by 75% measure it about 1 LU quieter than blocks that do not,
-  # so the overlap BS.1770 requires shows in the result.
   defp args(:bursts, _opts, _dir) do
     expression = "0.4*sin(2*PI*1000*t)*lt(mod(t,1.0),0.12)"
     ["-f", "lavfi", "-i", "aevalsrc=exprs='#{expression}':s=48000:d=5.3"]
@@ -416,14 +283,6 @@ defmodule Pluteus.IngestFixtures do
     tone(opts) ++ picture ++ mapped ++ ["-c:a", "alac"] ++ tags(stated(opts))
   end
 
-  # The MP4 muxer writes only the keys it has an atom for and drops the rest, `publisher`
-  # among them, unless told to keep every key a fixture was given. Keeping every key
-  # writes them where a cover has no place, so a file embedding a picture is written
-  # with only the keys that have an atom.
-  #
-  # The picture is the second input where there is one, so the chapters' metadata file is
-  # the input after it: an output option such as `-map_metadata` placed before an `-i`
-  # would be taken as that input's.
   defp args(:m4b, opts, dir) do
     {picture, mapped, after_picture} = picture(opts[:art], dir)
     every_key = if opts[:art], do: [], else: ["-movflags", "use_metadata_tags"]
@@ -486,15 +345,9 @@ defmodule Pluteus.IngestFixtures do
   defp args(:png, opts, _dir), do: still(opts)
   defp args(:jpeg, opts, _dir), do: still(opts)
 
-  # Just past [spec-10] §20's sixteen-megapixel threshold, where a graded profile set gives
-  # way to a tiled pyramid.
   defp args(:large_still, _opts, _dir),
     do: ["-f", "lavfi", "-i", "testsrc=size=4100x4000", "-frames:v", "1"]
 
-  # A released recording says which album it is a track of, and saying so is what says it
-  # is one (spec-04 §6.3). A fixture standing in for a music file carries it, as a tagged
-  # file in a household does; `untagged: true` is for a test about a file that says
-  # nothing about itself, which the deployment then does not take.
   defp stated(opts) do
     given = Map.new(opts[:tags] || %{})
 
@@ -520,8 +373,6 @@ defmodule Pluteus.IngestFixtures do
   defp tags(tags),
     do: Enum.flat_map(tags, fn {key, value} -> ["-metadata", "#{key}=#{value}"] end)
 
-  # The inputs holding each script, and the output options mapping and describing each
-  # stream. `input` is the number the first of these inputs takes.
   defp subtitles(scripts, dir, input) do
     {inputs, streams} =
       scripts
@@ -545,8 +396,6 @@ defmodule Pluteus.IngestFixtures do
   defp subtitle("[Script Info]" <> _ = script), do: {"ass", script, "copy"}
   defp subtitle(script), do: {"srt", script, "srt"}
 
-  # Two display sets, each clearing the picture: a presentation composition of no objects
-  # on a 64 by 48 picture, and the segment that ends the set.
   defp pgs do
     for {at, number} <- [{0, 0}, {45_000, 1}], into: <<>> do
       composition = <<64::16, 48::16, 0x10, number::16, 0x80, 0, 0, 0>>
@@ -559,8 +408,6 @@ defmodule Pluteus.IngestFixtures do
   defp track_title(_index, nil), do: []
   defp track_title(index, title), do: ["-metadata:s:a:#{index}", "title=#{title}"]
 
-  # A JPEG embedded as the file's own cover: the input, the streams mapped into the output
-  # with the picture marked as attached, and the index the next input takes.
   defp picture(nil, _dir), do: {[], [], 1}
 
   defp picture(true, dir) do
@@ -571,8 +418,6 @@ defmodule Pluteus.IngestFixtures do
      ["-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic"], 2}
   end
 
-  # Chapters travel in a metadata file, written beside the output and read back in as the
-  # input `input` numbers.
   defp chapters(chapters, dir, input \\ 1)
 
   defp chapters(nil, _dir, _input), do: []
@@ -596,9 +441,6 @@ defmodule Pluteus.IngestFixtures do
     ["-i", path, "-map_metadata", "#{input}", "-map_chapters", "#{input}"]
   end
 
-  # Bounded to two threads: the suite runs many of these at once, and ffmpeg's default
-  # is a thread per core. Unbounded, a handful of concurrent encodes oversubscribe the
-  # machine and the scheduler starvation shows up as unrelated tests timing out.
   defp ffmpeg!(args) do
     arguments = ["-loglevel", "error", "-y", "-threads", "2" | args]
 
@@ -608,9 +450,7 @@ defmodule Pluteus.IngestFixtures do
     end
   end
 
-  @doc """
-  A one-page PDF, written by hand.
-  """
+  @doc "A one-page PDF, written by hand."
   @spec pdf() :: binary()
   def pdf do
     """
@@ -623,11 +463,7 @@ defmodule Pluteus.IngestFixtures do
     """
   end
 
-  @doc """
-  A scan: dark words on white paper, large enough for OCR to read.
-
-  The words are rendered.
-  """
+  @doc "A scan of dark words on white paper, large enough for OCR."
   @spec words_on_paper(String.t()) :: binary()
   def words_on_paper(words \\ "Dear Ada") do
     dir = Path.join(System.tmp_dir!(), "pluteus-scan-#{System.unique_integer([:positive])}")
@@ -652,16 +488,7 @@ defmodule Pluteus.IngestFixtures do
     end
   end
 
-  @doc """
-  A JPEG carrying an EXIF `Orientation` tag.
-
-  ffmpeg writes no EXIF, so the APP1 segment is assembled here and spliced in after
-  the image's own marker: six bytes of `Exif\\0\\0`, a big-endian TIFF header, and an
-  IFD0 of one entry holding tag 0x0112.
-
-  The pixels are `still/0`'s 64 by 48, so a derivative of an image stating 5 to 8 is
-  taller than it is wide and one stating 1 to 4 is not.
-  """
+  @doc "A JPEG carrying an EXIF `Orientation` tag."
   @spec oriented_jpeg(1..8) :: binary()
   def oriented_jpeg(orientation) do
     <<0xFF, 0xD8, rest::binary>> = media!(:jpeg)
@@ -676,14 +503,7 @@ defmodule Pluteus.IngestFixtures do
     <<0xFF, 0xD8>> <> <<0xFF, 0xE1, byte_size(exif) + 2::16>> <> exif <> rest
   end
 
-  @doc """
-  A JPEG whose EXIF carries a GPS block holding the tags given, in the byte order given.
-
-  Each tag is `{tag, :ascii | :short | :long | :rational, value}`: a string, an integer,
-  or a list of `{numerator, denominator}`. IFD0 holds one entry, the GPS block's offset,
-  and a value longer than four bytes is written after the block and pointed to, as a
-  camera writes it. The pixels are `still/0`'s.
-  """
+  @doc "A JPEG whose EXIF carries a GPS block holding the tags given, in the byte order given."
   @spec located_jpeg([{non_neg_integer(), atom(), term()}], :big | :little) :: binary()
   def located_jpeg(gps, endian \\ :big) do
     <<0xFF, 0xD8, rest::binary>> = media!(:jpeg)
@@ -741,13 +561,7 @@ defmodule Pluteus.IngestFixtures do
   defp tiff_int(value, bits, :big), do: <<value::big-size(bits)>>
   defp tiff_int(value, bits, :little), do: <<value::little-size(bits)>>
 
-  @doc """
-  A cartridge dump in the iNES container: the four magic bytes, the twelve-byte
-  header giving one 16 KiB program bank and one 8 KiB character bank, and banks
-  of that size holding nothing.
-
-  The bytes are the container's, not a game's.
-  """
+  @doc "A cartridge dump in the iNES container, one program bank and one character bank."
   @spec rom() :: binary()
   def rom do
     header = "NES\x1a" <> <<1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0>>
