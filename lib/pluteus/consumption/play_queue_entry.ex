@@ -1,10 +1,5 @@
 defmodule Pluteus.Consumption.PlayQueueEntry do
-  @moduledoc """
-  One place in a principal's play queue.
-
-  `queued_from` is the grouping the entry came in with ([spec-10] §12.3). It is nil for an
-  entry queued on its own.
-  """
+  @moduledoc "One place in a principal's play queue."
 
   use Ecto.Schema
 
