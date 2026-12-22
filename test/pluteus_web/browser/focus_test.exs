@@ -1,13 +1,5 @@
 defmodule PluteusWeb.Browser.FocusTest do
-  @moduledoc """
-  Criterion 41's first obligation: every focusable carries the identity restoration needs.
-
-  [spec-10] §17.7. The hook is `Focus` in `assets/js/app.js`, mounted on the shell.
-
-  The hook records `event.target.id`, and `restore()` returns early when nothing is
-  remembered. A focusable without an id is remembered as nothing. The test checks a
-  rendered document, so it finds what the browser finds focusable.
-  """
+  @moduledoc "Every focusable carries the identity focus restoration needs."
 
   use PluteusWeb.BrowserCase
 
@@ -21,9 +13,6 @@ defmodule PluteusWeb.Browser.FocusTest do
   alias Pluteus.Storage
 
   describe "41. Every surface's focusables carry the identity the restoration turns on" do
-    # One per surface, because each draws controls the others do not: a player's track
-    # choices, a reader's page controls, a finding's clear button. A check asked of the
-    # gateway alone passed while the player's track buttons went unnamed.
     test "the player" do
       film = placed!("home video/#{unique_prefix()}/duck.mkv", media!(:film))
 
@@ -70,11 +59,8 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
   end
 
-  describe "41. Every focusable carries the identity the restoration turns on" do
+  describe "41. §17.7 Every focusable carries the identity the restoration turns on" do
     test "no focusable in the shell is without an id", %{principal: principal} do
-      # A kind that plays beside one that does not, because a row of a playing kind
-      # carries a control the other does not — and a page holding only documents would
-      # pass while every album row's play button went unnamed.
       holding!(principal.id, "a letter", "document")
       holding!(principal.id, "a record", "album")
 
@@ -88,11 +74,6 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "no two elements in the document share an id" do
-      # The chrome draws the modes twice, in the rail and in the tab bar, and the hook
-      # restores focus to whichever element `getElementById` answers first. An id two
-      # elements carry sends focus to the one the person was not on. A narrowed page with
-      # something playing and the queue open, so the chips and the transport's controls
-      # are in the document beside both sets of modes.
       browser = playing!(a_release!())
 
       Browser.click(browser, "#transport-queue-toggle")
@@ -113,10 +94,6 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "an element that survives a patch keeps focus", %{principal: principal} do
-      # Focus is in the chrome and the patch is in the surface. The hook is mounted on the
-      # shell that holds both.
-      #
-      # The click is dispatched, not performed, so focus does not move to the chip.
       holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
@@ -136,10 +113,6 @@ defmodule PluteusWeb.Browser.FocusTest do
 
     test "where the focused element is gone, focus moves on rather than being lost",
          %{principal: principal} do
-      # The case §17.7 exists for. Removing the chip a person is on destroys the focused
-      # element, and LiveView restores nothing of its own: a focused link is neither
-      # protected from a patch nor put back after one, so focus falls to the document and
-      # a keyboard is at the top of the page again with no notice that anything moved.
       holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
@@ -160,9 +133,6 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "a route change keeps focus on an element the new surface also carries" do
-      # A mode is a route, so moving between two replaces the whole view and with it the
-      # element the hook is mounted on. The rail is drawn again on the far side with the
-      # same identities, so the control the person pressed is there to return to.
       browser = open!("/everything")
 
       Browser.focus(browser, "#mode-recently_added")
@@ -175,7 +145,6 @@ defmodule PluteusWeb.Browser.FocusTest do
 
     test "a route change away from the pressed element moves focus on rather than losing it",
          %{principal: principal} do
-      # The pressed row belongs to the surface left, which the arriving page does not contain.
       work = holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
@@ -195,7 +164,6 @@ defmodule PluteusWeb.Browser.FocusTest do
 
       Browser.focus(browser, "#mode-everything")
 
-      # The socket disconnects and reconnects. The view rejoins and is rendered afresh.
       Browser.evaluate(browser, "window.liveSocket.disconnect(); return true;")
       Browser.await(browser, "return !window.liveSocket.main.isConnected()")
       Browser.evaluate(browser, "window.liveSocket.connect(); return true;")
@@ -205,8 +173,6 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "the identity is the thing addressed, not where it sits", %{principal: principal} do
-      # §17.7 asks for an identity derived from content. A document is used, since §12.1
-      # draws photographs in a justified grid.
       work = holding!(principal.id, "a letter", "document")
 
       browser = open!("/everything?category=document")
@@ -233,7 +199,6 @@ defmodule PluteusWeb.Browser.FocusTest do
     on_exit(fn -> Storage.delete(made.location) end)
   end
 
-  # A holding placed and normalized from the inbox, answered as its work.
   defp placed!(path, bytes) do
     inbox = inbox!()
     drop!(inbox, path, bytes)
