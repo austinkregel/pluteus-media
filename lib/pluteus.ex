@@ -1,3 +1,3 @@
 defmodule Pluteus do
-  @moduledoc "The contexts that define the domain and hold its data."
+  @moduledoc "Domain contexts and the data they keep."
 end
