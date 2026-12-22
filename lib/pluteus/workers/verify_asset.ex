@@ -1,21 +1,5 @@
 defmodule Pluteus.Workers.VerifyAsset do
-  @moduledoc """
-  Checks one asset's bytes against its recorded digest.
-
-  One job per asset, with at most one waiting or running per asset at a time. A single
-  attempt. The outcome of a check is recorded whatever it is. A check that could not run
-  is surfaced; it is not retried.
-
-  What the check records is attributed to the System principal (spec-06 §6.2). The
-  queue sets no actor, so this job sets its own.
-
-  Once the outcome is recorded the check is said to have finished.
-
-  A file in a library root that was replaced or removed since it was recorded is not
-  checked; the job is cancelled, naming the file. The root's next adoption pass records
-  what happened ([spec-04] §4.9). A root that is not mounted fails the job, naming the
-  root, with nothing recorded.
-  """
+  @moduledoc "Checks one asset's bytes against its recorded digest."
 
   use Oban.Worker,
     queue: :integrity,
