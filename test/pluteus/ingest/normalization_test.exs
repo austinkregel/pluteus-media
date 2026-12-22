@@ -1,8 +1,5 @@
 defmodule Pluteus.Ingest.NormalizationTest do
-  @moduledoc """
-  Normalization: spec-04 §7 and the conformance criteria it carries. Each
-  `describe` names its criterion.
-  """
+  @moduledoc "The master copies a holding is played from."
 
   use Pluteus.DataCase, async: true
 
@@ -116,8 +113,6 @@ defmodule Pluteus.Ingest.NormalizationTest do
       Normalize.normalize_due(standard(@wav))
       {:recycled, _, recycling} = Lifecycle.state(copy.id)
 
-      # The sandbox never commits, so checks deferred by the passes above are
-      # still pending. They run now, leaving only the restore to be checked.
       Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
       Repo.query!("SET CONSTRAINTS ALL DEFERRED")
 
@@ -152,21 +147,16 @@ defmodule Pluteus.Ingest.NormalizationTest do
       end
     end
 
-    test "a holding gaining a master is a platform event", %{inbox: inbox} do
-      # spec-01 §11.2's platform class, recorded by the System principal because
-      # normalization is the deployment's own work (spec-04 §3).
+    test "spec-01 §11.2 a holding gaining a master is a platform event", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"music/a.wav" => media!(:wav)})
 
       assert [{_, :re_encoded}] = Normalize.normalize_due(standard(@flac))
 
-      # Placement announced the holding already, so this reads the one type.
       assert [%{type: "normalized", recorded_by: by}] = announced(track, "normalized")
       assert by == Principals.system!().id
     end
 
     test "a failed normalization is no platform event", %{inbox: inbox} do
-      # A failure reaches a person as a finding (§9), which has a surface of its own.
-      # Announcing one here would put it among the records of things that worked.
       [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
 
       assert [{_, :finding}] = Normalize.normalize_due(standard(@eight_bit))
@@ -174,10 +164,7 @@ defmodule Pluteus.Ingest.NormalizationTest do
       assert announced(track, "normalized") == []
     end
 
-    test "the database refuses a master moved under a holding that has one", %{inbox: inbox} do
-      # The third route to two live masters, after a role being granted and a master
-      # coming back out of the bin: an asset changing which digital item holds it,
-      # which is what spec-03 §8.3's *same holding* resolution does.
+    test "spec-03 §8.3 the database refuses a master moved under a holding that has one", %{inbox: inbox} do
       [one, two] =
         ingest!(inbox, %{"a.flac" => media!(:flac), "b.flac" => media!(:flac, frequency: 600)})
 
@@ -187,9 +174,6 @@ defmodule Pluteus.Ingest.NormalizationTest do
       assert Normalize.master_of(one.digital_item_id).id == one.id
       assert Normalize.master_of(two.digital_item_id).id == two.id
 
-      # The sandbox never commits, so the checks the roles above deferred are still
-      # pending and would fire on the flush below whatever moved the asset. Running
-      # them now leaves the reholding's own check as the only one outstanding.
       Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
       Repo.query!("SET CONSTRAINTS ALL DEFERRED")
 
@@ -204,8 +188,6 @@ defmodule Pluteus.Ingest.NormalizationTest do
 
   describe "28. A holding carried by several files holds the role per part" do
     test "every part of a reading takes a master of its own", %{inbox: inbox} do
-      # The constraint counts within `(digital item, part sequence)`, so a reading in
-      # several files has a master for each.
       [first, second] = a_reading_in_two_parts(inbox)
 
       assert first.digital_item_id == second.digital_item_id
@@ -283,8 +265,6 @@ defmodule Pluteus.Ingest.NormalizationTest do
       assert Normalize.normalize_due(standard(@eight_bit)) == []
     end
 
-    # A finding that names no digital item blocks nothing. A NULL inside a `NOT IN` list
-    # matches no rows.
     test "a finding naming no digital item blocks nobody", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
 
@@ -402,8 +382,6 @@ defmodule Pluteus.Ingest.NormalizationTest do
     hash
   end
 
-  # A master written during the test lies in primary storage under an
-  # identifier the test did not mint; its bytes go when the test exits.
   defp cleanup_masters do
     Repo.all(from a in Asset, select: a.id) |> Enum.each(&cleanup/1)
   end
