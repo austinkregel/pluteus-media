@@ -1,10 +1,5 @@
 defmodule PluteusWeb.ComposedNameTest do
-  @moduledoc """
-  spec-10 §6.3's composed name, and the per-principal resolution spec-01 §7.4 puts
-  at the render boundary.
-
-  Asserts spec-10 criteria 5 and 6, and spec-07 criterion 23.
-  """
+  @moduledoc "Composed names for resources with no displayable name."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -27,8 +22,8 @@ defmodule PluteusWeb.ComposedNameTest do
     %{conn: through_proxy(conn, viewer), principal: principal}
   end
 
-  describe "a name resolves per principal at the render boundary" do
-    test "one person's own label for a thing is not shown to another", %{conn: conn} do
+  describe "spec-01 §7.4 a name resolves per principal at the render boundary" do
+    test "spec-01 §7.3 one person's own label for a thing is not shown to another", %{conn: conn} do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
       {:ok, someone_else} = Catalog.create_res(%{kind: :person})
 
@@ -39,8 +34,6 @@ defmodule PluteusWeb.ComposedNameTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # The requesting principal has no person of their own, so the profile asks
-      # for the household's shared vocabulary and nothing else (spec-01 §7.3).
       assert body["name"] == %{"state" => "held", "value" => "Kind of Blue"}
     end
 
@@ -63,7 +56,7 @@ defmodule PluteusWeb.ComposedNameTest do
   end
 
   describe "5. A res with nothing displayable carries a composed name" do
-    test "a reified address is named by what it is a region of", %{conn: conn} do
+    test "spec-01 §6.1 a reified address is named by what it is a region of", %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Middlemarch")
 
       {:ok, %{address: address}} =
@@ -71,8 +64,6 @@ defmodule PluteusWeb.ComposedNameTest do
 
       body = conn |> get("/addresses/#{address.id}") |> json_response(200)
 
-      # spec-01 §6.1 exempts a reified address from carrying a nomen, so resolution
-      # genuinely answers nothing and §6.3 composes instead.
       assert body["name"] == %{"state" => "not_yet_examined"}
       assert body["composed_name"] == "A region of Middlemarch."
     end
@@ -105,9 +96,7 @@ defmodule PluteusWeb.ComposedNameTest do
       refute body["composed_name"] =~ manifestation.id
     end
 
-    test "it terminates in a noun for the kind, whatever else is absent", %{conn: conn} do
-      # A res of a kind that carries no category, no work and no relations: the
-      # terminal is all that is left, and §6.3 requires it always be available.
+    test "§6.3 it terminates in a noun for the kind, whatever else is absent", %{conn: conn} do
       {:ok, %{res: place}} = Catalog.create_named_res(:place, "Bridgeport")
       {:ok, unnamed} = Catalog.create_res(%{kind: :place})
 
@@ -166,19 +155,16 @@ defmodule PluteusWeb.ComposedNameTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # The composed name is the surface's own, not a field of the res.
       assert body["name"] == %{"state" => "held", "value" => "Kind of Blue"}
       refute Map.has_key?(body, "composed_name")
     end
 
-    test "resolution of such a res still raises rather than fabricating a label", %{conn: conn} do
+    test "§6.3 resolution of such a res still raises rather than fabricating a label", %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Middlemarch")
 
       {:ok, %{address: address}} =
         Catalog.create_address(manifestation.id, %{selector_type: :page, page_number: 42})
 
-      # §6.3: resolution does not return a composed name. The surface shows the composed
-      # name instead.
       assert_raise Resolution.NoNomenError, fn ->
         Resolution.resolve(address.id, %Profile{})
       end
