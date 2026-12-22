@@ -1,8 +1,5 @@
 defmodule PluteusWeb.AppPasswordsTest do
-  @moduledoc """
-  App passwords and the OpenSubsonic envelope: spec-07 §3, §6.1, §6.2 and
-  criteria 1 to 5 and 14 to 16.
-  """
+  @moduledoc "App passwords and the OpenSubsonic envelope."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -340,10 +337,7 @@ defmodule PluteusWeb.AppPasswordsTest do
 
   describe "15. The extensions advertised are those this deployment implements" do
     @tag :criterion_15_awaits_spec_08
-    test "each at version 1", %{conn: conn, password: password} do
-      # spec-07 §6.2 names `transcoding` and `transcodeOffset` too. They describe
-      # `getTranscodeDecision` and `getTranscodeStream`, which are not provided, and
-      # §6.2 forbids advertising an extension that is not there.
+    test "spec-07 §6.2 each at version 1, and transcoding not advertised", %{conn: conn, password: password} do
       advertised =
         subsonic(conn, "getOpenSubsonicExtensions", %{}, %{"apiKey" => password})
 
@@ -386,17 +380,12 @@ defmodule PluteusWeb.AppPasswordsTest do
     test "all three conditions together, so no one of them carries the rule alone", context do
       %{conn: conn, password: password, device_id: id, ada: ada} = context
 
-      # On the exempt surface, through the proxy: it names its principal.
       assert named(conn, %{"apiKey" => password}) == ada.username
 
-      # Off the exempt surface it reaches nothing, whatever it names.
       assert get(conn, "/works", %{"apiKey" => password}).status == 401
 
-      # And on the exempt surface without the proxy's assertion it is not read, so it
-      # is never the whole of a request's authentication.
       assert conn |> get("/rest/ping", %{"apiKey" => password}) |> Map.fetch!(:status) == 401
 
-      # Revoking the device ends it, without touching the principal.
       conn |> through_proxy(context.subject) |> delete("/devices/#{id}") |> json_response(200)
 
       assert error_code(conn, %{"apiKey" => password}) == 44
@@ -417,7 +406,6 @@ defmodule PluteusWeb.AppPasswordsTest do
     test "two principals enrol on one device, and each app password names its own", context do
       %{conn: conn, device_id: device_id, ada: ada, grace: grace} = context
 
-      # One device, two credentials on it.
       assert Repo.aggregate(from(d in Device, where: d.id == ^device_id), :count) == 1
 
       assert Repo.all(
@@ -465,14 +453,11 @@ defmodule PluteusWeb.AppPasswordsTest do
 
     test "every operation outside the grant is refused, and the grant is why",
          %{conn: conn, narrowed: narrowed, full: full} do
-      # Read the catalog it may, so the refusals below are not a broken surface.
       assert subsonic(conn, "getArtists", %{}, %{"apiKey" => narrowed.password})["status"] == "ok"
 
       for endpoint <- ~w(stream download scrobble star getNowPlaying getBookmarks getPlayQueue) do
         assert refusal(conn, endpoint, narrowed.password) == 50
 
-        # The same request under a full credential is refused for some other reason
-        # or not at all, never for the grant. That is what makes the 50 the grant's.
         refute refusal(conn, endpoint, full.password) == 50
       end
     end
@@ -507,7 +492,6 @@ defmodule PluteusWeb.AppPasswordsTest do
       assert Principals.credential_on(ada.id, narrowed.device.id).granted == [:read_catalog]
       assert refusal(conn, "scrobble", narrowed.password) == 50
 
-      # The surface reports the grant.
       user =
         subsonic(conn, "getUser", %{"username" => ada.username}, %{
           "apiKey" => narrowed.password
@@ -558,7 +542,6 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  # What a client sends for an app password it does not want to put in a request.
   defp token(password) do
     salt = "c19b2d"
 
@@ -591,8 +574,6 @@ defmodule PluteusWeb.AppPasswordsTest do
     |> Map.fetch!("subsonic-response")
   end
 
-  # The error code, or nil where the request did not fail. `stream` answers bytes
-  # when it gets that far, so a success is not JSON at all.
   defp refusal(conn, endpoint, password) do
     response =
       conn
