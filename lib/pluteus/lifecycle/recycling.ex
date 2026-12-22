@@ -1,11 +1,5 @@
 defmodule Pluteus.Lifecycle.Recycling do
-  @moduledoc """
-  One deletion: the res a principal deleted, everything that went with it, and
-  the moment it stops being restorable.
-
-  §14.3 makes a cascade one grouped operation with one restoration, which is
-  why the operation is a row and not a flag on each res it took.
-  """
+  @moduledoc "One deletion: the res deleted, what went with it, and when it stops being restorable."
 
   use Ecto.Schema
 
