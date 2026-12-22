@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.ResolveTelevision do
-  @moduledoc """
-  One pass of spec-05 §7's resolve stage for television: every keyed IMDb match record is
-  answered from the snapshot the household holds.
-  """
+  @moduledoc "One pass of the resolve stage for television."
 
   use Oban.Worker,
     queue: :matching,
