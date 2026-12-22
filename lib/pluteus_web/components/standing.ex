@@ -65,6 +65,6 @@ defmodule PluteusWeb.Standing do
     """
   end
 
-  defp damaged(:mismatched), do: "Its bytes have changed"
-  defp damaged(:unreadable), do: "Its bytes could not be read"
+  defp damaged(:mismatched), do: "Bytes changed"
+  defp damaged(:unreadable), do: "Unreadable"
 end
