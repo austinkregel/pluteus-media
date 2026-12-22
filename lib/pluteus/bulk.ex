@@ -1,23 +1,5 @@
 defmodule Pluteus.Bulk do
-  @moduledoc """
-  What a person does to several holdings at once, from a selection on a browse surface
-  ([spec-10] §15.2's field tier, applied to each of a selection): say two are the same
-  thing, name who made them, set when they were made, put them in a set, and check their
-  bytes now.
-
-  A holding here is a work, as a browse surface lists it. Each is acted on through the
-  editions it is held as — the manifestations of it a file carries — since a date is a
-  property of an edition and a pair is decided between editions.
-
-  Every write is the principal's and is all or nothing: a selection of three either all
-  take the name or none do. What a person said is recorded beside what the files say, as
-  every correction is (`Pluteus.Listening.Corrections`), and outranks it.
-
-  A maker named or a date set replaces what the household said before, so each is kept
-  (`Pluteus.Bulk.Change`) with what every field it wrote said before and after, against
-  the surface it was made from, and can be undone from there until something changes one
-  of those fields again.
-  """
+  @moduledoc "What a person does to several holdings at once, from a selection on a browse surface."
 
   import Ecto.Query, only: [from: 2]
 
@@ -40,10 +22,7 @@ defmodule Pluteus.Bulk do
   alias Pluteus.Sets
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
-  @doc """
-  The editions each work is held as: the live manifestations of it that a live file
-  carries, in identifier order.
-  """
+  @doc "The editions each work is held as, in identifier order."
   @spec held([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Ecto.UUID.t()]}
   def held(work_ids) do
     found =
@@ -67,11 +46,7 @@ defmodule Pluteus.Bulk do
     Map.new(work_ids, &{&1, Map.get(found, &1, [])})
   end
 
-  @doc """
-  What the household knows of each work's bytes, as `Pluteus.Assets.standing/2` says it
-  for the assets its editions hold, or `:checking` where a check of any of them is
-  waiting or running. Nil for a work holding no bytes.
-  """
+  @doc "What the household knows of each work's bytes."
   @spec standing([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => map() | :checking | nil}
   def standing(work_ids) do
     assets = assets(work_ids)
@@ -84,9 +59,7 @@ defmodule Pluteus.Bulk do
     end)
   end
 
-  @doc """
-  The assets each work's held editions carry.
-  """
+  @doc "The assets each work's held editions carry."
   @spec assets([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [Ecto.UUID.t()]}
   def assets(work_ids) do
     held = held(work_ids)
@@ -102,10 +75,7 @@ defmodule Pluteus.Bulk do
     end)
   end
 
-  @doc """
-  How the maker of the works given is named, by the category they share: the registry's
-  words for it, or why it cannot be named for them.
-  """
+  @doc "How the maker of the works given is named, by the category they share."
   @spec maker([Ecto.UUID.t(), ...]) ::
           {:ok, map()} | {:refused, :several_kinds | :unkinded | {:no_maker, String.t()}}
   def maker(work_ids) do
@@ -127,10 +97,7 @@ defmodule Pluteus.Bulk do
     end
   end
 
-  @doc """
-  Who is credited in force in a role on each of the works given that has anyone, by the
-  names they are known by.
-  """
+  @doc "Who is credited in a role on each of the works given, by the names they are known by."
   @spec named([Ecto.UUID.t()], atom(), Profile.t()) :: %{Ecto.UUID.t() => [String.t()]}
   def named(work_ids, role, %Profile{} = profile) do
     credits =
@@ -148,19 +115,13 @@ defmodule Pluteus.Bulk do
     |> Enum.group_by(&elem(&1, 0), fn {_work, agent} -> names[agent].nomen_string end)
   end
 
-  @doc """
-  The date each work is dated by, as stated, for those with one.
-  """
+  @doc "The date each work is dated by, as stated, for those with one."
   @spec dates([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => String.t()}
   def dates(work_ids) do
     for work <- work_ids, date = Corrections.date(work), into: %{}, do: {work, date}
   end
 
-  @doc """
-  Raises the two works given as a pair a member proposes (spec-03 §8.3), between the one
-  edition each is held as. A work held as no edition, or as several, does not say which
-  of its editions the pair is about, and is refused saying which.
-  """
+  @doc "Raises the two works given as a pair a member proposes, between the one edition each is held as."
   @spec propose(Ecto.UUID.t(), [Ecto.UUID.t()]) ::
           {:ok, Ecto.UUID.t()}
           | {:error,
@@ -186,11 +147,7 @@ defmodule Pluteus.Bulk do
     end)
   end
 
-  @typedoc """
-  A change made to several at once, as the surface it was made from offers to undo it:
-  who made it and when, what it said, the works it was made to in the order they were
-  given, and whether it can still be undone — or which work stops it.
-  """
+  @typedoc "A change made to several works at once, with whether it can still be undone."
   @type change :: %{
           id: Ecto.UUID.t(),
           made_by: Ecto.UUID.t(),
@@ -200,14 +157,7 @@ defmodule Pluteus.Bulk do
           standing: :undoable | {:changed_since, Ecto.UUID.t()} | {:gone, Ecto.UUID.t()}
         }
 
-  @doc """
-  Names who made each of the works given, in the role their category credits a maker in,
-  replacing what the household said of each before. An agent with no identifier is one
-  the household names for the first time, made by placement's own rule.
-
-  The change is kept against `address`, the surface it was made from, and answered by its
-  identifier, which is what undoing it takes (`undo/2`).
-  """
+  @doc "Names who made each of the works given, replacing what the household said of each before."
   @spec name_maker(
           Ecto.UUID.t(),
           [Ecto.UUID.t(), ...],
@@ -222,8 +172,6 @@ defmodule Pluteus.Bulk do
     {:ok, %{role: role}} = maker(work_ids)
     held = held(work_ids)
 
-    # A maker is credited on the work, so the edition plays no part in it; the first held
-    # is passed where the correction asks for one, and none where nothing is held.
     all_or_nothing(
       principal_id,
       address,
@@ -232,19 +180,7 @@ defmodule Pluteus.Bulk do
     )
   end
 
-  @doc """
-  Puts back what a change to several at once replaced, as the household said it before:
-  each field recorded again, or withdrawn where the household said nothing of it and the
-  tags' value was in force. Who undid it, and when, is kept with it.
-
-  All of it or none of it. A field that says something other than what the change left
-  it saying was changed since, by someone, and undoing over that would discard their
-  change unseen; a work recycled or purged since is not the work the change was made to.
-  Either refuses the undo naming the work, and nothing is put back. A change is undone
-  once, and a second undoing of it is refused.
-
-  Answers the works put back, in the order the change was made to them.
-  """
+  @doc "Puts back what a change to several at once replaced, as the household said it before."
   @spec undo(Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, [Ecto.UUID.t(), ...]}
           | {:error, :undone | {:changed_since, Ecto.UUID.t()} | {:gone, Ecto.UUID.t()}}
@@ -254,7 +190,6 @@ defmodule Pluteus.Bulk do
     end)
   end
 
-  # The kept change is locked first, so two members undoing it at once undo it once.
   defp undone!(principal_id, change_id) do
     change = Repo.one!(from c in Change, where: c.id == ^change_id, lock: "FOR UPDATE")
 
@@ -281,10 +216,7 @@ defmodule Pluteus.Bulk do
   defp put_back!(principal_id, %{work: work, edition: edition, field: field, before: before}),
     do: {:ok, _fields} = Corrections.record(principal_id, work, edition, %{field => before})
 
-  @doc """
-  The changes made to several at once from the surface at `address` that are not undone,
-  newest first, at most `limit` of them, each saying whether it can still be undone.
-  """
+  @doc "The changes made to several at once from the surface at `address` that are not undone."
   @spec made_at(String.t(), pos_integer()) :: [change()]
   def made_at(address, limit) do
     Repo.all(
@@ -307,9 +239,6 @@ defmodule Pluteus.Bulk do
     end)
   end
 
-  # The first work, in the order the change was made to them, that stops it being undone:
-  # one recycled or purged since, or one whose field says something other than what the
-  # change left it saying.
   defp undoable(fields) do
     works = fields |> Enum.map(& &1.work) |> Enum.uniq()
 
@@ -328,8 +257,6 @@ defmodule Pluteus.Bulk do
     end)
   end
 
-  # A kept field reads back as the JSON it was stored as, and is read into the form
-  # `Corrections.household_said/3` answers, so the two compare as they did when it was made.
   defp field(%{"work" => work, "edition" => edition, "field" => field} = kept) do
     %{
       work: work,
@@ -349,14 +276,7 @@ defmodule Pluteus.Bulk do
   defp said(%{"field" => field, "value" => value}),
     do: %{field: String.to_existing_atom(field), value: value}
 
-  @doc """
-  Dates each edition the works given are held as, replacing what the household said of
-  each before. A date in no form a date is stated in is refused before anything is
-  written.
-
-  The change is kept against `address`, the surface it was made from, and answered by its
-  identifier, which is what undoing it takes (`undo/2`).
-  """
+  @doc "Dates each edition the works given are held as, replacing what the household said of each before."
   @spec set_date(Ecto.UUID.t(), [Ecto.UUID.t(), ...], String.t(), String.t()) ::
           {:ok, Ecto.UUID.t()} | {:error, term()}
   def set_date(principal_id, work_ids, date, address) do
@@ -384,8 +304,6 @@ defmodule Pluteus.Bulk do
     end
   end
 
-  # Each correction runs inside this transaction, so a refusal rolls back the whole
-  # selection. What each field said before and after is read inside the same transaction.
   defp all_or_nothing(principal_id, address, said, corrections) do
     Actor.as(principal_id, fn ->
       Repo.transaction(fn ->
@@ -423,9 +341,7 @@ defmodule Pluteus.Bulk do
 
   defp said(field, work, edition), do: Corrections.household_said(field, work, edition)
 
-  @doc """
-  Puts the works given in a set, or in a new one named as given.
-  """
+  @doc "Puts the works given in a set, or in a new one named as given."
   @spec add_to_set(Ecto.UUID.t(), {:set, Ecto.UUID.t()} | {:new, String.t()}, [Ecto.UUID.t()]) ::
           {:ok, map()} | {:error, term()}
   def add_to_set(principal_id, {:set, set_id}, work_ids),
@@ -437,10 +353,7 @@ defmodule Pluteus.Bulk do
     end
   end
 
-  @doc """
-  Checks the bytes of every file the works given are held in, now. Answers how many
-  files were queued.
-  """
+  @doc "Checks the bytes of every file the works given are held in, now."
   @spec verify([Ecto.UUID.t()]) :: non_neg_integer()
   def verify(work_ids) do
     ids = work_ids |> assets() |> Map.values() |> List.flatten()
