@@ -24,7 +24,7 @@ defmodule Pluteus.Matching.GeocodingTest do
 
   @t0 ~U[2026-11-07 12:00:00.000000Z]
 
-    @here [
+  @here [
     {0x0001, :ascii, "N"},
     {0x0002, :rational, [{42, 1}, {57, 1}, {4824, 100}]},
     {0x0003, :ascii, "W"},
