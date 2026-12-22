@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.AffectsTest do
-  @moduledoc """
-  What a finding is about, brought back to something a person can recognise and open.
-  """
+  @moduledoc "What a finding is about, as a holding, a file, a corpus or an artist a person can open."
 
   use Pluteus.DataCase, async: true
 
@@ -79,7 +77,6 @@ defmodule Pluteus.Ingest.AffectsTest do
     assert {:holding, work_of(other)} in affected
   end
 
-  # An acquisition taken as adopted in a library root: the root is what Affects reads.
   test "a file in a library root is said by its path there, beside the holding it became",
        %{inbox: inbox} do
     [placed, loose] =
