@@ -1,34 +1,7 @@
 defmodule Pluteus.Ingest.Plexmatch do
-  @moduledoc """
-  A match file that names a show and says which of its episodes each file is.
+  @moduledoc "A match file that names a show and says which of its episodes each file is."
 
-  The format is a media manager's, like a cue sheet, and `Pluteus.Ingest.Cue` is its
-  sibling here: lines of `Field: value`, where one field repeats and carries a member.
-
-      Title: King of the Hill
-      Year: 1997
-      TvdbId: 73903
-      Episode: S14E01: Season 14/King of the Hill - S14E01 - Return of the King.mkv
-
-  An `Episode` line names a file **by path relative to the directory the match file sits
-  in**, so one document at the top of a show covers every season under it. Its season and
-  episode are the ones the line states, and a line stating a season and no episode states
-  only the season.
-
-      Episode: SP07: Specials/Overlord - S00E07.mkv
-      Episode: S03E18-E19-E20-E21: Season 3/Sozin's Comet.mkv
-
-  `SP` numbers a special, which is an episode of season 0. A line numbering several
-  episodes names one file holding all of them, and states the first of them as its
-  episode.
-
-  A line that is not of this shape is not a member. A file the document does not name is
-  one the document says nothing about.
-  """
-
-  @typedoc """
-  What a match file states: its own fields, and the member each `Episode` line names.
-  """
+  @typedoc "What a match file states."
   @type t :: %{
           fields: %{String.t() => String.t()},
           members: [
@@ -40,11 +13,7 @@ defmodule Pluteus.Ingest.Plexmatch do
           ]
         }
 
-  @doc """
-  Reads a match file.
-
-  A file with none of this shape reads as no fields and no members.
-  """
+  @doc "Reads a match file, which may carry no fields and no members."
   @spec read(binary()) :: t()
   def read(bytes) when is_binary(bytes) do
     stated =
@@ -64,11 +33,7 @@ defmodule Pluteus.Ingest.Plexmatch do
     end)
   end
 
-  @doc """
-  Which member of a match file names the given path, or nil.
-
-  The path is relative to the match file's own directory.
-  """
+  @doc "Which member of a match file names the given path, or nil."
   @spec member_at(t(), String.t()) :: map() | nil
   def member_at(%{members: members}, path) do
     Enum.find(members, &(String.downcase(&1.path) == String.downcase(path)))
@@ -83,7 +48,6 @@ defmodule Pluteus.Ingest.Plexmatch do
     end
   end
 
-  # An episode line carries a member: `S14E01: <path>`.
   defp named("episode", rest), do: member(rest)
   defp named("", _rest), do: nil
   defp named(name, value), do: {:field, {name, value}}
@@ -109,8 +73,6 @@ defmodule Pluteus.Ingest.Plexmatch do
     end
   end
 
-  # A line stating a season and no episode states only the season. An empty episode
-  # capture is read as nil.
   defp numeral(""), do: nil
   defp numeral(digits), do: String.to_integer(digits)
 end
