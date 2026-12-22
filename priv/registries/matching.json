@@ -24,13 +24,15 @@
     "musicbrainz_disc": {
       "level": "medium_manifestation",
       "several": false,
-      "syntax": "discid"    },
+      "syntax": "discid"
+    },
     "musicbrainz_track": { "level": "track_manifestation", "several": false, "syntax": "uuid" },
     "musicbrainz_artist": { "level": "agent", "several": false, "syntax": "uuid", "issued_by": "MusicBrainz" },
     "isrc": {
       "level": "expression",
       "several": true,
-      "syntax": "isrc"    },
+      "syntax": "isrc"
+    },
     "iswc": { "level": "work", "several": false, "check": "mod10" },
     "discogs_master": { "level": "aggregating_work", "several": false },
     "discogs_release": { "level": "release_manifestation", "several": false },
@@ -41,7 +43,8 @@
     "isbn": {
       "level": "manifestation",
       "several": false,
-      "check": "isbn"    },
+      "check": "isbn"
+    },
     "geonames": { "level": "place", "several": false },
     "imdb_title": {
       "level": "work",
@@ -59,7 +62,8 @@
         "short": "work",
         "video": "work",
         "videoGame": "work"
-      }    },
+      }
+    },
     "imdb_name": { "level": "agent", "several": false, "issued_by": "IMDb" },
     "gcd_series": { "level": "serial_work", "several": false },
     "gcd_issue": { "level": "manifestation", "several": false },
@@ -96,7 +100,8 @@
         "verified_by": "sha256",
         "checksums": "SHA256SUMS",
         "stated_by": "pointer",
-        "every_months": 1      },
+        "every_months": 1
+      },
       "keys": {
         "tags": {
           "musicbrainz_recording": ["musicbrainz_trackid", "musicbrainz track id"],
@@ -164,7 +169,8 @@
         "checksums": "ol_dump_{stated_on}_files.xml",
         "stated_by": "redirect",
         "redirect": "https://openlibrary.org/data/ol_dump_editions_latest.txt.gz",
-        "every_months": 1      },
+        "every_months": 1
+      },
       "keys": {
         "formats": ["fmt/483"],
         "companions": ["metadata.opf"],
@@ -191,13 +197,15 @@
         "files": ["allCountries.zip", "admin1CodesASCII.txt", "admin2Codes.txt", "countryInfo.txt"],
         "verified_by": "size",
         "stated_by": "last_modified",
-        "every_months": 1      },
+        "every_months": 1
+      },
       "reverse_geocoding": {
         "answering_codes": ["PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLA5", "PPLC", "PPLG", "PPLF", "PPLL", "PPLR", "PPLS", "STLMT"],
         "locality_accuracy_metres": 100,
         "locality_within_metres": 5000,
         "agreeing_places": 5,
-        "nearby_within_metres": 50000      }
+        "nearby_within_metres": 50000
+      }
     },
     "imdb": {
       "name": "IMDb",
@@ -219,7 +227,8 @@
         "part_size": 8388608,
         "stated_by": "header",
         "header": "x-amz-meta-run-date",
-        "every_months": 1      },
+        "every_months": 1
+      },
       "keys": {
         "match_file_series": "imdbid"
       }
