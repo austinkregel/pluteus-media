@@ -1,18 +1,5 @@
 defmodule PluteusWeb.Surfaces.Agent do
-  @moduledoc """
-  An agent's page ([spec-10] §8.4): an artist, a person or a group, and the body of work
-  the household holds of theirs.
-
-  The bands in their order — what kind of agent this is and by which names, Play and
-  Shuffle across everything that plays, the photograph's place, the facts of the whole
-  body of work, the holdings grouped by what each is, the holdings beside them, and what
-  the household has written
-  — with the photograph placed beside the first three by the grid, not by the document.
-
-  Each holding links to the surface it is presented on, and says on itself what the
-  household knows of its bytes (§16.2) and whether it is what is playing, so neither has
-  to be found by opening it.
-  """
+  @moduledoc "An agent's page: an artist, a person or a group, and the body of work the household holds of theirs."
 
   use PluteusWeb, :html
 
@@ -85,8 +72,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §8.4's band 1: what kind of agent, the name, every other name it carries, and where
-  # the name it is headed by came from, correctable where it is shown (§15.1).
   attr :name, :string, required: true
   attr :page, :map, required: true
   attr :naming, :boolean, required: true
@@ -178,8 +163,6 @@ defmodule PluteusWeb.Surfaces.Agent do
 
       <p :if={@named} id="agent-named" class="text-body-sm text-on-surface-muted">{@named}</p>
 
-      <%!-- spec-03 §8.3: a decision that two records are one agent is a fact about this
-            one, changed where it is shown ([spec-10] §15.4). --%>
       <div
         :for={card <- @decisions}
         id={"agent-decided-#{card.id}"}
@@ -219,19 +202,12 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  @doc """
-  The word an agent's kind is said by.
-
-  A clause per agent kind spec-01 §3.1 names, with no catch-all.
-  """
+  @doc "The word an agent's kind is said by."
   @spec kind_word(:artist | :person | :collective_agent) :: String.t()
   def kind_word(:artist), do: "Artist"
   def kind_word(:person), do: "Person"
   def kind_word(:collective_agent), do: "Group"
 
-  # §8.4's band 2: everything of theirs that plays, from the oldest, or all of it shuffled,
-  # where anything of theirs plays (§17.2); and the way to say this record and another are
-  # one agent, which every agent has.
   attr :page, :map, required: true
   attr :name, :string, required: true
   attr :same_agent, :map, default: nil
@@ -283,8 +259,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # The finder: each offer raises the pair and opens its card on the findings surface,
-  # where which name the one agent keeps is decided.
   attr :same_agent, :map, required: true
   attr :name, :string, required: true
   attr :noun, :string, required: true
@@ -305,8 +279,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §8.4's band 3. Nothing the deployment runs looks for a photograph of an agent. The
-  # place says so in words (§5.3).
   defp photograph(assigns) do
     ~H"""
     <div
@@ -323,8 +295,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §8.4's band 4 for a body of work: how many of each kind, the years it spans, how long
-  # it all runs, and what the household does not know to be intact (§16.2, §16.3).
   attr :page, :map, required: true
 
   defp facts(assigns) do
@@ -423,8 +393,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §8.4's band 5: one grid per kind of holding, each holding a door to the surface it is
-  # presented on.
   attr :group, :map, required: true
   attr :pictures, :map, required: true
   attr :order, :atom, required: true
@@ -489,8 +457,6 @@ defmodule PluteusWeb.Surfaces.Agent do
           <span class="flex flex-col items-center gap-2">
             <.icon :if={@mark} name={@mark.glyph} class={Picture.hue(@mark.class)} />
             <.icon :if={!@mark} name="state-not-yet-examined" class="text-on-surface-muted" />
-            <%!-- Only where no cover is held beside it: one held and still being made is
-                  said by the picture's own marker. --%>
             <span :if={!@picture} class="flex items-center gap-1 text-caption text-on-surface-muted">
               <.icon name="state-not-held-micro" /> Cover art not held
             </span>
@@ -516,7 +482,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §16.3: a holding not known to be intact says so on itself. A sound one carries nothing.
   attr :standing, :map, required: true
 
   defp standing_badge(%{standing: %{state: :verified}} = assigns), do: ~H""
@@ -541,11 +506,6 @@ defmodule PluteusWeb.Surfaces.Agent do
     """
   end
 
-  # §8.4's band 6: a door to the holdings beside these ones, each saying how many others it
-  # leads to. Absent where nothing is beside them.
-  #
-  # An artist's other groups are those MusicBrainz has narrowed it to. An artist nothing
-  # has narrowed is shown with the door shut, and why.
   attr :connections, :list, required: true
   attr :kind, :atom, required: true
 
@@ -609,8 +569,6 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp shown(%{axis: "arrived", value: day}),
     do: Calendar.strftime(Date.from_iso8601!(day), "%-d %B %Y")
 
-  # §8.4's band 7: what members of the household have written, attributed to who wrote it,
-  # and the invitation to write where nothing has been.
   attr :notes, :list, required: true
   attr :kind, :atom, required: true
   attr :writing, :boolean, required: true
@@ -711,7 +669,6 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp spanned({same, same}), do: "#{same}"
   defp spanned({from, to}), do: "#{from}–#{to}"
 
-  # How long all of it runs, in the largest two units a person reads it in.
   defp running(ms) do
     minutes = div(ms, 60_000)
     {days, hours, rest} = {div(minutes, 1440), div(rem(minutes, 1440), 60), rem(minutes, 60)}
