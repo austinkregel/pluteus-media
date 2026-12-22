@@ -36,8 +36,7 @@ defmodule PluteusWeb.Layouts do
         phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        Reconnecting
-        <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
+        Reconnecting <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
       </.flash>
 
       <.flash
@@ -48,8 +47,7 @@ defmodule PluteusWeb.Layouts do
         phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        Reconnecting
-        <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
+        Reconnecting <.icon name="hero-arrow-path-micro" class="ms-1 motion-safe:animate-spin" />
       </.flash>
     </div>
     """
