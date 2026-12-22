@@ -1,8 +1,5 @@
 defmodule Pluteus.ExifTest do
-  @moduledoc """
-  What a still image's EXIF states about where it was taken (spec-05 §9.7), and the
-  difference between an image that states nothing and one whose statement was lost.
-  """
+  @moduledoc "A still image's EXIF position, and the difference between none and unreadable."
 
   use ExUnit.Case, async: true
 
@@ -10,8 +7,6 @@ defmodule Pluteus.ExifTest do
 
   alias Pluteus.Exif
 
-  # 42° 57' 48.24" N, 85° 40' 5.16" W, as a camera writes it: three rationals and a
-  # reference letter each.
   @latitude [{0x0001, :ascii, "N"}, {0x0002, :rational, [{42, 1}, {57, 1}, {4824, 100}]}]
   @longitude [{0x0003, :ascii, "W"}, {0x0004, :rational, [{85, 1}, {40, 1}, {516, 100}]}]
   @accuracy [{0x001F, :rational, [{5, 1}]}]
@@ -71,7 +66,6 @@ defmodule Pluteus.ExifTest do
     end
 
     test "a measurement the device marked void" do
-      # GPSStatus V: the receiver had no fix, and whatever coordinate follows is not one.
       void = [{0x0009, :ascii, "V"} | @latitude ++ @longitude]
       assert Exif.position(located_jpeg(void)) == :none
     end
@@ -112,7 +106,6 @@ defmodule Pluteus.ExifTest do
     end
 
     test "a block pointing past the bytes that were read" do
-      # The GPS block's offset survives in IFD0 but the block itself is gone.
       <<0xFF, 0xD8, 0xFF, 0xE1, _length::16, "Exif", 0, 0, tiff::binary>> =
         located_jpeg(@latitude ++ @longitude)
 
