@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.ApplyPositions do
-  @moduledoc """
-  One pass of spec-05 §7's apply stage for photographs: every resolved position writes the
-  place it supports as its work's place of capture, and raises the finer one.
-  """
+  @moduledoc "One pass of the apply stage for photographs."
 
   use Oban.Worker,
     queue: :matching,
