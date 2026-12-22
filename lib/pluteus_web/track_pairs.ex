@@ -1,16 +1,5 @@
 defmodule PluteusWeb.TrackPairs do
-  @moduledoc """
-  The tracks a song's page offers as the same as one of its own, for a person to raise the
-  pair and decide it on the findings surface (spec-03 §8.3, [spec-10] §15.4).
-
-  A pair of holdings is two tracks. Every level of sameness is reached from a track: the
-  song it is of, the recording, the edition and the file. The page pairs a track of the
-  recording that plays with a track found by what a person types.
-
-  What is typed reaches songs the way a search does (`Pluteus.Browse.Search.works/2`): by a
-  song's own names and by the names of whoever is credited on it. Each song reached offers
-  every track it is held as, said by who performs it and where it is held.
-  """
+  @moduledoc "The tracks a song's page offers as the same as one of its own."
 
   import Ecto.Query, only: [from: 2]
 
@@ -29,27 +18,15 @@ defmodule PluteusWeb.TrackPairs do
   alias Pluteus.Repo
   alias PluteusWeb.Words
 
-  # Most offers made for one typed term.
   @offered 8
 
-  @doc """
-  The tracks the recording that plays is held as, each said by where it is held: the side
-  of the pair this page is. A recording held on two releases is one recording held twice,
-  and which of the two a pair is about decides what deciding it at the level of an edition
-  or a file joins. The page asks which is meant.
-  """
+  @doc "The tracks the playing recording is held as, each said by where it is held."
   @spec own(map()) :: [%{id: Ecto.UUID.t(), said: String.t()}]
   def own(%{playing: %{places: places}}) do
     for place <- places, do: %{id: place.song.id, said: where(place.song, place.album)}
   end
 
-  @doc """
-  The tracks offered for what was typed, other than this song's own `own` tracks: at most
-  as many as a finder offers, each with the reason it cannot be raised against `this`
-  where a decision about the two already stands. Nothing typed offers nothing.
-
-  Answers the offers and how many tracks were found in all.
-  """
+  @doc "The tracks offered for what was typed, other than the song's own tracks."
   @spec offers(Ecto.UUID.t() | nil, [Ecto.UUID.t()], String.t(), Profile.t()) ::
           {[map()], non_neg_integer()}
   def offers(this, own_ids, typed, %Profile{} = profile) do
@@ -72,9 +49,7 @@ defmodule PluteusWeb.TrackPairs do
     end
   end
 
-  @doc """
-  What the finder says it found, which is also what the page announces.
-  """
+  @doc "What the finder says it found."
   @spec found_said(String.t(), [map()], non_neg_integer()) :: String.t()
   def found_said("", _offers, _total), do: ""
   def found_said(found, [], 0), do: "No other track matches “#{Words.isolated(found)}”"
@@ -86,8 +61,6 @@ defmodule PluteusWeb.TrackPairs do
   def found_said(_found, offers, total),
     do: "#{Words.capitalized(Words.number(length(offers)))} of #{Words.number(total)} tracks"
 
-  # The songs a term reaches, in §6.4's order: works of the musical type that are not
-  # releases, which is what `SongPage.drawn?/1` presents.
   defp songs(typed, profile) do
     categories =
       for category <- WorkTypes.categories(),
@@ -140,8 +113,6 @@ defmodule PluteusWeb.TrackPairs do
   defp where(%{track: nil}, album), do: "On #{Words.isolated(album.name)}"
   defp where(song, album), do: "On #{Words.isolated(album.name)}, track #{song.track}"
 
-  # A pair already decided is offered as refused. Nothing is refused before this page's own
-  # track is chosen.
   defp refused(nil, _other), do: nil
 
   defp refused(this, other) do
