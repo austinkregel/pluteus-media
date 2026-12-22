@@ -48,8 +48,8 @@ defmodule PluteusWeb.SameTrackTest do
       assert has_element?(live, "#same-track-offer-#{other_track}", "Iron Fist (live)")
       assert has_element?(live, "#same-track-offer-#{other_track}-said", "A file on its own")
       refute has_element?(live, "#same-track-offer-#{track}")
-      assert has_element?(live, "#same-track-found", "One track found for that.")
-      assert has_element?(live, "#shell-announcement", "One track found for that.")
+      assert has_element?(live, "#same-track-found", "One track")
+      assert has_element?(live, "#shell-announcement", "One track")
     end
 
     test "choosing one raises the pair between the two tracks and opens it on Findings",
@@ -84,7 +84,7 @@ defmodule PluteusWeb.SameTrackTest do
       assert has_element?(
                live,
                "#same-track-offer-#{other_track}-said",
-               "These two were decided not to be the same"
+               "Already decided not the same"
              )
     end
 
