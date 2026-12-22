@@ -1,12 +1,5 @@
 defmodule PluteusWeb.Standing do
-  @moduledoc """
-  What the household knows of a holding's bytes, as one badge ([spec-10] §16.2, §16.3):
-  intact, not known to be intact, damaged, or being checked now.
-
-  Not knowing is a third state and is never drawn as sound (§16.3). *Unverified* takes an
-  outline and its own glyph. Damage leads to the findings surface. *Checking* is a check
-  waiting or running; what it finds replaces the badge when it finishes.
-  """
+  @moduledoc "What the household knows of a holding's bytes, as one badge."
 
   use PluteusWeb, :html
 
