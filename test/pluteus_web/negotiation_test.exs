@@ -1,11 +1,5 @@
 defmodule PluteusWeb.NegotiationTest do
-  @moduledoc """
-  One address, two representations: spec-07 §4.1 and criterion 24, spec-10 §10.1 and
-  §9.1.
-
-  §4.1 negotiates on the presence of `text/html` and not on a preference list, so a
-  request that only accepts `*/*` is not answered with the interface.
-  """
+  @moduledoc "One address answering as a representation or as the interface."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -35,7 +29,6 @@ defmodule PluteusWeb.NegotiationTest do
 
   defp asking(conn), do: conn |> through_proxy(@subject) |> put_req_header("accept", "text/html")
 
-  # One of each selector type, carrying every column its basis names.
   defp sample(type) do
     values = %{
       "start_ms" => 140_500,
@@ -76,9 +69,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ "Kind of Blue"
     end
 
-    test "presence decides, not preference", %{conn: conn, work: work} do
-      # A client naming JSON first and HTML at q=0.1 has still named text/html. §4.1 makes
-      # that the whole test, so a quality ordering cannot change the answer.
+    test "spec-07 §4.1 presence decides, not preference", %{conn: conn, work: work} do
       assert conn
              |> put_req_header("accept", "application/json, text/html;q=0.1")
              |> get("/works/#{work.id}")
@@ -114,12 +105,8 @@ defmodule PluteusWeb.NegotiationTest do
                "Kind of Blue"
     end
 
-    test "a parameter naming no selector dimension reaches the deep link as nothing", %{
-      conn: conn,
-      expression: expression
-    } do
-      # §4.1 requires a selector parser ignore it, so `_format` must not make the request
-      # malformed the way an unreadable selector would.
+    test "spec-07 §4.1 a parameter naming no selector dimension reaches the deep link as nothing",
+         %{conn: conn, expression: expression} do
       assert conn
              |> get("/expressions/#{expression.id}", %{"_format" => "html"})
              |> html_response(200)
@@ -127,10 +114,7 @@ defmodule PluteusWeb.NegotiationTest do
   end
 
   describe "spec-10 §9.1. Which kinds have an interface page" do
-    test "the kinds that negotiate are the ones §9.1 names" do
-      # §9.1 names agents, not the kinds an agent may be. There are three: a person, a
-      # collective agent, and an artist, which spec-01 §3.1 makes an agent of an undetermined
-      # one of the two.
+    test "the kinds that negotiate are the ones §9.1 names, artist included per spec-01 §3.1" do
       negotiating = Native.paths() |> Map.keys() |> Enum.filter(&Native.negotiates?/1)
 
       assert Enum.sort(negotiating) ==
@@ -142,8 +126,6 @@ defmodule PluteusWeb.NegotiationTest do
       conn: conn,
       work: work
     } do
-      # A nomen is one of the three §9.1 excludes. It stays reachable as JSON whatever was
-      # asked for.
       %{"nomens" => %{"value" => [nomen | _rest]}} =
         conn |> get("/works/#{work.id}") |> json_response(200)
 
@@ -163,8 +145,6 @@ defmodule PluteusWeb.NegotiationTest do
 
   describe "spec-10 §10.1. One address" do
     test "a refusal is the same refusal whatever was asked for" do
-      # Only the live branch forks. An identifier that names nothing is a 404 with the problem
-      # document.
       for accept <- ["text/html", "application/json"] do
         conn =
           build_conn()
@@ -191,8 +171,6 @@ defmodule PluteusWeb.NegotiationTest do
 
   describe "spec-10 §4.4. A surface is declared and is not inferred" do
     test "an undetermined surface is asked about before anything is rendered", %{work: work} do
-      # §4.4 leaves an undeclared surface undetermined and has the deployment ask rather
-      # than choose.
       conn = build_conn() |> asking() |> get("/works/#{work.id}")
 
       assert redirected_to(conn) == "/surface?return_to=%2Fworks%2F#{work.id}"
@@ -205,8 +183,6 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "the representation is served whether or not a surface is declared", %{work: work} do
-      # The declaration governs how something is drawn, so it has nothing to say about a
-      # request that asked for the representation.
       assert build_conn()
              |> through_proxy(@subject)
              |> get("/works/#{work.id}")
@@ -233,8 +209,6 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "a return_to naming somewhere else is not followed", %{conn: conn} do
-      # A question that sends someone off this deployment on being answered is an open
-      # redirect.
       conn = post(conn, "/surface", %{"distance" => "near", "return_to" => "//example.test/x"})
 
       assert redirected_to(conn) == "/example.test/x"
@@ -249,7 +223,6 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "the script names no default for the surface", %{conn: conn} do
-      # A default in the script is the interface choosing a surface, which §4.4 forbids.
       html = conn |> get("/design") |> html_response(200)
 
       refute html =~ "distance: \"near\""
@@ -257,7 +230,6 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "the control declares against the one address the declaration has", %{conn: conn} do
-      # §4.4 gives the declaration one path and a modifier is a parameter of it.
       html = conn |> get("/design") |> html_response(200)
 
       assert html =~ ~s|fetch("/surface", {|
@@ -265,8 +237,6 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "the control returns to the surface with its narrowing", %{conn: conn} do
-      # A narrowing lives in the query, so a return carrying the path alone answers a
-      # declaration made from a narrowed surface by discarding the narrowing.
       html = conn |> get("/design") |> html_response(200)
 
       assert html =~ "return_to: location.pathname + location.search"
@@ -334,9 +304,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ ComposedName.noun(:expression)
     end
 
-    test "a region with nothing to place it against says so", %{conn: conn} do
-      # §10.3: the surface says the link pointed somewhere it cannot show. A page selector
-      # needs a page count nothing has recorded.
+    test "§10.3 a region with nothing to place it against says so", %{conn: conn} do
       {:ok, %{res: manifestation}} = Catalog.create_named_res(:manifestation, "A scan")
 
       html =
@@ -360,7 +328,6 @@ defmodule PluteusWeb.NegotiationTest do
     end
 
     test "every selector type the model admits has words" do
-      # A type with none raises.
       for type <- Address.selector_types() do
         assert is_binary(EntityLive.said_region(sample(type)))
       end
@@ -368,13 +335,10 @@ defmodule PluteusWeb.NegotiationTest do
   end
 
   describe "spec-10 §8.4's band 2. One primary action, and the alternatives" do
-    test "the action is disabled and carries a description saying why", %{
+    test "§17.3 the action is disabled and carries a description saying why", %{
       conn: conn,
       work: work
     } do
-      # §17.3: a control for an affordance that does not exist is rendered disabled and
-      # carries a description saying why. This work is described and no file of it is held,
-      # so there is nothing to open even before asking whether anything could open it.
       html = conn |> put_req_header("accept", "text/html") |> get("/works/#{work.id}")
       html = html_response(html, 200)
 
@@ -384,9 +348,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ ~r/id="entity-action-why"[^>]*>\s*No file\s*</
     end
 
-    test "the count of alternatives is stated and reaches the list", %{conn: conn, work: work} do
-      # §8.1: the alternatives "MUST be reachable in one action from the same place, and that
-      # action MUST state how many there are". The list is band 5's.
+    test "§8.1 the count of alternatives is stated and reaches the list", %{conn: conn, work: work} do
       {:ok, %{manifestation: manifestation}} =
         Catalog.add_manifestation(hd(Catalog.expressions_of(work.id)).id, "An edition")
 
@@ -399,7 +361,6 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ "1 other version"
       assert html =~ ~s(href="#entity-band-5")
 
-      # Nothing tells the two apart, so the page says the first plays and why.
       assert html =~ "2 alike · first plays"
       refute html =~ "nobody has chosen"
     end
@@ -483,25 +444,20 @@ defmodule PluteusWeb.NegotiationTest do
   end
 
   describe "spec-10 §8.4. The page's bands" do
-    test "band 1 says what kind of thing this is, and not in the model's words", %{
+    test "§8.5 band 1 says what kind of thing this is, and not in the model's words", %{
       conn: conn,
       work: work
     } do
       html = conn |> put_req_header("accept", "text/html") |> get("/works/#{work.id}")
       html = html_response(html, 200)
 
-      # §8.5 forbids the model's vocabulary as a heading or a label. The noun comes from
-      # `ComposedName`, which is where the interface's own words for a kind live.
       assert html =~ ComposedName.noun(:work)
     end
 
-    test "an absent field is said in words where its value would have gone", %{
+    test "§5.2 an absent field is said in words where its value would have gone", %{
       conn: conn,
       expression: expression
     } do
-      # §5.1: the catalog is mostly holes, and §5.2 requires a surface distinguish the
-      # eight states. Rendering an absence as emptiness is what reaches assistive
-      # technology as nothing at all.
       html =
         conn
         |> put_req_header("accept", "text/html")
@@ -511,9 +467,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ "not yet examined"
     end
 
-    test "the live region is rendered and empty, once, in the chrome", %{conn: conn, work: work} do
-      # §17.7: "Live regions MUST be rendered unconditionally and empty, and messages
-      # inserted into them." The region is rendered in the chrome, once per document.
+    test "§17.7 the live region is rendered and empty, once, in the chrome", %{conn: conn, work: work} do
       html =
         conn
         |> put_req_header("accept", "text/html")
@@ -528,13 +482,11 @@ defmodule PluteusWeb.NegotiationTest do
       assert regions == 1, "#{regions} live regions on one document"
     end
 
-    test "every link carries a stable identity derived from what it points at", %{
+    test "§17.7 every link carries a stable identity derived from what it points at", %{
       conn: conn,
       work: work,
       expression: expression
     } do
-      # §17.7 requires it, because LiveView protects only a focused form input from a
-      # patch: a focused link is neither protected nor restored.
       html =
         conn
         |> put_req_header("accept", "text/html")
@@ -545,16 +497,12 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ ~s(href="/expressions/#{expression.id}")
     end
 
-    test "every absent state has words of its own, and no surface words one twice" do
-      # §5.2 requires a surface distinguish all of them, so no two share a phrase and none
-      # is left without one. A state with no words raises here.
+    test "§5.2 every absent state has words of its own, and no surface words one twice" do
       said = for state <- Field.absent_states(), do: Absence.words(to_string(state))
 
       assert length(said) == length(Field.absent_states())
       assert length(Enum.uniq(said)) == length(said)
 
-      # The words are one module's. This checks that the two sets agree, not only that each
-      # has words.
       assert Absence.states() == Enum.sort(Enum.map(Field.absent_states(), &to_string/1))
     end
   end
