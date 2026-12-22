@@ -1,18 +1,5 @@
 defmodule Pluteus.Matching.MusicKeys do
-  @moduledoc """
-  The identifiers a piece of music carries (spec-05 §9.1): MusicBrainz identifiers and
-  ISRCs in its tags, the recording identifier and ISRC an MP3 keeps in ID3 frames ffprobe
-  does not report, and the disc ID a cue sheet's table of contents hashes to.
-
-  Every one is an equality (§4.2): a value the holding carries, or computed from it by a
-  rule that admits no near miss. Where the registry records it, each is read to the form
-  its scheme defines and checked against it before it is used as a key (§4.4).
-
-  **What cannot be keyed is said, and never quietly dropped.** A value not of its
-  scheme's form is a finding (criterion 12). So is a scheme that allows one identifier at
-  a level carrying two different ones (§5.4, criterion 23): the evidence is contradictory,
-  and neither value is written. A tag that is there and unreadable is a finding too.
-  """
+  @moduledoc "The MusicBrainz identifiers, ISRCs and disc IDs a piece of music carries."
 
   alias Pluteus.DiscId
   alias Pluteus.Id3
@@ -27,10 +14,7 @@ defmodule Pluteus.Matching.MusicKeys do
   @typedoc "Why a holding's identifiers cannot be keyed, as a finding's kind and detail."
   @type unkeyable :: {String.t(), map()}
 
-  @doc """
-  The identifiers a holding's own tags and frames carry, by scheme, each scheme's values
-  distinct and in the form its scheme defines. A scheme it carries nothing for is absent.
-  """
+  @doc "The identifiers a holding's own tags and frames carry, by scheme, each distinct."
   @spec carried(Acquisition.t(), String.t()) ::
           {:ok, %{String.t() => [String.t()]}} | {:error, unkeyable()}
   def carried(%Acquisition{} = acquisition, location) do
@@ -57,11 +41,9 @@ defmodule Pluteus.Matching.MusicKeys do
     end
   end
 
-  # ffprobe joins a tag written twice with `;`.
   defp split(nil), do: []
   defp split(value), do: value |> String.split(";") |> Enum.map(&String.trim/1)
 
-  # An MP3's ID3 frames, read from the tag at the head of the file where it has one.
   defp frames(location, keys) do
     case Id3.tag_bytes(Storage.leading(location, 10)) do
       :none -> {:ok, %{}}
@@ -93,8 +75,6 @@ defmodule Pluteus.Matching.MusicKeys do
   defp id3_unreadable(unreadable),
     do: {"tags_unreadable", %{"tag" => "id3v2", "unreadable" => inspect(unreadable)}}
 
-  # Each value read to its scheme's form, then checked against it; and a scheme allowing
-  # one identifier at its level holding one.
   defp formed(scheme, values) do
     syntax = Registry.syntax!(scheme)
 
@@ -119,8 +99,6 @@ defmodule Pluteus.Matching.MusicKeys do
     end
   end
 
-  # A UUID's form is its lowercase hyphenated one. An ISRC is often displayed with hyphens
-  # (ISO 3901's `CC-XXX-YY-NNNNN`), which are not part of it.
   defp form(:uuid, value) do
     case Ecto.UUID.cast(String.downcase(value)) do
       {:ok, uuid} -> uuid
@@ -140,15 +118,7 @@ defmodule Pluteus.Matching.MusicKeys do
   @typedoc "A disc's table of contents and the ID it hashes to, or why there is none."
   @type disc :: {:ok, %{toc: DiscId.toc(), discid: String.t()}} | {:not_computable, term()}
 
-  @doc """
-  The disc a file and the cue sheet describing it make, where the file is a CD's audio
-  sample for sample and the sheet says enough for a table of contents (§9.1).
-
-  A file whose length is not a whole number of sectors is not a CD's audio sample for
-  sample, and is a finding: it says the rip is not what its cue sheet describes. Every
-  other reason there is no table of contents is a bound of what a cue sheet states, and
-  is answered as such.
-  """
+  @doc "The disc a file and its cue sheet make, where the file is a CD's audio."
   @spec disc(Acquisition.t(), Cue.t()) :: disc() | {:error, unkeyable()}
   def disc(%Acquisition{probe: probe}, %{tracks: tracks}) do
     %{disc: wanted} = Registry.keys!(@corpus)
@@ -172,7 +142,6 @@ defmodule Pluteus.Matching.MusicKeys do
     end
   end
 
-  # The file's length in samples, where its audio is what a CD holds.
   defp cd_samples(probe, wanted) do
     audio = probe |> Map.get("streams", []) |> Enum.find(&(&1["codec_type"] == "audio"))
 
@@ -187,8 +156,6 @@ defmodule Pluteus.Matching.MusicKeys do
     end
   end
 
-  # duration_ts counts the stream's time base; in samples, it is an exact number or the
-  # length is not one the stream states.
   defp samples(%{"duration_ts" => ticks, "time_base" => time_base}, rate)
        when is_integer(ticks) or is_binary(ticks) do
     ticks = if is_binary(ticks), do: String.to_integer(ticks), else: ticks
