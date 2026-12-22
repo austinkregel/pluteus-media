@@ -7,7 +7,7 @@ defmodule Pluteus.Matching.Registry do
 
   @doc "Every external identifier scheme the registry names."
   @spec schemes() :: [String.t()]
-  def schemes, do: "schemes" |> section() |> Map.delete("for") |> Map.keys() |> Enum.sort()
+  def schemes, do: "schemes" |> section() |> Map.keys() |> Enum.sort()
 
   @doc "A scheme's name, where the registry holds it."
   @spec scheme!(String.t()) :: String.t()
@@ -54,7 +54,7 @@ defmodule Pluteus.Matching.Registry do
 
   @doc "Every corpus the deployment holds."
   @spec corpora() :: [String.t()]
-  def corpora, do: "corpora" |> section() |> Map.delete("for") |> Map.keys() |> Enum.sort()
+  def corpora, do: "corpora" |> section() |> Map.keys() |> Enum.sort()
 
   @doc "The name a corpus's publisher gives it."
   @spec name!(String.t()) :: String.t()
