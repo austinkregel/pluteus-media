@@ -30,7 +30,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
     }
   end
 
-  test "similar songs answer for a song, an album and an artist", context do
+  test "spec-09 §15.2 criterion 63 similar songs answer for a song, an album and an artist", context do
     %{songs: songs, album_id: album_id, artist_id: artist_id} = context
 
     after_song = similar(context, "getSimilarSongs", songs["here"])
@@ -45,7 +45,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
     assert similar(context, "getSimilarSongs2", artist_id) == after_album
   end
 
-  test "sonically similar tracks carry how similar they are", context do
+  test "spec-09 §15.2 criterion 61 sonically similar tracks carry how similar they are", context do
     body =
       call(context, "getSonicSimilarTracks", %{"id" => context.songs["here"], "count" => "2"})
 
@@ -59,7 +59,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
     assert 1 >= nearest and nearest > next and next >= 0
   end
 
-  test "a sonic path begins at one song and ends at the other", context do
+  test "spec-09 §15.2 criterion 61 a sonic path begins at one song and ends at the other", context do
     params = %{"startSongId" => context.songs["here"], "endSongId" => context.songs["away"]}
     way = call(context, "findSonicPath", params)["sonicMatch"]
 
@@ -67,7 +67,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
     assert_in_delta hd(way)["similarity"], 1.0, 1.0e-6
   end
 
-  test "a song nothing has been measured of has nothing like it", context do
+  test "spec-09 §15.2 criterion 62 a song nothing has been measured of has nothing like it", context do
     id = context.songs["unmeasured"]
 
     assert similar(context, "getSimilarSongs", id) == []
@@ -79,7 +79,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
            })["sonicMatch"] == []
   end
 
-  test "whoever asks is given the same songs in the same order", context do
+  test "spec-09 §15.2 criterion 2 whoever asks is given the same songs in the same order", context do
     other = %{context | key: key(build_conn(), "grace@example.test")}
     id = context.songs["here"]
 
@@ -89,7 +89,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
              titles(similar(other, "getSimilarSongs", id))
   end
 
-  test "an identifier naming nothing the endpoint reads, and a count out of range, are refused",
+  test "spec-09 §15.2 an identifier naming nothing the endpoint reads, and a count out of range, are refused",
        context do
     song = context.songs["here"]
 
