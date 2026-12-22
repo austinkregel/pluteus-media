@@ -35,7 +35,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     }
   end
 
-  describe "stars and ratings" do
+  describe "spec-07 §6.5 stars and ratings" do
     test "star takes repeated songs, albums and artists, and unstar removes them", context do
       artist_id = context.artist_id
 
@@ -82,7 +82,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
       assert code(context, "setRating?id=#{context.so_what}") == 10
     end
 
-    test "another principal's star, rating, plays or bookmark are never shown", context do
+    test "spec-07 criterion 18 another principal's star, rating, plays or bookmark are never shown", context do
       other_device = PrincipalFixtures.a_device(context.other.id, "tv")
       {:ok, _} = Consumption.star(context.other.id, context.so_what)
       {:ok, _} = Consumption.rate(context.other.id, context.so_what, 5)
@@ -101,7 +101,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
-  describe "5. scrobble records the key's principal's plays" do
+  describe "spec-07 §6.5 5. scrobble records the key's principal's plays" do
     test "a submission is a play event; without one it is what is playing now", context do
       ok(context, "scrobble?id=#{context.so_what}&submission=false")
 
@@ -130,7 +130,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
-  describe "reportPlayback records where the key's principal's player is" do
+  describe "spec-07 §6.5 reportPlayback records where the key's principal's player is" do
     test "each state as it is reported, and nothing once it has stopped", context do
       song = "mediaId=#{context.so_what}&mediaType=song&ignoreScrobble=true"
 
@@ -185,7 +185,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
-  describe "playlists" do
+  describe "spec-07 §6.6 playlists" do
     test "created, listed, read, edited by shown position and deleted", context do
       created =
         call(
@@ -274,7 +274,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
-  describe "19. Another principal's playlist is error 70, and none can be made public" do
+  describe "spec-07 §6.6 19. Another principal's playlist is error 70, and none can be made public" do
     test "reading, changing, replacing and deleting another's playlist are each 70", context do
       {:ok, theirs} = Consumption.create_playlist(context.other.id, "Theirs", [context.so_what])
 
@@ -298,7 +298,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
-  describe "the play queue" do
+  describe "spec-07 §6.5 the play queue" do
     test "saved by song, read back with its current song and position", context do
       ok(
         context,
@@ -349,7 +349,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
     end
   end
 
-  describe "bookmarks" do
+  describe "spec-07 §6.5 bookmarks" do
     test "created, listed with the song, and deleted", context do
       ok(context, "createBookmark?id=#{context.so_what}&position=61000&comment=the%20solo")
 
@@ -363,7 +363,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
       assert code(context, "deleteBookmark?id=#{context.so_what}") == 70
     end
 
-    test "spec-01 §11.4 another principal's bookmark is neither listed nor deleted", context do
+    test "spec-07 criterion 10 spec-01 §11.4 another principal's bookmark is neither listed nor deleted", context do
       theirs = PrincipalFixtures.a_device(context.other.id, "their tv")
 
       {:ok, _} = Consumption.bookmark(context.other.id, context.so_what, theirs.id, 5_000, nil)
