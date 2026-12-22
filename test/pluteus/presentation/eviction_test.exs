@@ -1,8 +1,5 @@
 defmodule Pluteus.Presentation.EvictionTest do
-  @moduledoc """
-  [spec-10] §11.6's bounded eviction, and criterion 45: a presentation asset's
-  eviction is observable as having run.
-  """
+  @moduledoc "Presentation eviction, observable as having run."
 
   use Pluteus.DataCase, async: true
 
@@ -94,7 +91,6 @@ defmodule Pluteus.Presentation.EvictionTest do
       {:ok, _} =
         Repo.insert(EvictionRun.started_changeset(%{started_at: DateTime.add(@now, -7_201)}))
 
-      # A pass that crashed halfway leaves its run unfinished.
       assert [%{finished_at: nil}] = Repo.all(EvictionRun)
       assert Eviction.overdue?(@now)
     end
@@ -103,7 +99,6 @@ defmodule Pluteus.Presentation.EvictionTest do
       {:ok, _} =
         Repo.insert(EvictionRun.started_changeset(%{started_at: DateTime.add(@now, -7_200)}))
 
-      # The window is a bound the run has to exceed, not reach.
       refute Eviction.overdue?(@now)
     end
 
@@ -122,8 +117,6 @@ defmodule Pluteus.Presentation.EvictionTest do
     end
 
     test "no pass having ever run is not itself overdue" do
-      # Nothing to report before the first pass; a deployment that has never needed
-      # one has nothing wrong with it.
       refute Eviction.overdue?(@now)
     end
 
@@ -165,7 +158,7 @@ defmodule Pluteus.Presentation.EvictionTest do
     end
   end
 
-  describe "the bound is age and size at once" do
+  describe "§11.6 the bound is age and size at once" do
     test "an artefact nobody has asked for in the idle period goes", context do
       stale = held!(context, "image-320", served_at: DateTime.add(@now, -7200))
       fresh = held!(context, "image-640", served_at: @now)
@@ -183,7 +176,6 @@ defmodule Pluteus.Presentation.EvictionTest do
       {:ok, %{manifestation: second}} = Catalog.create_work("Sketches of Spain")
       {:ok, %{manifestation: third}} = Catalog.create_work("Porgy and Bess")
 
-      # The test ceiling is 10,000 bytes. Three of 6,000 are over it by two.
       oldest = held!(context, "image-320", size: 6_000, served_at: DateTime.add(@now, -600))
 
       middle =
