@@ -1,33 +1,9 @@
 defmodule Pluteus.Design.Glyphs do
-  @moduledoc """
-  The drawn glyphs (Annex A.8.6 and A.8.7), at all three of A.8.2's grids.
-
-  A.8.7's sixteen. Six carry a category: the glyph identifies the category within its
-  broad class (A.2.6). The rest are commands and conditions the base set has no mark for.
-
-  ## Each grid states its own geometry
-
-  A.8.5 makes reduction a re-expression rather than a scaling, so no grid here is derived
-  from another. Each says what it is; `Pluteus.Design.Glyph` draws it as A.8.4 requires.
-
-  The 24 grid is stroked and the 20 and 16 grids are filled (A.8.1). A knockout is a
-  subpath wound the other way, not a second overlapping shape.
-
-  ## The two pairs A.8.6 says need most care
-
-  *scan* against `document-text`: the scanner bar crossing **beyond** the sheet's edges
-  separates them. *audiobook* against `book-open`: the arc rising **clear of** the book's
-  outer edge separates them.
-
-  Whether either pair still reads apart at 16 px is a judgement under A.8.5, not a
-  measurement.
-  """
+  @moduledoc "The drawn glyphs, at all three of the design language's grids."
 
   alias Pluteus.Design.Glyph
 
-  @doc """
-  The glyphs this module draws.
-  """
+  @doc "The glyphs this module draws."
   @spec names() :: [String.t()]
   def names do
     ~w(audiobook comic-issue music-recording music-video scan video-game) ++
@@ -36,18 +12,7 @@ defmodule Pluteus.Design.Glyphs do
       Enum.map(markers(), fn {state, _contour, _field, _mark} -> "state-#{state}" end)
   end
 
-  @doc """
-  A.8.8's absence markers: one per state of spec-10 §5.2 except *held*.
-
-  Three channels carry them. A broken contour means no person has established the state
-  (§5.2). A knocked-out field means the state is settled and will not change.
-
-  The interior mark carries no meaning of its own. Marks separate the states that share a
-  contour and a field (A.8.8).
-
-  *Held* has no marker (A.8.8). *Not yet examined* has a mark of its own, and the state
-  may never be left unset.
-  """
+  @doc "The absence markers, one per state except held: contour, field and mark."
   @spec markers() :: [{String.t(), :solid | :dashed, :outline | :knocked, atom()}]
   def markers do
     [
@@ -61,18 +26,11 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  @doc """
-  One glyph's parts at one grid, each named. A part holds a list of paths.
-  """
+  @doc "One glyph's parts at one grid, each named, holding a list of paths."
   @spec parts(String.t(), pos_integer()) :: keyword([String.t()])
   def parts(name, box), do: draw(name, box)
 
-  @doc """
-  One glyph's path markup at one grid, ready to sit inside an `svg` element.
-
-  At 24 each shape is its own path. At the filled grids all shapes are in one path, so
-  the winding composes.
-  """
+  @doc "One glyph's path markup at one grid, ready to sit inside an svg element."
   @spec paths(String.t(), pos_integer()) :: String.t()
   def paths(name, box) do
     parts = parts(name, box)
@@ -88,14 +46,9 @@ defmodule Pluteus.Design.Glyphs do
     end
   end
 
-  # An `inked` part is filled rather than stroked (A.8.8's knocked-out field).
   defp outline_attributes(:inked), do: ~s(fill="currentColor" stroke="none")
   defp outline_attributes(_part), do: ~s(stroke-linecap="round")
 
-  # ## scan — a sheet with a folded corner, crossed by a scanner bar (A.8.6)
-  #
-  # The bar crosses beyond both edges of the sheet, which separates this from
-  # `document-text`. It overhangs proportionally further at 16 than at 24.
   defp draw("scan", 24) do
     [
       sheet: [Glyph.sheet(6, 3, 12, 18, 1.5, 4.5, 24)],
@@ -103,9 +56,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # At the solid grids the sheet is filled and the bar is one reversed subpath across it.
-  # Inside the sheet the winding cancels, leaving a stripe; beyond the sheet the subpath
-  # is filled under the nonzero rule.
   defp draw("scan", 20) do
     [
       sheet: [Glyph.sheet(5, 2.5, 10, 15, 1.25, 3.75, 20)],
@@ -120,11 +70,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## music-recording — a disk: a centre hole and one groove (A.8.6)
-  #
-  # A.8.6 draws this rather than taking `musical-note`.
-  #
-  # The groove is deleted at 16 (A.8.5). The centre hole is kept at every grid.
   defp draw("music-recording", 24) do
     [
       disk: [Glyph.circle(12, 12, 9, 24)],
@@ -157,12 +102,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## music-video — a screen with a disk at its centre (A.8.6)
-  #
-  # A disk with its centre hole, `music-recording`'s motif, on a screen with no stand,
-  # which separates it from `tv`. At the filled grids the screen is filled and a ring
-  # knocked out of it sets the disk apart. The disk and its hole grow as a share of the
-  # box as the grid shrinks (A.8.5), so the hole stays open at 16.
   defp draw("music-video", 24) do
     [
       screen: [Glyph.rect(2.25, 3.75, 19.5, 16.5, 1.875, 24)],
@@ -203,10 +142,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## comic-issue — a page of unequal panels: one wide above, two below (A.8.6)
-  #
-  # A divider becomes knocked-out frames (A.8.5). At 24 the panels are outlines; at the
-  # filled grids the panels are punched out of the page.
   defp draw("comic-issue", 24) do
     [
       panels: [
@@ -249,9 +184,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## video-game — a gamepad: a body with a directional cross and two buttons (A.8.6)
-  #
-  # The cross is one polygon.
   defp draw("video-game", 24) do
     [
       body: [Glyph.rect(2.25, 7.5, 19.5, 9, 4.5, 24)],
@@ -292,10 +224,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## audiobook — an open book with one sound arc rising clear of its outer edge (A.8.6)
-  #
-  # The arc sits outside the book's silhouette. At 16 the pages become one knocked-out
-  # region and the arcs reduce from two to one (A.8.5).
   defp draw("audiobook", 24) do
     [
       book: [
@@ -309,7 +237,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # At the solid grids the book is a filled silhouette with its gutter knocked out (A.8.2).
   defp draw("audiobook", 20) do
     [
       book: [
@@ -333,10 +260,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## previous and next — a step, which is a different command from a scan (A.8.7)
-  #
-  # `backward` and `forward` in the base set are scans. A step moves by one; the bar
-  # against the triangle's flat side marks where travel stops.
   defp draw("previous", 24) do
     [
       head: [Glyph.polygon([{7.5, 12, 1.125}, {19.5, 6, 0.75}, {19.5, 18, 0.75}], 24)],
@@ -379,13 +302,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## back-10 and forward-30 — a seek by interval (A.8.7)
-  #
-  # Below 24 px the numeral is absent, and the interval appears in the label and the
-  # accessible name (A.8.5).
-  #
-  # The numerals are strokes (A.8.4). A one is a bar, a zero a ring, a three two stacked
-  # arcs.
   defp draw("back-10", 24) do
     [
       loop: [Glyph.arc_between(12, 12, 8.25, 5.236, 10.472)],
@@ -437,10 +353,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## shuffle — two paths that cross (A.8.7)
-  #
-  # `arrows-right-left` means swap. A shuffle is one path taking two routes: the two bars
-  # cross, and both arrowheads point the same way.
   defp draw("shuffle", 24) do
     [
       paths: [
@@ -480,9 +392,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## repeat-one — a loop with a count (A.8.7)
-  #
-  # The rounded square is the base set's repeat-all; the numeral narrows it to one.
   defp draw("repeat-one", 24) do
     [
       loop: [Glyph.rect(4.5, 4.5, 15, 15, 3.75, 24)],
@@ -513,10 +422,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## captions — CC in a field (A.8.7)
-  #
-  # A.8.7: "a C is the one letterform that survives 16: an open arc with no counter".
-  # At the filled grids the letters are knocked out of the field.
   defp draw("captions", 24) do
     [
       field: [Glyph.rect(2.25, 5.25, 19.5, 13.5, 2.25, 24)],
@@ -547,10 +452,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## audio-description — sound coming off a point inside the picture (A.8.7)
-  #
-  # A.8.7: an A is two diagonals and a crossbar, so this is not letters. The arcs reduce
-  # in count at 16 (A.8.5).
   defp draw("audio-description", 24) do
     [
       field: [Glyph.rect(2.25, 4.5, 19.5, 15, 1.875, 24)],
@@ -583,9 +484,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## face-tag — a person in a frame, not a point (A.8.7)
-  #
-  # The person is the glyph; the frame marks a region of a picture.
   defp draw("face-tag", 24) do
     [
       frame: [Glyph.rect(2.25, 2.25, 19.5, 19.5, 2.25, 24)],
@@ -614,11 +512,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## integrity-overdue — the state between checked and failed (A.8.7)
-  #
-  # A question mark does not survive as the interior mark, and A.8.5 names *pending* as the
-  # more accurate word. The mark is an ellipsis of three marks: zero-length segments at 24
-  # (A.8.4), knocked out of the shield at the filled grids.
   defp draw("integrity-overdue", 24) do
     [
       shield: [
@@ -680,12 +573,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # ## A.8.8's absence markers
-  #
-  # A badge carrying three channels.
-  #
-  # A knocked-out field is inked and its mark is the hole. On the outline grid that part is
-  # filled and the rest is stroked.
   defp draw("state-" <> state, box) do
     {_state, contour, field, mark} =
       Enum.find(markers(), fn {name, _c, _f, _m} -> name == state end)
@@ -705,7 +592,6 @@ defmodule Pluteus.Design.Glyphs do
     end
   end
 
-  # The badge, sized so its interior holds A.8.8's 8×8 mark clear of the contour.
   defp badge(24), do: {12, 12, 10.5}
   defp badge(20), do: {10, 10, 8.75}
   defp badge(16), do: {8, 8, 7}
@@ -721,8 +607,6 @@ defmodule Pluteus.Design.Glyphs do
     ]
   end
 
-  # Four arcs of sixty degrees on a quarter pitch, drawn as arcs. A dash array has no
-  # effect on a filled grid.
   defp contour(:dashed, cx, cy, r, box) do
     for segment <- 0..3 do
       from = segment * 1.5708 + 0.2618
@@ -734,7 +618,6 @@ defmodule Pluteus.Design.Glyphs do
     end
   end
 
-  # At 16 the ring's counter closes, so the ring is restated as a solid region (A.8.5).
   defp mark(:ring, cx, cy, 16, opts), do: Glyph.circle(cx, cy, 1, 16, opts)
   defp mark(:ring, cx, cy, 24, opts), do: Glyph.circle(cx, cy, mark_extent(24) / 2, 24, opts)
 
