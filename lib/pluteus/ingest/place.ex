@@ -1,24 +1,5 @@
 defmodule Pluteus.Ingest.Place do
-  @moduledoc """
-  Places an identified acquisition in the catalog (spec-04 §6).
-
-  A holding's work, expression, manifestation, digital item and asset are
-  written in one transaction, with the asset taking the acquisition's
-  identifier, and the same transaction records the placement on the
-  acquisition. Every catalog write is the deployment's own and is attributed to
-  the System principal.
-
-  Every name and category placement writes carries automatic provenance. Placement
-  never renames anything it did not just create: a track joining a release adds
-  nothing to the release's names.
-
-  Where the evidence is contradictory or a position is already taken, placement
-  records a finding and leaves the acquisition unplaced.
-
-  A position held by a holding whose library file is gone is not taken: the new file
-  is that holding's copy, and so is a file with no position alone where a lost one was
-  (spec-04 §4.9).
-  """
+  @moduledoc "Places an identified acquisition in the catalog."
 
   import Ecto.Query, only: [from: 2]
 
@@ -66,38 +47,17 @@ defmodule Pluteus.Ingest.Place do
 
   @category_scheme "work-category"
 
-  @doc """
-  The scheme placement records work categories in.
-  """
+  @doc "The scheme placement records work categories in."
   @spec category_scheme() :: String.t()
   def category_scheme, do: @category_scheme
 
-  @doc """
-  The association refinement linking a companion of a kind to what it describes: a
-  cover art file is the cover art of what it depicts.
-
-  The name is asserted against the registry (spec-01 §6.3). A kind the registry
-  carries no refinement for raises.
-  """
+  @doc "The association refinement linking a companion of a kind to what it describes."
   @spec companion_link(String.t()) :: String.t()
   def companion_link(kind) do
     Refinements.name!(String.replace(kind, "_", "-") <> "-of")
   end
 
-  @doc """
-  One pass of the place stage: every identified acquisition with no uncleared
-  finding at this stage whose directory has settled, in the order they were
-  acquired.
-
-  Every such acquisition, deployment-wide. The inbox is read only to answer whether
-  an inbox directory has settled. A directory the inbox does not hold has nothing
-  waiting in it, so its acquisitions are settled.
-
-  An acquisition adopted in a library root is settled against its root (spec-04
-  §4.7), and is placed only while the root is mounted. One whose root is not mounted
-  is left for a later pass; everything else is placed first, and the pass then raises
-  naming each such root.
-  """
+  @doc "One pass of the place stage over every identified acquisition whose directory has settled."
   @spec place_due(Path.t()) :: [{Ecto.UUID.t(), term()}]
   def place_due(inbox) do
     blocked =
@@ -138,13 +98,7 @@ defmodule Pluteus.Ingest.Place do
   defp settled?(_inbox, %Acquisition{root: name, inbox_directory: directory}),
     do: library_directory_settled?(Library.root!(name), directory)
 
-  @doc """
-  Whether nothing in a directory of a library root is still arriving: no file there
-  waits to be adopted, and no acquisition from it waits to be identified.
-
-  Files in a root stay there. An adopted file that is not yet decided is a finding
-  (§6.3), and does not hold back the files beside it.
-  """
+  @doc "Whether nothing in a directory of a library root is still arriving."
   @spec library_directory_settled?(Library.Root.t(), String.t()) :: boolean()
   def library_directory_settled?(%Library.Root{} = root, directory) do
     pending_identification =
@@ -183,13 +137,7 @@ defmodule Pluteus.Ingest.Place do
     )
   end
 
-  @doc """
-  Whether nothing in an inbox directory is still arriving: no file there waits
-  to be acquired, and no acquisition from it waits to be identified.
-
-  A file the deployment looked at and could not categorise is not waiting. It is a
-  finding, and stays in the inbox until a person answers it (§6.3).
-  """
+  @doc "Whether nothing in an inbox directory is still arriving."
   @spec directory_settled?(Path.t(), String.t()) :: boolean()
   def directory_settled?(inbox, directory) do
     pending_identification =
@@ -217,8 +165,6 @@ defmodule Pluteus.Ingest.Place do
       not Registry.ignored?(relative) and not answered?(relative)
   end
 
-  # A file still in the inbox because nothing says what it is has been examined. It waits
-  # for a person.
   defp answered?(relative) do
     Repo.exists?(
       from a in Acquisition,
@@ -228,15 +174,10 @@ defmodule Pluteus.Ingest.Place do
     )
   end
 
-  @doc """
-  Places one identified acquisition. Placing one already placed changes
-  nothing.
-  """
+  @doc "Places one identified acquisition."
   @spec place(Acquisition.t()) :: :placed | :finding | :already_placed
   def place(%Acquisition{state: :placed}), do: :already_placed
 
-  # The bytes are read before the transaction opens. They must still be the bytes that
-  # were identified.
   def place(%Acquisition{state: :identified} = acquisition) do
     measurement =
       case measured(acquisition) do
@@ -267,9 +208,6 @@ defmodule Pluteus.Ingest.Place do
     outcome
   end
 
-  # A file in primary storage is read again here. A file in a library root is measured in
-  # place by `Pluteus.Catalog.measure_in_place/2`, which checks the size and modification
-  # time recorded at adoption.
   defp measured(%Acquisition{root: nil, location: location}), do: Catalog.measure(location)
 
   defp measured(%Acquisition{location: location} = acquisition),
@@ -279,22 +217,6 @@ defmodule Pluteus.Ingest.Place do
         Map.take(acquisition, [:size, :mtime, :digest, :digest_algorithm])
       )
 
-  # Two placements running at once contend for the same rows: the probe's tool version, a
-  # grouping key, an artist key. They take them in one order, so one waits for the other to
-  # commit instead of deadlocking.
-  #
-  # The order every placement keeps is: the tool version, then the time-span key for the
-  # date its container states, then the issuer key for the label or publisher it names, then
-  # its one grouping key (a release, a serial or a narration), then the artist keys its
-  # credits name. `locked!/3` takes a key's lock on the read: an insert that conflicts takes
-  # no lock.
-  #
-  # The tool version, the time-span key and the issuer key are taken here, before anything
-  # is written.
-  #
-  # This order holds across the whole transaction, not one placement: placements inside one
-  # transaction hold the rows each took, so a later one asking for rows in a different order
-  # than an earlier one closes a cycle.
   defp contended_rows_in_order(acquisition) do
     {:ok, _} = Annotations.record_tool_version("ffprobe", Streams.ffprobe_version())
 
@@ -312,16 +234,10 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # A grouping key, held for the rest of the transaction. The row exists: the insert before
-  # this either made it or found it.
   defp locked!(schema, field, key) do
     Repo.one!(from k in schema, where: field(k, ^field) == ^key, lock: "FOR UPDATE")
   end
 
-  # §6.9. Two of the categories an audio holding can take are not tracks of a release. A
-  # narration is a rendering of a text, so the text is the work and the reading is an
-  # expression of it; a podcast episode is a work of its own within its serial. Anything
-  # else was published as a track, which is what §6.4 places.
   defp place_by_class(%Acquisition{media_class: :audio} = acquisition) do
     case category_of(acquisition) do
       "audiobook" -> place_narration(acquisition)
@@ -335,9 +251,6 @@ defmodule Pluteus.Ingest.Place do
 
   defp place_by_class(%Acquisition{} = acquisition), do: place_by_itself(acquisition)
 
-  # Whether placement records an issuer for this acquisition: a release, whose label issued
-  # it, or a reading, whose publisher did (the issuers registry). A podcast episode is issued
-  # by nobody its tags name.
   defp issued?(%Acquisition{media_class: :audio} = acquisition),
     do: category_of(acquisition) != "podcast_episode"
 
@@ -371,16 +284,6 @@ defmodule Pluteus.Ingest.Place do
     carry(acquisition, manifestation.id)
   end
 
-  # --- Audiobooks (§6.9) ------------------------------------------------------------
-
-  # §6.9. A narration is a rendering of the same material: the work is the text and the
-  # reading is an expression of it. The author is credited on the work, the narrator on the
-  # expression, and the edition as published is the manifestation.
-  #
-  # The work is named for the book. A file names only the chapter it holds.
-  #
-  # Several files are parts of one digital item. A second file joins the reading the first
-  # made.
   defp place_narration(acquisition) do
     tags = embedded_tags(acquisition)
     book = Streams.first(tags, Registry.audiobook().titled_by) || title(acquisition)
@@ -390,7 +293,6 @@ defmodule Pluteus.Ingest.Place do
     |> carry_part(acquisition, tags)
   end
 
-  # Joins the reading holding the key, or creates it.
   defp narration_for(acquisition, book) do
     key = "narration:" <> String.downcase(String.trim(book))
     now = DateTime.utc_now()
@@ -432,8 +334,6 @@ defmodule Pluteus.Ingest.Place do
     %{manifestation_id: manifestation.id, digital_item_id: digital_item.id}
   end
 
-  # One part of a reading: an asset of the reading's digital item, at the sequence the file
-  # states. A file stating none is placed after those that do, in arrival order.
   defp carry_part(narration, acquisition, tags) do
     sequence =
       Streams.number(tags, Registry.audiobook().sequenced_by) ||
@@ -457,8 +357,6 @@ defmodule Pluteus.Ingest.Place do
     :ok = first_check(acquisition)
     record_probe(acquisition)
 
-    # The part is attached before the reading is measured: its extent is the sum over the
-    # parts the digital item holds.
     acquisition |> Acquisition.placed_changeset(narration.digital_item_id) |> Repo.update!()
 
     record_chapters(acquisition, narration, sequence)
@@ -473,15 +371,6 @@ defmodule Pluteus.Ingest.Place do
     :placed
   end
 
-  # §6.9. A chapter is a region of the reading: a temporal address on the manifestation, with
-  # no work, manifestation or digital item of its own. The container states chapters, so a
-  # container stating none produces none.
-  #
-  # A chapter's times are relative to its file, and the address is against the whole reading,
-  # so each is shifted by the length of the parts before it.
-  #
-  # Before this part's own chapters are recorded, every region, resume position and queue
-  # position of the reading at or after this part's offset is moved on by this part's length.
   defp record_chapters(acquisition, narration, sequence) do
     offset = parts_before(narration, sequence)
     length = stated_duration_ms(acquisition.probe)
@@ -524,8 +413,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # A chapter the container titles is named by it. A chapter it does not title gets no
-  # nomen; the composed name of §6.3 answers for it.
   defp name_chapter(_address_id, nil), do: :ok
 
   defp name_chapter(address_id, title) do
@@ -539,9 +426,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # How much reading comes before a part: the stated duration of every part the reading
-  # holds at a lower sequence. An asset carries the sequence and the acquisition carries
-  # the probe that states the duration, and the two share an identifier.
   defp parts_before(narration, sequence) do
     Repo.all(
       from a in Acquisition,
@@ -570,7 +454,6 @@ defmodule Pluteus.Ingest.Place do
     Enum.max([0 | sequences]) + 1
   end
 
-  # §8.4. A reading's extent is the sum of its parts, and is restated as each one joins.
   defp restate_extent(narration) do
     probes =
       Repo.all(
@@ -591,8 +474,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # Credits the holding at the levels the registry names for its category. A category the
-  # registry names nobody for credits nobody.
   defp credit(acquisition, work_id, expression_id) do
     case Registry.credits_of_category(category_of(acquisition)) do
       nil ->
@@ -614,8 +495,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # Several names in one tag are separated as the container's format separates them, read
-  # from the probe's format name (§6.4).
   defp separator(%Acquisition{probe: probe}) when is_map(probe),
     do: Registry.tag_separator(get_in(probe, ["format", "format_name"]))
 
@@ -624,11 +503,6 @@ defmodule Pluteus.Ingest.Place do
   defp subject(:work, work_id, _expression_id), do: {:work, work_id}
   defp subject(:expression, _work_id, expression_id), do: {:expression, expression_id}
 
-  # --- Serials (§6.9, spec-01 §5.4) -------------------------------------------------
-
-  # The issue's work is connected to the serial's work by inspiration, and where the issue
-  # sits is carried between their manifestations (§5.4, criterion 39). The serial work has
-  # no part, so nothing here writes one.
   defp position_within(nil, _work_id, _manifestation_id), do: :ok
 
   defp position_within(%{} = within, work_id, manifestation_id) do
@@ -644,8 +518,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # The serial is resolved before the issue's work exists. An issue whose number the series
-  # already holds is a finding (§6.4).
   defp serial_place(%Acquisition{} = acquisition) do
     case Registry.serial_of(category_of(acquisition)) do
       nil -> nil
@@ -653,8 +525,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # The serial is named by the container where it names one, and by the path where it does
-  # not.
   defp serial_place(acquisition, rule) do
     tags = embedded_tags(acquisition)
     filed = filed_as(acquisition)
@@ -678,10 +548,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # Where an issue sits in its serial, as the one integer spec-01 §12.1 arranges by.
-  #
-  # A serial numbered within seasons is arranged by the season times the registry's
-  # episodes per season, plus the episode. Both figures must be stated.
   defp arranged(rule, tags) do
     within = Streams.number(tags, rule.numbered_by)
 
@@ -692,8 +558,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # The manifestation at a position within a whole: a track on its medium, an issue in its
-  # serial. An issue with no position collides with nothing.
   defp occupant(_whole_manifestation_id, nil), do: nil
 
   defp occupant(whole_manifestation_id, position) do
@@ -703,8 +567,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # Joins the serial holding the key, or creates it. A key whose serial has since been
-  # recycled or purged no longer groups anything, and a new serial takes it over.
   defp serial_for(rule, name) do
     key = "#{rule.category}:#{String.downcase(String.trim(name))}"
     now = DateTime.utc_now()
@@ -740,12 +602,6 @@ defmodule Pluteus.Ingest.Place do
     %{serial_work_id: work.id, serial_manifestation_id: manifestation.id}
   end
 
-  # spec-01 §6.5. What the bytes already read supply of the attributes this work's type
-  # names, recorded on each expression and promoted to the work where it has one in one
-  # manifestation. Categorization runs first. A work with no category admits none.
-  #
-  # A key, a medium of performance and an intended audience are not in the bytes, so a
-  # musical or textual work derives nothing here (§6.5).
   defp represent(acquisition, work_id, expressions) do
     case derivable(acquisition, Representative.significant(work_id)) do
       empty when map_size(empty) == 0 ->
@@ -791,10 +647,6 @@ defmodule Pluteus.Ingest.Place do
     |> Orientation.of()
   end
 
-  # --- A holding's carrier ------------------------------------------------------
-
-  # The digital item carrying a manifestation, its asset, the probe's reading of
-  # it, the manifestation's analysis source, and the placement on the record.
   defp carry(acquisition, manifestation_id) do
     {:ok, %{digital_item: digital_item}} =
       Catalog.create_digital_item(manifestation_id, automatic(title(acquisition)))
@@ -807,8 +659,6 @@ defmodule Pluteus.Ingest.Place do
 
     acquisition |> Acquisition.placed_changeset(digital_item.id) |> Repo.update!()
 
-    # Platform event (spec-01 §11.2), attributed to the current actor, which is the System
-    # principal for everything in this module (§3).
     {:ok, _event} = PlatformEvents.record("placed", {:res, digital_item.id}, Actor.current())
 
     :placed
@@ -832,10 +682,6 @@ defmodule Pluteus.Ingest.Place do
     first_check(acquisition)
   end
 
-  # [spec-03] §5.3: adoption read every byte of a library file where it lies, and
-  # `Catalog.measure_in_place/2` reuses that digest only while the file still has the size
-  # and modification time it had then. That read is the asset's first check, dated when
-  # adoption recorded the file. A file from the inbox is checked on the schedule.
   defp first_check(%Acquisition{root: nil}), do: :ok
 
   defp first_check(%Acquisition{id: id, inserted_at: read_at}) do
@@ -843,10 +689,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # --- A holding whose file is gone ([spec-04] §4.9) ----------------------------------
-
-  # A position already held: by a holding whose file a library root no longer holds, the
-  # new file is that holding's copy; by one that has its file, the position is taken.
   defp succeed_at(acquisition, held_manifestation_id, taken) do
     case lost_item(held_manifestation_id) do
       nil -> taken
@@ -854,10 +696,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # A holding placement gives no position, adopted in a library root, is the copy of a
-  # lost holding where the path says so: a companion of the same kind at the path the
-  # lost companion's file was at, or a holding alone in the directory its lost file was
-  # found in. A free position is a new holding.
   defp succeed_unplaced(%Acquisition{root: root} = acquisition, within, place)
        when is_binary(root) and (is_nil(within) or is_nil(within.position)) do
     case same_companion(acquisition) || alone_in_directory(acquisition) do
@@ -868,10 +706,6 @@ defmodule Pluteus.Ingest.Place do
 
   defp succeed_unplaced(_acquisition, _within, place), do: place.()
 
-  # The digital item carrying a manifestation, where every placed file carrying the
-  # manifestation is a library file no longer at its path, or nil. A holding with one
-  # copy present still has its file, and an inbox file is in primary storage once taken.
-  # Of two lost copies of one manifestation, the earlier is the holding's.
   defp lost_item(manifestation_id) do
     carriers =
       Repo.all(
@@ -910,8 +744,6 @@ defmodule Pluteus.Ingest.Place do
 
   defp same_companion(%Acquisition{}), do: nil
 
-  # Every holding of the broad class ever placed from the directory, superseded ones with
-  # the holding they were placed as: exactly one, and that one lost.
   defp alone_in_directory(acquisition) do
     from(a in Acquisition,
       where: a.root == ^acquisition.root and a.inbox_directory == ^acquisition.inbox_directory,
@@ -927,10 +759,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # The new file realizes the holding's digital item in the place of the files that are
-  # gone. What the bytes say is read from the new ones: the probe, the extent, the
-  # streams' addresses, and analysis, which the new master makes due again. What placement
-  # made above the digital item is the catalog's, and stays.
   defp take_over(acquisition, digital_item_id) do
     item = Repo.get!(DigitalItem, digital_item_id)
     now = DateTime.utc_now()
@@ -967,9 +795,6 @@ defmodule Pluteus.Ingest.Place do
     :placed
   end
 
-  # §6.5: a container's streams are addressed by what they are. An address naming a stream
-  # the new file does not carry is recycled, with what was derived over it; a stream with no
-  # address is given one.
   defp readdress(%Acquisition{media_class: :video} = acquisition, manifestation_id) do
     wanted =
       acquisition.streams
@@ -1004,16 +829,10 @@ defmodule Pluteus.Ingest.Place do
     ])
   end
 
-  # §6.1. The probe's input is the asset whose bytes it read, which is the res spec-02 §4.1
-  # requires a derivation name. The asset takes the acquisition's identifier (§6.1).
   defp record_probe(%Acquisition{probe: nil}), do: :states_none
 
   defp record_probe(acquisition), do: Probe.record(acquisition.id, acquisition.probe)
 
-  # spec-01 §8.4. How much of the holding there is, in the unit its medium is measured along.
-  # Normalized positions are fractions of this figure ([spec-10] §13.2).
-  #
-  # It is recorded on the manifestation, which is where the bytes are.
   defp record_extent(acquisition, manifestation_id) do
     case extent_of(acquisition) do
       nil ->
@@ -1025,16 +844,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # spec-01 §6.3's refinement of LRM-R35: when the edition in hand was issued, as the
-  # container states it. It is recorded on the manifestation this holding is carried by,
-  # which is the one the container is stating a date for.
-  #
-  # A container stating no date, or stating one in a form whose field order the form does
-  # not fix, relates to no time-span; the date is unexamined there ([spec-10] §5.2).
-  # Nothing here consults the file's own timestamp, which spec-04 §4.5 forbids as evidence.
-  # A file's timestamp records when its bytes were last written, and a copy resets it.
-  #
-  # The time-span is the one placement established for the date earlier in the transaction.
   defp record_issue_date(acquisition, manifestation_id) do
     case issued_date(acquisition) do
       nil -> :ok
@@ -1042,10 +851,7 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  @doc """
-  Records the date a placed holding's container states. A holding whose container states
-  no date it can read is left alone.
-  """
+  @doc "Records the date a placed holding's container states."
   @spec record_date(Acquisition.t()) :: :recorded | :states_none
   def record_date(%Acquisition{state: :placed} = acquisition) do
     Actor.as(Principals.system!().id, fn ->
@@ -1063,10 +869,7 @@ defmodule Pluteus.Ingest.Place do
     end)
   end
 
-  @doc """
-  Records a placed holding's probe against the asset whose bytes it read (§6.1). A probe
-  already recorded for that asset is left as it is.
-  """
+  @doc "Records a placed holding's probe against the asset whose bytes it read."
   @spec record_probe!(Acquisition.t()) :: :recorded | :recorded_already | :states_none
   def record_probe!(%Acquisition{state: :placed} = acquisition) do
     Actor.as(Principals.system!().id, fn ->
@@ -1077,11 +880,7 @@ defmodule Pluteus.Ingest.Place do
     end)
   end
 
-  @doc """
-  Records how much of a placed holding there is, from the probe already on the
-  acquisition. A holding whose probe states no duration is left alone, and one already
-  measured is left as it is.
-  """
+  @doc "Records how much of a placed holding there is, from the probe already on the acquisition."
   @spec record_extent(Acquisition.t()) :: :recorded | :measured_already | :states_none
   def record_extent(%Acquisition{state: :placed} = acquisition) do
     Actor.as(Principals.system!().id, fn ->
@@ -1105,15 +904,11 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  @doc """
-  The date a holding's container states it was issued, or nil where it states none.
-  """
+  @doc "The date a holding's container states it was issued, or nil where it states none."
   @spec issued_date(Acquisition.t()) :: String.t() | nil
   def issued_date(acquisition),
     do: Streams.date(embedded_tags(acquisition), Registry.issued_by())
 
-  # A reading in several parts is one manifestation, so each part states the same date about
-  # the same res. The relation is recorded only where it is absent.
   defp relate(manifestation_id, time_span_id) do
     refinement = Refinements.name!("time-of-publication-or-manufacture")
 
@@ -1124,14 +919,7 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  @doc """
-  The time-span a date as stated names: joined where one holds the date, created where
-  none does. The key is held for the rest of the transaction, so two writers stating one
-  date queue on it. Must run inside a transaction.
-
-  A span whose res has since been recycled or purged no longer dates anything, and a new
-  span takes the date over.
-  """
+  @doc "The time-span a date as stated names: joined where one holds the date, created where none does."
   @spec time_span_for(String.t()) :: Ecto.UUID.t()
   def time_span_for(date) do
     now = DateTime.utc_now()
@@ -1149,8 +937,6 @@ defmodule Pluteus.Ingest.Place do
       else: create_time_span(existing, date)
   end
 
-  # The span is named by the date as stated, at the precision stated: a year is not filled
-  # out to a January.
   defp create_time_span(time_span_key, date) do
     {:ok, %{res: res}} = Catalog.create_named_res(:time_span, automatic(date))
 
@@ -1159,18 +945,9 @@ defmodule Pluteus.Ingest.Place do
     res.id
   end
 
-  @doc """
-  Places a holding as a companion (§4.6): its acquisition says what kind of companion it
-  is, its work is of that kind's category, and it is linked to what it describes in its
-  directory.
-
-  A holding whose category a person corrected is left as it is (spec-01 §7.5). One
-  already a companion, and one whose name the registry names as no companion, are left
-  as they are.
-  """
+  @doc "Places a holding as a companion."
   @spec recognize_companion(Acquisition.t()) ::
           :recognized | :already | :not_a_companion | :corrected | :purged
-  # A purged holding is answered before its bytes are read.
   def recognize_companion(%Acquisition{state: :placed} = acquisition) do
     case Lifecycle.state(acquisition.digital_item_id) do
       {:purged, _res, _tombstone} -> :purged
@@ -1237,12 +1014,7 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  @doc """
-  Records the label and the carrier a placed track's container states, or the publisher a
-  placed reading's does, on the release or reading the holding is part of.
-
-  A holding on no release and no reading returns `:not_released`.
-  """
+  @doc "Records the label and the carrier a placed holding's container states, on the release or reading it is part of."
   @spec record_issue(Acquisition.t()) :: :recorded | :states_none | :not_released | :purged
   def record_issue(%Acquisition{state: :placed} = acquisition) do
     case Lifecycle.state(acquisition.digital_item_id) do
@@ -1266,12 +1038,10 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # Answered by the catalogue: a reading is the manifestation a narration key names.
   defp a_reading?(carried) do
     Repo.exists?(from k in NarrationKey, where: k.narration_manifestation_id == ^carried)
   end
 
-  # A reading is issued by its publisher and pressed on nothing: only the issuer is recorded.
   defp recorded_reading(acquisition, reading) do
     name = issuer(acquisition)
     if name, do: issuer_for(name)
@@ -1292,9 +1062,6 @@ defmodule Pluteus.Ingest.Place do
     if Enum.any?(stated), do: :recorded, else: :states_none
   end
 
-  # The release and medium a carried manifestation is on, as the catalogue records them: a
-  # track is a part of a medium, which is a part of the release. A release carried in one
-  # file has its one medium as its first part. A holding that is neither is on no release.
   defp on_a_release(carried) do
     case Catalog.wholes_of(carried) do
       [%{whole_id: medium}] ->
@@ -1311,15 +1078,11 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # A whole carried in one file is a release where its parts are media holding tracks.
   defp released_whole(carried, medium) do
     if Catalog.parts_of(medium) != [], do: {carried, medium}
   end
 
-  @doc """
-  The label or publisher a holding's container names as having issued it, or nil where it
-  names none.
-  """
+  @doc "The label or publisher a holding's container names as having issued it, or nil."
   @spec issuer(Acquisition.t()) :: String.t() | nil
   def issuer(acquisition) do
     case Streams.first(embedded_tags(acquisition), Registry.issuers()) do
@@ -1331,15 +1094,7 @@ defmodule Pluteus.Ingest.Place do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(name), do: name
 
-  @doc """
-  The collective agent an issuer's name names, joined where one holds it and created
-  where none does. The key is held for the rest of the transaction. Must run inside a
-  transaction.
-
-  An agent since recycled or purged issues nothing any more, and a new agent takes the
-  name over. A created agent's name carries the provenance given: `:automatic` for a tag
-  placement read, `:local` for a name a member typed.
-  """
+  @doc "The collective agent an issuer's name names, joined where one holds it and created where none does."
   @spec issuer_for(String.t(), :automatic | :local) :: Ecto.UUID.t()
   def issuer_for(name, provenance \\ :automatic) do
     now = DateTime.utc_now()
@@ -1366,9 +1121,6 @@ defmodule Pluteus.Ingest.Place do
     res.id
   end
 
-  # spec-01 Annex A §A.1: the label issued the release and the publisher the reading
-  # (LRM-R7), and the relation goes on the manifestation. It is recorded only where it is
-  # absent. The agent is the one placement established earlier in the transaction.
   defp record_issuer(acquisition, manifestation_id) do
     case issuer(acquisition) do
       nil -> :ok
@@ -1386,8 +1138,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # The carrier is LRM's category of carrier for the medium the track is on, as the container
-  # states it. The first file to state one records it.
   defp record_carrier(acquisition, medium_id) do
     scheme = Registry.carrier_scheme()
 
@@ -1401,8 +1151,6 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  # A sounding or moving holding is measured in time, as its container states. A container
-  # stating no duration records no extent.
   defp extent_of(%Acquisition{media_class: class, probe: probe})
        when class in [:audio, :video] and is_map(probe) do
     case get_in(probe, ["format", "duration"]) do
@@ -1411,11 +1159,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # A comic archive is measured in pages (§12.1): each entry the archive holds is counted.
-  # Identification has already read this container. A read that fails here raises, since
-  # the bytes changed underneath the acquisition.
-  #
-  # Content entries are counted. Metadata documents are not pages (§6.9 criterion 35).
   defp extent_of(%Acquisition{media_class: :package} = acquisition) do
     {:ok, %{content: content}} = Container.read(acquisition.location)
 
@@ -1424,7 +1167,6 @@ defmodule Pluteus.Ingest.Place do
 
   defp extent_of(%Acquisition{}), do: nil
 
-  # A magnitude of zero or less records no extent (§8.4).
   defp measured(_unit, magnitude) when magnitude <= 0, do: nil
   defp measured(unit, magnitude), do: {unit, magnitude}
 
@@ -1447,8 +1189,6 @@ defmodule Pluteus.Ingest.Place do
 
     :ok
   end
-
-  # --- Music (§6.4) ---------------------------------------------------------------
 
   defp place_track(acquisition) do
     tags = embedded_tags(acquisition)
@@ -1503,10 +1243,7 @@ defmodule Pluteus.Ingest.Place do
     carry(acquisition, track.id)
   end
 
-  @doc """
-  The key a track's release is grouped by (§6.4), from the track's own
-  evidence and nothing else.
-  """
+  @doc "The key a track's release is grouped by, from the track's own evidence."
   @spec release_key(Acquisition.t(), map()) :: {:ok, String.t()} | {:conflict, [String.t()]}
   def release_key(acquisition, tags) do
     album = tags["album"]
@@ -1532,17 +1269,9 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # The key of a release that holds one file and no other.
   defp alone(acquisition), do: "single:" <> acquisition.id
 
-  @doc """
-  Moves a track on a release of its own into the release its evidence names (§6.4).
-
-  Where that release does not exist, the track's own becomes it. Where it does, the
-  track takes its place there and the release left empty is recycled. A track whose
-  release holds anything else, or whose evidence names none, stays where it is, and so
-  does one whose place is taken.
-  """
+  @doc "Moves a track on a release of its own into the release its evidence names."
   @spec regroup(Acquisition.t()) :: :became | :joined | :unchanged | :position_taken
   def regroup(%Acquisition{state: :placed, media_class: :audio} = acquisition) do
     tags = embedded_tags(acquisition)
@@ -1580,7 +1309,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # Where the track is, if it is live and the release it is on holds nothing else.
   defp only_track(acquisition, own) do
     with %DigitalItem{manifestation_id: track} <-
            Repo.get(DigitalItem, acquisition.digital_item_id),
@@ -1646,8 +1374,6 @@ defmodule Pluteus.Ingest.Place do
     )
   end
 
-  # What was said of the one release is said of the other: who issued it, and the cover
-  # found beside it.
   defp reassociate(from, to) do
     now = DateTime.utc_now()
 
@@ -1666,9 +1392,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # Joins the release holding the key, or creates it. The key row is written first, so a
-  # concurrent placement with the same key waits on it. A key whose release is recycled or
-  # purged is taken over by a new release.
   defp release_for(key, name, tags, separator) do
     now = DateTime.utc_now()
 
@@ -1735,12 +1458,7 @@ defmodule Pluteus.Ingest.Place do
 
   defp release_name(acquisition, tags), do: tags["album"] || title(acquisition)
 
-  # --- A release in one file (§6.4) ------------------------------------------------
-
-  @doc """
-  The cue sheet beside a file that names it in its `FILE` line, read, or nil where none
-  does.
-  """
+  @doc "The cue sheet beside a file that names it in its FILE line, or nil where none does."
   @spec cue_sheet_for(Acquisition.t()) :: Cue.t() | nil
   def cue_sheet_for(acquisition) do
     file_name = acquisition.inbox_path |> Path.basename() |> String.normalize(:nfc)
@@ -1802,15 +1520,9 @@ defmodule Pluteus.Ingest.Place do
 
     {:ok, _} = Catalog.associate(extent.id, track.id, "extent-of", :automatic)
 
-    # The track's own length is recorded as its extent (spec-01 §8.4). The address gives
-    # only where in the release the track sits.
     {:ok, _} = Addressing.record_extent(track.id, :millisecond, finish - cue_track.start_ms)
   end
 
-  # --- Containers (§6.5) --------------------------------------------------------------
-
-  # The series an episode belongs to is resolved before its work exists. An episode whose
-  # number the series already holds is a finding (§6.9).
   defp place_container(acquisition) do
     case serial_place(acquisition) do
       {:taken, detail, held} ->
@@ -1878,17 +1590,10 @@ defmodule Pluteus.Ingest.Place do
 
   defp commentary_name(name), do: "#{name}, commentary"
 
-  # --- An episode numbered only by its file name --------------------------------------
-
   @numbered_by_name "numbered_only_by_file_name"
 
-  # A season and an episode as a media manager writes them into a file name: S03E07,
-  # s03.e07, S00 E01.
   @file_name_marker ~r/(?<![[:alnum:]])s(?<season>\d{1,3})[ ._-]?e(?<episode>\d{1,4})(?!\d)/i
 
-  # A path numbers nothing (§6.3), so an episode nothing else numbers joins its series
-  # without a place. The season and episode its file name carries are offered to a person,
-  # who numbers it from them or clears the offer.
   defp offer_file_name_number(acquisition, %{position: nil}) do
     offer_number(
       acquisition,
@@ -1899,8 +1604,6 @@ defmodule Pluteus.Ingest.Place do
 
   defp offer_file_name_number(_acquisition, _within), do: :ok
 
-  # A serial numbered without seasons has no place a season and an episode name, and an
-  # episode at or past the season's stride would sit in the next season.
   defp offer_number(_acquisition, %{episodes_per_season: nil}, _marker), do: :ok
   defp offer_number(_acquisition, _rule, nil), do: :ok
 
@@ -1914,11 +1617,7 @@ defmodule Pluteus.Ingest.Place do
     :ok
   end
 
-  @doc """
-  Numbers an episode at the season and episode its file name carries, as the finding given
-  offers them, on behalf of the person asking, who clears the finding. A place in the series
-  another episode holds is refused, and the finding stays open.
-  """
+  @doc "Numbers an episode at the season and episode its file name carries, for the person asking."
   @spec number_from_file_name(Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, pos_integer()} | {:error, :position_taken}
   def number_from_file_name(finding_id, principal_id) do
@@ -1952,11 +1651,7 @@ defmodule Pluteus.Ingest.Place do
     end)
   end
 
-  @doc """
-  Takes the language off the names placement gave a container's works and its
-  manifestation. The names of its expressions keep theirs, and so does any name
-  placement did not write.
-  """
+  @doc "Takes the language off the names placement gave a container's works and its manifestation."
   @spec retitle(Acquisition.t()) :: :retitled | :unchanged | :purged
   def retitle(%Acquisition{state: :placed, media_class: :video} = acquisition) do
     case Repo.get(DigitalItem, acquisition.digital_item_id) do
@@ -1990,17 +1685,7 @@ defmodule Pluteus.Ingest.Place do
     if named == [], do: :unchanged, else: :retitled
   end
 
-  @doc """
-  Records `tags` as what the documents beside a file state about it, and corrects what
-  placement read from what was recorded before.
-
-  A placed holding takes the names and the issue date the new evidence gives, where
-  placement wrote the old ones. A file not yet placed is no longer held back by a finding
-  placement recorded against it, so the next pass places it from the new evidence.
-
-  Raises where the change would move a placed holding to another release, serial or
-  position, or change its credits, issuer or carrier. Those are not corrected here.
-  """
+  @doc "Records tags as what the documents beside a file state, and corrects what placement read from them."
   @spec restate(Acquisition.t(), map()) :: :unchanged | :restated | :purged
   def restate(%Acquisition{container_tags: tags}, tags), do: :unchanged
 
@@ -2050,7 +1735,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # What placement reads from the evidence other than names and the issue date.
   defp readings(acquisition) do
     tags = embedded_tags(acquisition)
     category = acquisition.category
@@ -2142,22 +1826,7 @@ defmodule Pluteus.Ingest.Place do
     if now, do: relate(manifestation_id, time_span_for(now)), else: :ok
   end
 
-  # --- Companions (§4.6) ------------------------------------------------------------
-
-  @doc """
-  Links every placed companion in a directory, of the inbox or of a library root, to
-  what it describes. A root of nil is the inbox.
-
-  It waits until nothing from the directory remains to be placed, other than
-  what a finding holds back. Lyrics, a metadata sidecar and a subtitle named after a media
-  file describe what was placed from that file; any other companion describes
-  the release placed from the directory, and where the directory produced more
-  than one, it is not linked and the ambiguity is a finding. A companion in a
-  directory that produced no release describes nothing and is not linked.
-
-  A directory is identified within its root: the same relative path under the inbox and
-  under a root, or under two roots, is two directories.
-  """
+  @doc "Links every placed companion in a directory to what it describes."
   @spec link_companions(String.t() | nil, String.t()) :: :ok
   def link_companions(root, directory) do
     if unplaced_in?(root, directory) do
@@ -2196,7 +1865,6 @@ defmodule Pluteus.Ingest.Place do
     |> Repo.all()
   end
 
-  # The acquisitions of one root, the inbox's where the root is nil.
   defp in_root(query, nil), do: from(a in query, where: is_nil(a.root))
   defp in_root(query, root), do: from(a in query, where: a.root == ^root)
 
@@ -2224,9 +1892,6 @@ defmodule Pluteus.Ingest.Place do
   defp described_by(%Acquisition{companion_kind: "lyrics"} = lyrics, media),
     do: named_after(lyrics, media)
 
-  # A metadata sidecar or a subtitle describes the file it is named after, such as `film.xml`
-  # or `film.en.srt` beside `film.mkv`. Where it is named after nothing, it describes the
-  # release of its directory.
   defp described_by(%Acquisition{companion_kind: kind} = companion, media)
        when kind in ["metadata", "subtitles"] do
     case named_after(companion, media) do
@@ -2246,9 +1911,6 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
-  # A companion may carry marks its media file does not: `film.en.forced.srt`
-  # is the subtitle of `film.mkv`. The longest media name the companion's own
-  # begins with is the one it was named after.
   defp named_under(base, media) do
     media
     |> Enum.filter(&String.starts_with?(base, base_name(&1.inbox_path) <> "."))
@@ -2277,33 +1939,19 @@ defmodule Pluteus.Ingest.Place do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  # Compared in Unicode normal form C.
   defp base_name(inbox_path),
     do: inbox_path |> Path.basename() |> Path.rootname() |> String.normalize(:nfc)
 
-  # --- Common -----------------------------------------------------------------------
-
-  # §6.3 decides the category from evidence, and from the broad class only where evidence
-  # decides nothing. Two kinds of evidence are read: the file's embedded tags, and where the
-  # household filed it.
   defp categorize(work_id, acquisition) do
     {:ok, _} = Catalog.categorize(work_id, @category_scheme, category_of(acquisition), :automatic)
   end
 
-  # The category is the one §6.3 decided while the file was in the inbox. Nothing is decided
-  # again here.
-  #
-  # A holding with no category never reaches placement (§4.3).
   defp category_of(%Acquisition{category: category}) when is_binary(category), do: category
 
   defp filed_as(%Acquisition{} = acquisition),
     do: Registry.path_evidence(acquisition.inbox_path, acquisition.media_class) || %{}
 
-  @doc """
-  The tags a holding carries: the header of its own container, a document the registry
-  names inside a container of files (§6.9 criterion 35), or a media manager's document
-  beside it (§6.3). Where they disagree, the file's own container wins.
-  """
+  @doc "The tags a holding carries, where the file's own container wins over its documents."
   @spec embedded_tags(Acquisition.t()) :: map()
   def embedded_tags(%Acquisition{} = acquisition),
     do: Map.merge(acquisition.container_tags, Streams.tags(acquisition.probe))
@@ -2313,7 +1961,6 @@ defmodule Pluteus.Ingest.Place do
       stem_or_file_name(acquisition.inbox_path)
   end
 
-  # A holding is always named (spec-01 §6.1).
   defp stem_or_file_name(inbox_path) do
     case base_name(inbox_path) do
       "" -> inbox_path |> Path.basename() |> String.normalize(:nfc)
@@ -2323,8 +1970,6 @@ defmodule Pluteus.Ingest.Place do
 
   defp automatic(name), do: %{nomen_string: name, provenance: :automatic}
 
-  # §6.1: the interval configured for the broad class, or for a file adopted in place,
-  # the one configured for its library root.
   defp verification_interval(%Acquisition{root: nil, media_class: media_class}) do
     :pluteus
     |> Application.fetch_env!(Ingest)
