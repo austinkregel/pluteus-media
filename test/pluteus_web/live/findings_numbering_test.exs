@@ -103,7 +103,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert %{cleared_by: cleared_by} = Repo.get!(Finding, finding.id)
     refute cleared_by in [nil, Principals.system!().id]
 
-    assert has_element?(live, "#findings-decided", "at season 3, episode 7.")
+    assert has_element?(live, "#findings-decided", "· season 3, episode 7")
     assert has_element?(live, "#findings-decided-open", "Open the episode")
   end
 
@@ -122,7 +122,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert has_element?(
              live,
              "#flash-error",
-             "Another episode already holds season 3, episode 7"
+             "not numbered · another episode holds season 3, episode 7"
            )
   end
 
@@ -142,8 +142,8 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert has_element?(
              live,
              "#findings-decided",
-             "You numbered two episodes from their file names. One was left as it was: " <>
-               "another episode already holds the place its file name gives."
+             "Two episodes numbered from their file names · one not numbered · its place " <>
+               "taken by another episode"
            )
 
     assert has_element?(live, @card, "given only by its file name")
