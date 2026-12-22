@@ -1,13 +1,5 @@
 defmodule Pluteus.Administration.AuditRecord do
-  @moduledoc """
-  A privileged operation: who did it, to whom, what, when, and whether it
-  worked (spec-06 §6.6).
-
-  Written whether the operation succeeded or failed; an attempt that failed is
-  as much a finding as one that worked. There is no field that could carry what
-  anyone consumed — §6.6 lets an Administrator read these, and §6.3 forbids
-  their showing consumption.
-  """
+  @moduledoc "A privileged operation: who did it, to whom, what, when, and the outcome."
 
   use Ecto.Schema
 
