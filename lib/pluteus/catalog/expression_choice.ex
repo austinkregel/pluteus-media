@@ -1,17 +1,5 @@
 defmodule Pluteus.Catalog.ExpressionChoice do
-  @moduledoc """
-  The expression a principal chose for a work, where nothing else could choose for them
-  ([spec-10] §8.1).
-
-  §8.1 forbids guessing: where a work's significant attributes do not separate its
-  expressions and §8.6's preferences do not either, the surface asks once and records the
-  answer. This is where the answer goes.
-
-  One row per principal per work, so answering again replaces the answer rather than adding
-  to it. The choice is that principal's: [spec-10] §14.5's confidentiality reaches it, and
-  as with the preferences that is a property of this module's shape — no function here
-  answers one principal's choice to another.
-  """
+  @moduledoc "The expression a principal chose for a work."
 
   use Ecto.Schema
 
