@@ -1,15 +1,5 @@
 defmodule Pluteus.Catalog.Category do
-  @moduledoc """
-  A res's value in one categorization scheme, from one provenance layer
-  (spec-01 §4.2.3 by way of LRM, §7.5).
-
-  A category assigned automatically and a member's correction of it are
-  separate rows, one per provenance, and the correction wins by the same
-  preference that ranks names. Nothing overwrites anything: placement running
-  again finds its own row in place and a member's correction beside it.
-
-  Category values are seed data. Nothing here constrains them.
-  """
+  @moduledoc "A res's value in one categorization scheme, from one provenance layer."
 
   use Ecto.Schema
 
