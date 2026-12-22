@@ -1,27 +1,13 @@
 defmodule Pluteus.Ingest.WaveHeader do
-  @moduledoc """
-  The length a WAV file's own header states ([RIFF], spec-04 §5.4).
+  @moduledoc "The length a WAV file's own header states."
 
-  ffprobe answers this for a whole file and not for one cut short: finding fewer bytes
-  than the header promises, it sets the promise aside and works a length out from the
-  bytes there are, which is the length of what is left.
-  """
-
-  # What a writer that could not go back and fill the size in leaves in its place.
   @unfilled [0, 0xFFFFFFFF]
 
-  @doc """
-  The stated length in milliseconds, from a file's first bytes.
-
-  Nil where they are not a WAV's, where the sound begins further in than they reach, and
-  where the writer never filled the size in.
-  """
+  @doc "The stated length in milliseconds, from a file's first bytes, or nil where none is stated."
   @spec stated_ms(binary()) :: non_neg_integer() | nil
   def stated_ms(<<"RIFF", _size::32, "WAVE", chunks::binary>>), do: data_after(chunks, nil)
   def stated_ms(_not_a_wave), do: nil
 
-  # `fmt ` gives the bytes a second of sound takes and comes before `data`, which gives how
-  # many there are. A chunk of odd length is followed by a byte of padding.
   defp data_after(<<"data", size::32-little, _sound::binary>>, bytes_a_second)
        when is_integer(bytes_a_second) and bytes_a_second > 0 and size not in @unfilled,
        do: round(size * 1000 / bytes_a_second)
