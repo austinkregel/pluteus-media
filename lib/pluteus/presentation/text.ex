@@ -5,9 +5,7 @@ defmodule Pluteus.Presentation.Text do
   alias Pluteus.Publication
   alias Pluteus.Storage
 
-  @doc """
-  The text of a publication, and how it was read.
-  """
+  @doc "The text of a publication, and how it was read."
   @spec extracted(String.t(), atom()) ::
           {:ok, %{text: String.t(), source: String.t()}} | {:error, String.t(), map()}
   def extracted(location, class) do
