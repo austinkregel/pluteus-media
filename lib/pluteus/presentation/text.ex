@@ -1,16 +1,5 @@
 defmodule Pluteus.Presentation.Text do
-  @moduledoc """
-  A publication's words, and where they sit ([spec-10] §11.5).
-
-  Three artefacts from one reading. **Extracted text** is the text of the publication.
-  **Word positions** are the per-word regions of a page. A **position list** is an
-  integer index of character offsets over the publication.
-
-  Text taken from the file and text taken by OCR are different operations. The artefact
-  records which was used in its `source`.
-
-  **Regions are percentages, never pixels** (spec-01 §8.4).
-  """
+  @moduledoc "A publication's words, and where they sit."
 
   alias Pluteus.Presentation.Registry
   alias Pluteus.Publication
@@ -31,25 +20,17 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  @doc """
-  Whether the lines of a reading are set or flowing.
-
-  A plain text, a scan or a PDF has set lines, which end where the source ended them. A
-  publication's lines end at its elements, and the text between them flows.
-  """
+  @doc "Whether the lines of a reading are set or flowing."
   @spec lines(String.t()) :: :set | :flowing
   def lines("file"), do: :set
   def lines("pdftotext"), do: :set
   def lines("tesseract"), do: :set
   def lines("epub"), do: :flowing
 
-  # Empty text is refused as `text_not_found`.
   defp some_text({:ok, %{text: ""}}), do: {:error, "text_not_found", %{characters: 0}}
   defp some_text(read), do: read
 
-  @doc """
-  Every word and the region it occupies, as percentages of its page.
-  """
+  @doc "Every word and the region it occupies, as percentages of its page."
   @spec word_positions(String.t(), atom()) ::
           {:ok, %{words: [map()], source: String.t()}} | {:error, String.t(), map()}
   def word_positions(location, class) do
@@ -71,11 +52,7 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  @doc """
-  The index that makes a position in a publication answerable without a viewport.
-
-  The offset in characters at which each page begins, and the total length.
-  """
+  @doc "The character offset at which each page begins, and the total length."
   @spec position_list(String.t(), atom()) ::
           {:ok, map()} | {:error, String.t(), map()}
   def position_list(location, class) do
@@ -88,7 +65,6 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # A PDF is recognised by its header. Otherwise the reader is chosen by the broad class.
   defp reader(location, class) do
     path = Storage.path(location)
 
@@ -134,7 +110,6 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # Each of the publication's divisions is one page.
   defp from_publication(held) do
     case Publication.divisions(held) do
       {:ok, divisions} ->
@@ -158,9 +133,6 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # A plain text is divided into pages of no more than the registry's character count.
-  # Division is at paragraph ends, or at line ends for a paragraph longer than a page. A
-  # line longer than a page is a page of its own.
   defp paged(text) do
     limit = Registry.plain_text_page()
 
@@ -198,7 +170,6 @@ defmodule Pluteus.Presentation.Text do
     |> Enum.map(&Enum.join/1)
   end
 
-  # §11.5's normalised text: one newline convention and Unicode normal form C.
   defp normalise(text) do
     text
     |> String.replace("\r\n", "\n")
@@ -213,8 +184,6 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # poppler writes one `page` element per page and one `word` per word, each with its box
-  # in points. The page size converts them to percentages.
   defp parse_bbox(xml) do
     pages = Regex.scan(~r/<page width="([\d.]+)" height="([\d.]+)">(.*?)<\/page>/s, xml)
 
@@ -255,8 +224,6 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # Level 5 is a word; the coarser levels are the page, its blocks, paragraphs and
-  # lines, which are the same regions aggregated and would be counted twice.
   defp parse_tsv(tsv, page_width, page_height) do
     tsv
     |> String.split("\n", trim: true)
@@ -324,7 +291,6 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  # The offsets are cumulative character counts.
   defp index(pages, source) do
     {offsets, total} =
       Enum.map_reduce(pages, 0, fn page, offset ->
@@ -366,9 +332,6 @@ defmodule Pluteus.Presentation.Text do
     value
   end
 
-  # Standard error is not captured; standard output is the result.
-  #
-  # OMP_THREAD_LIMIT is set to 2 for every reader.
   defp run(command, args) do
     case System.cmd(command, args, stderr_to_stdout: false, env: [{"OMP_THREAD_LIMIT", "2"}]) do
       {output, 0} ->
