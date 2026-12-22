@@ -1,36 +1,14 @@
 defmodule PluteusWeb.Pictures do
-  @moduledoc """
-  The picture a surface shows for each of many holdings, with the state it is in
-  ([spec-10] §11.2, §11.6, §5.2).
-
-  A surface knows what it is showing before the browser asks for anything, so it says
-  which of three things each picture is: held, and drawn; being made, under the marker
-  for *not yet examined*; or one a tool tried to make and could not, under the marker for
-  *attempted, failed*. A browser left to find out for itself sees a 202 or a 204 as an
-  image that did not load, and the difference between "not yet" and "never" is lost.
-
-  A subject a profile does not apply to has no picture at all, which is not an absence:
-  a holding with no picture is drawn as its glyph and nothing more.
-
-  Every picture being made is asked for here, since a surface that does not send the
-  browser to fetch it is the only thing that knows it is wanted. The job's uniqueness
-  keeps a page asking again from making it twice, and one a tool could not make is not
-  asked for (`Pluteus.Presentation.ask/3`).
-  """
+  @moduledoc "The picture a surface shows for each of many holdings, with its state."
 
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Registry
   alias PluteusWeb.Native
 
-  @typedoc """
-  What to draw: the address of the artefact and its state.
-  """
+  @typedoc "A picture to draw: the artefact's address and its state."
   @type t :: %{subject: Ecto.UUID.t(), at: String.t(), state: Presentation.state()}
 
-  @doc """
-  The picture of each subject at one profile, keyed as given: nil for a key with no
-  subject or one the profile does not apply to.
-  """
+  @doc "The picture of each subject at one profile, keyed as given; nil where there is none."
   @spec of([{term(), Ecto.UUID.t() | nil}], String.t()) :: %{term() => t() | nil}
   def of(entries, profile_name) do
     {:ok, profile} = Registry.profile(profile_name)
@@ -50,11 +28,7 @@ defmodule PluteusWeb.Pictures do
     end)
   end
 
-  @doc """
-  The picture each holding is itself, for a surface where the holding is the picture: a
-  moving image by its key frame (§11.3), anything else by its own image at the profile
-  named.
-  """
+  @doc "The picture each holding is itself, at its key frame or its own profile."
   @spec of_holdings([{term(), Ecto.UUID.t() | nil}], String.t()) :: %{term() => t() | nil}
   def of_holdings(entries, profile_name) do
     key_frame = Registry.key_frame()
@@ -70,10 +44,7 @@ defmodule PluteusWeb.Pictures do
     Map.merge(of(still, profile_name), of(moving, Map.fetch!(key_frame, "name")))
   end
 
-  @doc """
-  The subjects these pictures are of, so a surface can tell whether a picture made
-  anywhere is one of its own.
-  """
+  @doc "The subjects these pictures are of."
   @spec subjects(%{term() => t() | nil}) :: MapSet.t(Ecto.UUID.t())
   def subjects(pictures) do
     for {_key, %{subject: subject}} <- pictures, into: MapSet.new(), do: subject
