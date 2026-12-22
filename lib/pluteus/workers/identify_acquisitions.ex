@@ -1,11 +1,5 @@
 defmodule Pluteus.Workers.IdentifyAcquisitions do
-  @moduledoc """
-  One pass of the identify stage over every stored acquisition not yet
-  identified and with no uncleared finding (spec-04 §5).
-
-  Acquisition identifies what it moves as it moves it. This pass completes what
-  an interruption left, and retries what a person has cleared.
-  """
+  @moduledoc "One pass of the identify stage over every stored acquisition not yet identified."
 
   use Oban.Worker,
     queue: :ingest,
