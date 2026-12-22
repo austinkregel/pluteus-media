@@ -1,11 +1,5 @@
 defmodule Pluteus.Browse.UnfinishedTest do
-  @moduledoc """
-  The gateway's four doors into unfinished work (spec-10 §9.2, §14.3).
-
-  Criterion 34 and §14.3 are what most of this is about: one of the four doors is about
-  looking, and looking is consumption. The band is the place a household total would be
-  easiest to put and hardest to notice.
-  """
+  @moduledoc "The gateway's four doors into unfinished work."
 
   use Pluteus.DataCase, async: true
 
@@ -23,7 +17,7 @@ defmodule Pluteus.Browse.UnfinishedTest do
     %{ada: member("ada"), bob: member("bob")}
   end
 
-  describe "§14.3. The door about looking reports no figure" do
+  describe "§14.3 criterion 34. The door about looking reports no figure" do
     test "it carries no count, whatever the catalogue holds", %{ada: ada} do
       for _each <- 1..4, do: work()
 
@@ -43,8 +37,6 @@ defmodule Pluteus.Browse.UnfinishedTest do
     end
 
     test "another principal's looking does not close it", %{ada: ada, bob: bob} do
-      # The criterion itself: composing this from both principals' consumption would
-      # close Ada's door because Bob looked, which tells Ada what Bob did.
       looked_at(bob, work())
 
       assert %{any?: true} = door(ada, "nothing_you_have_looked_at")
@@ -100,8 +92,6 @@ defmodule Pluteus.Browse.UnfinishedTest do
     end
 
     test "a holding nothing has said the kind of is behind the kind door", %{ada: ada} do
-      # No placement path leaves one, so it is created directly. It carries no value the
-      # kinds band draws; this door counts it.
       {:ok, _} = Catalog.create_work(%{nomen_string: "uncategorized", provenance: :automatic})
 
       assert %{count: 1, any?: true} = door(ada, "no_kind_recorded")
@@ -114,7 +104,6 @@ defmodule Pluteus.Browse.UnfinishedTest do
     end
 
     test "an open candidate needs a decision and a settled one does not", %{ada: ada} do
-      # A pair names two holdings, so the manifestations each work is held as.
       {:ok, %{manifestation: left}} = Catalog.create_work("a holding")
       {:ok, %{manifestation: right}} = Catalog.create_work("a holding")
 
@@ -151,8 +140,6 @@ defmodule Pluteus.Browse.UnfinishedTest do
     Enum.find(Unfinished.for_principal(principal.id), &(&1.bucket == bucket))
   end
 
-  # A consumption event names the device it happened on, and the composite foreign key
-  # requires that device be the principal's own, so each member here has one.
   defp member(label) do
     {:ok, principal} = Principals.create_principal(%{role: "member"})
     device = PrincipalFixtures.a_device(principal.id, label)
