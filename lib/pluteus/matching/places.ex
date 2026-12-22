@@ -1,27 +1,5 @@
 defmodule Pluteus.Matching.Places do
-  @moduledoc """
-  What a photograph's coordinate supports, given the populated places near it (spec-05
-  §9.7, criterion 39).
-
-  **A coordinate is not a place name.** The gazetteer answers with the nearest places and
-  how far each is, which is a resemblance. The answer is recorded at the granularity the
-  evidence supports and the next finer place is raised as a candidate:
-
-  | Evidence | Recorded | Candidate |
-  | --- | --- | --- |
-  | a stated accuracy within the locality bound, and a place near enough | that locality | — |
-  | the neighbours agree on a first-order division | that division | the nearest locality, if near enough |
-  | the neighbours agree only on a country | that country | the nearest place's division |
-  | the neighbours span countries | nothing | the nearest place's country |
-  | no place near enough to say anything | nothing | nothing |
-
-  A coordinate with no stated accuracy never supports a locality, however near a place is:
-  the device has not said how far from the point the photograph may have been taken.
-
-  The thresholds are the registry's (`Pluteus.Matching.Registry.reverse_geocoding!/1`), and
-  the places are references the gazetteer gives — a geonameid, or a division's or
-  country's codes — which the caller resolves to the gazetteer's names.
-  """
+  @moduledoc "What a photograph's coordinate supports, given the populated places near it."
 
   alias Pluteus.Corpus.Gazetteer
   alias Pluteus.Exif
@@ -35,10 +13,7 @@ defmodule Pluteus.Matching.Places do
   @typedoc "What a coordinate supports: the place recorded, and the finer one raised."
   @type answer :: %{recorded: place() | nil, candidate: place() | nil}
 
-  @doc """
-  What `position` supports, given `neighbours` nearest first and the registry's
-  thresholds.
-  """
+  @doc "What a position supports, given its neighbours nearest first and the thresholds."
   @spec answer(Exif.position(), [Gazetteer.neighbour()], %{
           locality_accuracy_metres: number(),
           locality_within_metres: number()
