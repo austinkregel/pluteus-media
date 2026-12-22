@@ -73,7 +73,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(
                live,
                "#pair-#{pair.id}",
-               "Proposed by a principal with no person of its own"
+               "Proposed by a principal with no person"
              )
 
       assert has_element?(live, "#pair-#{pair.id}", "may be the same.")
