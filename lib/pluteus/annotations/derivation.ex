@@ -1,17 +1,5 @@
 defmodule Pluteus.Annotations.Derivation do
-  @moduledoc """
-  The identity of the code that produced a derived annotation (spec-02 §4.1).
-
-  It names a tool, never an agent. LRM-E6 places software outside the agent
-  class, as a tool used by an agent, so the extractor or model is recorded here
-  and the agent who ran it is optional: for a household running its own pipeline
-  it is always the same answer, but where provenance is disputed it is the
-  accountable party.
-
-  `input` is the res the tool ran over. Supersession compares runs of one tool
-  over one input, so re-segmenting one recording supersedes that recording's
-  earlier segmentation and nothing else.
-  """
+  @moduledoc "The identity of the code that produced a derived annotation, and its input."
 
   use Ecto.Schema
 
