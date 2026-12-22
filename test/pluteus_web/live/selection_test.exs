@@ -1,12 +1,5 @@
 defmodule PluteusWeb.SelectionTest do
-  @moduledoc """
-  Several holdings selected from a narrowed list and acted on at once, as the Results
-  boards draw it ([spec-10] §15.2): the count, the five actions, who each correction is
-  recorded against, Clear, and each row saying what is known of its bytes.
-
-  The sandbox's actor is cleared before each page is opened, so a write the page does not
-  attribute itself is refused here as it is in a deployment.
-  """
+  @moduledoc "Selecting several holdings and acting on them at once."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -462,9 +455,7 @@ defmodule PluteusWeb.SelectionTest do
     end
   end
 
-  # A set the household made keeps things together without presenting them, so a holding
-  # put in one goes on being listed and says where in the set it is ([spec-10] §8.1).
-  describe "Add to a set" do
+  describe "spec-10 §8.1. Add to a set" do
     test "makes a set of them, then adds another at its end", %{
       conn: conn,
       letters: [one, two, three]
@@ -563,7 +554,6 @@ defmodule PluteusWeb.SelectionTest do
     end
   end
 
-  # A glyph's first path, which is what tells one drawing from another in rendered markup.
   defp drawing(name) do
     rendered = render_component(&PluteusWeb.Icon.icon/1, name: name)
     [_whole, path] = Regex.run(~r/ d="([^"]+)"/, rendered)
@@ -571,7 +561,6 @@ defmodule PluteusWeb.SelectionTest do
     path
   end
 
-  # The given rows in the order the page lists them.
   defp listed_order(html, works) do
     Enum.sort_by(works, fn work ->
       {at, _length} = :binary.match(html, ~s(id="row-#{work}"))
