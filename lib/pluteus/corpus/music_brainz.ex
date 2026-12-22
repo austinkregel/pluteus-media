@@ -1,27 +1,5 @@
 defmodule Pluteus.Corpus.MusicBrainz do
-  @moduledoc """
-  Imports a verified snapshot of MusicBrainz's core dump into the corpora's database
-  (spec-05 §5.7, §9.1), one step at a time.
-
-  The dump is tens of millions of rows in a single bzip2 stream, more than one job may
-  spend in one run, so the import is a sequence of steps each run by a job of its own, and
-  each step leaves in the database or on disk the evidence that it is done:
-
-    1. **Extract.** The tables the registry holds are taken out of the archive in one pass,
-       with the schema sequence the dump states. A dump written in another schema is
-       refused, since its columns are not the ones the held tables were written for; the
-       snapshot in use stays in use, and the refusal is a finding. Staging begins beside
-       `musicbrainz` (`Pluteus.Corpus.Staging`).
-    2. **Load.** One table per step, loaded and indexed in one transaction, so a table
-       staged is a table whole.
-    3. **Exchange.** Once every table is staged, the staging schema and `musicbrainz` are
-       exchanged in the same transaction as the snapshot is marked imported.
-
-  **The tables are loaded as the publisher wrote them**: each archive member is its
-  table's `COPY` output, in PostgreSQL's text format, and is read back the same way.
-
-  Once imported, the snapshot's downloaded and extracted files are removed.
-  """
+  @moduledoc "Imports a verified MusicBrainz dump into the corpora's database, step by step."
 
   alias Ecto.Adapters.SQL
   alias Pluteus.Corpus
@@ -34,9 +12,6 @@ defmodule Pluteus.Corpus.MusicBrainz do
   @archive "mbdump.tar.bz2"
   @schema "musicbrainz"
 
-  # What a lookup needs of each table, built once its rows are loaded. Every identifier and
-  # redirect is unique in the publisher's own schema, so an index here that cannot be made
-  # unique is a dump that is not what it claims to be, and the step raises.
   @indexes %{
     "recording" => ["ADD PRIMARY KEY (id)", {:unique, "gid"}],
     "recording_gid_redirect" => ["ADD PRIMARY KEY (gid)"],
@@ -57,11 +32,7 @@ defmodule Pluteus.Corpus.MusicBrainz do
   @typedoc "The step a run took, where the import is not yet whole."
   @type step :: :extracted | {:loaded, String.t()}
 
-  @doc """
-  Takes the next step of importing a verified snapshot: answers the step taken, the
-  snapshot refused where its dump is in a schema the held tables were not written for, or
-  the snapshot imported once the last step is taken.
-  """
+  @doc "Takes the next import step, or imports the snapshot once every step is taken."
   @spec import_snapshot(Snapshot.t()) :: {:continuing, step()} | Snapshot.t()
   def import_snapshot(%Snapshot{corpus: @corpus, state: :verified} = snapshot) do
     directory = Corpus.snapshot_directory(@corpus, snapshot.stated_on)
@@ -93,8 +64,6 @@ defmodule Pluteus.Corpus.MusicBrainz do
     members = ["SCHEMA_SEQUENCE" | Enum.map(tables, &("mbdump/" <> &1))]
     archive = Path.join(directory, @archive)
 
-    # lbzip2 reads the one bzip2 stream across every core; bzip2 reads it on one, and every
-    # import reads all of it.
     tar = ["--use-compress-program=lbzip2", "-xf", archive, "-C", extracting | members]
 
     case System.cmd("tar", tar, stderr_to_stdout: true) do
@@ -119,7 +88,6 @@ defmodule Pluteus.Corpus.MusicBrainz do
     end
   end
 
-  # Each member is its table's COPY output, read back the same way.
   defp copy(staged, path) do
     rows = File.stream!(path, 1_048_576)
     %SQL.Stream{} = Enum.into(rows, SQL.stream(Repo, "COPY #{staged} FROM STDIN"))
