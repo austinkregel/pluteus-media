@@ -1,19 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Companions.Record do
   @shortdoc "Places as companions the holdings whose names the registry now names as companions"
 
-  @moduledoc """
-  Reads every placed holding's file name against the registry's companions, and places as
-  a companion each one the registry now names as one (spec-04 §4.6).
-
-  Identification decides from its name whether a file is a companion. A holding placed
-  before the registry named files of its name, such as a media manager's disc art or
-  banner beside a release, was placed as a holding of its own, and is presented as one
-  (spec-10 §12.2). This places it through placement's own path.
-
-  Running it again changes nothing: a holding already a companion is left as it is. A
-  holding whose category a person corrected is left as they said and counted apart, as is
-  one that was purged.
-  """
+  @moduledoc "Places as companions each placed holding the registry names as one."
 
   use Mix.Task
 
