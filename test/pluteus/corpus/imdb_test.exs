@@ -1,16 +1,5 @@
 defmodule Pluteus.Corpus.ImdbTest do
-  @moduledoc """
-  IMDb's datasets are fetched under their fixed names, dated by the run each states in a
-  header of the publisher's own, and verified against the entity tag Amazon S3 serves
-  each one under (spec-05 §5.7).
-
-  Against a real HTTP server on this host laid out as the publisher serves the files,
-  so the fetch acts on what it states.
-
-  A verified snapshot is imported whole or not at all (spec-05 §5.7, §9.2). Not async:
-  an import exchanges the `imdb` schema itself, which no other test may be reading at the
-  time.
-  """
+  @moduledoc "IMDb datasets: their fetch under fixed names, their run dates and entity tags, and their title and episode imports."
 
   use Pluteus.DataCase, async: false
 
@@ -32,7 +21,6 @@ defmodule Pluteus.Corpus.ImdbTest do
 
     def init(served), do: served
 
-    # Serves whatever path the test put in the agent, with the headers it gave.
     def call(conn, served) do
       {body, headers} = Agent.get(served, &Map.fetch!(&1, conn.request_path))
 
@@ -58,15 +46,11 @@ defmodule Pluteus.Corpus.ImdbTest do
 
   defp md5(bytes), do: :md5 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
 
-  # The tag of a body uploaded in one part of a multipart upload, which is what a file
-  # smaller than the publisher's part size is served under.
   defp one_part(body), do: md5(:crypto.hash(:md5, body)) <> "-1"
 
   @titles "the titles"
   @episodes "the episodes"
 
-  # Both files as the publisher serves them: each stating its run and its tag, which
-  # `stated` overrides per file.
   defp serve(served, stated \\ %{}) do
     files = %{"/title.basics.tsv.gz" => @titles, "/title.episode.tsv.gz" => @episodes}
 
@@ -141,7 +125,6 @@ defmodule Pluteus.Corpus.ImdbTest do
     end
 
     test "files stating different runs begin nothing", %{served: served, options: options} do
-      # The publisher regenerates the files one after the other.
       serve(served, %{"/title.episode.tsv.gz" => %{"x-amz-meta-run-date" => "2026-11-23"}})
 
       assert Acquire.begin(@corpus, options) ==
@@ -165,8 +148,6 @@ defmodule Pluteus.Corpus.ImdbTest do
       served: served,
       options: options
     } do
-      # The file is far smaller than one part, so a tag of seven parts says the publisher
-      # uploads in parts of another size, which no digest of what arrives could agree with.
       serve(served, %{"/title.basics.tsv.gz" => %{"etag" => ~s("#{md5("x")}-7")}})
 
       assert Acquire.begin(@corpus, options) ==
@@ -199,7 +180,6 @@ defmodule Pluteus.Corpus.ImdbTest do
 
       assert rows("title") == [["tt0118375", "tvSeries"], ["tt1154228", "tvEpisode"]]
 
-      # A number the publisher leaves out is held as unknown.
       assert rows("episode") == [
                ["tt0620296", "tt0118375", 6, nil],
                ["tt1154228", "tt0118375", 12, 8]
