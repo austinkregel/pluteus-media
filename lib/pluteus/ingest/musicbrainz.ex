@@ -1,21 +1,12 @@
 defmodule Pluteus.Ingest.MusicBrainz do
-  @moduledoc """
-  Asks MusicBrainz what kind of artist an identifier names (spec-04 §6.4).
-
-  A request carries the artist identifier and nothing else, and a User-Agent
-  naming this application and the contact the deployment is configured with, as
-  MusicBrainz requires. There is no default contact: a deployment configured
-  with none makes no request at all.
-  """
+  @moduledoc "Asks MusicBrainz what kind of artist an identifier names."
 
   @callback artist_type(Ecto.UUID.t()) ::
               {:ok, String.t() | nil} | {:error, :not_found} | {:error, :transient, term()}
 
   @base "https://musicbrainz.org/ws/2/artist/"
 
-  @doc """
-  The contact configured for requests, or nil where there is none.
-  """
+  @doc "The contact configured for requests, or nil where there is none."
   @spec contact() :: String.t() | nil
   def contact, do: :pluteus |> Application.fetch_env!(__MODULE__) |> Keyword.get(:contact)
 
