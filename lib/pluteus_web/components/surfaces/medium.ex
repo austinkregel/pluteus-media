@@ -1,8 +1,5 @@
 defmodule PluteusWeb.Surfaces.Medium do
-  @moduledoc """
-  What every surface holding a medium of its own carries: the band naming the holding,
-  and §12.3's controls.
-  """
+  @moduledoc "The band and the transport controls of a surface that holds a medium."
 
   use PluteusWeb, :html
 
@@ -10,17 +7,7 @@ defmodule PluteusWeb.Surfaces.Medium do
   alias Pluteus.Playback
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
-  @doc """
-  The kind, the name, what distinguishes the holding, and a way back.
-
-  Back is the browser's own history, so it returns a person to whichever surface they came
-  from.
-
-  `said` is the line beneath the name — who made it, when, how long it runs — each part
-  present only where something recorded it. `alternatives` is §8.1's door to the other
-  versions, with their count, and is absent where there are none. `about` is the address of
-  the holding's own page: its facts, credits, copies and notes.
-  """
+  @doc "The kind, the name, what distinguishes the holding, and a way back."
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :said, :list, default: []
@@ -83,13 +70,7 @@ defmodule PluteusWeb.Surfaces.Medium do
   defp versions(1), do: "1 other version"
   defp versions(count), do: "#{count} other versions"
 
-  @doc """
-  What kind of holding this is, in the household's word for it and under its own glyph.
-
-  The glyph carries the category and the colour the broad class, which is the division
-  §20 draws: twelve categories over five hues, because a hue groups and a glyph
-  identifies.
-  """
+  @doc "What kind of holding this is, with its glyph."
   attr :category, :string, required: true
 
   def kind(assigns) do
@@ -112,19 +93,7 @@ defmodule PluteusWeb.Surfaces.Medium do
     end
   end
 
-  @doc """
-  §12.3's controls, acting on the element the hook is pointed at.
-
-  The position slider sits outside the toolbar (A.9.4): a slider consumes the arrow keys
-  a toolbar navigates with. Each control is disabled until the hook reaches the medium
-  and enables it (§17.3).
-
-  The element's id carries the res it plays, so moving to the next episode replaces the
-  controls and leaves the medium and the stage in place.
-
-  `parts` is every file of the holding in order, since a position is against the whole
-  sequence.
-  """
+  @doc "The transport controls of a medium."
   attr :medium, :string, required: true
   attr :res, :string, required: true, doc: "the manifestation a position is reported against"
   attr :parts, :list, required: true, doc: "the files in order, as `Pluteus.Playback` answers"
@@ -170,8 +139,6 @@ defmodule PluteusWeb.Surfaces.Medium do
         "in-[:fullscreen]:rounded-md in-[:fullscreen]:bg-surface-overlay in-[:fullscreen]:p-3"
       ]}
     >
-      <%!-- A timeline runs as time does, from the start at the left, whatever the
-            direction of the words around it ([spec-10] §7). --%>
       <div dir="ltr" class="flex items-center gap-3">
         <span
           id="player-elapsed"
@@ -202,10 +169,6 @@ defmodule PluteusWeb.Surfaces.Medium do
           >
           </span>
 
-          <%!-- §11.3's frames. Hidden until the slider is moved and never in the
-                accessible tree: it is the picture a person is already looking at,
-                shown at a position they have not committed to, and the position
-                itself is what the slider announces. --%>
           <span
             :if={@trickplay}
             id="player-trickplay"
@@ -285,8 +248,6 @@ defmodule PluteusWeb.Surfaces.Medium do
           aria-pressed="false"
           class={["group", control()]}
         >
-          <%!-- A.8.3's separate indicator, carried by the glyph because a pressed state
-                drawn in colour is the system's for both states under forced colours. --%>
           <.icon name="hero-speaker-wave-mini" class="group-aria-pressed:hidden" />
           <.icon name="hero-speaker-x-mark-mini" class="hidden group-aria-pressed:block" />
         </button>
@@ -343,10 +304,7 @@ defmodule PluteusWeb.Surfaces.Medium do
     """
   end
 
-  @doc """
-  The files a holding is played from, in order, as a hook reads them: where each is served
-  from and how long it runs.
-  """
+  @doc "The files a holding is played from, in order."
   @spec sources([Playback.part()]) :: String.t()
   def sources(parts) do
     Jason.encode!(
@@ -356,11 +314,7 @@ defmodule PluteusWeb.Surfaces.Medium do
     )
   end
 
-  @doc """
-  Where each chapter begins, as a share of the whole.
-
-  Nothing is placed against a length nobody recorded.
-  """
+  @doc "Where each chapter begins, as a share of the whole."
   @spec marks([map()], non_neg_integer() | nil) :: [float()]
   def marks(_chapters, nil), do: []
   def marks(_chapters, 0), do: []
@@ -372,11 +326,7 @@ defmodule PluteusWeb.Surfaces.Medium do
         do: Float.round(start / extent * 100, 3)
   end
 
-  @doc """
-  A length said the way the client says it, so the two drawings agree.
-
-  Hours are shown when the length has any.
-  """
+  @doc "A length as a clock reads it."
   @spec clock(non_neg_integer() | nil) :: String.t()
   def clock(nil), do: "--:--"
 
@@ -393,11 +343,7 @@ defmodule PluteusWeb.Surfaces.Medium do
 
   defp pad(figure), do: figure |> to_string() |> String.pad_leading(2, "0")
 
-  @doc """
-  A length said in words, for a screen reader: "1 hour 12 minutes 40 seconds". A clock's
-  figures are announced as figures. Said the way the client says it, so a render and a
-  patch agree.
-  """
+  @doc "A length said in words."
   @spec in_words(non_neg_integer()) :: String.t()
   def in_words(milliseconds) do
     total = div(milliseconds, 1000)
