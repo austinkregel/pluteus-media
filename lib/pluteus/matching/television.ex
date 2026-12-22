@@ -1,39 +1,5 @@
 defmodule Pluteus.Matching.Television do
-  @moduledoc """
-  Which series and which episode a holding is, from the identifier the match file
-  naming it states for the show and the IMDb copy the household holds (spec-05 §9.2), in
-  spec-05 §7's stages.
-
-    * **Key** reads the match file naming each placed video (`Pluteus.Ingest.Sidecar`):
-      the show's identifier among its own fields, and the season and episode its line
-      for the file states. Two keys are recorded: the show's identifier about the
-      episode's series, and the identifier with the numbers about the episode's own
-      work. A holding no match file names, one naming no identifier, or a line stating
-      a season and no episode, records what it has.
-    * **Resolve** answers each keyed record from the snapshot in use, unaltered: a show's
-      identifier with the type the publisher gives the title; an episode's with the
-      episodes the publisher numbers at that season and episode in that series. A corpus
-      holding nothing for a key is silent (§5.2). A series the corpus holds that numbers
-      no episode where the household's does is a finding (§9.2).
-    * **Apply** writes a show's identifier on the serial work where the publisher says
-      the title is a series, and a title of another type is a finding. It writes an
-      episode's on the episode's work: every title the episode dataset numbers is an
-      episode, which is a work (§4.1). Two episode works carrying one identifier are one
-      work (§8.4, `Pluteus.Matching.Equation`).
-
-  **The household's numbering is never changed** (§9.2). The season and episode are the
-  key the identifier is looked up by, and the match record holds the correspondence
-  between them and the identifier. The household's serial arrangement is left as placement
-  made it.
-
-  **Two serial works carrying one series identifier are not equated.** A decision that
-  equates two works recycles the one it leaves, and the episodes inspired by that work are
-  not carried across by it. Each keeps the identifier, and the two read as one series
-  wherever the identifier is read.
-
-  Nothing here asks anyone outside the house, runs inside placement's transaction, or runs
-  because someone looked at anything (§14). Catalog writes are the System principal's.
-  """
+  @moduledoc "Which series and episode a video is, from its match file and the IMDb copy."
 
   import Ecto.Query, only: [from: 2]
 
@@ -60,15 +26,7 @@ defmodule Pluteus.Matching.Television do
   @corpus "imdb"
   @scheme "imdb_title"
 
-  # --- Key ------------------------------------------------------------------------------
-
-  @doc """
-  Keys every placed video whose work has no current IMDb match record and no open
-  matching finding, up to `limit` of them.
-
-  A holding adopted in a library root has its match file read in that root. Holdings in a
-  root that is not mounted are not keyed, and the pass then raises naming the root.
-  """
+  @doc "Keys placed videos whose work has no current IMDb record, up to a limit."
   @spec key_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def key_due(limit \\ 200) do
     holdings = holdings()
@@ -104,8 +62,6 @@ defmodule Pluteus.Matching.Television do
     outcomes
   end
 
-  # A video's own work is the one its manifestation embodies as content, not as an
-  # augmentation.
   defp holdings do
     held =
       Repo.all(
@@ -127,8 +83,6 @@ defmodule Pluteus.Matching.Television do
     Enum.filter(held, &MapSet.member?(live, &1.work))
   end
 
-  # `lying_in` is the inbox, or the root the holding was adopted in: where its match file is
-  # read.
   defp key(holding, lying_in) do
     case stated(lying_in, holding.inbox_path) do
       {:ok, nil} ->
@@ -156,8 +110,6 @@ defmodule Pluteus.Matching.Television do
     end
   end
 
-  # The nearest match file naming the file is read, as in placement
-  # (`Pluteus.Ingest.Sidecar`).
   defp stated(lying_in, inbox_path) do
     %{series: field} = Registry.match_file_keys!(@corpus)
 
@@ -179,7 +131,6 @@ defmodule Pluteus.Matching.Television do
       else: {:error, {"identifier_malformed", %{"scheme" => @scheme, "values" => [value]}}}
   end
 
-  # A line stating a season and no episode gives no episode query.
   defp episode_query(_series, %{episode: nil}), do: %{}
 
   defp episode_query(series, %{season: season, episode: episode}),
@@ -188,8 +139,6 @@ defmodule Pluteus.Matching.Television do
   defp episode_state(%{episode: nil}), do: :empty
   defp episode_state(%{episode: _numbered}), do: :keyed
 
-  # The series an episode's work is inspired by: the works placement makes serials of
-  # for its category (spec-04 §6.9).
   defp serials(work) do
     case IngestRegistry.serial_of(Catalog.category_of(work, Place.category_scheme())) do
       nil ->
@@ -205,12 +154,7 @@ defmodule Pluteus.Matching.Television do
   defp record(holding, res, query, state),
     do: Keyed.record(@corpus, holding.asset_id, res, @scheme, query, state)
 
-  # --- Resolve --------------------------------------------------------------------------
-
-  @doc """
-  Resolves keyed records against the IMDb snapshot in use, first making a successor for
-  every record resolved from an older one. With no snapshot imported nothing is due.
-  """
+  @doc "Resolves keyed records against the IMDb snapshot in use, up to a limit."
   @spec resolve_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def resolve_due(limit \\ 200) do
     case Corpus.current(@corpus) do
@@ -272,7 +216,6 @@ defmodule Pluteus.Matching.Television do
     |> Map.fetch!(:state)
   end
 
-  # §9.2: the household holds an episode at a number the source's series does not.
   defp not_in_source!(record, query) do
     Ingest.record_finding(%{
       stage: :match,
@@ -283,18 +226,11 @@ defmodule Pluteus.Matching.Television do
     })
   end
 
-  # --- Apply ----------------------------------------------------------------------------
-
-  @doc """
-  Applies resolved records: writes the identifier each answer holds at the level its
-  title's type puts it, and performs the equations it licenses.
-  """
+  @doc "Applies resolved records: writes each answer's identifier at its type's level."
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def apply_due(limit \\ 200),
     do: Keyed.apply_due(@corpus, limit, &conclude(&1, Sources.agent!(@corpus)))
 
-  # A show's identifier is written as the match file states it, on the serial work where the
-  # publisher says the title is a series. Two serial works carrying it are not equated.
   defp conclude(%MatchRecord{query: %{"values" => _series}} = record, agent) do
     [%{"title" => title, "type" => type}] = record.response["titles"]
 
@@ -309,9 +245,6 @@ defmodule Pluteus.Matching.Television do
     end
   end
 
-  # An episode's identifier is reached through the show's and the numbers. Every title the
-  # episode dataset numbers is an episode, which is a work (§4.1). Several titles numbered at
-  # one place in one series settle nothing; the record states how many there were.
   defp conclude(record, agent) do
     case record.response["titles"] do
       [%{"title" => title}] ->
