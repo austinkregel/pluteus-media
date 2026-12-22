@@ -1,10 +1,5 @@
 defmodule Pluteus.Catalog.Item do
-  @moduledoc """
-  A physical object exemplifying one manifestation.
-
-  Item is entirely physical. Files are digital items (§5.2), which is a separate
-  entity between manifestation and item.
-  """
+  @moduledoc "A physical object exemplifying one manifestation."
 
   use Ecto.Schema
 
