@@ -112,7 +112,7 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert has_element?(live, "#pair-#{pair}", "Matching against the MusicBrainz copy")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Album")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Compilation")}, track 1")
-    assert has_element?(live, "#pair-#{pair}", "so they are now one recording")
+    assert has_element?(live, "#pair-#{pair}", "one recording now")
     assert has_element?(live, "#rail-findings", "1 finding")
   end
 
@@ -134,7 +134,7 @@ defmodule PluteusWeb.FindingsEquationTest do
     refute has_element?(live, "#pair-#{report.detail["candidate"]}")
     refute html =~ "matching did"
     refute has_element?(live, "#unverified")
-    assert html =~ "Nothing is outstanding."
+    assert html =~ "Nothing outstanding"
   end
 
   test "Not right? opens on matching's level, and not the same separates the two again", %{
@@ -166,6 +166,6 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert {:live, _} = Lifecycle.state(compiled.id)
     assert Repo.get!(Candidate, pair).decision == :distinct
     assert Repo.get!(Ingest.Finding, report.id).cleared_at
-    assert html =~ "are not the same"
+    assert html =~ "· not the same"
   end
 end
