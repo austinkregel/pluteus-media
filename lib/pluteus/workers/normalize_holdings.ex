@@ -1,12 +1,5 @@
 defmodule Pluteus.Workers.NormalizeHoldings do
-  @moduledoc """
-  One pass of the normalize stage over every placed holding that has no master,
-  or whose master is not in its class's standard format (spec-04 §7).
-
-  The at-ingest profiles ([spec-10] §11.6) are queued from here, once a holding has a
-  master. Generation reads the Normalized master, which placement has not yet
-  established.
-  """
+  @moduledoc "One pass of the normalize stage over every placed holding without a standard master."
 
   use Oban.Worker,
     queue: :ingest,
@@ -32,8 +25,6 @@ defmodule Pluteus.Workers.NormalizeHoldings do
       else: :ok
   end
 
-  # The manifestation, because that is what a surface asks about and what a profile's
-  # applicability is decided from.
   defp subject_of(digital_item_id) do
     case Repo.get(DigitalItem, digital_item_id) do
       nil -> nil
