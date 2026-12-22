@@ -1,9 +1,5 @@
 defmodule Pluteus.Ingest.MusicBrainzArtist do
-  @moduledoc """
-  What MusicBrainz said about one artist identifier, and the agent created for
-  it (spec-04 §6.4). One row per identifier, so one agent however many credits
-  carry it.
-  """
+  @moduledoc "What MusicBrainz said about one artist identifier, and the agent created for it."
 
   use Ecto.Schema
 
