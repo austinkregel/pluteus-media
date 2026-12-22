@@ -43,7 +43,7 @@ defmodule PluteusWeb.SubsonicListsTest do
     }
   end
 
-  describe "album lists" do
+  describe "spec-07 §6.3 album lists" do
     test "by name, by artist, newest, by year and by genre", context do
       assert ids(context, "alphabeticalByName") == [context.album, context.loose]
       assert ids(context, "alphabeticalByArtist") == [context.loose, context.album]
@@ -96,7 +96,7 @@ defmodule PluteusWeb.SubsonicListsTest do
     end
   end
 
-  describe "by year" do
+  describe "spec-07 §6.3 by year" do
     test "an ascending range lists oldest first, a descending one newest first", context do
       inbox = inbox!()
 
@@ -119,7 +119,7 @@ defmodule PluteusWeb.SubsonicListsTest do
     end
   end
 
-  describe "18. No list reflects another principal's consumption" do
+  describe "spec-07 §6.5 18. No list reflects another principal's consumption" do
     test "starred and highest read the principal's own stars and ratings", context do
       {:ok, _} = Consumption.star(context.other.id, context.loose)
       {:ok, _} = Consumption.rate(context.other.id, context.loose, 5)
@@ -268,7 +268,7 @@ defmodule PluteusWeb.SubsonicListsTest do
     end
   end
 
-  describe "songs by genre, and at random" do
+  describe "spec-07 §6.3 songs by genre, and at random" do
     test "each keeps to the genre asked for", context do
       assert song_ids(context, "getSongsByGenre", "songsByGenre", %{"genre" => "Modal"}) ==
                [context.so_what]
@@ -287,7 +287,7 @@ defmodule PluteusWeb.SubsonicListsTest do
     end
   end
 
-  describe "search" do
+  describe "spec-07 §6.3 search" do
     test "matches albums, songs and artists by any name they carry", context do
       assert search(context, "blue")["album"] |> Enum.map(& &1["id"]) == [context.album]
       assert search(context, "blue")["artist"] == []
