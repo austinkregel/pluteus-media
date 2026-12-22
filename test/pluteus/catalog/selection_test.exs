@@ -1,12 +1,5 @@
 defmodule Pluteus.Catalog.SelectionTest do
-  @moduledoc """
-  spec-01 §8.6 and [spec-10] §8.1: which expression a principal is given, and how many
-  others there were.
-
-  §8.1 requires the resolution happen without asking, so the answers come in an order —
-  what the principal chose, what the work is, what they prefer among the equally near —
-  a tie nothing separates is said, and the count of alternatives is stated.
-  """
+  @moduledoc "The expression a principal is given for a work, and how many others there were."
 
   use Pluteus.DataCase, async: true
 
@@ -61,12 +54,10 @@ defmodule Pluteus.Catalog.SelectionTest do
       assert %{alternatives: 1} = Selection.for_principal(work.id, principal.id, profile)
     end
 
-    test "a work the household holds no file for has nothing to act on", %{
+    test "§5.2 a work the household holds no file for has nothing to act on", %{
       principal: principal,
       profile: profile
     } do
-      # spec-01 §5.2: zero digital items is a work the household describes and holds no file
-      # for. The expression still resolves; §8.1's action has nothing to act on.
       {:ok, %{work: work}} = Catalog.create_work("A film nobody has")
 
       assert %{digital_item: nil} = Selection.for_principal(work.id, principal.id, profile)
@@ -177,11 +168,10 @@ defmodule Pluteus.Catalog.SelectionTest do
   end
 
   describe "where nothing tells them apart, the first plays and the tie is said" do
-    test "a range nothing matches leaves the two tied", %{
+    test "§8.6 a range nothing matches leaves the two tied", %{
       principal: principal,
       profile: profile
     } do
-      # §8.6 forbids reporting an absence: a preference nothing satisfies is not an error.
       %{work: work, russian: russian, english: english} = a_film_in_two_languages()
       {:ok, _set} = Preferences.set(principal.id, "audio_language", "ja")
 
@@ -198,8 +188,6 @@ defmodule Pluteus.Catalog.SelectionTest do
     } do
       %{work: work, russian: russian} = a_film_in_two_languages()
 
-      # The default range narrows nothing, so the first by identifier is given, which is the
-      # expression placement made first.
       assert %{expression: answered, by: :tied} =
                Selection.for_principal(work.id, principal.id, profile)
 
