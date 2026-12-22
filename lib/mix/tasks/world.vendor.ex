@@ -1,21 +1,7 @@
 defmodule Mix.Tasks.World.Vendor do
   @shortdoc "Vendors Natural Earth's land and lakes at the pinned release"
 
-  @moduledoc """
-  Downloads Natural Earth's 1:110m land and lakes at the release `Pluteus.Design.World`
-  pins, and writes them under `priv/maps/natural-earth/` with a `SOURCES.json` recording
-  each one's URL and SHA-256.
-
-  Vendored rather than fetched when a map is drawn, because a map drawn by asking a
-  server for the ground under a place tells that server where the place is; and rather
-  than resolved by the build, because what is drawn should be in the tree a reader can
-  see. Natural Earth is in the public domain, so no notice has to travel with it.
-
-  Raising the release is editing `Pluteus.Design.World` and re-running this: the new
-  outline and its digest arrive in one reviewable commit.
-
-      docker compose run --rm app mix world.vendor
-  """
+  @moduledoc "Vendors Natural Earth's land and lakes at the pinned release."
 
   use Mix.Task
 
@@ -55,8 +41,6 @@ defmodule Mix.Tasks.World.Vendor do
 
     download!(url, target)
 
-    # A file that is not an outline would be drawn as land, or fail to compile the map
-    # with nothing saying why; it is read as one here instead.
     %{"type" => "FeatureCollection", "features" => [_ | _]} =
       target |> File.read!() |> Jason.decode!()
 
