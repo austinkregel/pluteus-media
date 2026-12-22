@@ -15,7 +15,7 @@ defmodule PluteusWeb.AccountLiveTest do
     }
   end
 
-  describe "An app password made here signs an app in" do
+  describe "spec-07 §3.2 An app password made here signs an app in" do
     test "by the address and username shown beside it", %{conn: conn, ada: ada} do
       {:ok, live, _html} = live(conn, ~p"/account")
 
@@ -64,7 +64,7 @@ defmodule PluteusWeb.AccountLiveTest do
     end
   end
 
-  describe "An app password is revoked here" do
+  describe "spec-07 §3.2 An app password is revoked here" do
     test "once the person has said so twice", %{conn: conn, ada: ada} do
       %{device: device, password: password} = PrincipalFixtures.an_app_password(ada.id, "Phone")
       {:ok, live, _html} = live(conn, ~p"/account")
@@ -92,7 +92,7 @@ defmodule PluteusWeb.AccountLiveTest do
     end
   end
 
-  describe "Only the principal's own are here" do
+  describe "spec-07 §3.2 Only the principal's own are here" do
     test "and neither its browsers nor another's app passwords are listed", context do
       other = Principals.admit(issuer(), a_subject("grace"))
       PrincipalFixtures.an_app_password(other.id, "Grace's phone")
@@ -115,7 +115,7 @@ defmodule PluteusWeb.AccountLiveTest do
     end
   end
 
-  describe "A username is changed here" do
+  describe "spec-07 §3.2 A username is changed here" do
     test "to one that is free", %{conn: conn, ada: ada} do
       name = "ada-l-#{System.unique_integer([:positive])}"
       {:ok, live, _html} = live(conn, ~p"/account")
@@ -138,7 +138,7 @@ defmodule PluteusWeb.AccountLiveTest do
     end
   end
 
-  describe "It is reached from every surface" do
+  describe "spec-07 §3.2 It is reached from every surface" do
     test "by the rail and the top bar's menu, keeping what is playing", %{conn: conn} do
       for link <- ["#rail-account", "#top-bar-account"] do
         {:ok, live, _html} = live(conn, ~p"/everything")
