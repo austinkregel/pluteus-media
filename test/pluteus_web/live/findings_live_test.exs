@@ -41,7 +41,7 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "One finding."
+      assert html =~ "One finding"
 
       assert has_element?(
                live,
@@ -62,9 +62,9 @@ defmodule PluteusWeb.FindingsLiveTest do
       end
 
       assert has_element?(live, "#{card} dd", "Extracting the text of a document")
-      assert has_element?(live, "#{card} dd", "only its text could not be read")
+      assert has_element?(live, "#{card} dd", "Not in a readable character encoding")
       assert has_element?(live, "#{card} dd", "in storage")
-      assert has_element?(live, "#{card} dd", "not made again until this is cleared")
+      assert has_element?(live, "#{card} dd", "Clear it to make it again.")
 
       # The raw kind is never what a person reads.
       refute has_element?(live, card, "text_is_not_utf8")
@@ -131,7 +131,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, _html} = live(conn, ~p"/findings")
       shown = "#group-examine-undecodable [data-bytes]"
 
-      assert has_element?(live, "#{shown} dd", "Not a format that is recognized")
+      assert has_element?(live, "#{shown} dd", "Unrecognized format")
       assert has_element?(live, "#{shown} dd", "52,169,568 bytes")
       assert has_element?(live, "#{shown} dd", "49,283,072 bytes (94%)")
       assert has_element?(live, "#{shown} dd", "After 20,971,520 zero bytes, to the end")
@@ -173,7 +173,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{short} [data-lengths] dd", "0:14")
       assert has_element?(live, "#{short} [data-lengths] dd", "Header missing")
       assert has_element?(live, "#{short} [data-bytes] dd", "11,223,040 bytes")
-      assert has_element?(live, "#{unwritten} [data-lengths] dd", "The file does not say")
+      assert has_element?(live, "#{unwritten} [data-lengths] dd", "Not stated")
       refute has_element?(live, "#{short} [data-lengths] dt", "Sound found")
 
       assert has_element?(
@@ -220,7 +220,7 @@ defmodule PluteusWeb.FindingsLiveTest do
     test "nothing outstanding says so", %{conn: conn} do
       {:ok, _live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "Nothing is outstanding."
+      assert html =~ "Nothing outstanding"
     end
   end
 
@@ -240,14 +240,14 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "Three files not checked within their interval."
+      assert html =~ "Three files not checked within their interval"
 
       assert has_element?(live, "#unverified-title", "Not checked within their interval")
       assert has_element?(live, "#unverified dd", "Scheduled integrity check")
-      assert has_element?(live, "#unverified-happened", "Three files are past their interval.")
-      assert has_element?(live, "#unverified-happened", "not known to be damaged")
+      assert has_element?(live, "#unverified-happened", "Three files past their interval")
+      refute has_element?(live, "#unverified-happened", "damaged")
       refute has_element?(live, "#unverified", "nobody")
-      assert has_element?(live, "#unverified-affects", "3 holdings, oldest overdue 41 days")
+      assert has_element?(live, "#unverified-affects", "3 holdings · oldest overdue 41 days")
 
       # Each by its name, leading to the surface its holding opens on.
       for %{work: work, name: name} <- [never, lapsed, recent] do
@@ -266,7 +266,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, html} = live(conn, ~p"/findings")
 
       refute has_element?(live, "#unverified")
-      assert html =~ "Nothing is outstanding."
+      assert html =~ "Nothing outstanding"
     end
 
     test "Verify now queues a check of each, and a file found intact leaves the card",
@@ -280,20 +280,20 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: one.asset})
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: other.asset})
-      assert has_element?(live, "#unverified-checking", "Both are being checked now.")
+      assert has_element?(live, "#unverified-checking", "Checking both")
       refute has_element?(live, "#verify-now")
 
       :ok = perform_job(VerifyAsset, %{asset_id: one.asset})
       _ = :sys.get_state(live.pid)
 
-      assert has_element?(live, "#unverified-happened", "One file is past its interval.")
+      assert has_element?(live, "#unverified-happened", "One file past its interval")
       refute has_element?(live, ~s|#unverified a[href^="/works/#{one.work}"]|)
 
       :ok = perform_job(VerifyAsset, %{asset_id: other.asset})
       _ = :sys.get_state(live.pid)
 
       refute has_element?(live, "#unverified")
-      assert render(live) =~ "Nothing is outstanding."
+      assert render(live) =~ "Nothing outstanding"
     end
 
     test "a file whose check found it damaged is not said to be merely unchecked",
@@ -313,7 +313,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, html} = live(conn, ~p"/findings")
 
       refute has_element?(live, "#unverified")
-      assert html =~ "Nothing is outstanding."
+      assert html =~ "Nothing outstanding"
     end
   end
 
@@ -329,13 +329,13 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "One file a check found damaged."
+      assert html =~ "One file a check found damaged"
       assert has_element?(live, "#damaged-mismatched-title", "Changed since it arrived")
 
       assert has_element?(
                live,
                "#damaged-mismatched-happened",
-               "The bytes of one file no longer match what was recorded when it arrived."
+               "One file's bytes differ from what was recorded when it arrived"
              )
 
       assert has_element?(
@@ -365,7 +365,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(
                live,
                "#damaged-unreadable-happened",
-               "One file could not be read where it is kept."
+               "One file unreadable where it is kept"
              )
 
       refute has_element?(live, "#damaged-mismatched")
@@ -395,11 +395,10 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(
                live,
                "#damaged-rewritten-happened",
-               "It may have been rewritten by a program that kept its old time, or it may " <>
-                 "be damaged."
+               "rewritten by a program that kept its old time, or damaged"
              )
 
-      assert has_element?(live, "#damaged-rewritten-remedy", "give it a new modification time")
+      assert has_element?(live, "#damaged-rewritten-remedy", "a new modification time")
 
       assert has_element?(
                live,
@@ -435,11 +434,7 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: restored.asset})
 
-      assert has_element?(
-               live,
-               "#damaged-mismatched-checking",
-               "It is being checked now, and leaves this card once it is found intact."
-             )
+      assert has_element?(live, "#damaged-mismatched-checking", "Checking")
 
       refute has_element?(live, "#check-again-mismatched")
 
@@ -447,7 +442,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       _ = :sys.get_state(live.pid)
 
       refute has_element?(live, "#damaged-mismatched")
-      assert render(live) =~ "Nothing is outstanding."
+      assert render(live) =~ "Nothing outstanding"
     end
   end
 
