@@ -1,14 +1,5 @@
 defmodule Pluteus.Places do
-  @moduledoc """
-  Where a work was made, as the catalog records it (spec-01 §6.3's place of capture), and
-  the finer places proposed for it and not yet decided (spec-05 §8.5, §9.7).
-
-  A place is read with the places containing it, outward: a region with its country, and a
-  locality with its region and country ([spec-10] §5.3).
-
-  Each place of capture carries the layer it was written in, which is whether a tool or a
-  person put it there ([spec-10] §15.3).
-  """
+  @moduledoc "Where a work was made, and the finer places proposed for it and not yet decided."
 
   import Ecto.Query, only: [from: 2, subquery: 1]
 
@@ -30,9 +21,7 @@ defmodule Pluteus.Places do
   @typedoc "A finer place proposed for a work, and the candidate a person decides it by."
   @type proposed :: %{candidate_id: Ecto.UUID.t(), place_id: Ecto.UUID.t()}
 
-  @doc """
-  Every place of capture recorded for a work, a person's first.
-  """
+  @doc "Every place of capture recorded for a work, a person's first."
   @spec captured(Ecto.UUID.t()) :: [captured()]
   def captured(work_id) do
     refinement = Refinements.name!("place-of-capture")
@@ -51,13 +40,7 @@ defmodule Pluteus.Places do
   @typedoc "Where a place of capture is on the map, as the gazetteer states it."
   @type positioned :: %{place_id: Ecto.UUID.t(), latitude: float(), longitude: float()}
 
-  @doc """
-  Of the given places, those some work is recorded as made in, and where each is: placed
-  where the gazetteer states it, and otherwise listed as not placed. A place with no
-  gazetteer identifier, or one the snapshot does not hold, is listed as not placed.
-
-  A place only containing others is not placed at its gazetteer point.
-  """
+  @doc "Of the given places, those some work is recorded as made in, and where each is placed."
   @spec mapped([Ecto.UUID.t()]) :: %{placed: [positioned()], unplaced: [Ecto.UUID.t()]}
   def mapped(place_ids) do
     refinement = Refinements.name!("place-of-capture")
@@ -91,9 +74,7 @@ defmodule Pluteus.Places do
     }
   end
 
-  @doc """
-  The places proposed as where a work was made, whose candidates nobody has decided.
-  """
+  @doc "The places proposed as where a work was made, whose candidates nobody has decided."
   @spec proposed(Ecto.UUID.t()) :: [proposed()]
   def proposed(work_id) do
     Repo.all(
@@ -115,10 +96,7 @@ defmodule Pluteus.Places do
           decision: :place_of_capture | :distinct
         }
 
-  @doc """
-  Every decision a person has made about a place for a work: a proposal taken or
-  declined, and a place matching recorded that a person said it was not made in.
-  """
+  @doc "Every decision a person has made about a place for a work."
   @spec decided(Ecto.UUID.t()) :: [decided()]
   def decided(work_id) do
     Repo.all(
@@ -135,7 +113,6 @@ defmodule Pluteus.Places do
     end)
   end
 
-  # The containing places, nearest first. A cycle of containing places raises.
   defp within(place, met) do
     refinement = Refinements.name!("place-within-place")
 
