@@ -1,8 +1,5 @@
 defmodule PluteusWeb.Surfaces.ReadingTest do
-  @moduledoc """
-  How long-form text is set ([ANNEX-A] A.3.4, A.3.6): the measure a column is given for
-  the text it sets.
-  """
+  @moduledoc "Long-form text is set at the measure its column is given."
 
   use ExUnit.Case, async: true
 
@@ -20,7 +17,6 @@ defmodule PluteusWeb.Surfaces.ReadingTest do
     width
   end
 
-  # Seventy-three characters, fourteen of them spaces.
   @line String.duplicate("word ", 14) <> "and"
 
   describe "A.3.4. A text whose lines are set is set without breaking them again" do
