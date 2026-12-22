@@ -1,14 +1,5 @@
 defmodule Pluteus.Events.Stopped do
-  @moduledoc """
-  Where a principal stopped in a res, as a surface resuming it says it ([spec-10] §13.3).
-
-  The position is the one `Pluteus.Events.resume_position/2` answers, of the several the
-  principal's devices may hold. `on` is the device it came from: `:this`, or the label it
-  was enrolled under.
-
-  `was_at` is how far the device asking had reached, where resuming would move it
-  backwards by more than the registry's threshold. A surface has to state such a move.
-  """
+  @moduledoc "Where a principal stopped in a res, as a surface resuming it says it."
 
   alias Pluteus.Events
   alias Pluteus.Events.Continuity
@@ -23,10 +14,7 @@ defmodule Pluteus.Events.Stopped do
           was_at: non_neg_integer() | nil
         }
 
-  @doc """
-  Where `principal_id` stopped in `res_id`, as said on `device_id`, or nil where no
-  position is held.
-  """
+  @doc "Where principal_id stopped in res_id, as said on device_id, or nil where none is held."
   @spec of(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil) :: t() | nil
   def of(principal_id, res_id, device_id) do
     case Events.resume_position(principal_id, res_id) do
@@ -47,7 +35,6 @@ defmodule Pluteus.Events.Stopped do
   defp on(same, same), do: :this
   defp on(device_id, _another), do: Repo.get!(Device, device_id).label
 
-  # One unit per res (§13.2), so the two are comparable whichever device each is from.
   defp was_at(principal_id, res_id, device_id, winning) do
     principal_id
     |> Events.positions_for(res_id)
