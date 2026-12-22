@@ -84,6 +84,5 @@ defmodule Pluteus.Browse.Counts do
     end)
   end
 
-  # The holdings themselves do not record this. Revisit when they do.
-  defp inert("language"), do: "None of these say what language they are in."
+  defp inert("language"), do: "No language recorded"
 end
