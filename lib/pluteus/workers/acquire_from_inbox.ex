@@ -1,11 +1,5 @@
 defmodule Pluteus.Workers.AcquireFromInbox do
-  @moduledoc """
-  One pass of the acquire stage over the configured inbox (spec-04 §4).
-
-  The pass finds its work in the inbox and in recorded state, never in the job,
-  so a lost or duplicated job loses and duplicates nothing. One pass runs at a
-  time: two concurrent passes would race for the same inbox files.
-  """
+  @moduledoc "One pass of the acquire stage over the configured inbox."
 
   use Oban.Worker,
     queue: :ingest,
