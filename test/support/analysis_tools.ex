@@ -1,8 +1,5 @@
 defmodule Pluteus.AnalysisTools do
-  @moduledoc """
-  Deriving tools that behave as a test needs: a second well-behaved tool, and
-  tools that break the contract in each way spec-04 §8.3 and §9 name.
-  """
+  @moduledoc "Analysis tools that behave, or break the contract, as a test needs."
 
   defmodule Second do
     @moduledoc "A well-behaved tool whose version the test process chooses."
@@ -26,12 +23,7 @@ defmodule Pluteus.AnalysisTools do
   end
 
   defmodule Undefined do
-    @moduledoc """
-    Answers as the native analyser does for a signal it cannot measure: a
-    well-formed response whose measurements omit the field the registry names. The
-    level of silence and the loudness of a signal entirely below the absolute gate are
-    undefined, not zero.
-    """
+    @moduledoc "Answers with measurements that omit the field the registry names."
     @behaviour Pluteus.Analysis.Tool
 
     @impl true
