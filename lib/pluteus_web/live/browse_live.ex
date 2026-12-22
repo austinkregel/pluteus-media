@@ -1,19 +1,5 @@
 defmodule PluteusWeb.BrowseLive do
-  @moduledoc """
-  A browse mode's surface.
-
-  One LiveView serves every mode. Each mode is a faceted surface; the mode arrives as the
-  route's `live_action`.
-
-  ## One surface, two phases
-
-  With nothing narrowed, the facet values *are* the content: the kinds, the doors into
-  unfinished work, and the axes that answer nothing, named and inert. Narrowing makes the
-  values recede and the rows take over, and each choice becomes a chip in the rail.
-
-  Each phase states its ordering basis. The doors are ordered by what is behind them, and
-  the rows by when the catalog took each holding.
-  """
+  @moduledoc "A browse mode's surface."
 
   use PluteusWeb, :surface
 
@@ -50,8 +36,6 @@ defmodule PluteusWeb.BrowseLive do
   def mount(_params, session, socket) do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
 
-    # The surface hears when a holding's byte check finishes and when a picture is made or
-    # fails, since each changes what a row or tile shows.
     if connected?(socket) do
       :ok = Assets.subscribe_checked()
       :ok = Presentation.subscribe()
@@ -72,12 +56,6 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:every_kind, false)}
   end
 
-  # The query is read from the parameters on every navigation. The narrowing is part of the
-  # address.
-  #
-  # A selection is of the rows shown; rows no longer shown leave it. The number shown is
-  # part of the address, so a widened list survives a reload. A narrowing starts the window
-  # again.
   @impl Phoenix.LiveView
   def handle_params(params, _uri, socket) do
     with {:ok, query} <- parsed(socket.assigns.live_action, params),
@@ -104,8 +82,6 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  # The number of entries the address asks for. Unstated, it is the first window. A stated
-  # value that is not a positive integer is a malformed address.
   defp window(nil), do: {:ok, Browse.window()}
 
   defp window(stated) do
@@ -114,8 +90,6 @@ defmodule PluteusWeb.BrowseLive do
       else: {:error, {:not_a_window, stated}}
   end
 
-  # Showing further entries of the same list moves focus to the first entry the step
-  # brought (spec-10 §17.5). Any other navigation leaves focus to the Focus hook.
   defp widened(socket, surface, window) do
     case socket.assigns do
       %{surface: %{query: query, entries: before}, window: was}
@@ -131,37 +105,29 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  # The link an entry is reached by: a tile's on a grid of pictures, a row's everywhere else.
   defp entry_link(:search, _surface, id), do: "row-#{id}"
 
   defp entry_link(_mode, surface, id),
     do: if(gridded?(surface), do: "tile-#{id}", else: "row-#{id}")
 
-  # The places to map. Only the Places index draws a map, so the gazetteer is read only for it.
   defp mapped(surface) do
     if places?(surface),
       do: surface.facets["place"] |> offered() |> Enum.map(&elem(&1, 0)) |> Places.mapped(),
       else: nil
   end
 
-  # What each row says of its bytes, for the rows a selection is made from.
   defp rows_standing(surface) do
     if selectable?(surface), do: Bulk.standing(surface.entries), else: %{}
   end
 
-  # The files those rows are held in, whose checks finishing are the ones that matter here.
   defp shown_assets(surface) do
     if selectable?(surface),
       do: surface.entries |> Bulk.assets() |> Map.values() |> List.flatten() |> MapSet.new(),
       else: MapSet.new()
   end
 
-  # Several selections are made at once from a narrowed list (§15.2): rows of a list or tiles
-  # of a grid.
   defp selectable?(surface), do: listed?(surface)
 
-  # Changes made to several at once from this surface and not undone, up to
-  # `@changes_in_view`, each with who made it.
   @changes_in_view 5
 
   defp changed(surface, %{principal_id: viewer, profile: profile}) do
@@ -184,8 +150,6 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  # The picture each entry shows: on a grid, the holding itself (§12.1); in a list, the cover
-  # held beside it (§12.2). Where neither applies, no picture is shown.
   defp pictures(:search, surface), do: covers(surface)
 
   defp pictures(_mode, surface) do
@@ -201,8 +165,6 @@ defmodule PluteusWeb.BrowseLive do
   defp entries_by(surface, field),
     do: Enum.map(surface.entries, &{&1, Map.fetch!(surface, field)[&1]})
 
-  # Each check that finishes is announced to every surface. Only the checks of these rows
-  # change what they say.
   @impl Phoenix.LiveView
   def handle_info({:checked, asset}, socket) do
     if MapSet.member?(socket.assigns.shown_assets, asset),
@@ -210,8 +172,6 @@ defmodule PluteusWeb.BrowseLive do
       else: {:noreply, socket}
   end
 
-  # Each picture attempt that ends is announced to every surface. Only these entries'
-  # pictures change what is drawn.
   def handle_info({:presentation, subject}, socket) do
     if MapSet.member?(Pictures.subjects(socket.assigns.pictures), subject),
       do:
@@ -233,17 +193,12 @@ defmodule PluteusWeb.BrowseLive do
   def handle_info({:selection, {:refused, said}}, socket),
     do: {:noreply, assign(socket, acted: {:done, said}, announcement: said, undo: nil)}
 
-  # Taken to the pair's card, with its levels open.
   def handle_info({:selection, {:proposed, pair}}, socket),
     do: {:noreply, push_navigate(socket, to: ~p"/findings?pair=#{pair}")}
 
-  # Search reads a term. A mode reads its name from the route and never a term.
   defp parsed(:search, params), do: Query.parse_search(params)
   defp parsed(mode, params), do: Query.parse(Atom.to_string(mode), params)
 
-  # A film is watched, and the bar beneath this page has no picture, so play on a film
-  # opens the surface that has one. Anything else plays in the bar, a LiveView of its own.
-  # Playing announces it on the principal's topic.
   @impl Phoenix.LiveView
   def handle_event("play", %{"res" => id}, socket) do
     %{work_id: work_id, category: category} = opened(socket.assigns.surface, id)
@@ -253,8 +208,6 @@ defmodule PluteusWeb.BrowseLive do
       else: {:noreply, sounded(socket, work_id)}
   end
 
-  # A dismissal is silent (§13.4). Focus moves to the row that takes its place, else the one
-  # before it, else the heading.
   def handle_event("dismiss", %{"res" => id}, socket) do
     %{surface: surface, principal_id: principal_id} = socket.assigns
 
@@ -274,10 +227,6 @@ defmodule PluteusWeb.BrowseLive do
     {:noreply, push_event(socket, "focus-entry", %{id: focused})}
   end
 
-  # A facet value is a toggle: pressing it adds it to the query, and pressing it again takes
-  # it off, leaving the rest. Only a value the surface offered may be pressed.
-  #
-  # The value travels as `choice`, because a button's `value` attribute is sent under `value`.
   def handle_event("toggle-facet", %{"axis" => axis, "choice" => value}, socket) do
     query = socket.assigns.surface.query
 
@@ -292,8 +241,6 @@ defmodule PluteusWeb.BrowseLive do
     {:noreply, push_patch(socket, to: Chrome.address(toggled))}
   end
 
-  # Each rail chip removes its own value and leaves the rest. Removing the term leaves the
-  # facets on. Only a chip the rail drew may be removed.
   def handle_event("remove-facet", %{"axis" => axis, "choice" => value}, socket) do
     query = socket.assigns.surface.query
 
@@ -315,7 +262,6 @@ defmodule PluteusWeb.BrowseLive do
   def handle_event("every-kind", _params, socket),
     do: {:noreply, assign(socket, :every_kind, true)}
 
-  # A row is selected by its own box. Only a row shown may be selected.
   def handle_event("select", %{"res" => res}, socket) do
     unless res in socket.assigns.surface.entries,
       do: raise(ArgumentError, "#{res} is not a row shown")
@@ -340,8 +286,6 @@ defmodule PluteusWeb.BrowseLive do
   def handle_event("clear", _params, socket),
     do: {:noreply, assign(socket, selected: [], acted: nil, undo: nil)}
 
-  # The notice beside a maker named or a date set offers to put back what each said before,
-  # while it stands. Earlier changes are offered beneath the heading after it has gone.
   def handle_event("undo-selection", _params, %{assigns: %{undo: nil}}),
     do: raise(ArgumentError, "nothing done here is offered to be undone")
 
@@ -355,8 +299,6 @@ defmodule PluteusWeb.BrowseLive do
     {:noreply, undone(socket, id)}
   end
 
-  # What a row opens and plays: the entry itself, or in Continue what the entry goes back
-  # to, which for a series is the episode.
   defp opened(%{continue: %{} = continue}, id) do
     %{work: work, category: category} = Map.fetch!(continue, id)
     %{work_id: work, category: category}
@@ -373,14 +315,11 @@ defmodule PluteusWeb.BrowseLive do
         :ok = TransportLive.announce(assigns.principal_id)
         socket
 
-      # A play press on a holding with no play control is an error.
       {:error, {:not_played, category}} ->
         put_flash(socket, :error, not_played(category))
     end
   end
 
-  # Another member may have changed or undone one of them while this page was open. Either
-  # is said in place of what was put back.
   defp undone(socket, change) do
     said =
       case Bulk.undo(socket.assigns.principal_id, change) do
@@ -400,7 +339,6 @@ defmodule PluteusWeb.BrowseLive do
     socket |> drawn_again() |> assign(acted: {:done, said}, announcement: said, undo: nil)
   end
 
-  # Reads the surface again, with its pictures. The selection is kept to rows still shown.
   defp drawn_again(socket) do
     %{surface: %{query: query}, principal_id: principal, profile: profile, window: window} =
       socket.assigns
@@ -418,7 +356,6 @@ defmodule PluteusWeb.BrowseLive do
     |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
   end
 
-  # A holding the surface may no longer show, by the name it is known by.
   defp name_of(%{surface: surface, profile: profile}, work) do
     case surface.names do
       %{^work => name} ->
@@ -433,11 +370,9 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  # A check begun is marked as each row being checked is. Anything else done is a notice.
   defp acted_glyph({:checking, _said}), do: "hero-arrow-path-mini"
   defp acted_glyph({:done, _said}), do: "hero-information-circle-mini"
 
-  # A change kept from before, said as what was done to how many.
   defp change_said(%{said: %{field: :issued, value: date}, works: works}),
     do: "Set the date #{Words.date(date)} on #{Words.number(length(works))}"
 
@@ -458,7 +393,6 @@ defmodule PluteusWeb.BrowseLive do
   defp not_played(category),
     do: "#{Surfaces.category_icon(category).one} · not a playable kind"
 
-  # The refusal is named. The surface is not answered unnarrowed.
   defp refused({:unknown_category, value}),
     do: "No kind called #{value}"
 
@@ -533,16 +467,10 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # A search is within a mode's selection, so the rail goes on marking that mode current.
   defp mode_of(:search, %{query: query}), do: query.mode
   defp mode_of(:search, nil), do: "everything"
   defp mode_of(mode, _surface), do: Atom.to_string(mode)
 
-  # Three ways a mode opens, and a mode opens exactly one of them.
-  #
-  # Everything opens on the doors into the catalogue, which is too large to list. Time
-  # opens on its spine, over when things were made (§9.2). Every other mode opens on its
-  # selection, as does any narrowed mode.
   defp gateway?(surface), do: surface.query.mode == "everything" and not narrowed?(surface)
   defp spine?(surface), do: surface.query.mode == "time" and not narrowed?(surface)
   defp agents?(surface), do: surface.query.mode == "people" and not narrowed?(surface)
@@ -555,7 +483,6 @@ defmodule PluteusWeb.BrowseLive do
 
   defp narrowed?(surface), do: Query.narrowed?(surface.query)
 
-  # The unnarrowed phase. Every tile is a door.
   attr :surface, :map, required: true
   attr :every_kind, :boolean, required: true
 
@@ -588,8 +515,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # An axis's values split from what it holds for the works recording nothing on it: the
-  # values are what a band draws, and the absence is said beside them in words.
   defp recorded({:available, values}), do: Enum.reject(values, &(elem(&1, 0) == Entries.none()))
   defp recorded({:inert, _why}), do: []
 
@@ -599,8 +524,6 @@ defmodule PluteusWeb.BrowseLive do
 
   defp recording_none({:inert, _why}), do: 0
 
-  # What the catalogue stands at: holdings, room, and first acquisition. Zero bytes and no
-  # first acquisition are omitted.
   defp standing(surface) do
     ["#{surface.total} #{holdings(surface.total)}"] ++
       extent_said(surface.bytes) ++ acquired_said(surface.first_acquired)
@@ -614,7 +537,6 @@ defmodule PluteusWeb.BrowseLive do
   defp acquired_said(at),
     do: ["first acquired #{Calendar.strftime(at, "%-d %B %Y")}"]
 
-  # Decimal multiples: kB is 1000 bytes.
   @units ~w(bytes kB MB GB TB)
 
   defp room(bytes), do: room(bytes / 1, @units)
@@ -623,7 +545,6 @@ defmodule PluteusWeb.BrowseLive do
   defp room(size, [unit | _larger]) when size < 1000, do: "#{Float.round(size, 1)} #{unit}"
   defp room(size, [_unit | larger]), do: room(size / 1000, larger)
 
-  # §9.2's Time. A decade leads further into Time.
   attr :surface, :map, required: true
 
   defp spine(assigns) do
@@ -640,8 +561,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # §9.2's People: the agents the holdings credit. Each leads to its own page, since a
-  # person is a res.
   attr :surface, :map, required: true
 
   defp agents(assigns) do
@@ -686,11 +605,6 @@ defmodule PluteusWeb.BrowseLive do
   defp agents_said(1), do: "person"
   defp agents_said(_many), do: "people"
 
-  # §9.2's Places, as a list and as a map. The list is every place a holding was made in or
-  # within. The map draws the places of capture over the land, in a frame that holds them
-  # all. Places that contain others are listed and not drawn.
-  #
-  # The map is one image named for what it shows. The list holds the links.
   attr :surface, :map, required: true
   attr :mapped, :map, required: true
 
@@ -804,8 +718,6 @@ defmodule PluteusWeb.BrowseLive do
   defp were(1), do: "was"
   defp were(_many), do: "were"
 
-  # The frame the map is drawn in, in degrees: the places with room around them, at the
-  # map's two-to-one ratio, and at least a region's width. Kept within the world.
   @least_span 24.0
 
   defp frame([]), do: "-180 -90 360 180"
@@ -824,18 +736,14 @@ defmodule PluteusWeb.BrowseLive do
     Enum.map_join([x, y, width, height], " ", &Float.round(&1 / 1, 3))
   end
 
-  # A marker as large on the page whatever the frame: a fixed share of its width.
   defp marker(frame) do
     [_x, _y, width, _height] = frame |> String.split(" ") |> Enum.map(&String.to_float/1)
 
     Float.round(width / 120, 3)
   end
 
-  # Each agent kind has an address (spec-01 §3.1). The catalogue says which kind an agent is.
   defp at(kind, id), do: "/#{Map.fetch!(Native.paths(), kind)}/#{id}"
 
-  # Oldest first. The undated are counted and opened like any decade, and set apart at the
-  # end; they are not on the spine.
   attr :facet, :any, required: true
   attr :at, :string, default: "/everything"
 
@@ -880,7 +788,6 @@ defmodule PluteusWeb.BrowseLive do
       <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
         By when it was made
       </h2>
-      <%!-- Each decade keeps the width its label needs. A band wider than the view scrolls. --%>
       <ul class="mt-3 flex items-end gap-2 overflow-x-auto pb-1">
         <li :for={{value, count} <- @values} class="flex min-w-12 shrink-0 grow basis-0 flex-col">
           <.link
@@ -931,20 +838,16 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # A bar stands for its count against the fullest decade, with a floor so a one-item decade
-  # is still drawn. The figure is printed under every bar. Clamped at both ends: the undated
-  # can outnumber the fullest decade, and the bar fills its height rather than exceed it.
   defp height(count, most), do: count |> share(most) |> max(4) |> min(100)
 
-  # The narrowed phase. Same surface as the unnarrowed phase.
   attr :surface, :map, required: true
-  attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
+  attr :pictures, :map, required: true, doc: "each entry's picture"
   attr :selected, :list, required: true
   attr :standing, :map, required: true
 
   attr :acted, :any,
     default: nil,
-    doc: "what the selection's last action did: `{:done, said}`, or `{:checking, said}`"
+    doc: "what the last action did"
 
   attr :undo, :any, default: nil, doc: "the change just made, where it can be undone"
   attr :changed, :list, default: [], doc: "the changes made here before it, not undone"
@@ -973,8 +876,6 @@ defmodule PluteusWeb.BrowseLive do
       </p>
     </header>
 
-    <%!-- What an action did is said even where it left nothing here to list: a date set on
-          every row of a list narrowed to a year can move them all out of it. --%>
     <div
       :if={@acted}
       id="selection-notice"
@@ -998,7 +899,6 @@ defmodule PluteusWeb.BrowseLive do
       </.button>
     </div>
 
-    <%!-- Each Undo is named by the change it undoes. --%>
     <section
       :if={@changed != []}
       id="changed-together"
@@ -1134,9 +1034,6 @@ defmodule PluteusWeb.BrowseLive do
   defp none_in("recently_added"), do: "Nothing held"
   defp none_in("sets"), do: "No sets"
 
-  # Facet groups beside the results (§9.3). A facet value is a toggle button (A.9.3):
-  # pressed where the query carries it, with the count the surface would hold with it
-  # pressed. An axis's absence is a value like any other, and comes last.
   @grouped [
     {"category", "Kind"},
     {"decade", "When it was made"},
@@ -1204,8 +1101,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # Values are ordered as a person reads each axis: decades along time; other axes with
-  # pressed values first, then most held; the absence last.
   defp toggles(axis, facet, query) do
     values = recorded(facet)
     none = recording_none(facet)
@@ -1234,14 +1129,11 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  # What an axis says where none of the holdings shown records anything on it.
   defp nothing_on("category"), do: "No kind recorded"
   defp nothing_on("decade"), do: "No date recorded"
   defp nothing_on("person"), do: "No one credited"
   defp nothing_on("place"), do: "No place recorded"
 
-  # A.4.3's chip at the small radius. Pressed, it takes the engaged ground and the strong
-  # edge.
   defp toggle_face(true) do
     [
       "min-h-target-touch flex items-center gap-2 rounded-sm px-4 text-body-sm",
@@ -1252,10 +1144,8 @@ defmodule PluteusWeb.BrowseLive do
 
   defp toggle_face(false), do: [chip(), "text-on-surface-strong"]
 
-  # Results are dense rows (§9.5). Each row carries §6.2's three slots. The header states
-  # the order.
   attr :surface, :map, required: true
-  attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
+  attr :pictures, :map, required: true, doc: "each entry's picture"
   attr :device_id, :string, default: nil
 
   defp results(%{surface: %{query: %{term: nil}}} = assigns) do
@@ -1314,7 +1204,6 @@ defmodule PluteusWeb.BrowseLive do
       No name contains “{@surface.query.term}”
     </p>
 
-    <%!-- Shown only where the search reached something. --%>
     <section :if={@surface.entries != []} class="mt-10" aria-labelledby="further-heading">
       <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
         Narrow this further
@@ -1328,18 +1217,14 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # How much of what the search was within it reached, and the order it lists them in.
   defp searched_of(surface) do
     "of #{surface.catalogue} #{holdings(surface.catalogue)}#{within(surface.query.mode)} · " <>
       ordered_by(surface.ordering)
   end
 
-  # Within Everything, a search is of the holdings and nothing narrower. Any other mode is a
-  # selection the figure is part of.
   defp within("everything"), do: ""
   defp within(mode), do: " in #{String.downcase(mode_noun(mode))}"
 
-  # Ordering by name (§6.4): the ordering nomen where there is one, else the resolved name.
   defp ordered_by(:resolved), do: "by name"
   defp ordered_by(:ordering), do: "by filing name"
   defp ordered_by(:mixed), do: "by filing name, else name"
@@ -1347,8 +1232,6 @@ defmodule PluteusWeb.BrowseLive do
   defp holdings(1), do: "holding"
   defp holdings(_many), do: "holdings"
 
-  # What the surface is showing: the kinds it is narrowed to, else the mode's noun. Dates
-  # follow in `made_when/1`. Other axes stay in the rail.
   defp showing(surface) do
     case Map.get(surface.query.facets, "category", []) do
       [] ->
@@ -1360,15 +1243,11 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  # A kind's name is capitalised when shown alone. Inside a phrase its first letter is
-  # lowercased, as in "Documents and photographs".
   defp within_a_phrase(name) do
     {first, rest} = String.split_at(name, 1)
     String.downcase(first) <> rest
   end
 
-  # When what is shown was made, where the surface is narrowed by it: "Scans from the
-  # 1940s". Decade and year are separate axes, so each is its own phrase.
   defp made_when(query) do
     {undated, decades} = query |> Query.on("decade") |> Enum.split_with(&(&1 == Entries.none()))
     phrases = [decades_said(decades, undated != []), years_said(Query.on(query, "year"))]
@@ -1391,11 +1270,8 @@ defmodule PluteusWeb.BrowseLive do
   defp years_said([]), do: nil
   defp years_said(years), do: "in " <> in_words(years)
 
-  # Count of the shown holdings that credit nobody. A row crediting nobody says only what it
-  # is.
   defp uncredited_said?(surface), do: surface.uncredited > 0
 
-  # The order the rows are in, as `Pluteus.Browse.Entries` lists them.
   defp in_order("recently_added"), do: "most recently arrived first"
   defp in_order("continue"), do: "most recently left off first"
   defp in_order(_by_identifier), do: "in the order they were catalogued"
@@ -1417,27 +1293,19 @@ defmodule PluteusWeb.BrowseLive do
   defp in_words(several),
     do: Enum.join(Enum.drop(several, -1), ", ") <> " and " <> List.last(several)
 
-  # The kinds a phone shows before the Every kind control: two rows of two columns.
   @on_a_phone 4
 
-  # The kinds band: every category the catalogue holds, with what selecting it would leave.
-  # Ordered by count, descending.
-  #
-  # Each value narrows the query the surface is showing. Its count is what that query would
-  # leave.
   attr :facet, :any, required: true
   attr :query, Query, required: true
 
   attr :whole, :integer,
     required: true,
-    doc: "how many the mode holds unnarrowed, which each kind's bar is a share of"
+    doc: "what the mode holds unnarrowed"
 
   attr :every, :boolean,
     default: true,
-    doc: "whether every kind is drawn below the rail's breakpoint, or the first few and a way on"
+    doc: "whether every kind is drawn"
 
-  # A holding with no recorded kind is in the total and in no tile. The Unfinished door
-  # counts and opens it.
   defp kinds(assigns) do
     values = Enum.sort_by(recorded(assigns.facet), &(-elem(&1, 1)))
 
@@ -1486,8 +1354,6 @@ defmodule PluteusWeb.BrowseLive do
           />
         </li>
       </ul>
-      <%!-- Below the rail's breakpoint the first few kinds are shown and the rest are one press
-            away. --%>
       <button
         :if={!@every and length(@values) > @on_a_phone}
         type="button"
@@ -1503,8 +1369,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # The glyph identifies the category; the colour groups it by broad class. The bar is the
-  # count as a share of everything the mode holds.
   attr :value, :string, required: true
   attr :count, :integer, required: true
   attr :share, :integer, required: true
@@ -1538,8 +1402,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # A.4.3: a value offered to narrow by is a chip at the small radius. The pill is for an
-  # applied facet, drawn by the query's own chips.
   defp chip do
     [
       "min-h-target-touch flex items-center gap-2 rounded-sm px-4 text-body-sm",
@@ -1552,11 +1414,6 @@ defmodule PluteusWeb.BrowseLive do
   defp share(_count, 0), do: 0
   defp share(count, most), do: round(count / most * 100)
 
-  # A photograph is on a grid (§12.1); a cover is not (§12.2). A tile asks the holding itself
-  # for its picture. When every entry is a category the registry tiles, the rows become one
-  # grid.
-  #
-  # Continue is always rows.
   defp gridded?(%{continue: %{}}), do: false
 
   defp gridded?(surface) do
@@ -1564,15 +1421,10 @@ defmodule PluteusWeb.BrowseLive do
       Enum.all?(surface.entries, &Surfaces.gridded?(surface.categories[&1]))
   end
 
-  # Justified grid (§12.1): a tile is as wide as its own shape, so a row fills the width,
-  # and its tiles share one height. Shapes are §11.2's reserved boxes, which set a row's
-  # height before any image arrives (criterion 28).
-  #
-  # A row is full at this width: about three photographs.
   @row 3.6
 
   attr :surface, :map, required: true
-  attr :pictures, :map, required: true, doc: "each entry's picture, from `PluteusWeb.Pictures`"
+  attr :pictures, :map, required: true, doc: "each entry's picture"
   attr :selected, :list, required: true
   attr :standing, :map, required: true
 
@@ -1605,16 +1457,12 @@ defmodule PluteusWeb.BrowseLive do
           />
         </div>
 
-        <%!-- Fills a row short of full, so its tiles keep their own width. --%>
         <div :if={filled < @full} aria-hidden="true" style={"flex: #{@full - filled} 0 0%"}></div>
       </li>
     </ul>
     """
   end
 
-  # Absences a tile shows in place of what it does not hold (§5.2): a date nothing records,
-  # and a shape no probe has measured. An unmeasured shape is stated as an absence, and the
-  # tile keeps the ratio §20 assumes.
   defp absent_on_tile(surface, id) do
     date =
       if surface.dates[id] == nil,
@@ -1649,11 +1497,8 @@ defmodule PluteusWeb.BrowseLive do
     )
   end
 
-  # A holding with no recorded shape, in a category §20 gives no figure for, is drawn square.
   defp shape(surface, id), do: reserved(surface, id) || 1.0
 
-  # §11.2's reserved box: the row does not reflow as images arrive. The residual tile of a
-  # row also carries a ratio.
   defp reserved(surface, id) do
     Geometry.reserve(surface.geometry[surface.borne[id]], surface.categories[id])
   end
@@ -1662,23 +1507,13 @@ defmodule PluteusWeb.BrowseLive do
   attr :at, :string, required: true
   attr :name, :string, required: true
   attr :mark, :any, required: true
-  attr :picture, :map, default: nil, doc: "its picture, from `PluteusWeb.Pictures`"
+  attr :picture, :map, default: nil, doc: "its picture"
   attr :reserved, :any, default: nil
   attr :selected, :boolean, required: true
   attr :standing, :any, default: nil, doc: "what is known of its bytes"
   attr :position, :string, required: true, doc: "where it is in the window, and of how many"
   attr :absent, :list, default: [], doc: "what it does not hold, each with its state"
 
-  # §17.6: the link's description carries the tile's place in the window and the size of
-  # the set, so it is read with the name.
-  #
-  # A tile is selected by a native checkbox beside the link, not inside it: a control within
-  # a link is reachable by neither keyboard path. The checkbox comes before the link, as on
-  # a row. It sits over the picture's starting corner on its own ground, so it reads over
-  # light and dark pictures.
-  #
-  # A selected tile's picture takes the strong outline as well as the checked box. An
-  # outline takes no room, and is drawn under forced colours, where a ground is not (A.2.7).
   defp tile(assigns) do
     ~H"""
     <div class="relative flex flex-col gap-2">
@@ -1741,9 +1576,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # The play control is a button beside the link, not inside it: a control within a link is
-  # reachable by neither keyboard path. It is shown only where the category's primary surface
-  # plays a medium against a clock. Documents and photographs have no position to start from.
   attr :res, :string, required: true
   attr :at, :string, required: true
   attr :name, :string, required: true
@@ -1752,33 +1584,28 @@ defmodule PluteusWeb.BrowseLive do
 
   attr :left_off, :map,
     default: nil,
-    doc: "in Continue, what the row goes back to, from `Pluteus.Browse.Continue.describe/2`"
+    doc: "what the row goes back to, in Continue"
 
   attr :device_id, :string, default: nil, doc: "the device this page is open on"
   attr :members, :integer, default: nil
   attr :credited, :list, default: []
-  attr :picture, :map, default: nil, doc: "its cover, from `PluteusWeb.Pictures`"
+  attr :picture, :map, default: nil, doc: "its cover"
   attr :format, :string, default: nil
   attr :in_sets, :list, default: [], doc: "the household's sets it is kept in, and where"
 
   attr :alike, :string,
     default: nil,
-    doc: "§6.2's disambiguator, where another result is shown by the same name"
+    doc: "disambiguator, where another result shares the name"
 
   attr :matched, :string,
     default: nil,
-    doc: "§6.2's matched nomen, where a search reached this through a name not shown"
+    doc: "matched name, where a search reached this through a name not shown"
 
   attr :selectable, :boolean, default: false
   attr :selected, :boolean, default: false
   attr :standing, :any, default: nil, doc: "what is known of its bytes, where it is selectable"
   attr :position, :string, required: true, doc: "where it is in the window, and of how many"
 
-  # §17.6: the link's description carries the row's place in the window and the size of the
-  # set, as a tile's does.
-  #
-  # A selected row takes the engaged ground and the strong starting edge. Other rows are
-  # padded by the edge's width, so nothing moves when one is chosen.
   defp row(assigns) do
     assigns = assign(assigns, :mark, mark(assigns.category))
 
@@ -1815,7 +1642,6 @@ defmodule PluteusWeb.BrowseLive do
       >
         <.cover res={@res} picture={@picture} mark={@mark} />
         <span class="flex min-w-0 grow flex-col gap-0.5">
-          <%!-- Wrapped, not truncated: the name wraps. --%>
           <span class="break-words text-body-md text-on-surface-strong">
             <bdi>{@name}</bdi><span :if={@alike} class="font-normal text-on-surface-muted"> (<bdi>{@alike}</bdi>)</span>
           </span>
@@ -1872,14 +1698,11 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # Whether what the row opens runs against a clock. A row with no recorded kind is not
-  # offered to play.
   defp plays?(surface, id) do
     %{category: category} = opened(surface, id)
     category != nil and Surfaces.plays?(category)
   end
 
-  # Where an entry is in the window, and how many there are in all.
   defp position(at, surface) do
     "#{at} of #{length(surface.entries)} shown, of #{surface.total} #{holdings(surface.total)}"
   end
@@ -1887,8 +1710,6 @@ defmodule PluteusWeb.BrowseLive do
   attr :id, :string, required: true
   attr :surface, :map, required: true
 
-  # The explicit control of §17.6. The window widens by a step from where it ends. The line
-  # beside it says how much of the whole is shown. Absent once every entry is shown.
   defp further(assigns) do
     shown = length(assigns.surface.entries)
 
@@ -1912,7 +1733,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # This surface's address, with `shown` entries.
   defp shown_further(query, shown) do
     query
     |> Chrome.address()
@@ -1921,12 +1741,9 @@ defmodule PluteusWeb.BrowseLive do
     |> URI.to_string()
   end
 
-  # Where the surface shows a page of more, the select box says it takes the ones shown.
   defp select_all(shown, shown), do: "Select all #{shown}"
   defp select_all(shown, _total), do: "Select the #{shown} shown"
 
-  # A kind nothing recorded, said in words where the kind would have gone (§5.3), with
-  # A.8.8's marker where the glyph goes.
   defp mark(nil), do: :unkinded
   defp mark(category), do: Surfaces.category_icon(category)
 
@@ -1939,9 +1756,6 @@ defmodule PluteusWeb.BrowseLive do
   defp kind(:unkinded, _members), do: Absence.words("not_yet_examined")
   defp kind(mark, members), do: "#{mark.one}#{gathered(mark, members)}"
 
-  # Order: the sets it is kept in and where, then its credits, then its kind, then its
-  # format. The format tells two editions of one book apart (EPUB and plain text). It is
-  # absent where the entry's assets agree on no one format.
   defp said(in_sets, credited, mark, members, format) do
     (Enum.map(in_sets, &"#{&1.position} of #{&1.of} in #{Words.isolated(&1.name)}") ++
        [said(credited, mark, members), format])
@@ -1954,7 +1768,6 @@ defmodule PluteusWeb.BrowseLive do
   defp said(credited, mark, members),
     do: "#{Enum.map_join(credited, ", ", &Words.isolated/1)} · #{kind(mark, members)}"
 
-  # At the size the row draws, over the glyph that stands for it.
   attr :res, :string, required: true
   attr :picture, :map, default: nil
   attr :mark, :any, required: true
@@ -1973,7 +1786,6 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  # Only where the category names what it gathers.
   defp gathered(%{members: nil}, _count), do: ""
   defp gathered(_mark, nil), do: ""
   defp gathered(%{members: noun}, 1), do: " · 1 #{String.trim_trailing(noun, "s")}"
@@ -1981,7 +1793,6 @@ defmodule PluteusWeb.BrowseLive do
 
   defp hue(class), do: Picture.hue(class)
 
-  # Class names are written out in full: a class built from a value generates no CSS rule.
   defp bar("video"), do: "bg-class-video forced-color-adjust-none"
   defp bar("audio"), do: "bg-class-audio forced-color-adjust-none"
   defp bar("image"), do: "bg-class-image forced-color-adjust-none"
@@ -1989,9 +1800,6 @@ defmodule PluteusWeb.BrowseLive do
   defp bar("software"), do: "bg-class-software forced-color-adjust-none"
   defp bar("package"), do: "bg-class-package forced-color-adjust-none"
 
-  # The people the band shows; the rest become one link. The People mode lists them all.
-  #
-  # Every place is offered, the fullest first.
   @named 4
 
   attr :facet, :any, required: true
@@ -2062,7 +1870,6 @@ defmodule PluteusWeb.BrowseLive do
 
   defp offered(facet), do: facet |> recorded() |> Enum.sort_by(&(-elem(&1, 1)))
 
-  # The looked-at door reports no count.
   attr :doors, :list, required: true
 
   defp unfinished(assigns) do
@@ -2093,29 +1900,24 @@ defmodule PluteusWeb.BrowseLive do
   defp door_label("no_kind_recorded"), do: "No kind recorded"
   defp door_label("needs_a_decision"), do: "Needs a decision"
 
-  # Two doors concern what a tool found, and lead to findings. Two open the holdings with no
-  # value on an axis. The last is the person's own looking.
   defp door_at("unverified"), do: ~p"/findings"
   defp door_at("needs_a_decision"), do: ~p"/findings"
   defp door_at("no_date_recorded"), do: ~p"/everything?#{[decade: Entries.none()]}"
   defp door_at("no_kind_recorded"), do: ~p"/everything?#{[category: Entries.none()]}"
   defp door_at("nothing_you_have_looked_at"), do: ~p"/everything?#{[looked: "no"]}"
 
-  # Each door's glyph names its kind of unfinished work. The person's own looking has none.
   defp glyph_of("unverified"), do: {"integrity-overdue-mini", "text-status-warning"}
   defp glyph_of("needs_a_decision"), do: {"hero-exclamation-triangle-mini", "text-status-error"}
   defp glyph_of("no_date_recorded"), do: {"hero-clock-mini", "text-on-surface-muted"}
   defp glyph_of("no_kind_recorded"), do: {"state-not-yet-examined-mini", "text-on-surface-muted"}
   defp glyph_of("nothing_you_have_looked_at"), do: nil
 
-  # What a shut door says. Each states the absence its own figure measures.
   defp door_shut("nothing_you_have_looked_at"), do: "Everything looked at"
   defp door_shut("unverified"), do: "None overdue"
   defp door_shut("no_date_recorded"), do: "Every holding dated"
   defp door_shut("no_kind_recorded"), do: "Every holding has a kind"
   defp door_shut("needs_a_decision"), do: "No pair waiting"
 
-  # An axis that offers nothing is still named, with its reason.
   attr :facets, :map, required: true
 
   defp inert_axes(assigns) do
@@ -2147,8 +1949,6 @@ defmodule PluteusWeb.BrowseLive do
   defp axis_noun("decade"), do: "Decades"
   defp axis_noun("language"), do: "Languages"
 
-  # A door with something behind it is a link. One with nothing behind it is rendered
-  # disabled and carries its state.
   attr :at, :string, required: true
   attr :label, :string, required: true
   attr :count, :any, default: nil
