@@ -1,5 +1,4 @@
 {
-  "description": "The representative expression attribute selections per category of work that spec-01 §17 names and §6.5 carries. These measure distance from the canonical form and do nothing else: they order competing expressions of one work, and where a work has one expression §6.5's automatic promotion applies and they never discriminate. What a work is about is categorization (§3.3) and is not here.",
   "work_types": {
     "textual": {
       "attributes": ["language", "intended_audience"],
@@ -8,9 +7,7 @@
     "musical": {
       "attributes": ["key", "medium_of_performance", "performance"],
       "source": "LRM-E2-A2",
-      "authored": ["performance"],
-      "for": "spec-01 §6.5: performance is authored beside LRM's two, because recordings of one song differ as live, demo and alternate takes and other artists' covers differ from the studio one, and key and medium of performance can agree across all of them."
-    },
+      "authored": ["performance"]    },
     "cartographic": {
       "attributes": ["cartographic_scale", "projection"],
       "source": "LRM-E2-A2"
@@ -25,24 +22,16 @@
     },
     "still_image": {
       "attributes": ["capture_device", "orientation", "colour_or_monochrome"],
-      "source": "authored",
-      "for": "[ANNEX-A] §A.9: LRM's art row gives medium of execution, which suits a painting and says nothing useful about a photograph."
-    },
+      "source": "authored"    },
     "personal_record": {
       "attributes": ["correspondents", "date_of_writing"],
-      "source": "authored",
-      "for": "[ANNEX-A] §A.9: libraries do not catalogue a relative's letters, so LRM has no analogue."
-    },
+      "source": "authored"    },
     "graphic_narrative": {
       "attributes": ["language", "colourization"],
-      "source": "authored",
-      "for": "A comic's competing expressions are translations, and black-and-white originals against colourised reprints. Neither attribute is new: language is textual's and colourization is moving image's."
-    },
+      "source": "authored"    },
     "software": {
       "attributes": ["platform", "revision"],
-      "source": "authored",
-      "for": "Two expressions of one game are a port and a revision, which none of LRM's five attributes reaches."
-    }
+      "source": "authored"    }
   },
   "vocabularies": {
     "for": "The attributes whose values are a closed set, with the values spec-01 §6.5 defines. An attribute absent here takes any value: a key or a language is not a list this deployment could close.",
