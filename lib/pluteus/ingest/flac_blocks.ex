@@ -1,25 +1,11 @@
 defmodule Pluteus.Ingest.FlacBlocks do
-  @moduledoc """
-  Where a FLAC file's sound is, when its own header leads somewhere else ([RFC9639],
-  spec-04 §5.4).
+  @moduledoc "Where a FLAC file's sound is, when its own header leads somewhere else."
 
-  A FLAC opens with a chain of blocks, each stating its length, and its sound follows the
-  last. A length has 24 bits, so a block of 16 MiB or more cannot state its own: a tagger
-  that writes one anyway leaves a length short by a multiple of 16 MiB. Whatever reads the
-  chain then looks for sound inside the block, and ffmpeg finds none and says nothing.
-  """
-
-  # What a length that does not fit its 24 bits is short by a multiple of.
   @wrap 0x1000000
 
   @stream_info 0
 
-  @doc """
-  The offset a file's sound begins at, where its blocks end a multiple of 16 MiB before it.
-
-  Nil where the sound is where the blocks say it is, where no sound is found at such a
-  distance, and where the file is not a FLAC or its chain of blocks is broken.
-  """
+  @doc "The offset a file's sound begins at, where its blocks end a multiple of 16 MiB before it."
   @spec sound_beyond(Path.t()) :: pos_integer() | nil
   def sound_beyond(path) do
     File.open!(path, [:read, :raw, :binary], fn device ->
@@ -32,8 +18,6 @@ defmodule Pluteus.Ingest.FlacBlocks do
     end)
   end
 
-  # Only the first block describes the stream. Another of its type is a chain that has led
-  # into zeros, four bytes of which read as one.
   defp blocks_end(_device, position, 1, _path), do: position
 
   defp blocks_end(device, position, 0, path) do
@@ -58,8 +42,6 @@ defmodule Pluteus.Ingest.FlacBlocks do
     end
   end
 
-  # Every frame of sound opens with the same fifteen bits; the sixteenth says whether its
-  # frames are all one size.
   defp frame?(<<0b111111111111100::15, _blocking::1>>), do: true
   defp frame?(_bytes), do: false
 
