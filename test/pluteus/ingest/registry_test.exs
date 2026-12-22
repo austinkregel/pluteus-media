@@ -1,9 +1,5 @@
 defmodule Pluteus.Ingest.RegistryTest do
-  @moduledoc """
-  The media type a format is served as (spec-07 §4.4). PRONOM reports versions of a
-  format, and codecs within a container. Each identifier it reports must be mapped,
-  or the bytes are served as an unknown stream.
-  """
+  @moduledoc "The media type a format is served as."
 
   use ExUnit.Case, async: true
 
@@ -36,7 +32,6 @@ defmodule Pluteus.Ingest.RegistryTest do
 
   describe "the registry's vocabularies are the schema's" do
     test "every essence and class the registry admits is one a holding can be recorded as" do
-      # The registry's atoms are literals, so they exist whenever this module does.
       %{essences: essences, classes: classes} = Registry.vocabularies()
 
       assert Enum.sort(essences) == Enum.sort(Acquisition.essences())
@@ -97,18 +92,15 @@ defmodule Pluteus.Ingest.RegistryTest do
     end
 
     test "34. a photographic edit sidecar is a companion, never a document" do
-      # Each names an edit made to the photograph beside it and holds none of the image.
       assert Registry.companion_kind("IMG_0001.pp3") == "metadata"
       assert Registry.companion_kind("IMG_0001.dop") == "metadata"
       assert Registry.companion_kind("IMG_0001.aae") == "metadata"
     end
 
     test "34. a .info.json is a companion, which no extension alone can express" do
-      # `Path.extname/1` gives `.json`, and the rootname is `video.info`.
       assert Registry.companion_kind("video.info.json") == "metadata"
       assert Registry.companion_kind("Some Film (2019).info.json") == "metadata"
 
-      # A plain .json is not a companion.
       assert Registry.companion_kind("notes.json") == nil
     end
 
@@ -117,7 +109,6 @@ defmodule Pluteus.Ingest.RegistryTest do
 
       assert Registry.companion_kind("gamelist.xml", gamelist) == "metadata"
 
-      # Matching is by root element, so a renamed file matches.
       assert Registry.companion_kind("snes.xml", gamelist) == "metadata"
     end
 
@@ -135,7 +126,6 @@ defmodule Pluteus.Ingest.RegistryTest do
       assert Registry.container_document?(~s(<ComicInfo><Series>Saga</Series></ComicInfo>))
       assert Registry.container_document?(~s(<MetronInfo><Series>Saga</Series></MetronInfo>))
 
-      # Candidacy is decided from the name alone.
       refute Registry.container_candidate?("page-001.jpg")
       refute Registry.container_candidate?("images/")
     end
@@ -145,7 +135,6 @@ defmodule Pluteus.Ingest.RegistryTest do
                ~s(<?xml version="1.0"?><invoice><total>3</total></invoice>)
              )
 
-      # Content no surface can render.
       refute Registry.renderable_entry?("invoice.xml")
     end
 
@@ -189,9 +178,6 @@ defmodule Pluteus.Ingest.RegistryTest do
     end
 
     test "a handheld dump is named by the fixed logo its header carries" do
-      # Neither console boots a cartridge whose logo is wrong, so the logo is the one run of
-      # bytes every genuine dump carries. The Game Boy Advance holds it at 0x4 and the Game
-      # Boy at 0x104.
       gba = <<0, 0, 0, 0>> <> <<0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21>>
       gameboy = :binary.copy(<<0>>, 260) <> <<0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B>>
 
@@ -200,8 +186,6 @@ defmodule Pluteus.Ingest.RegistryTest do
     end
 
     test "one signature serves the Game Boy and the Game Boy Color" do
-      # The logo is identical in both, and the flag distinguishing them sits at 0x143 and
-      # says nothing about the broad class.
       logo = <<0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B>>
       colour_flag = fn value -> :binary.copy(<<0>>, 63) <> <<value>> end
 
@@ -212,15 +196,11 @@ defmodule Pluteus.Ingest.RegistryTest do
       end
     end
 
-    test "a UNIF cartridge is named though it arrives under another extension" do
-      # §4.5 forbids consulting the name, and the library holds two files named `.nes` whose
-      # bytes are UNIF containers. The bytes decide.
+    test "§4.5 a UNIF cartridge is named though it arrives under another extension" do
       assert Registry.byte_signature("UNIF" <> <<7, 0, 0, 0>>) == "unif"
     end
 
     test "a logo at the wrong offset names nothing" do
-      # The Game Boy logo is a fixed sequence, so matching it anywhere would make a file that
-      # merely contains it a cartridge dump.
       logo = <<0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B>>
 
       refute Registry.byte_signature(logo <> :binary.copy(<<0>>, 512)) == "gameboy"
@@ -238,7 +218,6 @@ defmodule Pluteus.Ingest.RegistryTest do
     test "one read of the span answers every signature" do
       span = Registry.signature_span()
 
-      # The furthest signature is ISO 9660's, at 0x8001 for five bytes.
       assert span == 32_774
 
       assert Registry.byte_signature(:binary.copy(<<0>>, span - 5) <> "CD001") == "iso9660"
@@ -258,9 +237,6 @@ defmodule Pluteus.Ingest.RegistryTest do
       assert Registry.standard_format(:package) == nil
     end
 
-    # Both classes mean one kind of thing: software is produced by a cartridge dump or a
-    # disc image and nothing else, and a package by an archive every entry of which is a
-    # page a reader could open, which identification corroborated before taking the class.
     test "a package and a software holding are each what their class means" do
       assert Registry.category_from_class(:package) == "comic_issue"
       assert Registry.category_from_class(:software) == "video_game"
