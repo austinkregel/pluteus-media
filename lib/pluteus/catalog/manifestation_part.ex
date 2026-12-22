@@ -1,13 +1,5 @@
 defmodule Pluteus.Catalog.ManifestationPart do
-  @moduledoc """
-  LRM-R26, where one manifestation is a component of another: a medium of a
-  release, a track of a medium, an issue of a serial.
-
-  The position is the arrangement of spec-01 §12.1. Where an aggregate is
-  released as a structured manifestation, its order is these positions and not
-  anything on the aggregation, so there is one copy of it and it cannot drift.
-  No two parts of one whole share a position.
-  """
+  @moduledoc "One manifestation as a component of another, at a position in it."
 
   use Ecto.Schema
 
