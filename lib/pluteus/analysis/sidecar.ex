@@ -1,12 +1,5 @@
 defmodule Pluteus.Analysis.Sidecar do
-  @moduledoc """
-  The analysing sidecar, spoken to over HTTP (spec-04 §8.2).
-
-  It is a tool like any other: it describes itself and analyses one input per
-  request. A 422 is its answer that the input can never be analysed, and is a
-  permanent failure. A 5xx, a refused connection or a timeout says nothing
-  about the input, and is transient.
-  """
+  @moduledoc "The analysing sidecar, reached over HTTP."
 
   @behaviour Pluteus.Analysis.Tool
 
