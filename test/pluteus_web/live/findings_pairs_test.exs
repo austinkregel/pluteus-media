@@ -1,11 +1,5 @@
 defmodule PluteusWeb.FindingsPairsTest do
-  @moduledoc """
-  A pair of holdings nobody has decided is a card on the findings surface, decided there at
-  the level a person chooses, keeping the name they choose ([spec-10] §16.1, spec-03 §8.3).
-
-  Each level is said in the words of what the two are, and described by what deciding it
-  would do. A level the pair does not admit is refused with its reason.
-  """
+  @moduledoc "A pair nobody has decided, decided on the findings surface."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -24,9 +18,6 @@ defmodule PluteusWeb.FindingsPairsTest do
     live = song!("Iron Fist (live)")
     {:ok, pair} = Dedup.propose(studio.holding, live.holding, member.id)
 
-    # The sandbox attributes the setup's writes to a member, on the connection the page
-    # shares. A deployed page has no such actor, so it is cleared here: every write the
-    # page makes is then refused unless the page itself attributes it.
     :ok = Pluteus.Actor.set("")
 
     %{
@@ -53,8 +44,6 @@ defmodule PluteusWeb.FindingsPairsTest do
     %{work: work.id, manifestation: manifestation.id, holding: holding.id}
   end
 
-  # The pair is stored in identifier order, so which half is offered first is read from the
-  # pair.
   defp halves(pair, context) do
     by_holding = Map.new([context.studio, context.live], &{&1.holding, &1})
 
