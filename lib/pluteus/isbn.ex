@@ -1,25 +1,7 @@
 defmodule Pluteus.Isbn do
-  @moduledoc """
-  An ISBN read to one form and checked (spec-05 §4.4).
+  @moduledoc "An ISBN read to its thirteen-digit form and checked."
 
-  An ISBN-13 checks modulo 10, its digits weighted alternately one and three, and an
-  ISBN-10 modulo 11, its digits weighted ten down to one with `X` standing for ten; the
-  length decides which. Hyphens and spaces are how an ISBN is displayed and are not part
-  of it.
-
-  **One form, the thirteen-digit one.** An ISBN-10 is the same identifier as the ISBN-13
-  made by prefixing 978 to its first nine digits and computing the check digit again, so
-  a book whose package states one form and a corpus that states the other agree on one
-  value.
-
-  Validation establishes form and never reference: a well-formed ISBN naming another book
-  is still well formed.
-  """
-
-  @doc """
-  The thirteen-digit form of an ISBN, or `:malformed` where the value is not one: the
-  wrong length, a character that is no digit, or a check digit that does not agree.
-  """
+  @doc "The thirteen-digit form of an ISBN, or `:malformed` where the value is not one."
   @spec form(String.t()) :: {:ok, String.t()} | :malformed
   def form(value) do
     case value |> String.replace(["-", " "], "") |> String.upcase() do
@@ -36,12 +18,7 @@ defmodule Pluteus.Isbn do
     end
   end
 
-  @doc """
-  Whether a value that names no scheme claims to be an ISBN-13: thirteen digits, once
-  displayed hyphens and spaces are set aside, beginning with one of `prefixes`. Those are
-  the prefixes the EAN system gives to books, so a number beginning with one is an ISBN,
-  checked or not.
-  """
+  @doc "Whether a value that names no scheme claims to be an ISBN-13."
   @spec claims_13?(String.t(), [String.t()]) :: boolean()
   def claims_13?(value, prefixes) do
     stripped = String.replace(value, ["-", " "], "")
