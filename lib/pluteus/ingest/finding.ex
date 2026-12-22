@@ -1,19 +1,5 @@
 defmodule Pluteus.Ingest.Finding do
-  @moduledoc """
-  A problem an ingest stage hit, or an outcome it could not decide, recorded for a
-  person to see (spec-04 §9).
-
-  A finding is recorded against the subject its stage worked on: the acquisition for
-  acquire, identify, place and play; the digital item for normalize; the input, tool and
-  version for analyse. Stray bytes under primary storage, and bytes a purge could not
-  remove, are recorded against their location. A corpus that will not fetch or verify is
-  recorded against the corpus (spec-05 §12).
-
-  An uncleared finding keeps its subject out of the stage's due work. Clearing a finding
-  asks for the subject to be tried again. The finding stays on record with who cleared it.
-
-  `kind` must be a kind the findings registry names.
-  """
+  @moduledoc "A problem an ingest stage hit, or an outcome it could not decide, recorded for a person to see."
 
   use Ecto.Schema
 
