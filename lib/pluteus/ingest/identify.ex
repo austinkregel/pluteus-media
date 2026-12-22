@@ -1,19 +1,5 @@
 defmodule Pluteus.Ingest.Identify do
-  @moduledoc """
-  Identifies stored bytes (spec-04 §5).
-
-  The file name is used only to recognise a companion, which is decided first (spec-04
-  §4.6). Where the name does not decide it, the first bytes do: an `.nfo` holding markup
-  is a media manager's metadata, and one holding a release's notes is a description.
-
-  A container is read for what it holds. A metadata document the registry names inside
-  one is read as an embedded tag (spec-04 §6.9, criterion 35). It is neither a companion
-  nor a page. A document the registry does not name is content.
-
-  Essence is decided per content stream. Embedded cover art, data streams, timecode
-  tracks and attachments are not counted. An MP3 with embedded cover art has the essence
-  of its audio.
-  """
+  @moduledoc "Identifies stored bytes."
 
   alias Pluteus.Formats
   alias Pluteus.Ingest.Acquisition
@@ -24,24 +10,14 @@ defmodule Pluteus.Ingest.Identify do
 
   @content_types ~w(audio video subtitle)
 
-  # Enough of a file to hold an XML declaration, a doctype and the element that
-  # follows them.
   @head_bytes 4_096
 
-  @doc """
-  Everything identification records about an acquisition's stored bytes, or
-  why it cannot.
-
-  An error is permanent: the same bytes give the same answer on every attempt.
-  """
+  @doc "Everything identification records about an acquisition's stored bytes, or why it cannot."
   @spec identify(Acquisition.t()) :: {:ok, map()} | {:error, {String.t(), map()}}
   def identify(%Acquisition{} = acquisition),
     do: identify(acquisition, Storage.path(acquisition.location))
 
-  @doc """
-  The same, of a file read where it lies rather than at its location, such as a file still
-  in the inbox (spec-04 §4.3).
-  """
+  @doc "The same, of a file read at a path rather than at its location."
   @spec identify(Acquisition.t(), Path.t()) :: {:ok, map()} | {:error, {String.t(), map()}}
   def identify(%Acquisition{} = acquisition, path) do
     companion_kind =
@@ -70,8 +46,6 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  # PRONOM identifies first (spec-04 §5.1). A deployment byte signature answers where PRONOM
-  # returns UNKNOWN.
   defp format(path) do
     case Formats.identify_file(path) do
       {:ok, format} ->
@@ -92,19 +66,12 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  # ffprobe fails on a format with no streams. For any other format a failure means the
-  # bytes do not decode.
   defp probe(path, format, companion_kind) do
     case Probe.probe_file(path) do
       {:ok, probe} ->
         {:ok, probe}
 
       {:error, {:ffprobe, status, output}} ->
-        # A streamless format and an archive are not probed for streams. An archive's
-        # content is read from its entries.
-        #
-        # A companion is probed for its dimensions where ffprobe reads them. A failed probe
-        # does not fail identification of a companion (spec-04 §4.6).
         if companion_kind || Registry.streamless_format(format) ||
              Registry.archive_format(format),
            do: {:ok, nil},
@@ -112,10 +79,7 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  @doc """
-  One summary per probed stream: what it is, what distinguishes it from its
-  siblings, whether it carries content, and its essence if it does.
-  """
+  @doc "One summary per probed stream."
   @spec streams(map() | nil) :: [map()]
   def streams(nil), do: []
 
@@ -143,7 +107,6 @@ defmodule Pluteus.Ingest.Identify do
       get_in(stream, ["disposition", "attached_pic"]) != 1
   end
 
-  # "und" (ISO 639-2, undetermined) is recorded as no language.
   defp language(stream) do
     case get_in(stream, ["tags", "language"]) do
       nil -> nil
@@ -160,10 +123,7 @@ defmodule Pluteus.Ingest.Identify do
     |> Enum.sort()
   end
 
-  @doc """
-  The file's essence from its content streams, or from its format where the
-  probe found no streams at all (§5.2).
-  """
+  @doc "The file's essence from its content streams, or from its format where there are none."
   @spec essence([map()], map() | nil, String.t()) :: atom()
   def essence([], _probe, format) do
     case Registry.streamless_format(format) do
@@ -219,12 +179,6 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  # spec-04 §5.3. An archive's format covers any ZIP or RAR. The class is taken only where
-  # every content entry is renderable. Otherwise the archive is recorded as unclassifiable,
-  # naming the entries.
-  #
-  # spec-04 §6.9, criterion 35. A metadata document the registry names is read as embedded
-  # tags (§6.3). An unnamed document is content, and is checked as a page.
   defp corroborated(class, format, path) do
     case Container.read_file(path) do
       {:ok, %{content: [], documents: []}} ->
