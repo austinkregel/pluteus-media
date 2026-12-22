@@ -1,8 +1,5 @@
 defmodule PluteusWeb.SubtitlesTest do
-  @moduledoc """
-  The subtitles of a video on the player ([spec-10] §12.2, §17.4): what it offers, what it
-  shows, and what it says of either.
-  """
+  @moduledoc "Subtitles offered, shown and described on the player."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
