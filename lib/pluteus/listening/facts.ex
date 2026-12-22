@@ -1,12 +1,5 @@
 defmodule Pluteus.Listening.Facts do
-  @moduledoc """
-  What a reading's own surface says about it beyond its chapters ([spec-10] §8.4, §12.1):
-  who wrote and who read it, when it was issued, what is known of its bytes, what they are
-  held as and in, and where the requesting principal stopped.
-
-  Gathered for the page as a whole. The number of queries does not depend on the reading's
-  length or on the number of files it is held in.
-  """
+  @moduledoc "What a reading's own surface says about it beyond its chapters."
 
   import Ecto.Query, only: [from: 2, subquery: 1]
 
@@ -34,16 +27,10 @@ defmodule Pluteus.Listening.Facts do
   @typedoc "One agent a credit names, with what an address to its page needs."
   @type agent :: %{id: Ecto.UUID.t(), kind: atom(), name: String.t()}
 
-  @typedoc """
-  Where the principal stopped: the position, whether it was this device or another one
-  named by its label, and when it was reported.
-  """
+  @typedoc "Where the principal stopped: position, the device it came from, and when."
   @type stopped :: %{position_ms: non_neg_integer(), on: :this | String.t(), at: DateTime.t()}
 
-  @doc """
-  Everything the reading's surface says of `work_id`, carried by `borne`, for one
-  principal on one device.
-  """
+  @doc "Everything the reading's surface says of work_id, carried by borne, for one principal."
   @spec of(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil, Profile.t()) :: %{
           credits: [%{role: atom(), agents: [agent()]}],
           issuers: [%{id: Ecto.UUID.t(), name: String.t()}],
@@ -69,10 +56,6 @@ defmodule Pluteus.Listening.Facts do
     }
   end
 
-  # The state the line says where it holds no credit or no date (spec-10 §5.2): what a
-  # person asserted about the field, then a failure at the current tool version, and
-  # otherwise *unknown*. A date asserted about the copy being read outranks one asserted
-  # about the work.
   defp absent(work_id, borne) do
     evidence = Absence.for_res([work_id, borne])
     for_work = Map.fetch!(evidence, work_id)
@@ -88,9 +71,7 @@ defmodule Pluteus.Listening.Facts do
     }
   end
 
-  @doc """
-  Whether the reading's author and its reader are the same people.
-  """
+  @doc "Whether the reading's author and its reader are the same people."
   @spec read_by_its_authors?([%{role: atom(), agents: [agent()]}]) :: boolean()
   def read_by_its_authors?(credits) do
     by_role = Map.new(credits, &{&1.role, MapSet.new(&1.agents, fn agent -> agent.id end)})
@@ -101,8 +82,6 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # Both levels are read (spec-04 §6.9). Each role keeps its people in credit order. A role
-  # a member corrected is read as the member said it.
   defp credits(work_id, profile) do
     in_force =
       Repo.all(
@@ -130,8 +109,6 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # Who published the reading (LRM-R7), by the names they are known by. Placement records
-  # the publisher the files' tags name; a publisher a member named outranks it.
   defp issuers(borne, profile) do
     agents = Catalog.in_force(borne, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
@@ -139,8 +116,6 @@ defmodule Pluteus.Listening.Facts do
     for agent <- agents, names[agent], do: %{id: agent, name: names[agent].nomen_string}
   end
 
-  # The earliest date any of its containers stated, as its year where it has one and as
-  # stated where it does not.
   defp issued(work_id) do
     stated =
       Repo.one(
@@ -159,7 +134,6 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # A reading's position is a time (§13.2).
   defp stopped(principal_id, borne, device_id) do
     case Stopped.of(principal_id, borne, device_id) do
       nil ->
@@ -170,8 +144,6 @@ defmodule Pluteus.Listening.Facts do
     end
   end
 
-  # The bytes as they arrived, in reading order. A recycled or purged copy is excluded
-  # (§16.2).
   defp acquired(borne) do
     Repo.all(
       from a in Asset,
@@ -187,9 +159,6 @@ defmodule Pluteus.Listening.Facts do
     )
   end
 
-  # Each distinct encoding, in words a person reads: the codec, the bit rate where the probe
-  # read one, the sampling rate and the channels. A bit rate that differs between files is
-  # given as the range they span.
   defp held_as([]), do: []
 
   defp held_as(acquired) do
@@ -218,7 +187,6 @@ defmodule Pluteus.Listening.Facts do
   defp range(same, same), do: "#{same} kbps"
   defp range(low, high), do: "#{low}–#{high} kbps"
 
-  # Bytes that carry no audio stream raise.
   defp encoded(probe) do
     stream =
       Enum.find(Map.get(probe, "streams", []), &(&1["codec_type"] == "audio")) ||
@@ -253,8 +221,6 @@ defmodule Pluteus.Listening.Facts do
       else: :erlang.float_to_binary(hertz / 1000, decimals: 2) |> String.trim_trailing("0")
   end
 
-  # How many files the reading is held in, and the household's word for their format where
-  # every one of them is the same.
   defp held_in(acquired) do
     formats = acquired |> Enum.map(&IngestRegistry.format_name(&1.format)) |> Enum.uniq()
 
