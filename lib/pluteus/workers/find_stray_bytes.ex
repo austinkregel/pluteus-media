@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.FindStrayBytes do
-  @moduledoc """
-  Records a finding for bytes under primary storage that no record accounts for
-  (spec-04 §4.3). It reads the whole of primary storage, so it runs daily.
-  """
+  @moduledoc "Records a finding for bytes under primary storage that no record accounts for."
 
   use Oban.Worker,
     queue: :ingest,
