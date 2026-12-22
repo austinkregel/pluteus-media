@@ -1,16 +1,5 @@
 defmodule Pluteus.Catalog.AssetRole do
-  @moduledoc """
-  One role an asset plays.
-
-  An asset may play several. A file acquired already in the standard format is
-  the acquired original and the normalized master at once, and spec-01 §5.5
-  forbids storing the bytes twice to give each role a row of its own.
-
-  The class is normative and decides what happens elsewhere — §13.7 spends
-  backup capacity on the acquired and normalized classes and refuses it to the
-  derived one. The role within a class is seed data, so a household may name a
-  role the release never shipped without any rule that reads the class changing.
-  """
+  @moduledoc "One role an asset plays."
 
   use Ecto.Schema
 
@@ -37,11 +26,7 @@ defmodule Pluteus.Catalog.AssetRole do
   @spec role_classes() :: [atom()]
   def role_classes, do: @role_classes
 
-  @doc """
-  Whether a role in this class is worth backup capacity (§13.7).
-
-  Derived assets are regenerable from a master and a recipe.
-  """
+  @doc "Whether an asset playing a role of this class is kept in backup."
   @spec backed_up?(atom()) :: boolean()
   def backed_up?(role_class) when role_class in [:acquired, :normalized], do: true
   def backed_up?(role_class) when role_class in [:redundant, :derived], do: false
