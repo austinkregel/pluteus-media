@@ -1,18 +1,5 @@
 defmodule PluteusWeb.Surfaces.Pages do
-  @moduledoc """
-  The page reader: the surface a comic issue is read on ([spec-10] §12.1).
-
-  One page at a time, each a graded width of the archive's own entry, offered at every
-  width §20 holds so that a browser takes the one its own pixels ask for (§11.1).
-
-  §12.3's position is counted in pages (§20). The slider runs over the pages the catalogue
-  says are there, not those made so far. A page not yet made can still be turned to.
-
-  §11.2's box is reserved before the page arrives, at the measured shape of a width of
-  that page where one has been made, and at §20's figure for the category where none has.
-  A page nobody has made, a page a tool could not read, and a holding with no bytes are
-  three different states (§5.2). None is a failure of this surface (§11.6).
-  """
+  @moduledoc "The page reader: the surface a comic issue is read on."
 
   use PluteusWeb, :html
 
@@ -76,8 +63,6 @@ defmodule PluteusWeb.Surfaces.Pages do
     """
   end
 
-  # Three different facts: the household holds no file for this, it holds one and nothing
-  # has counted what is in it, or it counted and found none.
   defp nothing(nil, _pages), do: "No file"
   defp nothing(_borne, nil), do: "Pages not counted"
   defp nothing(_borne, 0), do: "No pages"
@@ -126,8 +111,6 @@ defmodule PluteusWeb.Surfaces.Pages do
     """
   end
 
-  # What went wrong is the finding's own account of it, in the words the findings list
-  # gives it, and so is what may be done about it.
   defp page(%{shown: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
     assigns = assign(assigns, :said, FindingWords.of(why))
 
@@ -152,14 +135,9 @@ defmodule PluteusWeb.Surfaces.Pages do
     """
   end
 
-  # §5.2's absences other than a failure, said about the page. A clause each, with no
-  # catch-all.
   defp missing("not_held"), do: "No file"
   defp missing("not_yet_examined"), do: "Not made yet"
 
-  # Every width of this page that is held, so a browser on a narrow screen takes a
-  # narrow one. Only the widths that are there: a browser offered one that is not yet
-  # made would draw nothing where it chose it.
   defp srcset(borne, page, {:shown, widths}) do
     Enum.map_join(widths, ", ", fn width ->
       "#{~p"/manifestations/#{borne}/presentation/#{width.profile}/#{page}"} #{width.width}w"
