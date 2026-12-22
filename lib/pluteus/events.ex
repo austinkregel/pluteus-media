@@ -1,11 +1,5 @@
 defmodule Pluteus.Events do
-  @moduledoc """
-  Reads and writes over what each principal has done.
-
-  Events are scoped to the principal (§11.2). Every read takes the principal whose
-  events are being read as its first argument, and none returns events across
-  principals.
-  """
+  @moduledoc "Reads and writes over what each principal has done."
 
   import Ecto.Query, only: [from: 2]
 
@@ -19,10 +13,7 @@ defmodule Pluteus.Events do
   alias Pluteus.Ingest.Place
   alias Pluteus.Repo
 
-  @doc """
-  Records that something happened, and on which of the principal's devices
-  where one did it (spec-07 §3.3).
-  """
+  @doc "Records that something happened, and on which of the principal's devices."
   @spec record(Ecto.UUID.t(), Ecto.UUID.t(), String.t(), DateTime.t(), Ecto.UUID.t() | nil) ::
           {:ok, Event.t()} | {:error, Ecto.Changeset.t()}
   def record(principal_id, res_id, type, occurred_at \\ DateTime.utc_now(), device_id \\ nil) do
@@ -37,9 +28,7 @@ defmodule Pluteus.Events do
     |> Repo.insert()
   end
 
-  @doc """
-  One principal's events, most recent first.
-  """
+  @doc "One principal's events, most recent first."
   @spec for_principal(Ecto.UUID.t()) :: [Event.t()]
   def for_principal(principal_id) do
     Repo.all(
@@ -49,11 +38,7 @@ defmodule Pluteus.Events do
     )
   end
 
-  @doc """
-  How many times one principal has played one res.
-
-  Play count is a count over events (§11.1).
-  """
+  @doc "How many times one principal has played one res."
   @spec play_count(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: non_neg_integer()
   def play_count(principal_id, res_id, type) do
     Repo.aggregate(
@@ -64,10 +49,7 @@ defmodule Pluteus.Events do
     )
   end
 
-  @doc """
-  How many times one principal played each of many res, and when it last did,
-  as a map keyed by res identifier. A res the principal never played is absent.
-  """
+  @doc "How many times one principal played each of many res, and when it last did."
   @spec plays(Ecto.UUID.t(), [Ecto.UUID.t()], String.t()) ::
           %{Ecto.UUID.t() => {non_neg_integer(), DateTime.t()}}
   def plays(principal_id, res_ids, type) do
@@ -81,9 +63,7 @@ defmodule Pluteus.Events do
     )
   end
 
-  @doc """
-  When one principal last did one type of thing, for each res they did it to.
-  """
+  @doc "When one principal last did one type of thing, for each res they did it to."
   @spec last_recorded(Ecto.UUID.t(), String.t()) :: %{Ecto.UUID.t() => DateTime.t()}
   def last_recorded(principal_id, type) do
     Map.new(
@@ -96,21 +76,7 @@ defmodule Pluteus.Events do
     )
   end
 
-  @doc """
-  Records how far through something a principal is, on one of its devices.
-
-  Takes the session's own facts and nothing else: the device, the position and its
-  unit, when it was reported, the session's sequence and whether it was playing.
-
-  **The whole extent is read from the catalog, never from the report** ([spec-10]
-  §13.2). spec-01 §8.4's recorded figure is used, and a res with none in the position's
-  unit raises.
-
-  A report is stored with the `reported_at` and `sequence` it was made with (§13.3).
-
-  A position above the ceiling is not kept. The res is recorded as *completed*
-  (spec-01 §11.3), and every position held for it is cleared.
-  """
+  @doc "Records how far through something a principal is, on one of its devices."
   @spec report_position(map()) ::
           {:ok, ResumePosition.t()}
           | {:discarded, Thresholds.outcome()}
@@ -123,20 +89,13 @@ defmodule Pluteus.Events do
     end
   end
 
-  @doc """
-  The position a surface shows for one res, of the several a principal's devices
-  may hold ([spec-10] §13.3), or nil where every one of them is ignored.
-  """
+  @doc "The position a surface shows for one res, of the several a principal's devices hold."
   @spec resume_position(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) :: ResumePosition.t() | nil
   def resume_position(principal_id, res_id, now \\ DateTime.utc_now()) do
     principal_id |> positions_for(res_id) |> Continuity.winner(now)
   end
 
-  @doc """
-  Every position a principal's devices hold for one res.
-
-  Two sessions playing one res each keep their position (§13.3).
-  """
+  @doc "Every position a principal's devices hold for one res."
   @spec positions_for(Ecto.UUID.t(), Ecto.UUID.t()) :: [ResumePosition.t()]
   def positions_for(principal_id, res_id) do
     Repo.all(
@@ -146,10 +105,7 @@ defmodule Pluteus.Events do
     )
   end
 
-  @doc """
-  What one principal has left part-way through, one entry per res, most recently
-  interacted with first ([spec-10] §13.4).
-  """
+  @doc "What one principal has left part-way through, one entry per res, most recent first."
   @spec resumable(Ecto.UUID.t(), DateTime.t()) :: [ResumePosition.t()]
   def resumable(principal_id, now \\ DateTime.utc_now()) do
     Repo.all(
@@ -173,11 +129,6 @@ defmodule Pluteus.Events do
     )
   end
 
-  # Clears this principal's positions for the res on every device, except one reported after
-  # this report, which belongs to a later sitting.
-  #
-  # A completed event is recorded when this clears a position or no completion is recorded
-  # yet.
   defp consumed(report) do
     {:ok, _finished} =
       Repo.transaction(fn ->
@@ -203,8 +154,6 @@ defmodule Pluteus.Events do
     {:discarded, :consumed}
   end
 
-  # spec-01 §8.4's figure for the res, in the unit the session reported its position in. A
-  # category that keeps no position never reaches this.
   defp extent(res_id, unit) do
     case Addressing.get_extent(res_id, unit) do
       nil -> nil
@@ -212,8 +161,6 @@ defmodule Pluteus.Events do
     end
   end
 
-  # A res being played has a category (spec-04 §6.3), and §13.2's thresholds are per
-  # category.
   defp category!(res_id) do
     with work_id when not is_nil(work_id) <- Catalog.work_of(res_id),
          category when not is_nil(category) <-
