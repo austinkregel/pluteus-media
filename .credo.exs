@@ -29,12 +29,10 @@
             {Credo.Check.Consistency.SpaceAroundOperators, []},
             {Credo.Check.Consistency.SpaceInParentheses, []},
             {Credo.Check.Consistency.TabsOrSpaces, []},
-
             {Credo.Check.Design.AliasUsage,
              [priority: :low, if_nested_deeper_than: 2, if_called_more_often_than: 0]},
             {Credo.Check.Design.TagFIXME, []},
             {Credo.Check.Design.TagTODO, [exit_status: 2]},
-
             {Credo.Check.Readability.AliasOrder, []},
             {Credo.Check.Readability.FunctionNames, []},
             {Credo.Check.Readability.LargeNumbers, []},
@@ -56,7 +54,6 @@
             {Credo.Check.Readability.UnnecessaryAliasExpansion, []},
             {Credo.Check.Readability.VariableNames, []},
             {Credo.Check.Readability.WithSingleClause, []},
-
             {Credo.Check.Refactor.Apply, []},
             {Credo.Check.Refactor.CondStatements, []},
             {Credo.Check.Refactor.CyclomaticComplexity, []},
@@ -73,7 +70,6 @@
             {Credo.Check.Refactor.RejectReject, []},
             {Credo.Check.Refactor.UnlessWithElse, []},
             {Credo.Check.Refactor.WithClauses, []},
-
             {Credo.Check.Warning.ApplicationConfigInModuleAttribute, []},
             {Credo.Check.Warning.BoolOperationOnSameValues, []},
             {Credo.Check.Warning.Dbg, []},
@@ -100,7 +96,6 @@
           ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []}),
         disabled: [
           {Credo.Check.Refactor.UtcNowTruncate, []},
-
           {Credo.Check.Consistency.MultiAliasImportRequireUse, []},
           {Credo.Check.Consistency.UnusedVariableNames, []},
           {Credo.Check.Design.DuplicatedCode, []},
