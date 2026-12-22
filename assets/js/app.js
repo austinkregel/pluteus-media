@@ -1,43 +1,13 @@
-// If you want to use Phoenix channels, run `mix help phx.gen.channel`
-// to get started and then uncomment the line below.
-// import "./user_socket.js"
-
-// You can include dependencies in two ways.
-//
-// The simplest option is to put them in assets/vendor and
-// import them using relative paths:
-//
-//     import "../vendor/some-package.js"
-//
-// Alternatively, you can `npm install some-package --prefix assets` and import
-// them using a path starting with the package name:
-//
-//     import "some-package"
-//
-// If you have dependencies that try to import CSS, esbuild will generate a separate `app.css` file.
-// To load it, simply add a second `<link>` to your `root.html.heex` file.
-
-// Include phoenix_html to handle method=PUT/DELETE in forms and buttons.
 import "phoenix_html"
-// Establish Phoenix Socket and LiveView configuration.
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/pluteus"
 import topbar from "../vendor/topbar"
 
-// spec-10 §17.7's focus obligations. LiveView protects only a focused form input from a
-// patch, so the focused element's identity is recorded here and restored after a patch, a
-// route change and a reconnection.
-//
-// Where the element is gone, focus moves to the nearest surviving sibling in document
-// order, failing that its container, failing that the surface's first focusable, in the
-// order §17.7 fixes.
 const focusable = "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
 
-// The focused element's id and order. A route change mounts the hook afresh on the new view.
 const held = {id: null, order: null}
 
-// An element is reachable when it is laid out and not disabled.
 const reachable = (element) =>
   !!element && !element.disabled && element.getClientRects().length > 0
 
@@ -75,25 +45,12 @@ const Focus = {
   }
 }
 
-// A field finding someone, and what it found as native buttons beneath it. Focus moves for
-// real: the down arrow from the field reaches the first, the arrows move between them, the
-// up arrow from the first and Escape go back to the field, and a printable key goes back
-// to the field with the character it types. Enter in the field never submits the form,
-// since what was typed is a search and a name is added only by the button that says so.
-//
-// The field carries what the list beneath it was found for. The field sends after a pause
-// and the answer takes a round trip, so until the list matches the field it is inert, and
-// the line beneath the field says it is looking. While the list is inert, no key, pointer
-// or tab reaches it. The four directions, confirm and back also serve a remote, and the
-// down arrow past the last offer leaves the list.
 const Finder = {
   mounted() {
     this.el.addEventListener("keydown", (event) => this.key(event))
     this.el.addEventListener("input", (event) => {
       if (event.target === this.field()) this.mark()
     })
-    // A patch replaces the list and moves `data-found` without any input event, so the
-    // fieldset is watched for both.
     this.observer = new MutationObserver(() => this.mark())
     this.observer.observe(this.el, {
       subtree: true,
@@ -104,8 +61,6 @@ const Finder = {
     this.mark()
     this.el.addEventListener("click", (event) => {
       if (!event.target.closest("[data-offer]")) return
-      // The server empties the field it found from; a field with focus is not patched, so
-      // it is emptied here to say the same, and focus returns to it for the next name.
       const field = this.field()
       field.value = ""
       field.focus()
@@ -134,8 +89,6 @@ const Finder = {
     this.el.querySelector("[data-looking]").hidden = !stale
   },
 
-  // The control after the list in the document's order, which is where the down arrow
-  // goes from the last offer.
   after(last) {
     const all = [...document.querySelectorAll(focusable)].filter(reachable)
     return all[all.indexOf(last) + 1]
@@ -176,13 +129,6 @@ const Finder = {
   }
 }
 
-// A listbox, whose options are values (Annex A A.9.3). It is one tab stop, which the
-// server puts on the chosen option or else the first, and which follows focus here. The up
-// and down arrows, Home and End move among the options; Enter or Space chooses the one
-// focused, as a click does. Moving does not choose, since choosing a track changes what
-// plays. A remote has no Tab, so the down arrow past the last option and the up arrow
-// before the first leave the list for the control beside it in the document's order
-// (spec-10 §17.5).
 const Listbox = {
   mounted() {
     this.el.addEventListener("focusin", (event) => this.rove(event.target))
@@ -196,9 +142,6 @@ const Listbox = {
     this.options().forEach((each) => { each.tabIndex = each === option ? 0 : -1 })
   },
 
-  // The control before or after an option in the document's order. A patch can return the
-  // stop to the chosen option while focus is on another, so the focused one is made the
-  // stop first, or it would not be among the focusable controls counted from.
   beside(option, by) {
     this.rove(option)
     const all = [...document.querySelectorAll(focusable)].filter(reachable)
@@ -229,9 +172,6 @@ const Listbox = {
   }
 }
 
-// A button that copies the field its `data-copies` names, and says so in the element its
-// `data-says` names. Browsers give a page the clipboard only over HTTPS or on localhost, so
-// on any other page the field's own selection is copied.
 const Copy = {
   mounted() {
     this.el.addEventListener("click", () => {
@@ -252,8 +192,6 @@ const Copy = {
   }
 }
 
-// Draws a waveform artefact, a peak array. The ink is the computed colour, which follows
-// the theme and survives forced colours.
 const Waveform = {
   mounted() { this.draw() },
   updated() { this.draw() },
@@ -276,8 +214,6 @@ const Waveform = {
 
         context.clearRect(0, 0, width, canvas.height)
 
-        // spec-10 §10.2: where a link named a region, the region is shown on the medium.
-        // The band is drawn under the peaks so it reads as the ground they stand on.
         const {from, to} = canvas.dataset
         if (from !== undefined && to !== undefined) {
           const left = parseFloat(from) * width
@@ -296,9 +232,6 @@ const Waveform = {
   }
 }
 
-// Said the way the bar says it, so the client's drawing and the server's rendering agree.
-// Hours where there are hours, as PluteusWeb.Surfaces.Medium.clock/1 says them: the two
-// drawings are of one position and have to read alike.
 const clock = (milliseconds) => {
   const total = Math.floor(milliseconds / 1000)
   const hours = Math.floor(total / 3600)
@@ -310,8 +243,6 @@ const clock = (milliseconds) => {
   return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
 }
 
-// A length in words, as PluteusWeb.Surfaces.Medium.in_words/1 gives it:
-// "1 hour 12 minutes 40 seconds".
 const spoken = (milliseconds) => {
   const total = Math.floor(milliseconds / 1000)
   const parts = [
@@ -325,7 +256,6 @@ const spoken = (milliseconds) => {
   return parts.map(([figure, unit]) => `${figure} ${figure === 1 ? unit : unit + "s"}`).join(" ")
 }
 
-// Reads a numeric data attribute. Throws if it is missing or empty.
 const figure = (element, name) => {
   const value = element.dataset[name]
   if (value === undefined || value === "") throw new Error(`#${element.id} carries no data-${name}`)
@@ -333,17 +263,11 @@ const figure = (element, name) => {
   return Number(value)
 }
 
-// Wraps a name in first-strong isolate marks (spec-10 §7).
 const isolated = (name) => String.fromCodePoint(0x2068) + name + String.fromCodePoint(0x2069)
 
-// A holding in several files is one sequence, and a position is against the whole of it.
-// These convert between a position and a file with an offset within it, for an element that
-// holds one file at a time.
 const Sequence = {
   address: (part) => new URL(part.src, window.location.href).href,
 
-  // Which of the parts the element holds, or -1 where it holds none of them. `currentSrc`
-  // and not the `src` attribute, which a LiveView patch removes while the file plays on.
   holding: (medium, parts) =>
     parts.findIndex((part) => Sequence.address(part) === medium.currentSrc),
 
@@ -354,16 +278,11 @@ const Sequence = {
     return index
   },
 
-  // How long the parts before one run. Only the part of a holding in one file may be
-  // unmeasured, so each of these has a length.
   before: (parts, index) => parts.slice(0, index).reduce((sum, part) => sum + part.duration_ms, 0),
 
-  // Where in the sequence the element is, in milliseconds.
   elapsed: (medium, parts) =>
     Sequence.before(parts, Sequence.part(medium, parts)) + medium.currentTime * 1000,
 
-  // Which part holds a position in the sequence, and how far into it. The last part takes
-  // whatever is left, as does a part with no length.
   within(parts, position) {
     let remaining = position
 
@@ -380,8 +299,6 @@ const Sequence = {
     throw new Error(`position ${position} is past every part of this holding`)
   },
 
-  // Takes the element to a position in the sequence, loading another part where it has to,
-  // and calls `settled` once it is there. Loading a part leaves the element paused.
   go(medium, parts, position, settled) {
     const {part, offset} = Sequence.within(parts, position)
 
@@ -397,15 +314,10 @@ const Sequence = {
   }
 }
 
-// Whether the system asks for less motion (spec-10 §17.8).
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// Milliseconds full screen's controls stay over the picture after the last use.
 const IDLE_AFTER = 3000
 
-// Controls for a surface holding its own medium (§12.3), bound to the transport.
-//
-// `gone` removes every listener when the controls are destroyed.
 const Player = {
   mounted() {
     this.medium = document.getElementById(this.el.dataset.medium)
@@ -419,7 +331,6 @@ const Player = {
     this.interval = figure(this.el, "interval")
     this.parts = JSON.parse(this.el.dataset.parts)
 
-    // Both are absent where the holding is the whole of what carries it.
     this.from = Number(this.el.dataset.from || 0)
     this.to = this.el.dataset.to ? Number(this.el.dataset.to) : null
 
@@ -437,7 +348,6 @@ const Player = {
     this.mute = this.el.querySelector("[data-act=mute]")
     this.frames = this.el.querySelector("#player-trickplay")
 
-    // Controls stay disabled until this runs (§17.3).
     this.el.querySelectorAll("[data-act], input[type=range]").forEach((control) => {
       control.disabled = false
     })
@@ -466,8 +376,6 @@ const Player = {
     on(this.medium, "volumechange", () => this.drawn())
     on(this.medium, "click", () => this.toggle())
 
-    // The browser reports whether the bytes play only through the element's error event.
-    // The error is sent to the server (§16.1).
     on(this.medium, "error", () => this.refused())
 
     on(document, "fullscreenchange", () => this.staged())
@@ -479,7 +387,6 @@ const Player = {
     this.staged()
     this.captioned()
 
-    // Opening at a position is not reported as a seek.
     this.settling = true
     Sequence.go(this.medium, this.parts, this.from + figure(this.el, "at"), () => {
       this.moved()
@@ -494,8 +401,6 @@ const Player = {
     clearTimeout(this.idling)
   },
 
-  // The subtitles button says whether they are shown, and is unavailable where there are
-  // none to show.
   captioned() {
     const toggle = this.el.querySelector("[data-act=subtitles]")
     const {subtitles} = this.el.dataset
@@ -535,11 +440,6 @@ const Player = {
     }
   },
 
-  // `asked` is whether the person wants it playing. The element itself is paused while the
-  // next file loads.
-  //
-  // The browser reports a start overtaken by a pause or a seek as an AbortError, which is
-  // not a failure.
   start() {
     this.asked = true
     this.medium.play().catch((cause) => {
@@ -551,7 +451,6 @@ const Player = {
     })
   },
 
-  // Safari on iPhone puts only a video element full screen, with its own controls.
   fullscreen() {
     if (!this.stage.requestFullscreen) return this.medium.webkitEnterFullscreen()
 
@@ -569,8 +468,6 @@ const Player = {
     this.used()
   },
 
-  // Full screen hides the controls once nobody has used them for a while and the picture is
-  // playing. The pointer, a key or focus brings them back.
   used() {
     clearTimeout(this.idling)
     this.idle(false)
@@ -585,8 +482,6 @@ const Player = {
     this.stage.dispatchEvent(new Event("player:idle"))
   },
 
-  // Where in the holding the element is, and how long the holding runs: the server's figure
-  // where it has one, and the element's own for a holding in one file nothing measured.
   elapsed() {
     return Sequence.elapsed(this.medium, this.parts) - this.from
   },
@@ -598,7 +493,6 @@ const Player = {
     return isFinite(this.medium.duration) ? Math.round(this.medium.duration * 1000) : null
   },
 
-  // A person's own move, reported by `landed` when the element gets there.
   seek(position) {
     const extent = this.extent()
     const to = Math.max(extent === null ? position : Math.min(position, extent), 0)
@@ -614,7 +508,6 @@ const Player = {
     this.shown(Number(this.position.value))
   },
 
-  // §12.3's small and large steps for the keys. The slider's own step is a second.
   stepped(event) {
     const steps = {
       ArrowLeft: -this.small,
@@ -631,10 +524,6 @@ const Player = {
     this.seek(Number(this.position.value) + steps[event.key])
   },
 
-  // §11.3's frames, as a window onto the sprite: the position decides which frame, and
-  // the frame's place in the sprite decides where the window looks. Nothing is drawn
-  // past the last frame the sprite holds, because a frame that is not there would be
-  // whatever the tiling left in that corner.
   shown(milliseconds) {
     if (!this.frames) return
 
@@ -646,8 +535,6 @@ const Player = {
 
     if (at >= Number(data.frames)) return this.hidden()
 
-    // A sprite's frames are the medium's own, so the thumbnail is as wide as it is tall
-    // in the same proportion; this is the width it is drawn at.
     const scale = 160 / width
     const column = at % columns
     const row = Math.floor(at / columns)
@@ -659,8 +546,6 @@ const Player = {
     this.frames.style.backgroundPosition =
       `-${Math.round(column * width * scale)}px -${Math.round(row * height * scale)}px`
 
-    // Over the thumb, kept inside the track at either end so the frame never hangs off
-    // the surface.
     const along = (Number(this.position.value) - Number(this.position.min)) /
       Math.max(Number(this.position.max) - Number(this.position.min), 1)
 
@@ -685,13 +570,11 @@ const Player = {
     this.length.textContent = clock(extent)
   },
 
-  // Until the next file has loaded, the element reports the time of the one it is leaving.
   advanced() {
     if (Sequence.holding(this.medium, this.parts) < 0) return
 
     const at = this.elapsed()
 
-    // A holding that is a region of a file ends before the file does.
     if (this.to !== null && at >= this.to - this.from) {
       this.medium.pause()
       return this.finished()
@@ -719,7 +602,6 @@ const Player = {
     this.reached.textContent = clock(at)
   },
 
-  // §13.1: reported at the server's interval, on a seek and on a pause.
   report(playing) {
     const at = Math.max(Math.floor(this.elapsed()), 0)
 
@@ -734,8 +616,6 @@ const Player = {
     this.report(this.asked)
   },
 
-  // Fired for a headphone's button, the system's controls and the end of a file alike. The
-  // end of a file is handled by `ended`.
   paused() {
     this.used()
 
@@ -746,7 +626,6 @@ const Player = {
     if (this.reportedAt !== null) this.report(false)
   },
 
-  // The next file takes over when one ends, and the holding is finished when the last is.
   ended() {
     const index = Sequence.part(this.medium, this.parts)
     if (index === this.parts.length - 1) return this.finished()
@@ -761,7 +640,6 @@ const Player = {
     this.pushEvent("medium-finished", {position_ms: Math.max(Math.floor(this.elapsed()), 0), still: still()})
   },
 
-  // A control's name and its glyph say what pressing it will do, not what is happening.
   drawn() {
     const paused = !this.asked
 
@@ -774,10 +652,6 @@ const Player = {
     this.volume.setAttribute("aria-valuetext", `${this.volume.value} per cent`)
   },
 
-  // What the element itself says went wrong, which is the only account there is of it.
-  // The codes are the media element's own and mean nothing to a person, so the server
-  // words them; the message the browser supplies is sent with it because it is often the
-  // only thing naming the codec.
   refused() {
     const error = this.medium.error
 
@@ -788,13 +662,8 @@ const Player = {
   }
 }
 
-// How long a change to how captions look is shown where nothing is being said.
 const PREVIEW_FOR = 4000
 
-// The cues of the subtitle track in use, drawn over the picture as the person asked for
-// them (§17.4). The browser reads the track and says which cues are current; its own
-// drawing of them is off, except on iPhone, whose full screen draws nothing but the
-// element.
 const Captions = {
   mounted() {
     this.medium = document.getElementById(this.el.dataset.medium)
@@ -840,8 +709,6 @@ const Captions = {
     return `${this.el.dataset.ink} ${this.el.getAttribute("style")}`
   },
 
-  // Takes up the track the server drew into the element, which is another element whenever
-  // the track in use changes.
   follow() {
     const {track: id} = this.el.dataset
     const element = id ? document.getElementById(id) : null
@@ -873,8 +740,6 @@ const Captions = {
 
   shown() { return this.el.dataset.shown === "true" },
 
-  // The cues current where the element is. A holding in several files has the subtitles of
-  // its first, so while it plays another there are none.
   current() {
     if (!this.track?.text.cues) return []
     if (new URL(this.el.dataset.source, window.location.href).href !== this.medium.currentSrc) return []
@@ -883,8 +748,6 @@ const Captions = {
     return [...this.track.text.cues].filter((cue) => cue.startTime <= at && at < cue.endTime)
   },
 
-  // §17.4 has a setting previewed against real content: the line nearest to here, over the
-  // picture. A holding with no subtitles is given a line that says what it is.
   preview() {
     clearTimeout(this.previewing)
     this.previewing = setTimeout(() => {
@@ -949,8 +812,6 @@ const Captions = {
     return box
   },
 
-  // A cue with a point of its own: its top edge, and the side of it that its alignment
-  // names.
   pointed(box, cue) {
     const along = {left: 0, center: -50, right: -100}[cue.align]
 
@@ -968,8 +829,6 @@ const Captions = {
     return box
   },
 
-  // The cues are laid out over the picture itself, which full screen leaves bands around,
-  // and clear of full screen's controls while those are over it.
   place() {
     const {clientWidth: across, clientHeight: down} = this.el
     const ratio = this.medium.videoWidth / this.medium.videoHeight || across / down
@@ -995,7 +854,6 @@ const Captions = {
     for (const box of this.held("placed").children) this.settle(box, room, floor, taken)
   },
 
-  // The top of full screen's controls, or nowhere while they are not over the picture.
   controls() {
     if (document.fullscreenElement !== this.stage) return Infinity
 
@@ -1003,8 +861,6 @@ const Captions = {
     return controls.classList.contains("opacity-0") ? Infinity : controls.getBoundingClientRect().top
   },
 
-  // Keeps a placed cue inside the picture, and above any cue it would cover. Captions are
-  // drawn at the person's size.
   settle(box, room, floor, taken) {
     const {width, height} = box.getBoundingClientRect()
     const within = (at, most) => Math.max(Math.min(at, most), 0)
@@ -1031,7 +887,6 @@ const Captions = {
   }
 }
 
-// Bound to the transport bar. The server owns the queue, the entry and the position.
 const MediaSession = {
   mounted() {
     this.reportedAt = 0
@@ -1044,8 +899,6 @@ const MediaSession = {
     this.bind()
     this.follow()
 
-    // A patch redraws from the position the server last rendered, which lags the element
-    // while it plays. An entry that cannot be played is drawn with no element.
     if (!this.medium()) return
 
     const {parts} = this.state()
@@ -1056,9 +909,6 @@ const MediaSession = {
     return this.el.querySelector("#transport-medium")
   },
 
-  // Once per element: `updated` runs on every patch, and a listener added twice reports
-  // twice. A patch removes any attribute the server did not render, so the hook keeps which
-  // element it listens to.
   bind() {
     const medium = this.medium()
 
@@ -1081,9 +931,6 @@ const MediaSession = {
     this.stepping()
   },
 
-  // A reading's previous and next step by chapter. Which chapter is playing is known
-  // here and nowhere else, so the stepping is the hook's: past the first or the last
-  // chapter the press goes on to the entry beside it, which is the server's to move to.
   stepping() {
     this.el.addEventListener("click", (event) => {
       const control = event.target.closest("[data-chapter]")
@@ -1102,8 +949,6 @@ const MediaSession = {
     })
   },
 
-  // The last chapter to begin at or before a position. A position before the first
-  // begins is counted in the first, since there is no chapter before it to be in.
   chapterAt(chapters, position) {
     let at = 0
     chapters.forEach((chapter, index) => {
@@ -1112,9 +957,6 @@ const MediaSession = {
     return at
   },
 
-  // What the controls and the line beneath the name say about the chapter a position is
-  // in. Run as the reading plays and after every patch, which redraws both from the
-  // position the server last rendered.
   chaptered(elapsed) {
     const {chapters} = this.state()
     if (!chapters.length) return null
@@ -1140,8 +982,6 @@ const MediaSession = {
     return slider && parseInt(slider.max, 10) > 0
   },
 
-  // Where in the sequence, which is what the slider and the server both speak in: every
-  // part before the one the element holds, and how far into that one it is.
   elapsed() {
     const {from, parts} = this.state()
 
@@ -1152,13 +992,9 @@ const MediaSession = {
     return Sequence.holding(this.medium(), parts)
   },
 
-  // One file of a reading ending is not the reading ending: the next part takes over
-  // where it left off, and the holding is finished only when the last part is. The
-  // position moves with it, so the deployment is not left speaking of the part before.
   ended() {
     const {parts, res} = this.state()
 
-    // A source the entry does not hold ending is the one it is leaving, not this one.
     if (this.holding(parts) < 0) return
 
     const medium = this.medium()
@@ -1181,8 +1017,6 @@ const MediaSession = {
     const {part, offset} = Sequence.within(parts, elapsed)
     const medium = this.medium()
 
-    // Another part is another source, and loading one leaves the element paused. A seek
-    // moves where the person is listening; it does not stop them listening.
     if (medium.currentSrc !== Sequence.address(part)) {
       const playing = !medium.paused
 
@@ -1224,7 +1058,6 @@ const MediaSession = {
     if (mute) mute.setAttribute("aria-pressed", per_cent === 0 ? "true" : "false")
   },
 
-  // The name states the action it will perform (§12.3), so it reads Unmute while muted.
   toggleMute(control) {
     const medium = this.medium()
     medium.muted = !medium.muted
@@ -1252,7 +1085,6 @@ const MediaSession = {
     })
   },
 
-  // The parts, the bounds and where the server says the person is.
   state() {
     const {parts, from, to, position, moved, speed, interval, res} = this.medium().dataset
 
@@ -1270,11 +1102,6 @@ const MediaSession = {
     }
   },
 
-  // Every patch runs this, so it moves the element only where the server has moved it —
-  // an entry taken up, a chapter pressed — or where the element holds no part to play
-  // from. The position the server renders goes stale while something plays, so a patch
-  // for any other reason leaves the element where it is, in whichever part it has
-  // reached.
   follow() {
     if (!this.medium()) return
 
@@ -1283,8 +1110,6 @@ const MediaSession = {
 
     const medium = this.medium()
 
-    // Speed is applied to the element (§12.3). The default rate is set too, because loading
-    // another part resets the rate to it.
     medium.defaultPlaybackRate = speed
     medium.playbackRate = speed
 
@@ -1310,7 +1135,6 @@ const MediaSession = {
       else medium.addEventListener("loadedmetadata", seek, {once: true})
     }
 
-    // The rejection's message is sent to the server as the cause.
     if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
     else medium.pause()
   },
@@ -1319,11 +1143,8 @@ const MediaSession = {
     const {to, interval, res, parts} = this.state()
     const at = this.medium().currentTime * 1000
 
-    // Until the new source loads, the element reports the time of the previous source, which
-    // is not a position in this entry.
     if (this.holding(parts) < 0) return
 
-    // The element does not know the end of this entry: the file continues past it.
     if (to !== null && at >= to) {
       this.medium().pause()
       return this.finished()
@@ -1332,10 +1153,8 @@ const MediaSession = {
     const elapsed = this.elapsed()
     this.drawn(elapsed)
 
-    // Nothing recorded how long this is, which §13.2's thresholds measure against.
     if (!this.measured()) return
 
-    // §20's interval is how often the deployment is told, not how often the bar moves.
     if (elapsed - this.reportedAt < interval) return
 
     this.reportedAt = elapsed
@@ -1370,7 +1189,6 @@ const MediaSession = {
   }
 }
 
-// Focuses the entry named by the phx:focus-entry event. Throws if it is not on the page.
 window.addEventListener("phx:focus-entry", ({detail: {id}}) => {
   const entry = document.getElementById(id)
   if (!entry) throw new Error(`#${id} was named to be focused and is not on the page`)
@@ -1384,8 +1202,6 @@ const liveSocket = new LiveSocket("/live", Socket, {
   hooks: {...colocatedHooks, Captions, Copy, Finder, Focus, Listbox, MediaSession, Player, Waveform},
 })
 
-// Progress bar on live navigation and form submits. topbar paints a canvas, which needs a
-// resolved colour rather than a variable, so the colour is read on each show.
 const ring = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--sys-color-focus-ring").trim()
 
@@ -1395,31 +1211,14 @@ window.addEventListener("phx:page-loading-start", _info => {
 })
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
-// connect if there are any LiveViews on the page
 liveSocket.connect()
 
-// expose liveSocket on window for web console debug logs and latency simulation:
-// >> liveSocket.enableDebug()
-// >> liveSocket.enableLatencySim(1000)  // enabled for duration of browser session
-// >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
-// The lines below enable quality of life phoenix_live_reload
-// development features:
-//
-//     1. stream server logs to the browser console
-//     2. click on elements to jump to their definitions in your code editor
-//
 if (process.env.NODE_ENV === "development") {
   window.addEventListener("phx:live_reload:attached", ({detail: reloader}) => {
-    // Enable server log streaming to client.
-    // Disable with reloader.disableServerLogs()
     reloader.enableServerLogs()
 
-    // Open configured PLUG_EDITOR at file:line of the clicked element's HEEx component
-    //
-    //   * click with "c" key pressed to open at caller location
-    //   * click with "d" key pressed to open at function component definition location
     let keyDown
     window.addEventListener("keydown", e => keyDown = e.key)
     window.addEventListener("keyup", _e => keyDown = null)
