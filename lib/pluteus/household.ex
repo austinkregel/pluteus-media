@@ -1,14 +1,5 @@
 defmodule Pluteus.Household do
-  @moduledoc """
-  The household as the deployment's trust boundary (spec-06 §5).
-
-  It is also a collective agent in the catalog, and the two are kept apart by
-  holding nothing in common. The trust boundary holds membership, policy and
-  device bindings and has no name; the collective agent holds names, creation
-  and assignment and has no membership list. The one link between them is the
-  trust boundary's reference to the collective agent, so renaming the household
-  is a naming operation with no second write.
-  """
+  @moduledoc "The household: its trust boundary, and the collective agent that names it."
 
   import Ecto.Query, only: [from: 2]
 
@@ -19,10 +10,7 @@ defmodule Pluteus.Household do
   alias Pluteus.Principals.Principal
   alias Pluteus.Repo
 
-  @doc """
-  Links the trust boundary to the collective agent the household is in the
-  catalog. A deployment may exist before this is done (§5.3).
-  """
+  @doc "Links the trust boundary to the collective agent the household is in the catalog."
   @spec link(Ecto.UUID.t()) :: {:ok, TrustBoundary.t()} | {:error, term()}
   def link(collective_agent_id) do
     case Repo.get(Res, collective_agent_id) do
@@ -39,10 +27,7 @@ defmodule Pluteus.Household do
     end
   end
 
-  @doc """
-  The household's name, resolved from the collective agent's nomens like any
-  other res's (spec-01 §7.4). A household not yet linked has none.
-  """
+  @doc "The household's name, resolved from the collective agent's nomens."
   @spec name(Profile.t()) :: {:ok, String.t()} | :unnamed
   def name(%Profile{} = profile) do
     case boundary() do
@@ -54,9 +39,7 @@ defmodule Pluteus.Household do
     end
   end
 
-  @doc """
-  The principals currently inside the trust boundary.
-  """
+  @doc "The principals currently inside the trust boundary."
   @spec members() :: [Principal.t()]
   def members do
     Repo.all(
