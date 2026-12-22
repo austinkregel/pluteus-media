@@ -1,12 +1,5 @@
 defmodule Pluteus.Events.Event do
-  @moduledoc """
-  A descriptive record of something a principal did.
-
-  Events have no current state (§11.1). Play count is a count over these; resume
-  position is not.
-
-  `type` is seed data (§11.3).
-  """
+  @moduledoc "A descriptive record of something a principal did."
 
   use Ecto.Schema
 
