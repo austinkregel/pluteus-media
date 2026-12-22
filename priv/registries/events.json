@@ -1,28 +1,39 @@
 {
   "consumption": [
     {
-      "name": "started"    },
+      "name": "started"
+    },
     {
-      "name": "progressed"    },
+      "name": "progressed"
+    },
     {
-      "name": "completed"    },
+      "name": "completed"
+    },
     {
-      "name": "played"    },
+      "name": "played"
+    },
     {
-      "name": "read"    }
+      "name": "read"
+    }
   ],
   "platform": [
     {
-      "name": "acquired"    },
+      "name": "acquired"
+    },
     {
-      "name": "placed"    },
+      "name": "placed"
+    },
     {
-      "name": "normalized"    },
+      "name": "normalized"
+    },
     {
-      "name": "verified"    },
+      "name": "verified"
+    },
     {
-      "name": "matched"    },
+      "name": "matched"
+    },
     {
-      "name": "corrected"    }
+      "name": "corrected"
+    }
   ]
 }
