@@ -1,18 +1,7 @@
 defmodule Mix.Tasks.Design.Build do
   @shortdoc "Generates the interface stylesheet from the design token file"
 
-  @moduledoc """
-  Writes `assets/css/tokens.css` from `priv/design`, in Annex A.10.1's three layers.
-
-  It runs ahead of `tailwind` in `assets.build`. Tailwind's input imports the file it
-  writes, which is under `assets/css/`, where Tailwind's watcher sees it change. Live
-  reload watches the CSS Tailwind emits.
-
-  Changing a *context* needs no rebuild. Semantic values are set on the document root
-  (Annex A.10.1), so `data-density="compact"` reassigns the spacing scale in the browser.
-
-      docker compose run --rm app mix design.build
-  """
+  @moduledoc "Writes `assets/css/tokens.css` from `priv/design`."
 
   use Mix.Task
 
