@@ -1,9 +1,5 @@
 defmodule PluteusWeb.SameTrackTest do
-  @moduledoc """
-  Saying a track of a song is the same as another, from the song's page (spec-03 §8.3,
-  [spec-10] §15.4): the page raises the pair with a track of the recording that plays, and
-  the findings surface decides what the two are.
-  """
+  @moduledoc "Marking a song's track as the same as another's, from the song's page."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -129,7 +125,6 @@ defmodule PluteusWeb.SameTrackTest do
     end
   end
 
-  # A song held as one file on its own, answered as the work and the track it is held as.
   defp song(name) do
     {:ok, %{work: work, manifestation: held}} = Catalog.create_work(name)
     {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), "music_recording", :automatic)
@@ -138,8 +133,6 @@ defmodule PluteusWeb.SameTrackTest do
     {work.id, held.id}
   end
 
-  # The sandbox's member attributed the setup's writes on the connection the page shares;
-  # a deployed page has no such actor, so it is cleared before the page is opened.
   defp opened(conn, work) do
     :ok = Pluteus.Actor.set("")
     {:ok, live, _html} = live(conn, ~p"/works/#{work}")
