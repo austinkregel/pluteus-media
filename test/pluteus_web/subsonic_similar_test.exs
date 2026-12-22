@@ -1,8 +1,5 @@
 defmodule PluteusWeb.SubsonicSimilarTest do
-  @moduledoc """
-  Songs that sound alike on the OpenSubsonic surface: spec-09 §15.2 and criteria 2, 61, 62
-  and 63.
-  """
+  @moduledoc "Similar and sonically matched songs on OpenSubsonic."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -86,7 +83,6 @@ defmodule PluteusWeb.SubsonicSimilarTest do
     other = %{context | key: key(build_conn(), "grace@example.test")}
     id = context.songs["here"]
 
-    # What one of them has played changes nothing for either.
     call(other, "scrobble", %{"id" => context.songs["opposite"]})
 
     assert titles(similar(context, "getSimilarSongs", id)) ==
