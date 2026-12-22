@@ -1,9 +1,5 @@
 defmodule Pluteus.WorkersTest do
-  @moduledoc """
-  The scheduled work spec-03 §5.2 and spec-01 §14.1 require: verification that
-  runs without anyone deciding to run it, and a recycle-bin window that closes
-  on its own.
-  """
+  @moduledoc "Scheduled verification of assets, and the recycle-bin purge."
 
   use Pluteus.DataCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -21,8 +17,6 @@ defmodule Pluteus.WorkersTest do
   alias Pluteus.Workers.ScheduleVerification
   alias Pluteus.Workers.VerifyAsset
 
-  # A purge is a catalog write made by the deployment itself, so these tests run
-  # as a deployment that has been onboarded and has its System principal.
   setup do
     _system = Principals.system!()
     {:ok, principal} = Principals.create_principal(%{role: "member"})
@@ -124,7 +118,7 @@ defmodule Pluteus.WorkersTest do
                )
     end
 
-    test "the schedule runs on its own, hourly, and the purge daily" do
+    test "spec-03 §5.2 the schedule runs on its own, hourly, and the purge daily" do
       crontab = Application.fetch_env!(:pluteus, Oban)[:cron][:crontab]
 
       assert {"0 * * * *", ScheduleVerification} in crontab
@@ -132,7 +126,7 @@ defmodule Pluteus.WorkersTest do
     end
   end
 
-  describe "closing the recycle-bin window" do
+  describe "spec-01 §14.1. Closing the recycle-bin window" do
     test "a deletion past its window is purged", %{principal: principal} do
       {:ok, %{work: work}} = Catalog.create_work("The Dig")
       long_ago = DateTime.add(DateTime.utc_now(), -31 * 86_400, :second)
