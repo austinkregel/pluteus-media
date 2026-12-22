@@ -940,13 +940,6 @@ defmodule PluteusWeb.EntityLive do
           <h1 id="entity-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
             {name(@representation)}
           </h1>
-          <p
-            :if={composed?(@representation)}
-            id="entity-name-composed"
-            class="mt-1 text-body-sm text-on-surface-muted"
-          >
-            {Members.composed()}
-          </p>
         </header>
 
         <section
@@ -1276,12 +1269,7 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  defp composed?(representation) do
-    representation["name"]["state"] != "held" and not is_nil(representation["composed_name"])
-  end
-
-  # The author's name, or the statement that the author has no person of its own (§17.3).
-  defp attribution(nil), do: "by a principal with no person of its own"
+  defp attribution(nil), do: "by a principal with no person"
   defp attribution(nomen), do: "by #{Words.isolated(nomen.nomen_string)}"
 
   # The reason a disabled action control gives (§17.3), for a holding with no surface to reach.
