@@ -1,8 +1,5 @@
 defmodule Pluteus.IsbnTest do
-  @moduledoc """
-  An ISBN is read to its thirteen-digit form and checked before it is used as a key
-  (spec-05 §4.4). The ISBNs below are the ones the dev library's EPUBs state.
-  """
+  @moduledoc "An ISBN, read to its thirteen-digit form and checked."
 
   use ExUnit.Case, async: true
 
@@ -22,8 +19,6 @@ defmodule Pluteus.IsbnTest do
 
   describe "§4.4. An ISBN-10 checks modulo 11, and is the same identifier as its ISBN-13" do
     test "read to the thirteen-digit form, its check digit computed again" do
-      # The ten-digit form of 978-1-492-05220-3: its digits weighted ten down to two sum
-      # to 171, which leaves 6 modulo 11, so the check digit is 5.
       assert Isbn.form("1-4920-5220-5") == {:ok, "9781492052203"}
     end
 
