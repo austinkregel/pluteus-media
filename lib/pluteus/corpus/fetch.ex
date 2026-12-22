@@ -1,43 +1,17 @@
 defmodule Pluteus.Corpus.Fetch do
-  @moduledoc """
-  Downloads one file of a corpus, resuming where an earlier attempt stopped (spec-05 §5.7).
-
-  A corpus file runs from a few hundred megabytes to over a hundred gigabytes. What has
-  arrived is kept in a `.partial` file beside the destination, and the next attempt asks
-  the server for the rest with a `Range` header.
-
-  **Whether the server honoured the range is read from the answer, not assumed.** A `206`
-  carrying `Content-Range` from the byte asked for is appended to what is held. A server
-  that ignores the range answers `200` with the whole file: the partial file is emptied
-  and the body taken from the start. A `Content-Range` starting anywhere else is refused.
-
-  The body is taken in chunks the caller asks for one at a time and written by this
-  module.
-
-  The file is complete when the stream ends with as many bytes as the server said there
-  were, and only then is it moved to its destination. The digests are returned for the
-  caller to compare with what the publisher states.
-  """
+  @moduledoc "Downloads one corpus file, resuming from a partial download where one is held."
 
   @timeout 60_000
 
-  # The redirect statuses that name the resource elsewhere by `Location`.
   @redirects [301, 302, 303, 307, 308]
 
-  @typedoc """
-  An algorithm a file is digested by: one `:crypto` names, or `{:etag, part_size}`, the
-  entity tag Amazon S3 gives an object uploaded in parts of `part_size` bytes.
-  """
+  @typedoc "A digest algorithm: a `:crypto` name, or `{:etag, part_size}` for an S3 entity tag."
   @type algorithm :: atom() | {:etag, pos_integer()}
 
-  @typedoc """
-  What arrived: its size, and a digest per algorithm the caller asked for.
-  """
+  @typedoc "The size of what arrived, and a digest per algorithm asked for."
   @type arrived :: %{size: non_neg_integer(), digests: %{algorithm() => String.t()}}
 
-  @typedoc """
-  Why a fetch stopped. What arrived before it stopped is kept, so the next attempt resumes.
-  """
+  @typedoc "Why a fetch stopped."
   @type stopped ::
           {:status, pos_integer()}
           | {:range_not_honoured, String.t()}
@@ -45,19 +19,7 @@ defmodule Pluteus.Corpus.Fetch do
           | :timeout
           | {:transport, term()}
 
-  @doc """
-  Fetches `url` to `destination`, resuming a partial download where one is held.
-
-  Options:
-
-    * `:user_agent` — required; how the deployment names itself to the publisher.
-    * `:digests` — the algorithms to digest the whole file with, such as `[:sha256]` or
-      `[{:etag, 8_388_608}]`, whichever the publisher states its checksums in.
-    * `:until` — a deadline on the monotonic clock in milliseconds. The fetch stops at the
-      first chunk that arrives after it and answers `{:paused, held}`, keeping what has
-      arrived so the next call resumes from there. A file can take longer to arrive than
-      any one job may run, and this is how it arrives over several.
-  """
+  @doc "Fetches a URL to a destination, resuming a partial download where one is held."
   @spec file(String.t(), Path.t(), keyword()) ::
           {:ok, arrived()} | {:paused, non_neg_integer()} | {:error, stopped()}
   def file(url, destination, options) do
@@ -87,29 +49,14 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  @typedoc """
-  What the publisher announces for a file before any of it is fetched: its length, when
-  it last changed, and the further headers the caller asked for, by their lowercase names.
-  """
+  @typedoc "What the publisher announces for a file before it is fetched."
   @type announced :: %{
           length: non_neg_integer(),
           last_modified: DateTime.t(),
           headers: %{String.t() => String.t()}
         }
 
-  @doc """
-  Asks what the publisher announces for `url` without fetching it.
-
-  The announced length is what a fetched file is verified against where the publisher
-  publishes no checksum (spec-05 §5.7), and the last-modified time is the date it states
-  for the data. An answer missing either is an error naming which. So is an answer
-  missing a header the caller asked for.
-
-  Options:
-
-    * `:user_agent` — required; how the deployment names itself to the publisher.
-    * `:headers` — the further headers to read from the answer, such as `["etag"]`.
-  """
+  @doc "Asks what the publisher announces for a URL, without fetching it."
   @spec head(String.t(), keyword()) ::
           {:ok, announced()}
           | {:error,
@@ -131,14 +78,7 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  @doc """
-  Asks where `url` redirects to, without following it: how a publisher whose newest
-  snapshot sits behind a fixed address names which snapshot that is.
-
-  A location relative to `url` is resolved against it, as HTTP defines. An answer that is
-  not a redirect is its status, and a redirect naming no location is an error saying so,
-  because either way the publisher has not said where the snapshot is.
-  """
+  @doc "The URL a redirect at a URL names, without following it."
   @spec location(String.t(), keyword()) ::
           {:ok, String.t()}
           | {:error,
@@ -168,11 +108,7 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  @doc """
-  Fetches a small file the publisher keeps beside a corpus's archives — a pointer naming
-  the newest snapshot, or the checksums its archives are verified against — and answers
-  its body.
-  """
+  @doc "The body of a small file at a URL."
   @spec text(String.t(), keyword()) ::
           {:ok, binary()} | {:error, {:status, pos_integer()} | {:transport, term()}}
   def text(url, options) do
@@ -191,10 +127,7 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  @doc """
-  The digest of a whole file, as lowercase hexadecimal: what a file already fetched is
-  verified by where nothing more of it is fetched.
-  """
+  @doc "The digest of a whole file, as lowercase hexadecimal."
   @spec digest(Path.t(), algorithm()) :: String.t()
   def digest(path, algorithm), do: path |> digests([algorithm]) |> Map.fetch!(algorithm)
 
@@ -244,8 +177,6 @@ defmodule Pluteus.Corpus.Fetch do
           write(request, stream, partial, {from, total}, deadline)
         end
 
-      # A complete answer rather than a stream: anything but a 200 or a 206. A range past
-      # the end means the partial file is already whole.
       {:http, {^request, {{_version, 416, _reason}, headers, _body}}} ->
         already_whole(headers, held)
 
@@ -261,11 +192,9 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  # Where the body starts, and how long the whole file is.
   defp starting_at(headers, held) do
     case header(headers, "content-range") do
       nil ->
-        # The whole file, whatever was asked for.
         {:ok, 0, whole_length(headers, 0)}
 
       range ->
@@ -296,7 +225,6 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  # Starting from nothing empties whatever was held; continuing appends to it.
   defp write(request, stream, partial, {from, total}, deadline) do
     file = File.open!(partial, if(from == 0, do: [:write, :binary], else: [:append, :binary]))
 
@@ -337,7 +265,6 @@ defmodule Pluteus.Corpus.Fetch do
     end
   end
 
-  # httpc may already have sent what a cancelled request had in flight; none of it is read.
   defp flush(request) do
     receive do
       {:http, {^request, _message}} -> flush(request)
@@ -351,7 +278,6 @@ defmodule Pluteus.Corpus.Fetch do
   defp past?(nil), do: false
   defp past?(deadline), do: System.monotonic_time(:millisecond) >= deadline
 
-  # A server that stated no length has nothing to fall short of; one that did is held to it.
   defp complete({:error, _} = stopped, _partial, _total), do: stopped
   defp complete(:paused, partial, _total), do: {:paused, File.stat!(partial).size}
   defp complete(:ok, _partial, nil), do: :ok
@@ -381,9 +307,6 @@ defmodule Pluteus.Corpus.Fetch do
     |> Map.new(fn {algorithm, state} -> {algorithm, final(state)} end)
   end
 
-  # An entity tag is the MD5 of the parts' MD5s, a hyphen, and the part count. The state
-  # holds the part being digested, how much of it has arrived, and the MD5s of the parts
-  # before it.
   defp initial({:etag, part_size}),
     do: {:etag, part_size, :crypto.hash_init(:md5), 0, []}
 
