@@ -1,7 +1,5 @@
 defmodule Pluteus.Consumption.PlaylistEntry do
-  @moduledoc """
-  One place in a playlist. A song may hold several.
-  """
+  @moduledoc "One place in a playlist."
 
   use Ecto.Schema
 
