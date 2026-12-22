@@ -1,17 +1,5 @@
 defmodule Pluteus.Listening do
-  @moduledoc """
-  A reading as the surface it is listened to on reads it ([spec-10] §12.1).
-
-  A chapter is a region of the reading, not a holding of its own (spec-04 §6.9): a
-  temporal address on the manifestation. A reading whose container declares no chapters
-  has none.
-
-  A chapter the container titled is named by that title. Otherwise it is named by §6.3's
-  composed name.
-
-  A reading credits the author on the text and the narrator on the reading (spec-04 §6.9).
-  Credits are read from both levels and kept in their roles.
-  """
+  @moduledoc "A reading's chapters and the people credited on it."
 
   import Ecto.Query, only: [from: 2]
 
@@ -25,9 +13,7 @@ defmodule Pluteus.Listening do
   alias Pluteus.Repo
   alias Pluteus.Representation.ComposedName
 
-  @typedoc """
-  One chapter: where it begins and ends in the whole reading, and what it is called.
-  """
+  @typedoc "One chapter: where it begins and ends in the whole reading, and what it is called."
   @type chapter :: %{
           id: Ecto.UUID.t(),
           name: String.t(),
@@ -35,11 +21,7 @@ defmodule Pluteus.Listening do
           end_ms: non_neg_integer()
         }
 
-  @doc """
-  The chapters of one reading, in the order they are read in.
-
-  Ordered by where each begins.
-  """
+  @doc "The chapters of one reading, in the order they begin."
   @spec chapters(Ecto.UUID.t(), Profile.t()) :: [chapter()]
   def chapters(manifestation_id, %Profile{} = profile) do
     regions =
@@ -60,11 +42,7 @@ defmodule Pluteus.Listening do
     end
   end
 
-  @doc """
-  Who the reading credits, in each role it credits them in.
-
-  A role nobody is credited in is absent. An agent credited twice in one role is named once.
-  """
+  @doc "Who the reading credits, in each role it credits them in."
   @spec credited(Ecto.UUID.t(), Profile.t()) :: [%{role: atom(), names: [String.t()]}]
   def credited(work_id, %Profile{} = profile) do
     credits =
@@ -83,9 +61,7 @@ defmodule Pluteus.Listening do
     end
   end
 
-  @doc """
-  Where each chapter begins, for a surface drawing them against a length.
-  """
+  @doc "Where each chapter begins."
   @spec starts([chapter()]) :: [map()]
   def starts(chapters), do: for(chapter <- chapters, do: %{"start_ms" => chapter.start_ms})
 
@@ -98,8 +74,6 @@ defmodule Pluteus.Listening do
     |> Enum.uniq()
   end
 
-  # The name the container gave, where it gave one, and §6.3's composed name where it
-  # did not. Resolved for the whole list at once.
   defp named([], _profile), do: %{}
 
   defp named(regions, profile) do
