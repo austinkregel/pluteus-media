@@ -1,13 +1,5 @@
 defmodule Pluteus.Library.Sighting do
-  @moduledoc """
-  What a library root last looked like for one file not yet adopted, or for one that
-  changed at a recorded path (spec-04 §4.7, §4.9).
-
-  The settle rule is the inbox's: a file is settled once the same size and
-  modification time have been seen for the settle interval. A tool filing a file into
-  a root may still be writing it, and a replacement half written is not yet the file
-  that replaces anything.
-  """
+  @moduledoc "What a library root last looked like for one file not yet adopted, or changed at a recorded path."
 
   use Ecto.Schema
 
