@@ -1,11 +1,5 @@
 defmodule Pluteus.Catalog.GroupingTest do
-  @moduledoc """
-  A res carrying ordered members, and the order it carries them in ([spec-10] §8.3).
-
-  §8.3 gives two relations that may carry an order and forbids presenting one's positions
-  as the other's. Exactly one answers for each shape, and the order is the one that relation
-  holds.
-  """
+  @moduledoc "The members of a grouping, in the order the relation that holds them carries."
 
   use Pluteus.DataCase, async: true
 
@@ -14,7 +8,6 @@ defmodule Pluteus.Catalog.GroupingTest do
 
   describe "§8.3. A release and its tracks are ordered by the whole-part positions" do
     test "the members are the tracks, in position order, and not the media" do
-      # The members are the tracks. The disc is how they are grouped; the walk is two levels.
       %{release: release, tracks: tracks} = a_release(["So What", "Freddie", "Blue"])
 
       assert Grouping.members_of(release) == tracks
@@ -33,8 +26,6 @@ defmodule Pluteus.Catalog.GroupingTest do
     end
 
     test "the order follows the positions rather than the order of creation" do
-      # Written out of order: a query returning rows in insertion order would pass a test
-      # that built them in the order it expected.
       %{release: release, tracks: [a, b, c]} = a_release(["A", "B", "C"], positions: [3, 1, 2])
 
       assert Grouping.members_of(release) == [b, c, a]
@@ -56,7 +47,6 @@ defmodule Pluteus.Catalog.GroupingTest do
   end
 
   describe "A recording on two releases" do
-    # The work is a member of both, so only the copy says which release it is on.
     test "each copy is carried by the release it is on, with that release's members" do
       %{release: release, sides: [first, second]} = a_release(["So What", "Freddie"])
       %{release: compilation, medium: medium} = a_release(["Blue Train"])
@@ -124,9 +114,6 @@ defmodule Pluteus.Catalog.GroupingTest do
     end
   end
 
-  # A release as placement makes one: the release work's expression aggregates each
-  # track's, and each track's manifestation is a part of a medium that is a part of the
-  # release's own manifestation.
   defp a_release(titles, opts \\ []) do
     positions = Keyword.get(opts, :positions, Enum.to_list(1..length(titles)))
 
@@ -158,8 +145,6 @@ defmodule Pluteus.Catalog.GroupingTest do
     }
   end
 
-  # spec-01 §12.1's aggregate "with no such structure, such as a sequence the household
-  # composes": nothing is a part of anything, and the aggregation carries the order.
   defp a_sequence(titles, arrangements \\ nil) do
     {:ok, %{work: work, expression: expression}} = Catalog.create_work("An evening")
 
