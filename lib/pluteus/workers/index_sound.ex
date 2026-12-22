@@ -1,7 +1,5 @@
 defmodule Pluteus.Workers.IndexSound do
-  @moduledoc """
-  Brings the index of how songs sound up to what has been measured (spec-09 §10.2).
-  """
+  @moduledoc "Brings the index of how songs sound up to what has been measured."
 
   use Oban.Worker,
     queue: :similarity,
