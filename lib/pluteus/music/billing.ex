@@ -1,13 +1,5 @@
 defmodule Pluteus.Music.Billing do
-  @moduledoc """
-  Who albums and songs are credited to (spec-04 §6.4, spec-07 §6.4).
-
-  A song is by those credited on its recording where any are, and otherwise by those
-  credited on its work: a work gathers every performance of a song, a cover and a live
-  take among them (spec-01 §6.4), so a recording's own credits come first.
-
-  An album is by its album artists, and one credited to none is by its songs' artists.
-  """
+  @moduledoc "Who albums and songs are credited to."
 
   import Ecto.Query, only: [from: 2]
 
@@ -26,11 +18,7 @@ defmodule Pluteus.Music.Billing do
           songs: %{Ecto.UUID.t() => [Artist.t()]}
         }
 
-  @doc """
-  Who the albums given and the tracks given are by, with the work each is of.
-
-  `tracks` holds every track of each of the albums.
-  """
+  @doc "Who the albums given and the tracks given are by, with the work each is of."
   @spec of([Ecto.UUID.t()], [Shelf.track()], Profile.t()) :: t()
   def of(album_ids, tracks, profile) do
     %{albums: stated} = credited = credited(album_ids, Enum.map(tracks, & &1.id), profile)
@@ -45,9 +33,7 @@ defmodule Pluteus.Music.Billing do
     %{credited | albums: albums}
   end
 
-  @doc """
-  Who each of the albums given is by.
-  """
+  @doc "Who each of the albums given is by."
   @spec of_albums([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => [Artist.t()]}
   def of_albums(album_ids, profile) do
     %{albums: stated} = credited(album_ids, [], profile)
@@ -56,10 +42,7 @@ defmodule Pluteus.Music.Billing do
     Map.merge(stated, of(unstated, Shelf.tracks(unstated), profile).albums)
   end
 
-  @doc """
-  Every artist the albums are by, each with the identifiers of its albums in the order
-  given, by name.
-  """
+  @doc "Every artist the albums are by, by name, with the identifiers of its albums."
   @spec artists([Ecto.UUID.t()], %{Ecto.UUID.t() => [Artist.t()]}) ::
           [{Artist.t(), [Ecto.UUID.t()]}]
   def artists(album_ids, by_album) do
@@ -72,10 +55,7 @@ defmodule Pluteus.Music.Billing do
     |> Enum.sort_by(fn {artist, _album_ids} -> {String.downcase(artist.name), artist.id} end)
   end
 
-  @doc """
-  Every artist the songs are by, each with the identifiers of the albums its songs are on
-  in the order the tracks are given, by name.
-  """
+  @doc "Every artist the songs are by, by name, with the identifiers of the albums its songs are on."
   @spec performers([Shelf.track()], %{Ecto.UUID.t() => [Artist.t()]}) ::
           [{Artist.t(), [Ecto.UUID.t()]}]
   def performers(tracks, by_song) do
@@ -87,10 +67,7 @@ defmodule Pluteus.Music.Billing do
     |> artists(Map.new(by_album, fn {album_id, songs} -> {album_id, together(songs)} end))
   end
 
-  @doc """
-  The places on live albums of the songs by any of the agents given, ordered by song and
-  then by album, with who each song is by.
-  """
+  @doc "The places on live albums of the songs by any of the agents given, with who each song is by."
   @spec songs_by([Ecto.UUID.t()], Profile.t()) ::
           {[Shelf.track()], %{Ecto.UUID.t() => [Artist.t()]}}
   def songs_by(agent_ids, profile) do
@@ -101,8 +78,6 @@ defmodule Pluteus.Music.Billing do
     {Enum.filter(placed, by_one?), by_song}
   end
 
-  # What embodies a work or a recording crediting one of the agents as its artist. A
-  # recording with credits of its own may be by others than its work is.
   defp performing([]), do: []
 
   defp performing(agent_ids) do
@@ -127,10 +102,7 @@ defmodule Pluteus.Music.Billing do
     )
   end
 
-  @doc """
-  The agents a credit in force names by the name given, or that carry it as any of their
-  names, ignoring case.
-  """
+  @doc "The agents a credit in force names by the name given, ignoring case."
   @spec called(String.t()) :: [Ecto.UUID.t()]
   def called(name) do
     Repo.all(
@@ -181,9 +153,7 @@ defmodule Pluteus.Music.Billing do
     |> Enum.uniq_by(& &1.id)
   end
 
-  @doc """
-  The work each manifestation is of.
-  """
+  @doc "The work each manifestation is of."
   @spec works([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
   def works(manifestation_ids) do
     Map.new(
