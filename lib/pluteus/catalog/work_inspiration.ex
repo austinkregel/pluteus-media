@@ -1,12 +1,5 @@
 defmodule Pluteus.Catalog.WorkInspiration do
-  @moduledoc """
-  LRM-R21, where one work was the inspiration for another.
-
-  This is how a serial work connects to its issues (§5.4). A series does not contain its
-  episodes and an episode is not a part of the series work: each episode is a work of its
-  own, and where it sits in the series is an arrangement fact about manifestations. The
-  database refuses a whole-part relation between two works standing in this one.
-  """
+  @moduledoc "Where one work was the inspiration for another."
 
   use Ecto.Schema
 
