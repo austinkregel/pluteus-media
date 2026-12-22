@@ -1,13 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Titles.Record do
   @shortdoc "Takes the language off the titles of placed films, episodes and videos"
 
-  @moduledoc """
-  Names the works and the release of every placed video by its title, without the language
-  of its first track.
-
-  Names a person gave, and names from a source other than placement, are left alone.
-  Running it again changes nothing.
-  """
+  @moduledoc "Names the works and release of each placed video by its title, without a language."
 
   use Mix.Task
 
