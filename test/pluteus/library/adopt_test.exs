@@ -1,11 +1,5 @@
 defmodule Pluteus.Library.AdoptTest do
-  @moduledoc """
-  Adoption in place ([spec-04] §4.7, §4.8): a file the household's own tools filed
-  into a library root is recorded, identified and placed where it lies, and nothing in
-  the root is written, moved or removed.
-
-  Not async: each test configures roots of its own.
-  """
+  @moduledoc "Adoption in place: a file filed into a library root is recorded, identified and placed where it lies."
 
   use Pluteus.DataCase, async: false
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -63,7 +57,6 @@ defmodule Pluteus.Library.AdoptTest do
     Application.put_env(:pluteus, Library, roots: roots, adopt_budget_seconds: budget)
   end
 
-  # What a media manager does: write a file into the root.
   defp filed!(root, relative, bytes) do
     path = Path.join(root.path, relative)
     File.mkdir_p!(Path.dirname(path))
@@ -71,15 +64,11 @@ defmodule Pluteus.Library.AdoptTest do
     path
   end
 
-  # Two passes a settle interval apart, so every file is seen once and then adopted.
-  # Returns the second pass's report.
   defp adopt_settled! do
     Adopt.pass(now: @t0, settle_seconds: @settle)
     Adopt.pass(now: DateTime.add(@t0, @settle, :second), settle_seconds: @settle)
   end
 
-  # Every file under a directory with its bytes, so a test can say the root holds
-  # exactly what the household's tools put there.
   defp contents(directory) do
     directory
     |> Path.join("**")
@@ -88,7 +77,7 @@ defmodule Pluteus.Library.AdoptTest do
     |> Map.new(&{Path.relative_to(&1, directory), File.read!(&1)})
   end
 
-  test "a file filed into a root is adopted where it lies, placed, and left untouched",
+  test "spec-04 §4.7 a file filed into a root is adopted where it lies, placed, and left untouched",
        %{music: music} do
     tags = %{"album" => "An Album", "artist" => "An Artist", "track" => "1", "title" => "A Song"}
     relative = "An Artist/An Album/01 - A Song.flac"
@@ -160,13 +149,11 @@ defmodule Pluteus.Library.AdoptTest do
 
     assert %{"size" => 66_136, "empty" => 65_536, "data_from" => 65_536} = finding.detail["bytes"]
 
-    # A finding that carries them is left as it is, so another pass reads nothing again.
     marked = put_in(finding.detail, ["bytes", "size"], 1)
     finding |> Ecto.Changeset.change(detail: marked) |> Repo.update!()
     pass_at!(2 * @settle)
     assert [%{detail: ^marked}] = Ingest.findings_for_acquisition(acquisition.id)
 
-    # One recorded without them gains them, and stays the one finding.
     without = Map.delete(finding.detail, "bytes")
     finding |> Repo.reload!() |> Ecto.Changeset.change(detail: without) |> Repo.update!()
     pass_at!(3 * @settle)
@@ -681,7 +668,6 @@ defmodule Pluteus.Library.AdoptTest do
       {in_films, _item} = placed_track!(films, "An Artist/Another Album/01.flac", 2)
       File.rm!(Path.join(films.path, Mount.sentinel()))
 
-      # Both were checked when adoption read them; their roots' interval has since passed.
       long_ago = DateTime.add(DateTime.utc_now(), -(music.verification_interval_seconds + 1))
 
       Repo.update_all(from(a in Asset, where: a.id in ^[in_music.id, in_films.id]),
@@ -697,7 +683,6 @@ defmodule Pluteus.Library.AdoptTest do
     end
   end
 
-  # The work a placed acquisition's holding embodies as content.
   defp work_of(acquisition) do
     Repo.one!(
       from x in Catalog.Expression,
@@ -716,7 +701,6 @@ defmodule Pluteus.Library.AdoptTest do
   defp track_tags(track),
     do: %{"album" => "An Album", "album_artist" => "An Artist", "track" => "#{track}"}
 
-  # A track adopted from a root and placed, with the digital item it was placed under.
   defp placed_track!(root, relative, track_or_bytes, recipe \\ :flac)
 
   defp placed_track!(root, relative, track, recipe) when is_integer(track),
@@ -730,8 +714,6 @@ defmodule Pluteus.Library.AdoptTest do
     {acquisition, acquisition.digital_item_id}
   end
 
-  # The live track addresses on a manifestation, by the language of the stream each
-  # names, the video stream under its kind.
   defp tracks(manifestation_id) do
     addresses = Enum.filter(Catalog.addresses_of(manifestation_id), &(&1.selector_type == :track))
     live = Lifecycle.live_among(Enum.map(addresses, & &1.id))
