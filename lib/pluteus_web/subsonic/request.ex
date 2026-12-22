@@ -1,27 +1,15 @@
 defmodule PluteusWeb.Subsonic.Request do
-  @moduledoc """
-  Reading a request on the OpenSubsonic surface: its parameters, repeated ones
-  included, and the profile its names resolve under.
-
-  A reader returns `{:ok, value}` or `{:error, code, message}` with the
-  Subsonic error the condition answers (spec-07 §6.8): a required parameter
-  missing is 10, and an identifier naming nothing this surface serves is 70.
-  """
+  @moduledoc "Reads a request's parameters, repeated ones included, on the OpenSubsonic surface."
 
   alias Pluteus.Catalog.Profile
 
   @type result(value) :: {:ok, value} | {:error, non_neg_integer(), String.t()}
 
-  @doc """
-  The resolution profile: the requesting principal's own person as assigner,
-  where it has one.
-  """
+  @doc "The resolution profile: the requesting principal's own person as assigner."
   @spec profile(Plug.Conn.t()) :: Profile.t()
   def profile(conn), do: %Profile{assigner_id: conn.assigns.principal.person_id}
 
-  @doc """
-  Every value of a parameter, from the query string and a form body, in order.
-  """
+  @doc "Every value of a parameter, from the query string and a form body, in order."
   @spec all(Plug.Conn.t(), String.t()) :: [String.t()]
   def all(conn, key) do
     body = Map.get(conn.private, :raw_form_body, "")
@@ -42,18 +30,13 @@ defmodule PluteusWeb.Subsonic.Request do
     end
   end
 
-  @doc """
-  A required identifier. One that is not an identifier at all names nothing,
-  and answers 70 as an unknown one does.
-  """
+  @doc "A required identifier, answering 70 where it names nothing."
   @spec id(Plug.Conn.t(), String.t()) :: result(Ecto.UUID.t())
   def id(conn, key) do
     with {:ok, value} <- required(conn, key), do: uuid(value)
   end
 
-  @doc """
-  Every value of a repeated identifier parameter.
-  """
+  @doc "Every value of a repeated identifier parameter."
   @spec ids(Plug.Conn.t(), String.t()) :: result([Ecto.UUID.t()])
   def ids(conn, key) do
     conn
@@ -78,9 +61,7 @@ defmodule PluteusWeb.Subsonic.Request do
     end
   end
 
-  @doc """
-  An integer parameter, `default` where absent, refused outside `range`.
-  """
+  @doc "An integer parameter, `default` where absent, refused outside `range`."
   @spec integer(Plug.Conn.t(), String.t(), integer() | nil, Range.t()) :: result(integer() | nil)
   def integer(conn, key, default, range) do
     case conn.params[key] do
@@ -97,9 +78,7 @@ defmodule PluteusWeb.Subsonic.Request do
 
   defp within(_not_whole, key, _range), do: {:error, 0, "#{key} must be a whole number"}
 
-  @doc """
-  A number above zero, whole or not, `default` where absent.
-  """
+  @doc "A number above zero, whole or not, `default` where absent."
   @spec positive(Plug.Conn.t(), String.t(), float()) :: result(float())
   def positive(conn, key, default) do
     case conn.params[key] do
@@ -111,9 +90,7 @@ defmodule PluteusWeb.Subsonic.Request do
   defp above_zero({number, ""}, _key) when number > 0, do: {:ok, number}
   defp above_zero(_other, key), do: {:error, 0, "#{key} must be a number above zero"}
 
-  @doc """
-  A required parameter that is one of the words given.
-  """
+  @doc "A required parameter that is one of the words given."
   @spec one_of(Plug.Conn.t(), String.t(), [String.t()]) :: result(String.t())
   def one_of(conn, key, words) do
     with {:ok, value} <- required(conn, key) do
