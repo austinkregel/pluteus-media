@@ -1,27 +1,5 @@
 defmodule Pluteus.Catalog.Selection do
-  @moduledoc """
-  Which of a work's expressions a principal is given (spec-01 §8.6, [spec-10] §8.1).
-
-  §8.1 requires the primary action resolve to a specific expression without asking.
-  The answer is taken in this order: what the principal chose, then distance from the
-  representative expression, then the principal's preference among the nearest. Where
-  that too is silent, the surface asks once.
-
-  **What the principal chose.** The ask-once answer recorded for the work, where the
-  expression it names still realizes the work.
-
-  **What the work is.** `Pluteus.Catalog.Distance`'s ordering, nearest the canonical
-  form first (§8.6). One expression nearest of all answers.
-
-  **What the principal prefers**, among the expressions equally nearest: the
-  `audio_language` range, matched against each expression's resolved name by [RFC4647]
-  basic filtering (§6.1). The language of an expression is held in its nomen.
-
-  **Nothing tells them apart.** The first of the nearest by identifier is given, and
-  the answer is `:tied` with the expressions that tie.
-
-  A work with no expression raises.
-  """
+  @moduledoc "Which of a work's expressions a principal is given."
 
   import Ecto.Changeset, only: [add_error: 3]
   import Ecto.Query, only: [from: 2]
@@ -39,15 +17,7 @@ defmodule Pluteus.Catalog.Selection do
   alias Pluteus.Preferences.Registry
   alias Pluteus.Repo
 
-  @typedoc """
-  What a principal is given for a work.
-
-  `by` says what answered (§8.6:794). `tied` names the expressions that tie where `by`
-  is `:tied`, and is empty otherwise.
-
-  `digital_item` is the file the action would act on, and is nil for a work with no
-  file (spec-01 §5.2).
-  """
+  @typedoc "What a principal is given for a work."
   @type t :: %{
           expression: Expression.t(),
           digital_item: Ecto.UUID.t() | nil,
@@ -56,12 +26,7 @@ defmodule Pluteus.Catalog.Selection do
           tied: [Ecto.UUID.t()]
         }
 
-  @doc """
-  The expression and digital item a principal is given for a work, and how many other
-  expressions there were.
-
-  Alternatives are the other expressions, counted as §8.1 requires.
-  """
+  @doc "The expression and digital item a principal is given for a work, and the alternatives."
   @spec for_principal(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: t()
   def for_principal(work_id, principal_id, %Profile{} = profile) do
     case Repo.all(from e in Expression, where: e.work_id == ^work_id) do
@@ -88,7 +53,6 @@ defmodule Pluteus.Catalog.Selection do
     }
   end
 
-  # The file the action would act on, first by identifier.
   defp carrier(expression_id) do
     Repo.one(
       from d in DigitalItem,
@@ -101,11 +65,7 @@ defmodule Pluteus.Catalog.Selection do
     )
   end
 
-  @doc """
-  Records the principal's choice for the work, replacing any earlier one.
-
-  Refused where the expression does not realize the work.
-  """
+  @doc "Records the principal's choice for the work, replacing any earlier one."
   @spec choose(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t()) ::
           {:ok, ExpressionChoice.t()} | {:error, Ecto.Changeset.t()}
   def choose(principal_id, work_id, expression_id) do
@@ -122,9 +82,7 @@ defmodule Pluteus.Catalog.Selection do
     )
   end
 
-  @doc """
-  What this principal chose for this work, or nil.
-  """
+  @doc "What this principal chose for this work, or nil."
   @spec chosen(Ecto.UUID.t(), Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def chosen(principal_id, work_id) do
     Repo.one(
@@ -162,7 +120,6 @@ defmodule Pluteus.Catalog.Selection do
     end
   end
 
-  # The reserved audio_language value narrows nothing.
   defp preferred(principal_id, profile, expressions) do
     range = Preferences.held(principal_id, "audio_language")
 
@@ -179,7 +136,6 @@ defmodule Pluteus.Catalog.Selection do
     end)
   end
 
-  # Every expression at the least distance from the work, in identifier order.
   defp nearest(work_id, expressions) do
     work = Repo.get!(Work, work_id)
     significant = Representative.significant(work_id)
