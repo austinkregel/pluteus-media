@@ -82,10 +82,11 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert render(live) =~ "Season 3, episode 7"
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 Number it puts the episode at its place and clears the offer as the person's", %{
-    conn: conn,
-    first: first
-  } do
+  test "spec-04 §6.3 spec-10 §16.1 Number it puts the episode at its place and clears the offer as the person's",
+       %{
+         conn: conn,
+         first: first
+       } do
     finding = offer(first)
 
     {:ok, live, _html} = live(conn, ~p"/findings")
@@ -100,11 +101,12 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert has_element?(live, "#findings-decided-open", "Open the episode")
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 Number it on a place another episode holds says so where it can be seen", %{
-    conn: conn,
-    first: first,
-    copy: copy
-  } do
+  test "spec-04 §6.3 spec-10 §16.1 Number it on a place another episode holds says so where it can be seen",
+       %{
+         conn: conn,
+         first: first,
+         copy: copy
+       } do
     {:ok, live, _html} = live(conn, ~p"/findings")
     live |> element("#number-#{offer(first).id}") |> render_click()
     live |> element("#number-#{offer(copy).id}") |> render_click()
@@ -143,7 +145,10 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert has_element?(live, @card, "Season 3, episode 7")
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 Clear leaves the episode without a place", %{conn: conn, first: first} do
+  test "spec-04 §6.3 spec-10 §16.1 Clear leaves the episode without a place", %{
+    conn: conn,
+    first: first
+  } do
     finding = offer(first)
 
     {:ok, live, _html} = live(conn, ~p"/findings")
