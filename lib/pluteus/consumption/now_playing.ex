@@ -1,15 +1,5 @@
 defmodule Pluteus.Consumption.NowPlaying do
-  @moduledoc """
-  What a principal is playing now on one of its devices (spec-07 §6.5). It is replaced
-  as the client reports, and is never an event.
-
-  A player that reports its timeline has a `state`, with the position and rate it last
-  reported, and `updated_at` is when. Between reports the position is worked out from
-  those. One that says only what it plays has none of the three.
-
-  `listened_ms` is how much of the recording has played in this session; a seek does not
-  add to it. `counted` is whether the session has been recorded as a play.
-  """
+  @moduledoc "What a principal is playing now on one of its devices, replaced as reported."
 
   use Ecto.Schema
 
@@ -32,11 +22,7 @@ defmodule Pluteus.Consumption.NowPlaying do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  How far into the recording the session is at `now`, or nil where its player reports no
-  timeline. It moves only while the player is playing, and never past the end of a
-  recording `duration_ms` long; nil is a length nobody knows.
-  """
+  @doc "How far into the recording the session is at a time, or nil without a timeline."
   @spec position_ms(t(), DateTime.t(), non_neg_integer() | nil) :: non_neg_integer() | nil
   def position_ms(%__MODULE__{state: nil}, _now, _duration_ms), do: nil
 
@@ -49,9 +35,7 @@ defmodule Pluteus.Consumption.NowPlaying do
 
   def position_ms(%__MODULE__{position_ms: position}, _now, _duration_ms), do: position
 
-  @doc """
-  How much of the recording has played in the session by `now`.
-  """
+  @doc "How much of the recording has played in the session by a time."
   @spec listened_ms(t(), DateTime.t(), non_neg_integer() | nil) :: non_neg_integer()
   def listened_ms(%__MODULE__{state: nil, listened_ms: listened}, _now, _duration_ms),
     do: listened
@@ -59,11 +43,7 @@ defmodule Pluteus.Consumption.NowPlaying do
   def listened_ms(%__MODULE__{} = session, now, duration_ms),
     do: session.listened_ms + position_ms(session, now, duration_ms) - session.position_ms
 
-  @doc """
-  Whether the session is over at `now`: nothing was heard of it for the registry's period
-  after the recording, played on from the last report, would have ended. A recording of
-  unknown length has no such moment, and its session stands until another takes its place.
-  """
+  @doc "Whether the session is over at a time, past the recording's end and the silence."
   @spec over?(t(), DateTime.t(), non_neg_integer() | nil) :: boolean()
   def over?(%__MODULE__{}, _now, nil), do: false
 
@@ -74,9 +54,7 @@ defmodule Pluteus.Consumption.NowPlaying do
     since > remaining + Registry.session_silence_ms()
   end
 
-  @doc """
-  Whether listening to `listened_ms` of a recording counts as playing it.
-  """
+  @doc "Whether listening to a recording for a duration counts as a play."
   @spec play?(non_neg_integer(), non_neg_integer() | nil) :: boolean()
   def play?(listened_ms, duration_ms) do
     %{"proportion" => proportion, "milliseconds" => enough} = Registry.counts_as_a_play()
