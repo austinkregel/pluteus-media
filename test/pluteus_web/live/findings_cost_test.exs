@@ -1,14 +1,5 @@
 defmodule PluteusWeb.FindingsCostTest do
-  @moduledoc """
-  What opening the findings surface costs ([spec-10] §16.1).
-
-  A pass over a library raises pairs by the hundred, and the surface says where each half
-  is held, what it is called, who proposed the pair and what each agent is credited on. The
-  number of queries that takes is asserted directly.
-
-  Not async: the repo's telemetry is process-wide, so a test running beside this would put
-  its own queries in the stream being counted.
-  """
+  @moduledoc "Query cost of opening the findings surface."
 
   use PluteusWeb.ConnCase, async: false
 
@@ -22,7 +13,6 @@ defmodule PluteusWeb.FindingsCostTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.Principals
 
-  # The pairs `outstanding/1` raises each time.
   @raised 6
 
   setup %{conn: conn, actor: actor} do
@@ -34,13 +24,12 @@ defmodule PluteusWeb.FindingsCostTest do
       |> on_a_surface()
       |> Plug.Conn.put_req_header("accept", "text/html")
 
-    # An identity is admitted as a member by its first request, which no later one repeats.
     {:ok, _live, _html} = live(conn, ~p"/findings")
 
     %{conn: conn, actor: actor.id}
   end
 
-  test "the cost does not grow with how much is outstanding", %{conn: conn, actor: actor} do
+  test "spec-10 §16.1 the cost does not grow with how much is outstanding", %{conn: conn, actor: actor} do
     written(actor, fn -> outstanding(1) end)
     one = cost(conn, @raised)
 
@@ -87,7 +76,6 @@ defmodule PluteusWeb.FindingsCostTest do
     length(queries)
   end
 
-  # Written as the sandbox's member, with no actor left set for the page to inherit.
   defp written(actor, write) do
     Actor.as(actor, write)
     :ok = Actor.set("")
@@ -122,7 +110,6 @@ defmodule PluteusWeb.FindingsCostTest do
     pair
   end
 
-  # A pair decided at a level, with the report of it that waits to be seen.
   defp equated!(one, other, level, member) do
     pair = open!(one, other, member)
     {:ok, _decided} = Dedup.decide(pair.id, level, member.id, kept: one.holding)
@@ -144,7 +131,6 @@ defmodule PluteusWeb.FindingsCostTest do
     %{work: work.id, manifestation: manifestation.id, holding: holding.id}
   end
 
-  # A recording carrying only one person's own name for it, which nobody else is shown.
   defp unnamed!(number, person) do
     song =
       song!(%{nomen_string: "Mine #{number}", assigner_id: person.id, assigner_kind: person.kind})
