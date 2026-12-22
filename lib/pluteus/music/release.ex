@@ -1,15 +1,5 @@
 defmodule Pluteus.Music.Release do
-  @moduledoc """
-  A release as the surface it is played on shows it ([spec-10] §12.1, §8.4's bands).
-
-  Everything here is a recorded fact read back, each only where something recorded it:
-  who it is credited to, when it was issued, how long it runs, the cover it is known by,
-  what its bytes are held as, how the household's MusicBrainz copy identified it, how
-  loud it was measured to be, and whether its bytes are still the bytes recorded.
-
-  The tracks are grouped by medium and numbered as the medium numbers them, not by queue
-  position. Each carries its place in the queue that playing the release fills.
-  """
+  @moduledoc "A release as the surface it is played on shows it."
 
   import Ecto.Query, only: [from: 2]
 
@@ -37,9 +27,7 @@ defmodule Pluteus.Music.Release do
   @typedoc "One medium of the release and the tracks on it, in the medium's order."
   @type medium :: %{disc: pos_integer() | nil, songs: [Song.t()]}
 
-  @doc """
-  What the release surface shows of one album, under one principal's queue.
-  """
+  @doc "What the release surface shows of one album, under one principal's queue."
   @spec of(Album.t(), Ecto.UUID.t(), Profile.t()) :: map()
   def of(%Album{} = album, principal_id, %Profile{} = profile) do
     originals = originals(album)
@@ -70,8 +58,6 @@ defmodule Pluteus.Music.Release do
     }
   end
 
-  # Each track by the name it is known by, and by §6.3's composed name where resolution
-  # gives nothing displayable (§5.3), never left blank.
   defp titles(songs, profile) do
     unnamed = for %Song{title: nil, id: id} <- songs, do: id
     composed = ComposedName.for_many(Repo.all(from r in Res, where: r.id in ^unnamed), profile)
@@ -79,12 +65,9 @@ defmodule Pluteus.Music.Release do
     Map.new(songs, fn song -> {song.id, song.title || Map.fetch!(composed, song.id)} end)
   end
 
-  # How many of its tracks the household holds the bytes of. A release ripped to one file
-  # holds all of them in it.
   defp held(%Album{original: nil, songs: songs}), do: Enum.count(songs, & &1.original)
   defp held(%Album{songs: songs}), do: length(songs)
 
-  # Why each track cannot be played, keyed by track (§5.2, §17.3).
   defp refused(songs) do
     for song <- songs,
         {:error, refusal} <- [Playback.for_manifestation(song.id)],
@@ -92,10 +75,6 @@ defmodule Pluteus.Music.Release do
         do: {song.id, refusal}
   end
 
-  # The year the release was issued. spec-04 records the date a container states on the
-  # manifestation it carries; for a release held as a file per track that is each track, so
-  # the release's year is the one its tracks state. Tracks stating different years are each
-  # said.
   defp issued(%Album{id: id, songs: songs}) do
     case Reading.stated(id) do
       nil ->
@@ -113,8 +92,6 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The date the release is dated by, as stated: its own, or the one its tracks all state.
-  # Tracks that state different dates are each said.
   defp dated(%Album{id: id, songs: songs}) do
     case Reading.stated(id) do
       nil ->
@@ -129,8 +106,6 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The labels that issued it (LRM-R7), by the names they are known by. A label a member
-  # named outranks the one its tags name.
   defp issuers(release_id, profile) do
     agents = Catalog.in_force(release_id, Refinements.name!("issued-by"))
     names = Resolution.resolve_many(agents, profile)
@@ -138,7 +113,6 @@ defmodule Pluteus.Music.Release do
     for agent <- agents, names[agent], do: %{id: agent, name: names[agent].nomen_string}
   end
 
-  # What each medium was issued on, as its tracks stated it, once each.
   defp carriers(release_id) do
     scheme = Registry.carrier_scheme()
 
@@ -149,11 +123,6 @@ defmodule Pluteus.Music.Release do
         do: carrier
   end
 
-  # What members wrote about the release, on the release itself or on its work, oldest
-  # first, each with who wrote it (spec-02 §10). A principal with no person has no name. A
-  # person that resolution names nothing for is named by §6.3's composed name.
-  #
-  # Assertions of a field's absence are excluded: they are said in the field's place (§5.2).
   defp notes(target_ids, profile) do
     authored =
       target_ids
@@ -183,14 +152,7 @@ defmodule Pluteus.Music.Release do
   defp author(nil, composed) when is_binary(composed), do: composed
   defp author(nomen, _composed), do: nomen.nomen_string
 
-  @doc """
-  What a tool measured of one track, with the tool and version that measured it, or nil
-  where nothing has.
-
-  Only the measures a person reads as a property of the music: the tempo, the key and
-  the loudness. The spectral features and the fingerprint are there for matching, and a
-  surface that listed them would be showing the model's working.
-  """
+  @doc "What a tool measured of one track, with the tool and version that measured it."
   @spec measured(Ecto.UUID.t()) :: map() | nil
   def measured(track_id) do
     case Annotations.current_by_tool([track_id], "measurements")[track_id] do
@@ -208,7 +170,6 @@ defmodule Pluteus.Music.Release do
           loudness_lufs: Music.measure(by_tool, "loudness_lufs")
         }
 
-        # Each tool whose body supplied a shown figure is labelled.
         shown = ~w(tempo_bpm key_pitch_class loudness_lufs)
 
         by =
@@ -216,12 +177,10 @@ defmodule Pluteus.Music.Release do
               Enum.any?(shown, &Map.has_key?(body, &1)),
               do: "#{tool} #{version}"
 
-        # Nil where no tool's body carries a shown figure.
         if by == [], do: nil, else: Map.put(figures, :by, by)
     end
   end
 
-  # The pitch classes from C, as the analysis numbers them.
   @pitches ~w(C C♯ D E♭ E F F♯ G A♭ A B♭ B)
 
   defp key(pitch, major) when is_integer(pitch) and major in [0, 1] do
@@ -236,15 +195,12 @@ defmodule Pluteus.Music.Release do
     |> Enum.map(fn [first | _rest] = on_it -> %{disc: first.disc, songs: on_it} end)
   end
 
-  # Where each track sits in the queue that playing this release fills. A press moves the
-  # queue to the track pressed.
   defp queued_at(work_id, principal_id, profile) do
     {entries, _index} = Playback.queue_for(work_id, principal_id, profile)
 
     entries |> Enum.with_index() |> Map.new(fn {entry, index} -> {entry.res_id, index} end)
   end
 
-  # Each artist is linked at the page of its kind.
   defp artists(artists) do
     kinds =
       Repo.all(from r in Res, where: r.id in ^Enum.map(artists, & &1.id), select: {r.id, r.kind})
@@ -254,31 +210,22 @@ defmodule Pluteus.Music.Release do
         do: %{id: artist.id, name: artist.name, kind: Map.fetch!(kinds, artist.id)}
   end
 
-  # The release's length, given only where every track's is known.
   defp length_ms(songs) do
     lengths = Enum.map(songs, &song_ms/1)
 
     if lengths != [] and Enum.all?(lengths, &is_integer/1), do: Enum.sum(lengths)
   end
 
-  @doc """
-  How long one track runs: its region where it is a region of a file holding the whole
-  release, and what its own file's container states otherwise. Nil where neither says.
-  """
+  @doc "How long one track runs, in milliseconds, or nil where neither its region nor its file says."
   @spec song_ms(Song.t()) :: non_neg_integer() | nil
   def song_ms(%Song{extent: {from, to}}), do: to - from
   def song_ms(%Song{extent: nil, probe: probe}), do: Streams.duration_ms(probe)
 
-  # A release ripped to one file is held as that file; one held as a file per track is
-  # held as each of them.
   defp originals(%Album{original: nil, songs: songs}),
     do: songs |> Enum.map(& &1.original) |> Enum.reject(&is_nil/1) |> Enum.uniq_by(& &1.id)
 
   defp originals(%Album{original: original}), do: [original]
 
-  # What the bytes arrived as, once per format, with the figures that tell two copies apart:
-  # the bit depth and sampling rate of a format that keeps every sample, and the bit rate of
-  # one that does not. A lossy format's rate is given as the range its files span.
   defp held_as(%Album{original: nil, songs: songs}) do
     songs
     |> Enum.filter(& &1.original)
@@ -290,11 +237,7 @@ defmodule Pluteus.Music.Release do
     described([{Registry.format_name(original.format), audio_stream(probe), probe}])
   end
 
-  @doc """
-  What one song's bytes arrived as, in the words the release surface says a release's in
-  ("FLAC 16/44.1"), or nil where no file of its own is held — a track that is a region of
-  a file holding the whole release is held as that release.
-  """
+  @doc "What one song's bytes arrived as, such as \"FLAC 16/44.1\", or nil where no file of its own is held."
   @spec song_held_as(Song.t()) :: String.t() | nil
   def song_held_as(%Song{original: nil}), do: nil
 
@@ -303,7 +246,6 @@ defmodule Pluteus.Music.Release do
     said
   end
 
-  # Bytes nothing has read yet have no stream. Bytes that were read and carry no audio raise.
   defp audio_stream(nil), do: %{}
 
   defp audio_stream(probe) do
@@ -337,7 +279,6 @@ defmodule Pluteus.Music.Release do
     end)
   end
 
-  # ffprobe states no depth as an absent field or as "0", which a lossy codec always does.
   defp bits(stream) do
     case stream["bits_per_raw_sample"] do
       nil -> nil
@@ -363,8 +304,6 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # spec-04 §6.4: a release ripped to one file is divided where its cue sheet says, and a
-  # release held as a file per track is numbered by each file's own track tag.
   defp positions_from(album) do
     case Music.companion(album.id, "cue_sheet") do
       nil -> :tags
@@ -372,10 +311,6 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # A release in one file has its own measurement, which analysis takes as a whole. A
-  # release held as a file per track has no loudness of its own: integrated loudness is
-  # gated over the signal, so the tracks' figures do not add up to it. The range its tracks
-  # were measured across is given instead.
   defp loudness(%Album{original: nil, songs: songs}) do
     measured =
       songs
@@ -398,7 +333,6 @@ defmodule Pluteus.Music.Release do
     end
   end
 
-  # The household's members who named a track, by the name each is known by.
   defp named_by(songs, profile) do
     songs
     |> Enum.map(& &1.named_by)
