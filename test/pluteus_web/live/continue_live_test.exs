@@ -120,7 +120,7 @@ defmodule PluteusWeb.ContinueLiveTest do
     assert has_element?(
              live,
              "#left-off-#{series}-reached",
-             "Next after the one you finished. The one before it cannot be played."
+             "Next · not started · 1 before it not playable"
            )
   end
 
