@@ -1,13 +1,5 @@
 defmodule PluteusWeb.SubsonicCostTest do
-  @moduledoc """
-  What a list on the OpenSubsonic surface costs (spec-07 §6.3).
-
-  A list is put in order by what it is ordered by, and only the albums and songs shown are
-  read in full. Both halves are asserted of the queries themselves.
-
-  Not async: the repo's telemetry is process-wide, so a test running beside this would put
-  its own queries in the stream being counted.
-  """
+  @moduledoc "Query cost of OpenSubsonic list endpoints."
 
   use PluteusWeb.ConnCase, async: false
 
@@ -16,7 +8,6 @@ defmodule PluteusWeb.SubsonicCostTest do
 
   alias Pluteus.MusicFixtures
 
-  # Each shows every album it lists.
   @lists [
     {"getAlbumList2", %{"type" => "random", "size" => "500"}},
     {"getAlbumList2", %{"type" => "newest", "size" => "500"}},
@@ -45,12 +36,11 @@ defmodule PluteusWeb.SubsonicCostTest do
 
     context = %{conn: via_proxy(conn), key: key, artist_id: library.artist_id}
 
-    # The device's last use is recorded by its first request, which no later one repeats.
     call(context, "ping", %{})
     context
   end
 
-  test "no list costs more for a library holding more", context do
+  test "spec-07 §6.3 no list costs more for a library holding more", context do
     before = for {endpoint, params} <- @lists, do: cost(context, endpoint, params)
     more_albums!()
     after_more = for {endpoint, params} <- @lists, do: cost(context, endpoint, params)
@@ -61,7 +51,7 @@ defmodule PluteusWeb.SubsonicCostTest do
     end
   end
 
-  test "a list of albums or artists reads no file's reading whole", context do
+  test "spec-07 §6.3 a list of albums or artists reads no file's reading whole", context do
     lists =
       Enum.filter(
         [{"getArtist", %{"id" => context.artist_id}} | @lists],
@@ -77,7 +67,6 @@ defmodule PluteusWeb.SubsonicCostTest do
       assert whole == [], "#{endpoint} #{inspect(params)} read a whole body: #{inspect(whole)}"
     end
 
-    # And the pattern finds one where songs are shown.
     songs = queries(context, "getRandomSongs", %{"size" => "1"})
     assert Enum.any?(songs, &(&1 =~ ~r/, a0."body" FROM/))
   end
