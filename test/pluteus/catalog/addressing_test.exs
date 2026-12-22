@@ -1,7 +1,5 @@
 defmodule Pluteus.Catalog.AddressingTest do
-  @moduledoc """
-  Addressing behaviour spec-01 §8 and §9 require that §15 does not enumerate.
-  """
+  @moduledoc "Addressing behaviour that the numbered criteria do not enumerate."
 
   use Pluteus.DataCase, async: true
 
