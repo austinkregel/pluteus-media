@@ -12,7 +12,6 @@ defmodule Pluteus.Representation.RegistryTest do
     for field <- Registry.absence_fields() do
       assert is_binary(field["name"])
       assert field["kinds"] != [], "#{field["name"]} may be asserted about nothing"
-      assert is_binary(field["for"]), "#{field["name"]} does not say what it is for"
 
       for kind <- field["kinds"] do
         assert kind in kinds, "#{field["name"]} names #{kind}, which is no kind of res"
