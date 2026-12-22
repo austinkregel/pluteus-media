@@ -1,25 +1,11 @@
 defmodule Pluteus.Analysis.Signal do
-  @moduledoc """
-  Signal measurements computed on the BEAM from decoded samples: level,
-  loudness per ITU-R BS.1770, and features of the short-time spectrum.
-
-  Each family of measurements is an accumulator: started with `new_*`, fed
-  samples in chunks as they are decoded, and finished into measurements. A
-  recording of any length is measured in bounded memory, since no family holds
-  more than a window of samples, and loudness holds one mean square per 100 ms.
-
-  Samples are mono floats in [-1, 1]. A measurement undefined for the samples given (the
-  level of silence, the loudness of a signal entirely below the absolute gate) is absent
-  from the result.
-  """
+  @moduledoc "Signal measurements computed on the BEAM from decoded samples."
 
   @window 2048
   @hop 1024
   @mel_bands 40
   @mfcc_coefficients 13
   @pitch_classes ~w(c c_sharp d d_sharp e f f_sharp g g_sharp a a_sharp b)
-
-  # --- Level -------------------------------------------------------------------
 
   @spec new_level() :: map()
   def new_level, do: %{sum_squares: 0.0, count: 0, peak: 0.0}
@@ -31,9 +17,7 @@ defmodule Pluteus.Analysis.Signal do
     end)
   end
 
-  @doc """
-  RMS and peak level in dBFS.
-  """
+  @doc "RMS and peak level in dBFS."
   @spec finish_level(map()) :: map()
   def finish_level(%{count: 0}), do: %{}
 
@@ -51,15 +35,10 @@ defmodule Pluteus.Analysis.Signal do
   defp put_db(measurements, name, amplitude),
     do: Map.put(measurements, name, 20 * :math.log10(amplitude))
 
-  # --- Loudness ------------------------------------------------------------------
-
-  # BS.1770-4's K-weighting at 48 kHz: a high-shelf pre-filter and a high-pass.
   @shelf {[1.53512485958697, -2.69169618940638, 1.19839281085285],
           [1.0, -1.69065929318241, 0.73248077421585]}
   @high_pass {[1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621]}
 
-  # 100 ms at 48 kHz. A gating block is four of them, 400 ms, and consecutive
-  # blocks start one sub-block apart, which is BS.1770's 75% overlap.
   @sub_block 4_800
 
   @spec new_loudness() :: map()
@@ -73,9 +52,7 @@ defmodule Pluteus.Analysis.Signal do
     }
   end
 
-  @doc """
-  Feeds mono samples at 48 kHz.
-  """
+  @doc "Feeds mono samples at 48 kHz."
   @spec feed_loudness(map(), [float()]) :: map()
   def feed_loudness(loudness, samples) do
     Enum.reduce(samples, loudness, fn x, acc ->
@@ -97,11 +74,7 @@ defmodule Pluteus.Analysis.Signal do
 
   defp close_sub_block(acc), do: acc
 
-  @doc """
-  Integrated loudness in LUFS: K-weighted, in 400 ms blocks overlapping by 75%,
-  gated absolutely at -70 LUFS and then relatively at 10 LU below the
-  absolutely gated mean.
-  """
+  @doc "Integrated loudness in LUFS under BS.1770 gating."
   @spec finish_loudness(map()) :: map()
   def finish_loudness(%{sub_blocks: sub_blocks}) do
     blocks =
@@ -131,8 +104,6 @@ defmodule Pluteus.Analysis.Signal do
     {y, {x, x1, y, y1}}
   end
 
-  # --- Spectrum ------------------------------------------------------------------
-
   @spec new_spectral(pos_integer()) :: map()
   def new_spectral(sample_rate) do
     %{
@@ -152,11 +123,7 @@ defmodule Pluteus.Analysis.Signal do
     }
   end
 
-  @doc """
-  Feeds mono samples at the rate the accumulator was started with. Every full
-  window is measured as it becomes available; what remains waits for the next
-  chunk.
-  """
+  @doc "Feeds mono samples and measures each full window as it fills."
   @spec feed_spectral(map(), [float()]) :: map()
   def feed_spectral(spectral, samples) do
     drain(%{
@@ -204,12 +171,7 @@ defmodule Pluteus.Analysis.Signal do
     %{flux: spectral.flux + change, flux_frames: spectral.flux_frames + 1}
   end
 
-  @doc """
-  Means over short-time frames of: spectral centroid, 85% rolloff and flux;
-  log energy in #{@mel_bands} mel bands; the first #{@mfcc_coefficients} MFCCs;
-  and chroma, the spectrum's energy in each of the twelve pitch classes. Input
-  shorter than one window is measured as one zero-padded window.
-  """
+  @doc "Means over the short-time frames of the spectral features."
   @spec finish_spectral(map()) :: map()
   def finish_spectral(%{frames: 0, pending_count: 0}), do: %{}
 
@@ -266,10 +228,7 @@ defmodule Pluteus.Analysis.Signal do
     |> Enum.map(fn {re, im} -> re * re + im * im end)
   end
 
-  @doc """
-  The discrete Fourier transform of a list of complex numbers, as `{re, im}`,
-  whose length is a power of two.
-  """
+  @doc "The discrete Fourier transform of a power-of-two list of complex numbers as {re, im}."
   @spec fft([{float(), float()}]) :: [{float(), float()}]
   def fft([x]), do: [x]
 
@@ -358,7 +317,6 @@ defmodule Pluteus.Analysis.Signal do
 
   defp triangle(_f, _low, _centre, _high), do: 0.0
 
-  # DCT-II, orthonormal, of the log mel energies.
   defp dct(values) do
     n = length(values)
 
@@ -374,8 +332,6 @@ defmodule Pluteus.Analysis.Signal do
     end
   end
 
-  # Each bin's power goes to the pitch class of its centre frequency, over the
-  # range of a piano. A frame's chroma is scaled so its strongest class is 1.
   defp chroma(power, bin_hz) do
     classes =
       power
