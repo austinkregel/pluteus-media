@@ -1,10 +1,5 @@
 defmodule PluteusWeb.EntityLiveTest do
-  @moduledoc """
-  An entity's page as a person reaches it (spec-10 §8.4, §9.1, §10.1).
-
-  Built on a placed album. The page renders what ingest wrote: a holding with a credit, a
-  date and a file reaches relations that a holding built by hand does not.
-  """
+  @moduledoc "An entity's page as a person reaches it: works, agents, series and kinds."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -42,12 +37,6 @@ defmodule PluteusWeb.EntityLiveTest do
   end
 
   describe "§9.1. The kind a page answers for is fixed by its address" do
-    # A live session's session is built once, by the request that establishes the socket,
-    # and a navigation to another surface mounts from that same map. So a page taking its
-    # kind from the session answers for whatever page the socket was opened on — and the
-    # modes open sockets and have no kind. Asserted as a property of the session rather
-    # than by navigating, because the harness re-establishes a connection on a live
-    # redirect and so rebuilds the map that the browser keeps.
     test "the session a surface mounts from carries nothing belonging to one address",
          %{conn: conn, album: album} do
       rendered = as_a_person(conn, ~p"/works/#{album}")
@@ -72,8 +61,6 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "a kind is never rebuilt from a string the request carried" do
-      # An atom built from a string exists only once something has created it, so a lookup
-      # this way depends on what is loaded.
       source = File.read!("lib/pluteus_web/live/entity_live.ex")
 
       refute source =~ "to_existing_atom",
@@ -99,7 +86,6 @@ defmodule PluteusWeb.EntityLiveTest do
 
   describe "§8.4. Every res the page relates to is linked at the address it has" do
     test "an album links to the artist it credits", %{conn: conn, album: album} do
-      # The artist is a res of its own. Every album credits one.
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
       assert body =~ "/artists/"
@@ -116,8 +102,6 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "it links to what realizes it", %{conn: conn, album: album} do
-      # The page builds every related address at once, so a kind with no path raises. A work
-      # relates to its expressions; what embodies those is related to them, not to the work.
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
       assert body =~ "/expressions/"
@@ -134,18 +118,13 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, "#agent-name", library.artist)
       assert has_element?(live, "#agent-name-from", "Name as the files credit it")
 
-      # A release lands on the surface it is presented on, not on its page of facts.
       assert has_element?(live, ~s|#agent-releases a[href="/works/#{album}/play"]|)
 
-      # Every track credits the artist too, and the release presents them, so the page
-      # holds the release alone: three credits, one release.
       assert has_element?(live, "#agent-facts", "Releases")
       assert live |> element("#agent-releases") |> render() =~ ~r|>\s*1, oldest first\s*<|
       assert match?([_one, _two | _more], tracks(library))
     end
 
-    # The width the row draws is asked for by the page, which says it is being made until
-    # it is, and draws it once it is made.
     test "a release that holds a cover is drawn with it", %{conn: conn, album: album} do
       artist = credited_on(conn, album)
 
@@ -170,9 +149,7 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#{picture}-absent")
     end
 
-    # §16.2: what the household knows of a holding's bytes is on the holding, and the page
-    # says how much of the whole is not known to be intact.
-    test "what nobody has checked is said on the release and in the facts",
+    test "§16.2 what nobody has checked is said on the release and in the facts",
          %{conn: conn, album: album} do
       artist = credited_on(conn, album)
 
@@ -265,8 +242,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, "#agent-releases-order", "Oldest first")
     end
 
-    # §15.1: a name is correctable where it is shown.
-    test "a name that is not right is replaced by the household's own",
+    test "§15.1 a name that is not right is replaced by the household's own",
          %{conn: conn, album: album, library: library} do
       artist = credited_on(conn, album)
 
@@ -281,8 +257,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, "#agent-also", library.artist)
     end
 
-    # §8.4's band 7: what a person writes is kept, and attributed to them.
-    test "what someone writes about them is kept on the page",
+    test "§8.4 band 7 what someone writes about them is kept on the page",
          %{conn: conn, album: album} do
       artist = credited_on(conn, album)
 
@@ -303,9 +278,7 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#agent-notes", "Not yet examined")
     end
 
-    # §8.4's band 6: the year their earliest release came out and the day their earliest
-    # holding arrived, each leading to the others there.
-    test "the holdings beside theirs are offered by year and by arrival, counting the others",
+    test "§8.4 band 6 the holdings beside theirs are offered by year and by arrival, counting the others",
          %{conn: conn, album: album} do
       artist = credited_on(conn, album)
       same_year = Catalog.create_work(%{nomen_string: "Giant Steps", provenance: :automatic})
@@ -381,9 +354,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert body =~ "102 - Square Peg"
     end
 
-    # §5.2 makes *not held* a state of a res the catalog records, and the gap in a run of
-    # episodes is the thing a person is looking for.
-    test "an episode the catalog records and the household does not hold is drawn as not held",
+    test "§5.2 an episode the catalog records and the household does not hold is drawn as not held",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
       absent = recorded_not_held(series, 102, "Square Peg")
@@ -396,9 +367,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert body =~ "Square Peg"
     end
 
-    # §8.4's band 1: what it is, by its category's glyph and word, and how many of what it
-    # gathers are held.
-    test "a series says it is a series and how many of its episodes are held",
+    test "§8.4 band 1 a series says it is a series and how many of its episodes are held",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
       _absent = recorded_not_held(series, 1002, "Square Peg")
@@ -410,9 +379,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, "#entity-kind svg")
     end
 
-    # §8.3 names a serial's seasons and episodes, and placement arranges an episode by its
-    # season times the serial's stride and its number within the season.
-    test "a series numbered within seasons is listed season by season, each episode by its number",
+    test "§8.3 a series numbered within seasons is listed season by season, each episode by its number",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
       first = recorded_not_held(series, 1001, "Pilot")
@@ -426,14 +393,11 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
       refute has_element?(live, "#entity-members", "2003")
 
-      # The held episode states no season, so it is listed under "In no season".
       assert has_element?(live, "#entity-season-none", "In no season")
       assert has_element?(live, ~s|[aria-labelledby="entity-season-none"]|, "101 - Pilot")
     end
 
-    # A run of episodes not held is one row, with A.8.8's marker. A single one keeps its
-    # own row and name.
-    test "a run of episodes not held is one row saying how many, with the not-held marker",
+    test "A.8.8 a run of episodes not held is one row saying how many, with the not-held marker",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
       [first | _rest] = for n <- 2..5, do: recorded_not_held(series, 1000 + n, "Episode #{n}")
@@ -467,9 +431,7 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#member-#{episode.id}", "Dad's favourite")
     end
 
-    # §8.1 resolves the action over the thing itself, and a series is not a thing anybody
-    # plays: what there is to do with it is to carry on with a member.
-    test "a series' action reaches a member rather than being disabled",
+    test "§8.1 a series' action reaches a member rather than being disabled",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
 
@@ -488,8 +450,6 @@ defmodule PluteusWeb.EntityLiveTest do
       refute body =~ ~s|id="entity-members"|
     end
 
-    # A release arranges the media it was pressed on, not its tracks. What a release
-    # gathers is drawn on the surface §12.1 gives it.
     test "a release carries no such band, because what it arranges is not its tracks",
          %{conn: conn, album: album} do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
@@ -500,8 +460,6 @@ defmodule PluteusWeb.EntityLiveTest do
 
   describe "§10.1. Every res the model admits has an address" do
     test "every kind that names a subtype is served under a path" do
-      # A kind added to the model without a path makes the page raise, since every related
-      # address is built at once.
       for kind <- Res.kinds() -- Native.addressless() do
         assert Map.has_key?(Native.paths(), kind),
                "a res of kind #{kind} can be held and cannot be addressed"
@@ -509,7 +467,6 @@ defmodule PluteusWeb.EntityLiveTest do
     end
 
     test "the kinds §9.1 says answer with an interface are the ones that do" do
-      # §9.1 names three kinds of agent.
       for kind <- ~w(person collective_agent artist)a do
         assert Native.negotiates?(kind), "#{kind} is an agent and answers no interface"
       end
@@ -522,7 +479,6 @@ defmodule PluteusWeb.EntityLiveTest do
 
   describe "§9.1. A kind with no interface page stays reachable as the representation" do
     test "an asset answers JSON whatever was asked for", %{conn: conn, library: library} do
-      # spec-03 §10 asks that an asset's location not be exposed on a reachable surface.
       [asset] = Catalog.assets_of(item_of(library.songs["01 So What.flac"]))
 
       answered = as_a_person(conn, ~p"/assets/#{asset.id}")
@@ -531,8 +487,6 @@ defmodule PluteusWeb.EntityLiveTest do
     end
   end
 
-  # Episodes placed from the directory a household filed them under, which is what makes
-  # the series: nothing in a rip states the show it belongs to.
   defp a_series(inbox, file_names) do
     prefix = unique_prefix()
 
@@ -568,8 +522,6 @@ defmodule PluteusWeb.EntityLiveTest do
     end
   end
 
-  # What spec-05's matching will record and nothing yet does: a member of the series the
-  # catalog knows about and the household holds no file for.
   defp recorded_not_held(series, position, name) do
     {:ok, %{manifestation: manifestation}} =
       Catalog.create_work(%{nomen_string: name, provenance: :automatic})
@@ -597,8 +549,6 @@ defmodule PluteusWeb.EntityLiveTest do
     report = acquire_settled!(inbox)
     ids = acquired(report)
 
-    # A file dropped and not acquired is a setup that half failed, and the test would go
-    # on to fail somewhere that cannot say why: the report is what says.
     unless length(ids) == map_size(files) do
       flunk("#{map_size(files)} dropped, #{length(ids)} acquired: #{inspect(report.files)}")
     end
@@ -613,25 +563,16 @@ defmodule PluteusWeb.EntityLiveTest do
     conn |> interface() |> get(path)
   end
 
-  # An entity's address answers the representation unless the interface is asked for
-  # (§10.1), and a live page is the interface.
   defp interface(conn), do: Plug.Conn.put_req_header(conn, "accept", "text/html")
 
-  # Starting something tells the player on the principal's own topic, and the player reads
-  # the queue when it hears. A render of the player waits for that, so the test does not end
-  # — taking its connection with it — while the player is still reading.
   defp played(live), do: live |> find_live_child("transport-live") |> render()
 
-  # The work the manifestation is of. A commentary riding in a container is a work of its
-  # own, embodied beside it as an augmentation, and is not it.
   defp work_of(manifestation_id) do
     [expression | _rest] = Catalog.content_expressions_in(manifestation_id)
 
     expression.work_id
   end
 
-  # Read off the release's own page, which is where a person reaches an artist from:
-  # whoever it links to under `/artists` is who it credits.
   defp credited_on(conn, work_id) do
     body = conn |> as_a_person(~p"/works/#{work_id}") |> html_response(200)
 
@@ -674,8 +615,6 @@ defmodule PluteusWeb.EntityLiveTest do
       )
   end
 
-  # Read from the relation Recently added orders by. The day is the one placement released
-  # the files on.
   defp arrival_day(work_id) do
     Repo.one!(
       from a in subquery(Entries.arrival_days()),
