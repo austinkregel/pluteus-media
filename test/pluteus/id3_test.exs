@@ -1,11 +1,5 @@
 defmodule Pluteus.Id3Test do
-  @moduledoc """
-  An MP3's ID3v2 tag is read for the frames ffprobe leaves out: the recording identifier
-  Picard keeps in `UFID`, and the ISRC in `TSRC` (spec-05 §9.1).
-
-  Each tag is built byte by byte as [ID3v2.3] and [ID3v2.4] lay it out, so the format is
-  exercised and not a tagger's habits.
-  """
+  @moduledoc "An MP3's ID3v2 tag, read for the frames ffprobe leaves out."
 
   use ExUnit.Case, async: true
 
@@ -75,7 +69,6 @@ defmodule Pluteus.Id3Test do
     end
 
     test "past a frame whose identifier the format does not allow" do
-      # A tagger wrote `Date`, in mixed case, with a size that reads correctly.
       bytes =
         tag(3, [
           frame(3, "Date", tsrc(0, "2010"), 0),
@@ -117,7 +110,6 @@ defmodule Pluteus.Id3Test do
   end
 
   describe "unsynchronisation is undone" do
-    # An identifier holding $FF $E0, which unsynchronisation writes as $FF $00 $E0.
     @raw <<0x41, 0xFF, 0xE0, 0x42>>
     @written <<0x41, 0xFF, 0x00, 0xE0, 0x42>>
 
