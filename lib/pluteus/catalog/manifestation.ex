@@ -1,10 +1,5 @@
 defmodule Pluteus.Catalog.Manifestation do
-  @moduledoc """
-  The set of carriers sharing one content and one production plan.
-
-  A manifestation embodies expressions through `Pluteus.Catalog.Embodiment`.
-  The relation is many-to-many: one container may offer several parallel expressions.
-  """
+  @moduledoc "The set of carriers sharing one content and one production plan."
 
   use Ecto.Schema
 
