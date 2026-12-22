@@ -436,7 +436,7 @@ defmodule Pluteus.PlaybackTest do
       assert {:error, {:holds_no_file, _id} = refusal} =
                Playback.for_work(work.id, principal.id, profile)
 
-      assert Playback.why(refusal) =~ "No file is held"
+      assert Playback.why(refusal) == "No file"
     end
 
     test "a holding whose bytes are not normalized yet says that instead",
@@ -448,7 +448,7 @@ defmodule Pluteus.PlaybackTest do
       assert {:error, {:not_normalized, _id} = refusal} =
                Playback.for_work(reading, principal.id, profile)
 
-      assert Playback.why(refusal) =~ "not normalized"
+      assert Playback.why(refusal) == "No playable copy yet"
     end
   end
 
