@@ -1,23 +1,9 @@
 defmodule Pluteus.Presentation.Cues.Lettering do
-  @moduledoc """
-  Joins the pieces of a line that a script typesets a letter or a syllable at a time.
-
-  Song lyrics and signs are often written this way: each piece at a point of its own, in
-  several layers, beginning at a different moment, and redrawn for every frame of a
-  movement. A piece belongs to the line before it where it stands next along the same row
-  while that line is showing, and is a redrawing where the line already has it there.
-
-  Such a script states no spaces, so a space is read where the gap between two pieces is
-  wider than their letters account for (`Pluteus.Presentation.Registry.letter_widths/0`).
-  Where every gap in a line is the same proportion of its letters, none is a space.
-  """
+  @moduledoc "Joins the pieces of a line that a script typesets a letter or a syllable at a time."
 
   alias Pluteus.Presentation.Registry
 
-  @typedoc """
-  Text at a point. `x` is the edge of it that `side` names, `y` its top and `size` its type
-  size, in the script's own units. `spans` is the text with its marks.
-  """
+  @typedoc "Text at a point, with its place, its size and its marked spans."
   @type piece :: %{
           required(:from) => non_neg_integer(),
           required(:to) => non_neg_integer(),
@@ -32,18 +18,12 @@ defmodule Pluteus.Presentation.Cues.Lettering do
 
   @typep marks :: {boolean(), boolean(), boolean()}
 
-  # Distances as proportions of the type size: how far off its row a piece may be, and the
-  # widest gap inside a line.
   @row 0.5
   @gap 0.75
 
-  # What reading a gap as a space adds to how badly a width of type fits a line.
   @spaced 0.03
 
-  @doc """
-  Each line as one piece about its centre, in the order the script begins them. A piece next
-  to nothing is a line by itself, and keeps its side.
-  """
+  @doc "Each line as one piece about its centre, in the order the script begins them."
   @spec lines([piece()]) :: [piece()]
   def lines(pieces) do
     widths = Registry.letter_widths()
@@ -56,8 +36,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
     |> whole(widths)
   end
 
-  # The lines without those that repeat part of another over it and while it shows, as the
-  # letters of a line do when they leave one at a time.
   defp whole(lines, widths) do
     long = for line <- lines, String.length(line.text) > 1, do: {line, width(line.text, widths)}
 
@@ -77,7 +55,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
     Map.merge(piece, %{middle: middle, at: {middle, piece.y}, width: width})
   end
 
-  # A letter's accents are written after it, and add nothing to its width.
   defp width(text, %{letters: letters, any_other: other}) do
     text
     |> String.normalize(:nfd)
@@ -89,8 +66,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
     |> Enum.sum()
   end
 
-  # The latest line is tried first, since a line may begin while the one before it is still
-  # showing in the same place.
   defp place(piece, lines) do
     case Enum.split_while(lines, &(added(&1, piece) == nil)) do
       {_all, []} -> [%{from: piece.from, to: piece.to, pieces: [piece]} | lines]
@@ -109,8 +84,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
       %{from: min(line.from, piece.from), to: max(line.to, piece.to), pieces: pieces}
   end
 
-  # A line's pieces are held last first, each with how far along it stands from the one
-  # before it.
   defp extended([], piece), do: [piece]
 
   defp extended([last | _rest] = pieces, piece) do
@@ -121,7 +94,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
       do: [Map.put(piece, :along, along) | pieces]
   end
 
-  # A piece that the end of the line is only part of takes that part's place.
   defp completed(pieces, piece) do
     case Enum.split_while(pieces, &within?(piece, &1)) do
       {[], _pieces} -> nil
@@ -132,9 +104,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
   defp beside?(one, other),
     do: abs(elem(one.at, 1) - elem(other.at, 1)) < other.size * @row
 
-  # The line has the piece where it stands, as one of its own, as several of them, or as
-  # part of one. One of its own is then held where it is now, so that a line drawn anew for
-  # each frame of a movement is followed.
   defp redrawn([], _piece), do: nil
 
   defp redrawn([held | rest] = pieces, piece) do
@@ -146,8 +115,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
     end
   end
 
-  # The same text a whole width along is the text said twice, and a narrow face draws it at
-  # under half the widths held.
   defp same?(held, piece),
     do: held.text == piece.text and over?(held, piece, held.width * 0.4)
 
@@ -171,7 +138,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
     end
   end
 
-  # The pieces, from the last of these backwards, that make up the text.
   defp spelling(_pieces, ""), do: []
   defp spelling([], _text), do: nil
 
@@ -221,9 +187,6 @@ defmodule Pluteus.Presentation.Cues.Lettering do
 
   defp spaced?({along, advance}, space, scale), do: along / scale - advance > space / 2
 
-  # How wide the type is drawn: the width that best explains every gap in the line as a
-  # space or as none. A face may be narrower than the widths held, and is taken to be no
-  # wider than its size.
   defp scale(gaps, space, size) do
     gaps
     |> Enum.flat_map(fn {along, advance} -> [along / advance, along / (advance + space)] end)
