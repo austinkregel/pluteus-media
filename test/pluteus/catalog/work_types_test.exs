@@ -1,10 +1,5 @@
 defmodule Pluteus.Catalog.WorkTypesTest do
-  @moduledoc """
-  spec-01 §6.5 and §17: which attributes are significant per category of work.
-
-  §17 names this registry as seed data; §6.5 carries its table. Every category placement
-  can record has a type. A type or category the registry omits raises.
-  """
+  @moduledoc "Which attributes are significant for each type of work, and the category each type is placed under."
 
   use ExUnit.Case, async: true
 
@@ -18,7 +13,6 @@ defmodule Pluteus.Catalog.WorkTypesTest do
     test "LRM supplies five rows and the attributes it names" do
       assert WorkTypes.attributes("textual") == ~w(language intended_audience)
 
-      # Musical carries one authored attribute beside LRM's two (§6.5), and says which.
       assert WorkTypes.attributes("musical") -- WorkTypes.authored("musical") ==
                ~w(key medium_of_performance)
 
@@ -51,21 +45,14 @@ defmodule Pluteus.Catalog.WorkTypesTest do
 
   describe "every category of work has a type" do
     test "the categories mapped are the categories the deployment records" do
-      # The category vocabulary is the continuity registry's.
       assert WorkTypes.categories() == Enum.sort(Continuity.Registry.categories())
 
-      # Presentation names only the categories with a reserved box. A cue sheet has no aspect
-      # ratio and is still a category.
       for category <- Presentation.Registry.categories_with_ratio() do
         assert category in WorkTypes.categories()
       end
     end
 
     test "every category placement can record is one of them" do
-      # The comparison above is between the work-type and continuity registries, and
-      # ingest can record a category that is named in neither — a serial's own category is
-      # named only in the ingest registry. Such a category satisfies that comparison while
-      # ordering nothing.
       for category <- Ingest.recordable_categories() do
         assert category in WorkTypes.categories(),
                "placement can record #{category}, which has no category of work"
@@ -82,27 +69,20 @@ defmodule Pluteus.Catalog.WorkTypesTest do
       assert_raise KeyError, fn -> WorkTypes.of_category("interpretive_dance") end
     end
 
-    test "a narration is textual, because the work is the text" do
-      # spec-04 §6.9 makes a narration an expression of the text with the narrator credited
-      # on the expression, so two narrations differ by language and intended audience.
+    test "spec-04 §6.9 a narration is textual, because the work is the text" do
       assert WorkTypes.of_category("audiobook") == "textual"
       assert WorkTypes.of_category("podcast_episode") == "textual"
     end
 
     test "a comic and a game take the rows authored for them" do
-      # Graphic narrative borrows both of its attributes: a comic's expressions differ as
-      # translations and as colourised reprints, which is language and colourization.
       assert WorkTypes.of_category("comic_issue") == "graphic_narrative"
       assert WorkTypes.attributes("graphic_narrative") == ~w(language colourization)
 
-      # Software's two are its own, because no LRM row describes a program.
       assert WorkTypes.of_category("video_game") == "software"
       assert WorkTypes.attributes("software") == ~w(platform revision)
     end
 
-    test "three types no category yields are reached only by correction" do
-      # §6.5 authored personal record for a relative's letters, which no ingest path
-      # produces, and LRM's cartographic and art rows have no category either.
+    test "§6.5 three types no category yields are reached only by correction" do
       unplaced = WorkTypes.all() -- Enum.map(WorkTypes.categories(), &WorkTypes.of_category/1)
 
       assert Enum.sort(unplaced) == ~w(art cartographic personal_record)
@@ -110,9 +90,7 @@ defmodule Pluteus.Catalog.WorkTypesTest do
   end
 
   describe "the scheme is its own" do
-    test "a work's type is recorded under a scheme of its own" do
-      # [ANNEX-A] §A.9 reads LRM §4.2.3 as permitting several independent schemes at once,
-      # so the type does not displace the category placement records.
+    test "Annex A.9 a work's type is recorded under a scheme of its own" do
       refute WorkTypes.scheme() == Place.category_scheme()
     end
   end
