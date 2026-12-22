@@ -1,14 +1,5 @@
 defmodule PluteusWeb.Notices do
-  @moduledoc """
-  The third-party material vendored into this repository, and what each one's licence
-  obliges; and the published data the household holds a copy of, credited as its terms
-  oblige.
-
-  Required by [spec-10] Annex A.8.1 and [spec-05] §6.4. Only vendored material is listed:
-  a dependency the build fetches carries its licence in its own package. Each licence is
-  read at compile time from the file that states it, and a source that states none is
-  recorded as stating none.
-  """
+  @moduledoc "The vendored third-party material and the corpora held, with their licences."
 
   alias Pluteus.Corpus
   alias Pluteus.Design.Faces
@@ -22,7 +13,6 @@ defmodule PluteusWeb.Notices do
   @external_resource @heroicons_licence
   @external_resource @dtcg
 
-  # Faces from `Faces.all/0` (A.3.5). Each face's name and version come from that list.
   @faces Enum.map(Faces.all(), fn face ->
            %{
              name: face.family,
@@ -71,21 +61,11 @@ defmodule PluteusWeb.Notices do
     }
   ]
 
-  @doc """
-  Every vendored third party, with the notice its own files state.
-  """
+  @doc "Every vendored third party, with the notice its own files state."
   @spec all() :: [map()]
   def all, do: @faces ++ @notices
 
-  @doc """
-  Every corpus the household holds a snapshot of, credited as its terms oblige
-  ([spec-05] §6.4).
-
-  A corpus is fetched data, not committed material. It is listed once a snapshot is held,
-  with the snapshot's date. A held corpus whose registry entry states no attribution
-  raises. Each entry carries the registry key, which identifies it in an element; the
-  publisher's name may contain a space.
-  """
+  @doc "Every corpus held, with its attribution and the date of its snapshot."
   @spec corpora() :: [map()]
   def corpora do
     for corpus <- Registry.corpora(), snapshot = Corpus.current(corpus) do
