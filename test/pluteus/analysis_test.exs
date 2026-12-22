@@ -1,8 +1,5 @@
 defmodule Pluteus.AnalysisTest do
-  @moduledoc """
-  Analysis: spec-04 §8, §9 and the conformance criteria they carry. Each
-  `describe` names its criterion.
-  """
+  @moduledoc "Analysis of ingested inputs: the native tool, derivations and failures."
 
   use Pluteus.DataCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -336,17 +333,14 @@ defmodule Pluteus.AnalysisTest do
       assert [_] = Analysis.due("strict-tool", "1")
     end
 
-    test "a measurement the tool ran for and left undefined is recorded too",
+    test "spec-10 §5.2 a measurement the tool ran for and left undefined is recorded too",
          %{inbox: inbox, actor: actor} do
-      # spec-10 §5.2: a tool that ran and produced no value for a field is recorded as an
-      # omission.
       ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
       {:ok, description} = Analysis.describe(AnalysisTools.Undefined)
 
       assert {:ok, _derivation} = Analysis.analyse(AnalysisTools.Undefined, input, description)
 
-      # What it did measure still stands.
       measured = Annotations.current_bodies([input.input_id], "measurements")[input.input_id]
       assert Map.has_key?(measured, "spectral_centroid")
       refute Map.has_key?(measured, "loudness_lufs")
@@ -356,11 +350,8 @@ defmodule Pluteus.AnalysisTest do
       assert finding.input_id == input.input_id
       assert finding.detail["field"] == "loudness"
 
-      # Permanent, because the same bytes at the same version give the same answer.
       assert finding.permanent
 
-      # It cannot loop, and clearing it does not cause a re-run: the derivation
-      # stands, so there is nothing left to run at this version either way.
       assert Analysis.due("pluteus-native", "undefined-case") == []
 
       {:ok, _} = Ingest.clear_finding(finding.id, actor.id)
@@ -377,7 +368,6 @@ defmodule Pluteus.AnalysisTest do
 
       evidence = Absence.for_one(input.input_id)
 
-      # The finding names the field it is about, so it fails that one alone.
       assert Absence.state(evidence, "loudness", :not_yet_examined) == :attempted_failed
     end
 
