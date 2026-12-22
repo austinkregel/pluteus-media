@@ -1,12 +1,5 @@
 defmodule PluteusWeb.Browser.PreferencesTest do
-  @moduledoc """
-  A preference pressed in a browser is the preference held ([spec-10] §14.5, §17.5).
-
-  Asserted in a browser because that is where a button's own `value` and the value a
-  control means to send can differ: a button with no value of its own sends the empty
-  one, which a rendered page cannot show and a test sending the event by hand never
-  meets.
-  """
+  @moduledoc "Preferences as a browser sets them."
 
   use PluteusWeb.BrowserCase
 
@@ -17,7 +10,7 @@ defmodule PluteusWeb.Browser.PreferencesTest do
   alias Pluteus.Ingest.Normalize
 
   describe "§17.5. A quantity steps by a press, and a choice is made by one" do
-    test "a step button moves its slider to the value it names" do
+    test "§14.5 a step button moves its slider to the value it names" do
       film = placed!("home video/#{unique_prefix()}/duck.mkv", media!(:film))
       browser = open!("/works/#{film}/play")
 
