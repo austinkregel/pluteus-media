@@ -1,22 +1,5 @@
 defmodule Pluteus.Presentation.Asset do
-  @moduledoc """
-  A derived artefact a surface asks for by profile name ([spec-10] §11.1).
-
-  It is a derived asset in spec-01 §5.5's sense: regenerable from the bytes it was
-  made from, never backed up (spec-01 §13.7), never a digital item. It is not an
-  `asset` row.
-
-  **A row exists only where the bytes exist.** There is no state column. *Generating*
-  is the presence of the unique job that generates it, and *absent* is the absence of
-  a row.
-
-  **It names the version of the tool that made it.** An artefact made by another
-  version is stale, and is not served. The same applies to one drawn from a source
-  whose digest has moved.
-
-  The profile is checked against §20's registry (spec-01 §17). A profile the registry
-  does not name is refused.
-  """
+  @moduledoc "A derived artefact a surface asks for by profile name."
 
   use Ecto.Schema
 
@@ -65,9 +48,7 @@ defmodule Pluteus.Presentation.Asset do
 
   @optional ~w(ordinal width height descriptor)a
 
-  @doc """
-  The fields §11.1 requires of every artefact.
-  """
+  @doc "The fields every artefact requires."
   @spec required() :: [atom()]
   def required, do: @required
 
@@ -97,7 +78,6 @@ defmodule Pluteus.Presentation.Asset do
     end)
   end
 
-  # An image states both dimensions or neither. The database holds the same rule.
   defp validate_geometry(changeset) do
     case {get_field(changeset, :width), get_field(changeset, :height)} do
       {nil, nil} -> changeset
