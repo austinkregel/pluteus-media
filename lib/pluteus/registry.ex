@@ -1,16 +1,7 @@
 defmodule Pluteus.Registry do
-  @moduledoc """
-  Reads a seed vocabulary from `priv/registries` (spec-01 §7.5).
+  @moduledoc "Reads a seed vocabulary from `priv/registries`."
 
-  A file is read once and held in `:persistent_term`.
-
-  Callers reach a value through an accessor that names what it is for. A value a file
-  omits raises where it is used, rather than resolving to nil (spec-10 §20).
-  """
-
-  @doc """
-  The decoded contents of `priv/registries/<name>.json`.
-  """
+  @doc "The decoded contents of `priv/registries/<name>.json`."
   @spec read(String.t()) :: map()
   def read(name) do
     key = {__MODULE__, name}
