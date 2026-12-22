@@ -1,5 +1,5 @@
 defmodule PluteusWeb.SurfaceLive do
-  @moduledoc "The surface a holding's category is presented on, as a player, reader or viewer."
+  @moduledoc "A holding on its category's surface: a player, a reader or a viewer."
 
   use PluteusWeb, :surface
 
