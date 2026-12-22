@@ -10,8 +10,6 @@ defmodule PluteusWeb.PageControllerTest do
   end
 
   test "GET /design shows every sys colour role", %{conn: conn} do
-    # The page reads the roles from the token file, so a role added there appears without
-    # a template edit. A.11 makes the `sys` names the public interface.
     html = conn |> get(~p"/design") |> html_response(200)
 
     roles =
@@ -27,8 +25,6 @@ defmodule PluteusWeb.PageControllerTest do
   end
 
   test "GET /design offers every context, and the two attributes each records", %{conn: conn} do
-    # A.10.1 requires the resolved value and the person's intent to be recorded. The
-    # script writes them. This asserts that each of the five modifiers has its controls.
     html = conn |> get(~p"/design") |> html_response(200)
 
     for {modifier, contexts} <- PluteusWeb.Layouts.modifiers() do
@@ -49,7 +45,6 @@ defmodule PluteusWeb.PageControllerTest do
   end
 
   test "GET /design carries no daisyUI class and no framework marketing", %{conn: conn} do
-    # daisyUI is removed (A.10.1). A class left behind renders as nothing, with no error.
     html = conn |> get(~p"/design") |> html_response(200)
 
     for class <- ~w(btn-primary alert-info card badge base-content base-200 toast) do
