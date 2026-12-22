@@ -1,11 +1,5 @@
 defmodule Pluteus.Catalog.Aggregation do
-  @moduledoc """
-  LRM-R25, an aggregating expression selecting another expression.
-
-  The aggregating expression realizes a work whose essence is the selection and
-  arrangement criteria alone. The aggregated expressions do not become part of
-  it, and the works behind them are untouched by the aggregation.
-  """
+  @moduledoc "An aggregating expression selecting another expression."
 
   use Ecto.Schema
 
