@@ -1,11 +1,5 @@
 defmodule Pluteus.Library.Scan do
-  @moduledoc """
-  The pass that walks the library roots for new files ([spec-04] §4.8), asked for and
-  reported on.
-
-  The pass is scheduled, and runs whether or not anyone asks. Asking for one queues it
-  ahead of the schedule, and one already queued or running is the one that was asked for.
-  """
+  @moduledoc "The pass that walks the library roots for new files, asked for and reported on."
 
   import Ecto.Query, only: [from: 2]
 
@@ -14,24 +8,18 @@ defmodule Pluteus.Library.Scan do
 
   @unfinished ~w(available scheduled executing retryable)
 
-  @doc """
-  Queues a pass, unless one is queued or running.
-  """
+  @doc "Queues a pass of the library roots."
   @spec start() :: :ok
   def start do
     {:ok, _job} = Oban.insert(AdoptFromLibrary.new(%{}))
     :ok
   end
 
-  @doc """
-  Whether a pass is queued or running.
-  """
+  @doc "Whether a pass is queued or running."
   @spec running?() :: boolean()
   def running?, do: JobsRepo.exists?(from j in passes(), where: j.state in @unfinished)
 
-  @doc """
-  When the last pass that walked every root finished, or nil where none is on record.
-  """
+  @doc "When the last pass that walked every root finished, or nil where none is on record."
   @spec last_finished() :: DateTime.t() | nil
   def last_finished do
     JobsRepo.one(from j in passes(), where: j.state == "completed", select: max(j.completed_at))
