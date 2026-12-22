@@ -32,7 +32,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     }
   end
 
-  describe "2. An app password is shown once, and stored encrypted and as a digest" do
+  describe "spec-07 §3.2 2. An app password is shown once, and stored encrypted and as a digest" do
     test "it is returned when it is created and never listed", context do
       %{conn: conn, password: password, device_id: id} = context
 
@@ -106,7 +106,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "1. The native API refuses an app password" do
+  describe "spec-07 §3.1 1. The native API refuses an app password" do
     test "one with no forward-authenticated identity reaches nothing", context do
       %{conn: conn, password: password} = context
 
@@ -127,7 +127,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "3. The surface refuses a request that did not come through the proxy" do
+  describe "spec-07 §3.2 3. The surface refuses a request that did not come through the proxy" do
     test "an app password without the proxy's assertion is not read", context do
       response =
         context.conn |> get("/rest/ping", %{"apiKey" => context.password}) |> response(401)
@@ -136,7 +136,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "4. An app password signs in wherever the protocol has a place for one" do
+  describe "spec-07 §6.1 4. An app password signs in wherever the protocol has a place for one" do
     test "as an API key", %{conn: conn, password: password, ada: ada} do
       assert named(conn, %{"apiKey" => password}) == ada.username
     end
@@ -240,7 +240,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "an app password may arrive in a header" do
+  describe "spec-07 §6.1 an app password may arrive in a header" do
     test "which signs in, and a password beside it is ignored", context do
       body =
         context.conn
@@ -305,7 +305,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "14. Every response carries the OpenSubsonic fields, in XML or JSON" do
+  describe "spec-07 §6.1 14. Every response carries the OpenSubsonic fields, in XML or JSON" do
     test "XML by default", %{conn: conn, password: password} do
       body = conn |> via_proxy() |> get("/rest/ping", %{"apiKey" => password}) |> response(200)
 
