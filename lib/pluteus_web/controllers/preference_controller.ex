@@ -1,18 +1,5 @@
 defmodule PluteusWeb.PreferenceController do
-  @moduledoc """
-  What a principal has chosen about how things are shown to them
-  (spec-10 §14.5, §17.4, §17.8, §12.4, §9.2).
-
-  The path names no principal. The request answers the requesting principal only.
-  §14.5: "A principal's caption styling, motion preference, contrast preference, text
-  size and described-audio default are that principal's and MUST NOT be visible to
-  another." §21 restates it: "per principal and are not household-visible".
-
-  There is no `/principals/{id}/preferences` route. Spec-07 §4.5: a 403 "would confirm
-  that another principal's datum exists".
-
-  Every registry key is answered. An unset key carries the registry's default.
-  """
+  @moduledoc "What a principal has chosen about how things are shown to them."
 
   use PluteusWeb, :controller
 
@@ -45,8 +32,6 @@ defmodule PluteusWeb.PreferenceController do
     end
   end
 
-  # A value outside its key's domain is refused with 422 (spec-07 §4.5), naming the key
-  # and the domain it admits. The value is not echoed.
   defp refused(conn, key, changeset) do
     Problem.send(conn, 422, %{
       type: Problem.type("constraint"),
