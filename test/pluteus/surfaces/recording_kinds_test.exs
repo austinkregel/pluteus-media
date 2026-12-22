@@ -1,9 +1,5 @@
 defmodule Pluteus.Surfaces.RecordingKindsTest do
-  @moduledoc """
-  What each kind of recording is called where a person reads or chooses it ([spec-10]
-  §8.5). Two registries have to agree: the one that closes the performance vocabulary and
-  the one that words it, so a value that can be recorded is never drawn as its spelling.
-  """
+  @moduledoc "What each kind of recording is called where a person reads or chooses it."
 
   use ExUnit.Case, async: true
 
@@ -14,7 +10,7 @@ defmodule Pluteus.Surfaces.RecordingKindsTest do
     assert Enum.sort(Surfaces.recording_kinds()) == Enum.sort(WorkTypes.vocabulary("performance"))
   end
 
-  test "each is named, described and said as one, in a person's words" do
+  test "spec-10 §8.5 each is named, described and said as one, in a person's words" do
     for value <- Surfaces.recording_kinds() do
       %{name: name, described: described, one: one} = Surfaces.recording_kind(value)
 
