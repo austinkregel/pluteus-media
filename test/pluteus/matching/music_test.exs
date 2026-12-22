@@ -446,7 +446,7 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
-    describe "§8.4. An answer about an expression already equated with another" do
+  describe "§8.4. An answer about an expression already equated with another" do
     setup %{inbox: inbox} do
       carried = %{"musicbrainz_trackid" => @song, "isrc" => @isrc}
 
@@ -579,7 +579,7 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
-    defp hold_back!(acquisition_id) do
+  defp hold_back!(acquisition_id) do
     Ingest.record_finding(%{
       stage: :match,
       kind: "crashed",
@@ -597,7 +597,7 @@ defmodule Pluteus.Matching.MusicTest do
     )
   end
 
-    describe "§6.4. A cover is another performance of the same work" do
+  describe "§6.4. A cover is another performance of the same work" do
     setup %{inbox: inbox} do
       placed =
         place!(inbox, %{
@@ -660,7 +660,7 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
-    defp performers(acquisition_id) do
+  defp performers(acquisition_id) do
     [{song, _album}] = Library.songs([manifestation(acquisition_id)], %Profile{})
     Enum.map(song.artists, & &1.name)
   end
