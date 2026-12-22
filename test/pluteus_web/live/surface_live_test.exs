@@ -1211,7 +1211,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-stopped",
-               "on #{Calendar.strftime(Date.utc_today(), "%-d %B %Y")}"
+               "· #{Calendar.strftime(Date.utc_today(), "%-d %B %Y")} on this browser"
              )
 
       assert has_element?(
@@ -1797,7 +1797,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> form("#release-correcting") |> render_submit()
 
       assert has_element?(live, "#release-said", isolated("Blue Note"))
-      assert has_element?(live, "#release-recorded", "Recorded the label.")
+      assert has_element?(live, "#release-recorded", "Recorded: the label")
     end
 
     # A release held as a file per track carries its date on each track, and tracks that
