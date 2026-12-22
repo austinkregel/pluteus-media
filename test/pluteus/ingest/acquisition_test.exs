@@ -1,8 +1,5 @@
 defmodule Pluteus.Ingest.AcquisitionTest do
-  @moduledoc """
-  Acquisition and identification: spec-04 §4, §5 and the conformance criteria
-  they carry. Each `describe` names its criterion.
-  """
+  @moduledoc "Acquisition and identification: files entering through the inbox, their records, and the findings their failures leave."
 
   use Pluteus.DataCase, async: true
 
@@ -23,8 +20,7 @@ defmodule Pluteus.Ingest.AcquisitionTest do
   end
 
   describe "§4.1. Files enter through an inbox" do
-    test "a relative path identifies a file across the inbox, so there is one inbox" do
-      # §4.1 gives the household one inbox. A library root (§4.7) is not an inbox.
+    test "§4.1 a relative path identifies a file across the inbox, so there is one inbox" do
       assert index_definition("inbox_sightings_pkey") =~ "btree (inbox_path)"
 
       assert index_definition("acquisitions_one_in_progress_per_path_index") =~
@@ -54,7 +50,6 @@ defmodule Pluteus.Ingest.AcquisitionTest do
 
     test "a file that never identifies was still an arrival the household saw",
          %{inbox: inbox} do
-      # Nothing is catalogued, so there is no res to name and no `placed` event follows.
       drop!(inbox, "empty.bin", "")
 
       [id] = inbox |> acquire_settled!(@t0) |> acquired()
@@ -385,10 +380,7 @@ defmodule Pluteus.Ingest.AcquisitionTest do
   end
 
   describe "26. Acquisition and identification failures are recorded against the record" do
-    # §4.3 takes a file only where the deployment can say what it is, and bytes nothing
-    # can decode are bytes nothing can say that about. The file stays where it was put,
-    # under a record of having been looked at, and the finding is what a person answers.
-    test "bytes nothing can decode are a finding, not a guess", %{inbox: inbox} do
+    test "§4.3 bytes nothing can decode are a finding, not a guess", %{inbox: inbox} do
       drop!(inbox, "so-what.mp3", undecodable(600))
 
       [id] = inbox |> acquire_settled!(@t0) |> acquired()
@@ -402,9 +394,6 @@ defmodule Pluteus.Ingest.AcquisitionTest do
       assert %{"bytes" => %{"size" => 600, "empty" => 0, "data_from" => 0}} = detail
     end
 
-    # A pass looks at the file again, because what a person puts beside it is what answers
-    # the finding. Nothing of the bytes is read twice, and nothing is taken until one of
-    # those readings decides.
     test "a file the deployment could not read is looked at again, and still not taken",
          %{inbox: inbox} do
       drop!(inbox, "so-what.mp3", undecodable(600))
