@@ -1,18 +1,5 @@
 defmodule Pluteus.Catalog.DeepLink do
-  @moduledoc """
-  Serializes an address onto an entity URI, and reads one back (§9).
-
-  The query string carries the selector (§9.2). A fragment is not sent to the server, so
-  the selector must be in the query for a server to read it.
-
-  [MEDIA-FRAGS] supplies the `t` and `xywh` dimensions and the `&`-separated
-  name-value grammar. Text position, text quote and page have no form there and
-  use dimension names defined by this system in the same grammar.
-
-  Two of that grammar's defaults are refused here: a bare `xywh`, which is pixel
-  coordinates, and a `t` with an `smpte` basis, which is counted in frames. §8.4 forbids
-  both. A link carrying either is refused.
-  """
+  @moduledoc "Serializes an address onto an entity URI, and reads one back."
 
   alias Pluteus.Catalog.Address
 
@@ -30,12 +17,7 @@ defmodule Pluteus.Catalog.DeepLink do
 
   @order @dimensions
 
-  @doc """
-  The canonical link for an address.
-
-  The result carries the selector in the query string and nothing in the
-  fragment, which is the only form §9.2 permits this system to emit.
-  """
+  @doc "The canonical link for an address."
   @spec build(Address.t()) :: String.t()
   def build(%Address{} = address) do
     segment = Map.fetch!(@segments, address.target_kind)
@@ -44,14 +26,7 @@ defmodule Pluteus.Catalog.DeepLink do
     "/#{segment}/#{address.target_id}?#{query}"
   end
 
-  @doc """
-  Reads a deep link into the attributes an address is built from.
-
-  A selector found in the fragment alone is moved to the query, since a link
-  written against [MEDIA-FRAGS] elsewhere puts it there and the two forms carry
-  the same information. A selector in both is refused: §9.2 forbids it outright,
-  and the two may disagree, which leaves nothing to normalize toward.
-  """
+  @doc "Reads a deep link into the attributes an address is built from."
   @spec parse(String.t()) :: {:ok, map()} | {:error, term()}
   def parse(link) do
     uri = URI.parse(link)
@@ -66,15 +41,7 @@ defmodule Pluteus.Catalog.DeepLink do
     end
   end
 
-  @doc """
-  Reads the selector a request on an entity URI carries in its query, for a res
-  of `target_kind` (§9.1). Parameters that name no selector dimension, such as
-  a resolution profile's `language`, are not the link's and are left alone.
-
-  Returns `:none` where the query carries no selector, and refuses one that
-  names no type, uses a forbidden basis, or is invalid at the kind's level
-  (§8.5).
-  """
+  @doc "Reads the selector a request on an entity URI carries in its query."
   @spec read(atom(), map()) :: {:ok, map()} | :none | {:error, term()}
   def read(target_kind, query_params) do
     dimensions = Map.take(query_params, @dimensions)
@@ -89,9 +56,7 @@ defmodule Pluteus.Catalog.DeepLink do
     end
   end
 
-  @doc """
-  The query a selector is written as in its canonical link.
-  """
+  @doc "The query a selector is written as in its canonical link."
   @spec query(map()) :: String.t()
   def query(selector), do: selector |> then(&struct(Address, &1)) |> dimensions_of() |> encode()
 
@@ -117,8 +82,6 @@ defmodule Pluteus.Catalog.DeepLink do
   defp ok_or(:error, reason), do: {:error, reason}
   defp ok_or({:ok, value}, _reason), do: {:ok, value}
 
-  # A fragment holding no dimension this system knows is left alone: §9.2
-  # reserves the component for genuinely client-only use.
   defp dimensions(uri) do
     fragment = uri.fragment |> decode() |> Map.take(@dimensions)
 
@@ -213,8 +176,6 @@ defmodule Pluteus.Catalog.DeepLink do
     end
   end
 
-  # `npt` is the only basis [MEDIA-FRAGS] offers that §8.4 permits. `smpte` and
-  # its variants count frames, and a framerate change moves every one of them.
   defp time_range("npt:" <> range), do: time_range(range)
 
   defp time_range(value) do
@@ -241,8 +202,6 @@ defmodule Pluteus.Catalog.DeepLink do
     end
   end
 
-  # A bare `xywh` is pixel coordinates in [MEDIA-FRAGS], and absolute pixels do
-  # not survive a rescan at another resolution.
   defp region("percent:" <> values) do
     with {:ok, [x, y, width, height]} <- floats(values, 4, "xywh") do
       {:ok, %{x_percent: x, y_percent: y, width_percent: width, height_percent: height}}
@@ -357,8 +316,6 @@ defmodule Pluteus.Catalog.DeepLink do
     |> Enum.map_join("&", fn {name, value} -> "#{name}=#{escape(name, value)}" end)
   end
 
-  # The quote dimensions carry arbitrary text; the rest are digits, commas and
-  # the one colon that names the basis, all legal in a query unescaped.
   defp escape(name, value) when name in ~w(quote prefix suffix) do
     URI.encode_www_form(value)
   end
