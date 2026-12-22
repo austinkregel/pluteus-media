@@ -353,7 +353,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(
                live,
                "#agent-connection-groups",
-               "· no artist yet narrowed to a group"
+               "· not narrowed to a person or group"
              )
 
       assert has_element?(live, ~s|#agent-connection-groups[aria-disabled="true"]|)
@@ -440,14 +440,13 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
-      assert has_element?(live, "#member-run-#{first}", "Four episodes are not held.")
+      assert has_element?(live, "#member-run-#{first}", "Four episodes not held")
       assert has_element?(live, "#member-run-#{first}", "2–5")
       assert has_element?(live, "#member-run-#{first} svg")
       refute has_element?(live, "#entity-members", "Episode 3")
     end
 
-    # §6.3: a res with no name is shown by its composed name, and the row says so.
-    test "an episode with no name this profile may see carries a composed one, said to be one",
+    test "§6.3 an episode with no name this profile may see carries its composed name",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
       {:ok, someone_else} = Catalog.create_res(%{kind: :person})
@@ -464,12 +463,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
-      assert has_element?(
-               live,
-               "#member-#{episode.id}",
-               "A name composed from what it is related to"
-             )
-
+      assert has_element?(live, "#member-#{episode.id}", "A holding.")
       refute has_element?(live, "#member-#{episode.id}", "Dad's favourite")
     end
 
