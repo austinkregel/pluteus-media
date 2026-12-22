@@ -1,64 +1,53 @@
 {
-  "description": "The preferences a principal holds, and what each may be set to. spec-10 §20 forbids a code path supplying a value a registry omits, so a key's domain and its default are here and nowhere else. A `number` domain carries the step it moves by as well as its bounds: a bound and a default do not say how finely a person may move between them, and a control choosing its own increment would be a set of settable values the registry never stated. Each is the coarsest increment whose effect is visible, so every position a control offers is a setting a person can tell from its neighbours.",
   "keys": {
     "theme": {
       "requires": "[ANNEX-A] A.1.6, A.10.1",
-      "description": "Which ramp the interface draws from. `system` is the third state A.10.1 requires be kept rather than resolved away, so what is stored is the person's intent and the resolved value is computed where it is rendered.",
       "domain": { "kind": "one_of", "values": ["system", "dark", "light"] },
       "default": "system"
     },
     "contrast": {
       "requires": "spec-10 §14.5, [ANNEX-A] A.1.6",
-      "description": "§14.5 names a contrast preference among the five that disclose a disability.",
       "domain": { "kind": "one_of", "values": ["system", "normal", "more"] },
       "default": "system"
     },
     "motion": {
       "requires": "spec-10 §14.5, §17.8, [ANNEX-A] A.1.6",
-      "description": "§14.5 names a motion preference. §17.8 makes it govern more than duration: under it, transform animation, parallax, auto-advance and automatic preview are disabled whatever else is set.",
       "domain": { "kind": "one_of", "values": ["system", "full", "reduced"] },
       "default": "system"
     },
     "density": {
       "requires": "[ANNEX-A] A.1.6",
-      "description": "A.1.6 gives density its values and no section says where a person's choice lives, so holding it here is this deployment's decision rather than a requirement. There is no media feature for how tightly a person wants things packed, so it has no `system` state.",
       "domain": { "kind": "one_of", "values": ["comfortable", "compact"] },
       "default": "comfortable"
     },
     "text_size": {
       "requires": "spec-10 §14.5",
-      "description": "§14.5 names a text size among the five. A proportion of the root size rather than a step, because A.1.3 has a rem honour the browser font size a person has already set and a step would discard it. 100 leaves that setting alone.",
       "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 200, "step": 10 },
       "default": "100"
     },
     "described_audio": {
       "requires": "spec-10 §14.5",
-      "description": "§14.5 names a described-audio default among the five. Whether a described audio track is chosen where a holding carries one.",
       "domain": { "kind": "one_of", "values": ["off", "on"] },
       "default": "off"
     },
     "automatic_preview": {
       "requires": "spec-10 §17.8",
-      "description": "§17.8: automatic preview of a holding on hover or focus \"MUST default off, MUST be a per-principal preference, MUST be suppressed under reduced motion regardless of that preference\". The suppression is not stored; it is read from the motion preference where a preview would start.",
       "domain": { "kind": "one_of", "values": ["off", "on"] },
       "default": "off"
     },
     "next_member_offer": {
       "requires": "spec-10 §12.4",
-      "description": "§12.4 requires the end-of-item offer \"be disableable per principal\" and states no default. It is on, because the section makes the offer the behaviour and disabling it the choice.",
       "domain": { "kind": "one_of", "values": ["on", "off"] },
       "default": "on"
     },
     "playback_speed": {
       "requires": "spec-10 §12.3",
-      "description": "How fast spoken word is played, as a multiple of the speed it was recorded at, where the category carries spoken word (the surfaces registry's `spoken_word`). §12.3 makes it a client-side property that changes no rendition, chosen without dragging, so the domain is the set of choices rather than a range. Held per principal because a person listens at the speed they listen at, on every device and every book. §12.3 names no values, so the six here are this deployment's.",
       "domain": { "kind": "one_of", "values": ["0.75", "1", "1.25", "1.5", "1.75", "2"] },
       "default": "1"
     },
 
     "language": {
       "requires": "spec-01 §7.4, spec-10 §6.1",
-      "description": "The languages whose names this principal prefers, held as the language range spec-01 §7.4's resolution profile carries. A nomen's tag is matched against it by [RFC4647] §3.3.1 basic filtering rather than string equality, so `en` is matched by `en`, `en-GB` and `en-Latn-GB`. A request naming `language` narrows that request only and does not change what is held here. `empty_request` is what a request naming `language` with no value asks for: naming the parameter asks to be narrowed, and an empty value names no range to narrow by, so the deployment's own language answers.",
       "domain": { "kind": "language_range", "reserved": "any" },
       "default": "any",
       "empty_request": "en"
@@ -66,142 +55,119 @@
 
     "caption_face": {
       "requires": "spec-10 §17.4, §14.5",
-      "description": "§17.4 requires caption presentation \"be adjustable by the person, persisted per principal\" and names no property of it, so these four are what this deployment draws. A caption is set in the same three families the rest of the interface has.",
       "domain": { "kind": "one_of", "values": ["sans", "serif", "mono"] },
       "default": "sans"
     },
     "caption_size": {
       "requires": "spec-10 §17.4, §14.5",
-      "description": "A proportion of the caption's own base, which ranges further than body text because a caption is read at whatever distance the picture is watched from.",
       "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 300, "step": 10 },
       "default": "100"
     },
     "caption_ground": {
       "requires": "spec-10 §17.4, §14.5",
-      "description": "What sits behind the glyphs. A caption is drawn over moving picture rather than over a surface, so no contrast floor can be met by the ink alone: the ground is what makes one meetable, and removing it is a choice with `caption_edge` as its compensation.",
       "domain": { "kind": "one_of", "values": ["solid", "translucent", "none"] },
       "default": "solid"
     },
     "caption_edge": {
       "requires": "spec-10 §17.4, §14.5",
-      "description": "How a glyph separates from the picture where the ground does not do it. Idle where the ground is solid.",
       "domain": { "kind": "one_of", "values": ["none", "outline", "shadow"] },
       "default": "outline"
     },
 
     "audio_language": {
       "requires": "spec-01 §8.6",
-      "description": "Which language's audio this principal prefers, as a language range matched by [RFC4647] §3.3.1 basic filtering. §8.6 makes this orthogonal to naming: a household name in one language and personal audio in another is coherent and must be supported, so this is not the `language` key the resolution profile reads. `any` expresses no preference, and the selection then answers the expression nearest the work's canonical form.",
       "domain": { "kind": "language_range", "reserved": "any" },
       "default": "any"
     },
     "subtitle_language": {
       "requires": "spec-01 §8.6",
-      "description": "Which language's subtitles this principal prefers, matched as `audio_language` is. §8.6 keeps audio selection, subtitle selection and subtitle visibility independent and forbids collapsing them into a single language preference.",
       "domain": { "kind": "language_range", "reserved": "any" },
       "default": "any"
     },
     "subtitle_visibility": {
       "requires": "spec-01 §8.6",
-      "description": "Whether subtitles are shown. `foreign_audio` shows them where the audio the selection chose is not in the language this principal reads, which is the case they are most often wanted for and the one a switch makes a person answer by hand every time. The default is `off`, which is this deployment's: §8.6 states none, and a setting that turns subtitles on unasked is the interface deciding.",
       "domain": { "kind": "one_of", "values": ["off", "on", "foreign_audio"] },
       "default": "off"
     },
 
     "reading_face": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "The face long-form text is set in. The three families the token file holds, and `serif` is the default because the token file gives that family as \"Long-form reading and a scan's transcript\". A.3.6 permits a face marketed for dyslexia among the choices, and forbids it being a default or labelled an accessibility feature: [DYSLEXIA-META] pools fifteen studies over 688 readers and finds no reliable effect on reading speed or accuracy.",
       "domain": { "kind": "one_of", "values": ["sans", "serif", "mono"] },
       "default": "serif"
     },
     "reading_size": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "A proportion of long-form text's own base. A.3.6 requires the size be settable and bounds it nowhere, so the bound is this deployment's: the range a caption takes, because long-form text is magnified further than the interface around it — A.3.6's own warning that hyphenation \"harms magnified reading\" assumes as much.",
       "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 300, "step": 10 },
       "default": "100"
     },
     "reading_line_height": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "The leading of long-form text, as a multiple of its own size. A.3.6 gives 1.55 for `sys.type.body.md`, which is the default. The floor is 1.15, the tightest line height the annex states anywhere (`sys.type.display.*`); the ceiling is this deployment's.",
       "domain": { "kind": "number", "unit": "ratio", "minimum": 1.15, "maximum": 2, "step": 0.05 },
       "default": "1.55"
     },
     "reading_measure": {
       "requires": "[ANNEX-A] A.3.4",
-      "description": "How far a line of long-form text runs, in `ch`: the advance of the face's zero, which A.3.4 fixes the measure in and sets at 55. A `ch` is wider than the average character of prose in a proportional face, so a measure carries more characters than its figure, and the surface says how many in the face chosen. The range either side of A.3.4's figure is this deployment's.",
       "domain": { "kind": "number", "unit": "ch", "minimum": 45, "maximum": 90, "step": 1 },
       "default": "55"
     },
     "reading_letter_spacing": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "Added to the face's own letter spacing. A.3.6 asks for generous spacing and states no figure; 0 is the face's own spacing, which is where it starts, and the ceiling is this deployment's.",
       "domain": { "kind": "number", "unit": "em", "minimum": 0, "maximum": 0.2, "step": 0.01 },
       "default": "0"
     },
     "reading_word_spacing": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "Added to the face's own word spacing. 0 is the face's own spacing, and the ceiling is this deployment's.",
       "domain": { "kind": "number", "unit": "em", "minimum": 0, "maximum": 0.5, "step": 0.02 },
       "default": "0"
     },
     "reading_alignment": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "A.3.6 gives the default as `start` and justification as off, because justification without hyphenation produces rivers. Two values, because centring or ending long-form text is a display treatment rather than a reading choice.",
       "domain": { "kind": "one_of", "values": ["start", "justify"] },
       "default": "start"
     },
     "reading_hyphenation": {
       "requires": "[ANNEX-A] A.3.6",
-      "description": "A.3.6 gives the default as off: hyphenation fragments words across lines, which harms magnified reading. It is what makes justification legible, so a reader choosing `justify` is the one who wants it.",
       "domain": { "kind": "one_of", "values": ["off", "on"] },
       "default": "off"
     },
     "reading_theme": {
       "requires": "[ANNEX-A] A.3.6, A.1.6",
-      "description": "Which ramp long-form text draws from, which A.3.6 makes a choice of its own rather than the interface's. `interface` takes whatever the interface resolved, so reading needs no second answer to the system signal; the other two are A.1.6's theme contexts.",
       "domain": { "kind": "one_of", "values": ["interface", "dark", "light"] },
       "default": "interface"
     },
 
     "browse_continue": {
       "requires": "spec-10 §9.2",
-      "description": "§9.2: \"A mode MAY be hidden per principal. Hiding a mode MUST NOT hide content.\" One key per mode rather than a list, because §9.2 fixes the seven and a key each keeps the set closed in the database. Continue is the requesting principal's own resume list.",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     },
     "browse_recently_added": {
       "requires": "spec-10 §9.2",
-      "description": "The catalog by acquisition time.",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     },
     "browse_people": {
       "requires": "spec-10 §9.2",
-      "description": "Agents with holdings.",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     },
     "browse_places": {
       "requires": "spec-10 §9.2",
-      "description": "Places, as a list and as a map.",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     },
     "browse_time": {
       "requires": "spec-10 §9.2",
-      "description": "A spine over time-spans, with a counted Undated bucket.",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     },
     "browse_sets": {
       "requires": "spec-10 §9.2",
-      "description": "Every res carrying ordered members (§8.3).",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     },
     "browse_everything": {
       "requires": "spec-10 §9.2",
-      "description": "The whole catalog, faceted.",
       "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
       "default": "shown"
     }
