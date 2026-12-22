@@ -1,9 +1,5 @@
 defmodule Pluteus.Annotations.ConformanceTest do
-  @moduledoc """
-  Behavioural conformance with spec-02 §9.
-
-  Each `describe` block states one numbered criterion.
-  """
+  @moduledoc "Annotation conformance: provenance, addresses, supersession, embeddings, purging, orphans and absence."
 
   use Pluteus.DataCase, async: true
 
@@ -21,7 +17,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     %{principal: principal, work: work, recording: recording}
   end
 
-  describe "1. An annotation carries exactly one of a principal or a derivation" do
+  describe "spec-02 §9 criterion 1. An annotation carries exactly one of a principal or a derivation" do
     test "an authored one by a principal with no linked agent is accepted", context do
       assert is_nil(context.principal.person_id)
 
@@ -119,7 +115,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "2. An authored annotation targeting a derived address is rejected" do
+  describe "spec-02 §9 criterion 2. An authored annotation targeting a derived address is rejected" do
     test "a like on a computed segment boundary is refused", context do
       [segment | _] = segment!(context.recording.id, "v1", [{0, 120_000}, {120_000, 240_000}])
 
@@ -163,7 +159,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "3. Re-segmenting at a new version does not move what an authored annotation means" do
+  describe "spec-02 §9 criterion 3. Re-segmenting at a new version does not move what an authored annotation means" do
     test "a like at 2:14 still means 2:14; only the segment covering it changes", context do
       segment!(context.recording.id, "v1", [{0, 120_000}, {120_000, 240_000}])
       moment = moment!(context.recording.id, 134_000)
@@ -182,7 +178,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "4. A derived annotation's version distinguishes builds, and \"before X\" is a query" do
+  describe "spec-02 §9 criterion 4. A derived annotation's version distinguishes builds, and \"before X\" is a query" do
     test "two builds sharing a library version are two versions", context do
       first = derivation!("extractor", "essentia-2.1b6+9f2c1e0", context.recording.id)
       second = derivation!("extractor", "essentia-2.1b6+1a7d3b4", context.recording.id)
@@ -216,7 +212,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "5. An embedding names its model and carries no unrelated extractor version" do
+  describe "spec-02 §9 criterion 5. An embedding names its model and carries no unrelated extractor version" do
     test "the provenance is the model's, and only the model's", context do
       derivation!("extractor", "essentia-2.1b6+9f2c1e0", context.recording.id)
       clap = derivation!("laion/clap-htsat-unfused", "hf-0c1d2e3", context.recording.id)
@@ -243,7 +239,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "6. A newer body from a different tool does not supersede an older one" do
+  describe "spec-02 §9 criterion 6. A newer body from a different tool does not supersede an older one" do
     test "two OCR engines both stand, whatever their confidence scores", context do
       earlier = ocr!(context.recording.id, "tesseract", "5.3.4", 1, 0.31)
       later = ocr!(context.recording.id, "paddleocr", "2.8.1", 2, 0.97)
@@ -285,8 +281,6 @@ defmodule Pluteus.Annotations.ConformanceTest do
       assert %Annotation{} = Repo.get(Annotation, old.id)
     end
 
-    # Both stand, so a reader asking for one tool's account gets that tool's body and not
-    # whichever of the two was read first.
     test "each tool's current body is read as that tool's, with its version", context do
       ocr!(context.recording.id, "tesseract", "5.3.4", 1, 0.31)
       ocr!(context.recording.id, "paddleocr", "2.8.1", 2, 0.97)
@@ -301,7 +295,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "7. A derived annotation never supersedes an authored one" do
+  describe "spec-02 §9 criterion 7. A derived annotation never supersedes an authored one" do
     test "a machine transcript does not displace a person's correction", context do
       {:ok, correction} =
         Annotations.annotate(%{
@@ -328,7 +322,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "8. Stored values are the tool's; re-normalizing needs no access to the media" do
+  describe "spec-02 §9 criterion 8. Stored values are the tool's; re-normalizing needs no access to the media" do
     setup context do
       extractor = derivation!("extractor", "essentia-2.1b6+9f2c1e0", context.recording.id)
       body = %{"loudness" => -14.2, "tempo" => 136.0, "chroma" => [0.1, 0.9, 0.3]}
@@ -385,7 +379,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "9. Purging a target purges its derived annotations and retains its authored ones" do
+  describe "spec-02 §9 criterion 9. Purging a target purges its derived annotations and retains its authored ones" do
     test "the loudness and the embeddings go; the like and the note stay", context do
       loudness = measured!(context.recording.id, "extractor", "essentia-2.1b6+9f2c1e0", 1)
       [segment | _] = segment!(context.recording.id, "v1", [{0, 240_000}])
@@ -429,7 +423,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "10. An orphaned authored annotation renders, names its target, and raises nothing" do
+  describe "spec-02 §9 criterion 10. An orphaned authored annotation renders, names its target, and raises nothing" do
     test "a face tag outlives the photograph and still says whom and where", context do
       {:ok, %{work: photo, manifestation: print}} =
         Catalog.create_work("Grandma at the lake, 1962")
@@ -497,7 +491,7 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
   end
 
-  describe "12. A body whose subject is a named field carries a field name from the registry" do
+  describe "spec-02 §9 criterion 12. A body whose subject is a named field carries a field name from the registry" do
     test "an assertion about a field the registry names is accepted", context do
       for assertion <- Annotation.assertions() do
         assert {:ok, absence} = absence(context, context.work.id, "creators", assertion)
@@ -535,13 +529,11 @@ defmodule Pluteus.Annotations.ConformanceTest do
     end
 
     test "a field the registry names for another kind is refused about this one", context do
-      # `creators` is a work's. An expression is a rendering of the work, and the
-      # question of who made it is asked of the work.
       assert {:error, {:absence_not_about, "creators", :expression}} =
                absence(context, context.recording.id, "creators", "sought_not_found")
     end
 
-    test "only a person may write one: a derived body is refused", context do
+    test "spec-04 §9 only a person may write one: a derived body is refused", context do
       derivation = derivation!("describer", "1", context.work.id)
 
       assert {:error, changeset} =
@@ -552,7 +544,6 @@ defmodule Pluteus.Annotations.ConformanceTest do
                  derivation_id: derivation.id
                })
 
-      # A tool that looked and could not has produced a finding (spec-04 §9).
       assert %{body: [_ | _]} = errors_on(changeset)
     end
   end
