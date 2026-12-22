@@ -1,7 +1,5 @@
 defmodule PluteusWeb.SubsonicScanningTest do
-  @moduledoc """
-  Library scanning on the OpenSubsonic surface: spec-07 §6.3.
-  """
+  @moduledoc "Library scan status and start on OpenSubsonic."
 
   use PluteusWeb.ConnCase, async: true
 
