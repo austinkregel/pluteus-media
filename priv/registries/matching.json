@@ -16,7 +16,6 @@
   },
 
   "schemes": {
-    "for": "Per scheme, from spec-05 §4.1, §4.4 and §5.4: the level it identifies, the check-digit algorithm where one exists, and whether one res may carry several at one level. A scheme's syntax is recorded with the phase that first reads it: `uuid` is the 8-4-4-4-12 hexadecimal form, `isrc` the 12 characters §4.4 describes, and `discid` the 28 characters of MusicBrainz's base64 alphabet, the last of them its padding. A scheme identifying an agent names who issues it, `issued_by`, since spec-03 §8.3 refuses to make one agent of two that its issuer identifies as two, and says so by the issuer's name.",
     "musicbrainz_work": { "level": "work", "several": false, "syntax": "uuid" },
     "musicbrainz_release_group": { "level": "aggregating_work", "several": false, "syntax": "uuid" },
     "musicbrainz_recording": { "level": "expression", "several": false, "syntax": "uuid" },
@@ -72,7 +71,6 @@
   },
 
   "corpora": {
-    "for": "Per corpus, from spec-05 §5.5 and §5.7: the schemes it answers, its terms, how it is acquired, and whether its snapshot advances. AcousticBrainz is not held: it is derived data nothing here reads yet. Nor is Discogs: nothing a holding here carries names a Discogs release, master or artist, and nothing reads the release facts it states; its schemes stay, since a member may write one.",
     "musicbrainz": {
       "name": "MusicBrainz",
       "answers": [
