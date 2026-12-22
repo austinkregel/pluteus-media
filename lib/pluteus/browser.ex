@@ -4,6 +4,7 @@ defmodule Pluteus.Browser do
   @driver "chromedriver"
   @port 9515
   @host "http://127.0.0.1:#{@port}"
+  @webdriver_enter_key "\uE007"
 
   @typedoc "A running browser and the session open on it."
   @type t :: %{session: String.t(), driver: port()}
@@ -125,7 +126,7 @@ defmodule Pluteus.Browser do
 
   @doc "Presses Enter on the first element a CSS selector names, as a keyboard does."
   @spec press(t(), String.t()) :: :ok
-  def press(browser, selector), do: type(browser, selector, "")
+  def press(browser, selector), do: type(browser, selector, @webdriver_enter_key)
 
   @doc "Types text into the first element a CSS selector names, as a keyboard does, focusing it first."
   @spec type(t(), String.t(), String.t()) :: :ok
