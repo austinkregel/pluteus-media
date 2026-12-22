@@ -16,7 +16,7 @@ defmodule PluteusWeb.AgentPairs do
   """
 
   import Ecto.Query, only: [from: 2]
-  import PluteusWeb.Words, only: [isolated: 1, listed: 1]
+  import PluteusWeb.Words, only: [isolated: 1]
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Credit
@@ -93,8 +93,8 @@ defmodule PluteusWeb.AgentPairs do
     label = card.words.levels.same_agent
 
     case Dedup.plan(card.id, :same_agent, principal_id, kept: kept.id) do
-      {:ok, plan} ->
-        [%{level: :same_agent, label: label, said: described(plan, kept, other, card.words.noun)}]
+      {:ok, _plan} ->
+        [%{level: :same_agent, label: label, said: described(kept, other)}]
 
       {:error, reason} ->
         [%{level: :same_agent, label: label, refused: refused(reason, kept, other)}]
@@ -160,8 +160,7 @@ defmodule PluteusWeb.AgentPairs do
     on = Calendar.strftime(card.candidate.decided_at, "%-d %B %Y")
 
     if card.joined_by_name do
-      "One #{card.words.noun} with #{isolated(other.name)}, since the two carry the same " <>
-        "name, joined on #{on}"
+      "One #{card.words.noun} with #{isolated(other.name)}, joined on #{on} for the same name"
     else
       by = Pairs.proposer(card.candidate.decided_by, profile)
       "One #{card.words.noun} with #{isolated(other.name)}, decided by #{by} on #{on}"
@@ -330,21 +329,20 @@ defmodule PluteusWeb.AgentPairs do
   @spec found_said(String.t(), [map()], non_neg_integer(), atom()) :: String.t()
   def found_said("", _offers, _total, _kind), do: ""
 
-  def found_said(_found, [], 0, kind),
-    do: "No other #{kind |> Agent.kind_word() |> String.downcase()} carries a name holding that."
+  def found_said(found, [], 0, kind),
+    do: "No other #{kind |> Agent.kind_word() |> String.downcase()} named “#{isolated(found)}”"
 
   def found_said(_found, [_one], 1, kind),
-    do: "One #{kind |> Agent.kind_word() |> String.downcase()} known by that."
+    do: "One #{kind |> Agent.kind_word() |> String.downcase()}"
 
   def found_said(_found, offers, total, kind) when length(offers) == total,
     do:
-      "#{Words.capitalized(Words.number(total))} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that."
+      "#{Words.capitalized(Words.number(total))} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
 
   def found_said(_found, offers, total, kind),
     do:
-      "The first #{Words.number(length(offers))} of #{Words.number(total)} " <>
-        "#{kind |> Agent.kind_word() |> String.downcase() |> nouns()} known by that. " <>
-        "Type more to narrow them."
+      "#{Words.capitalized(Words.number(length(offers)))} of #{Words.number(total)} " <>
+        "#{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
 
   defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, proposers),
     do: "Proposed by #{Map.fetch!(proposers, principal)}"
@@ -357,8 +355,8 @@ defmodule PluteusWeb.AgentPairs do
 
   defp happened(%Candidate{decision: :same_agent}, [left, right], noun, true),
     do:
-      "#{isolated(left.name)} and #{isolated(right.name)} carry the same name, so they are " <>
-        "one #{noun}. What that emptied is in the recycle bin."
+      "#{isolated(left.name)} and #{isolated(right.name)} carry the same name and are one " <>
+        "#{noun}. What that emptied is in the recycle bin."
 
   defp happened(%Candidate{decision: :same_agent}, [left, right], noun, false),
     do:
@@ -384,50 +382,13 @@ defmodule PluteusWeb.AgentPairs do
     for c <- joined, MapSet.member?(system, c.decided_by), into: MapSet.new(), do: c.id
   end
 
-  defp described(plan, kept, other, noun) do
-    moved = plan["moved"]
-    credits = length(moved["credits"])
-
-    rest =
-      Enum.sum(
-        for key <-
-              ~w(associations associations_dropped annotations_on annotations_for derivations stars stars_dropped ratings ratings_dropped),
-            do: length(moved[key])
-      )
-
-    names = other.id |> other_names(kept.id) |> Enum.map(&isolated/1)
+  defp described(kept, other) do
     name = isolated(other.name)
 
     [
-      credits > 0 &&
-        "Every credit naming #{name} moves to the one #{noun}: #{credits} in all.",
-      rest > 0 &&
-        "Everything else that names #{name} moves with them, anyone's stars among it.",
-      names != [] &&
-        "The name #{listed(names)} stays, as one the #{noun} is also known as, so a search " <>
-          "for it still finds them.",
-      "Files credited either way go on arriving under the one #{noun}.",
-      "#{name} goes to the recycle bin."
+      "Everything naming #{name} moves to #{isolated(kept.name)}, and #{name} goes to " <>
+        "the recycle bin."
     ]
-    |> Enum.filter(&is_binary/1)
-  end
-
-  # The names the other record carries that the kept one does not, which the decision
-  # copies across.
-  defp other_names(other, kept) do
-    gone = from(r in RecycledRes, select: r.res_id)
-
-    held =
-      from n in Nomen, where: n.res_id == ^kept and is_nil(n.scheme), select: n.nomen_string
-
-    Repo.all(
-      from n in Nomen,
-        where: n.res_id == ^other and is_nil(n.scheme) and n.id not in subquery(gone),
-        where: n.nomen_string not in subquery(held),
-        order_by: n.nomen_string,
-        distinct: true,
-        select: n.nomen_string
-    )
   end
 
   # A pair already decided not to be the same is offered as refused.
@@ -439,7 +400,7 @@ defmodule PluteusWeb.AgentPairs do
         from c in Candidate,
           where: c.left_id == ^left and c.right_id == ^right and c.decision == :distinct
       ) ->
-        "These two were decided not to be the same"
+        "Already decided not the same"
 
       reason = Agents.refused_either_way(agent_id, half.id) ->
         refused(reason, nil, half)
@@ -451,34 +412,27 @@ defmodule PluteusWeb.AgentPairs do
 
   # Each reason a decision about two agents gives, in words that say which record to keep
   # instead where keeping the other would do. A reason with no clause raises.
-  defp refused({:identified_as_two, scheme}, _kept, _other) do
-    source = Matching.issuer!(scheme)
-    "Both carry a #{source} identifier, and #{source} names them as two"
-  end
+  defp refused({:identified_as_two, scheme}, _kept, _other),
+    do: "#{Matching.issuer!(scheme)} names them as two"
 
-  defp refused(:kinds_differ, _kept, _other),
-    do: "One is known to be a person and the other a group, which no decision makes one"
+  defp refused(:kinds_differ, _kept, _other), do: "One is a person and the other a group"
 
   defp refused(:kept_is_less_specific, kept, other) do
     kind = Agent.kind_word(other.kind) |> String.downcase()
     other = isolated(other.name)
 
-    "#{isolated(kept.name)} is known only as an artist and #{other} as a #{kind}, and a " <>
-      "record is narrowed but never widened, so keep #{other}'s record and the name it has"
+    "#{isolated(kept.name)} is only an artist and #{other} a #{kind} · keep #{other}'s " <>
+      "record and the name it has"
   end
 
   defp refused(:other_is_a_principal, _kept, other),
     do:
-      "#{isolated(other.name)} is the person a principal acts as, so keep its record and " <>
-        "the name it has"
+      "#{isolated(other.name)} is the person a principal acts as · keep its record and the " <>
+        "name it has"
 
   defp refused(:other_is_a_source, _kept, other),
-    do:
-      "#{isolated(other.name)} is a source matching reads, so keep its record and the name " <>
-        "it has"
+    do: "#{isolated(other.name)} is a source matching reads · keep its record and the name it has"
 
   defp refused(:other_is_the_household, _kept, other),
-    do:
-      "#{isolated(other.name)} is the household itself, so keep its record and the name " <>
-        "it has"
+    do: "#{isolated(other.name)} is the household · keep its record and the name it has"
 end
