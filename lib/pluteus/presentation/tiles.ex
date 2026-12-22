@@ -1,31 +1,15 @@
 defmodule Pluteus.Presentation.Tiles do
-  @moduledoc """
-  A tiled pyramid for an image too large to serve whole ([spec-10] §11.2).
-
-  A tiled pyramid for an image above §20's threshold, served under the [IIIF-IMAGE] URL
-  grammar.
-
-  **The pyramid is one file.** `vips dzsave` writes it as a zip whose entries are IIIF
-  paths, `{region}/{size}/{rotation}/default.jpg`. A pyramid is one presentation asset
-  with one location.
-
-  **Regions are translated, never stored** (spec-01 §8.4). `pct/1` and `xywh/1` convert
-  between the grammar's percentage form and the deep link's.
-  """
+  @moduledoc "A tiled pyramid for an image too large to serve whole."
 
   alias Pluteus.Presentation.Registry
   alias Pluteus.Storage
 
-  @doc """
-  Whether an image is large enough that §20 asks for a pyramid rather than a profile.
-  """
+  @doc "Whether an image is above the tiling threshold."
   @spec tiled?(pos_integer(), pos_integer()) :: boolean()
   def tiled?(width, height),
     do: width * height > Map.fetch!(Registry.tiling(), "threshold_pixels")
 
-  @doc """
-  Writes a pyramid of the image at `source` to `target`, as a zip.
-  """
+  @doc "Writes a pyramid of the image at `source` to `target`, as a zip."
   @spec build(String.t(), String.t()) :: :ok | {:error, String.t(), map()}
   def build(source, target) do
     path = Storage.path(target)
@@ -45,18 +29,13 @@ defmodule Pluteus.Presentation.Tiles do
       ".jpg"
     ]
 
-    # VIPS_CONCURRENCY is set to 2.
     case System.cmd("vips", args, stderr_to_stdout: true, env: [{"VIPS_CONCURRENCY", "2"}]) do
       {_output, 0} -> :ok
       {output, status} -> {:error, "pyramid_not_built", %{status: status, output: output}}
     end
   end
 
-  @doc """
-  One entry of a pyramid, by the path the [IIIF-IMAGE] grammar names it with.
-
-  `info.json` is rewritten with the given identifier, since `vips` writes a placeholder.
-  """
+  @doc "One entry of a pyramid, by the path the IIIF image grammar names it with."
   @spec entry(String.t(), String.t(), String.t()) ::
           {:ok, binary(), String.t()} | {:error, :no_such_tile}
   def entry(location, path, identifier) do
@@ -71,10 +50,7 @@ defmodule Pluteus.Presentation.Tiles do
     end
   end
 
-  @doc """
-  The information document a pyramid carries, with its identifier. Its extra features are
-  `regionByPct` and `sizeByW`, and its compliance level is the one `vips` wrote.
-  """
+  @doc "The information document a pyramid carries, with the given identifier."
   @spec information(String.t(), String.t()) :: {:ok, map()} | {:error, :no_such_tile}
   def information(location, identifier) do
     case entry(location, "info.json", identifier) do
@@ -83,28 +59,16 @@ defmodule Pluteus.Presentation.Tiles do
     end
   end
 
-  @doc """
-  A region as the [IIIF-IMAGE] grammar spells it, from one as spec-01 §9.1's deep link
-  spells it.
-
-      iex> Pluteus.Presentation.Tiles.pct("percent:25,25,50,50")
-      "pct:25.0,25.0,50.0,50.0"
-  """
+  @doc "A region in the IIIF image grammar's percentage form, from the deep link's."
   @spec pct(String.t()) :: String.t() | :error
   def pct("percent:" <> numbers), do: as("pct:", numbers)
   def pct(_not_a_percentage_region), do: :error
 
-  @doc """
-  The same region, back the other way.
-
-      iex> Pluteus.Presentation.Tiles.xywh("pct:25,25,50,50")
-      "percent:25.0,25.0,50.0,50.0"
-  """
+  @doc "The same region, back the other way."
   @spec xywh(String.t()) :: String.t() | :error
   def xywh("pct:" <> numbers), do: as("percent:", numbers)
   def xywh(_not_a_percentage_region), do: :error
 
-  # A region is four numbers.
   defp as(prefix, numbers) do
     case numbers |> String.split(",") |> Enum.map(&Float.parse(String.trim(&1))) do
       [{_, ""}, {_, ""}, {_, ""}, {_, ""}] = parsed ->
@@ -115,8 +79,6 @@ defmodule Pluteus.Presentation.Tiles do
     end
   end
 
-  # dzsave names the directory inside the archive after the file it wrote, so every
-  # entry sits under the archive's own stem.
   defp inside(location, path), do: Path.join(stem(location), path)
 
   defp stem(location), do: location |> Path.basename() |> Path.rootname()
