@@ -1,8 +1,5 @@
 defmodule Pluteus.Ingest.DocumentTest do
-  @moduledoc """
-  Reading a metadata document's fields (spec-04 §6.9 criterion 35), and refusing one that
-  reaches outside itself or will not parse (§11).
-  """
+  @moduledoc "Reading a metadata document's fields, and refusing one that reaches outside itself or will not parse."
 
   use ExUnit.Case, async: true
 
@@ -44,7 +41,6 @@ defmodule Pluteus.Ingest.DocumentTest do
     end
 
     test "a field holding elements states no value" do
-      # An element with child elements states no value. Its descendants' text is not joined.
       document =
         ~s(<ComicInfo><Pages><Page Image="0"/><Page Image="1"/></Pages><Title>One</Title></ComicInfo>)
 
@@ -103,8 +99,6 @@ defmodule Pluteus.Ingest.DocumentTest do
     end
 
     test "nothing it named reaches the fields or the refusal" do
-      # /etc/passwd begins `root:` on every system this runs on, so its absence from the
-      # whole answer is what says the file was never opened.
       document = """
       <?xml version="1.0"?>
       <!DOCTYPE ComicInfo [ <!ENTITY leak SYSTEM "file:///etc/passwd"> ]>
@@ -117,10 +111,8 @@ defmodule Pluteus.Ingest.DocumentTest do
     end
   end
 
-  describe "a document that will not parse" do
+  describe "§11. a document that will not parse" do
     test "nested entity definitions are refused rather than expanded" do
-      # Six levels of ten references each is a megabyte from a few hundred bytes, and the
-      # next level is ten megabytes.
       document = """
       <?xml version="1.0"?>
       <!DOCTYPE ComicInfo [
