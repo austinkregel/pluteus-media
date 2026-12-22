@@ -569,7 +569,7 @@ defmodule Pluteus.Design.TokensTest do
     Tokens.root() |> Path.join(name) |> File.read!() |> Jason.decode!()
   end
 
-    defp px?({_path, %{"$value" => %{"unit" => unit}}}), do: unit == "px"
+  defp px?({_path, %{"$value" => %{"unit" => unit}}}), do: unit == "px"
   defp px?({_path, _token}), do: false
 
   defp hex(path), do: path |> Tokens.resolve!() |> Map.fetch!("hex") |> Colour.from_hex()
