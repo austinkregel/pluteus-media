@@ -1,15 +1,5 @@
 defmodule PluteusWeb.Surfaces.Viewer do
-  @moduledoc """
-  The viewer: the surface one photograph is looked at on ([spec-10] §12.1).
-
-  The picture takes the page and its facts sit beside it. §11.2's box is reserved at the
-  ratio the bytes were measured at.
-
-  The image is asked for by profile at the manifestation's own address (§11.1). The
-  surface holds a manifestation, not bytes. Until the widest width is held, the box
-  carries the state the picture is in (§5.2). The browser chooses among only the widths
-  held.
-  """
+  @moduledoc "The viewer: the surface one photograph is looked at on."
 
   use PluteusWeb, :html
 
@@ -22,24 +12,11 @@ defmodule PluteusWeb.Surfaces.Viewer do
   attr :category, :string, required: true
   attr :borne, :any, required: true
 
-  attr :viewed, :map,
-    required: true,
-    doc: """
-    The picture at its widest width with the state it is in, and the graded widths held of
-    it, each a registry profile; nil where no file is held.
-    """
+  attr :viewed, :map, required: true, doc: "the picture, its widths, or nil with no file"
 
   attr :facts, :list, required: true
 
-  attr :place, :map,
-    required: true,
-    doc: """
-    Where the photograph was taken: each place of capture said by its names and those of
-    the places containing it, whether a tool or a person put it there, and the decision
-    that put it there where one can be undone; the field's state where no place is
-    recorded; the finer places proposed and not yet decided; and the places the household
-    has said it was not taken in.
-    """
+  attr :place, :map, required: true, doc: "where the photograph was taken"
 
   def surface(assigns) do
     assigns = assign(assigns, :reserved, reserved(assigns.borne, assigns.category))
@@ -122,7 +99,6 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  # The graded widths held. A browser takes the one its own pixels and density ask for.
   defp srcset(borne, widths) do
     Enum.map_join(widths, ", ", fn profile ->
       "#{~p"/manifestations/#{borne}/presentation/#{profile["name"]}"} #{profile["width"]}w"
@@ -240,8 +216,6 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  # [spec-10] §7: each name takes its direction from itself, so a right-to-left name in a
-  # list of left-to-right ones is not reordered with its neighbours.
   attr :said, :list, required: true
 
   defp names(assigns) do
@@ -250,7 +224,6 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  # [spec-10] §15.3: whether a tool or a person put the place there is visible beside it.
   defp who_said(:automatic), do: "Matched from the photograph's own location"
   defp who_said(:local), do: "Confirmed by the household"
 
