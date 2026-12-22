@@ -152,7 +152,7 @@ defmodule PluteusWeb.Surfaces.Player do
             id="player-unkept"
             class="text-body-sm text-on-surface-muted"
           >
-            This browser is not one of your devices, so where you stop is not kept.
+            Not enrolled · position not kept
           </p>
 
           <.delivery :if={match?({:ok, _ready}, @playable)} playable={@playable} />
@@ -186,7 +186,7 @@ defmodule PluteusWeb.Surfaces.Player do
         id="player-resume-said"
         class="text-body-sm text-on-surface-muted"
         phx-no-format
-      >You stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.position)}</span>, on {Calendar.strftime(@stopped.at, "%-d %B %Y")} {on(@stopped.on)}<span :if={@extent}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@extent - @stopped.position, 0))}</span> left</span><span :if={@stopped.was_at}>. This browser had reached <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.was_at)}</span></span></p>
+      >Stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.position)}</span>, {Calendar.strftime(@stopped.at, "%-d %B %Y")} {on(@stopped.on)}<span :if={@extent}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@extent - @stopped.position, 0))}</span> left</span><span :if={@stopped.was_at}> · this browser reached <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.was_at)}</span></span></p>
 
       <.button
         :if={@stopped.was_at}
@@ -439,7 +439,7 @@ defmodule PluteusWeb.Surfaces.Player do
           id="player-shown-heading"
           class="mb-2 text-caption uppercase tracking-wide text-on-surface-muted"
         >
-          Subtitles are shown
+          Subtitle preferences
         </h2>
         <div class="flex flex-col gap-4">
           <div class="flex flex-col gap-2">
@@ -595,8 +595,7 @@ defmodule PluteusWeb.Surfaces.Player do
     end
   end
 
-  # What the switch comes to for this holding: why subtitles are shown or are not, where the
-  # switch itself does not say it.
+  # What the switch comes to for this holding, where the switch itself does not say it.
   defp shown_said(%{shown: {:hidden, :off}}, _preferences), do: nil
   defp shown_said(%{shown: {:hidden, :nothing}, tracks: []}, _preferences), do: nil
 
@@ -604,21 +603,21 @@ defmodule PluteusWeb.Surfaces.Player do
     language = preferences["subtitle_language"]
 
     if Enum.any?(subtitles.tracks, &Subtitles.showable?/1),
-      do: "None are shown, because none here are in #{Languages.name(language)}.",
-      else: "None are shown, because none here can be."
+      do: "None in #{Languages.name(language)}",
+      else: "None showable"
   end
 
   defp shown_said(%{shown: {:hidden, :unknown}}, _preferences),
-    do: "None are shown, because nothing records which language the audio is in."
+    do: "Off · audio language unknown"
 
   defp shown_said(%{shown: {:hidden, :familiar}, audio: audio}, _preferences),
-    do: "None are shown, because the audio is in #{Languages.name(audio)}."
+    do: "Off · audio in #{Languages.name(audio)}"
 
   defp shown_said(%{in_use: %{state: :unread}}, _preferences),
-    do: "They are shown once they have been read from the file."
+    do: "Reading from the file"
 
   defp shown_said(%{shown: {:shown, :foreign}, audio: audio}, _preferences),
-    do: "They are shown, because the audio is in #{Languages.name(audio)}."
+    do: "On · audio in #{Languages.name(audio)}"
 
   defp shown_said(%{shown: {:shown, :on}}, _preferences), do: nil
 
@@ -641,7 +640,7 @@ defmodule PluteusWeb.Surfaces.Player do
     do: Enum.join([spoken(track) | Surfaces.audio_kinds_of(track.disposition)], " · ")
 
   # A language nothing recorded is said as that. Languages are not inferred (spec-01 §7.2).
-  defp spoken(%{language: nil}), do: "A language nothing recorded"
+  defp spoken(%{language: nil}), do: "Language not recorded"
   defp spoken(%{language: language}), do: Languages.name(language)
 
   # The title tells apart two tracks in one language, as does the count of lines: a track
@@ -680,7 +679,7 @@ defmodule PluteusWeb.Surfaces.Player do
   defp read({:held, cues}), do: "#{Words.figures(cues)} lines"
   defp read(:unread), do: "being read from the file"
   defp read(:failed), do: "could not be read from the file"
-  defp read(:pictures), do: "image-based, so it cannot be searched or shown here"
+  defp read(:pictures), do: "image-based · cannot be searched or shown"
 
   # The end of the region where the holding is carried by part of a larger medium, and
   # of the whole otherwise.
@@ -710,10 +709,10 @@ defmodule PluteusWeb.Surfaces.Player do
   Codes 1 to 4 are the ones a media element defines. Any other says only that it stopped.
   """
   @spec refusal(integer() | nil) :: String.t()
-  def refusal(1), do: "Playing this was stopped before it finished."
-  def refusal(2), do: "The bytes stopped arriving part way through."
-  def refusal(3), do: "This browser could not decode what was sent."
-  def refusal(4), do: "This browser does not play what this is held as."
+  def refusal(1), do: "Stopped before it finished"
+  def refusal(2), do: "Bytes stopped arriving part way through"
+  def refusal(3), do: "Not decodable by this browser"
+  def refusal(4), do: "Format not played by this browser"
 
-  def refusal(_undefined), do: "This browser stopped playing it."
+  def refusal(_undefined), do: "Stopped by this browser"
 end
