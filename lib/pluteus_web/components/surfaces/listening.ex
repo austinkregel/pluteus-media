@@ -273,13 +273,13 @@ defmodule PluteusWeb.Surfaces.Listening do
       </div>
 
       <%!-- Written compactly and kept from the formatter: a line break beside the
-            position is a space before the comma that follows it. --%>
+            position is a space before what follows it. --%>
       <p
         :if={@reading.stopped}
         id="listening-stopped"
         class="text-body-sm text-on-surface-muted"
         phx-no-format
-      >You stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@reading.stopped.position_ms)}</span>{in_chapter(@chapters, @at)}, on {Calendar.strftime(@reading.stopped.at, "%-d %B %Y")} {on(@reading.stopped.on)}<span :if={@length_ms}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@length_ms - @reading.stopped.position_ms, 0))}</span> left</span></p>
+      >Stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@reading.stopped.position_ms)}</span>{in_chapter(@chapters, @at)} · {Calendar.strftime(@reading.stopped.at, "%-d %B %Y")} {on(@reading.stopped.on)}<span :if={@length_ms}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@length_ms - @reading.stopped.position_ms, 0))}</span> left</span></p>
     </div>
     """
   end
@@ -297,7 +297,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp in_chapter(_chapters, nil), do: ""
 
   defp in_chapter(chapters, at),
-    do: ", in chapter #{Words.isolated(Enum.at(chapters, at).name)}"
+    do: " in chapter #{Words.isolated(Enum.at(chapters, at).name)}"
 
   defp on(:this), do: "on this browser"
   defp on(label), do: "on #{label}"
