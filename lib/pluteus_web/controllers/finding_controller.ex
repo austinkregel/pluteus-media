@@ -1,8 +1,5 @@
 defmodule PluteusWeb.FindingController do
-  @moduledoc """
-  What the deployment's stages could not do, or would not guess about
-  (spec-04 §9), for a member to see and clear (spec-07 §4.1).
-  """
+  @moduledoc "The findings the deployment's stages raised, for a member to see and clear."
 
   use PluteusWeb, :controller
 
