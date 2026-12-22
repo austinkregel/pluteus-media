@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.KeyBooks do
-  @moduledoc """
-  One pass of spec-05 §7's key stage for books: every placed text holding with no current
-  Open Library match record has the ISBN it carries read and recorded.
-  """
+  @moduledoc "One pass of the key stage for books."
 
   use Oban.Worker,
     queue: :matching,
