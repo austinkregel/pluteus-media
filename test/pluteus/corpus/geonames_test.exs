@@ -324,10 +324,11 @@ defmodule Pluteus.Corpus.GeonamesTest do
       assert Corpus.current(@corpus).id == later.id
     end
 
-    test "§9.7 criterion 31 the nearest populated place to a coordinate is answered from the index", %{
-      files: files,
-      origin: origin
-    } do
+    test "§9.7 criterion 31 the nearest populated place to a coordinate is answered from the index",
+         %{
+           files: files,
+           origin: origin
+         } do
       publish(
         files,
         "one",
