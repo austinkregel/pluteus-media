@@ -1,15 +1,4 @@
-"""The analysing sidecar (spec-04 §8.2, §8.3).
-
-It measures constant-Q chroma and the key and mode estimated from it, beat and
-onset tracking, and an acoustic fingerprint. It describes itself without
-analysing anything, analyses one input per request, returns measurements by
-name, and writes nothing. It holds no database credentials, reads storage
-through a read-only mount, and refuses a path outside its roots.
-
-A request it can never satisfy, such as a path outside its roots or bytes that
-do not decode, is answered 422, which the deployment records as a permanent
-failure. Anything else that goes wrong is answered 500, which it retries.
-"""
+"""Audio analysis service: chroma, key, rhythm and fingerprint measurements."""
 
 import json
 import os
@@ -27,7 +16,6 @@ SCHEMA_VERSION = 1
 SAMPLE_RATE = 22_050
 PITCH_CLASSES = ["c", "c_sharp", "d", "d_sharp", "e", "f", "f_sharp", "g", "g_sharp", "a", "a_sharp", "b"]
 
-# Krumhansl and Kessler's key profiles, from C.
 MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
 MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
 
