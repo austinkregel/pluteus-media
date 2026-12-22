@@ -76,15 +76,11 @@ defmodule PluteusWeb.Surfaces.Pages do
     """
   end
 
-  # Why there is no page to turn to, which is three different facts: the household holds
-  # no file for this, it holds one and nothing has counted what is in it, or it counted
-  # and found none.
-  defp nothing(nil, _pages), do: "No file is held for this, so there is no page to turn to."
-
-  defp nothing(_borne, nil),
-    do: "Nothing has counted the pages of this, so there is no page to turn to."
-
-  defp nothing(_borne, 0), do: "No pages were counted in this, so there is nothing to turn to."
+  # Three different facts: the household holds no file for this, it holds one and nothing
+  # has counted what is in it, or it counted and found none.
+  defp nothing(nil, _pages), do: "No file"
+  defp nothing(_borne, nil), do: "Pages not counted"
+  defp nothing(_borne, 0), do: "No pages"
 
   attr :shown, :any, required: true
   attr :name, :string, required: true
@@ -146,7 +142,7 @@ defmodule PluteusWeb.Surfaces.Pages do
       ]}
     >
       <p class="text-body-md text-on-surface-strong">
-        This page could not be read from the file.
+        Page unreadable
       </p>
       <p id="page-absent-why" class="text-body-md text-on-surface-muted">{@said.happened}</p>
       <p id="page-absent-remedy" class="text-body-sm text-on-surface-muted">
@@ -158,8 +154,8 @@ defmodule PluteusWeb.Surfaces.Pages do
 
   # §5.2's absences other than a failure, said about the page. A clause each, with no
   # catch-all.
-  defp missing("not_held"), do: "No file is held for this, so there is no page to show."
-  defp missing("not_yet_examined"), do: "This page is being made."
+  defp missing("not_held"), do: "No file"
+  defp missing("not_yet_examined"), do: "Not made yet"
 
   # Every width of this page that is held, so a browser on a narrow screen takes a
   # narrow one. Only the widths that are there: a browser offered one that is not yet
