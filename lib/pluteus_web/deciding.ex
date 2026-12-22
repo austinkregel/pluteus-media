@@ -22,7 +22,6 @@ defmodule PluteusWeb.Deciding do
   alias Pluteus.Actor
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
-  alias Pluteus.Music.SongPage
   alias Pluteus.Repo
   alias PluteusWeb.Pairs
   alias PluteusWeb.Words
@@ -144,16 +143,12 @@ defmodule PluteusWeb.Deciding do
   defp decision(_decided, id, level, {kept, _other}, principal),
     do: Dedup.redecide(id, level, principal, kept: kept.id)
 
-  # Says what a decision did, and where to look. A song's page carries "Not right?" for a
-  # decision that made two recordings one song.
+  # Says what a decision did, and where to look.
   defp notice(%{kind: :agents} = card, :distinct, nil) do
     [left, right] = card.halves
 
     %{
-      said:
-        "You decided #{Words.isolated(left.name)} and #{Words.isolated(right.name)} are not " <>
-          "the same. " <>
-          "Nothing will join them again unless someone decides otherwise.",
+      said: "#{Words.isolated(left.name)} and #{Words.isolated(right.name)} · not the same",
       at: nil,
       opened: nil
     }
@@ -163,9 +158,7 @@ defmodule PluteusWeb.Deciding do
     noun = card.words.noun
 
     %{
-      said:
-        "You decided #{Words.isolated(other.name)} is the same #{noun} as " <>
-          "#{Words.isolated(kept.name)}.",
+      said: "#{Words.isolated(other.name)} · same #{noun} as #{Words.isolated(kept.name)}",
       at: kept.at,
       opened: "Open the #{noun}"
     }
@@ -174,31 +167,19 @@ defmodule PluteusWeb.Deciding do
   defp notice(card, :distinct, nil) do
     [left, right] = card.halves
 
-    %{
-      said:
-        "You decided #{left.label} and #{right.label} are not the same. " <>
-          "Nothing will join them again unless someone decides otherwise.",
-      at: nil,
-      opened: nil
-    }
+    %{said: "#{left.label} and #{right.label} · not the same", at: nil, opened: nil}
   end
 
   defp notice(card, level, {kept, other}) do
     noun = Pairs.noun(card, level)
-    work = card.words.nouns.work
 
     # The kept half's own work is the one the decision leaves standing.
     survivor = kept.own_work_id
 
-    changed =
-      if (level == :same_work and survivor) && SongPage.drawn?(survivor),
-        do: " Not right? on the #{work} changes it.",
-        else: ""
-
     %{
-      said: "You decided #{other.label} is the same #{noun} as #{kept.label}.#{changed}",
+      said: "#{other.label} · same #{noun} as #{kept.label}",
       at: survivor && ~p"/works/#{survivor}",
-      opened: "Open the #{work}"
+      opened: "Open the #{card.words.nouns.work}"
     }
   end
 
@@ -249,7 +230,7 @@ defmodule PluteusWeb.Deciding do
           checked={@deciding.level == :same_agent}
           disabled={Map.has_key?(@level, :refused)}
           label={@level.label}
-          said={if @level[:said], do: Enum.join(@level.said, " "), else: @level.refused <> "."}
+          said={if @level[:said], do: Enum.join(@level.said, " "), else: @level.refused}
         />
 
         <.choice
@@ -258,11 +239,11 @@ defmodule PluteusWeb.Deciding do
           value={:distinct}
           checked={@deciding.level == :distinct}
           label="Not the same"
-          said="The two are separated again, exactly as they were before they were joined, and nothing joins them again unless someone decides otherwise."
+          said="Separates the two again."
         />
 
         <p :if={@refused?} id={"refused-#{@card.id}"} class="text-body-sm text-on-surface-muted">
-          {@level.refused}.
+          {@level.refused}
         </p>
       </fieldset>
 
@@ -284,7 +265,7 @@ defmodule PluteusWeb.Deciding do
           id={"refused-#{@card.id}"}
           class="text-body-sm text-on-surface-muted"
         >
-          {@level.refused}.
+          {@level.refused}
         </p>
       </div>
 
@@ -343,11 +324,11 @@ defmodule PluteusWeb.Deciding do
           id={"decide-why-#{@card.id}"}
           class="text-body-sm text-on-surface-muted"
         >
-          Choose whether they are one first.
+          Needs a choice
         </p>
 
         <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} Not right? on the {@card.words.noun} changes it while the recycle bin holds what it emptied, for {Pairs.window_days()} days.
+          {recorded_against(@principal_name)} · what it empties stays {Pairs.window_days()} days in the recycle bin
         </p>
       </div>
     </form>
@@ -392,7 +373,7 @@ defmodule PluteusWeb.Deciding do
           value={:distinct}
           checked={@deciding.level == :distinct}
           label="Not the same"
-          said="The two are separated again, exactly as they were before they were joined, and nothing joins them again unless someone decides otherwise."
+          said="Separates the two again."
         />
       </fieldset>
 
@@ -445,11 +426,11 @@ defmodule PluteusWeb.Deciding do
           id={"decide-why-#{@card.id}"}
           class="text-body-sm text-on-surface-muted"
         >
-          Choose what they are first.
+          Needs a choice
         </p>
 
         <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} The recycle bin holds what a decision empties for {Pairs.window_days()} days.
+          {recorded_against(@principal_name)} · what it empties stays {Pairs.window_days()} days in the recycle bin
         </p>
       </div>
     </form>
@@ -465,8 +446,8 @@ defmodule PluteusWeb.Deciding do
     "Decide: " <> Words.lowercased(label)
   end
 
-  defp recorded_against(nil), do: "Recorded against a principal with no person of its own."
+  defp recorded_against(nil), do: "Recorded against a principal with no person of its own"
 
   defp recorded_against(name) when is_binary(name),
-    do: "Recorded against #{Words.isolated(name)}."
+    do: "Recorded against #{Words.isolated(name)}"
 end
