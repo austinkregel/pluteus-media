@@ -29,7 +29,7 @@ defmodule PluteusWeb.SameTrackTest do
     }
   end
 
-  describe "spec-03 §8.3. A song's page raises the pair" do
+  describe "spec-10 §15.4 spec-03 §8.3. A song's page raises the pair" do
     test "the finder offers another song's track and not this one's own",
          %{conn: conn, song: song, track: track, other_track: other_track} do
       live = opened(conn, song)
