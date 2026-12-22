@@ -39,7 +39,6 @@
     }
   },
   "vocabularies": {
-    "for": "The attributes whose values are a closed set, with the values spec-01 §6.5 defines. An attribute absent here takes any value: a key or a language is not a list this deployment could close.",
     "performance": ["studio", "live", "demo", "remix", "alternate", "cover"]
   },
   "of_category": {
