@@ -1,36 +1,11 @@
 defmodule Pluteus.Design.Faces do
-  @moduledoc """
-  The self-hosted faces: where they come from, what is kept of them, and where the
-  vendored files live (Annex A.3.5).
+  @moduledoc "The self-hosted faces, their kept codepoints and axes, and where their files live."
 
-  The vendor task writes the files, the stylesheet build emits their `@font-face` rules,
-  and `PluteusWeb.Notices` states their licences.
-
-  **Subsetting** (A.3.5). The coverage here is Latin: over this library's 9586 names
-  there are 77 distinct codepoints, 76 of them Basic Latin and the other a right single
-  quote.
-
-  A name outside that subset is still displayed. It falls to the chain in
-  `sys.type.family.*` (spec-10 §7).
-
-  **Only the axes a property can reach are kept.** A.3.5 sets weight with the weight
-  property, not raw variation settings. `wght` and `opsz` are kept, and every other axis
-  is instanced away at its default.
-  """
-
-  @doc """
-  Where the vendored faces live.
-  """
+  @doc "Where the vendored faces live."
   @spec root() :: Path.t()
   def root, do: Application.app_dir(:pluteus, "priv/fonts")
 
-  @doc """
-  Each face: the family a stylesheet names it by, the upstream it is pinned to, the axes
-  kept, and the `sys.type.family` role it serves.
-
-  `subset` is the family's own: the interface face carries every name in the catalogue,
-  and the reading face carries long-form text and a scan's transcript.
-  """
+  @doc "Each face: its family, pinned upstream, kept axes, role and subset."
   @spec all() :: [map()]
   def all do
     [
@@ -62,32 +37,19 @@ defmodule Pluteus.Design.Faces do
     ]
   end
 
-  @doc """
-  The vendored file a face is served from, relative to `root/0`.
-  """
+  @doc "The vendored file a face is served from, relative to root/0."
   @spec file(map()) :: String.t()
   def file(%{id: id}), do: "#{id}.woff2"
 
-  @doc """
-  Every face's file name, which is what the endpoint serves under `/fonts`.
-  """
+  @doc "Every face's file name."
   @spec files() :: [String.t()]
   def files, do: Enum.map(all(), &file/1)
 
-  @doc """
-  The path a stylesheet fetches a face from.
-
-  Served by the endpoint's static plug under `/fonts`, not from the file's place on disk.
-  """
+  @doc "The path a stylesheet fetches a face from."
   @spec served(map()) :: String.t()
   def served(face), do: "/fonts/#{file(face)}"
 
-  @doc """
-  The codepoints kept, as `pyftsubset` takes them.
-
-  The two ranges Google Fonts publishes as `latin` and `latin-ext`, unioned. This keeps
-  accented European names without reaching a second script.
-  """
+  @doc "The codepoints kept, as pyftsubset takes them."
   @spec latin() :: String.t()
   def latin do
     Enum.join(
@@ -103,27 +65,13 @@ defmodule Pluteus.Design.Faces do
     )
   end
 
-  @doc """
-  What the vendor task recorded: each face's own axis ranges, vertical metrics and glyph
-  advances, read from the vendored file.
-
-  The stylesheet's `font-weight` range, its optical-size range and the fallback's metric
-  overrides come from this.
-
-  The advances are what A.3.4's measure is counted from: `ch` is the zero glyph's
-  advance. Re-vendoring re-measures them.
-  """
+  @doc "What the vendor task recorded for each face, read from the vendored file."
   @spec manifest() :: map()
   def manifest do
     root() |> Path.join("SOURCES.json") |> File.read!() |> Jason.decode!()
   end
 
-  @doc """
-  About how many characters of prose a measure of `ch` holds in a reading face, as A.3.4
-  counts it: the zero's advance against the mean advance of the prose sample the vendor
-  task measured. In the monospaced face every character is the zero's width, so the
-  count is the measure itself.
-  """
+  @doc "About how many characters of prose a measure of ch holds in a face."
   @spec prose_characters(number(), String.t()) :: pos_integer()
   def prose_characters(measure, "mono"), do: round(measure)
 
@@ -137,30 +85,19 @@ defmodule Pluteus.Design.Faces do
     round(measure * zero / (advance / characters))
   end
 
-  @doc """
-  The vendored licence file for a face, relative to `root/0`.
-
-  Each face's licence is vendored beside it, so the notice travels with the copies
-  (A.8.1), and `PluteusWeb.Notices` states it. The name is prefixed with the face's id.
-  """
+  @doc "The vendored licence file for a face, relative to root/0."
   @spec licence_file(map()) :: String.t()
   def licence_file(%{id: id, licence: licence}), do: "#{id}-#{Path.basename(licence)}"
 
-  @doc """
-  The path a face's vendored licence is read from.
-  """
+  @doc "The path a face's vendored licence is read from."
   @spec licence_path(map()) :: Path.t()
   def licence_path(face), do: Path.join(root(), licence_file(face))
 
-  @doc """
-  The upstream a face is vendored from.
-  """
+  @doc "The upstream a face is vendored from."
   @spec repository_url(map()) :: String.t()
   def repository_url(%{repository: repository}), do: "https://github.com/#{repository}"
 
-  @doc """
-  What a role's face is for, in the words a notice states it in.
-  """
+  @doc "What a role's face is for, in the words a notice states it in."
   @spec role_name(map()) :: String.t()
   def role_name(%{role: "sans"}), do: "interface face"
   def role_name(%{role: "serif"}), do: "reading face"
