@@ -378,8 +378,8 @@ defmodule PluteusWeb.Pairs do
        when level in @levels do
     noun = Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))
 
-    "#{left.label} and #{right.label} carry one #{noun}'s identifier, so they are now one " <>
-      "#{noun}. What that emptied is in the recycle bin."
+    "#{left.label} and #{right.label} carry one #{noun}'s identifier · one #{noun} now · " <>
+      "what that emptied is in the recycle bin"
   end
 
   # A pair a person decided.
@@ -391,9 +391,7 @@ defmodule PluteusWeb.Pairs do
   end
 
   defp happened(%Candidate{decision: :distinct, signal: :matching}, [left, right], _words),
-    do:
-      "Matching joined #{left.label} and #{right.label}, and someone has since decided " <>
-        "they are not the same."
+    do: "Matching joined #{left.label} and #{right.label} · since decided not the same"
 
   defp described(level, plan, kept, other, words) do
     said = Surfaces.sameness_said()
@@ -455,33 +453,31 @@ defmodule PluteusWeb.Pairs do
 
   # Words for each reason deciding gives. A reason with no clause raises.
   defp refused(:kept_is_no_holding, kept, _other, _words),
-    do: "#{kept.label} is an edition rather than a file, so there is no file to hold twice."
+    do: "#{kept.label} is an edition, not a file"
 
   defp refused(:other_is_no_holding, _kept, other, _words),
-    do: "#{other.label} is an edition rather than a file, so there is no file to hold twice."
+    do: "#{other.label} is an edition, not a file"
 
   defp refused(:already_one_manifestation, _kept, _other, words),
-    do: "They are already one #{words.nouns.manifestation}."
+    do: "Already one #{words.nouns.manifestation}"
 
   defp refused(:already_one_expression, _kept, _other, words),
-    do: "They are already one #{words.nouns.expression}."
+    do: "Already one #{words.nouns.expression}"
 
   defp refused(:kept_embodies_no_expression, kept, _other, words),
-    do: "#{kept.label} is not a #{words.nouns.expression} of anything yet."
+    do: "#{kept.label} is not yet a #{words.nouns.expression} of anything"
 
   defp refused(:other_embodies_no_expression, _kept, other, words),
-    do: "#{other.label} is not a #{words.nouns.expression} of anything yet."
+    do: "#{other.label} is not yet a #{words.nouns.expression} of anything"
 
   defp refused(:kept_embodies_several_expressions, kept, _other, words),
-    do:
-      "#{kept.label} holds several #{words.expressions}, so which one this would be is not said."
+    do: "#{kept.label} holds several #{words.expressions}"
 
   defp refused(:other_embodies_several_expressions, _kept, other, words),
-    do:
-      "#{other.label} holds several #{words.expressions}, so which one this would be is not said."
+    do: "#{other.label} holds several #{words.expressions}"
 
   defp refused(:kept_realizes_several_works, kept, _other, words),
-    do: "#{kept.label} is more than one #{words.nouns.work}, so which it would join is not said."
+    do: "#{kept.label} is more than one #{words.nouns.work}"
 
   defp fill(sentence, values) do
     Regex.replace(~r/\{([a-z]+)\}/, sentence, fn whole, key ->
