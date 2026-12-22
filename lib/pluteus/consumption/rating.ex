@@ -1,7 +1,5 @@
 defmodule Pluteus.Consumption.Rating do
-  @moduledoc """
-  A principal's rating of a res, one to five.
-  """
+  @moduledoc "A principal's rating of a res, one to five."
 
   use Ecto.Schema
 
