@@ -1,29 +1,5 @@
 defmodule PluteusWeb.Subsonic.Authenticate do
-  @moduledoc """
-  Authenticates a request on the OpenSubsonic surface by app password
-  (spec-07 §3.2, §6.1).
-
-  The request must first have come through the proxy; nothing else about it is
-  read until then. A client asking for a protocol newer than this server speaks
-  is answered 30 before its credential is read.
-
-  An app password is accepted in each place the protocol has for one:
-
-  - in an `X-API-Key` header, where anything else the client sent to authenticate
-    with is ignored, since some clients cannot leave those fields empty;
-  - as `apiKey`, with no username beside it;
-  - as `p` with the username as `u`, written out or in hexadecimal after `enc:`;
-  - as `t`, which is `md5(password + salt)`, with the salt as `s` and the username
-    as `u`.
-
-  Two of them at once answer error 43 and none of them error 10. A key that is no
-  app password answers 44, and a username and app password that do not belong
-  together answer 40, which clients take as the cue to ask for them again. A
-  revoked app password, and one whose principal is retired, answer the same.
-
-  `getOpenSubsonicExtensions` is answered to a client that has not signed in, and
-  any credential sent with it is not read.
-  """
+  @moduledoc "Authenticates an OpenSubsonic request by app password."
 
   @behaviour Plug
 
@@ -34,7 +10,6 @@ defmodule PluteusWeb.Subsonic.Authenticate do
   alias PluteusWeb.Problem
   alias PluteusWeb.Subsonic.Response
 
-  # The protocol has a client read this before it signs in, to learn how it may.
   @public ~w(getOpenSubsonicExtensions getOpenSubsonicExtensions.view)
 
   @impl Plug
@@ -63,8 +38,6 @@ defmodule PluteusWeb.Subsonic.Authenticate do
 
   defp admit(conn), do: authenticate(conn, credential(conn))
 
-  # spec-07 §6.8: a client asking for a version this server does not speak is
-  # answered 30, which names the server as the one that must upgrade.
   defp protocol(nil), do: :ok
 
   defp protocol(asked) do
@@ -112,8 +85,6 @@ defmodule PluteusWeb.Subsonic.Authenticate do
   defp offered(%{"t" => _}), do: missing("u")
   defp offered(_params), do: missing("u")
 
-  # A value after `enc:` that is not hexadecimal is taken as written, since a password
-  # may begin with those characters.
   defp written_out("enc:" <> hexadecimal = password) do
     case Base.decode16(hexadecimal, case: :mixed) do
       {:ok, written} -> written
@@ -143,9 +114,6 @@ defmodule PluteusWeb.Subsonic.Authenticate do
     end
   end
 
-  # An app password names one credential, and the request acts as that credential's
-  # principal and no other (spec-07 §3.3). What the request may do is recorded on the
-  # credential (spec-06 §4.2).
   defp acting_as(conn, %{principal: principal, device: device, credential: credential}) do
     conn
     |> assign(:principal, principal)
