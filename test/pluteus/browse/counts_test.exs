@@ -1,9 +1,5 @@
 defmodule Pluteus.Browse.CountsTest do
-  @moduledoc """
-  Criterion 23: every facet value carries a count computed against the current query.
-
-  Every count here is checked against what selecting it leaves the surface holding (§9.3).
-  """
+  @moduledoc "Facet counts: each value's count is what selecting it leaves held."
 
   use Pluteus.DataCase, async: true
 
@@ -29,8 +25,6 @@ defmodule Pluteus.Browse.CountsTest do
     end
 
     test "with a value selected on the same axis, each count is still what it gives" do
-      # Selecting a second value on an axis widens it, so the count exceeds what is
-      # currently held.
       assert_counts_hold(%{"category" => "photograph"})
     end
 
@@ -48,8 +42,6 @@ defmodule Pluteus.Browse.CountsTest do
     end
 
     test "a value on another axis is unaffected by what this axis carries" do
-      # Conjunctive across axes: narrowing by category must not change what the
-      # category axis offers for a value it does not carry.
       bare = counts_for(%{})
       narrowed = counts_for(%{"category" => "photograph"})
 
@@ -84,9 +76,6 @@ defmodule Pluteus.Browse.CountsTest do
     end
 
     test "a holding issued in two decades is not counted into the surface twice" do
-      # The case the arithmetic has to get right: a work already held under a selected
-      # decade must add nothing under another, or the count would promise a holding that
-      # selecting it does not gain.
       both = work("scan")
       issued(both, "1959")
       issued(both, "1964")
@@ -115,8 +104,6 @@ defmodule Pluteus.Browse.CountsTest do
 
     test "a holding credited to two people is not counted into the surface twice",
          %{miles: miles} do
-      # A work carries as many credits as it names, so this is the multi-valued case
-      # again: already held under one, it must add nothing under the other.
       both = work("album")
       credited(both, "Miles Davis")
       credited(both, "Bill Evans")
@@ -135,7 +122,6 @@ defmodule Pluteus.Browse.CountsTest do
     test "every holding is some decade or Undated, and the counts say what each leaves" do
       counted = decades(%{})
 
-      # Seven holdings, one dated: the rest are the absence, not missing from the axis.
       assert counted["1950s"] == 1
       assert counted["none"] == 6
 
@@ -223,7 +209,6 @@ defmodule Pluteus.Browse.CountsTest do
     end
 
     test "an inert axis says nothing records it, not that nothing is held" do
-      # The reason's subject is the holdings.
       {:ok, query} = Query.parse("everything", %{})
 
       for axis <- Surfaces.facets() -- Entries.narrowable_axes() do
@@ -235,13 +220,8 @@ defmodule Pluteus.Browse.CountsTest do
     end
   end
 
-  # Every axis answered for, against how many the query holds as it stands. That figure
-  # is counted independently of the answer, so each count is checked against a separate
-  # total.
   defp facets_for(query), do: Counts.for_query(query, Entries.count(query))
 
-  # The whole of criterion 23: for every value offered, select it and confirm the
-  # surface holds exactly what the count advertised.
   defp assert_counts_hold(params), do: assert_counts_hold("category", params)
 
   defp assert_counts_hold(axis, params) do
