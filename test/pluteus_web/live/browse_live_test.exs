@@ -1,11 +1,5 @@
 defmodule PluteusWeb.BrowseLiveTest do
-  @moduledoc """
-  The first rendered browse mode (spec-10 §9.2, §9.3, §14.1, §17.3).
-
-  The surface's own arithmetic is asserted in `Pluteus.BrowseTest` and the modules under
-  it. On the page, the counts are shown. An axis that cannot answer says why. Every mode is
-  a link to its surface. Everything in the rail is reachable at phone width.
-  """
+  @moduledoc "The browse modes as rendered: doors, counts, narrowing and reachability."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -38,8 +32,6 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§12.3. Reaching a holding does not tear down what is playing" do
-    # The player is a sticky child of the chrome, which survives a live navigation and not
-    # a page load. The assertion is on the link.
     test "a row reaches its holding by live navigation", %{conn: conn} do
       work = holding("television_series")
 
@@ -51,9 +43,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert to == "/works/#{work}"
     end
 
-    # Following the row here is a fresh request, not the socket message a browser sends.
-    # This covers that the row leads somewhere that renders. The session a navigation
-    # mounts from is asserted in `PluteusWeb.EntityLiveTest`.
     test "a holding reached that way answers for its own kind", %{conn: conn} do
       work = holding("television_series")
 
@@ -70,10 +59,6 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§12.1. A holding opens on the surface its category is presented on" do
-    # Opening a film on a page of facts about it, with the picture one more press away,
-    # presents it as though it were a document. The row goes where the category is
-    # presented, and only a category a page presents — a series listing its episodes —
-    # opens on the page.
     test "a row opens a moving image in the player, and a text in the reader",
          %{conn: conn} do
       video = named("A home video", "home_video")
@@ -147,8 +132,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "/everything?category=photograph"
     end
 
-    # §9.5: a surface states its order. Each door prints the count it is ordered on.
-    test "the doors stand in the order of the counts they carry", %{conn: conn} do
+    test "§9.5 the doors stand in the order of the counts they carry", %{conn: conn} do
       for _each <- 1..3, do: holding("photograph")
       holding("document")
 
@@ -161,7 +145,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     test "an empty catalogue says so rather than drawing an empty band", %{conn: conn} do
-      # Every band renders its empty state.
       {:ok, _live, html} = live(conn, ~p"/everything")
 
       assert html =~ "Nothing held"
@@ -179,10 +162,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "Narrowed by"
     end
 
-    # §12.1 gives each category one primary surface, and only three of them run a medium
-    # against a clock. A document is read, so a control offering to start it is offering
-    # something that does not exist.
-    test "a row offers to play what is played, and nothing for what is read",
+    test "§12.1 a row offers to play what is played, and nothing for what is read",
          %{conn: conn} do
       music = named("a song", "music_recording")
       document = named("a letter", "document")
@@ -195,8 +175,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, ~s|button[phx-value-res="#{document}"]|)
     end
 
-    # The bar beneath the page has no picture, so a film it carried would be heard and not
-    # seen.
     test "playing a film opens the player and starts it there, not in the bar",
          %{conn: conn} do
       film = named("Duck and Cover", "film")
@@ -209,8 +187,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert to == ~p"/works/#{film}/play?playing=true"
     end
 
-    # §12.1 puts a photograph on a grid. The tile leads to the viewer, not the entity page.
-    test "narrowing to a photograph renders a grid of tiles", %{conn: conn} do
+    test "§12.1 narrowing to a photograph renders a grid of tiles", %{conn: conn} do
       photo = named("A photograph", "photograph")
 
       {:ok, _live, html} = live(conn, ~p"/everything?category=photograph")
@@ -219,9 +196,9 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute html =~ ~s|href="/works/#{photo}"|
     end
 
-    # §12.1: a justified grid, where a tile takes the width its shape asks for. The shape is
-    # §20's figure for the category where nothing has measured the bytes (criterion 28).
-    test "a tile is as wide as the shape its box reserves", %{conn: conn} do
+    test "§12.1 a tile is as wide as the shape its box reserves (§20 criterion 28)", %{
+      conn: conn
+    } do
       for _each <- 1..3, do: named("A photograph", "photograph")
 
       {:ok, _live, html} = live(conn, ~p"/everything?category=photograph")
@@ -230,8 +207,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "aspect-ratio: 1.5"
     end
 
-    # Photographs and home video share one grid, told apart by glyph. Each tile opens where
-    # its own category is presented.
     test "photographs and home video are one grid, each tile opening where its kind is presented",
          %{conn: conn} do
       photo = named("A photograph", "photograph")
@@ -244,8 +219,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, "#row-#{video}")
     end
 
-    # §17.6: each entry carries its place in the rendered window and the size of the set.
-    test "each tile carries its position in what is shown and of how many there are",
+    test "§17.6 each tile carries its position in what is shown and of how many there are",
          %{conn: conn} do
       [first, second] = for name <- ["A", "B"], do: named("#{name} photograph", "photograph")
 
@@ -257,9 +231,9 @@ defmodule PluteusWeb.BrowseLiveTest do
       end
     end
 
-    # A.9.3: a tile carries its absence state. A date nothing records and a shape nothing
-    # measured are each said, under A.8.8's marker.
-    test "a tile says what it does not hold, under the marker for its state", %{conn: conn} do
+    test "A.9.3 A.8.8 a tile says what it does not hold, under the marker for its state", %{
+      conn: conn
+    } do
       photo = named("A photograph", "photograph")
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
@@ -269,8 +243,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#absent-on-#{photo} svg")
     end
 
-    # A surface headed with the mode's name while the rail says Photographs makes a
-    # person read the chips to learn what they are looking at.
     test "the surface is headed by what it is showing", %{conn: conn} do
       named("A photograph", "photograph")
       named("A letter", "document")
@@ -291,8 +263,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     test "an axis nothing narrows by is answered, not crashed into", %{conn: conn} do
-      # A surface that raised here would take the page down, and the client recovers
-      # from that by reloading onto the same address.
       holding("photograph")
 
       {:ok, _live, html} = live(conn, ~p"/everything?language=en")
@@ -319,14 +289,13 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute html =~ "Unfinished"
     end
 
-    test "each narrowing is a chip in the rail", %{conn: conn} do
+    test "A.9.3 each narrowing is a chip in the rail", %{conn: conn} do
       holding("document")
 
       {:ok, live, html} = live(conn, ~p"/everything?category=document")
 
       assert html =~ "Narrowed by"
 
-      # A.9.3: a facet chip is a button, named as the kind's tile is and carrying its glyph.
       assert has_element?(
                live,
                ~s|button#narrowed-category-document[aria-label="Remove the facet Documents"]|,
@@ -377,7 +346,6 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=document,photograph")
 
-      # Removing one value must leave the other narrowing in place, not drop the axis.
       live |> element("#narrowed-category-document") |> render_click()
       assert_patch(live, "/everything?category=photograph")
     end
@@ -413,11 +381,8 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#rows-none", "Nothing held matches all of these")
     end
 
-    test "a row whose kind nothing records says so where the kind would have gone",
+    test "§5.3 a row whose kind nothing records says so where the kind would have gone",
          %{conn: conn} do
-      # Rendering nothing there is the failure §5.3 names: a second line left blank is
-      # indistinguishable from one that did not render. The row is reached by decade,
-      # because a kind nothing recorded is a value no narrowing can name.
       dated(named("Blade Runner, commentary", nil), "1982")
 
       {:ok, _live, html} = live(conn, ~p"/everything?decade=1980s")
@@ -473,10 +438,8 @@ defmodule PluteusWeb.BrowseLiveTest do
                "Photographs"
              )
 
-      # A pressed value's count is what the surface holds now, which pressing it gave.
       assert has_element?(live, "#facet-category-scan", "1")
 
-      # What was chosen leads its group, though every other value's count is larger.
       [[first] | _rest] =
         Regex.scan(~r/<button[^>]*id="facet-category-([a-z_]+)"/, render(live),
           capture: :all_but_first
@@ -559,8 +522,6 @@ defmodule PluteusWeb.BrowseLiveTest do
 
     test "one with somewhere to go and nothing behind it is disabled and says why",
          %{conn: conn} do
-      # A live link onto an empty surface would be a control for an affordance that does
-      # not exist.
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, "button[disabled]", "Needs a decision")
@@ -605,7 +566,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     test "each shut door states the absence its own figure measures", %{conn: conn} do
-      # Four doors shut for four reasons. A single reason would tell three of them wrong.
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, "#door-nothing-you-have-looked-at-why", "Everything looked at")
@@ -650,7 +610,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#places-band-#{michigan}", "Michigan")
       assert has_element?(live, "#places-band-none", "No place recorded")
 
-      # Narrowing by the containing place holds what was made anywhere in it.
       {:ok, live, _html} = live(conn, ~p"/everything?#{[place: michigan]}")
 
       assert has_element?(live, "#select-#{photo}")
@@ -658,8 +617,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#narrowed-place-#{michigan}", "Michigan")
     end
 
-    # Who made something is answered by the people a holding credits. The holdings
-    # crediting nobody are not an answer.
     test "the holdings crediting nobody are not offered as a narrowing", %{conn: conn} do
       holding("photograph")
       credited = holding("album")
@@ -694,7 +651,6 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything")
 
-      # Every kind is in the document; the fifth is not drawn at phone width until asked for.
       assert has_element?(live, "#kinds li", "Films")
       assert has_element?(live, ~s|#kinds li.max-md\\:hidden|)
       assert has_element?(live, ~s|button#every-kind[aria-controls="kinds"]|, "Every kind")
@@ -740,18 +696,13 @@ defmodule PluteusWeb.BrowseLiveTest do
       end
     end
 
-    # The chrome names a mode and the surface parses that name against §20's own list, so
-    # a name only one of them knows is a link that refuses itself when pressed.
     test "every mode the chrome names is one the registry holds" do
       named = for {slug, _n, _g, _at} <- Chrome.modes(), do: slug
 
       assert Enum.sort(named) == Enum.sort(Surfaces.browse_modes())
     end
 
-    test "every mode is reachable at phone width too", %{conn: conn} do
-      # §9.2: nothing is reachable in the rail and not in the tab bar. Four tabs fit
-      # across a phone and there are seven modes, so this is what stops a mode quietly
-      # becoming unreachable below the rail's breakpoint.
+    test "§9.2 every mode is reachable at phone width too", %{conn: conn} do
       with_a_surface = for {slug, _n, _g, _at} <- Chrome.modes(), do: slug
       {across, more} = Chrome.tabs()
 
@@ -766,15 +717,12 @@ defmodule PluteusWeb.BrowseLiveTest do
         assert has_element?(live, ~s|nav[aria-label="Modes"] a#tab-#{slug}|)
       end
 
-      # The rest are behind More, which marks itself current where the mode is one of them.
       assert has_element?(live, "#tab-more summary", "More")
 
       {:ok, live, _html} = live(conn, ~p"/sets")
       assert has_element?(live, ~s|#tab-more a#tab-sets[aria-current="page"]|)
     end
 
-    # §9.2: a mode is a way of looking. Sets shows what gathers others, and the count beside
-    # it counts only those.
     test "Sets holds what gathers others, and says so", %{conn: conn} do
       release = a_release()
       letter = named("A letter", "document")
@@ -786,10 +734,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "of 1 holding"
     end
 
-    # §9.2: People are the agents a household's holdings credit. Pressing one opens the page
-    # about them.
     test "People lists the agents, each at its own address", %{conn: conn} do
-      # A credit is written by placement only, so this uses a placed release.
       MusicFixtures.library!()
 
       {:ok, _live, html} = live(conn, ~p"/people")
@@ -798,10 +743,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ ~s|href="/artists/|
     end
 
-    # §9.2: Places is places "as a list and as a map". The list is every place something
-    # was made in or within; the map draws the places of capture where the gazetteer the
-    # household holds puts them, and says how many it could not.
-    test "Places lists every place, and maps the places of capture the gazetteer positions",
+    test "§9.2 Places lists every place, and maps the places of capture the gazetteer positions",
          %{conn: conn} do
       {grand_rapids, michigan} = placed!(named("A photograph", "photograph"))
       positioned!(grand_rapids, 4_994_358, {42.96336, -85.66809})
@@ -827,7 +769,6 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       _nowhere = named("A third", "photograph")
 
-      # The address is a collection's too, so the page is what a request for HTML reaches.
       {:ok, live, _html} =
         conn |> Plug.Conn.put_req_header("accept", "text/html") |> live(~p"/places")
 
@@ -850,16 +791,13 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#places-none", "1 holding")
       assert render(live) =~ "with no place recorded"
 
-      # A place pressed is the holdings made there.
       live |> element("#places-list-#{grand_rapids}") |> render_click()
 
       assert render(live) =~ "A photograph"
       refute render(live) =~ "A third"
     end
 
-    # spec-07 §4.1: the address answers every place as the representation where the
-    # interface is not asked for, and the mode where it is.
-    test "the Places address answers the places themselves where no page is asked for",
+    test "spec-07 §4.1 the Places address answers the places themselves where no page is asked for",
          %{conn: conn} do
       {grand_rapids, _michigan} = placed!(named("A photograph", "photograph"))
 
@@ -884,9 +822,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
   end
 
-  # §17.6: a list is gone through by a control that depends on no scrolling, and each entry
-  # carries its place in the window and the size of the whole. The window is the address's,
-  # so a small one stated there stands in for sixty.
   describe "§17.6. A list is shown further by a control of its own" do
     test "the foot says how much is shown and offers the next step, which widens the window " <>
            "and focuses the first entry it brought",
@@ -903,7 +838,6 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(live, "#rows-further-said", "2 of 5 holdings shown")
       assert has_element?(live, "#position-of-#{second}", "2 of 2 shown, of 5 holdings")
 
-      # A step is sixty, or what is left where fewer are.
       assert has_element?(
                live,
                ~s|#rows-further-next[aria-describedby="rows-further-said"]|,
@@ -1010,8 +944,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     test "a device that has declared no surface is asked before anything renders" do
-      # §4.4: "the deployment asks before it renders. It does not choose." So an
-      # undeclared device gets the question, carrying where it was going.
       asked = get(through_proxy(build_conn(), a_subject()), ~p"/everything")
 
       assert redirected_to(asked) =~ "/surface"
@@ -1060,9 +992,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, "#{picture}-absent")
     end
 
-    # §11.3: a moving image is pictured by a frame of it, not by an image profile it has
-    # none of.
-    test "a moving image's tile is its key frame", %{conn: conn} do
+    test "§11.3 a moving image's tile is its key frame", %{conn: conn} do
       film =
         placed_from_inbox!(
           "home video/#{unique_prefix()}/birthday.mkv",
@@ -1080,8 +1010,6 @@ defmodule PluteusWeb.BrowseLiveTest do
                all_enqueued(worker: GeneratePresentationAsset)
     end
 
-    # A tool that tried and could not is a different fact from one that has not tried, and
-    # asking again would only fail again until a person clears the finding.
     test "a picture a tool could not make is said to have failed, and is not asked for",
          %{conn: conn} do
       photo = placed_from_inbox!("photos/#{unique_prefix()}/IMG_0002.png", media!(:png))
@@ -1109,8 +1037,6 @@ defmodule PluteusWeb.BrowseLiveTest do
 
   defp holding(category), do: named("a #{category}", category)
 
-  # Placed and normalized from the inbox, so the holding has bytes a picture can be made
-  # from; answered as its work.
   defp placed_from_inbox!(path, bytes) do
     inbox = inbox!()
     drop!(inbox, path, bytes)
@@ -1129,12 +1055,9 @@ defmodule PluteusWeb.BrowseLiveTest do
     manifestation.id
   end
 
-  # The door counts every pair still open, whoever raised it. This takes a principal of its
-  # own, not the one the proxy vouched for.
   defp an_open_candidate do
     {:ok, principal} = Principals.create_principal(%{role: "member"})
 
-    # A pair names two holdings, so the manifestation each letter is held as.
     [one, other] =
       for name <- ["a letter", "the same letter"] do
         [expression] = name |> named("document") |> Catalog.expressions_of()
@@ -1147,11 +1070,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     candidate
   end
 
-  # A nil category is what ingest leaves behind for a commentary stream: a work of its
-  # own embodied in the film's manifestation, which nothing categorizes.
-  # A release is a work whose expression gathers another's, which is the relation §9.2's
-  # Sets mode is a way of looking at. The track it gathers is not an entry of its own,
-  # which is what makes the mode's selection assertable from one pair.
   defp a_release do
     release = named("A release", "album")
     track = named("A track", "music_recording")
@@ -1174,8 +1092,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     work.id
   end
 
-  # Where the gazetteer the household holds says a place is, and the key placing one of
-  # the catalogue's places there.
   defp positioned!(place_id, geonameid, {latitude, longitude}) do
     Pluteus.Corpus.Repo.query!(
       """
@@ -1189,7 +1105,6 @@ defmodule PluteusWeb.BrowseLiveTest do
     Repo.insert!(%Pluteus.Matching.PlaceKey{geonameid: geonameid, place_id: place_id})
   end
 
-  # A work made in Grand Rapids, which is within Michigan.
   defp placed!(work_id) do
     Pluteus.Actor.as(Principals.system!().id, fn ->
       {:ok, %{res: michigan}} =
