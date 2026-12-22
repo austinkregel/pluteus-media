@@ -136,8 +136,7 @@ defmodule PluteusWeb.TransportLive do
         "bg-surface-raised"
       ]}
     >
-      This browser was enrolled as {@device} and that enrolment is revoked, so nothing
-      plays here and no position is recorded. Enrol it again from your devices.
+      Enrolment revoked · {@device}
     </p>
     """
   end
@@ -206,7 +205,7 @@ defmodule PluteusWeb.TransportLive do
     {:noreply,
      socket
      |> assign(:playing?, false)
-     |> put_flash(:playback, "This browser would not start playing: #{why}")}
+     |> put_flash(:playback, "Not started · #{why}")}
   end
 
   @impl Phoenix.LiveView
@@ -307,7 +306,7 @@ defmodule PluteusWeb.TransportLive do
 
       {:error, :current_outside_queue} ->
         socket
-        |> put_flash(:error, "That is no longer an entry of the queue.")
+        |> put_flash(:error, "No longer in the queue")
         |> showing()
     end
   end
