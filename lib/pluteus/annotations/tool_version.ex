@@ -1,12 +1,5 @@
 defmodule Pluteus.Annotations.ToolVersion do
-  @moduledoc """
-  One build of one deriving tool.
-
-  spec-02 §4.2: `version` distinguishes any two builds that could produce different numbers
-  for the same input. Its string carries no order. `sequence` supplies the order in which
-  this system first recorded each build. "Newer" in supersession and "before version X"
-  both mean it.
-  """
+  @moduledoc "One build of one deriving tool, ordered by when this system first recorded it."
 
   use Ecto.Schema
 
