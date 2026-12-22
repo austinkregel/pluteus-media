@@ -1,14 +1,5 @@
 defmodule PluteusWeb.Browser.NoticesTest do
-  @moduledoc """
-  Reaching the third-party notices keeps what is playing (spec-10 §12.3, Annex A.8.1).
-
-  The player is a sticky child of the chrome, which survives a live navigation and
-  nothing else. Whether the link is a live navigation is covered in
-  `PluteusWeb.NoticesLiveTest`; what only a browser shows is the medium itself still
-  playing in the same document once they are reached.
-
-  Both ways there: the rail's, and below its breakpoint the top bar's menu.
-  """
+  @moduledoc "Reaching the third-party notices keeps what is playing."
 
   use PluteusWeb.BrowserCase
 
@@ -17,7 +8,7 @@ defmodule PluteusWeb.Browser.NoticesTest do
   end
 
   describe "§12.3. Reaching the notices does not tear down what is playing" do
-    test "from the rail, the same medium plays on in the same document",
+    test "A.8.1 from the rail, the same medium plays on in the same document",
          %{release: release} do
       browser = playing!(release)
 
@@ -43,7 +34,6 @@ defmodule PluteusWeb.Browser.NoticesTest do
   end
 
   defp plays_on!(browser, reach) do
-    # A page load starts a new document, which holds neither of these.
     Browser.evaluate(browser, """
     window.__document = "before";
     window.__medium = document.querySelector("#transport-medium");
