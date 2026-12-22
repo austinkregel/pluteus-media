@@ -1,29 +1,5 @@
 defmodule Pluteus.Representation.ComposedName do
-  @moduledoc """
-  What a surface shows for a res that resolution returns no displayable name for
-  ([spec-10] §6.3).
-
-  spec-01 §4.1 makes the primary identifier a nomen and §7.4 forbids falling back
-  to it, so a res whose only nomen is that identifier-nomen, or whose nomens the
-  profile excludes, satisfies LRM-R13 and still has nothing to show. Every reified
-  address and every annotation is in that position by construction (spec-01 §6.1),
-  and those outnumber every other row class.
-
-  The name is composed from what the res is related to and from its kind:
-
-      A photograph, at Bridgeport, with Eleanor and Thomas, in July 2009.
-
-  **Its terminal is a noun for the res's kind**, which is always available because
-  kind is a non-null property of every res. A clause whose relations are absent is
-  omitted.
-
-  A composed name is not a nomen. It is never written to the catalog, and it never
-  appears among the nomens a representation carries. It is also the accessible name
-  for the same res.
-
-  The nouns are words a person would use; §8.5 forbids the model's own vocabulary as
-  a label. The words are translated by the interface where a translation exists (§7).
-  """
+  @moduledoc "What a surface shows for a res that resolution returns no displayable name for."
 
   alias Pluteus.Annotations.Annotation
   alias Pluteus.Browse.Entries
@@ -38,7 +14,6 @@ defmodule Pluteus.Representation.ComposedName do
 
   import Ecto.Query, only: [from: 2]
 
-  # spec-04 §6.3's categories, said the way a person says them.
   @category_nouns %{
     "album" => "a release",
     "music_recording" => "a recording",
@@ -64,9 +39,6 @@ defmodule Pluteus.Representation.ComposedName do
     "metadata" => "a metadata file"
   }
 
-  # Every kind a res may take. The five structural entities share one noun,
-  # because §8.5 forbids the words that would tell them apart and a person does
-  # not draw the distinction anyway.
   @kind_nouns %{
     res: "a thing",
     work: "a holding",
@@ -85,13 +57,7 @@ defmodule Pluteus.Representation.ComposedName do
     annotation: "a note"
   }
 
-  @doc """
-  A composed name for each of the given res, keyed by identifier.
-
-  What each res belongs to, what that is, and the agents it is related to are each read
-  for all of them at once, so composing a page of them costs a bounded number of queries
-  however many there are.
-  """
+  @doc "A composed name for each of the given res, keyed by identifier."
   @spec for_many([Res.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
   def for_many([], _profile), do: %{}
 
@@ -113,31 +79,21 @@ defmodule Pluteus.Representation.ComposedName do
     end)
   end
 
-  @doc """
-  A composed name for one res.
-  """
+  @doc "A composed name for one res."
   @spec for_one(Res.t(), Profile.t()) :: String.t()
   def for_one(%Res{} = res, %Profile{} = profile),
     do: Map.fetch!(for_many([res], profile), res.id)
 
-  @doc """
-  The noun a res's kind is said by, which is the terminal §6.3 requires always be
-  available.
-  """
+  @doc "The noun a res's kind is said by."
   @spec noun(atom()) :: String.t()
   def noun(kind), do: Map.fetch!(@kind_nouns, kind)
 
-  @doc """
-  The noun a category is said by, with its article, or nil for a category these nouns do
-  not name — where a composed name falls back to its kind's noun.
-  """
+  @doc "The noun a category is said by, with its article, or nil."
   @spec category_noun(String.t() | nil) :: String.t() | nil
   def category_noun(category), do: Map.get(@category_nouns, category)
 
   defp compose(%Res{kind: kind} = res, category, agent_ids, target_id, named)
        when kind in [:address, :annotation] do
-    # A region and a note are identified by what they are about, so the thing they
-    # are about is the clause that carries them.
     about =
       case named[target_id] do
         nil -> nil
@@ -157,8 +113,6 @@ defmodule Pluteus.Representation.ComposedName do
     |> sentence()
   end
 
-  # The head is the category's noun where the res has one, and its kind's
-  # otherwise. §6.3's example opens "A photograph", which is the category.
   defp head(%Res{kind: kind}, category), do: category_noun(category) || noun(kind)
 
   defp preposition(:address), do: "of"
@@ -192,16 +146,9 @@ defmodule Pluteus.Representation.ComposedName do
     "#{Enum.join(leading, ", ")} and #{last}"
   end
 
-  # Only the first character rises. The rest is left as it stands, because most of
-  # a composed name is proper nouns carrying their own case.
   defp sentence(<<first::utf8, rest::binary>>),
     do: String.upcase(<<first::utf8>>) <> rest <> "."
 
-  # The work each res belongs to, or nil where it belongs to none, as `Catalog.work_of/1`
-  # answers it: a region belongs to its target's, and a note to none.
-  #
-  # A region's target may be an address itself, which is then a track and addresses the
-  # thing that carries it (`Pluteus.Catalog.Address`), so a second reading reaches the end.
   defp works_of(res_list, targets) do
     regions = for %Res{kind: :address, id: id} <- res_list, do: Map.fetch!(targets, id)
     tracks = address_targets(regions)
@@ -221,9 +168,6 @@ defmodule Pluteus.Representation.ComposedName do
     Map.new(reached, fn {id, carrier} -> {id, works[carrier]} end)
   end
 
-  # A work's creators and the agents credited on it in force, which is what §6.3 reaches
-  # for, so a name composed for a client says who the interface says. Both are gathered
-  # for the whole page at once.
   defp agents_of(works) do
     work_ids = works |> Map.values() |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
@@ -250,7 +194,6 @@ defmodule Pluteus.Representation.ComposedName do
     end)
   end
 
-  # What each region is of and each note is on.
   defp targets_of(res_list) do
     regions = for %Res{kind: :address, id: id} <- res_list, do: id
     notes = for %Res{kind: :annotation, id: id} <- res_list, do: id
