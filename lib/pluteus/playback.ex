@@ -903,14 +903,10 @@ defmodule Pluteus.Playback do
   One message for each refusal.
   """
   @spec why({atom(), Ecto.UUID.t()}) :: String.t()
-  def why({:holds_no_file, _work_id}),
-    do: "No file is held for this."
+  def why({:holds_no_file, _work_id}), do: "No file"
 
-  def why({:not_normalized, _work_id}),
-    do: "The bytes of this are not normalized."
+  def why({:not_normalized, _work_id}), do: "No playable copy yet"
 
   def why({:sequence_unmeasured, _work_id}),
-    do:
-      "This is held in several files and one of them has no measured length, " <>
-        "so a position in it cannot be placed."
+    do: "Several files · one has no measured length"
 end
