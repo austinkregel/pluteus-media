@@ -99,6 +99,7 @@ defmodule PluteusWeb.SearchLiveTest do
     test "the row states the name that matched", %{conn: conn} do
       title = "Le Rouge et le Noir #{unique()}"
       book = named(title, "ebook")
+
       {:ok, _} =
         Catalog.create_nomen(%{
           res_id: book,
