@@ -1,11 +1,5 @@
 defmodule Pluteus.Playback.Subtitles do
-  @moduledoc """
-  The subtitle tracks a person may choose between while a video plays, which of them is in
-  use, and whether it is shown ([spec-10] §12.2, §17.4).
-
-  A track is a stream of the file or a subtitle file held beside it. A holding in several
-  files has the tracks of its first.
-  """
+  @moduledoc "The subtitle tracks a person may choose between while a video plays."
 
   import Ecto.Query, only: [from: 2]
 
@@ -24,11 +18,7 @@ defmodule Pluteus.Playback.Subtitles do
   alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
-  @typedoc """
-  One track. `key` names it among the holding's tracks: the stream's index, or the
-  identifier of the subtitle file. `subject` and `ordinal` are what its cues are asked for
-  by (§11.5). `file` is the name of a subtitle file, and nil for a stream.
-  """
+  @typedoc "One subtitle track of a holding."
   @type track :: %{
           key: String.t(),
           subject: Ecto.UUID.t(),
@@ -41,16 +31,10 @@ defmodule Pluteus.Playback.Subtitles do
           state: state()
         }
 
-  @typedoc """
-  Whether a track's cues can be shown: they are held, they have not been read out of the
-  file, they could not be, or the track is pictures and has none.
-  """
+  @typedoc "Whether a track's cues can be shown."
   @type state :: {:held, non_neg_integer()} | :unread | :failed | :pictures
 
-  @doc """
-  Every subtitle track of a holding, given the streams `Playback.medium/1` reads from it:
-  the file's own in the order the file has them, then the files held beside it.
-  """
+  @doc "Every subtitle track of a holding, given the streams Playback.medium/1 reads from it."
   @spec tracks(Playback.playable(), [Playback.track()]) :: [track()]
   def tracks(%{parts: [%{asset_id: asset_id} | _rest]}, streams) do
     %{manifestation: carrier, path: path} = carrying(asset_id)
@@ -104,9 +88,6 @@ defmodule Pluteus.Playback.Subtitles do
     end
   end
 
-  # `film.en.forced.srt` beside `film.mkv` states its language and then its flags, and
-  # `film.2.en.srt` is the second in its language. The first mark naming a language is the
-  # language: `hi` is Hindi alone, and hearing-impaired after `en`.
   defp marks(beside, path) do
     case beside |> base() |> String.split(base(path) <> ".", parts: 2) do
       ["", marks] ->
@@ -154,10 +135,7 @@ defmodule Pluteus.Playback.Subtitles do
 
   defp profile, do: Map.fetch!(Registry.text_track(), "name")
 
-  @doc """
-  Asks for the cues of every track whose cues have not been read. Reading one stream of a
-  file reads them all, so one is asked for per file.
-  """
+  @doc "Asks for the cues of every track whose cues have not been read, one per file."
   @spec ask([track()]) :: :ok
   def ask(tracks) do
     tracks
@@ -166,19 +144,11 @@ defmodule Pluteus.Playback.Subtitles do
     |> Enum.each(&Presentation.ask(&1.subject, profile(), &1.ordinal))
   end
 
-  @doc """
-  Whether a track can be shown, now or once its cues are read.
-  """
+  @doc "Whether a track can be shown, now or once its cues are read."
   @spec showable?(track()) :: boolean()
   def showable?(%{state: state}), do: state not in [:failed, :pictures]
 
-  @doc """
-  The track in use, or nil.
-
-  The one chosen, where it can be shown. Otherwise the first in the language this person
-  prefers, or in any where they prefer none, taking a track the file marks default before
-  one it does not and one carrying every line before a forced one or a commentary.
-  """
+  @doc "The track in use, or nil."
   @spec in_use([track()], String.t() | nil, %{String.t() => String.t()}) :: track() | nil
   def in_use(tracks, chosen, preferences) do
     showable = Enum.filter(tracks, &showable?/1)
@@ -198,10 +168,7 @@ defmodule Pluteus.Playback.Subtitles do
   defp partial?(%{disposition: disposition}),
     do: Enum.any?(~w(forced comment), &(&1 in disposition))
 
-  @doc """
-  The track among a holding's that is the same one as a track of another holding: in the
-  same language, under the same title and carrying the same flags. Nil where none is.
-  """
+  @doc "The track among a holding's that is the same one as a track of another holding."
   @spec alike([track()], track() | nil) :: track() | nil
   def alike(_tracks, nil), do: nil
 
@@ -211,10 +178,7 @@ defmodule Pluteus.Playback.Subtitles do
     Enum.find(tracks, &(likeness.(&1) == likeness.(track)))
   end
 
-  @doc """
-  Whether the track in use is shown, and why. `audio` is the language of the audio playing,
-  which is what `foreign_audio` is decided by.
-  """
+  @doc "Whether the track in use is shown, and why."
   @spec shown(track() | nil, String.t() | nil, %{String.t() => String.t()}) ::
           {:shown | :hidden, :off | :on | :nothing | :foreign | :familiar | :unknown}
   def shown(track, audio, preferences) do
@@ -231,8 +195,6 @@ defmodule Pluteus.Playback.Subtitles do
     if Languages.within?(audio, read), do: {:hidden, :familiar}, else: {:shown, :foreign}
   end
 
-  # The language this person reads: the one they want subtitles in, or the one they want
-  # names in, or the deployment's own.
   defp read_language(preferences) do
     Enum.find_value(
       ~w(subtitle_language language),
