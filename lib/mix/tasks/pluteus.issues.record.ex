@@ -1,15 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Issues.Record do
   @shortdoc "Records the label, publisher and carrier each placed holding's container states"
 
-  @moduledoc """
-  Reads who issued every release and reading already in the catalogue, and on what.
-
-  Running it again records nothing new: a release or a reading already related to its
-  issuer, and a medium already carrying a carrier, are left as they are.
-
-  A holding whose container names neither is left alone and counted as unexamined. A
-  holding on no release and no reading is counted apart, as is one that was purged.
-  """
+  @moduledoc "Records who issued every release and reading in the catalogue."
 
   use Mix.Task
 
