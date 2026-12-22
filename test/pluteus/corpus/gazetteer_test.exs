@@ -1,9 +1,5 @@
 defmodule Pluteus.Corpus.GazetteerTest do
-  @moduledoc """
-  A coordinate is answered from the gazetteer the household holds (spec-05 §9.7,
-  criterion 31): nearest first, only by places someone can stand in today, and no further
-  than the registry says is worth saying.
-  """
+  @moduledoc "Coordinates answered from the gazetteer: nearest first, by places someone can stand in today, within the registry's reach."
 
   use Pluteus.DataCase, async: true
 
@@ -27,10 +23,8 @@ defmodule Pluteus.Corpus.GazetteerTest do
   setup do
     place!(1, "Grand Rapids", {42.96336, -85.66809}, {"P", "PPLA2"})
     place!(2, "Walker", {42.99836, -85.76809}, {"P", "PPL"})
-    # Nearer than either, and not a place anyone stands in today.
     place!(3, "Old Grand Rapids Quarter", {42.9640, -85.6690}, {"P", "PPLH"})
     place!(4, "Downtown", {42.9635, -85.6682}, {"P", "PPLX"})
-    # Nearer still, and not a populated place at all.
     place!(5, "Grand River", {42.9634, -85.6681}, {"H", "STM"})
     place!(6, "Chicago", {41.85003, -87.65005}, {"P", "PPLA2"}, "IL")
 
@@ -45,7 +39,7 @@ defmodule Pluteus.Corpus.GazetteerTest do
     :ok
   end
 
-  describe "31. A coordinate is answered by the places near it, from the copy held" do
+  describe "spec-05 §9.7 criterion 31. A coordinate is answered by the places near it, from the copy held" do
     test "nearest first, with each one's distance" do
       assert [first, second] = Gazetteer.nearest(42.9634, -85.6681, @thresholds)
       assert {first.geonameid, first.name} == {1, "Grand Rapids"}
@@ -63,7 +57,6 @@ defmodule Pluteus.Corpus.GazetteerTest do
     end
 
     test "nothing further than the registry says is worth saying" do
-      # Chicago is some 250 km from Grand Rapids.
       ids = 42.9634 |> Gazetteer.nearest(-85.6681, @thresholds) |> Enum.map(& &1.geonameid)
       refute 6 in ids
 
