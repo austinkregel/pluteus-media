@@ -18,13 +18,32 @@ Never write:
 - `# This used to return a tuple but was changed`
 - A section whose subject is the document rather than the subject matter.
 
-A document states what is true. A comment states what the code does or why it
-must do it. Neither narrates how it came to be written. If the history matters
-to the reader, it is in version control.
+A document states what is true, and does not narrate how it came to be
+written. If the history matters to the reader, it is in version control.
 
 Writing the rule is not the same as following it. Before finishing any file,
 re-read it for sentences whose subject is the document, the code, or a previous
 version of either.
+
+### Comments
+
+Code carries no comments. Not in Elixir, HEEx, JavaScript, CSS, Python, SQL,
+YAML, a Dockerfile, an nginx conf, `config/*.exs`, `mix.exs`, `.credo.exs`, or
+the prose fields (`for`, `description`) of `priv/registries/*.json`. No
+exceptions: not for a quirk of a browser or a library, not for a spec
+citation, not for a warning.
+
+- `@moduledoc` and `@doc` stay, each one line saying what the module or
+  function is. No why, no history, no spec citation, no narration.
+- What a reader needs to know goes into a name — of a function, a variable, a
+  module, a test.
+- A spec section is cited in the name of the test that checks it.
+- A durable fact that code cannot carry is a stackmap note, or it is said in
+  conversation. It is never written into a file as a comment.
+
+Files the project vendors from a third party (`assets/vendor/`,
+`priv/icons/heroicons/`, `priv/fonts/`, `priv/design/schemas/dtcg/`) are not the
+project's code and are not edited.
 
 ### Page text
 
