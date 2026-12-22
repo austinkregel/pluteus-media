@@ -1,12 +1,5 @@
 defmodule Pluteus.MusicFixtures do
-  @moduledoc """
-  A small music library, placed and normalized by the real pipeline.
-
-  "Kind of Blue" holds two tracks credited to "Miles Davis" as album artist:
-  "So What" with a picture embedded and an LRC lyrics companion, and "Freddie
-  Freeloader" tagged Jazz. A `cover.png` in the album's directory is its cover
-  art. An untagged WAV is a release of its own.
-  """
+  @moduledoc "A small music library, placed and normalized by the real pipeline."
 
   import Ecto.Query, only: [from: 2]
   import Pluteus.IngestFixtures
@@ -30,26 +23,16 @@ defmodule Pluteus.MusicFixtures do
   @spec lyrics() :: String.t()
   def lyrics, do: @lyrics
 
-  @doc """
-  Places the library and returns its identifiers: `albums` and `songs` by
-  title, and the bytes of the cover companion.
-  """
+  @doc "Places the library and returns its release, songs, albums, artist and cover."
   @spec library!() :: map()
   def library! do
     inbox = inbox!()
     cover = media!(:png)
 
-    # Inbox paths key what ingest records of a file, so each library's
-    # directories are its own, and concurrent tests do not wait on each other.
     album = "KoB #{System.unique_integer([:positive])}"
     loose = "loose #{System.unique_integer([:positive])}"
-    # Release keys are unique too, and one per library keeps them apart. So is
-    # the artist's name, which keys the artist every credit here names.
     release = Ecto.UUID.generate()
     artist = "Miles Davis #{System.unique_integer([:positive])}"
-    # And the date. Placement holds the row for the date a file states until its
-    # transaction ends. A day of its own within 1959 keeps the year every test reads and
-    # gives each library a row of its own.
     issued = Date.add(~D[1959-01-01], rem(System.unique_integer([:positive]), 365))
 
     files = %{
@@ -75,8 +58,6 @@ defmodule Pluteus.MusicFixtures do
       "#{album}/cover.png" => cover,
       "#{album}/01 So What.lrc" => @lyrics,
       "#{album}/about.nfo" => "Recorded at Columbia 30th Street Studio.\n",
-      # Filed where a household files music, which is what says what it is: a PCM capture
-      # carries no tags of its own and nothing else states anything about it (§6.3).
       "music/#{loose}/untitled.wav" => media!(:wav)
     }
 
@@ -125,7 +106,6 @@ defmodule Pluteus.MusicFixtures do
     )
   end
 
-  # The artist the album's credits name, which is a res and can be starred.
   defp artist_id(album_id) do
     [%{id: id}] = Music.album(album_id, %Profile{}).artists
     id
