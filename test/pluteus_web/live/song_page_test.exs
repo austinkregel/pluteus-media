@@ -1,11 +1,5 @@
 defmodule PluteusWeb.SongPageTest do
-  @moduledoc """
-  A song's page, shown through the recording that plays for the person looking ([spec-10]
-  §8.4, §8.1): the door to the other recordings with its count, the question asked once
-  where nothing tells two apart, which recording plays and why, what kind each is and who
-  said so (§15.3), and the decision that two recordings are one song, changed from here
-  (§15.4).
-  """
+  @moduledoc "A song's page, shown through the recording that plays for the person looking."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -45,8 +39,6 @@ defmodule PluteusWeb.SongPageTest do
     }
   end
 
-  # The sandbox's member attributed the setup's writes on the connection the page shares;
-  # a deployed page has no such actor, so it is cleared before the page is opened.
   defp opened(conn, work) do
     :ok = Pluteus.Actor.set("")
     {:ok, live, _html} = live(conn, ~p"/works/#{work}")
