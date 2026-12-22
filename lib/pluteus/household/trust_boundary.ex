@@ -1,10 +1,5 @@
 defmodule Pluteus.Household.TrustBoundary do
-  @moduledoc """
-  The deployment as a trust boundary: one row, and no name (spec-06 §5.2).
-
-  It also carries the digest of the one-time onboarding secret while the
-  deployment has no principals (§6.5).
-  """
+  @moduledoc "The deployment as a trust boundary: one row, with its collective agent and onboarding digest."
 
   use Ecto.Schema
 
