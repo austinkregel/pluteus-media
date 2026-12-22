@@ -1,11 +1,5 @@
 defmodule Pluteus.Corpus.BibliographyTest do
-  @moduledoc """
-  An ISBN is answered from the household's copy of Open Library with the editions
-  carrying it and the works they belong to, every merged key answered as what it became
-  (spec-05 §9.3).
-
-  Not async: each test imports a snapshot, which exchanges the `open_library` schema.
-  """
+  @moduledoc "Bibliography lookups from the held Open Library snapshot: editions, their works, and merged keys."
 
   use Pluteus.DataCase, async: false
 
@@ -18,7 +12,7 @@ defmodule Pluteus.Corpus.BibliographyTest do
     on_exit(fn -> File.rm_rf!(Path.join(Corpus.directory(), "open_library")) end)
   end
 
-  test "an ISBN is answered with its edition and the edition's works" do
+  test "spec-05 §9.3 an ISBN is answered with its edition and the edition's works" do
     held!([
       edition("OL10000008M", %{
         "isbn_13" => ["9780107716882"],
@@ -31,7 +25,7 @@ defmodule Pluteus.Corpus.BibliographyTest do
            ]
   end
 
-  test "a work since merged into another is answered as the one it became" do
+  test "spec-05 §9.3 a work since merged into another is answered as the one it became" do
     held!(
       [
         edition("OL1M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL2W"}]})
@@ -44,7 +38,7 @@ defmodule Pluteus.Corpus.BibliographyTest do
            ]
   end
 
-  test "several editions carrying one ISBN are each answered" do
+  test "spec-05 §9.3 several editions carrying one ISBN are each answered" do
     held!([
       edition("OL2M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL9W"}]}),
       edition("OL1M", %{"isbn_10" => ["0107716887"]})
@@ -56,13 +50,13 @@ defmodule Pluteus.Corpus.BibliographyTest do
            ]
   end
 
-  test "an ISBN nothing carries is answered with nothing" do
+  test "spec-05 §9.3 an ISBN nothing carries is answered with nothing" do
     held!([edition("OL1M", %{"isbn_13" => ["9780107716882"]})])
 
     assert Bibliography.editions_with_isbn("9781098153991") == []
   end
 
-  test "a redirect naming its location bare is followed as one naming its path" do
+  test "spec-05 §9.3 a redirect naming its location bare is followed as one naming its path" do
     held!(
       [
         edition("OL1M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL2W"}]})
@@ -75,7 +69,7 @@ defmodule Pluteus.Corpus.BibliographyTest do
            ]
   end
 
-  test "a redirect naming something that is no work raises when it is followed" do
+  test "spec-05 §9.3 a redirect naming something that is no work raises when it is followed" do
     held!(
       [
         edition("OL1M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL2W"}]})
@@ -88,7 +82,7 @@ defmodule Pluteus.Corpus.BibliographyTest do
                  fn -> Bibliography.editions_with_isbn("9780107716882") end
   end
 
-  test "redirects that return to a key already passed through raise" do
+  test "spec-05 §9.3 redirects that return to a key already passed through raise" do
     held!(
       [
         edition("OL1M", %{"isbn_13" => ["9780107716882"], "works" => [%{"key" => "/works/OL2W"}]})
