@@ -1,33 +1,21 @@
 defmodule Pluteus.Storage.NotMountedError do
-  @moduledoc """
-  Raised when a root this deployment writes under is not the volume it should be.
-  """
+  @moduledoc "Raised when a root this deployment writes under is not the volume it should be."
   defexception [:message]
 end
 
 defmodule Pluteus.Storage.Mount do
-  @moduledoc """
-  Checks that the volumes holding the household's bytes are mounted, through a sentinel
-  file under each root.
-
-  The sentinel is a regular file. Its content is not read. The inbox's sentinel is in
-  `.pluteus`, which the ingest registry ignores.
-  """
+  @moduledoc "Checks that the volumes holding the household's bytes are mounted."
 
   alias Pluteus.Storage
   alias Pluteus.Storage.NotMountedError
 
   @sentinel ".pluteus/mount-check"
 
-  @doc """
-  The path, relative to a root, that stands for that root being mounted.
-  """
+  @doc "The path, relative to a root, that stands for that root being mounted."
   @spec sentinel() :: String.t()
   def sentinel, do: @sentinel
 
-  @doc """
-  Each root that must be mounted, with the name used in errors.
-  """
+  @doc "Each root that must be mounted, with the name used in errors."
   @spec roots() :: [{String.t(), Path.t()}]
   def roots do
     [
@@ -36,9 +24,7 @@ defmodule Pluteus.Storage.Mount do
     ]
   end
 
-  @doc """
-  Raises unless every root carries its sentinel.
-  """
+  @doc "Raises unless every root carries its sentinel."
   @spec ensure!() :: :ok
   def ensure! do
     Enum.each(roots(), fn {name, root} -> ensure!(name, root) end)
@@ -62,9 +48,7 @@ defmodule Pluteus.Storage.Mount do
     end
   end
 
-  @doc """
-  Places the sentinel under every root. A mounted volume's sentinel is placed by hand.
-  """
+  @doc "Places the sentinel under every root."
   @spec mark!() :: :ok
   def mark! do
     Enum.each(roots(), fn {_name, root} ->
