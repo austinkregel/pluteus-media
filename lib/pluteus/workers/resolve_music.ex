@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.ResolveMusic do
-  @moduledoc """
-  One pass of spec-05 §7's resolve stage for music: every keyed MusicBrainz match record is
-  answered from the snapshot the household holds.
-  """
+  @moduledoc "One pass of the resolve stage for music."
 
   use Oban.Worker,
     queue: :matching,
