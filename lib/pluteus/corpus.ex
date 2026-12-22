@@ -1,15 +1,5 @@
 defmodule Pluteus.Corpus do
-  @moduledoc """
-  The corpora the household holds a copy of, and which snapshot of each (spec-05 §5.5,
-  §5.6, §5.7).
-
-  A snapshot is begun when its files start arriving, verified once every file agrees with
-  what its publisher stated, and imported once its data is what lookups read. The snapshot
-  in use is the latest one imported. A fetch that fails or a file that does not verify
-  leaves the previous snapshot in use.
-
-  A refusal is recorded as a finding as well as a state (spec-05 §12).
-  """
+  @moduledoc "The corpora the household holds a copy of, and which snapshot of each."
 
   import Ecto.Query, only: [from: 2]
 
@@ -17,32 +7,21 @@ defmodule Pluteus.Corpus do
   alias Pluteus.Corpus.Snapshot
   alias Pluteus.Ingest
 
-  @doc """
-  Where corpora are fetched to and dropped into.
-  """
+  @doc "Where corpora are fetched to and dropped into."
   @spec directory() :: Path.t()
   def directory, do: :pluteus |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:directory)
 
-  @doc """
-  How the deployment names itself to a corpus's publisher: the application and its
-  version, and nothing about the household.
-  """
+  @doc "How the deployment names itself to a corpus's publisher."
   @spec user_agent() :: String.t()
   def user_agent, do: "Pluteus/" <> (:pluteus |> Application.spec(:vsn) |> to_string())
 
-  @doc """
-  Where one snapshot's files are kept until it is imported.
-  """
+  @doc "Where one snapshot's files are kept until it is imported."
   @spec snapshot_directory(String.t(), Date.t()) :: Path.t()
   def snapshot_directory(corpus, %Date{} = stated_on) do
     Path.join([directory(), corpus, Date.to_iso8601(stated_on)])
   end
 
-  @doc """
-  The snapshot of a corpus begun for the date its publisher states, made where none is.
-
-  A second fetch for one date finds the row the first one made.
-  """
+  @doc "The snapshot of a corpus begun for the date its publisher states, made where none is."
   @spec begin(String.t(), Date.t()) :: Snapshot.t()
   def begin(corpus, %Date{} = stated_on) do
     %{corpus: corpus, stated_on: stated_on}
@@ -52,34 +31,25 @@ defmodule Pluteus.Corpus do
     Repo.get_by!(Snapshot, corpus: corpus, stated_on: stated_on)
   end
 
-  @doc """
-  Records the files of a snapshot fetched so far, each with what it was verified at.
-  """
+  @doc "Records the files of a snapshot fetched so far, each with what it was verified at."
   @spec fetched(Snapshot.t(), map()) :: Snapshot.t()
   def fetched(%Snapshot{state: :fetching} = snapshot, files) do
     snapshot |> Snapshot.fetched_changeset(files) |> Repo.update!()
   end
 
-  @doc """
-  Records that every file of a snapshot agreed with what its publisher stated.
-  """
+  @doc "Records that every file of a snapshot agreed with what its publisher stated."
   @spec verified(Snapshot.t(), map()) :: Snapshot.t()
   def verified(%Snapshot{state: :fetching} = snapshot, files) do
     snapshot |> Snapshot.verified_changeset(files) |> Repo.update!()
   end
 
-  @doc """
-  Records that a snapshot's data is now what lookups read.
-  """
+  @doc "Records that a snapshot's data is now what lookups read."
   @spec imported(Snapshot.t(), DateTime.t()) :: Snapshot.t()
   def imported(%Snapshot{state: :verified} = snapshot, now \\ DateTime.utc_now()) do
     snapshot |> Snapshot.imported_changeset(now) |> Repo.update!()
   end
 
-  @doc """
-  Refuses a snapshot and records why as a finding against the corpus, which keeps the
-  corpus out of due work until a person clears it.
-  """
+  @doc "Refuses a snapshot and records why as a finding against the corpus."
   @spec refused(Snapshot.t(), String.t(), map()) :: Snapshot.t()
   def refused(%Snapshot{} = snapshot, kind, detail) do
     refused = snapshot |> Snapshot.refused_changeset(kind) |> Repo.update!()
@@ -96,9 +66,7 @@ defmodule Pluteus.Corpus do
     refused
   end
 
-  @doc """
-  The snapshot lookups read for a corpus: the latest imported, or nil where none has been.
-  """
+  @doc "The snapshot lookups read for a corpus, or nil where none has been imported."
   @spec current(String.t()) :: Snapshot.t() | nil
   def current(corpus) do
     Repo.one(
