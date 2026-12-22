@@ -1,13 +1,5 @@
 defmodule Pluteus.Design.ColourTest do
-  @moduledoc """
-  Calibration of the two instruments Annex A.2.5 pins, before anything else trusts
-  them.
-
-  A.2.5 pins APCA at `0.0.98G-4g` as implemented in `apca-w3` 0.1.9, and A.2.4's
-  four floors are measured with it. An implementation that disagreed with the pinned
-  one would move every floor silently, so it is checked here against the figures the
-  annex publishes.
-  """
+  @moduledoc "The colour instruments, calibrated against the figures the annex publishes: OKLCH, WCAG 2 and APCA."
 
   use ExUnit.Case, async: true
 
@@ -19,9 +11,6 @@ defmodule Pluteus.Design.ColourTest do
 
   describe "A.2.5. The instruments agree with the figures the annex publishes" do
     test "every OKLCH triple in the ramp round-trips to its stated hex" do
-      # A.2.1 authors colour in OKLCH with an sRGB fallback and forbids the build
-      # computing either. That only holds if the two agree, so this is the check
-      # that the authored pairs are the same colour twice and not two colours.
       ramp = [
         {0.178, 0.004, 264, "#101113"},
         {0.213, 0.006, 264, "#18191c"},
@@ -69,14 +58,10 @@ defmodule Pluteus.Design.ColourTest do
     end
 
     test "APCA reproduces A.2.2's stated Lc for step 11" do
-      # The annex states Lc 60.5, which is what this must agree with for A.2.4's
-      # floors to mean what they say.
       assert_in_delta Colour.lc(Colour.from_hex(@step_11), Colour.from_hex(@step_02)), 60.5, 0.05
     end
 
     test "APCA gives step 12 Lc 95.4, where the annex says 95.5" do
-      # The annex gives 95.5. The pinned package measures 95.4. Both are far above A.2.4's
-      # Lc 75 body-text floor.
       measured = Colour.lc(Colour.from_hex(@step_12), Colour.from_hex(@step_02))
 
       assert_in_delta measured, 95.4, 0.05
@@ -86,8 +71,6 @@ defmodule Pluteus.Design.ColourTest do
     test "A.6's border and surface ratios come out as the annex measured them" do
       steps = ~w(#101113 #18191c #202226 #26292d #2c2f34) |> Enum.map(&Colour.from_hex/1)
 
-      # Step 03 on step 02: 1.10:1. A tonal step cannot carry a boundary; A.6 requires a
-      # border on a significant edge.
       assert_in_delta Colour.contrast_ratio(
                         Colour.from_hex("#202226"),
                         Colour.from_hex(@step_02)
@@ -95,8 +78,6 @@ defmodule Pluteus.Design.ColourTest do
                       1.10,
                       0.01
 
-      # The focus ring's primitive, which `sys.color.border.strong` also resolves to,
-      # clears 3:1 against every one of the five elevation surfaces.
       ring = Colour.from_hex("#82868e")
       measured = Enum.map(steps, &Colour.contrast_ratio(ring, &1))
 
@@ -107,8 +88,6 @@ defmodule Pluteus.Design.ColourTest do
     end
 
     test "gamut mapping reduces chroma and leaves lightness and hue alone" do
-      # A.2.1's rule. At lightness 0.80 the class hues need it; the check is that
-      # what comes back is in gamut and that nothing raised the chroma to get there.
       for {chroma, hue} <- [{0.146, 275}, {0.150, 75}, {0.170, 138}, {0.126, 185}, {0.160, 12}] do
         fitted = Colour.fit_chroma(0.80, chroma, hue)
 
