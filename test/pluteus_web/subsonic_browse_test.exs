@@ -39,7 +39,7 @@ defmodule PluteusWeb.SubsonicBrowseTest do
     }
   end
 
-  describe "17. An album is a release, a song a track, an artist the agent a credit names" do
+  describe "spec-07 §6.4 17. An album is a release, a song a track, an artist the agent a credit names" do
     test "the album holds its tracks in order, credited by name", context do
       album = call(context, "getAlbum", %{"id" => context.album})["album"]
 
@@ -202,7 +202,7 @@ defmodule PluteusWeb.SubsonicBrowseTest do
     end
   end
 
-  describe "album and artist info" do
+  describe "spec-07 §6.3, §6.4 album and artist info" do
     test "an album's notes are its description, with its MusicBrainz release", context do
       info = call(context, "getAlbumInfo2", %{"id" => context.album})["albumInfo"]
 
@@ -218,7 +218,7 @@ defmodule PluteusWeb.SubsonicBrowseTest do
     end
   end
 
-  describe "cover art and lyrics" do
+  describe "spec-07 §6.3, §6.4 cover art and lyrics" do
     test "27. spec-10 §11.1 an album's cover is served at a profile, and the response names it",
          context do
       response = raw(context, "getCoverArt", %{"id" => context.album})
@@ -303,7 +303,7 @@ defmodule PluteusWeb.SubsonicBrowseTest do
     end
   end
 
-  describe "21. A recycled or purged entity answers error 70" do
+  describe "spec-07 §6.8 21. A recycled or purged entity answers error 70" do
     test "a recycled album and song are not found, and leave the lists", context do
       principal = Principals.system!()
       {:ok, _} = Lifecycle.recycle(context.freddie, principal.id)
