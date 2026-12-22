@@ -1,13 +1,5 @@
 defmodule Pluteus.Presentation.Geometry do
-  @moduledoc """
-  Geometry a surface reserves space with before it fetches an image ([spec-10] §11.2).
-
-  The dimensions are the probe's. spec-04 §6.1 records the probe against the asset whose
-  bytes it read, and the lookup follows the res to that asset.
-
-  Where no probe has run, `reserve/2` answers the ratio §20 names for the category
-  (§5.2).
-  """
+  @moduledoc "Geometry a surface reserves space with before it fetches an image."
 
   import Ecto.Query, only: [from: 2]
 
@@ -21,19 +13,14 @@ defmodule Pluteus.Presentation.Geometry do
   alias Pluteus.Presentation.Registry
   alias Pluteus.Repo
 
-  @typedoc """
-  The pixels a res is drawn at, and the ratio that follows from them.
-  """
+  @typedoc "The pixels a res is drawn at, and the ratio that follows from them."
   @type t :: %{
           required(:width) => pos_integer(),
           required(:height) => pos_integer(),
           required(:aspect_ratio) => float()
         }
 
-  @doc """
-  The geometry of each res named, keyed by identifier. A res whose bytes have not been
-  probed is absent.
-  """
+  @doc "The geometry of each res named, keyed by identifier."
   @spec for_res([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => t()}
   def for_res([]), do: %{}
 
@@ -55,19 +42,12 @@ defmodule Pluteus.Presentation.Geometry do
     end
   end
 
-  @doc """
-  The aspect ratio a surface reserves for a res of this category.
-
-  The measured ratio where the bytes have been probed, and §20's assumed ratio for
-  the category otherwise. A category §20 gives no ratio reserves nil.
-  """
+  @doc "The aspect ratio a surface reserves for a res of this category."
   @spec reserve(t() | nil, String.t() | nil) :: float() | nil
   def reserve(%{aspect_ratio: aspect_ratio}, _category), do: aspect_ratio
   def reserve(nil, nil), do: nil
   def reserve(nil, category), do: Registry.assumed_aspect_ratio(category)
 
-  # The asset whose bytes each res is drawn from: the Acquired asset of a digital item
-  # carrying it.
   defp bearing_assets(res_ids) do
     Map.new(
       Repo.all(
@@ -90,11 +70,7 @@ defmodule Pluteus.Presentation.Geometry do
     )
   end
 
-  @doc """
-  The ratio a width and a height stand in, to four places.
-
-  Rounded as spec-01 §6.5's aspect-ratio attribute is.
-  """
+  @doc "The ratio a width and a height stand in, to four places."
   @spec ratio(pos_integer(), pos_integer()) :: float()
   def ratio(width, height), do: Float.round(width / height, 4)
 end
