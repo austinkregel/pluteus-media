@@ -1,8 +1,5 @@
 defmodule PluteusWeb.SubsonicBrowseTest do
-  @moduledoc """
-  Browsing on the OpenSubsonic surface: spec-07 §6.3, §6.4 and criteria 17
-  and 21.
-  """
+  @moduledoc "Browsing, album and artist info, and cover art on OpenSubsonic."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -138,7 +135,7 @@ defmodule PluteusWeb.SubsonicBrowseTest do
       assert album_id == context.album
     end
 
-    test "an artist credited on songs alone has the albums holding them, and is found, starred and listed",
+    test "spec-04 §6.4 an artist credited on songs alone has the albums holding them, and is found, starred and listed",
          context do
       name = "Cannonball Adderley #{System.unique_integer([:positive])}"
 
@@ -222,12 +219,10 @@ defmodule PluteusWeb.SubsonicBrowseTest do
   end
 
   describe "cover art and lyrics" do
-    test "27. an album's cover is served at a profile, and the response names it",
+    test "27. spec-10 §11.1 an album's cover is served at a profile, and the response names it",
          context do
       response = raw(context, "getCoverArt", %{"id" => context.album})
 
-      # [spec-10] §11.1: the cover is a graded derivative of the companion's bytes,
-      # not the companion as stored, and the header says which grade.
       assert response.status == 200
       assert get_resp_header(response, "presentation-profile") == ["image-640"]
       assert get_resp_header(response, "content-type") == ["image/jpeg"]
@@ -254,8 +249,6 @@ defmodule PluteusWeb.SubsonicBrowseTest do
          context do
       response = raw(context, "getCoverArt", %{"id" => context.album, "size" => "8000"})
 
-      # The closed set is not widened by asking for more than it holds; refusing
-      # instead would deny a 4K television its cover.
       assert get_resp_header(response, "presentation-profile") == ["image-2048"]
     end
 
@@ -347,8 +340,6 @@ defmodule PluteusWeb.SubsonicBrowseTest do
     expression.work_id
   end
 
-  # A credit as the system writes one: naming the artist it credits (spec-04
-  # §6.4), whoever wrote it.
   defp credit!(work_id, role, name, provenance, position \\ 1) do
     Actor.as(Principals.system!().id, fn ->
       artist = Credits.artist_for(name, nil)
