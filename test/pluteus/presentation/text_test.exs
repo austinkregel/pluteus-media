@@ -171,7 +171,7 @@ defmodule Pluteus.Presentation.TextTest do
       assert index["pages"] == [0]
       assert index["total"] == String.length("Dear Ada and Thomas")
 
-      third =round(index["total"] / 3)
+      third = round(index["total"] / 3)
       assert third > 0 and third < index["total"]
     end
 
