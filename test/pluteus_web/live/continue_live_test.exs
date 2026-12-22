@@ -27,14 +27,14 @@ defmodule PluteusWeb.ContinueLiveTest do
     }
   end
 
-  test "with nothing left part way through, says so", %{conn: conn} do
+  test "spec-10 §13.4 with nothing left part way through, says so", %{conn: conn} do
     {:ok, live, _html} = live(conn, ~p"/continue")
 
     assert has_element?(live, "#rows-none", "Nothing part way through")
     refute has_element?(live, "#further-heading")
   end
 
-  describe "A series with an episode left part way through" do
+  describe "spec-10 §13.4 A series with an episode left part way through" do
     setup %{inbox: inbox, principal: principal} do
       %{series: series, episodes: [_first, second] = episodes} =
         series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
@@ -85,7 +85,7 @@ defmodule PluteusWeb.ContinueLiveTest do
     end
   end
 
-  test "a film left off here is said to have been left on this browser",
+  test "spec-10 §13.4 a film left off here is said to have been left on this browser",
        %{conn: conn, principal: principal, browser: browser} do
     %{work: film} = resumable_work!(principal.id)
     position!(principal.id, film.id, browser, position(), playing: false)
@@ -96,7 +96,7 @@ defmodule PluteusWeb.ContinueLiveTest do
     refute has_element?(live, "#left-off-#{film.id}-member")
   end
 
-  test "an episode finished brings the next, and says what was passed over",
+  test "spec-10 §13.4 an episode finished brings the next, and says what was passed over",
        %{conn: conn, principal: principal, inbox: inbox} do
     %{series: series, episodes: [first, third]} =
       series!(inbox, ["101 - Pilot.mkv", "103 - Square Peg.mkv"])
@@ -122,7 +122,7 @@ defmodule PluteusWeb.ContinueLiveTest do
            )
   end
 
-  describe "Dismissing" do
+  describe "spec-10 §13.4 Dismissing" do
     setup %{principal: principal, browser: browser} do
       films =
         for {name, at} <- [
