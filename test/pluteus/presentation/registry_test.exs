@@ -1,12 +1,5 @@
 defmodule Pluteus.Presentation.RegistryTest do
-  @moduledoc """
-  The presentation profiles spec-10 §20 holds, and the closed set spec-10 §11.1
-  requires a surface to ask within.
-
-  Criterion 46 asks that every registry §20 names be populated and that no code
-  path supply a value a registry omits. Every profile §20 names is populated, and the
-  unseeded registries are listed.
-  """
+  @moduledoc "The presentation profile registry: image widths, sizes, aspect ratios, waveform, key frame and tiling."
 
   use ExUnit.Case, async: true
 
@@ -30,7 +23,7 @@ defmodule Pluteus.Presentation.RegistryTest do
     end
   end
 
-  test "every image profile carries a width, a format and what it is for" do
+  test "criterion 46 every image profile carries a width, a format and what it is for" do
     for profile <- Registry.image_profiles() do
       assert is_integer(profile["width"]) and profile["width"] > 0
       assert is_binary(profile["format"])
@@ -44,9 +37,6 @@ defmodule Pluteus.Presentation.RegistryTest do
     assert widths == Enum.sort(widths)
     assert widths == Enum.uniq(widths)
 
-    # A surface picks a profile from CSS pixels times its device pixel ratio. A
-    # step below 1.5x leaves two profiles a surface cannot choose between; a step
-    # above 2x makes it over-fetch badly at the bottom of the band.
     for [narrower, wider] <- Enum.chunk_every(widths, 2, 1, :discard) do
       ratio = wider / narrower
 
@@ -87,7 +77,7 @@ defmodule Pluteus.Presentation.RegistryTest do
     end
   end
 
-  describe "the set of profile names is closed" do
+  describe "§11.1 the set of profile names is closed" do
     test "a name in the set resolves to its profile" do
       assert {:ok, %{"width" => 320}} = Registry.profile("image-320")
       assert {:ok, %{"points" => 1000}} = Registry.profile("waveform-overview-1000")
@@ -103,8 +93,6 @@ defmodule Pluteus.Presentation.RegistryTest do
 
   describe "a surface reserves a box before it fetches an image" do
     test "every category placement can write has an assumed aspect ratio" do
-      # Every category, not every class: a class decides a category only where it means
-      # one kind of thing, and a surface reserves a box for whatever placement recorded.
       for category <- Ingest.recordable_categories(), Surfaces.surface_of(category) != nil do
         assert is_float(Registry.assumed_aspect_ratio(category)),
                "#{category} is presented somewhere and has no assumed aspect ratio"
@@ -157,8 +145,6 @@ defmodule Pluteus.Presentation.RegistryTest do
   test "the tiling threshold sits above a scan a graded profile still serves" do
     widest = List.last(Registry.image_profiles())["width"]
 
-    # An A4 page at 300 dpi is 2480 x 3508, which image-2048 serves; at 600 dpi it
-    # is 4960 x 7016, which it does not. The threshold separates the two.
     assert 2480 * 3508 < Registry.tiling()["threshold_pixels"]
     assert 4960 * 7016 > Registry.tiling()["threshold_pixels"]
     assert widest >= 2048
