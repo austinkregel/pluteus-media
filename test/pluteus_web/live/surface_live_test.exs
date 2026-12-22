@@ -1,5 +1,5 @@
 defmodule PluteusWeb.SurfaceLiveTest do
-  @moduledoc "The surface a holding's category is presented on: player, viewer, reader and listening."
+  @moduledoc "A holding on its category's surface: player, viewer, reader and listening."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
