@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.ApplyMusic do
-  @moduledoc """
-  One pass of spec-05 §7's apply stage for music: every resolved MusicBrainz match record
-  has the identifiers its answer holds written, and the equations they license performed.
-  """
+  @moduledoc "One pass of the apply stage for music."
 
   use Oban.Worker,
     queue: :matching,
