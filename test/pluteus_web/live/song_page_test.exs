@@ -85,7 +85,7 @@ defmodule PluteusWeb.SongPageTest do
       assert has_element?(
                live,
                "#song-tie",
-               "Two of these recordings can't be told apart, so the file on its own plays."
+               "Two recordings can't be told apart · the file on its own plays."
              )
 
       live |> element("#song-tie-yes") |> render_click()
@@ -124,13 +124,13 @@ defmodule PluteusWeb.SongPageTest do
       assert has_element?(
                live,
                "#song-version-#{first}-said",
-               "Kind not said · plays now, being first of those alike"
+               "Kind not said · plays · first of 2 alike"
              )
 
       live |> element("#song-choosing") |> render_change(%{"expression" => second})
 
       assert has_element?(live, "#song-version-#{second}[checked]")
-      assert has_element?(live, "#song-version-#{second}-said", "plays for you, as you chose")
+      assert has_element?(live, "#song-version-#{second}-said", "plays · your choice")
       assert [%ExpressionChoice{expression_id: ^second}] = Repo.all(ExpressionChoice)
     end
 
@@ -166,7 +166,7 @@ defmodule PluteusWeb.SongPageTest do
       assert has_element?(
                live,
                "#song-kind-row",
-               "Said by a principal with no person of its own on"
+               "Said by a principal with no person on"
              )
 
       assert Repo.get!(Expression, first).significant_attributes == %{"performance" => "demo"}
