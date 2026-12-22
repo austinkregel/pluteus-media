@@ -1,13 +1,5 @@
 defmodule PluteusWeb.PresentationTest do
-  @moduledoc """
-  The presentation-asset surface ([spec-10] §11.1 and §11.6).
-
-  Asserts spec-10 criterion 27 and spec-07 criterion 25, which are the same rule from
-  the two sides: a presentation asset is served by profile name, a request naming
-  dimensions is refused, the response names the profile served, and an ungenerated
-  artefact is not an error. The OpenSubsonic exception both criteria carry is asserted
-  in `PluteusWeb.SubsonicBrowseTest`, which is where that surface lives.
-  """
+  @moduledoc "Presentation asset serving by profile name."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -70,7 +62,6 @@ defmodule PluteusWeb.PresentationTest do
     {photo, manifestation_of(photo)}
   end
 
-  # The version the tool making a profile is at now, recorded as a failure would record it.
   defp current_version(profile) do
     {:ok, declared} = Registry.profile(profile)
     {tool, version} = Generate.tool(declared)
@@ -78,7 +69,6 @@ defmodule PluteusWeb.PresentationTest do
     tool_version
   end
 
-  # A tool that tried to make the artefact and could not, at the version given or at none.
   defp failed!(subject, profile, tool_version) do
     Ingest.record_finding(%{
       stage: :normalize,
@@ -152,12 +142,10 @@ defmodule PluteusWeb.PresentationTest do
       |> html_response(200)
     end
 
-    test "the graded widths are offered as one picture at its own sizes", %{
+    test "§11.2 the graded widths are offered as one picture at its own sizes", %{
       conn: conn,
       inbox: inbox
     } do
-      # §11.2's widths are one picture at several sizes, so a surface picks one from CSS
-      # pixels times device pixel ratio. Each candidate carries the width it actually is.
       {_photo, manifestation} = a_photograph(inbox)
       source = Presentation.source_for(manifestation)
       _small = held!(manifestation, "image-160", source, 160)
@@ -171,8 +159,6 @@ defmodule PluteusWeb.PresentationTest do
     end
 
     test "the box is reserved from the artefact's own geometry", %{conn: conn, inbox: inbox} do
-      # A rendered surface does not shift as images arrive. The box is the artefact's own
-      # geometry.
       {_photo, manifestation} = a_photograph(inbox)
       source = Presentation.source_for(manifestation)
       _held = held!(manifestation, "image-320", source, 320)
@@ -183,9 +169,7 @@ defmodule PluteusWeb.PresentationTest do
       assert html =~ ~s(height="240")
     end
 
-    test "the picture asserts no description nobody wrote", %{conn: conn, inbox: inbox} do
-      # §17.3 forbids asserting an affordance that has not been established, and nothing
-      # here has written a text alternative. Band 1 already says what the thing is.
+    test "§17.3 the picture asserts no description nobody wrote", %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
       source = Presentation.source_for(manifestation)
       _held = held!(manifestation, "image-320", source, 320)
@@ -193,9 +177,7 @@ defmodule PluteusWeb.PresentationTest do
       assert interface(conn, "/manifestations/#{manifestation}") =~ ~s(alt="")
     end
 
-    test "a spatial region is outlined on the picture", %{conn: conn, inbox: inbox} do
-      # §10.2 requires the region be shown on the medium and not only named. A spatial
-      # selector states itself in percentages, so the outline holds at any drawn width.
+    test "§10.2 a spatial region is outlined on the picture", %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
       source = Presentation.source_for(manifestation)
       _held = held!(manifestation, "image-320", source, 320)
@@ -212,8 +194,6 @@ defmodule PluteusWeb.PresentationTest do
     end
 
     test "the outline is not announced twice", %{conn: conn, inbox: inbox} do
-      # The words in the region band are what a screen reader receives; the outline is the
-      # same fact for a sighted reader, so it is hidden from the accessibility tree.
       {_photo, manifestation} = a_photograph(inbox)
       source = Presentation.source_for(manifestation)
       _held = held!(manifestation, "image-320", source, 320)
@@ -233,9 +213,6 @@ defmodule PluteusWeb.PresentationTest do
     end
 
     test "a temporal region is a band across the waveform", %{conn: conn, inbox: inbox} do
-      # A waveform is the medium for a recording, so a link naming a stretch of it is shown
-      # there. The band is given as a fraction of the whole, which is what the drawing needs
-      # and what keeps the placement out of the client's hands.
       [track] = ingest!(inbox, %{"KoB/01 So What.flac" => media!(:flac)})
       manifestation = manifestation_of(track)
       source = Presentation.source_for(manifestation)
@@ -262,8 +239,6 @@ defmodule PluteusWeb.PresentationTest do
     end
 
     test "a region with no extent to place it against gets no band", %{conn: conn, inbox: inbox} do
-      # Placement records a length, so the length is removed to reach the state a failed
-      # probe leaves. The words then say it cannot be shown.
       [track] = ingest!(inbox, %{"KoB/01 So What.flac" => media!(:flac)})
       manifestation = manifestation_of(track)
       source = Presentation.source_for(manifestation)
@@ -277,10 +252,8 @@ defmodule PluteusWeb.PresentationTest do
       assert html =~ "not placed · length never recorded"
     end
 
-    test "a work whose category is presented somewhere leads there",
+    test "§10.1 §12.1 a work whose category is presented somewhere leads there",
          %{conn: conn, inbox: inbox} do
-      # §12.1 presents a photograph on a viewer and §10.1 addresses that beneath the res. The
-      # action is a link.
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
       work = work_of(photo)
 
@@ -304,9 +277,7 @@ defmodule PluteusWeb.PresentationTest do
       refute html =~ ~r/id="entity-action-why"[^>]*>\s*No file\s*</
     end
 
-    test "a subject with no artefact carries no band at all", %{conn: conn, inbox: inbox} do
-      # No image is generated to stand for a holding that has none, and §8.4 makes a band
-      # with nothing in it absent rather than empty.
+    test "§8.4 a subject with no artefact carries no band at all", %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
 
       html = interface(conn, "/manifestations/#{manifestation}")
@@ -316,7 +287,7 @@ defmodule PluteusWeb.PresentationTest do
     end
   end
 
-  describe "27. A request by arbitrary dimensions is refused" do
+  describe "spec-10 criterion 27. A request by arbitrary dimensions is refused" do
     test "every spelling of a dimension is refused, whatever profile it names",
          %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
@@ -336,8 +307,6 @@ defmodule PluteusWeb.PresentationTest do
     test "a dimension is refused before the profile is looked up", %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
 
-      # Both are wrong. The dimension is the refusal, because a rule that only
-      # applied where the profile was also wrong would leave the hole open.
       response =
         conn
         |> get("/manifestations/#{manifestation}/presentation/image-999", %{"width" => "700"})
@@ -398,8 +367,6 @@ defmodule PluteusWeb.PresentationTest do
       assert get(conn, path).status == 202
       assert get(conn, path).status == 202
 
-      # The job's uniqueness is why the row needs no state column: a page of tiles
-      # asking at once does not encode the same artefact many times.
       assert [_one] = all_enqueued(worker: GeneratePresentationAsset)
     end
 
@@ -429,15 +396,11 @@ defmodule PluteusWeb.PresentationTest do
       assert get_resp_header(served, "presentation-profile") == ["image-320"]
     end
 
-    test "not generated, with nothing to generate from, is 204", %{conn: conn} do
-      # A manifestation the household describes and holds no file for (spec-01 §5.2).
+    test "spec-01 §5.2 not generated, with nothing to generate from, is 404", %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("A Described Photograph")
 
       conn = get(conn, "/manifestations/#{manifestation.id}/presentation/image-320")
 
-      # 404, not 204: with no bytes at all there is no class, so no image profile
-      # applies to it. An artefact of a thing with no file is not absent, it is not
-      # an artefact.
       assert conn.status == 404
     end
 
@@ -452,7 +415,6 @@ defmodule PluteusWeb.PresentationTest do
       assert all_enqueued(worker: GeneratePresentationAsset) == []
       assert Presentation.state(manifestation, "image-320") == {:absent, "attempted_failed"}
 
-      # Another profile of the same subject is a different artefact.
       assert Presentation.state(manifestation, "image-640") == {:absent, "not_yet_examined"}
 
       {:ok, _cleared} = Ingest.clear_finding(finding.id, principal.id)
@@ -461,9 +423,7 @@ defmodule PluteusWeb.PresentationTest do
       assert [_one] = all_enqueued(worker: GeneratePresentationAsset)
     end
 
-    # spec-04 §9: a failure says what one version of the tool made of the bytes, and
-    # nothing about what another would.
-    test "a failure at another version of the tool, or at none, holds nothing back",
+    test "spec-04 §9 a failure at another version of the tool, or at none, holds nothing back",
          %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
       path = "/manifestations/#{manifestation}/presentation/image-320"
@@ -491,8 +451,6 @@ defmodule PluteusWeb.PresentationTest do
       assert finding.tool_version_id == current_version("text-extracted").id
     end
 
-    # The finding is what holds the artefact back, so a job that fails is not retried
-    # into recording the same failure again.
     test "a job that could not make its artefact ends, recording one finding",
          %{inbox: inbox} do
       [notes] = ingest!(inbox, %{"notes/odd.txt" => <<0xFF, 0xFE, 0x00>>})
@@ -511,10 +469,7 @@ defmodule PluteusWeb.PresentationTest do
                )
     end
 
-    # §11.1: what one version of a tool made is not what another would make, so an
-    # artefact an earlier version made is stale in the way one drawn from an earlier
-    # source is.
-    test "an artefact an earlier version of the tool made is not held, and is made again",
+    test "§11.1 an artefact an earlier version of the tool made is not held, and is made again",
          %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
       path = "/manifestations/#{manifestation}/presentation/image-320"
@@ -605,13 +560,11 @@ defmodule PluteusWeb.PresentationTest do
              |> Map.fetch!(:status) == 404
     end
 
-    test "an image profile of a text holding does not exist", %{conn: conn, inbox: inbox} do
+    test "§12.1 an image profile of a text holding does not exist", %{conn: conn, inbox: inbox} do
       [notes] = ingest!(inbox, %{"notes/auCDtect.txt" => "Track 1: CDDA 100%\n"})
 
       assert notes.media_class == :text
 
-      # Nothing draws a picture of text: §12.1 gives a document and an ebook their
-      # extracted text and a position list, and no image profile.
       assert conn
              |> get("/manifestations/#{manifestation_of(notes)}/presentation/image-320")
              |> Map.fetch!(:status) == 404
@@ -620,12 +573,10 @@ defmodule PluteusWeb.PresentationTest do
                []
     end
 
-    test "an image profile of an audio holding embedding no picture does not exist",
+    test "spec-10 §12.2 an image profile of an audio holding embedding no picture does not exist",
          %{conn: conn, inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac)})
 
-      # Artwork held beside it is a companion holding with a res of its own (spec-10
-      # §12.2), so it is asked for there and not here.
       assert conn
              |> get("/manifestations/#{manifestation_of(track)}/presentation/image-320")
              |> Map.fetch!(:status) == 404
