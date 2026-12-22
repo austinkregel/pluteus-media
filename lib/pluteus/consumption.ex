@@ -1,16 +1,5 @@
 defmodule Pluteus.Consumption do
-  @moduledoc """
-  Each principal's own consumption data beyond its events: stars, ratings,
-  dismissals from Continue, playlists, the play queue, bookmarks and what it is
-  playing now (spec-07 §6.5, §6.6).
-
-  spec-06 §6.3 forbids one principal observing another's consumption through
-  any surface. As in `Pluteus.Events`, that is a property of this module's
-  shape: every function takes the principal whose data it reads or writes as
-  its first argument, and none reads across principals. A playlist asked for
-  under a principal it does not belong to is not found, which is what the
-  surfaces answer too (§4.5, §6.6).
-  """
+  @moduledoc "Each principal's own stars, ratings, dismissals, playlists, play queue, bookmarks and now playing."
 
   import Ecto.Query, only: [from: 2]
 
@@ -27,11 +16,7 @@ defmodule Pluteus.Consumption do
   alias Pluteus.Events.ResumePosition
   alias Pluteus.Repo
 
-  # Stars and ratings
-
-  @doc """
-  Stars a res. Starring one already starred keeps when it was first starred.
-  """
+  @doc "Stars a res. Starring one already starred keeps when it was first starred."
   @spec star(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Star.t()} | {:error, Ecto.Changeset.t()}
   def star(principal_id, res_id, now \\ DateTime.utc_now()) do
@@ -49,9 +34,7 @@ defmodule Pluteus.Consumption do
     :ok
   end
 
-  @doc """
-  When the principal starred each of `res_ids` that it has starred.
-  """
+  @doc "When the principal starred each of `res_ids` that it has starred."
   @spec starred_at(Ecto.UUID.t(), [Ecto.UUID.t()]) :: %{Ecto.UUID.t() => DateTime.t()}
   def starred_at(principal_id, res_ids) do
     Map.new(
@@ -63,9 +46,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  @doc """
-  Everything the principal has starred, most recent first.
-  """
+  @doc "Everything the principal has starred, most recent first."
   @spec starred(Ecto.UUID.t()) :: [Star.t()]
   def starred(principal_id) do
     Repo.all(
@@ -75,10 +56,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  @doc """
-  Rates a res from one to five, or clears its rating with zero, as Subsonic's
-  `setRating` does.
-  """
+  @doc "Rates a res from one to five, or clears its rating with zero."
   @spec rate(Ecto.UUID.t(), Ecto.UUID.t(), integer()) ::
           {:ok, Rating.t() | nil} | {:error, Ecto.Changeset.t()}
   def rate(principal_id, res_id, 0) do
@@ -109,12 +87,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  # Dismissals from Continue
-
-  @doc """
-  Dismisses a res from the principal's Continue list at `now`. Dismissing a res
-  already dismissed replaces its time with `now`.
-  """
+  @doc "Dismisses a res from the principal's Continue list at `now`."
   @spec dismiss(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Dismissal.t()} | {:error, Ecto.Changeset.t()}
   def dismiss(principal_id, res_id, now \\ DateTime.utc_now()) do
@@ -126,9 +99,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  @doc """
-  When the principal dismissed each of `res_ids` from Continue, for those it has dismissed.
-  """
+  @doc "When the principal dismissed each of `res_ids` from Continue, for those it has dismissed."
   @spec dismissed_at(Ecto.UUID.t(), [Ecto.UUID.t()]) :: %{Ecto.UUID.t() => DateTime.t()}
   def dismissed_at(principal_id, res_ids) do
     Map.new(
@@ -140,11 +111,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  # Playlists
-
-  @doc """
-  The principal's playlists, each with its entries in order.
-  """
+  @doc "The principal's playlists, each with its entries in order."
   @spec playlists(Ecto.UUID.t()) :: [Playlist.t()]
   def playlists(principal_id) do
     Repo.all(
@@ -155,10 +122,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  @doc """
-  One of the principal's playlists with its entries in order, or nil where it
-  has none by that identifier, including where another principal has one.
-  """
+  @doc "One of the principal's playlists with its entries in order, or nil."
   @spec playlist(Ecto.UUID.t(), Ecto.UUID.t()) :: Playlist.t() | nil
   def playlist(principal_id, playlist_id) do
     Repo.one(
@@ -186,11 +150,7 @@ defmodule Pluteus.Consumption do
     end
   end
 
-  @doc """
-  Changes one of the principal's playlists: its `name` and `comment`, and its
-  entries, either replaced whole by `songs` or edited by removing the entries
-  at `remove` (positions in the full list) and then appending `append`.
-  """
+  @doc "Changes one of the principal's playlists: its `name`, `comment` and entries."
   @spec update_playlist(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
           {:ok, Playlist.t()} | {:error, :not_found | term()}
   def update_playlist(principal_id, playlist_id, changes) do
@@ -256,22 +216,10 @@ defmodule Pluteus.Consumption do
     end
   end
 
-  # The play queue
-
-  @typedoc """
-  One place in a queue: the res, and the grouping it was queued from.
-
-  [spec-10] §12.3 requires the grouping be recorded, so an entry is a pair.
-  `queued_from` is nil for an entry queued on its own. The OpenSubsonic surface supplies
-  nil, as spec-07 §6.5's request carries no grouping.
-  """
+  @typedoc "One place in a queue: the res, and the grouping it was queued from."
   @type entry :: %{res_id: Ecto.UUID.t(), queued_from: Ecto.UUID.t() | nil}
 
-  @doc """
-  Saves the principal's play queue: `entries` in order, the entry at
-  `current_index` current, `position_ms` into it, saved from one of the
-  principal's devices. An empty queue clears it.
-  """
+  @doc "Saves the principal's play queue, with its current entry and position."
   @spec save_play_queue(
           Ecto.UUID.t(),
           [entry()],
@@ -333,13 +281,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  @doc """
-  Records how far into its current entry the principal's queue has reached.
-
-  Writes only the position, not the entries (see `save_play_queue/5`). It advances with
-  the resume record (spec-01 §11.4), which is the same fact kept for spec-07 §6.5's
-  purpose; the two must not disagree.
-  """
+  @doc "Records how far into its current entry the principal's queue has reached."
   @spec reached(Ecto.UUID.t(), non_neg_integer(), Ecto.UUID.t()) :: :ok | {:error, :no_queue}
   def reached(principal_id, position_ms, device_id) do
     Repo.update_all(
@@ -361,15 +303,7 @@ defmodule Pluteus.Consumption do
     Repo.one(from q in PlayQueue, where: q.principal_id == ^principal_id, preload: :entries)
   end
 
-  # Bookmarks
-
-  @doc """
-  Sets a bookmark, which is the principal's resume position with a comment
-  (spec-07 §6.5).
-
-  **No threshold is applied.** [spec-10] §13.2's floor and ceiling weigh a reporting
-  *session*. A bookmark is kept whatever its position.
-  """
+  @doc "Sets a bookmark: the principal's resume position with a comment."
   @spec bookmark(
           Ecto.UUID.t(),
           Ecto.UUID.t(),
@@ -401,12 +335,7 @@ defmodule Pluteus.Consumption do
   @spec bookmarks(Ecto.UUID.t()) :: [ResumePosition.t()]
   def bookmarks(principal_id), do: Events.resumable(principal_id)
 
-  @doc """
-  Removes the principal's bookmark on a res, from every device that holds one.
-
-  A position is kept per device (spec-01 §11.4), so deleting one res's bookmark
-  deletes as many rows as the principal has devices holding a position for it.
-  """
+  @doc "Removes the principal's bookmark on a res, from every device that holds one."
   @spec delete_bookmark(Ecto.UUID.t(), Ecto.UUID.t()) :: :ok | {:error, :not_found}
   def delete_bookmark(principal_id, res_id) do
     case Repo.delete_all(
@@ -418,13 +347,7 @@ defmodule Pluteus.Consumption do
     end
   end
 
-  # Now playing, and plays
-
-  @doc """
-  Records that the principal is playing `res_id` now on one of its devices,
-  replacing what that device was playing and any timeline it reported. This is not an
-  event.
-  """
+  @doc "Records that the principal is playing `res_id` now on one of its devices."
   @spec playing(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) :: :ok
   def playing(principal_id, device_id, res_id, now \\ DateTime.utc_now()) do
     {1, _} =
@@ -447,11 +370,7 @@ defmodule Pluteus.Consumption do
     :ok
   end
 
-  @typedoc """
-  Where a player says it is: the res, its length where that is known, what the player is
-  doing, how far in it is and how fast it plays. `count` is whether the deployment decides
-  when the session is a play.
-  """
+  @typedoc "Where a player says it is."
   @type playback :: %{
           res_id: Ecto.UUID.t(),
           duration_ms: non_neg_integer() | nil,
@@ -461,14 +380,7 @@ defmodule Pluteus.Consumption do
           count: boolean()
         }
 
-  @doc """
-  Records where a player on one of the principal's devices is.
-
-  A session is one recording from `:starting` to `:stopped`. `:starting`, another
-  recording, or a report after the last session was over begins a new one, and `:stopped`
-  ends the one for its recording. A session counted here is a playback event once, dated
-  when it began, as soon as enough of the recording has been heard.
-  """
+  @doc "Records where a player on one of the principal's devices is."
   @spec report_playback(Ecto.UUID.t(), Ecto.UUID.t(), playback(), DateTime.t()) :: :ok
   def report_playback(principal_id, device_id, playback, now \\ DateTime.utc_now()) do
     {:ok, :ok} =
@@ -493,7 +405,6 @@ defmodule Pluteus.Consumption do
     ) || %NowPlaying{principal_id: principal_id, device_id: device_id}
   end
 
-  # The session the report belongs to, with what has been heard of it by now.
   defp continued(%NowPlaying{} = held, playback, now) do
     if held.res_id == playback.res_id and playback.state != :starting and
          not NowPlaying.over?(held, now, playback.duration_ms) do
@@ -572,11 +483,7 @@ defmodule Pluteus.Consumption do
     )
   end
 
-  @doc """
-  Records that the principal played `res_id` through on one of its devices: a
-  playback event (spec-01 §11). The device is no longer playing it now, unless it reports
-  its own timeline, which is what says when it stops.
-  """
+  @doc "Records that the principal played `res_id` through on one of its devices."
   @spec played(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Events.Event.t()} | {:error, term()}
   def played(principal_id, device_id, res_id, at \\ DateTime.utc_now()) do
