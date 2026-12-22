@@ -1,10 +1,5 @@
 defmodule Pluteus.PlaybackTest do
-  @moduledoc """
-  What playing a holding acts on (spec-10 criterion 40, §8.1; spec-04 §6.4).
-
-  Built through the real pipeline, so the bytes placement wrote and the region it recorded
-  are what a client is pointed at.
-  """
+  @moduledoc "What playing a holding acts on."
 
   use Pluteus.DataCase, async: true
 
@@ -34,8 +29,6 @@ defmodule Pluteus.PlaybackTest do
   describe "40. A track of a release held in one file plays as a region of it" do
     test "each track resolves to the release's own bytes, with its recorded bounds",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # Nothing is cut, so both tracks name one asset and differ only in where they begin
-      # and end.
       %{tracks: [so_what, freddie]} = a_release_in_one_file(inbox)
 
       assert {:ok, first} = Playback.for_work(so_what, principal.id, profile)
@@ -101,7 +94,6 @@ defmodule Pluteus.PlaybackTest do
   describe "§12.3, §12.4. Playing a holding fills a queue it can carry on from" do
     test "playing a release queues its tracks in order, each from the release",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # The entries name manifestations, not works.
       %{release: release, sides: sides} = a_release_in_one_file(inbox)
 
       assert {entries, 0} = Playback.queue_for(release, principal.id, profile)
@@ -114,9 +106,8 @@ defmodule Pluteus.PlaybackTest do
       end
     end
 
-    test "playing a track queues the release and starts at that track",
+    test "§12.4 playing a track queues the release and starts at that track",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # What follows a track is the rest of its release (§12.4).
       %{release: release, tracks: [_first, second], sides: sides} =
         a_release_in_one_file(inbox)
 
@@ -136,8 +127,6 @@ defmodule Pluteus.PlaybackTest do
   end
 
   describe "§8.3, §12.3. What a set plays" do
-    # A set arranges works and carries no file, so which copy of each is played is the
-    # selection's answer.
     test "playing the set plays its members in the order it arranges them",
          %{inbox: inbox, principal: principal, profile: profile} do
       [first, second] = readings(inbox, 2)
@@ -315,7 +304,6 @@ defmodule Pluteus.PlaybackTest do
       assert %{res_id: ^read} = Playback.current(principal.id, profile)
     end
 
-    # A queue with nothing current is one nobody has started (§12.3).
     test "queueing with no queue makes one that nothing is playing from",
          %{inbox: inbox, principal: principal, profile: profile} do
       %{release: release, sides: sides} = a_release_in_one_file(inbox)
@@ -381,7 +369,6 @@ defmodule Pluteus.PlaybackTest do
       end
     end
 
-    # A queue quietly shorter than what was asked for is not an answer.
     test "one holding that is not played refuses all of them, and nothing is queued",
          %{inbox: inbox, principal: principal, profile: profile} do
       %{release: release} = a_release_in_one_file(inbox)
@@ -404,10 +391,7 @@ defmodule Pluteus.PlaybackTest do
   end
 
   describe "§13.3. Playing something resumes where this principal left it" do
-    test "the position is the one reported, not the beginning", %{principal: principal} do
-      # §13.2 measures this category against the recorded extent, not the file, and tracks
-      # nothing under ten minutes. The holding is built from the catalog with a recorded
-      # extent of that length.
+    test "§13.2 the position is the one reported, not the beginning", %{principal: principal} do
       %{work: work, manifestation: manifestation} = a_long_audiobook()
       device = a_device(principal)
 
@@ -441,8 +425,6 @@ defmodule Pluteus.PlaybackTest do
 
     test "a holding whose bytes are not normalized yet says that instead",
          %{inbox: inbox, principal: principal, profile: profile} do
-      # Placed but not normalized: there is a file and no master to play from, which
-      # resolves itself and so is not the same fact as holding no file.
       %{work: reading} = a_reading(inbox, [%{"track" => "1"}], normalize: false)
 
       assert {:error, {:not_normalized, _id} = refusal} =
@@ -479,7 +461,6 @@ defmodule Pluteus.PlaybackTest do
       assert %{} = Consumption.play_queue(principal.id)
     end
 
-    # A holding with no recorded category is not yet examined, so it is started.
     test "a holding nothing has categorized is started rather than refused",
          %{inbox: inbox, principal: principal, profile: profile} do
       %{work: reading} = a_reading(inbox, [%{"track" => "1"}])
@@ -493,13 +474,8 @@ defmodule Pluteus.PlaybackTest do
     end
   end
 
-  # A position and a queue are keyed per device, and the composite key requires the
-  # device be one the principal holds a credential on.
   defp a_device(principal), do: PrincipalFixtures.a_device(principal.id, "a browser").id
 
-  # A holding long enough for §13.2 to track a position in at all, with no bytes: the
-  # thresholds measure against the recorded extent and the queue carries the position,
-  # so neither reads a file.
   defp a_long_audiobook do
     {:ok, %{work: work, manifestation: manifestation}} =
       Catalog.create_work(%{nomen_string: "A Wizard of Earthsea", provenance: :automatic})
@@ -555,7 +531,6 @@ defmodule Pluteus.PlaybackTest do
     }
   end
 
-  # Several readings, each a book of its own.
   defp readings(inbox, count) do
     for number <- 1..count, do: a_reading(inbox, [%{"album" => "Book #{number}"}])
   end
