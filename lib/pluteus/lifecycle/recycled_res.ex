@@ -1,9 +1,5 @@
 defmodule Pluteus.Lifecycle.RecycledRes do
-  @moduledoc """
-  A res held in the recycle bin by one recycling.
-
-  Keyed on the res, so no res is ever in the bin twice.
-  """
+  @moduledoc "A res held in the recycle bin by one recycling."
 
   use Ecto.Schema
 
