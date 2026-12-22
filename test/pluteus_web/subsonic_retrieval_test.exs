@@ -28,7 +28,7 @@ defmodule PluteusWeb.SubsonicRetrievalTest do
     %{conn: via_proxy(conn), key: key, library: library}
   end
 
-  describe "20. stream serves the master, download the original, as stored" do
+  describe "spec-07 §6.7 20. stream serves the master, download the original, as stored" do
     test "a WAV streams as its FLAC master and downloads as the WAV it arrived as", context do
       song = context.library.songs["untitled.wav"]
       {master, original} = assets_of(song)
