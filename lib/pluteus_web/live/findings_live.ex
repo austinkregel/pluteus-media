@@ -127,7 +127,7 @@ defmodule PluteusWeb.FindingsLive do
         {:noreply, socket |> gathered() |> assign(:announcement, "Cleared.")}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "That was not cleared: #{inspect(reason)}")}
+        {:noreply, put_flash(socket, :error, "Not cleared: #{inspect(reason)}")}
     end
   end
 
@@ -160,7 +160,7 @@ defmodule PluteusWeb.FindingsLive do
     case Place.number_from_file_name(finding.id, socket.assigns.principal_id) do
       {:ok, _position} ->
         notice = %{
-          said: "You put #{Words.isolated(holding.name)} at #{place}.",
+          said: "Numbered #{Words.isolated(holding.name)} · #{place}",
           at: holding.at,
           opened: "Open the episode"
         }
@@ -168,9 +168,7 @@ defmodule PluteusWeb.FindingsLive do
         {:noreply, socket |> gathered() |> assign(decided: notice, announcement: notice.said)}
 
       {:error, :position_taken} ->
-        said =
-          "Another episode already holds #{place}, so #{Words.isolated(holding.name)} " <>
-            "was not numbered."
+        said = "#{Words.isolated(holding.name)} not numbered · another episode holds #{place}"
 
         {:noreply, socket |> gathered() |> put_flash(:error, said) |> assign(:announcement, said)}
     end
@@ -299,7 +297,7 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply,
      socket
      |> gathered()
-     |> put_flash(:error, "Someone decided these while this page was open.")}
+     |> put_flash(:error, "Already decided by someone else")}
   end
 
   defp card!(socket, id) do
@@ -542,7 +540,7 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   # The line beneath the heading says what the page holds, each kind counted in words.
-  defp outstanding([], [], [], 0, 0), do: "Nothing is outstanding."
+  defp outstanding([], [], [], 0, 0), do: "Nothing outstanding"
 
   defp outstanding(pairs, equations, findings, damaged, unverified) do
     [
@@ -557,20 +555,12 @@ defmodule PluteusWeb.FindingsLive do
       )
     ]
     |> Enum.reject(&is_nil/1)
-    |> said_together()
-    |> Words.capitalized()
-    |> Kernel.<>(".")
+    |> Enum.join(" · ")
   end
 
   defp counted(0, _one, _many), do: nil
-  defp counted(1, one, _many), do: "one #{one}"
-  defp counted(count, _one, many), do: "#{Words.number(count)} #{many}"
-
-  # Clauses are joined with commas, and the last with ", and".
-  defp said_together([one]), do: one
-
-  defp said_together(clauses),
-    do: Enum.join(Enum.drop(clauses, -1), ", ") <> ", and " <> List.last(clauses)
+  defp counted(1, one, _many), do: "One #{one}"
+  defp counted(count, _one, many), do: "#{Words.capitalized(Words.number(count))} #{many}"
 
   attr :card, :map, required: true
   attr :deciding, :map, default: nil
@@ -851,7 +841,7 @@ defmodule PluteusWeb.FindingsLive do
           id={"records-#{@group.key}-summary"}
           class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong"
         >
-          What was recorded, one by one
+          Each finding
         </summary>
         <ul class="flex flex-col">
           <li :for={finding <- @group.findings}>
@@ -916,7 +906,7 @@ defmodule PluteusWeb.FindingsLive do
 
         <dt class="text-caption text-on-surface-muted">What happened</dt>
         <dd id="unverified-happened" class="text-body-md text-on-surface-strong">
-          {unverified_happened(@unverified)} A file not checked is not known to be damaged; a check says whether it is.
+          {unverified_happened(@unverified)}
         </dd>
 
         <dt class="text-caption text-on-surface-muted">Affects</dt>
@@ -943,8 +933,7 @@ defmodule PluteusWeb.FindingsLive do
 
         <dt class="text-caption text-on-surface-muted">What may be done</dt>
         <dd class="text-body-md text-on-surface-strong">
-          Verify now reads every byte of each file and compares it with what was recorded
-          when it arrived. A file found intact leaves this card.
+          Check every byte of each file against what was recorded when it arrived.
         </dd>
       </dl>
 
@@ -969,10 +958,10 @@ defmodule PluteusWeb.FindingsLive do
   defp files(1), do: "file"
   defp files(_many), do: "files"
 
-  defp unverified_happened(%{files: 1}), do: "One file is past its interval."
+  defp unverified_happened(%{files: 1}), do: "One file past its interval"
 
   defp unverified_happened(%{files: files}),
-    do: "#{Words.capitalized(Words.number(files))} files are past their interval."
+    do: "#{Words.capitalized(Words.number(files))} files past their interval"
 
   # The holdings counted, and how long the longest overdue has gone past its date.
   defp unverified_affects(held, days) do
@@ -981,32 +970,23 @@ defmodule PluteusWeb.FindingsLive do
            &(&1 in [nil, false])
          ) do
       [] -> nil
-      said -> said |> Enum.join(", ") |> Words.capitalized()
+      said -> said |> Enum.join(" · ") |> Words.capitalized()
     end
   end
 
   defp holdings_word(1), do: "holding"
   defp holdings_word(_many), do: "holdings"
 
-  defp overdue_said(0), do: "the oldest fell due today"
+  defp overdue_said(0), do: "oldest due today"
   defp overdue_said(1), do: "oldest overdue 1 day"
   defp overdue_said(days), do: "oldest overdue #{days} days"
 
-  defp checking_said(1, 1),
-    do: "It is being checked now, and leaves this card once it is found intact."
+  defp checking_said(1, 1), do: "Checking"
+  defp checking_said(2, 2), do: "Checking both"
+  defp checking_said(files, files), do: "Checking all #{Words.number(files)}"
 
-  defp checking_said(2, 2),
-    do: "Both are being checked now. Each leaves this card once it is found intact."
-
-  defp checking_said(files, files),
-    do:
-      "All #{Words.number(files)} are being checked now. Each leaves this card once it is " <>
-        "found intact."
-
-  defp checking_said(1, _files), do: "One of them is being checked now."
-
-  defp checking_said(checking, _files),
-    do: "#{Words.capitalized(Words.number(checking))} of them are being checked now."
+  defp checking_said(checking, files),
+    do: "Checking #{Words.number(checking)} of #{Words.number(files)}"
 
   # A.9.3 finding for files a check found damaged, one card per outcome. Each file is named by
   # its holding and by where it is kept (spec-03 §5.4); nothing here writes over it. Damage
@@ -1144,45 +1124,38 @@ defmodule PluteusWeb.FindingsLive do
   defp damage_title(:unreadable, _count), do: "Could not be read"
 
   defp damage_happened(:mismatched, 1),
-    do:
-      "The bytes of one file no longer match what was recorded when it arrived. Nothing " <>
-        "has been written over or replaced."
+    do: "One file's bytes differ from what was recorded when it arrived"
 
   defp damage_happened(:mismatched, count),
     do:
-      "The bytes of #{Words.number(count)} files no longer match what was recorded when " <>
-        "they arrived. Nothing has been written over or replaced."
+      "#{Words.capitalized(Words.number(count))} files' bytes differ from what was recorded " <>
+        "when they arrived"
 
   defp damage_happened(:rewritten, 1),
     do:
-      "The bytes of one file in the library's folders no longer match what was recorded " <>
-        "when it arrived, though its size and the time it was last changed are as they " <>
-        "were. It may have been rewritten by a program that kept its old time, or it may " <>
-        "be damaged. Nothing has been written over or replaced."
+      "One file's bytes differ from what was recorded when it arrived · size and " <>
+        "modification time unchanged · rewritten by a program that kept its old time, " <>
+        "or damaged"
 
   defp damage_happened(:rewritten, count),
     do:
-      "The bytes of #{Words.number(count)} files in the library's folders no longer match " <>
-        "what was recorded when they arrived, though their sizes and the times they were " <>
-        "last changed are as they were. They may have been rewritten by a program that " <>
-        "kept their old times, or they may be damaged. Nothing has been written over or " <>
-        "replaced."
+      "#{Words.capitalized(Words.number(count))} files' bytes differ from what was recorded " <>
+        "when they arrived · sizes and modification times unchanged · rewritten by a " <>
+        "program that kept their old times, or damaged"
 
   defp damage_happened(:unreadable, 1),
-    do: "One file could not be read where it is kept."
+    do: "One file unreadable where it is kept"
 
   defp damage_happened(:unreadable, count),
-    do: "#{Words.capitalized(Words.number(count))} files could not be read where they are kept."
+    do: "#{Words.capitalized(Words.number(count))} files unreadable where they are kept"
 
   defp damage_remedy(:mismatched),
     do: "Put the backup copy of each back where it is kept, then check it again."
 
   defp damage_remedy(:rewritten),
     do:
-      "Where a program rewrote a file on purpose, as some tag editors do while keeping its " <>
-        "old time, give it a new modification time and the next look through the " <>
-        "library's folders reads it again as the file it now is. Otherwise put the copy " <>
-        "from the library's own backup back where it is kept, then check it again."
+      "Give a file a program rewrote on purpose a new modification time; otherwise put " <>
+        "the library's backup copy back where it is kept, then check it again."
 
   defp damage_remedy(:unreadable),
     do:
@@ -1207,21 +1180,20 @@ defmodule PluteusWeb.FindingsLive do
     assign(socket, decided: %{said: said, at: nil, opened: nil}, announcement: said)
   end
 
-  defp numbered_said(1, 0), do: "You numbered one episode from its file name."
+  defp numbered_said(1, 0), do: "One episode numbered from its file name"
 
   defp numbered_said(numbered, 0),
-    do: "You numbered #{Words.number(numbered)} episodes from their file names."
+    do: "#{Words.capitalized(Words.number(numbered))} episodes numbered from their file names"
 
   defp numbered_said(numbered, taken),
-    do: "#{numbered_said(numbered, 0)} #{left_unnumbered(taken)}"
+    do: "#{numbered_said(numbered, 0)} · #{Words.lowercased(left_unnumbered(taken))}"
 
-  defp left_unnumbered(1),
-    do: "One was left as it was: another episode already holds the place its file name gives."
+  defp left_unnumbered(1), do: "One not numbered · its place taken by another episode"
 
   defp left_unnumbered(count),
     do:
-      "#{Words.capitalized(Words.number(count))} were left as they were: another episode " <>
-        "already holds the place each one's file name gives."
+      "#{Words.capitalized(Words.number(count))} not numbered · their places taken by " <>
+        "other episodes"
 
   defp episode_named(%{"season" => 0, "episode" => episode}), do: "special #{episode}"
 
@@ -1252,7 +1224,7 @@ defmodule PluteusWeb.FindingsLive do
 
     ~H"""
     <span class="text-body-md text-on-surface-strong">
-      <bdi class="font-mono text-body-sm">{@path}</bdi>, as it arrived in the inbox
+      <bdi class="font-mono text-body-sm">{@path}</bdi>, in the inbox
     </span>
     """
   end
@@ -1297,7 +1269,7 @@ defmodule PluteusWeb.FindingsLive do
 
   defp affected(%{affected: {:gone, _res}} = assigns) do
     ~H"""
-    <span class="text-body-md text-on-surface-muted">Something the library no longer holds</span>
+    <span class="text-body-md text-on-surface-muted">No longer held</span>
     """
   end
 
@@ -1402,7 +1374,7 @@ defmodule PluteusWeb.FindingsLive do
   defp length_facts(%{"decoded_ms" => plays} = detail) do
     states =
       case detail["stated_ms"] do
-        nil -> "The file does not say"
+        nil -> "Not stated"
         stated -> Medium.clock(stated)
       end
 
@@ -1431,26 +1403,25 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  defp byte_facts(%{"size" => 0}), do: [{"Size", "The file is empty"}]
+  defp byte_facts(%{"size" => 0}), do: [{"Size", "Empty"}]
 
   defp byte_facts(%{"size" => size, "empty" => empty} = bytes) do
     empty_stretches =
       if empty > 0,
         do: [
-          {"Empty",
-           "#{Words.figures(empty)} bytes (#{share(empty, size)}) are in stretches of nothing but zeros"}
+          {"Empty", "#{Words.figures(empty)} bytes (#{share(empty, size)}) in runs of zeros"}
         ],
         else: []
 
     [
-      {"Contents", bytes["format"] || "Not a format that is recognized"},
+      {"Contents", bytes["format"] || "Unrecognized format"},
       {"Size", "#{Words.figures(size)} bytes"}
     ] ++
       empty_stretches ++
       [{"Data", data_extent(bytes)}, {"First bytes", spaced(bytes["begins"])}]
   end
 
-  defp data_extent(%{"data_from" => nil}), do: "None: every byte is zero"
+  defp data_extent(%{"data_from" => nil}), do: "None · every byte zero"
 
   defp data_extent(%{"data_from" => 0, "data_to" => size, "size" => size}),
     do: "From start to end"
