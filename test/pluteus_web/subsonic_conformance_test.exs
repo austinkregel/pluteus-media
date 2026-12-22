@@ -1,12 +1,5 @@
 defmodule PluteusWeb.SubsonicConformanceTest do
-  @moduledoc """
-  What [OPENSUBSONIC] requires of every response, over a session in the order
-  a client makes it: the handshake, then browsing, then a song.
-
-  The required fields are the specification's own, per response type. A client
-  reads them without asking whether this server happened to fill them in, so a
-  response missing one is a defect here even where every other test passes.
-  """
+  @moduledoc "Fields each OpenSubsonic response type requires."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -20,7 +13,6 @@ defmodule PluteusWeb.SubsonicConformanceTest do
   alias Pluteus.MusicFixtures
   alias Pluteus.Repo
 
-  # [OPENSUBSONIC] responses/child, responses/albumid3, responses/artistid3.
   @child ~w(id isDir title mediaType bitDepth samplingRate channelCount)
   @album ~w(id name songCount duration created)
   @artist ~w(id name)
@@ -70,7 +62,7 @@ defmodule PluteusWeb.SubsonicConformanceTest do
   end
 
   describe "every response carries the fields its type requires" do
-    test "songs, wherever a client meets them", context do
+    test "OpenSubsonic responses/child songs, wherever a client meets them", context do
       album_id = context.library.albums["01 So What.flac"]
       song_id = context.library.songs["01 So What.flac"]
 
@@ -97,7 +89,8 @@ defmodule PluteusWeb.SubsonicConformanceTest do
       assert song["playCount"] == 0
     end
 
-    test "albums and artists, in both the ID3 and the directory forms", context do
+    test "OpenSubsonic responses/albumid3 and responses/artistid3 albums and artists, in both the ID3 and the directory forms",
+         context do
       album_id = context.library.albums["01 So What.flac"]
 
       albums = [
