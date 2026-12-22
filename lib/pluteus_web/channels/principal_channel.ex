@@ -1,9 +1,5 @@
 defmodule PluteusWeb.PrincipalChannel do
-  @moduledoc """
-  A principal's own topic, `principal:{id}` (spec-07 §5.2): a notice that its
-  consumption data changed, so another of its devices can refresh. Only that
-  principal may join it (spec-06 §6.3).
-  """
+  @moduledoc "A principal's own topic, `principal:{id}`, for consumption change notices."
 
   use Phoenix.Channel
 
