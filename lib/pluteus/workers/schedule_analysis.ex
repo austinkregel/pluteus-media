@@ -1,11 +1,5 @@
 defmodule Pluteus.Workers.ScheduleAnalysis do
-  @moduledoc """
-  Asks each tool what it is and queues one analysis per due input
-  (spec-04 §8.4).
-
-  A tool that cannot describe itself is not scheduled; the others are, and the
-  job then fails naming the tool, so the outage is on record.
-  """
+  @moduledoc "Queues one analysis per due input, for each tool that can describe itself."
 
   use Oban.Worker,
     queue: :analysis,
