@@ -1,9 +1,5 @@
 defmodule Pluteus.Browse.EntriesTest do
-  @moduledoc """
-  What a browse surface lists (spec-10 §8.1, §9.3).
-
-  The structures are built through `Pluteus.Catalog`.
-  """
+  @moduledoc "What a browse surface lists."
 
   use Pluteus.DataCase, async: true
 
@@ -36,14 +32,12 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "a release is an entry although it embodies its own media, which are parts" do
-      # Asking that none of a work's manifestations be a part would present a release by its
-      # own discs.
       %{release: release} = release_of("Bitches Brew", ["Pharaoh's Dance"])
 
       assert release in all()
     end
 
-    test "a commentary riding in a film's manifestation is a track of it, not an entry" do
+    test "spec-04 §6.5 a commentary riding in a film's manifestation is a track of it, not an entry" do
       %{film: film, commentary: commentary} = film_with_commentary("Stalker")
 
       listed = all()
@@ -53,17 +47,12 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "the film is still an entry although its manifestation carries another work" do
-      # Excluding a work whose manifestation carries another work's expression would exclude
-      # the film too, since the relation is one row read from either side. What distinguishes
-      # them is which of the two is augmenting, and only the commentary is.
       %{film: film} = film_with_commentary("Stalker")
 
       assert film in all()
     end
 
     test "a set the household made is an entry, and so is each thing in it" do
-      # A set aggregates its members as a release aggregates its tracks. Placement
-      # categorizes a release; nobody categorizes a set.
       first = standalone("Letter to Marie", "document")
       second = standalone("Ration book", "document")
       {:ok, set} = Sets.make(Actor.current(), "Eleanor's wartime letters", [first, second])
@@ -101,10 +90,6 @@ defmodule Pluteus.Browse.EntriesTest do
 
   describe "A work is dated by what it answers for" do
     test "a release gathering dated tracks is dated, because that is where the date is" do
-      # A date is recorded against the edition its container stated it for, so a release
-      # read from several files carries it on each track and not on itself. The release
-      # is the entry, so a release whose date lived only on its tracks would be undated
-      # on every surface that could show it.
       %{release: release, tracks: tracks} = release_of("Kind of Blue", ["So What", "Freddie"])
 
       for track <- tracks, do: issued(track, "1959")
@@ -147,9 +132,6 @@ defmodule Pluteus.Browse.EntriesTest do
 
   describe "A holding arrived when the last of its files did" do
     test "a release arrived when its tracks' files did, though no file is the release's own" do
-      # The bytes of a release are on its tracks, whose manifestations are parts of a
-      # medium that is a part of the release. A relation reading only the files on a
-      # work's own manifestation finds none for any release.
       %{release: release, tracks: [first, second]} = release_of("Kind of Blue", ["So", "Fr"])
       arrived(first, ~U[2026-09-20 09:41:00.000000Z])
       arrived(second, ~U[2026-09-21 01:00:00.000000Z])
@@ -219,8 +201,6 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "a corrected category is counted once, under the correction" do
-      # A work corrected by a member carries two category rows, and matching either would
-      # put it under two categories and stop the counts summing to the total.
       work = standalone("A letter", "photograph")
       {:ok, _} = Catalog.correct_category(work, Place.category_scheme(), "document")
 
@@ -243,9 +223,6 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "a holding nothing has said the kind of is counted apart, not dropped" do
-      # A kind is the one axis whose vocabulary is closed, so a holding without one
-      # carries no value any tile could stand for. Left out of both the tiles and this
-      # figure it would be in the total and in nothing that accounts for the total.
       standalone("Harbour at dawn", "photograph")
       unkinded("A work nobody categorized")
 
@@ -258,7 +235,6 @@ defmodule Pluteus.Browse.EntriesTest do
     end
 
     test "an axis this release does not narrow on raises rather than listing everything" do
-      # Built directly: a parsed query refuses such an axis first.
       query = %Query{mode: "everything", facets: %{"language" => ["en"]}}
 
       assert_raise ArgumentError, ~r/not a facet axis this release narrows on/, fn ->
@@ -290,17 +266,12 @@ defmodule Pluteus.Browse.EntriesTest do
     Repo.aggregate(from(w in Entries.without_category(Entries.base()), select: w.id), :count)
   end
 
-  # A work nothing has categorized. No placement path leaves one, since every one of them
-  # applies at least its class default, so this is built directly. The arithmetic must
-  # account for the state the model permits.
   defp unkinded(name) do
     {:ok, %{work: work}} = Catalog.create_work(%{nomen_string: name, provenance: :automatic})
 
     work.id
   end
 
-  # spec-04 §6.5's commentary: a work of its own carried in the film's manifestation as
-  # an augmentation, which is the relation `create_work_embodied_in/2` exists for.
   defp film_with_commentary(name) do
     {:ok, %{work: film, manifestation: manifestation}} =
       Catalog.create_work(%{nomen_string: name, provenance: :automatic})
@@ -334,8 +305,6 @@ defmodule Pluteus.Browse.EntriesTest do
     work_id
   end
 
-  # A file carrying the work's manifestation, released from the inbox at `at`. Written
-  # directly, without placement.
   defp arrived(work_id, at) do
     [expression | _rest] = Catalog.expressions_of(work_id)
     [manifestation | _more] = Catalog.manifestations_of(expression.id)
@@ -367,8 +336,6 @@ defmodule Pluteus.Browse.EntriesTest do
     work.id
   end
 
-  # A release as §6.4 places one: the release work's expression aggregates each track's,
-  # and each track's manifestation is a part of a medium that is a part of the release.
   defp release_of(name, titles) do
     {:ok, %{work: work, expression: expression, manifestation: manifestation}} =
       Catalog.create_work(%{nomen_string: name, provenance: :automatic})
@@ -400,8 +367,6 @@ defmodule Pluteus.Browse.EntriesTest do
     %{release: work.id, tracks: tracks}
   end
 
-  # A serial as §6.9 places one: the issue's own work, its manifestation a part of the
-  # serial's, and the serial work taking no part of its own.
   defp serial_of(name, titles) do
     {:ok, %{work: serial, manifestation: whole}} =
       Catalog.create_work(%{nomen_string: name, provenance: :automatic})
