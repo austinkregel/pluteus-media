@@ -1,16 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Extents.Record do
   @shortdoc "Records how much there is of every placed holding"
 
-  @moduledoc """
-  Measures every holding already in the catalogue.
-
-  Placement measures a holding as it carries it, so one placed before it did carries no
-  figure — and spec-01 §8.4's figure is what every address within a holding is placed
-  against and what [spec-10] §13.2's thresholds are measured against.
-
-  This reads the probe already on each acquisition, through placement's own path. A
-  holding already measured is left as it is, so it can be run after any ingest.
-  """
+  @moduledoc "Records how much there is of every placed holding."
 
   use Mix.Task
 
