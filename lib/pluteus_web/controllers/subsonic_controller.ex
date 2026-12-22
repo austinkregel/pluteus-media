@@ -1,11 +1,5 @@
 defmodule PluteusWeb.SubsonicController do
-  @moduledoc """
-  The OpenSubsonic surface (spec-07 §6): one action that dispatches on the
-  endpoint named in the path, with or without Subsonic's `.view` suffix.
-
-  An endpoint this surface does not provide answers error 0 naming it. It is never
-  answered with an empty success.
-  """
+  @moduledoc "The OpenSubsonic surface, dispatching on the endpoint named in the path."
 
   use PluteusWeb, :controller
 
@@ -28,27 +22,17 @@ defmodule PluteusWeb.SubsonicController do
     %{"name" => "sonicSimilarity", "versions" => [1]}
   ]
 
-  @doc """
-  The extensions `getOpenSubsonicExtensions` advertises, and no others
-  (spec-07 §6.2).
-  """
+  @doc "The extensions `getOpenSubsonicExtensions` advertises."
   @spec extensions() :: [map()]
   def extensions, do: @extensions
 
   @surfaces [Browse, Lists, Retrieval, Own, Scanning, Similar]
 
-  @doc """
-  The surfaces whose endpoints carry a grant.
-  """
+  @doc "The surfaces whose endpoints carry a grant."
   @spec surfaces() :: [module()]
   def surfaces, do: @surfaces
 
-  @doc """
-  The endpoints answerable with nothing granted (spec-06 §4.2).
-
-  Each reports on the deployment, not on anything the household holds. The set is
-  fixed here.
-  """
+  @doc "The endpoints answerable with nothing granted."
   @spec ungranted() :: [String.t()]
   def ungranted, do: ~w(ping getLicense getOpenSubsonicExtensions tokenInfo)
 
@@ -61,8 +45,6 @@ defmodule PluteusWeb.SubsonicController do
     end
   end
 
-  # The app password's grant is checked on each request (spec-07 §3.4). A refused grant
-  # answers error 50 (§6.8).
   defp permitted(conn, surface, endpoint) do
     credential = conn.assigns.credential
 
