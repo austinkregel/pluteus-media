@@ -1,13 +1,5 @@
 defmodule Pluteus.Matching.MatchRecord do
-  @moduledoc """
-  What matching asked, what it was answered, and what it concluded (spec-05 §3.3).
-
-  A record is keyed with what a holding carries, resolved with a source's answer, and
-  then applied, raised as a candidate, or found empty. A holding that carried nothing to
-  ask is recorded empty with an empty query (§11). One record per res, scheme and source is
-  current. A later answer from the same source supersedes it, and both are kept (§3.3,
-  §6.5).
-  """
+  @moduledoc "What matching asked a source, what it answered, and what it concluded."
 
   use Ecto.Schema
 
@@ -42,16 +34,7 @@ defmodule Pluteus.Matching.MatchRecord do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  A record keyed with what a holding carries, or found empty where it carried nothing.
-
-  An empty record has an empty query. Where something was examined and no key could be made
-  of it, the conclusion says why: for example, a cue sheet whose disc has its data track
-  first.
-
-  A successor's identifier is set before it is written, so the record it supersedes can
-  point at it.
-  """
+  @doc "A record keyed with what a holding carries, or found empty where it carried nothing."
   def keyed_changeset(record \\ %__MODULE__{}, attrs) do
     record
     |> cast(attrs, [
@@ -71,9 +54,7 @@ defmodule Pluteus.Matching.MatchRecord do
     |> checked()
   end
 
-  @doc """
-  A source's answer, recorded on the record that asked it.
-  """
+  @doc "A source's answer, recorded on the record that asked it."
   def resolved_changeset(record, attrs) do
     record
     |> cast(attrs, [:response, :basis, :score, :snapshot_on, :answered_at, :state])
@@ -81,9 +62,7 @@ defmodule Pluteus.Matching.MatchRecord do
     |> checked()
   end
 
-  @doc """
-  What was written, or raised, from the answer.
-  """
+  @doc "What was written, or raised, from the answer."
   def concluded_changeset(record, attrs) do
     record
     |> cast(attrs, [:conclusion, :state])
@@ -91,9 +70,7 @@ defmodule Pluteus.Matching.MatchRecord do
     |> checked()
   end
 
-  @doc """
-  The record a later answer from the same source supersedes.
-  """
+  @doc "The record a later answer from the same source supersedes."
   def superseded_changeset(record, successor_id) do
     record |> change(superseded_by_id: successor_id) |> checked()
   end
