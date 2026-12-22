@@ -1,11 +1,5 @@
 defmodule PluteusWeb.CoreComponentsTest do
-  @moduledoc """
-  Annex A.9.5's variants.
-
-  A class name assembled at run time is invisible to the CSS build, so it generates no
-  rule and the element renders unstyled (A.9.5). The variant set is enumerated, and an
-  unmapped variant raises.
-  """
+  @moduledoc "Core component variants are enumerated, and an unmapped variant raises."
 
   use ExUnit.Case, async: true
 
@@ -24,19 +18,12 @@ defmodule PluteusWeb.CoreComponentsTest do
     end
 
     test "a labelled control is built from the subtle rung and not the solid one" do
-      # The measurement behind it: no step of the ramp reaches 4.5:1 against a solid
-      # fill's ink in both themes, so a solid fill is a field for a glyph. If `strong`
-      # ever gains a solid fill this fails.
       assert button("strong") =~ "bg-fill-subtle"
       refute button("strong") =~ "bg-fill-solid"
       assert button("solid") =~ "bg-fill-solid"
     end
 
     test "a control reaches A.4.2's touch floor by name" do
-      # Written as a number in each component it becomes something each one remembers;
-      # asked for by name it is one value the density context can move. The touch floor
-      # and not the pointer one, because A.4.2 sizes targets for the coarsest pointer
-      # present and forbids a finer one shrinking anything by default.
       assert button("subtle") =~ "min-h-target-touch"
       refute button("subtle") =~ "min-h-target-pointer"
     end
@@ -60,9 +47,6 @@ defmodule PluteusWeb.CoreComponentsTest do
 
   describe "A.1.4. A template names a role and never a ramp step" do
     test "no component reaches past the semantic tier" do
-      # The utilities for the primitives exist, because A.10.1's layer 1 generates them.
-      # That they exist is not permission to use them, and this is what enforces it for
-      # the components a form is built from.
       rendered = Enum.map_join(~w(bare subtle strong solid), " ", &button/1)
 
       for step <- ~w(01 02 03 04 05 06 07 08 09 10 11 12) do
