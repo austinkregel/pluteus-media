@@ -1,17 +1,5 @@
 defmodule PluteusWeb.EntityLive do
-  @moduledoc """
-  The interface page every res that has one shares ([spec-10] §8.4, §9.1).
-
-  One template serves every res that has an interface page (§8.4). A res has one address
-  (§10.1), so one module serves the kinds §9.1 names. The kind decides what a band holds.
-
-  A band with nothing in it is absent (§8.4). An absent field is said in words where its
-  value would go (§5.2). Labels use the interface's words, such as versions, editions and
-  copies, not the model's (§8.5).
-
-  Every focusable carries a stable identity derived from what it points at (§17.7). The
-  live region is rendered on every mount and is empty until something happens.
-  """
+  @moduledoc "The interface page every res with one shares."
 
   use PluteusWeb, :surface
 
@@ -64,9 +52,6 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.TransportLive
   alias PluteusWeb.Words
 
-  # §5.2's absences are each said in words; a state with none raises. Band 5 is structure
-  # and band 6 is connections (§8.4). Labels are the interface's words, not the model's
-  # (§8.5).
   @structure %{
     "work" => "A version of",
     "expressions" => "Versions",
@@ -91,9 +76,7 @@ defmodule PluteusWeb.EntityLive do
     "place_of_capture" => "Taken in"
   }
 
-  @doc """
-  Every relation the page places, with the band it goes in and the label it is said by.
-  """
+  @doc "Every relation the page places, with its band and the label it is said by."
   @spec relations() :: %{String.t() => {1..7, String.t()}}
   def relations do
     Map.merge(
@@ -107,7 +90,6 @@ defmodule PluteusWeb.EntityLive do
     principal_id = socket.assigns.principal_id
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
 
-    # A picture being made, or failing to be, changes what the page draws of it.
     if connected?(socket), do: :ok = Presentation.subscribe()
 
     {:ok,
@@ -122,15 +104,6 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:announcement, "")}
   end
 
-  # The res is read here, not at mount. A live navigation keeps this process and changes
-  # only the parameters.
-  #
-  # Refusals (§9.1): a selector is read before the res is looked up. A selector naming no
-  # type, or one invalid at the kind's level, is malformed whatever the res's state.
-  # `PluteusWeb.Representation` answers these as problem documents for the same address.
-  #
-  # The kind is read from the address (§9.1). The session is built once, by the request that
-  # established the socket, and carries no kind.
   @impl Phoenix.LiveView
   def handle_params(%{"id" => id} = params, uri, socket) do
     kind = kind!(uri)
@@ -174,8 +147,6 @@ defmodule PluteusWeb.EntityLive do
      |> pictured()}
   end
 
-  # The pictures the page shows: each of an agent's holdings by the cover held beside it,
-  # and each held member of a serial by its key frame where it moves (§11.3).
   defp pictured(socket) do
     %{agent_page: page, members: members} = socket.assigns
 
@@ -189,8 +160,6 @@ defmodule PluteusWeb.EntityLive do
     |> assign(:member_pictures, Pictures.of(moving, Map.fetch!(Registry.key_frame(), "name")))
   end
 
-  # Each picture attempt that ends is announced to every page. Only this page's own pictures
-  # change what it draws.
   @impl Phoenix.LiveView
   def handle_info({:presentation, subject}, socket) do
     %{holding_pictures: holdings, member_pictures: members} = socket.assigns
@@ -201,8 +170,6 @@ defmodule PluteusWeb.EntityLive do
        else: {:noreply, socket}
   end
 
-  # The route was built from the same table as `Native.kind_at/1`. A path it cannot name
-  # raises `NotFoundError`.
   defp kind!(uri) do
     segments = uri |> URI.parse() |> Map.fetch!(:path) |> String.split("/", trim: true)
 
@@ -210,21 +177,15 @@ defmodule PluteusWeb.EntityLive do
       raise NotFoundError, message: "nothing of any kind is addressed at #{uri}"
   end
 
-  # Agent kinds (spec-01 §3.1).
   @agents [:artist, :person, :collective_agent]
 
-  # A band shows this many.
   @shown 12
 
-  # An agent's page draws its own bands: what the agent is credited on, grouped by what each
-  # holding is.
   defp agent_page(%Res{kind: kind} = res, principal_id, profile) when kind in @agents,
     do: AgentPage.of(res, principal_id, profile)
 
   defp agent_page(_another_kind, _principal_id, _profile), do: nil
 
-  # Decisions that this agent and another are one (spec-03 §8.3), as the findings surface
-  # draws them, said where the agent is shown so they can be changed ([spec-10] §15.4).
   defp agent_decisions(%Res{kind: kind, id: id}, profile) when kind in @agents do
     for candidate <- AgentPairs.decided_on(id) do
       card = Pairs.card(candidate, profile)
@@ -234,7 +195,6 @@ defmodule PluteusWeb.EntityLive do
 
   defp agent_decisions(_another_kind, _profile), do: []
 
-  # What the page is drawn from, read again once something on it has changed.
   defp shown(%{assigns: %{song_page: page}} = socket) when not is_nil(page),
     do: song_shown(socket)
 
@@ -247,7 +207,6 @@ defmodule PluteusWeb.EntityLive do
     |> pictured()
   end
 
-  # A pair this page shows a decision about: one of a song's, or one of an agent's.
   defp shown_pair!(socket, id) do
     %{song_page: page, agent_decisions: decisions} = socket.assigns
     also = if page, do: Enum.map(page.also, & &1.candidate), else: []
@@ -257,7 +216,6 @@ defmodule PluteusWeb.EntityLive do
       raise ArgumentError, "#{id} is not a decision this page shows"
   end
 
-  # A song's bands are about the recording that plays for this person (§8.1).
   defp song_page(%Res{kind: :work, id: id}, principal_id, profile) do
     if SongPage.drawn?(id), do: SongPage.of(id, principal_id, profile)
   end
@@ -270,8 +228,6 @@ defmodule PluteusWeb.EntityLive do
     assign(socket, :song_page, SongPage.of(res.id, principal, profile))
   end
 
-  # §8.1: Play acts on the recording the selection gives this person, and Queue puts the
-  # same one at the end of their queue without starting it.
   @impl Phoenix.LiveView
   def handle_event("song-play", _params, socket),
     do: song_played(socket, &Playback.play/4, "Playing.")
@@ -282,8 +238,6 @@ defmodule PluteusWeb.EntityLive do
   def handle_event("song-versions", _params, socket),
     do: {:noreply, update(socket, :versions_open, &(not &1))}
 
-  # §8.1's answer, recorded as this person's and nobody else's (§14.5). Only a recording
-  # the page offered may be chosen.
   def handle_event("song-choose", %{"expression" => expression}, socket) do
     %{song_page: page, principal_id: principal} = socket.assigns
 
@@ -312,9 +266,6 @@ defmodule PluteusWeb.EntityLive do
   def handle_event("song-say-kind", _params, socket),
     do: {:noreply, update(socket, :kinds_open, &(not &1))}
 
-  # spec-01 §6.5's performance, said of the recording that plays and attributed to whoever
-  # said it ([spec-10] §15.3). Not said removes what was said. Only a value the registry's
-  # vocabulary admits is offered, and anything else raises.
   def handle_event("song-kind", %{"kind" => kind}, socket) do
     %{song_page: page, principal_id: principal} = socket.assigns
 
@@ -343,8 +294,6 @@ defmodule PluteusWeb.EntityLive do
     {:noreply, socket |> song_shown() |> assign(kinds_open: false, announcement: said)}
   end
 
-  # "Not right?" beside a decision that two recordings are one song opens the decision panel
-  # (§15.4).
   def handle_event("decide-how", %{"id" => id}, socket) do
     %{principal_id: principal, profile: profile} = socket.assigns
     candidate = shown_pair!(socket, id)
@@ -386,8 +335,6 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  # Raising a same-agent pair (spec-03 §8.3) starts here. The pair is decided on the findings
-  # surface. The finder offers the other agents whose names match what was typed.
   def handle_event("same-agent", _params, socket) do
     same =
       if socket.assigns.same_agent,
@@ -397,7 +344,6 @@ defmodule PluteusWeb.EntityLive do
     {:noreply, assign(socket, :same_agent, same)}
   end
 
-  # What was found is said beside the field and announced (§17.7).
   def handle_event("same-agent-find", %{"typed" => typed}, socket) do
     %{res: res, profile: profile} = socket.assigns
     found = String.trim(typed)
@@ -427,8 +373,6 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  # Raises a same-track pair. When the recording is held as one track, that track is the
-  # first side of the pair; when it is held as several, the person chooses which.
   def handle_event("same-track", _params, socket) do
     same =
       if socket.assigns.same_track do
@@ -476,7 +420,6 @@ defmodule PluteusWeb.EntityLive do
       {:ok, pair} ->
         {:noreply, push_navigate(socket, to: ~p"/findings?#{[pair: pair.id]}")}
 
-      # Decided by someone else while the finder was open.
       {:error, {:already_decided, _decision}} ->
         {:noreply,
          socket
@@ -494,9 +437,6 @@ defmodule PluteusWeb.EntityLive do
     {:noreply, assign(socket, :order, order)}
   end
 
-  # A name is corrected where it is shown (§15.1). The household's name is stored beside the
-  # name the files gave, which is kept, and it takes precedence in resolution (spec-01 §7.4).
-  # It has no assigner (spec-01 §7.3).
   def handle_event("name-it", _params, socket),
     do: {:noreply, assign(socket, naming: true, named: nil)}
 
@@ -529,8 +469,6 @@ defmodule PluteusWeb.EntityLive do
   def handle_event("leave-writing", _params, socket),
     do: {:noreply, assign(socket, :writing, false)}
 
-  # Keeps an authored account (§8.4 band 7), attributed to the principal who wrote it
-  # (spec-02 §4.1) and visible to the household (spec-02 §10).
   def handle_event("write", %{"text" => text}, socket) do
     %{principal_id: principal, res: res, profile: profile} = socket.assigns
 
@@ -573,9 +511,6 @@ defmodule PluteusWeb.EntityLive do
     |> assign(:announcement, said)
   end
 
-  # When the decision leaves this song in the recycle bin, the person is taken to the
-  # surviving song with the decision as a flash. Otherwise the page is drawn again with the
-  # decision shown on it.
   defp after_deciding(socket, notice) do
     case Lifecycle.state(socket.assigns.res.id) do
       {:live, _res} ->
@@ -616,8 +551,6 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:announcement, if(order == :shuffled, do: "Shuffled.", else: "Playing."))}
   end
 
-  # Members of a work that gathers others (§8.4 band 5). Returns none when the registry gives
-  # the work's category no member word; otherwise reads them.
   defp members(%Res{kind: :work} = res, principal_id, profile) do
     case members_word(res) do
       nil -> []
@@ -640,9 +573,6 @@ defmodule PluteusWeb.EntityLive do
   defp held_of(members, word),
     do: "#{Enum.count(members, & &1.held?)} of #{length(members)} #{word} held"
 
-  # The member a work that gathers others (§8.4 band 2) carries on with: the first held member
-  # in the arrangement that this principal has a position in (§13.3), else the first held
-  # member. Nil when there are no members.
   defp carry_on([]), do: nil
 
   defp carry_on(members) do
@@ -696,13 +626,8 @@ defmodule PluteusWeb.EntityLive do
     })
   end
 
-  # The unit a selector's region is measured in, as `Pluteus.Catalog.Address` names it. Spatial,
-  # text-quote and track selectors have none.
   defp unit(selector), do: Address.unit(struct(Address, selector))
 
-  # The region's mark on the medium (§10.2): a span for temporal and spatiotemporal addresses
-  # with a positive extent, a box for spatial and spatiotemporal ones. Other addresses get no
-  # mark.
   defp mark(nil, _extent), do: %{}
 
   defp mark(address, extent) do
@@ -730,15 +655,11 @@ defmodule PluteusWeb.EntityLive do
 
   defp box(mark, _address), do: mark
 
-  # The primary action and count of alternatives (§8.4 band 2), resolved per §8.1. Only a work
-  # has one; every other kind returns nil.
   defp action(%Res{kind: :work, id: id}, principal_id, profile),
     do: Selection.for_principal(id, principal_id, profile)
 
   defp action(%Res{}, _principal_id, _profile), do: nil
 
-  # The surface §12.1 presents this holding on, at the path §10.1 gives it. Nil for a work
-  # with no category, and for a category whose surface is this page.
   defp surface_at(%Res{kind: :work, id: id}) do
     case Catalog.category_of(id, Place.category_scheme()) do
       nil -> nil
@@ -748,22 +669,16 @@ defmodule PluteusWeb.EntityLive do
 
   defp surface_at(%Res{}), do: nil
 
-  # The path of a work's surface, for each segment the registry addresses.
   defp surface_path(id, "play"), do: ~p"/works/#{id}/play"
   defp surface_path(id, "read"), do: ~p"/works/#{id}/read"
   defp surface_path(id, "view"), do: ~p"/works/#{id}/view"
 
-  # The annotations on a res (§8.4 band 7): authored ones, attributed, and derived ones,
-  # labelled with the tool and version that made them (spec-02 §4.1, §4.2). Only current
-  # annotations are included.
   defp annotations(res, profile) do
     {authored, derived} = Enum.split_with(Annotations.current_on(res.id), & &1.principal_id)
 
     %{authored: attributed(authored, profile), derived: labelled(derived)}
   end
 
-  # Pairs each authored annotation with its author's name, resolved under the profile
-  # (spec-02 §10). An author with no person has a nil name.
   defp attributed([], _profile), do: []
 
   defp attributed(annotations, profile) do
@@ -806,8 +721,6 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  # The medium a subject has (§8.4 band 3), read from the presentation artefacts it holds.
-  # Nothing is generated for a subject with no artefact.
   defp medium(res) do
     artefacts = Map.new(Presentation.for_subject(res.id), &{&1.profile, &1})
 
@@ -818,7 +731,6 @@ defmodule PluteusWeb.EntityLive do
     }
   end
 
-  # The graded widths when any were derived, else the key frame.
   defp picture(artefacts) do
     graded =
       Registry.image_profiles()
@@ -831,15 +743,10 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  # The res's extent in the given unit (§10.3). Nil when there is no unit.
   defp extent(_res, nil), do: nil
 
   defp extent(res, unit), do: Addressing.get_extent(res.id, unit)
 
-  # Each related res is linked at its URI (spec-01 §9) and named under the name a person knows
-  # it by. The kinds are read in one query, the names in one resolution pass, and a res that
-  # pass returns nothing displayable for takes its composed name. A kind with no interface
-  # page is still linked (§9.1).
   defp addresses(representation, profile) do
     related =
       for {_relation, %{"state" => "held", "value" => value}} <- representation["related"],
@@ -863,13 +770,11 @@ defmodule PluteusWeb.EntityLive do
     end)
   end
 
-  # The agents a work's credits in force name, which its Facts link to.
   defp credited(%{"own" => %{"credits" => %{"state" => "held", "value" => credits}}}),
     do: Enum.map(credits, & &1.agent_id)
 
   defp credited(_representation), do: []
 
-  # A res with no displayable name is named by its composed name (§5.3, §6.3).
   defp named(nil, composed, _profile) when is_binary(composed), do: composed
 
   defp named(nomens, _composed, profile) when is_list(nomens),
@@ -925,8 +830,6 @@ defmodule PluteusWeb.EntityLive do
       >
         <Layouts.flash_group flash={@flash} />
 
-        <%!-- Band 1 (§8.4): the category's glyph and word where it has one, and for a work that
-              gathers others the count of members held. --%>
         <header class="mb-10">
           <p :if={!@category} class="text-body-sm text-on-surface-muted">{@noun}</p>
           <p
@@ -1176,9 +1079,6 @@ defmodule PluteusWeb.EntityLive do
   attr :addresses, :map, required: true
   attr :shown, :integer, default: @shown
 
-  # Each related res is named by the name a person knows it by and linked at its own URI
-  # (spec-07 §4.1, §3.3). Each line is described by what distinguishes it (§8.2). Element ids
-  # are the identifier, stable across a patch (§17.7).
   defp links(assigns) do
     assigns = assign(assigns, :all, length(assigns.ids))
 
@@ -1188,7 +1088,6 @@ defmodule PluteusWeb.EntityLive do
         <.related id={id} address={Map.fetch!(@addresses, id)} />
       </li>
 
-      <%!-- Links beyond @shown are counted, not listed (§9.4). --%>
       <li :if={@all > @shown} class="text-body-sm text-on-surface-muted">
         and {@all - @shown} more
       </li>
@@ -1196,8 +1095,6 @@ defmodule PluteusWeb.EntityLive do
     """
   end
 
-  # A kind with a page in this live session is linked for in-session navigation (§9.1). A kind
-  # that answers only the representation is linked as a plain anchor.
   attr :id, :string, required: true
   attr :address, :map, required: true
 
@@ -1228,8 +1125,6 @@ defmodule PluteusWeb.EntityLive do
   attr :field, :map, required: true
   attr :addresses, :map, required: true
 
-  # A work's credits in force, one line per role (§8.5), each agent by the name it was credited
-  # under and linked to its own page.
   defp credits(assigns) do
     ~H"""
     <Absence.field field={@field}>
@@ -1251,7 +1146,6 @@ defmodule PluteusWeb.EntityLive do
     """
   end
 
-  # A related field's value is an identifier, or a map carrying one and its position.
   defp identifier(%{"id" => id}), do: id
   defp identifier(id) when is_binary(id), do: id
 
@@ -1272,36 +1166,27 @@ defmodule PluteusWeb.EntityLive do
   defp attribution(nil), do: "by a principal with no person"
   defp attribution(nomen), do: "by #{Words.isolated(nomen.nomen_string)}"
 
-  # The reason a disabled action control gives (§17.3), for a holding with no surface to reach.
   defp why(%{digital_item: nil}), do: "No file"
 
   defp why(%{}), do: "No kind recorded"
 
-  # The verb for the noun band 1 said (§8.5).
   defp verb(noun) when noun in ~w(recording album film episode), do: "Play"
   defp verb(_noun), do: "Open"
 
   defp plural(word, 1), do: word
   defp plural(word, _many), do: word <> "s"
 
-  # The artefact's URI under its subject, by profile name (§11.1).
   defp served(medium, artefact), do: "#{medium.path}/#{artefact.profile}"
 
-  # Places the outline from the spatial region's percentages of the picture. The outline's
-  # inner edge uses the base surface tone.
   defp outline(%{x: x, y: y, width: width, height: height}) do
     "left: #{x}%; top: #{y}%; width: #{width}%; height: #{height}%"
   end
 
-  # Each graded artefact at its width, for the browser to choose from by CSS pixels times
-  # device pixel ratio.
   defp srcset(medium) do
     Enum.map_join(medium.picture, ", ", &"#{served(medium, &1)} #{&1.width}w")
   end
 
-  @doc """
-  The region a deep link names, in words (§10.2). Raises for a type with no words.
-  """
+  @doc "The region a deep link names, in words. Raises for a type with no words."
   @spec said_region(map()) :: String.t()
   def said_region(%{"type" => "temporal"} = address), do: span(address)
 
