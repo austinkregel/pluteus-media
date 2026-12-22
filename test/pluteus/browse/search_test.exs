@@ -1,7 +1,5 @@
 defmodule Pluteus.Browse.SearchTest do
-  @moduledoc """
-  What a search reaches and how its results are told apart ([spec-10] §9.5, §6.2, §6.4).
-  """
+  @moduledoc "What a search reaches and how its results are told apart."
 
   use Pluteus.DataCase, async: true
 
@@ -67,9 +65,7 @@ defmodule Pluteus.Browse.SearchTest do
     end
   end
 
-  # Criterion 13: "A search matching a nomen other than the displayed one returns a result
-  # stating which nomen matched."
-  describe "13. A result reached through another name says which name it was" do
+  describe "criterion 13. A result reached through another name says which name it was" do
     test "the track's name is the one the release is said to have matched",
          %{principal: principal} do
       library = MusicFixtures.library!()
@@ -162,9 +158,7 @@ defmodule Pluteus.Browse.SearchTest do
     end
   end
 
-  # Criterion 14: "Two res resolving to one string for one profile are each rendered with a
-  # disambiguator."
-  describe "14. Results shown by one name are each told apart" do
+  describe "criterion 14. Results shown by one name are each told apart" do
     test "by what kind of thing each is, where that differs", %{principal: principal} do
       name = "Wuthering Heights #{unique()}"
       book = named(name, "ebook")
