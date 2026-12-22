@@ -1,33 +1,5 @@
 defmodule Pluteus.Corpus.OpenLibrary do
-  @moduledoc """
-  Imports a verified snapshot of Open Library's editions and redirects dumps into the
-  corpora's database (spec-05 §5.7, §9.3), one step at a time.
-
-  The editions dump is tens of millions of records, gzipped, more than one job may spend
-  in one run, so the import is a sequence of steps each run by a job of its own, and each
-  step leaves on disk or in the database the evidence that it is done:
-
-    1. **Extract.** The editions that state an ISBN are taken out of the dump in one pass;
-       an edition stating none answers no key a holding carries. Staging begins beside
-       `open_library` (`Pluteus.Corpus.Staging`).
-    2. **Transform.** Each extracted edition's record is read, and its ISBNs and works are
-       written out as the rows of `edition_isbn` and `edition_work`; the redirects dump's
-       editions and works as the rows of `redirect`. The records are read in parallel.
-    3. **Load.** One table per step, loaded and indexed in one transaction.
-    4. **Exchange.** Once every table is staged, the staging schema and `open_library` are
-       exchanged in the same transaction as the snapshot is marked imported.
-
-  **Every dump row is `type, key, revision, last_modified, JSON`**, tab-separated, as the
-  publisher documents it, and the JSON is the record. A work's key is `OL…W`. An
-  edition's is `OL…M`, or, for a few records the publisher made in 2013 from Internet
-  Archive items, `ia:` and the item's identifier — three in the October 2026 dump. A key
-  of neither form is a dump that is not what it claims to be, and the step raises.
-
-  An ISBN an edition states that does not check is not held: what is answered is the
-  edition a holding's checked ISBN names, and an ISBN that does not check names none.
-
-  Once imported, the snapshot's downloaded and extracted files are removed.
-  """
+  @moduledoc "Imports a verified Open Library snapshot into the corpora's database."
 
   alias Ecto.Adapters.SQL
   alias Pluteus.Corpus
@@ -43,23 +15,18 @@ defmodule Pluteus.Corpus.OpenLibrary do
   @editions "ol_dump_editions_{stated_on}.txt.gz"
   @redirects "ol_dump_redirects_{stated_on}.txt.gz"
 
-  # The tables in the order they are loaded, and what a lookup needs of each.
   @tables [
     {"edition_isbn", [{:index, "isbn"}]},
     {"edition_work", [{:index, "edition"}]},
     {"redirect", ["ADD PRIMARY KEY (key)"]}
   ]
 
-  # Records read per task.
   @chunk 5_000
 
   @typedoc "The step a run took, where the import is not yet whole."
   @type step :: :extracted | :transformed | {:loaded, String.t()}
 
-  @doc """
-  Takes the next step of importing a verified snapshot: answers the step taken, or the
-  snapshot imported once the last step is taken.
-  """
+  @doc "Takes the next import step, or imports the snapshot once every step is taken."
   @spec import_snapshot(Snapshot.t()) :: {:continuing, step()} | Snapshot.t()
   def import_snapshot(%Snapshot{corpus: @corpus, state: :verified} = snapshot) do
     directory = Corpus.snapshot_directory(@corpus, snapshot.stated_on)
@@ -86,9 +53,6 @@ defmodule Pluteus.Corpus.OpenLibrary do
     editions = Path.join(directory, Registry.named(@editions, snapshot.stated_on))
     out = Path.join(extracting, "editions.txt")
 
-    # gzip reads the stream and grep keeps the records naming an ISBN field. grep answers
-    # 1 where it kept nothing, which is an outcome and not a failure; pipefail makes
-    # gzip's own failure the pipeline's.
     script = ~s(gzip -dc "$1" | { grep -F '"isbn_' || [ "$?" -eq 1 ]; } > "$2")
 
     case System.cmd("bash", ["-o", "pipefail", "-c", script, "extract", editions, out],
@@ -138,11 +102,6 @@ defmodule Pluteus.Corpus.OpenLibrary do
     {:continuing, :transformed}
   end
 
-  # Each chunk of records read on a core of its own; the rows come back to be written by
-  # the one process holding the files.
-  #
-  # A record that cannot be read raises in its task. The exception is carried back and
-  # raised again here, in the import's own process.
   defp in_parallel(lines, read_chunk) do
     lines
     |> Stream.chunk_every(@chunk)
@@ -182,9 +141,6 @@ defmodule Pluteus.Corpus.OpenLibrary do
     {isbns, works}
   end
 
-  # The redirects dump redirects authors and lists as well as editions and works; only an
-  # edition's or a work's is read. Its key and its location are each held as the key they
-  # name, and as the publisher wrote them where they name none (`held_as/3`).
   defp redirect_rows(line) do
     case record(line) do
       {"/books/" <> _ = key, record} ->
@@ -198,14 +154,6 @@ defmodule Pluteus.Corpus.OpenLibrary do
     end
   end
 
-  # A redirect's key and location name a key of its own kind, with its path as the
-  # publisher writes it nearly always, or bare: 4,695 of the October 2026 dump's 1,276,625
-  # edition and work redirects write the location bare, every one of them of its own kind.
-  # Three name no key at all and are held as written, in COPY's text escaping: two
-  # locations, an author and a line of free text, and one key written with a trailing
-  # slash beside the record for the same work without one. A lookup following a location
-  # that names no key raises naming what it found, and nothing looks up a key no
-  # identifier names; the import does not refuse a corpus over records nothing can reach.
   defp held_as(location, prefix, kind) do
     bare = String.replace_prefix(location, prefix, "")
 
@@ -236,7 +184,6 @@ defmodule Pluteus.Corpus.OpenLibrary do
     end
   end
 
-  # An Internet Archive identifier is letters, digits, underscores, hyphens and periods.
   defp item_key?(identifier, "M"), do: identifier =~ ~r/\Aia:[A-Za-z0-9_.-]+\z/
   defp item_key?(_identifier, "W"), do: false
 
