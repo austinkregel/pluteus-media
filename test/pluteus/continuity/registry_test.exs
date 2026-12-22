@@ -1,8 +1,5 @@
 defmodule Pluteus.Continuity.RegistryTest do
-  @moduledoc """
-  The continuity values spec-10 §20 holds, which spec-10 §13.2's thresholds and
-  §13.3's conflict rule read.
-  """
+  @moduledoc "The continuity values the resume rules read: thresholds, periods and the play count."
 
   use ExUnit.Case, async: true
 
@@ -96,8 +93,6 @@ defmodule Pluteus.Continuity.RegistryTest do
   test "a shared surface returns to the choice of principal after a stated period" do
     assert is_integer(Registry.inactivity_period_ms())
 
-    # Long enough not to interrupt a film, short enough that the next person does
-    # not inherit the last one's identity.
     assert Registry.inactivity_period_ms() > Registry.reporting_interval_ms()
   end
 
