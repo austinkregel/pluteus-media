@@ -472,8 +472,9 @@ defmodule PluteusWeb.Surfaces.Correction do
   What putting a field back is acknowledged with.
   """
   @spec put_back_said(kind(), Corrections.field()) :: String.t()
-  def put_back_said(:release, :name), do: "Put back the name it had."
-  def put_back_said(kind, field), do: "Put back what the tags say of #{in_words(kind, field)}."
+  def put_back_said(:release, :name), do: "Name put back"
+
+  def put_back_said(kind, field), do: "Put back from the tags: #{in_words(kind, field)}"
 
   defp in_list([]), do: nil
   defp in_list(names), do: Words.listed(names)
@@ -572,7 +573,7 @@ defmodule PluteusWeb.Surfaces.Correction do
   That the tags a holding was read from are kept beside what was recorded.
   """
   @spec tags_kept(non_neg_integer()) :: String.t()
-  def tags_kept(files), do: "The #{tags(files)} are kept as they were."
+  def tags_kept(files), do: "#{tags(files)} unchanged"
 
   defp in_words(_kind, :name), do: "the name"
   defp in_words(_kind, :author), do: "who wrote it"
