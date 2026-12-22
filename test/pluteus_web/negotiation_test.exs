@@ -297,7 +297,7 @@ defmodule PluteusWeb.NegotiationTest do
         |> get("/expressions/#{expression.id}", %{"t" => "npt:140.5,148"})
         |> html_response(200)
 
-      assert html =~ "What this link points at"
+      assert html =~ "Linked region"
       assert html =~ "2:20.5 to 2:28.0"
     end
 
@@ -309,7 +309,7 @@ defmodule PluteusWeb.NegotiationTest do
         |> html_response(200)
 
       assert html =~ ~s(href="/expressions/#{expression.id}")
-      assert html =~ "Leave the region and see the whole"
+      assert html =~ "See the whole"
     end
 
     test "nothing begins playing", %{conn: conn, expression: expression} do
@@ -346,7 +346,7 @@ defmodule PluteusWeb.NegotiationTest do
         |> html_response(200)
 
       assert html =~ "page 4"
-      assert html =~ "cannot be shown"
+      assert html =~ "not placed · length never recorded"
     end
 
     test "a page with no selector carries no region band", %{conn: conn, expression: expression} do
@@ -356,7 +356,7 @@ defmodule PluteusWeb.NegotiationTest do
         |> get("/expressions/#{expression.id}")
         |> html_response(200)
 
-      refute html =~ "What this link points at"
+      refute html =~ "Linked region"
     end
 
     test "every selector type the model admits has words" do
@@ -381,7 +381,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ ~s(id="entity-primary-action")
       assert html =~ "disabled"
       assert html =~ ~s(aria-describedby="entity-action-why")
-      assert html =~ "No file is held for this."
+      assert html =~ ~r/id="entity-action-why"[^>]*>\s*No file\s*</
     end
 
     test "the count of alternatives is stated and reaches the list", %{conn: conn, work: work} do
@@ -400,7 +400,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ ~s(href="#entity-band-5")
 
       # Nothing tells the two apart, so the page says the first plays and why.
-      assert html =~ "can't be told apart, so the first plays."
+      assert html =~ "2 alike · first plays"
       refute html =~ "nobody has chosen"
     end
 
