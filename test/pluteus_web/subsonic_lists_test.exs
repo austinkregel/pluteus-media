@@ -1,8 +1,5 @@
 defmodule PluteusWeb.SubsonicListsTest do
-  @moduledoc """
-  Lists and search on the OpenSubsonic surface: spec-07 §6.3, §6.5 and
-  criterion 18.
-  """
+  @moduledoc "Album lists, top songs, starred items and search on OpenSubsonic."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -180,7 +177,6 @@ defmodule PluteusWeb.SubsonicListsTest do
       play.(context.freddie, ~U[2026-09-01 10:00:00Z])
       play.(context.so_what, ~U[2026-09-02 10:00:00Z])
 
-      # Played as often, the one played last is first.
       assert top_songs(context, %{"id" => context.artist_id}) ==
                [context.so_what, context.freddie]
 
@@ -195,7 +191,6 @@ defmodule PluteusWeb.SubsonicListsTest do
       assert top_songs(context, %{"id" => context.artist_id, "count" => "1"}) ==
                [context.freddie]
 
-      # An identifier is read where a name is given too.
       assert top_songs(context, %{"id" => context.artist_id, "artist" => "Nobody"}) ==
                [context.freddie, context.so_what]
     end
@@ -300,8 +295,6 @@ defmodule PluteusWeb.SubsonicListsTest do
 
       assert search(context, "miles")["artist"] |> Enum.map(& &1["id"]) == [context.artist_id]
 
-      # A person searching for the band means its records: the album is called
-      # "Kind of Blue" and no song is called "Miles Davis".
       miles = search(context, "miles")
       assert Enum.map(miles["album"], & &1["id"]) == [context.album]
 
