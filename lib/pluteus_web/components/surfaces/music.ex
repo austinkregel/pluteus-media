@@ -400,7 +400,7 @@ defmodule PluteusWeb.Surfaces.Music do
   defp matched(%{identified_by: :candidate} = assigns) do
     ~H"""
     <.link navigate={~p"/findings"} class="underline underline-offset-4">
-      A match is waiting for someone to decide it
+      Match awaiting a decision
     </.link>
     """
   end
@@ -638,7 +638,7 @@ defmodule PluteusWeb.Surfaces.Music do
             {initial(by)}
           </span>
           <span dir="auto" class="text-on-surface-strong">
-            {by || "Someone with no name of their own here"}
+            {by || "A principal with no person"}
           </span>
           <span class="text-on-surface-muted">
             · {Calendar.strftime(annotation.inserted_at, "%-d %B %Y")} · written by a person
@@ -706,7 +706,7 @@ defmodule PluteusWeb.Surfaces.Music do
 
   defp entries(%{entries: []} = assigns) do
     ~H"""
-    <p class="text-body-md text-on-surface-muted">Nothing is held under this.</p>
+    <p class="text-body-md text-on-surface-muted">Nothing held</p>
     """
   end
 
