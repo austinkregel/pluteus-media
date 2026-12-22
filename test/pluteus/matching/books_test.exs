@@ -34,7 +34,7 @@ defmodule Pluteus.Matching.BooksTest do
     ]
   end
 
-    defp corpus_redirects, do: [redirect("/works/OL9W", "/works/OL1W")]
+  defp corpus_redirects, do: [redirect("/works/OL9W", "/works/OL1W")]
 
   setup do
     _system = Principals.system!()
