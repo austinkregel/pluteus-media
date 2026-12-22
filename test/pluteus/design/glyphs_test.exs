@@ -190,7 +190,7 @@ defmodule Pluteus.Design.GlyphsTest do
     end
   end
 
-    defp winding(data) do
+  defp winding(data) do
     points = data |> endpoints() |> Enum.uniq()
 
     if Enum.count_until(points, 3) < 3 do
