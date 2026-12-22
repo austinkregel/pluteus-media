@@ -1,21 +1,8 @@
 defmodule Pluteus.Corpus.Discography do
-  @moduledoc """
-  Answers identifiers from the household's copy of MusicBrainz (spec-05 §5.5, §9.1),
-  issuing no query outside the house.
-
-  **An identifier merged into another is answered with the one it now is.** MusicBrainz
-  keeps a redirect for every identifier it merges away, and a file tagged before the merge
-  carries the old one; answered with the current one, two files naming one recording by
-  its two identifiers name it alike.
-
-  **A corpus holding no row is silent** (§5.2): `nil` or an empty list, and never an
-  error.
-  """
+  @moduledoc "Answers MusicBrainz identifiers from the household's copy, with no outside query."
 
   alias Pluteus.Corpus.Repo
 
-  # The tables answering each identifier scheme, which each have a redirect table of the
-  # same name.
   @tables %{
     "musicbrainz_recording" => "recording",
     "musicbrainz_track" => "track",
@@ -27,11 +14,7 @@ defmodule Pluteus.Corpus.Discography do
   @typedoc "What the corpus holds for an identifier."
   @type held :: %{String.t() => String.t() | nil}
 
-  @doc """
-  What the corpus holds for an MBID in `scheme`: the identifier it now is, its name, and
-  the one asked for where that was merged away. A malformed identifier is never asked;
-  the caller checks the form first (§4.4).
-  """
+  @doc "The identifier an MBID now is, with its name and any identifier it was merged from."
   @spec identifier(String.t(), Ecto.UUID.t()) :: held() | nil
   def identifier(scheme, gid) do
     table = Map.fetch!(@tables, scheme)
@@ -55,10 +38,7 @@ defmodule Pluteus.Corpus.Discography do
     end
   end
 
-  @doc """
-  The recordings an ISRC was given to, by their MBIDs. Distributors give their own ISRCs,
-  and some have been given to several recordings, so this is a list.
-  """
+  @doc "The recordings an ISRC is given to, by MBID and name."
   @spec recordings_with_isrc(String.t()) :: [held()]
   def recordings_with_isrc(isrc) do
     %{rows: rows} =
@@ -76,11 +56,7 @@ defmodule Pluteus.Corpus.Discography do
     Enum.map(rows, fn [mbid, name] -> %{"mbid" => mbid, "name" => name} end)
   end
 
-  @doc """
-  Every medium a disc ID is attached to: the medium, its position in its release, the
-  release, and each track's recording by position. Several releases are often pressed
-  from one table of contents, so this is a list.
-  """
+  @doc "Every medium a disc ID is attached to, with its release and tracks."
   @spec media_with_disc(String.t()) :: [map()]
   def media_with_disc(discid) do
     %{rows: media} =
