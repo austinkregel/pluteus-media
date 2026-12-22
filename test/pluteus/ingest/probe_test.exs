@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.ProbeTest do
-  @moduledoc """
-  What ffprobe reads of a file, and what it says about one, are two answers (spec-04 §5.1).
-  """
+  @moduledoc "What ffprobe reads of a file, and what it says about one, are two answers."
 
   use ExUnit.Case, async: true
 
@@ -30,7 +28,6 @@ defmodule Pluteus.Ingest.ProbeTest do
 
     assert {:ok, %{"streams" => [_audio]}} = read
 
-    # A capture holds what every process logs meanwhile, and the probe's line names its file.
     refute log =~ path
   end
 
@@ -41,7 +38,6 @@ defmodule Pluteus.Ingest.ProbeTest do
     assert said == "#{path}: Invalid data found when processing input"
   end
 
-  # An ID3 tag whose second frame says it is UTF-16 and holds too few bytes to say which.
   defp with_unreadable_frame(mp3) do
     {:ok, length} = Pluteus.Id3.tag_bytes(mp3)
     audio = binary_part(mp3, length, byte_size(mp3) - length)
