@@ -1,13 +1,5 @@
 defmodule Pluteus.Music.Shelf do
-  @moduledoc """
-  What the music library is ordered, filtered and counted by (spec-07 §6.4).
-
-  Each function answers one question about any number of albums or songs in a bounded
-  number of queries, and reads nothing else of them. A list is put in order here by
-  identifier, and `Pluteus.Music` reads in full the part of it being shown.
-
-  Only live res appear: a recycled or purged album, medium or track is left out.
-  """
+  @moduledoc "What the music library is ordered, filtered and counted by."
 
   import Ecto.Query
 
@@ -48,31 +40,20 @@ defmodule Pluteus.Music.Shelf do
           duration_s: integer() | nil
         }
 
-  # --- Albums and their tracks --------------------------------------------------
-
-  @doc """
-  Every live album's identifier, in identifier order.
-  """
+  @doc "Every live album's identifier, in identifier order."
   @spec album_ids() :: [Ecto.UUID.t()]
   def album_ids, do: Repo.all(albums())
 
-  @doc """
-  The identifiers among those given that name live albums, in identifier order.
-  """
+  @doc "The identifiers among those given that name live albums, in identifier order."
   @spec albums_among([Ecto.UUID.t()]) :: [Ecto.UUID.t()]
   def albums_among([]), do: []
   def albums_among(ids), do: Repo.all(from [album: m] in albums(), where: m.id in ^ids)
 
-  @doc """
-  The live album a work is published as, or nil where it is published as none. Of several,
-  the one minted first.
-  """
+  @doc "The live album a work is published as, or nil where it is published as none."
   @spec album_of_work(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def album_of_work(work_id),
     do: Repo.one(from [expression: x] in albums(), where: x.work_id == ^work_id, limit: 1)
 
-  # An album embodies a work of the release category and is not itself a part of another
-  # manifestation, since a release's media embody the same expression it does.
   defp albums do
     ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
 
@@ -103,10 +84,7 @@ defmodule Pluteus.Music.Shelf do
       select: m.id
   end
 
-  @doc """
-  The live tracks of the albums given: each album's in disc and track order, and the
-  albums in the order given.
-  """
+  @doc "The live tracks of the albums given, in disc and track order, albums in the order given."
   @spec tracks([Ecto.UUID.t()]) :: [track()]
   def tracks([]), do: []
 
@@ -120,10 +98,7 @@ defmodule Pluteus.Music.Shelf do
     Enum.flat_map(album_ids, &Map.get(by_album, &1, []))
   end
 
-  @doc """
-  Every place on a live album the live tracks given have, ordered by track and then by
-  album, the one minted first before another.
-  """
+  @doc "Every place on a live album the live tracks given have, ordered by track and album."
   @spec placed([Ecto.UUID.t()]) :: [track()]
   def placed([]), do: []
 
@@ -136,7 +111,6 @@ defmodule Pluteus.Music.Shelf do
     |> Enum.sort_by(&{&1.id, &1.album_id, &1.disc || 0, &1.position || 0})
   end
 
-  # A track is a part of a medium, which is a part of the release.
   defp parts do
     from medium in ManifestationPart,
       as: :medium,
@@ -155,11 +129,7 @@ defmodule Pluteus.Music.Shelf do
       }
   end
 
-  # --- What they are called, and when they were added ---------------------------
-
-  @doc """
-  The name each res is shown under, keyed by res. One carrying none is absent.
-  """
+  @doc "The name each res is shown under, keyed by res."
   @spec names([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
   def names(res_ids, profile) do
     res_ids
@@ -168,25 +138,17 @@ defmodule Pluteus.Music.Shelf do
     |> Map.new(fn {id, nomen} -> {id, nomen.nomen_string} end)
   end
 
-  @doc """
-  When each res entered the catalog.
-  """
+  @doc "When each res entered the catalog."
   @spec created([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => DateTime.t()}
   def created(res_ids),
     do: Map.new(Repo.all(from r in Res, where: r.id in ^res_ids, select: {r.id, r.inserted_at}))
 
-  @doc """
-  When the latest of the res given entered the catalog, or nil where none is given.
-  """
+  @doc "When the latest of the res given entered the catalog, or nil where none is given."
   @spec last_created([Ecto.UUID.t()]) :: DateTime.t() | nil
   def last_created(res_ids),
     do: Repo.one(from r in Res, where: r.id in ^res_ids, select: max(r.inserted_at))
 
-  # --- What is held of them -----------------------------------------------------
-
-  @doc """
-  The live digital item each manifestation is held as. Of several, the one minted first.
-  """
+  @doc "The live digital item each manifestation is held as."
   @spec items([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
   def items(manifestation_ids) do
     Map.new(
@@ -201,11 +163,7 @@ defmodule Pluteus.Music.Shelf do
     )
   end
 
-  @doc """
-  The live assets in the roles given of the digital items given, as a query whose first
-  binding is the asset and whose second is its role. The last row for an item and role is
-  the asset that stands for it.
-  """
+  @doc "The live assets in the roles given of the digital items given, as a query."
   @spec assets([Ecto.UUID.t()], [atom()]) :: Ecto.Query.t()
   def assets(digital_item_ids, roles) do
     from a in Asset,
@@ -218,10 +176,7 @@ defmodule Pluteus.Music.Shelf do
       order_by: [desc: a.id]
   end
 
-  @doc """
-  The stretch of its release's recording each track is, in milliseconds, for a track that
-  is a stretch of one.
-  """
+  @doc "The stretch of its release's recording each track is, in milliseconds."
   @spec extents([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => {integer(), integer()}}
   def extents(track_ids) do
     Map.new(
@@ -235,15 +190,7 @@ defmodule Pluteus.Music.Shelf do
     )
   end
 
-  # --- What their files say -----------------------------------------------------
-
-  @doc """
-  The genres and the year each track's file names and how long the track is, keyed by
-  track.
-
-  A track that is a stretch of its release's one file has the genres and year that file
-  names, and the length of the stretch.
-  """
+  @doc "The genres, year and length each track's file names, keyed by track."
   @spec described([track()]) :: %{Ecto.UUID.t() => description()}
   def described(tracks) do
     items = items(Enum.flat_map(tracks, &[&1.id, &1.album_id]))
@@ -269,9 +216,6 @@ defmodule Pluteus.Music.Shelf do
     end)
   end
 
-  # Each probe cut down to the length and the tags wanted of it, in the probe's own shape.
-  # The format block is read out of the probe once, since every reading of a stored body
-  # unpacks the whole of it.
   defp probes(asset_ids) do
     wanted = @genre ++ @year
 
@@ -307,10 +251,7 @@ defmodule Pluteus.Music.Shelf do
     )
   end
 
-  @doc """
-  How long a track is in whole seconds: the stretch it is of its release's recording, or
-  its own file. A container that states no duration leaves it unknown, which is nil.
-  """
+  @doc "How long a track is in whole seconds, or nil where its container states no duration."
   @spec duration_s({integer(), integer()} | nil, map() | nil) :: integer() | nil
   def duration_s({start_ms, end_ms}, _probe), do: div(end_ms - start_ms, 1000)
   def duration_s(nil, nil), do: nil
@@ -322,9 +263,7 @@ defmodule Pluteus.Music.Shelf do
     end
   end
 
-  @doc """
-  The genres a file's tags name, in order.
-  """
+  @doc "The genres a file's tags name, in order."
   @spec genres(map()) :: [String.t()]
   def genres(tags) do
     case Streams.first(tags, @genre) do
@@ -333,9 +272,7 @@ defmodule Pluteus.Music.Shelf do
     end
   end
 
-  @doc """
-  The year a file's tags name, where they name one.
-  """
+  @doc "The year a file's tags name, where they name one."
   @spec year(map()) :: pos_integer() | nil
   def year(tags) do
     with value when is_binary(value) <- Streams.first(tags, @year),
