@@ -1,8 +1,5 @@
 defmodule Pluteus.LifecycleTest do
-  @moduledoc """
-  Recycle-bin behaviour spec-01 §14 requires that §15 does not enumerate: which
-  way a deletion cascades, what travels with it, and who may empty it.
-  """
+  @moduledoc "Recycle-bin behaviour: how a deletion cascades, what travels with it, who may empty it."
 
   use Pluteus.DataCase, async: true
 
