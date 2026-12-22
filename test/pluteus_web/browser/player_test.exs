@@ -1,9 +1,5 @@
 defmodule PluteusWeb.Browser.PlayerTest do
-  @moduledoc """
-  The player as a browser plays through it ([spec-10] §12.3, §12.4, §13).
-
-  The films are H.264 in Matroska, which Chromium plays as held.
-  """
+  @moduledoc "The player as a browser plays through it."
 
   use PluteusWeb.BrowserCase
 
@@ -83,16 +79,13 @@ defmodule PluteusWeb.Browser.PlayerTest do
   end
 
   describe "§13.1. Where a person is reaches the deployment" do
-    test "when they move it, and when they pause", %{principal: principal} do
-      # Past the ten minutes §13.2 keeps a position in a film from, and moved past the two it
-      # keeps none within.
+    test "§13.2 when they move it, and when they pause", %{principal: principal} do
       film = a_film!(duration: 700)
       browser = open!("/works/#{film.work}/play")
       settled!(browser, 0)
 
       assert Events.positions_for(principal.id, film.res) == []
 
-      # Two large steps, a minute each, and one small of ten seconds.
       Browser.type(browser, "#player-position", "")
       settled!(browser, 130)
 
@@ -171,12 +164,10 @@ defmodule PluteusWeb.Browser.PlayerTest do
       return document.fullscreenElement?.id === "player-stage";
       """)
 
-      # The browser says it has changed on a frame after the one it changes in.
       Browser.await(browser, """
       return document.querySelector("#player-fullscreen").textContent.trim() === "Leave full screen";
       """)
 
-      # Over the picture, at the foot of the screen, with all of them on it.
       controls = Browser.box(browser, "#player-transport-#{film.res}")
       picture = Browser.box(browser, "#player-picture")
 
@@ -228,7 +219,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
     """)
   end
 
-  # A position as another of the person's devices left it.
   defp stopped!(principal, res, position) do
     device = PrincipalFixtures.a_device(principal.id, "Living room television")
 
@@ -302,8 +292,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
     placed!(inbox)
   end
 
-  # Two files of two seconds each, placed as the parts of a reading and filed as one home
-  # video.
   defp in_two_files! do
     inbox = IngestFixtures.inbox!()
     prefix = IngestFixtures.unique_prefix()
@@ -333,7 +321,6 @@ defmodule PluteusWeb.Browser.PlayerTest do
     holding
   end
 
-  # What was dropped, placed and normalized, by the order of its paths.
   defp placed!(inbox) do
     ids = inbox |> IngestFixtures.acquire_settled!() |> IngestFixtures.acquired()
     IngestFixtures.place_all!(inbox)
