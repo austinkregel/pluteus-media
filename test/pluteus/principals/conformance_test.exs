@@ -1,8 +1,5 @@
 defmodule Pluteus.Principals.ConformanceTest do
-  @moduledoc """
-  Behavioural conformance with spec-06 §7, for the criteria observable without
-  HTTP. Each `describe` block states one numbered criterion.
-  """
+  @moduledoc "Principal behaviour observable without HTTP."
 
   use Pluteus.DataCase, async: true
 
@@ -51,11 +48,7 @@ defmodule Pluteus.Principals.ConformanceTest do
       end
     end
 
-    test "a device references no principal at all, because its credential does" do
-      # spec-06 §4.1 lets a device hold a credential per principal, so the device
-      # cannot be the thing that names one. The criterion's substance — that
-      # nothing here holds an (iss, sub) pair — is asserted above, on the row that
-      # does name a principal.
+    test "spec-06 §4.1 a device references no principal at all, because its credential does" do
       fields = Device.__schema__(:fields)
 
       refute :principal_id in fields
@@ -121,13 +114,12 @@ defmodule Pluteus.Principals.ConformanceTest do
   end
 
   describe "5. A principal with no linked agent is fully functional" do
-    test "it plays, resumes, annotates and writes the catalog", %{ada: ada, work: work} do
+    test "spec-01 §11.4 spec-10 §13.2 it plays, resumes, annotates and writes the catalog",
+         %{ada: ada, work: work} do
       assert is_nil(ada.person_id)
 
       assert {:ok, _} = Events.record(ada.id, work.id, "played")
 
-      # A position is a device's (spec-01 §11.4) and is weighed against its category and
-      # the medium's extent ([spec-10] §13.2).
       resumable = ConsumptionFixtures.resumable_work!(ada.id)
 
       assert %ResumePosition{} =
@@ -275,9 +267,7 @@ defmodule Pluteus.Principals.ConformanceTest do
       assert is_nil(Events.resume_position(ada.id, resumable.work.id))
     end
 
-    test "nothing in the events module answers without being told whose events" do
-      # `report_position/1` takes one argument, a report carrying the principal whose
-      # position it is. A function that reads across principals would violate §11.2.
+    test "§11.2 nothing in the events module answers without being told whose events" do
       for {function, arity} <- Pluteus.Events.__info__(:functions), arity > 0 do
         assert function in [
                  :for_principal,
