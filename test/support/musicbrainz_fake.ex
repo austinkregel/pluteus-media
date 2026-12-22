@@ -1,8 +1,5 @@
 defmodule Pluteus.MusicBrainzFake do
-  @moduledoc """
-  MusicBrainz as a test needs it: a fixed answer per artist identifier, and no
-  request leaving the machine.
-  """
+  @moduledoc "MusicBrainz with a fixed answer per artist identifier, and no network."
 
   @behaviour Pluteus.Ingest.MusicBrainz
 
