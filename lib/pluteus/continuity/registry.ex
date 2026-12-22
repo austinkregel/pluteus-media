@@ -1,84 +1,44 @@
 defmodule Pluteus.Continuity.Registry do
-  @moduledoc """
-  The continuity values spec-10 §20 holds: per category the regime, the floor,
-  the ceiling and the minimum length below which no position is kept; the
-  reporting interval §13.3's idle rule is measured against; how far a resume may
-  move backwards before it must be stated; and how long a shared surface waits
-  before returning to the choice of principal.
-
-  **The floor and ceiling are proportions for short media and absolute
-  quantities for long ones** (spec-10 §13.2). An absolute ceiling is expressed as
-  the time remaining.
-  """
+  @moduledoc "The continuity values: resume thresholds, reporting and inactivity intervals."
 
   alias Pluteus.Registry
 
   @source "continuity"
 
-  @doc """
-  The thresholds for a category: the regime and its values.
-
-  A category whose regime is `"none"` keeps no position. Raises where the registry
-  does not name the category.
-  """
+  @doc "The resume thresholds for a category."
   @spec resume_threshold(String.t()) :: map()
   def resume_threshold(category), do: Map.fetch!(fetch("resume_thresholds"), category)
 
-  @doc """
-  Whether a category keeps a resume position at all.
-  """
+  @doc "Whether a category keeps a resume position."
   @spec keeps_position?(String.t()) :: boolean()
   def keeps_position?(category), do: resume_threshold(category)["regime"] != "none"
 
-  @doc """
-  Every category the registry holds thresholds for.
-  """
+  @doc "Every category with resume thresholds."
   @spec categories() :: [String.t()]
   def categories, do: Map.keys(fetch("resume_thresholds"))
 
-  @doc """
-  The heartbeat a reporting session keeps, in milliseconds.
-
-  spec-10 §13.3 measures its idle rule against this: a live report from a session
-  that has been silent longer than one interval is ignored.
-  """
+  @doc "The heartbeat a reporting session keeps, in milliseconds."
   @spec reporting_interval_ms() :: pos_integer()
   def reporting_interval_ms, do: fetch("reporting_interval_ms")
 
-  @doc """
-  How far a resume may move a position backwards, in the medium's own unit,
-  before spec-10 §13.3 requires the surface say so rather than jump silently.
-  """
+  @doc "How far a resume may move a position backwards, in the medium's unit."
   @spec backwards_threshold(String.t() | atom()) :: number()
   def backwards_threshold(unit),
     do: Map.fetch!(fetch("backwards_threshold"), to_string(unit))
 
-  @doc """
-  How long a shared surface waits with no input before returning to the choice of
-  principal (spec-10 §14.2).
-  """
+  @doc "How long a shared surface waits with no input, in milliseconds."
   @spec inactivity_period_ms() :: pos_integer()
   def inactivity_period_ms, do: fetch("inactivity_period_ms")
 
-  @doc """
-  How long [spec-10] §12.4's end-of-item offer stands before it acts.
-
-  Neither §12.4 nor §20 states this figure. It is read from the continuity registry.
-  """
+  @doc "How long the end-of-item offer stands, in milliseconds."
   @spec next_member_offer_ms() :: pos_integer()
   def next_member_offer_ms, do: fetch("next_member_offer_ms")
 
-  @doc """
-  How long after a recording would have ended a player that says nothing more is still
-  taken to be playing it (spec-07 §6.5).
-  """
+  @doc "How long after a recording ends a player is still taken to be playing it."
   @spec session_silence_ms() :: pos_integer()
   def session_silence_ms, do: fetch("session_silence_ms")
 
-  @doc """
-  How much of a recording a person hears before it counts as a play (spec-07 §6.5): a
-  proportion of it, or a length, whichever is less.
-  """
+  @doc "How much of a recording counts as a play: a proportion or a length."
   @spec counts_as_a_play() :: map()
   def counts_as_a_play, do: fetch("counts_as_a_play")
 
