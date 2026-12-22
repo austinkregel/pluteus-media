@@ -1,13 +1,5 @@
 defmodule PluteusWeb.FindingsEquationTest do
-  @moduledoc """
-  An equation matching performed is reported on the findings surface and undone from it
-  ([spec-05] §8.4, criterion 18; [spec-10] §16.1).
-
-  Two tracks of one recording are placed by the real pipeline and equated against a small
-  MusicBrainz dump imported the way a real one is.
-
-  Not async: holding a snapshot exchanges the `musicbrainz` schema itself.
-  """
+  @moduledoc "Equations matched and reported on the findings surface, and undone from it."
 
   use PluteusWeb.ConnCase, async: false
 
@@ -88,9 +80,6 @@ defmodule PluteusWeb.FindingsEquationTest do
 
     [report] = Enum.filter(Ingest.open_findings(), &(&1.kind == "equated"))
 
-    # Matching attributed its own writes. A deployed page has no actor until it sets one,
-    # so the sandbox's member is cleared before the page is opened: a write the page does
-    # not attribute is then refused here as it is in a deployment.
     :ok = Pluteus.Actor.set("")
 
     report
@@ -129,8 +118,6 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert expressions(compilation) == expressions(album)
     assert Repo.get!(Ingest.Finding, report.id).cleared_at
 
-    # The report has gone from the page. The two files just placed wait for their first
-    # check within their interval, which is not late, so nothing else is outstanding.
     refute has_element?(live, "#pair-#{report.detail["candidate"]}")
     refute html =~ "matching did"
     refute has_element?(live, "#unverified")
