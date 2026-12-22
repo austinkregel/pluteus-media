@@ -1,24 +1,13 @@
 defmodule Pluteus.Exif do
-  @moduledoc """
-  Reads the EXIF of a still image: the TIFF structure inside a JPEG's APP1 segment, or a
-  TIFF file's own.
-
-  An image with no EXIF, or with EXIF that has no block for what was asked, yields `:none`.
-  A block that is present but cannot be read yields `{:error, why}`.
-
-  Only the head of a file is read. A JPEG's APP1 segment is at most 64 KiB and precedes
-  the image data. An offset past the bytes read yields `{:error, {:truncated, _}}`.
-  """
+  @moduledoc "Reads the EXIF of a still image: its orientation and its position."
 
   @head_bytes 65_536
 
-  # TIFF field types: their numbers and the size of one value of each.
   @sizes %{1 => 1, 2 => 1, 3 => 2, 4 => 4, 5 => 8, 7 => 1, 9 => 4, 10 => 8}
 
   @orientation 0x0112
   @gps_ifd 0x8825
 
-  # The GPS block's tags (EXIF 2.32 §4.6.6).
   @latitude_ref 0x0001
   @latitude 0x0002
   @longitude_ref 0x0003
@@ -32,21 +21,14 @@ defmodule Pluteus.Exif do
   @typedoc "Why a block that is present could not be read."
   @type unreadable :: {:truncated, atom()} | {:malformed, atom()}
 
-  @typedoc """
-  A position as the image states it: degrees north and east, and the horizontal error the
-  device stated in metres, or nil where it stated none.
-  """
+  @typedoc "A position as the image states it, in degrees and metres."
   @type position :: %{latitude: float(), longitude: float(), accuracy: float() | nil}
 
-  @doc """
-  How much of a file's head carries its EXIF.
-  """
+  @doc "How much of a file's head carries its EXIF."
   @spec head_bytes() :: pos_integer()
   def head_bytes, do: @head_bytes
 
-  @doc """
-  The orientation these bytes state, from 1 to 8.
-  """
+  @doc "The orientation these bytes state, from 1 to 8."
   @spec orientation(binary()) :: {:ok, 1..8} | :none | {:error, unreadable()}
   def orientation(bytes) do
     with {:ok, tiff} <- tiff(bytes),
@@ -62,12 +44,7 @@ defmodule Pluteus.Exif do
   defp orientation_value({:ok, _outside}), do: {:error, {:malformed, :orientation}}
   defp orientation_value({:error, _} = unreadable), do: unreadable
 
-  @doc """
-  The position these bytes state.
-
-  `:none` where the image carries no GPS block, where the block states no coordinate, or
-  where the device marked its measurement void (`GPSStatus` of `V`).
-  """
+  @doc "The position these bytes state."
   @spec position(binary()) :: {:ok, position()} | :none | {:error, unreadable()}
   def position(bytes) do
     with {:ok, tiff} <- tiff(bytes),
@@ -118,8 +95,6 @@ defmodule Pluteus.Exif do
     end
   end
 
-  # Degrees, minutes and seconds as three rationals, with a reference giving the hemisphere.
-  # A coordinate without a reference is malformed.
   defp coordinate(tiff, gps, tag, ref_tag, signs, bound, name) do
     with {:ok, entry} <- required(gps, tag, name),
          {:ok, ref_entry} <- required(gps, ref_tag, name),
@@ -177,11 +152,7 @@ defmodule Pluteus.Exif do
     end
   end
 
-  # --- The TIFF structure ------------------------------------------------------------
-
-  @doc """
-  The TIFF structure these bytes carry: a JPEG's EXIF, or a TIFF file itself.
-  """
+  @doc "The TIFF structure these bytes carry: a JPEG's EXIF, or a TIFF file itself."
   @spec tiff(binary()) :: {:ok, tiff()} | :none | {:error, unreadable()}
   def tiff(<<0xFF, 0xD8, rest::binary>>), do: rest |> app1() |> header()
   def tiff(<<"II", 0x2A, 0x00, _::binary>> = tiff), do: header({:ok, tiff})
@@ -197,7 +168,6 @@ defmodule Pluteus.Exif do
   defp header({:ok, _no_tiff_header}), do: {:error, {:malformed, :tiff_header}}
   defp header(other), do: other
 
-  # Walks the JPEG marker segments to APP1. Scanning stops at SOS, where image data begins.
   defp app1(<<0xFF, 0xDA, _::binary>>), do: :none
   defp app1(<<0xFF, 0xD9, _::binary>>), do: :none
   defp app1(<<0xFF, 0xFF, rest::binary>>), do: app1(<<0xFF, rest::binary>>)
@@ -229,8 +199,6 @@ defmodule Pluteus.Exif do
     end
   end
 
-  # An IFD is a count and then twelve-byte entries: tag, type, count, and a four-byte
-  # field holding the value where it fits and the offset to it where it does not.
   defp ifd(%{bytes: bytes, endian: endian}, offset, name) do
     with :ok <- reaches(bytes, offset, 2, name),
          count = read(bytes, offset, 16, endian),
@@ -274,8 +242,6 @@ defmodule Pluteus.Exif do
     end
   end
 
-  # ASCII ends at its first NUL; SHORT and LONG are one number where there is one;
-  # RATIONAL is pairs of LONGs.
   defp decode(2, _count, data, _endian, _name),
     do: {:ok, data |> :binary.split(<<0>>) |> hd()}
 
