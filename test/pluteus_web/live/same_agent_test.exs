@@ -1,9 +1,5 @@
 defmodule PluteusWeb.SameAgentTest do
-  @moduledoc """
-  Saying two records are one agent, from where a person notices it (spec-03 §8.3's *same
-  agent*, [spec-10] §15.4): the agent's page raises the pair, the findings surface decides
-  it, and the page of the agent kept says it was decided and changes it.
-  """
+  @moduledoc "Saying two records are one agent, from the agent's page."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -25,9 +21,6 @@ defmodule PluteusWeb.SameAgentTest do
     named = credited("Good Apollo", "Coheed & Cambria", nil)
     {:ok, member} = Principals.create_principal(%{role: "member"})
 
-    # The sandbox attributes the setup's writes to a member, on the connection the page
-    # shares. A deployed page has no such actor, so it is cleared: every write the page
-    # makes is then refused unless the page itself attributes it.
     :ok = Pluteus.Actor.set("")
 
     %{
@@ -69,7 +62,6 @@ defmodule PluteusWeb.SameAgentTest do
 
       refute has_element?(live, "#same-agent-offer-#{identified}")
 
-      # Said beside the field, and announced, so a person typing is told what was found.
       assert has_element?(live, "#same-agent-found", "One artist")
       assert has_element?(live, "#shell-announcement", "One artist")
       assert has_element?(live, "#same-agent-find[data-found=Coheed]")
@@ -229,7 +221,6 @@ defmodule PluteusWeb.SameAgentTest do
       {:ok, _} = as(member, fn -> Catalog.narrow(identified, :collective_agent) end)
       {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
 
-      # It opens on the name whose record may be kept.
       assert has_element?(live, "#kept-#{pair.id}-#{identified}[checked]")
 
       live
@@ -355,11 +346,8 @@ defmodule PluteusWeb.SameAgentTest do
     end
   end
 
-  # A fixture written after the page's actor is cleared, attributed to the member writing it.
   defp as(member, write), do: Pluteus.Actor.as(member, write)
 
-  # A work crediting a name, by an identifier where it carries one, placed as placement
-  # places it; answered as the artist it credits.
   defp credited(title, name, musicbrainz_id) do
     {:ok, %{work: work}} = Catalog.create_work(%{nomen_string: title, provenance: :automatic})
     {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), "album", :automatic)
