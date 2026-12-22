@@ -1,22 +1,5 @@
 defmodule PluteusWeb.Identify do
-  @moduledoc """
-  Attaches the principal to a rendered request, where the proxy has named one.
-
-  The native API requires a principal of every request (spec-07 §3.4), and
-  `PluteusWeb.ForwardAuth` refuses one without. A rendered surface answers a request
-  that carries no identity. The licence obligation is in the interface (spec-10
-  Annex A.8.1), and the design language is household-public.
-
-  Three cases:
-
-    * no secret header: the request did not come through the proxy. It renders with
-      no principal.
-    * a secret header that does not match, or matches with no identity: refused. It is
-      not treated as absent.
-    * a matching secret naming an admitted principal: attached.
-
-  A refusal is a problem document, not a page.
-  """
+  @moduledoc "Attaches the principal to a rendered request, where the proxy has named one."
 
   @behaviour Plug
 
@@ -54,7 +37,6 @@ defmodule PluteusWeb.Identify do
     |> halt()
   end
 
-  # Statuses match those `ForwardAuth` answers. Any other reason raises.
   defp status("unauthenticated"), do: 401
   defp status("retired"), do: 403
 end
