@@ -1,8 +1,5 @@
 defmodule Pluteus.Consumption.Playlist do
-  @moduledoc """
-  A principal's ordered list of songs (spec-07 §6.6). Consumption data, not
-  catalog content: it says what one person chose to hear.
-  """
+  @moduledoc "A principal's ordered list of songs."
 
   use Ecto.Schema
 
