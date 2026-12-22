@@ -1,40 +1,7 @@
 defmodule Mix.Tasks.Design.Vendor do
   @shortdoc "Vendors the Design Tokens Format Module's JSON Schema tree into priv"
 
-  @moduledoc """
-  Downloads the JSON Schema for the Design Tokens Format Module version Annex A
-  pins, and writes it under `priv/design/schemas/dtcg/<version>/` with a
-  `SOURCES.json` recording each file's URL and SHA-256.
-
-  A.1.1 requires the token file validate against the published schema for that
-  version with no errors, and requires that validation run in continuous
-  integration. CI has no business reaching the network for it: a schema fetched at
-  test time makes a green run depend on somebody else's uptime, and a silently
-  changed schema would change what the assertion means. So the tree is vendored,
-  and `Pluteus.Design.Schema` refuses any reference that is not in it.
-
-  **The published schema is one bundled file.** `format.json` inlines each of its
-  seventeen sibling schemas into `definitions`, keyed by that sibling's URL and
-  carrying its own `$id`, so a conforming resolver answers every remote `$ref` from
-  inside the document. The sibling URLs themselves answer 404, which is not a
-  defect: they were never meant to be fetched.
-
-  So the task vendors the one file and then **proves** it is closed — every `$ref`
-  that is not a local JSON pointer must be satisfied by an embedded `$id`, and one
-  that is not raises. That is what makes "validation reaches no network" a checked
-  claim rather than a hope, and it is how a future version that unbundles gets
-  noticed here instead of in CI.
-
-  A.1.1 also pins the version exactly, because "the format's only stated evolution
-  mechanism is a superseding specification". Raising the version is editing this
-  task and re-running it: the new tree and its digests arrive in one reviewable commit.
-
-  The task rebuilds the tree from nothing, so it removes the version's directory
-  before writing. What it wrote is committed; the digests are what a test then
-  checks offline.
-
-      docker compose run --rm app mix design.vendor
-  """
+  @moduledoc "Vendors the Design Tokens Format JSON Schema tree into `priv`."
 
   use Mix.Task
 
@@ -44,10 +11,6 @@ defmodule Mix.Tasks.Design.Vendor do
   @base "https://www.designtokens.org/schemas/#{@format_version}/"
   @agent ~c"pluteus-design-vendor/0.1"
 
-  # A.1.1 pins two documents at this version: the format, which the token file
-  # validates against, and the Resolver Module, which A.1.1 requires contexts be
-  # expressed with "as modifiers over a resolution order, not as separate files of
-  # separate names". Both are published as bundled schemas at the same base.
   @entries %{"format" => "format.json", "resolver" => "resolver.json"}
 
   @impl Mix.Task
@@ -91,10 +54,6 @@ defmodule Mix.Tasks.Design.Vendor do
     %{"path" => path, "url" => url, "sha256" => sha256(body)}
   end
 
-  # Every reference that is not a local JSON pointer must be answered from inside
-  # the document, by a subschema whose own `$id` is that URL. One that is not means
-  # the schema stopped being self-contained, and resolving it would need the network
-  # that A.1.1's continuous integration must not depend on.
   defp closed!(decoded, path) do
     embedded = embedded_ids(decoded, MapSet.new())
 
