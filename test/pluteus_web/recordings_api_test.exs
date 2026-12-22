@@ -1,9 +1,5 @@
 defmodule PluteusWeb.RecordingsApiTest do
-  @moduledoc """
-  The two writes that let a person say how a household's recordings of one song relate
-  (spec-07 §4.3): recording what kind of recording each is, and proposing that two are
-  the same song so that a *same work* decision can bring them under one work.
-  """
+  @moduledoc "Recording attributes and proposing same-work pairs."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -17,7 +13,7 @@ defmodule PluteusWeb.RecordingsApiTest do
   end
 
   describe "spec-07 §4.3. An attributes write revises what it names" do
-    test "an expression's performance is recorded and its other attributes kept",
+    test "spec-10 §15.3 an expression's performance is recorded and its other attributes kept",
          %{conn: conn} do
       %{expression: expression} = a_song("Iron Fist")
 
@@ -37,7 +33,6 @@ defmodule PluteusWeb.RecordingsApiTest do
                "attributes" => %{"key" => "E minor", "performance" => "live"}
              }
 
-      # [spec-10] §15.3: who said it is the principal the request was made as.
       %{"by" => by} = Repo.get!(Expression, expression.id).attributes_said["performance"]
       assert %Pluteus.Principals.Principal{} = Repo.get!(Pluteus.Principals.Principal, by)
     end
