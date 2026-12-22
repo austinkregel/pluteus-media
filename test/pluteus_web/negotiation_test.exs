@@ -348,7 +348,10 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ ~r/id="entity-action-why"[^>]*>\s*No file\s*</
     end
 
-    test "§8.1 the count of alternatives is stated and reaches the list", %{conn: conn, work: work} do
+    test "§8.1 the count of alternatives is stated and reaches the list", %{
+      conn: conn,
+      work: work
+    } do
       {:ok, %{manifestation: manifestation}} =
         Catalog.add_manifestation(hd(Catalog.expressions_of(work.id)).id, "An edition")
 
@@ -467,7 +470,10 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ "not yet examined"
     end
 
-    test "§17.7 the live region is rendered and empty, once, in the chrome", %{conn: conn, work: work} do
+    test "§17.7 the live region is rendered and empty, once, in the chrome", %{
+      conn: conn,
+      work: work
+    } do
       html =
         conn
         |> put_req_header("accept", "text/html")
