@@ -222,15 +222,15 @@ defmodule Pluteus.Browse.CountsTest do
       end
     end
 
-    test "an inert axis says the holdings do not state it, not that nothing is held" do
+    test "an inert axis says nothing records it, not that nothing is held" do
       # The reason's subject is the holdings.
       {:ok, query} = Query.parse("everything", %{})
 
       for axis <- Surfaces.facets() -- Entries.narrowable_axes() do
         assert {:inert, reason} = facets_for(query)[axis]
 
-        assert reason =~ "None of these",
-               "the #{axis} facet gives #{inspect(reason)}, whose subject is not the holdings"
+        assert reason == "No #{axis} recorded"
+        refute reason =~ "held"
       end
     end
   end
