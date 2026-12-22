@@ -1,30 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Demo.Seed do
   @shortdoc "Fetches the openly licensed demo corpus and copies it into the inbox"
 
-  @moduledoc """
-  Fetches the demo corpus listed in `priv/demo/manifest.json` and copies it into
-  the inbox, where the ingest stages take it from there.
-
-  Every file in the corpus is public domain or CC0, from a source whose
-  licence was read from its own metadata; the manifest records the source, the
-  licence, the credit, and what each file demonstrates. The media are not kept
-  in the repository.
-
-  Each file is downloaded once into a cache keyed by its SHA-256, and refused
-  unless its bytes match the digest the manifest pins. Files are copied into
-  the inbox, not moved, so the cache survives the inbox being emptied by
-  acquisition.
-
-  The sources ask automated clients to identify themselves. `--contact` adds a
-  way to reach whoever is running the task to the user agent; nothing is sent
-  that the option does not supply. A source that answers 429 or 503 with a
-  `Retry-After` is waited for, a bounded number of times, and each wait is
-  printed; after the last, the task fails.
-
-      mix pluteus.demo.seed
-      mix pluteus.demo.seed --inbox /path/to/inbox --cache /path/to/cache
-      mix pluteus.demo.seed --contact "https://example.org/contact"
-  """
+  @moduledoc "Copies the openly licensed demo corpus into the inbox."
 
   use Mix.Task
 
@@ -54,9 +31,7 @@ defmodule Mix.Tasks.Pluteus.Demo.Seed do
     Mix.shell().info("Seeded #{length(manifest())} files into #{inbox}")
   end
 
-  @doc """
-  The corpus the manifest lists.
-  """
+  @doc "The corpus the manifest lists."
   @spec manifest() :: [map()]
   def manifest do
     :pluteus
@@ -120,8 +95,6 @@ defmodule Mix.Tasks.Pluteus.Demo.Seed do
     end
   end
 
-  # A server that asks to be retried says when. One that does not has not
-  # asked, and the failure stands.
   defp retry_after!(url, status, headers) do
     case List.keyfind(headers, ~c"retry-after", 0) do
       {_, value} ->
