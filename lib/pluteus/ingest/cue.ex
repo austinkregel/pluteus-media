@@ -1,20 +1,5 @@
 defmodule Pluteus.Ingest.Cue do
-  @moduledoc """
-  Reads a cue sheet: the file it describes, the release's title and performer,
-  and where each track starts (spec-04 §6.4).
-
-  Text is returned in Unicode normal form C, so a `FILE` line matches the file
-  it names whichever form each was written in.
-
-  Cue sheet time is minutes, seconds and frames of 1/75 second. A track starts
-  at its `INDEX 01`; the pregap before it, `INDEX 00`, belongs to the track
-  before, as players treat it.
-
-  Each track keeps what a disc's table of contents is computed from (spec-05 §9.1):
-  its start in whole frames, relative to the start of the file it is in; that file; its
-  type — `AUDIO`, or a data mode such as `MODE1/2352`; and the length of any `PREGAP`,
-  silence that was on the disc and is not in the file.
-  """
+  @moduledoc "Reads a cue sheet: its file, the release's title and performer, and where each track starts."
 
   @frames_per_second 75
 
@@ -34,10 +19,7 @@ defmodule Pluteus.Ingest.Cue do
           tracks: [track()]
         }
 
-  @doc """
-  The sheet's contents. Raises on a track with no `INDEX 01`, which leaves
-  nothing to say where it starts.
-  """
+  @doc "The sheet's contents, raising on a track with no INDEX 01."
   @spec parse(binary()) :: t()
   def parse(bytes) do
     bytes
@@ -59,8 +41,6 @@ defmodule Pluteus.Ingest.Cue do
   end
 
   defp line("TRACK " <> rest, sheet) do
-    # A track's type is what a table of contents needs and placement does not, so a sheet
-    # stating none still places its tracks, and its type is nil.
     [number, type] =
       case String.split(rest) do
         [number, type | _] -> [number, String.upcase(type)]
@@ -105,9 +85,6 @@ defmodule Pluteus.Ingest.Cue do
 
   defp started!(track), do: track
 
-  # A quoted value, or a bare one. What follows a closing quote, such as FILE's
-  # type, is not part of it. A bare FILE is its first word, since its type
-  # follows; a bare TITLE or PERFORMER is the rest of the line.
   defp quoted(rest, extent) do
     case {Regex.run(~r/^"([^"]*)"/, rest), extent} do
       {[_, value], _extent} -> value
