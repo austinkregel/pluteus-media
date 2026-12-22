@@ -1,10 +1,5 @@
 defmodule Pluteus.Ingest.FindingWords do
-  @moduledoc """
-  What each kind of finding is said as: a heading, what was being attempted, what
-  happened, and what may be done about it (the findings registry).
-
-  A kind the registry does not name raises.
-  """
+  @moduledoc "What each kind of finding is said as."
 
   alias Pluteus.Ingest.Finding
   alias Pluteus.Registry
@@ -19,10 +14,7 @@ defmodule Pluteus.Ingest.FindingWords do
           remedy: String.t()
         }
 
-  @doc """
-  How a finding is said. The remedy is the one for the stage it was recorded at, where its
-  kind is recorded at more than one.
-  """
+  @doc "How a finding is said."
   @spec of(Finding.t()) :: words()
   def of(%Finding{kind: kind, stage: stage}) do
     said = kind!(kind)
@@ -35,9 +27,7 @@ defmodule Pluteus.Ingest.FindingWords do
     }
   end
 
-  @doc """
-  Every kind the registry says.
-  """
+  @doc "Every kind the registry says."
   @spec kinds() :: [String.t()]
   def kinds, do: registry() |> Map.fetch!("of_kind") |> Map.keys() |> Enum.sort()
 
