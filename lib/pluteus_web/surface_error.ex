@@ -1,10 +1,6 @@
 defmodule PluteusWeb.NotFoundError do
-  @moduledoc """
-  Raised where a path names nothing: an identifier that is not one, a work that is not
-  held, or a surface the res's category is not presented on.
+  @moduledoc "Raised where a path names no held work or surface."
 
-  Asking a film to be read is not found (spec-10 §10.1).
-  """
   defexception [:message]
 
   defimpl Plug.Exception do
@@ -14,13 +10,8 @@ defmodule PluteusWeb.NotFoundError do
 end
 
 defmodule PluteusWeb.BadRequestError do
-  @moduledoc """
-  Raised where the request itself is malformed: a deep link whose selector names no type,
-  or names one invalid at the kind's level.
+  @moduledoc "Raised where a request is malformed."
 
-  Refused before the res is looked up, so the answer does not depend on its state
-  (spec-01 §9).
-  """
   defexception [:message]
 
   defimpl Plug.Exception do
@@ -30,13 +21,8 @@ defmodule PluteusWeb.BadRequestError do
 end
 
 defmodule PluteusWeb.GoneError do
-  @moduledoc """
-  Raised where a res was held and is not: recycled into the bin, or purged.
+  @moduledoc "Raised where a held res was recycled into the bin or purged."
 
-  The identifier is never reused, so this is not a 404. A person is shown the deployment's
-  error page for the status. The entity URI answers the same two states as a problem
-  document, which carries the restore window.
-  """
   defexception [:message]
 
   defimpl Plug.Exception do
