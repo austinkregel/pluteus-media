@@ -1,14 +1,5 @@
 defmodule Pluteus.Workers.ScheduleVerification do
-  @moduledoc """
-  Queues a verification for every asset not currently known to be intact.
-
-  Verification is a scheduled operation (spec-03 §5.2). The checks run one asset per
-  job, in the integrity queue.
-
-  An asset in a library root that is not mounted is not queued. The schedule queues the
-  rest, then fails naming each such root. The next run queues their assets once the
-  root is mounted.
-  """
+  @moduledoc "Queues a verification for every asset not currently known to be intact."
 
   use Oban.Worker, queue: :integrity, max_attempts: 1
 
