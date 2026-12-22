@@ -1,7 +1,5 @@
 defmodule PluteusWeb.Browser.CaptionsTest do
-  @moduledoc """
-  Subtitles as a browser draws them over the picture ([spec-10] §17.4).
-  """
+  @moduledoc "Subtitles as a browser draws them over the picture."
 
   use PluteusWeb.BrowserCase
 
@@ -12,8 +10,6 @@ defmodule PluteusWeb.Browser.CaptionsTest do
   alias Pluteus.SeriesFixtures
   alias Pluteus.Storage
 
-  # On a picture of 1000 by 500: one line at the foot from 2 to 4 seconds, one at a point
-  # near the top from 3 to 5, one along the top edge from 6 to 8.
   @script """
   [Script Info]
   ScriptType: v4.00+
@@ -37,7 +33,7 @@ defmodule PluteusWeb.Browser.CaptionsTest do
     :ok
   end
 
-  test "a line is drawn while it is said, where the file puts it" do
+  test "spec-10 §17.4 a line is drawn while it is said, where the file puts it" do
     browser = watching!()
 
     at!(browser, 1)
@@ -171,12 +167,10 @@ defmodule PluteusWeb.Browser.CaptionsTest do
     return line.bottom <= controls.top && line.top > window.innerHeight / 2;
     """)
 
-    # The picture is 4 by 3, so a wide screen leaves a band at either side of it.
     room = Browser.box(browser, "#player-captions-cues")
     assert_in_delta room["width"] / room["height"], 4 / 3, 0.01
   end
 
-  # Matroska keeps the time a recording began at.
   test "a video whose times begin late has its lines in step with it" do
     browser = watching!([{"eng", "default", @script}], starting_at: 5)
 
