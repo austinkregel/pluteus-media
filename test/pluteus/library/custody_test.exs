@@ -1,8 +1,5 @@
 defmodule Pluteus.Library.CustodyTest do
-  @moduledoc """
-  What the deployment does not do to a file in a library root, whatever happens to the
-  holding it realizes ([spec-01] §14.3, [spec-03] §4.3, [spec-04] §4.7).
-  """
+  @moduledoc "What the deployment never does to a file in a library root, whatever happens to the holding it realizes."
 
   use Pluteus.DataCase, async: true
 
@@ -21,8 +18,6 @@ defmodule Pluteus.Library.CustodyTest do
     %{principal: principal}
   end
 
-  # A recording the household's own tools filed into the test root, catalogued where it
-  # lies, as adoption would leave it.
   defp in_the_library!(name) do
     root = Library.root!("library")
 
@@ -57,7 +52,7 @@ defmodule Pluteus.Library.CustodyTest do
     %{work: work, item: item, asset: asset, file: file, bytes: File.read!(file)}
   end
 
-  test "purging a holding whose file is in a library root removes its record and not the file",
+  test "spec-04 §4.7 purging a holding whose file is in a library root removes its record and not the file",
        %{principal: principal} do
     letter = in_the_library!("A letter")
 
@@ -68,7 +63,7 @@ defmodule Pluteus.Library.CustodyTest do
     assert File.read!(letter.file) == letter.bytes
   end
 
-  test "an original in a library root is never discarded for a recompression",
+  test "spec-03 §4.3 an original in a library root is never discarded for a recompression",
        %{principal: principal} do
     letter = in_the_library!("A scanned letter")
 
