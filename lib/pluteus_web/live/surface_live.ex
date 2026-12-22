@@ -142,9 +142,7 @@ defmodule PluteusWeb.SurfaceLive do
 
   defp liked(assigns), do: assigns[:liked]
 
-  defp unenrolled do
-    "This browser holds no enrolment, so there is nowhere to record what it plays."
-  end
+  defp unenrolled, do: "Not enrolled"
 
   # The queue's current entry, which the chrome's transport is carrying.
   defp playing(principal_id, profile) do
@@ -172,7 +170,7 @@ defmodule PluteusWeb.SurfaceLive do
   end
 
   def handle_event("captions-not-loaded", _params, socket) do
-    {:noreply, put_flash(socket, :error, "This browser could not load the subtitles.")}
+    {:noreply, put_flash(socket, :error, "Subtitles failed to load")}
   end
 
   def handle_event("play-entry", _params, %{assigns: %{device_id: nil}} = socket) do
@@ -190,13 +188,13 @@ defmodule PluteusWeb.SurfaceLive do
       {:noreply, socket |> assign(:playing, playing(principal, profile)) |> measuring()}
     else
       {:error, {:not_played, _category}} ->
-        {:noreply, put_flash(socket, :error, "This is not something that plays.")}
+        {:noreply, put_flash(socket, :error, "Not a playable kind")}
 
       {:error, :no_queue} ->
-        {:noreply, put_flash(socket, :error, "Nothing is held under this.")}
+        {:noreply, put_flash(socket, :error, "No queue")}
 
       {:error, :current_outside_queue} ->
-        {:noreply, put_flash(socket, :error, "That is no longer an entry of the queue.")}
+        {:noreply, put_flash(socket, :error, "No longer in the queue")}
     end
   end
 
@@ -217,10 +215,10 @@ defmodule PluteusWeb.SurfaceLive do
 
     with :ok <- Playback.enqueue(principal, device, work.id, profile),
          :ok <- TransportLive.announce(principal) do
-      {:noreply, assign(socket, :announcement, "Added to the queue.")}
+      {:noreply, assign(socket, :announcement, "Added to the queue")}
     else
       {:error, {:not_played, _category}} ->
-        {:noreply, put_flash(socket, :error, "This is not something that plays.")}
+        {:noreply, put_flash(socket, :error, "Not a playable kind")}
     end
   end
 
@@ -316,7 +314,7 @@ defmodule PluteusWeb.SurfaceLive do
         {:noreply,
          socket
          |> assign(:correcting, nil)
-         |> acknowledged("Nothing differs from what it says now.")}
+         |> acknowledged("No changes")}
 
       {:ok, fields} ->
         kept = Correction.tags_kept(files(socket.assigns))
@@ -337,7 +335,7 @@ defmodule PluteusWeb.SurfaceLive do
         {:noreply,
          socket
          |> assign(:correcting, %{draft | refused: refused})
-         |> assign(:announcement, "Nothing was recorded. #{said}")}
+         |> assign(:announcement, "Not recorded. #{said}")}
     end
   end
 
@@ -374,10 +372,10 @@ defmodule PluteusWeb.SurfaceLive do
       {:noreply, assign(socket, :playing, playing(principal, profile))}
     else
       {:error, {:not_played, _category}} ->
-        {:noreply, put_flash(socket, :error, "This is not something that plays.")}
+        {:noreply, put_flash(socket, :error, "Not a playable kind")}
 
       {:error, :no_queue} ->
-        {:noreply, put_flash(socket, :error, "Nothing is held under this.")}
+        {:noreply, put_flash(socket, :error, "No queue")}
     end
   end
 
@@ -395,10 +393,10 @@ defmodule PluteusWeb.SurfaceLive do
       {:noreply, assign(socket, :playing, playing(principal, profile))}
     else
       {:error, {:not_played, _category}} ->
-        {:noreply, put_flash(socket, :error, "This is not something that plays.")}
+        {:noreply, put_flash(socket, :error, "Not a playable kind")}
 
       {:error, :no_queue} ->
-        {:noreply, put_flash(socket, :error, "Nothing is held under this.")}
+        {:noreply, put_flash(socket, :error, "No queue")}
     end
   end
 
@@ -414,15 +412,15 @@ defmodule PluteusWeb.SurfaceLive do
 
   # A browser that plays nothing until a person presses something on this page is waiting.
   def handle_event("medium-not-started", %{"cause" => "NotAllowedError"}, socket) do
-    {:noreply, assign(socket, :waiting, "This browser is waiting for you to press Play.")}
+    {:noreply, assign(socket, :waiting, "Autoplay blocked by this browser")}
   end
 
   def handle_event("medium-not-started", %{"why" => why}, socket) do
-    {:noreply, assign(socket, :waiting, "This browser would not start playing: #{why}")}
+    {:noreply, assign(socket, :waiting, "Not started · #{why}")}
   end
 
   def handle_event("medium-not-staged", %{"why" => why}, socket) do
-    {:noreply, put_flash(socket, :error, "This browser would not go full screen: #{why}")}
+    {:noreply, put_flash(socket, :error, "Full screen refused · #{why}")}
   end
 
   # Records the element's position (§13.1). The waiting message is cleared once it plays.
