@@ -167,7 +167,7 @@ defmodule PluteusWeb.Surfaces.Reader do
     ~H"""
     <div class="flex max-w-measure flex-1 flex-col items-start gap-2 px-4 py-8 sm:px-6">
       <p id="reader-absence" class="text-body-md text-on-surface-strong">
-        No text could be read from this file.
+        Text unreadable
       </p>
       <p id="reader-absence-why" class="text-body-md text-on-surface-muted">
         {@said.happened}
@@ -315,8 +315,8 @@ defmodule PluteusWeb.Surfaces.Reader do
 
   # What stands in the text's place, said about the copy. A clause per state, with no
   # catch-all.
-  defp missing({:absent, "not_held"}), do: "No text is held for this."
-  defp missing({:absent, "not_yet_examined"}), do: "No text is held for this yet."
+  defp missing({:absent, "not_held"}), do: "No text"
+  defp missing({:absent, "not_yet_examined"}), do: "No text yet"
 
   defp pages({:read, reading}), do: length(reading.divisions)
   defp pages({:absent, _state}), do: 0
