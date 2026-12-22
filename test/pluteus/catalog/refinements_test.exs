@@ -1,10 +1,5 @@
 defmodule Pluteus.Catalog.RefinementsTest do
-  @moduledoc """
-  spec-01 §6.3: LRM-R33 and LRM-R35 MUST be refined, and the registry carries the
-  refinements a document in this series cites and no others.
-
-  The registry holds the cited refinements and no candidate LRM merely mentions (§6.3).
-  """
+  @moduledoc "The association refinements the series cites, and the relation each one refines."
 
   use Pluteus.DataCase, async: true
 
@@ -14,13 +9,6 @@ defmodule Pluteus.Catalog.RefinementsTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.Registry
 
-  # Every refinement a document in this series cites, with the relation it refines. Written
-  # out here, not read from the module.
-  #
-  # spec-01 §6.3 and §7.5 account for six. spec-04 cites ten more: nine refining LRM-R1
-  # — §4.6 makes each companion link "an association refining LRM-R1 whose type names the
-  # relation", and §6.4 links a track's extent within a single-file release to its track
-  # manifestation the same way — and §6.4's label, which refines LRM-R7.
   @cited [
     {"time-of-capture", "LRM-R35"},
     {"time-of-publication-or-manufacture", "LRM-R35"},
@@ -51,8 +39,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
       end
     end
 
-    test "none of LRM's further candidates is carried" do
-      # §6.3: "None is carried until something writes it."
+    test "§6.3 none of LRM's further candidates is carried" do
       for candidate <- ~w(
             time-of-work-conception
             time-of-work-creation
@@ -79,17 +66,13 @@ defmodule Pluteus.Catalog.RefinementsTest do
     end
 
     test "both relations §6.3 makes a MUST have at least one refinement" do
-      # The MUST is on refining them: each relation needs at least one refinement.
       assert Refinements.of_relation("LRM-R33") != []
       assert Refinements.of_relation("LRM-R35") != []
     end
   end
 
   describe "§6.3. A relation is never written without one" do
-    test "an unshipped refinement raises rather than being recorded" do
-      # §6.3: "A relation written before its refinement existed is untyped, and stays
-      # untyped. Nothing recorded which kind it would have been, so nothing can classify
-      # it afterwards."
+    test "§6.3 an unshipped refinement raises rather than being recorded" do
       %{local: subject, seeded: object} = two_res()
 
       assert_raise ArgumentError, ~r/not an association refinement this release ships/, fn ->
@@ -149,9 +132,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
   end
 
   describe "spec-04 §4.6. Every companion kind has the refinement its link needs" do
-    test "each kind the ingest registry names resolves to a shipped refinement" do
-      # A companion's link is an association refining LRM-R1 "whose type names the
-      # relation"; the two registries must agree.
+    test "§4.6 each kind the ingest registry names resolves to a shipped refinement" do
       for kind <- Registry.companion_kinds() do
         assert Refinements.known?(Place.companion_link(kind))
       end
@@ -163,8 +144,7 @@ defmodule Pluteus.Catalog.RefinementsTest do
   end
 
   describe "§17. The vocabulary lives in one place" do
-    test "the same-thing link resolves through the registry" do
-      # §17: the refinements are seed data.
+    test "§17 the same-thing link resolves through the registry" do
       assert Association.same_thing() == "same-thing"
       assert Refinements.known?(Association.same_thing())
     end
