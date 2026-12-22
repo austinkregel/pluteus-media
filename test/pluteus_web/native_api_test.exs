@@ -24,7 +24,9 @@ defmodule PluteusWeb.NativeApiTest do
   end
 
   describe "6. A representation names related res by identifier and embeds none" do
-    test "spec-07 §4.1 a work names its expressions, and each is only an identifier", %{conn: conn} do
+    test "spec-07 §4.1 a work names its expressions, and each is only an identifier", %{
+      conn: conn
+    } do
       {:ok, %{work: work, expression: expression}} = Catalog.create_work("Kind of Blue")
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
