@@ -1,18 +1,5 @@
 defmodule PluteusWeb.Surfaces.Correction do
-  @moduledoc """
-  What a holding's line says, corrected where it is shown ([spec-10] §15.1, §15.2), and
-  where each value came from (§15.3).
-
-  Two kinds of holding are corrected this way. A reading's name, who wrote it, who read
-  it, who published it and when are each a field; a release's name, the label it was
-  issued on and when. The household's values are recorded beside the tags' by
-  `Pluteus.Listening.Corrections`, which outrank them and leave them in place.
-
-  Nothing is written until Record these, and only what was changed is written then. The
-  form's events are the surface's: `draft` as it is typed into, `draft-add` and
-  `draft-remove` for a list of agents, `record-correction`, `leave-correction` and
-  `put-back`.
-  """
+  @moduledoc "What a holding's line says, corrected where it is shown, and where each value came from."
 
   use PluteusWeb, :html
 
@@ -24,23 +11,16 @@ defmodule PluteusWeb.Surfaces.Correction do
 
   @agents [:author, :narrator, :issuer]
 
-  @doc """
-  The fields a kind of holding is corrected in, in the order its line says them.
-  """
+  @doc "The fields a kind of holding is corrected in, in the order its line says them."
   @spec fields(kind()) :: [Corrections.field()]
   def fields(:reading), do: Corrections.fields()
   def fields(:release), do: [:name, :issuer, :issued]
 
-  @doc """
-  Of those, the ones that are lists of agents, each found among who is known here.
-  """
+  @doc "The fields that are lists of agents."
   @spec agent_fields(kind()) :: [Corrections.field()]
   def agent_fields(kind), do: Enum.filter(fields(kind), &(&1 in @agents))
 
-  @doc """
-  The field a form names by `key`. A key the kind's form does not draw is not something
-  it offered, and raises.
-  """
+  @doc "The field a form names by `key`."
   @spec field!(kind(), String.t()) :: Corrections.field()
   def field!(kind, key) do
     case Enum.find(fields(kind), &(Atom.to_string(&1) == key)) do
@@ -49,9 +29,7 @@ defmodule PluteusWeb.Surfaces.Correction do
     end
   end
 
-  @doc """
-  The agent field a form names by `key`, raising as `field!/2` does.
-  """
+  @doc "The agent field a form names by `key`."
   @spec agent_field!(kind(), String.t()) :: Corrections.field()
   def agent_field!(kind, key) do
     field = field!(kind, key)
@@ -62,7 +40,6 @@ defmodule PluteusWeb.Surfaces.Correction do
     field
   end
 
-  # §15.2's second tier: each value the line shows, a field in place.
   attr :kind, :atom, required: true, values: [:reading, :release]
   attr :id, :string, required: true, doc: "what every element of the form is named from"
   attr :draft, :map, required: true
@@ -174,19 +151,6 @@ defmodule PluteusWeb.Surfaces.Correction do
     """
   end
 
-  # A list of agents: each one held a button taking it off, and a field finding someone
-  # to add, with what it found as a list of buttons beneath it.
-  #
-  # Each thing found is a native button, not a WAI-ARIA combobox option: forced colours are
-  # assigned from element semantics (A.2.7), so a generic option given a role gets no
-  # mapping. It is reached by real focus: the down arrow from the field, the arrows between
-  # them, Escape or typing back to the field. The focus ring marks the one Enter takes.
-  # The same four directions, confirm and back are a remote's (§17.5). The down arrow past
-  # the last leaves the list for the control after it. A line beneath the field says how many
-  # were found, and the shell's live region says it as it changes. While
-  # what was typed has not been answered the list is inert and the line says it is looking.
-  # A name nobody here is known by is added only by the button saying so. Enter in the
-  # field never submits the form.
   attr :kind, :atom, required: true
   attr :id, :string, required: true
   attr :field, :atom, required: true
@@ -220,8 +184,6 @@ defmodule PluteusWeb.Surfaces.Correction do
     >
       <legend class="mb-2 text-body-sm text-on-surface-muted">{@legend}</legend>
 
-      <%!-- A.4.3: a value held in a field is a chip, at the small radius; the pill is a
-            facet's. --%>
       <ul :if={@held != []} class="flex flex-wrap gap-2">
         <li :for={{agent, index} <- Enum.with_index(@held)}>
           <button
@@ -264,8 +226,6 @@ defmodule PluteusWeb.Surfaces.Correction do
         <span data-looking hidden>Searching…</span>
       </span>
 
-      <%!-- A picker on the overlay surface, at the overlay's radius (A.4.3). Its edge marks
-            where it ends, so it takes the strong border at a boundary's width (A.6). --%>
       <ul
         :if={@offers != []}
         id={"#{@id}-offers-#{@key}"}
@@ -312,9 +272,6 @@ defmodule PluteusWeb.Surfaces.Correction do
     """
   end
 
-  # §15.3 beneath each field: what changed in this draft, or that the household corrected
-  # it and when — with the way back — or that it is as the tags state it, or that the tags
-  # state nothing for it.
   attr :kind, :atom, required: true
   attr :id, :string, required: true
   attr :field, :atom, required: true
@@ -368,8 +325,6 @@ defmodule PluteusWeb.Surfaces.Correction do
     """
   end
 
-  # The house field (core_components.ex): its ground, its placeholder ink, and the strong
-  # edge that is all that says where it is, taking the error colour while it is refused.
   defp field_class(field, draft) do
     [
       "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
@@ -381,22 +336,17 @@ defmodule PluteusWeb.Surfaces.Correction do
     ]
   end
 
-  # What describes a field, and why it was refused where it was: a refusal is read with
-  # the field it belongs to, not only seen beside it.
   defp described(id, field, draft, ids) do
     if Map.has_key?(draft.refused, field),
       do: Enum.join(ids ++ ["#{id}-correct-#{field}-refused"], " "),
       else: Enum.join(ids, " ")
   end
 
-  # A chip is known by whom it holds (§17.7): an agent by its identifier, and one the
-  # household names for the first time by that name.
   defp held_as(%{id: id}) when is_binary(id), do: id
 
   defp held_as(%{id: nil, name: name}),
     do: "new-" <> (name |> String.downcase() |> String.replace(~r/[^\p{L}\p{N}]+/u, "-"))
 
-  # A release's name is not only ever its tags'. Matching names a release too.
   defp from_words(kind, field, draft, corrected, files) do
     cond do
       not unchanged?(field, draft) ->
@@ -437,8 +387,6 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp unstated(:issued, files), do: "The #{tags(files)} state none"
   defp unstated(field, files) when field in @agents, do: "The #{tags(files)} name nobody"
 
-  # What a draft changed of a list, said as who was taken off and who was added; a name
-  # or a date changed is said only to be changed.
   defp changed(field, draft, corrected, files) when field in @agents do
     was = Enum.map(draft.was[field], & &1.name)
     now = Enum.map(draft.values[field], & &1.name)
@@ -468,9 +416,7 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp put_back(:release, :name), do: "Put back the name it had"
   defp put_back(_kind, _field), do: "Put back what the tags say"
 
-  @doc """
-  What putting a field back is acknowledged with.
-  """
+  @doc "What putting a field back is acknowledged with."
   @spec put_back_said(kind(), Corrections.field()) :: String.t()
   def put_back_said(:release, :name), do: "Name put back"
 
@@ -479,7 +425,6 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp in_list([]), do: nil
   defp in_list(names), do: Words.listed(names)
 
-  # A count of people a person reads in a sentence.
   defp in_figures(0), do: "nobody"
   defp in_figures(count), do: Words.number(count)
 
@@ -491,15 +436,10 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp issued_label(:reading), do: "When it was published"
   defp issued_label(:release), do: "When it was issued"
 
-  # What an issuer is called: a reading is published, and a release issued on a label.
   defp issuer(:reading), do: "publisher"
   defp issuer(:release), do: "label"
 
-  @doc """
-  What a field finding someone offers for what was typed: each agent found, with how much
-  it is credited on or issued here, and then — where nobody found is known by exactly
-  that name — the name itself, to be added as someone new.
-  """
+  @doc "The agents a field offers for what was typed, then the typed name if it is new."
   @spec offers(kind(), atom(), String.t(), [map()]) :: [map()]
   def offers(kind, field, term, found) do
     known =
@@ -512,10 +452,7 @@ defmodule PluteusWeb.Surfaces.Correction do
       else: known
   end
 
-  @doc """
-  What a field finding someone says it found: nothing until something is typed, then how
-  many were found, or that nobody found is named what was typed.
-  """
+  @doc "What a field finding someone says it found."
   @spec found_in_words(kind(), atom(), String.t(), [map()]) :: String.t()
   def found_in_words(_kind, _field, "", _offers), do: ""
 
@@ -561,17 +498,13 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp tags(1), do: "file's tags"
   defp tags(_files), do: "files' tags"
 
-  @doc """
-  How a correction's fields are said to a person, in the order the line says them.
-  """
+  @doc "A correction's fields, said to a person."
   @spec fields_in_words(kind(), [Corrections.field()]) :: String.t()
   def fields_in_words(kind, fields) do
     fields |> Enum.map(&in_words(kind, &1)) |> in_list()
   end
 
-  @doc """
-  That the tags a holding was read from are kept beside what was recorded.
-  """
+  @doc "The tags kept beside what was recorded."
   @spec tags_kept(non_neg_integer()) :: String.t()
   def tags_kept(files), do: "#{tags(files)} unchanged"
 
@@ -582,11 +515,7 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp in_words(:release, :issuer), do: "the label"
   defp in_words(_kind, :issued), do: "the date"
 
-  @doc """
-  §15.3 for the line as a whole: where what it shows came from, the household's fields
-  first, then the tags', each naming only what the line shows. `shown` is the fields the
-  line shows a value the tags gave; nil where it shows none and nothing is corrected.
-  """
+  @doc "Where what the line shows came from, household fields first."
   @spec stated(
           kind(),
           %{Corrections.field() => DateTime.t()},
@@ -620,7 +549,6 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp theirs(kind, fields, files),
     do: "#{fields_in_words(kind, fields)} as the #{tags(files)} state them"
 
-  # The day the household corrected them, where it was one day.
   defp when_corrected(corrected) do
     case corrected |> Map.values() |> Enum.map(&DateTime.to_date/1) |> Enum.uniq() do
       [day] -> " on #{Calendar.strftime(day, "%-d %B %Y")}"
