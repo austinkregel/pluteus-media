@@ -140,9 +140,11 @@ misses most of them. Flag each clause that:
 - says why the interface shows, hides, offers or refuses something — the usual
   shape is a fact followed by "so there is no …", "because …", "rather than …";
 - says what the interface does not do ("Nothing is joined from here.");
-- has the page, "here" or the interface as its subject;
+- has the page or the interface as its subject ("here" meaning the household's
+  library is not this);
 - describes the system's inner workings where the person does not act on them;
-- explains how a widget is operated where the control's name already says it;
+- advises on using the interface (a screen-reader announcement of where the
+  results of what was typed are is not advice);
 - cites a spec, a section or a design rule.
 
 "So" and "because" introducing a consequence the person acts on are not a
