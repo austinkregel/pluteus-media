@@ -1,15 +1,5 @@
 defmodule Pluteus.Corpus.MusicBrainzTest do
-  @moduledoc """
-  MusicBrainz's core dump is fetched from the export its publisher's `LATEST` names,
-  verified against the SHA-256 the export states for it (spec-05 §5.7), and imported
-  whole or not at all.
-
-  Against a real HTTP server on this host laid out as the publisher lays out its full
-  exports, so the fetch acts on what a publisher states.
-
-  Not async: an import exchanges the `musicbrainz` schema itself, which no other test may
-  be reading at the time.
-  """
+  @moduledoc "MusicBrainz's core dump: its fetch from the export LATEST names, its SHA-256 check, and its import."
 
   use Pluteus.DataCase, async: false
 
@@ -31,8 +21,6 @@ defmodule Pluteus.Corpus.MusicBrainzTest do
 
     def init(served), do: served
 
-    # Serves whatever path the test put in the agent, with the last-modified time it
-    # announces.
     def call(conn, served) do
       {body, last_modified} = Agent.get(served, &Map.fetch!(&1, conn.request_path))
 
@@ -59,8 +47,6 @@ defmodule Pluteus.Corpus.MusicBrainzTest do
 
   @at ~U[2026-11-04 01:57:46Z]
 
-  # An export under `/fullexport/<directory>/`, with the checksum file the publisher writes
-  # beside it, and `LATEST` naming it.
   defp export(served, directory, archive, stated \\ nil) do
     digest = stated || sha256(archive)
 
@@ -154,7 +140,6 @@ defmodule Pluteus.Corpus.MusicBrainzTest do
                  until: System.monotonic_time(:millisecond) - 1
                )
 
-      # The publisher's next export, begun while this one was still arriving.
       export(served, "20261107-002315", "a newer archive")
 
       assert {:verified, verified} = Acquire.fetch_file(snapshot, @archive, said)
@@ -166,7 +151,6 @@ defmodule Pluteus.Corpus.MusicBrainzTest do
   @earlier "f3d4c7a2-1b0e-4c5d-8e9f-0a1b2c3d4e5f"
   @later "0b1c2d3e-4f50-4a6b-9c7d-8e9fa0b1c2d3"
 
-  # A name holding the characters PostgreSQL's text format escapes.
   @escaped "Tab\there, back\\slash"
 
   defp rows(recording_gid, name) do
