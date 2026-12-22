@@ -105,7 +105,7 @@ defmodule PluteusWeb.SameTrackTest do
       live |> form("#same-track-form", %{"typed" => "Iron"}) |> render_change()
 
       assert has_element?(live, "#same-track-offer-#{other_track}[disabled]")
-      assert has_element?(live, "#same-track-unready", "Choose which of this recording's tracks")
+      assert has_element?(live, "#same-track-unready", "Needs one of this recording's tracks")
 
       live |> form("#same-track-own-form", %{"this" => again.id}) |> render_change()
 
