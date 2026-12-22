@@ -1,15 +1,5 @@
 defmodule Pluteus.Ingest do
-  @moduledoc """
-  The path from a file appearing in the inbox to a holding (spec-04).
-
-  Each stage finds its work by querying recorded state for items that lack its
-  output and have no uncleared finding at that stage. The job queue schedules the
-  stages. Nothing is held only in a job.
-
-  Acquisition writes the record, with its identifier and location, before any byte
-  moves (spec-04 §4.3). An interrupted acquisition leaves a record that the next pass
-  completes. An inbox file that no record accounts for is not removed.
-  """
+  @moduledoc "The path from a file appearing in the inbox to a holding."
 
   import Ecto.Query, only: [from: 2]
 
@@ -29,35 +19,11 @@ defmodule Pluteus.Ingest do
 
   @layout ~r|\A[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z|
 
-  @doc """
-  The inbox the household writes to (spec-04 §4.1).
-
-  `inbox_sightings` is keyed by the path relative to the inbox. `acquisitions` admits
-  one in-progress acquisition per relative path among those with no library root. An
-  acquisition is therefore identified by its relative path.
-
-  A library root is not an inbox. Its acquisitions name the root (spec-04 §4.7). Its
-  sightings are kept apart, and this module does not consider them.
-
-  `acquire/2` and `Pluteus.Ingest.Place.place_due/1` take the inbox as an argument. The
-  argument is used only to read the filesystem.
-  """
+  @doc "The inbox the household writes to."
   @spec inbox() :: Path.t()
   def inbox, do: config(:inbox)
 
-  @doc """
-  One pass of the acquire stage over an inbox.
-
-  In-progress records are completed first, whatever state their inbox file is
-  in. The inbox is then walked for files not yet acquired.
-
-  Options:
-
-    * `:now` — the moment of the pass, against which settling is measured.
-    * `:settle_seconds` — how long a file must be seen unchanged.
-
-  Returns what the pass did with every file it looked at.
-  """
+  @doc "One pass of the acquire stage over an inbox."
   @spec acquire(Path.t(), keyword()) :: map()
   def acquire(inbox, opts \\ []) do
     now = Keyword.get(opts, :now, DateTime.utc_now())
@@ -74,18 +40,11 @@ defmodule Pluteus.Ingest do
     %{recovered: recovered, files: outcomes, held_back: held_back}
   end
 
-  @doc """
-  What the inbox is holding back and why: operating-system metadata, downloads
-  in progress, symbolic links and anything that is not a regular file. None of
-  it is acquired and none of it is removed (§4.1).
-  """
+  @doc "What the inbox is holding back and why."
   @spec held_back(Path.t()) :: [{String.t(), atom()}]
   def held_back(inbox), do: walk(inbox).held_back
 
-  @doc """
-  One pass of the identify stage: every stored acquisition not yet identified
-  and with no uncleared finding at this stage.
-  """
+  @doc "One pass of the identify stage: every stored acquisition not yet identified and with no uncleared finding."
   @spec identify_due() :: [{Ecto.UUID.t(), :identified | :finding}]
   def identify_due do
     blocked =
@@ -93,7 +52,6 @@ defmodule Pluteus.Ingest do
         where: f.stage == :identify and is_nil(f.cleared_at),
         select: f.acquisition_id
 
-    # Library-root acquisitions are identified in place by the adoption pass (spec-04 §4.8).
     from(a in Acquisition,
       where: is_nil(a.root),
       where: a.state == :stored,
@@ -103,10 +61,7 @@ defmodule Pluteus.Ingest do
     |> Enum.map(&{&1.id, identify(&1)})
   end
 
-  @doc """
-  Records a finding for each file under primary storage, laid out as an acquisition's
-  bytes, whose location no acquisition or asset has. Nothing is deleted.
-  """
+  @doc "Records a finding for each file under primary storage that no acquisition or asset accounts for."
   @spec find_stray_bytes(DateTime.t()) :: non_neg_integer()
   def find_stray_bytes(now \\ DateTime.utc_now()) do
     found = laid_out(Storage.root())
@@ -137,8 +92,6 @@ defmodule Pluteus.Ingest do
     record_stray(rows)
   end
 
-  # Inserted in batches. The Postgres wire protocol allows at most 65535 parameters per
-  # statement, and a finding uses nine.
   @per_statement 1_000
 
   defp record_stray(rows) do
@@ -156,35 +109,24 @@ defmodule Pluteus.Ingest do
     end)
   end
 
-  @doc """
-  The location of an identifier's bytes (spec-04 §4.5), derived from the identifier
-  alone. The two directory levels are taken from the random tail of the UUIDv7, whose
-  leading digits are a timestamp.
-  """
+  @doc "The location of an identifier's bytes, derived from the identifier alone."
   @spec location_for(Ecto.UUID.t()) :: String.t()
   def location_for(id) do
     hex = String.replace(id, "-", "")
     "#{String.slice(hex, -2, 2)}/#{String.slice(hex, -4, 2)}/#{id}"
   end
 
-  @doc """
-  Every uncleared finding.
-  """
+  @doc "Every uncleared finding."
   @spec open_findings() :: [Finding.t()]
   def open_findings,
     do: Repo.all(from f in Finding, where: is_nil(f.cleared_at), order_by: f.recorded_at)
 
-  @doc """
-  How many findings are uncleared. The count is the same for every principal.
-  """
+  @doc "How many findings are uncleared."
   @spec open_finding_count() :: non_neg_integer()
   def open_finding_count,
     do: Repo.aggregate(from(f in Finding, where: is_nil(f.cleared_at)), :count)
 
-  @doc """
-  Every uncleared finding recorded against one input. A derivative no tool has made and
-  one a tool could not make are told apart by these findings (spec-04 §5.2, §11.6).
-  """
+  @doc "Every uncleared finding recorded against one input."
   @spec open_findings_for_input(Ecto.UUID.t()) :: [Finding.t()]
   def open_findings_for_input(input_id) do
     Repo.all(
@@ -201,10 +143,7 @@ defmodule Pluteus.Ingest do
     )
   end
 
-  @doc """
-  Clears a finding, asking for its subject to be tried again. The finding stays
-  on record with who cleared it.
-  """
+  @doc "Clears a finding, asking for its subject to be tried again."
   @spec clear_finding(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Finding.t()} | {:error, Ecto.Changeset.t()}
   def clear_finding(finding_id, principal_id, now \\ DateTime.utc_now()) do
@@ -214,12 +153,7 @@ defmodule Pluteus.Ingest do
     |> Repo.update()
   end
 
-  @doc """
-  Runs one item's work for a stage. An exception is recorded as a finding against the
-  item, with the exception and its stacktrace, and returned as `{:crashed, message}`.
-  The item is not due again while that finding is uncleared. The caller includes the
-  crash in its own result.
-  """
+  @doc "Runs one item's work for a stage, recording an exception against the item as a finding."
   @spec isolated(atom(), map(), (-> result)) :: result | {:crashed, String.t()}
         when result: term()
   def isolated(stage, subject, fun) do
@@ -240,9 +174,7 @@ defmodule Pluteus.Ingest do
       {:crashed, message}
   end
 
-  @doc """
-  Whether any outcome in a pass is a crash.
-  """
+  @doc "Whether any outcome in a pass is a crash."
   @spec crashed?(Enumerable.t()) :: boolean()
   def crashed?(outcomes), do: Enum.any?(outcomes, &match?({_item, {:crashed, _}}, &1))
 
@@ -264,21 +196,12 @@ defmodule Pluteus.Ingest do
     )
   end
 
-  # --- Walking the inbox ------------------------------------------------------
-
-  @doc """
-  Every regular file under a directory that §4.1 admits, with its stat, and everything
-  it holds back with why: operating-system metadata, downloads in progress, symbolic
-  links and anything that is not a regular file. The inbox is walked this way, and so
-  is a library root (§4.7), whose files the same rules admit.
-  """
+  @doc "Every regular file under a directory that the inbox rules admit, and everything it holds back with why."
   @spec walk(Path.t()) :: %{
           candidates: [{String.t(), File.Stat.t()}],
           held_back: [{String.t(), atom()}]
         }
   def walk(directory) do
-    # Accumulates by prepending and reverses once. Appending to a list costs a traversal
-    # per file.
     %{candidates: candidates, held_back: held_back} =
       walk(directory, "", %{candidates: [], held_back: []})
 
@@ -317,8 +240,6 @@ defmodule Pluteus.Ingest do
   defp hold_back(acc, relative, reason),
     do: %{acc | held_back: [{relative, reason} | acc.held_back]}
 
-  # --- One file -----------------------------------------------------------------
-
   defp acquire_file(inbox, relative, stat, now, settle) do
     source = Path.join(inbox, relative)
 
@@ -326,8 +247,6 @@ defmodule Pluteus.Ingest do
       not settled?(relative, stat, now, settle) ->
         :unsettled
 
-      # A file with an in-progress acquisition at its path is not acquired again. The
-      # recovery pass has already handled that record.
       in_progress?(relative) ->
         :in_progress
 
@@ -366,9 +285,6 @@ defmodule Pluteus.Ingest do
     end
   end
 
-  # A file whose bytes match a live holding recorded at the same inbox path is already
-  # acquired (spec-04 §4.4). A file that cannot be read is not matched. It is acquired
-  # like any other, and its read error is recorded against the acquisition (§9).
   defp already_acquired?(relative, source) do
     case Storage.digest_file(source, :sha256) do
       {:ok, digest} ->
@@ -400,8 +316,6 @@ defmodule Pluteus.Ingest do
 
     Repo.delete_all(from s in Sighting, where: s.inbox_path == ^relative)
 
-    # Records the arrival as a platform event (spec-01 §11.1, §11.2). Its subject is the
-    # acquisition, since no res exists yet. It is attributed to the System principal.
     {:ok, _event} =
       PlatformEvents.record("acquired", {:acquisition, acquisition.id}, Principals.system!().id)
 
@@ -412,8 +326,6 @@ defmodule Pluteus.Ingest do
      |> tag_crash(acquisition.id)}
   end
 
-  # Decides the category where the file lies, beside the documents that describe it, before
-  # the file is moved (spec-04 §4.3, §6.3). A file whose category is undecided is not moved.
   defp examine(inbox, acquisition, source, stat, take \\ &place_bytes/4) do
     case read_bytes(acquisition, source) do
       {:ok, identified} ->
@@ -424,8 +336,6 @@ defmodule Pluteus.Ingest do
     end
   end
 
-  # Reuses the format a previous pass read, where the acquisition has one. The evidence
-  # beside the file is still read on each pass.
   defp read_bytes(%Acquisition{format: format} = acquisition, _source) when is_binary(format),
     do: {:ok, Map.take(acquisition, Acquisition.read_fields())}
 
@@ -455,9 +365,6 @@ defmodule Pluteus.Ingest do
     end
   end
 
-  # Used when the inbox file has already left the inbox. The category is decided from the
-  # evidence the inbox still holds for that path. An undecided result is recorded against
-  # the stored bytes.
   defp taken_already(acquisition, inbox) do
     stored = acquisition |> release() |> measure()
     held = Storage.path(stored.location)
@@ -474,22 +381,12 @@ defmodule Pluteus.Ingest do
     end
   end
 
-  # An undecided file is not taken. It stays where it was put, and the finding records why.
-  # The finding is not permanent: the next pass reads the evidence beside the file again.
   defp undecided(acquisition, path, kind, detail) do
     :ok = record_undecided(acquisition, path, kind, detail)
     {acquisition.id, :undecided}
   end
 
-  @doc """
-  Records that what a file is could not be decided. A finding of that kind already open
-  against the acquisition is not duplicated.
-
-  An undecided file is examined on every pass, in the inbox and in a library root. A file
-  nothing could decode has its bytes, read at `path`, examined, and the finding carries
-  the result. The whole file is read for that, once: an open finding that already carries
-  it is left unchanged.
-  """
+  @doc "Records that what a file is could not be decided, once per open kind against the acquisition."
   @spec record_undecided(Acquisition.t(), Path.t(), String.t(), map()) :: :ok
   def record_undecided(acquisition, path, kind, detail) do
     open =
@@ -526,10 +423,7 @@ defmodule Pluteus.Ingest do
 
   defp with_bytes(_kind, _path, detail), do: detail
 
-  @doc """
-  Clears what was found undecided about a file, now that its evidence decides it. Cleared
-  by the System principal.
-  """
+  @doc "Clears what was found undecided about a file, now that its evidence decides it."
   @spec resolve_undecided(Acquisition.t()) :: :ok
   def resolve_undecided(acquisition) do
     system = Principals.system!().id
@@ -549,8 +443,6 @@ defmodule Pluteus.Ingest do
   defp tag_crash({:crashed, message}, id), do: {id, {:crashed, message}}
   defp tag_crash(outcome, _id), do: outcome
 
-  # A file with another hard link is copied, not renamed: a rename would leave the bytes
-  # reachable through the other link. A rename across file systems is copied.
   defp place_bytes(acquisition, source, %File.Stat{links: links}, examined) when links > 1,
     do: copy_bytes(acquisition, source, examined)
 
@@ -569,8 +461,6 @@ defmodule Pluteus.Ingest do
     finish_copy(acquisition, source, examined)
   end
 
-  # The copy is compared with its source before the source is removed. A differing copy
-  # raises, the record stays in progress, and the next pass copies again.
   defp finish_copy(acquisition, source, examined) do
     {:ok, at_source} = Storage.digest_file(source, :sha256)
     {:ok, copied} = Storage.digest(acquisition.location, :sha256)
@@ -586,8 +476,6 @@ defmodule Pluteus.Ingest do
     outcome
   end
 
-  # Writes what examination read, once the bytes are stored. Nothing here reads the file
-  # again.
   defp recorded(%Acquisition{state: :stored} = acquisition, examined) do
     acquisition |> Acquisition.identified_changeset(examined) |> Repo.update!()
 
@@ -631,8 +519,6 @@ defmodule Pluteus.Ingest do
         :finding
     end
   end
-
-  # --- Recovery (§4.3) ------------------------------------------------------------
 
   defp in_progress do
     blocked =
