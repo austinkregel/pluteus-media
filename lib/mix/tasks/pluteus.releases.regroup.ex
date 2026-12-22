@@ -1,12 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Releases.Regroup do
   @shortdoc "Brings tracks on a release of their own together into the release their evidence names"
 
-  @moduledoc """
-  Moves every placed track that is alone on its release into the release its evidence
-  names, and links the covers and other companions beside them to that release.
-
-  Running it again changes nothing.
-  """
+  @moduledoc "Moves each placed track alone on its release into the release its evidence names."
 
   use Mix.Task
 
