@@ -1,21 +1,10 @@
 defmodule PluteusWeb.SurfaceController do
-  @moduledoc """
-  Asking which surface the interface is being rendered on, and recording the answer
-  (spec-10 §4.4).
-
-  §4.4 makes this a declaration and forbids inferring it, so where a device has declared
-  nothing the deployment asks before it renders.
-
-  A surface is not a res, so §10.1 gives it a path of its own. `return_to` carries the
-  address the person was reaching for, and answering the question puts them there.
-  """
+  @moduledoc "Asks which surface the interface is rendered on, and records the answer."
 
   use PluteusWeb, :controller
 
   alias PluteusWeb.Surface
 
-  # What each context is said by. A.1.6 names the contexts; the words asking about them
-  # are this deployment's, and they describe the screen.
   @said %{
     "near" => {"Close up", "Phone, tablet, laptop or desk monitor"},
     "far" => {"Across the room", "Television or projector"}
@@ -41,8 +30,6 @@ defmodule PluteusWeb.SurfaceController do
     {distance, said, how}
   end
 
-  # A path of this deployment's own, never a URL a request supplied: a question that
-  # returns somewhere else on being answered is an open redirect.
   defp local("/" <> rest), do: "/" <> String.replace_prefix(rest, "/", "")
   defp local(_elsewhere_or_absent), do: "/"
 end
