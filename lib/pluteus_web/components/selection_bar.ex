@@ -199,9 +199,7 @@ defmodule PluteusWeb.SelectionBar do
 
     send(
       self(),
-      {:selection,
-       {:checking,
-        "Checking the files of #{Words.number(count)} #{holdings(count)}"}}
+      {:selection, {:checking, "Checking the files of #{Words.number(count)} #{holdings(count)}"}}
     )
 
     {:noreply, closed(socket)}
@@ -234,6 +232,7 @@ defmodule PluteusWeb.SelectionBar do
 
   defp set_said({:set, id}, %{added: added, already: already}, socket) do
     name = offered_set!(socket, id).name
+
     added_said =
       "#{Words.capitalized(Words.number(length(added)))} added to #{Words.isolated(name)}"
 
