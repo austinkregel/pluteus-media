@@ -1,34 +1,6 @@
 defmodule PluteusWeb.CoreComponents do
-  @moduledoc """
-  The components every surface is built from, bound to spec-10 Annex A's `sys`
-  vocabulary.
+  @moduledoc "The components every surface is built from."
 
-  A.1.4 confines a template to the `sys` tier, so every class here names a semantic
-  role and never a ramp step: `bg-fill-subtle`, not `bg-grey-03`. `mix design.build`
-  registers each role in Tailwind's theme layer.
-
-  A.9.5 governs how a variant is chosen. A variant set is enumerated, and an
-  unmapped variant raises. Where a set can be checked at compile time it is, through
-  `attr`'s `values`, which `warnings_as_errors` turns into a build failure.
-
-  ## The emphasis ladder
-
-  A.11 fixes the emphasis vocabulary as `subtle` / bare / `strong` / `solid`. A.2.6
-  limits saturation to the class and status colours. Emphasis is carried by the neutral
-  ramp, weight and a boundary.
-
-  Against `sys.color.on.fill` a solid rung reaches 4.27:1 in the dark theme and 4.96:1
-  in the light. No step of the ramp reaches 4.5:1 on either. A solid fill carries a
-  glyph, a badge or a meter. A control with a word in it is built from `fill.subtle`,
-  where the surface's own ink reaches 13.71:1 and 14.41:1.
-
-  ## What belongs here
-
-  A component is one of A.9.3's inventory, and A.9.1 admits it only once its states
-  are enumerated, its keyboard and directional-remote interactions are defined, and
-  its populated, empty, error and loading renderings all exist. This module holds the
-  form primitives and the notice, which is what a form and a flash need.
-  """
   use Phoenix.Component
 
   import PluteusWeb.Icon, only: [icon: 1]
@@ -36,40 +8,22 @@ defmodule PluteusWeb.CoreComponents do
   alias Phoenix.HTML.Form
   alias Phoenix.LiveView.JS
 
-  # A.4.3's component border, as the one width a control's edge is drawn at. The
-  # `length:` hint is needed because Tailwind cannot tell a width from a colour when
-  # the value is a variable. The returned string is a complete literal (A.9.5): a name
-  # assembled at run time produces no rule.
   defp edge, do: "border-[length:var(--sys-border-width-component)]"
 
-  # A.4.2's touch floor, sized for the coarsest pointer present. A remote surface takes
-  # `min-h-target-remote`.
   defp target, do: "min-h-target-touch"
 
-  @doc """
-  Renders a notice.
-
-  A.9.3 makes a notice `role="status"` by default and reserves `role="alert"` for a
-  playback failure, because an assertive live region interrupts a screen reader
-  mid-sentence and almost nothing earns that. So an `:error` is drawn as one and said
-  politely, and only `:playback` interrupts.
-
-  ## Examples
-
-      <.flash kind={:info} flash={@flash} />
-      <.flash kind={:info} phx-mounted={show("#flash")}>Welcome Back!</.flash>
-  """
-  attr :id, :string, doc: "the optional id of the notice container"
+  @doc "Renders a notice."
+  attr :id, :string, doc: "the id of the notice container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
 
   attr :kind, :atom,
     values: [:info, :error, :playback],
-    doc: "what the notice says: news, something that went wrong, or a playback failure"
+    doc: "the kind of notice"
 
-  attr :rest, :global, doc: "the arbitrary HTML attributes to add to the notice container"
+  attr :rest, :global, doc: "the attributes added to the notice container"
 
-  slot :inner_block, doc: "the optional inner block that renders the notice's message"
+  slot :inner_block, doc: "the message"
 
   def flash(assigns) do
     assigns = assign_new(assigns, :id, fn -> "flash-#{assigns.kind}" end)
@@ -118,24 +72,7 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  @doc """
-  Renders a button, or a link styled as one.
-
-  The variant is the emphasis a control carries. `bare` has no fill and no edge;
-  `subtle` is the resting control; `strong` takes A.6's significant boundary, which is
-  how a primary action is distinguished where colour is spent elsewhere — not a weight,
-  since the token file gives body text the regular weight alone; `solid` is a field for
-  a glyph and takes no label, since no ramp step reaches 4.5:1 on a solid fill in both
-  themes.
-
-  An unmapped variant raises, per A.9.5.
-
-  ## Examples
-
-      <.button>Send!</.button>
-      <.button phx-click="go" variant="strong">Send!</.button>
-      <.button navigate={~p"/notices"}>Notices</.button>
-  """
+  @doc "Renders a button, or a link styled as one."
   attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
   attr :class, :any, default: nil
   attr :variant, :string, default: "subtle", values: ~w(bare subtle strong solid)
@@ -184,45 +121,7 @@ defmodule PluteusWeb.CoreComponents do
     end
   end
 
-  @doc """
-  Renders an input with its label and any error messages.
-
-  A `Phoenix.HTML.FormField` may be passed as argument, which is used to retrieve
-  the input name, id, and values. Otherwise all attributes may be passed explicitly.
-
-  ## Types
-
-  This function accepts all HTML input types, considering that:
-
-    * You may also set `type="select"` to render a `<select>` tag
-
-    * `type="checkbox"` is used exclusively to render boolean values
-
-    * For live file uploads, see `Phoenix.Component.live_file_input/1`
-
-  See https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input
-  for more information. Unsupported types, such as radio, are best
-  written directly in your templates.
-
-  ## Examples
-
-  ```heex
-  <.input field={@form[:email]} type="email" />
-  <.input name="my-input" errors={["oh no!"]} />
-  ```
-
-  ## Select type
-
-  When using `type="select"`, you must pass the `options` and optionally
-  a `value` to mark which option should be preselected.
-
-  ```heex
-  <.input field={@form[:user_type]} type="select" options={["Admin": "admin", "User": "user"]} />
-  ```
-
-  For more information on what kind of data can be passed to `options` see
-  [`options_for_select`](https://hexdocs.pm/phoenix_html/Phoenix.HTML.Form.html#options_for_select/2).
-  """
+  @doc "Renders an input with its label and any error messages."
   attr :id, :any, default: nil
   attr :name, :any
   attr :label, :string, default: nil
@@ -341,7 +240,6 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  # All other inputs text, datetime-local, url, password, etc. are handled here...
   def input(assigns) do
     ~H"""
     <div class="mb-4">
@@ -362,9 +260,6 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  # An input takes a fill rather than a surface. The focus ring comes from app.css's
-  # `:focus-visible` rule. A subtle fill is one tone step from the surface it sits on, so
-  # the edge is what marks the field.
   defp field_classes do
     [
       "w-full rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
@@ -386,14 +281,6 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  # A form error, in words, beside the field it belongs to.
-  #
-  # The words take the surface's own ink and the glyph takes the status colour. A.2.6
-  # makes a status role "a solid with an `on` pair" and never a text colour, and the
-  # measurement agrees: on a raised surface in the dark theme the error solid falls to
-  # 4.07:1, under WCAG 2 §1.4.3's 4.5:1 for body text, and a form sits on a raised
-  # surface. Colouring the message would also make colour the emphasis, where spec-10
-  # §17.9 wants a carrier that is not colour — which here is the glyph and the sentence.
   defp error(assigns) do
     ~H"""
     <p class="mt-1 flex items-center gap-2 text-body-sm text-on-surface-strong">
@@ -403,9 +290,7 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  @doc """
-  Renders a header with a title, an optional subtitle and optional actions.
-  """
+  @doc "Renders a header with a title, an optional subtitle and optional actions."
   slot :inner_block, required: true
   slot :subtitle
   slot :actions
@@ -426,16 +311,7 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  @doc """
-  Renders a table.
-
-  ## Examples
-
-      <.table id="users" rows={@users}>
-        <:col :let={user} label="id">{user.id}</:col>
-        <:col :let={user} label="username">{user.username}</:col>
-      </.table>
-  """
+  @doc "Renders a table."
   attr :id, :string, required: true
   attr :rows, :list, required: true
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
@@ -493,16 +369,7 @@ defmodule PluteusWeb.CoreComponents do
     """
   end
 
-  @doc """
-  Renders a data list of titled values.
-
-  ## Examples
-
-      <.list>
-        <:item title="Title">{@post.title}</:item>
-        <:item title="Views">{@post.views}</:item>
-      </.list>
-  """
+  @doc "Renders a data list of titled values."
   slot :item, required: true do
     attr :title, :string, required: true
   end
@@ -517,8 +384,6 @@ defmodule PluteusWeb.CoreComponents do
     </dl>
     """
   end
-
-  ## JS Commands
 
   def show(js \\ %JS{}, selector) do
     JS.show(js,
@@ -540,27 +405,14 @@ defmodule PluteusWeb.CoreComponents do
     )
   end
 
-  @doc """
-  Translates an error message using gettext.
-  """
+  @doc "Translates an error message."
   def translate_error({msg, opts}) do
-    # You can make use of gettext to translate error messages by
-    # uncommenting and adjusting the following code:
-
-    # if count = opts[:count] do
-    #   Gettext.dngettext(PluteusWeb.Gettext, "errors", msg, msg, count, opts)
-    # else
-    #   Gettext.dgettext(PluteusWeb.Gettext, "errors", msg, opts)
-    # end
-
     Enum.reduce(opts, msg, fn {key, value}, acc ->
       String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
     end)
   end
 
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
+  @doc "Translates the errors for a field."
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
