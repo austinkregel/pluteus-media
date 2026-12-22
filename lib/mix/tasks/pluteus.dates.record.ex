@@ -1,19 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Dates.Record do
   @shortdoc "Records the date each placed holding's container states"
 
-  @moduledoc """
-  Reads the issue date of every holding already in the catalogue.
-
-  Placement reads a container's date as it places the holding. A holding placed before
-  that carries no date, so browsing by date cannot find it. This reads the dates through
-  placement's own path.
-
-  Running it again records nothing new: a holding already related to the time-span its
-  date names is left as it is.
-
-  A holding whose container states no date it can read is left alone and counted as
-  unexamined.
-  """
+  @moduledoc "Records the issue date each placed holding's container states."
 
   use Mix.Task
 
