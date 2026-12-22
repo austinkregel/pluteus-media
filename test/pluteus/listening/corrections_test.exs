@@ -1,9 +1,5 @@
 defmodule Pluteus.Listening.CorrectionsTest do
-  @moduledoc """
-  A reading's name, credits, publisher and date corrected where they are shown ([spec-10]
-  §15.1, §15.4): the household's value outranks the tags', the tags' stay recorded, and
-  putting a field back leaves the tags' in force.
-  """
+  @moduledoc "A reading's name, credits, publisher and date as corrected where they are shown."
 
   use Pluteus.DataCase, async: true
 
