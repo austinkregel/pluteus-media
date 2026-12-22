@@ -30,59 +30,59 @@ version of either.
 
 Every word a person reads in the interface — headings, labels, helper text,
 empty states, flash messages, `aria-label`s, `title`s, error pages, and any
-string built in code that reaches one of them — states a fact about the
-person's things, or what a control does to them. It never explains the
-interface.
+string built in code that reaches one of them — is a label, a value, a count
+or a state. The interface does not narrate. It never talks the person through
+the page, the search, the decision or itself.
 
-Never write, on a page:
+A sentence is written only where a fragment cannot carry it: what an action
+will do to the person's things, read before they act ("Changing it moves every
+route." "Synapse stops until the files have moved."), and what changes an
+empty state ("The first one runs tonight at 04:00.").
 
-- Why the interface shows, hides, offers or refuses something. "No file is held
-  for this, so there is no page to turn to." The fact is "No file is held for
-  this." The rest is the interface defending itself.
-- What the interface does not do. "Nothing is joined from here."
-- The page or the interface as the subject. "This cannot be gone through by
-  language." "This deployment serves no surface for it." ("Here" meaning the
-  household's library is a fact: "Nobody here is known by that name yet.")
-- How the system works inside, where the person does not act on it. "A file
-  name is not taken as a number on its own, so the episode joined its series
-  without a place." The fact is "The episode joined its series without a
-  place."
+Narration, never written:
+
+- "Nobody here is known by that name." Write the state: "No one named
+  “{term}”", with "Add “{term}” as someone new" as the option beneath it.
+- "Two people found here. The down arrow reaches them." Write the count, "2
+  people". The results are a listbox; its role, its options and the field's
+  `aria-controls` tell a screen reader where they are.
+- "Choosing one raises the pair on Findings, where you decide what the two are.
+  Nothing is joined from here." The options say what they are; at most one
+  line says what choosing does: "Adds the pair to Findings."
+- "No file is held for this, so there is no page to turn to." Write "No file".
+- "None are shown, because the audio is in English." Write the state beside the
+  switch: "Off · audio in English".
+- "This browser holds no enrolment, so there is nowhere to record what it
+  plays." Write "Not enrolled", with Enrol beside it.
+
+Also never written:
+
+- Why the interface shows, hides, offers or refuses something, or what it does
+  not do. "Nothing is joined from here."
+- The page, "here" or the interface as the subject. "This cannot be gone
+  through by language."
+- How the system works inside. "A file name is not taken as a number on its
+  own, so the episode joined its series without a place."
 - Advice on using the interface. "Removing a facet from the rail will search
-  more widely." (Telling a screen reader where the results of what was typed
-  are is not advice: "Two people found here. The down arrow reaches them.")
+  more widely." "Type more to narrow them."
 - A spec, a section number or a design rule.
 
-Write:
-
-- The fact, and stop. "Never succeeded." "Timed out after 60 min." "4 of 6
-  protected."
-- For an empty state, what is true and when or how it changes. "No backups of
-  /config yet. The first one runs tonight at 04:00."
-- For a control, what using it does to the person's things. "Changing it moves
-  every route." "Synapse stops until the files have moved."
-- For a control that cannot be used, what it needs. "Needs a valid certificate
-  for homelab.kregel.dev first."
-- "So" and "because" only for a consequence the person acts on. "Two of these
-  recordings can't be told apart, and nobody has chosen, so the one on the album
-  plays. Play that one from now on?"
-
-Where spec-10 requires a surface to say why (§12.2's subtitles among them), the
-why is a fact about the holding or the setting — "The audio is in English." —
-and not a sentence about what the interface did.
+The voice is the Homelab-in-a-box canvas,
+https://claude.ai/artifact/HZmbL91C6ZG4eYoto1XfkX: "Never succeeded", "4 of 6
+protected", "Timed out after 60 min", "/media/Homelab/backups wasn't mounted ·
+plex running again at 04:07", "No backups of /config yet", "Needs a valid
+certificate for homelab.kregel.dev first."
 
 The Pluteus prototype canvas, https://claude.ai/artifact/JhYiEUSwmVZ7VHaKycA1VW,
-is the reference for page text where this rule leaves a choice open. Its
-boards' visible text is the voice, except where a board sentence breaks this
-rule: the Artist board's "Nothing is joined from here." is one, and the rule
-wins. Its sticky notes and the HTML comments inside its boards are design
-rationale: a page sentence that restates one is the violation above, however
-accurate. The Homelab-in-a-box canvas,
-https://claude.ai/artifact/HZmbL91C6ZG4eYoto1XfkX, is the model of the same
-voice across a whole product.
+is the reference for what each surface shows and where. It is not the
+reference for wording: its boards narrate in places ("The down arrow reaches
+them.", "Nothing is joined from here."), and its sticky notes and HTML comments
+are design rationale. A page sentence copied from either is held to this rule
+like any other.
 
 Before finishing a template or a module that composes page text, read each
-sentence a person will see and delete every clause whose subject is the
-interface rather than the person's things.
+sentence a person will see. Where a fragment carries it, write the fragment.
+Where the sentence describes the interface, delete it.
 
 ## 2. A command's output is never filtered before it is seen
 
