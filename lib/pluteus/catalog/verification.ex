@@ -1,16 +1,5 @@
 defmodule Pluteus.Catalog.Verification do
-  @moduledoc """
-  One attempt to check that an asset's bytes are still the bytes recorded.
-
-  spec-03 §5.2 requires the outcome of every attempt to be recorded, successful
-  or not. A pass that ran and found a mismatch and a pass that never ran are
-  different situations, and keeping only successes makes them look alike.
-
-  Recording a mismatch is the whole of what happens. spec-03 §5.4 forbids
-  repairing, re-deriving, or silently replacing the asset: detection turns
-  silent loss into a known fact, and recovery is a decision made against the
-  backup copy with a person in the loop.
-  """
+  @moduledoc "One recorded attempt to check that an asset's bytes are still the bytes recorded."
 
   use Ecto.Schema
 
