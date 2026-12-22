@@ -1,21 +1,5 @@
 defmodule Pluteus.Ingest.Normalize do
-  @moduledoc """
-  Gives each placed holding its standardized master (spec-04 §7, spec-03 §4).
-
-  An acquired asset is adopted as its own master unless it is lossless, the registry
-  names a standard format for its broad class, and it is not already in that format.
-  Otherwise its content is re-encoded into the standard format. The result is recorded as
-  the master only where its decoded content hashes the same as the original's. Otherwise
-  it is recorded as a finding.
-
-  When the standard format for a class changes, lossless holdings whose master
-  is in another format are due again. The new master takes the Normalized role;
-  a previous master that is only a copy is recycled, and one that is the
-  acquired original gives up the role and keeps the Acquired one.
-
-  Every catalog write is the deployment's own, attributed to the System
-  principal.
-  """
+  @moduledoc "Gives each placed holding its standardized master."
 
   import Ecto.Query, only: [from: 2, subquery: 1]
 
@@ -37,17 +21,9 @@ defmodule Pluteus.Ingest.Normalize do
   alias Pluteus.Repo
   alias Pluteus.Storage
 
-  @doc """
-  One pass of the normalize stage over every placed holding that is due and
-  has no uncleared finding at this stage.
-
-  `standard_format` gives the standard format for a broad class, or nil; it is
-  the registry's unless a caller supplies another.
-  """
+  @doc "One pass of the normalize stage over every placed holding that is due."
   @spec normalize_due((atom() -> map() | nil)) :: [{Ecto.UUID.t(), atom()}]
   def normalize_due(standard_format \\ &Registry.standard_format/1) do
-    # Findings with no digital item are excluded from the blocked set. A NULL inside
-    # `NOT IN` makes the predicate NULL for every row.
     blocked =
       from f in Finding,
         where: f.stage == :normalize and is_nil(f.cleared_at),
@@ -67,12 +43,6 @@ defmodule Pluteus.Ingest.Normalize do
     end)
   end
 
-  # Placed holdings that may be due, with the two facts that decide it: the holding's own
-  # essence, and the format of the master standing for its part. Both are read in this
-  # query.
-  #
-  # Whether the format is the standard one is decided outside the query, because the
-  # registry gives the standard per broad class and it is not a column.
   defp considered(blocked) do
     from a in Acquisition,
       left_join: original in Asset,
@@ -82,11 +52,8 @@ defmodule Pluteus.Ingest.Normalize do
         master.digital_item_id == a.digital_item_id and
           fragment("? IS NOT DISTINCT FROM ?", master.part_sequence, original.part_sequence),
       where: a.state == :placed,
-      # Library files missing from their path (spec-04 §4.9) are excluded. They are due
-      # again when they return.
       where: is_nil(a.missing_since),
       where: a.digital_item_id not in subquery(blocked),
-      # Live, as `Pluteus.Lifecycle.state/1` defines it: not in recycling and not tombstoned.
       where: a.id not in subquery(from(b in RecycledRes, select: b.res_id)),
       where: a.id not in subquery(from(t in Tombstone, select: t.res_id)),
       order_by: a.id,
@@ -98,8 +65,6 @@ defmodule Pluteus.Ingest.Normalize do
       }
   end
 
-  # The live asset holding the Normalized role, per holding and per part. The same set
-  # `master_of/2` answers from, taken for the selection at once.
   defp masters do
     from asset in Asset,
       join: role in AssetRole,
@@ -114,13 +79,7 @@ defmodule Pluteus.Ingest.Normalize do
       }
   end
 
-  @doc """
-  The live asset holding the Normalized role for a holding carried by one file, or nil.
-
-  A holding in several files has a master per part, so there is no one answer and this
-  raises rather than returning whichever row came back first. `master_of/2` is what names
-  the part.
-  """
+  @doc "The live asset holding the Normalized role for a holding carried by one file, or nil."
   @spec master_of(Ecto.UUID.t()) :: Asset.t() | nil
   def master_of(digital_item_id) do
     case Repo.all(parts_of(digital_item_id)) do
@@ -137,13 +96,7 @@ defmodule Pluteus.Ingest.Normalize do
     end
   end
 
-  @doc """
-  The live asset holding the Normalized role for one part of a holding, or nil.
-
-  The part is what the role is per: `one_normalized_master` counts within
-  `(digital item, part sequence)`, and a reading in several parts has a master for each.
-  A holding carried by one file records no sequence, which `nil` names.
-  """
+  @doc "The live asset holding the Normalized role for one part of a holding, or nil."
   @spec master_of(Ecto.UUID.t(), integer() | nil) :: Asset.t() | nil
   def master_of(digital_item_id, part_sequence) do
     Repo.one(
@@ -161,13 +114,7 @@ defmodule Pluteus.Ingest.Normalize do
       distinct: true
   end
 
-  @doc """
-  Which parts of many holdings have a master, keyed by the holding and the part.
-
-  `master_of/2`'s question asked of a set. A pass deciding whether each of a thousand
-  holdings has one spends a query on each to learn the same thing this learns at once, and
-  the key is the pair because the role is per part.
-  """
+  @doc "Which parts of many holdings have a master, keyed by the holding and the part."
   @spec masters_of([Ecto.UUID.t()]) :: %{{Ecto.UUID.t(), integer() | nil} => map()}
   def masters_of([]), do: %{}
 
@@ -177,13 +124,10 @@ defmodule Pluteus.Ingest.Normalize do
     |> Map.new(&{{&1.digital_item_id, &1.part_sequence}, &1})
   end
 
-  # A placed holding with no asset raises.
   defp due?(%{asset_id: nil, acquisition: acquisition}, _standard) do
     raise "the placed acquisition #{acquisition.id} holds no asset"
   end
 
-  # Due is decided per part, not per holding. A holding in several files has a master for
-  # each part.
   defp due?(%{master_format: nil}, _standard), do: true
   defp due?(_held, nil), do: false
 
@@ -197,15 +141,11 @@ defmodule Pluteus.Ingest.Normalize do
 
   defp re_encodes?(_original, _standard), do: false
 
-  @doc """
-  Normalizes one placed holding against a standard format, or nil where its
-  class has none.
-  """
+  @doc "Normalizes one placed holding against a standard format, or nil where its class has none."
   @spec normalize(Acquisition.t(), map() | nil) :: :adopted | :re_encoded | :finding
   def normalize(%Acquisition{} = acquisition, standard) do
     original = Repo.get!(Asset, acquisition.id)
 
-    # The replaced master is the one for the same part.
     previous = master_of(acquisition.digital_item_id, original.part_sequence)
 
     outcome =
@@ -216,10 +156,6 @@ defmodule Pluteus.Ingest.Normalize do
     announce(outcome, acquisition.digital_item_id)
   end
 
-  # Records a "normalized" platform event (spec-01 §11.2) for each adopted or re-encoded
-  # master, attributed to the System principal (spec-04 §3). A failure is recorded as a
-  # finding (spec-04 §9) and is not announced. Only these outcomes match, so any other
-  # outcome raises.
   defp announce(outcome, digital_item_id) when outcome in [:adopted, :re_encoded] do
     {:ok, _event} =
       PlatformEvents.record("normalized", {:res, digital_item_id}, Principals.system!().id)
@@ -287,8 +223,6 @@ defmodule Pluteus.Ingest.Normalize do
     end
   end
 
-  # A master that is also the acquired original keeps its bytes and its Acquired role. A
-  # master that is only a copy is recycled.
   defp retire(nil), do: :ok
 
   defp retire(%Asset{id: id}) do
@@ -304,7 +238,6 @@ defmodule Pluteus.Ingest.Normalize do
     end
   end
 
-  # The master is read before the transaction that records it opens.
   defp measure(location) do
     case Catalog.measure(location) do
       {:ok, measurement} -> {:ok, measurement}
@@ -312,7 +245,6 @@ defmodule Pluteus.Ingest.Normalize do
     end
   end
 
-  # The master is probed at its own location. The original's probe describes the original.
   defp probed(location) do
     case Probe.probe(location) do
       {:ok, probe} ->
@@ -327,7 +259,6 @@ defmodule Pluteus.Ingest.Normalize do
     target = Storage.path(location)
     File.mkdir_p!(Path.dirname(target))
 
-    # ffmpeg is limited to two threads. The ingest queue already runs holdings concurrently.
     args =
       ["-loglevel", "error", "-nostdin", "-threads", "2", "-i", Storage.path(source)] ++
         ["-map", "0", "-c", "copy", "-c:a", standard["codec"], "-f", standard["muxer"], target]
@@ -338,8 +269,6 @@ defmodule Pluteus.Ingest.Normalize do
     end
   end
 
-  # The copy's decoded stream must hash the same as the original's decoded stream (ffmpeg's
-  # md5 muxer). A differing hash is a finding.
   defp same_content(source, location, media_class) do
     streams = if media_class == :video, do: "0:v", else: "0:a"
 
