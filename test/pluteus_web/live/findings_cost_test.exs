@@ -29,7 +29,10 @@ defmodule PluteusWeb.FindingsCostTest do
     %{conn: conn, actor: actor.id}
   end
 
-  test "spec-10 §16.1 the cost does not grow with how much is outstanding", %{conn: conn, actor: actor} do
+  test "spec-10 §16.1 the cost does not grow with how much is outstanding", %{
+    conn: conn,
+    actor: actor
+  } do
     written(actor, fn -> outstanding(1) end)
     one = cost(conn, @raised)
 
