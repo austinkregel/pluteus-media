@@ -1,20 +1,5 @@
 defmodule Pluteus.Catalog.Credit do
-  @moduledoc """
-  Who a work's release credits, as it says it: LRM's statement of
-  responsibility (spec-04 §6.4).
-
-  A credit is a name in a role, such as an artist of a track or an album artist of a
-  release. It names an agent from the moment it is placed: the artist for its MusicBrainz
-  identifier, or for its name where it carries none (spec-01 §3.1). Which of LRM's two
-  kinds of agent that artist is may be settled later; the credit names the same agent
-  either way.
-
-  A credit names a work or an expression. The author of a text is credited on the work,
-  and the narrator of a reading is credited on the expression (§6.9).
-
-  Credits carry provenance: placement's are automatic, and a member's
-  correction is local and outranks them.
-  """
+  @moduledoc "A name a work or expression credits, in a role."
 
   use Ecto.Schema
 
@@ -70,22 +55,11 @@ defmodule Pluteus.Catalog.Credit do
     |> foreign_key_constraint(:agent_id)
   end
 
-  @doc """
-  The roles a credit may be in.
-  """
+  @doc "The roles a credit may be in."
   @spec roles() :: [atom()]
   def roles, do: @roles
 
-  @doc """
-  The credits in force, as a query every reader of credits starts from, bound as
-  `:credit`.
-
-  A member's correction outranks placement's credits of the same role: where one work or
-  expression carries credits of several provenances in a role, only those of the most
-  authoritative are in force, so a role a member corrected says what the member said and
-  nothing the tags said beside it — on the holding's own page, in a list, on the page of
-  the person taken off it, and in what a search for them finds.
-  """
+  @doc "The credits in force, as a query bound as `:credit`."
   @spec in_force() :: Ecto.Query.t()
   def in_force do
     ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
