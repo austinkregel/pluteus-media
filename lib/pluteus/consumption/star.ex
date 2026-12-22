@@ -1,7 +1,5 @@
 defmodule Pluteus.Consumption.Star do
-  @moduledoc """
-  That a principal starred a res, and when.
-  """
+  @moduledoc "A res a principal starred, and when."
 
   use Ecto.Schema
 
