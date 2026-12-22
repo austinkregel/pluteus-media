@@ -1,10 +1,5 @@
 defmodule PluteusWeb.ContentController do
-  @moduledoc """
-  An asset's bytes, as stored (spec-07 §4.4).
-
-  Ranges are `PluteusWeb.StoredBytes`'. Nothing is transformed: a transcode is
-  spec-08's.
-  """
+  @moduledoc "An asset's bytes, as stored."
 
   use PluteusWeb, :controller
 
