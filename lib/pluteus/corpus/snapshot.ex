@@ -1,16 +1,5 @@
 defmodule Pluteus.Corpus.Snapshot do
-  @moduledoc """
-  One snapshot of one corpus, and how far the household has got with it (spec-05 §5.6,
-  §5.7).
-
-  The date is the one the publisher states for the data, never the date it was fetched:
-  §5.6 orders matches by what the data is of, and a snapshot fetched late is no newer for
-  it. `files` records what was acquired, keyed by file name, with the size and digest each
-  was verified at.
-
-  A snapshot is fetched, then verified, then imported. A file that fails verification
-  refuses the whole snapshot, which keeps the one before it in use.
-  """
+  @moduledoc "One snapshot of one corpus, and how far the household has got with it."
 
   use Ecto.Schema
 
@@ -33,9 +22,7 @@ defmodule Pluteus.Corpus.Snapshot do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  A snapshot beginning to be fetched. The corpus must be one the registry holds.
-  """
+  @doc "A snapshot beginning to be fetched."
   def begun_changeset(attrs) do
     %__MODULE__{}
     |> cast(attrs, [:corpus, :stated_on])
@@ -45,32 +32,24 @@ defmodule Pluteus.Corpus.Snapshot do
     |> unique_constraint([:corpus, :stated_on])
   end
 
-  @doc """
-  A snapshot still being fetched, with the files that have arrived and verified so far.
-  """
+  @doc "A snapshot still being fetched, with the files verified so far."
   def fetched_changeset(snapshot, files), do: change(snapshot, files: files)
 
-  @doc """
-  A snapshot whose every file agreed with what its publisher stated.
-  """
+  @doc "A snapshot whose every file is verified."
   def verified_changeset(snapshot, files) do
     snapshot
     |> change(state: :verified, files: files)
     |> check_constraint(:state, name: :snapshot_state_is_known)
   end
 
-  @doc """
-  A snapshot whose data is now what lookups read.
-  """
+  @doc "A snapshot whose data is now what lookups read."
   def imported_changeset(snapshot, now) do
     snapshot
     |> change(state: :imported, imported_at: now)
     |> check_constraint(:state, name: :an_import_says_when)
   end
 
-  @doc """
-  A snapshot refused, and why.
-  """
+  @doc "A snapshot refused, with the reason."
   def refused_changeset(snapshot, because) do
     snapshot
     |> change(state: :refused, refused_because: because)
