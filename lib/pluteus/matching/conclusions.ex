@@ -1,11 +1,5 @@
 defmodule Pluteus.Matching.Conclusions do
-  @moduledoc """
-  What applying a corpus's answer writes, whichever corpus answered (spec-05 §8): the
-  identifiers it holds, written as nomens at the level their scheme identifies; the
-  equations those identifiers license; and the contradictions they reveal, as findings.
-
-  Every write here happens inside the apply stage's transaction, as the System principal.
-  """
+  @moduledoc "Writes the identifiers, equations and contradictions a corpus's answer licenses."
 
   import Ecto.Query, only: [from: 2]
 
@@ -18,25 +12,10 @@ defmodule Pluteus.Matching.Conclusions do
   alias Pluteus.Matching.Registry
   alias Pluteus.Repo
 
-  @typedoc """
-  What writing one identifier came to: the res, the scheme, the value, and the outcome —
-  `written`, `replaced`, `held` where the res already carried it, `settled` where a member
-  wrote another, or `contradicted`.
-  """
+  @typedoc "What writing one identifier came to: its res, scheme, value and outcome."
   @type written :: %{String.t() => String.t()}
 
-  @doc """
-  Writes an identifier as a nomen in its scheme, assigned by `agent` (§8.2).
-
-  A res already carrying it is left as it is, and one carrying another a member wrote
-  keeps the member's (§8.7). One carrying another an earlier answer about its own key
-  wrote has it replaced, the later answer superseding (§6.5), unless the scheme allows
-  several.
-
-  A value reached through another identifier — `{:through, record}` — is a second source
-  for the res, and one disagreeing with what the res already carries is a contradiction
-  (§5.4): neither is written over, and it is a finding.
-  """
+  @doc "Writes an identifier as a nomen in its scheme, assigned by an agent."
   @spec written(
           Ecto.UUID.t(),
           String.t(),
@@ -90,13 +69,7 @@ defmodule Pluteus.Matching.Conclusions do
       })
   end
 
-  @doc """
-  The equations an identifier the res took licenses (§8.4, §4.3): two expressions carrying
-  one expression identifier are one expression, and two works carrying one work
-  identifier are one work. An identifier of a manifestation equates nothing, and one the
-  res did not take — one contradicting what it carries, or one a member settled otherwise
-  — licenses nothing.
-  """
+  @doc "The equations an identifier the res took licenses."
   @spec equations_after(written(), MatchRecord.t()) :: [map()]
   def equations_after(%{"outcome" => outcome} = written, record)
       when outcome in ["written", "replaced", "held"],
@@ -122,9 +95,6 @@ defmodule Pluteus.Matching.Conclusions do
     end
   end
 
-  # An equation is of one manifestation of each, and moves what that one holds. Where the
-  # res left still holds another, the same two are equated again until it holds nothing and
-  # is recycled; what is equated with the rest is then the one that survived.
   defp equated(_res, [], _level, _identifier, _record), do: []
 
   defp equated(res, [other | rest], level, identifier, record) do
@@ -145,10 +115,7 @@ defmodule Pluteus.Matching.Conclusions do
   defp level("aggregating_work"), do: :same_work
   defp level(_manifestation), do: nil
 
-  @doc """
-  Records that a holding's evidence names two values where its scheme allows one
-  (§5.4, criterion 23).
-  """
+  @doc "Records that a holding's evidence names two values where its scheme allows one."
   @spec contradicted!(MatchRecord.t(), String.t(), [String.t()]) :: Ingest.Finding.t()
   def contradicted!(record, scheme, values) do
     Ingest.record_finding(%{
@@ -160,9 +127,7 @@ defmodule Pluteus.Matching.Conclusions do
     })
   end
 
-  @doc """
-  Marks a record applied, with what applying it concluded, and answers its state.
-  """
+  @doc "Marks a record applied, with what applying it concluded, and answers its state."
   @spec finish(MatchRecord.t(), map()) :: atom()
   def finish(record, conclusion) do
     record
