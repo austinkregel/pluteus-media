@@ -164,7 +164,9 @@ defmodule Pluteus.Ingest.NormalizationTest do
       assert announced(track, "normalized") == []
     end
 
-    test "spec-03 §8.3 the database refuses a master moved under a holding that has one", %{inbox: inbox} do
+    test "spec-03 §8.3 the database refuses a master moved under a holding that has one", %{
+      inbox: inbox
+    } do
       [one, two] =
         ingest!(inbox, %{"a.flac" => media!(:flac), "b.flac" => media!(:flac, frequency: 600)})
 
