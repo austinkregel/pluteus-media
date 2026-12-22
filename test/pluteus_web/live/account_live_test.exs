@@ -61,7 +61,7 @@ defmodule PluteusWeb.AccountLiveTest do
       {:ok, live, _html} = live(conn, ~p"/account")
 
       assert live |> form("#app-password-form", app: %{name: "  "}) |> render_submit() =~
-               "Give it a name"
+               "Needs a name"
 
       assert Principals.app_passwords_of(ada.id) == []
     end
