@@ -1,10 +1,5 @@
 defmodule Pluteus.Matching.Keyed do
-  @moduledoc """
-  The match records a corpus's stages keep about the res a holding's identifiers name,
-  whichever corpus they are kept for (spec-05 §6, §7): which res are keyed already, which
-  holdings are held back, a key recorded, a record resolved from an older snapshot
-  succeeded so it is resolved again from the newer one, and the resolved ones applied.
-  """
+  @moduledoc "The match records a corpus's stages keep about the res a holding's identifiers name."
 
   import Ecto.Query, only: [from: 2]
 
@@ -19,10 +14,7 @@ defmodule Pluteus.Matching.Keyed do
   alias Pluteus.Principals
   alias Pluteus.Repo
 
-  @doc """
-  The `{res, scheme}` pairs among `res_ids` that already carry a current record for
-  `corpus`.
-  """
+  @doc "The `{res, scheme}` pairs among the res ids that already carry a current record."
   @spec current(String.t(), [Ecto.UUID.t()]) :: MapSet.t({Ecto.UUID.t(), String.t()})
   def current(corpus, res_ids) do
     Repo.all(
@@ -33,10 +25,7 @@ defmodule Pluteus.Matching.Keyed do
     |> MapSet.new()
   end
 
-  @doc """
-  The holdings carrying an open matching finding, which are out of due work until a person
-  clears it (§12).
-  """
+  @doc "The holdings carrying an open matching finding."
   @spec blocked() :: Ecto.Query.t()
   def blocked do
     from f in Finding,
@@ -44,11 +33,7 @@ defmodule Pluteus.Matching.Keyed do
       select: f.acquisition_id
   end
 
-  @doc """
-  Records the key a holding carries for one scheme about the res it identifies, or, with
-  state `:empty`, that it carries none. A res already carrying a current record for the
-  scheme and corpus keeps it.
-  """
+  @doc "Records the key a holding carries for one scheme about the res it identifies."
   @spec record(String.t(), Ecto.UUID.t(), Ecto.UUID.t(), String.t(), map(), atom(), map() | nil) ::
           MatchRecord.t()
   def record(corpus, asset_id, res, scheme, query, state, conclusion \\ nil),
@@ -75,10 +60,7 @@ defmodule Pluteus.Matching.Keyed do
     )
   end
 
-  @doc """
-  Makes a keyed successor for up to `limit` of `corpus`'s records drawn from a snapshot
-  older than `stated_on` (§6.5, §8.7), so each is resolved again from the newer one.
-  """
+  @doc "Makes a keyed successor for records drawn from a snapshot older than a date, up to a limit."
   @spec succeed_stale(String.t(), Date.t(), pos_integer()) :: :ok
   def succeed_stale(corpus, stated_on, limit) do
     stale =
@@ -113,16 +95,7 @@ defmodule Pluteus.Matching.Keyed do
     :ok
   end
 
-  @doc """
-  Applies up to `limit` of `corpus`'s resolved records, each in a transaction of its own
-  as the System principal. `conclude` writes what a record's answer licenses and answers
-  the state it leaves the record in.
-
-  A record about a res in the bin is not due. The record keeps its answer, and is due again
-  if the res is restored. An equation one record licenses may recycle the res a later one
-  in the same pass is about; that record is checked again at its turn and answers
-  `:waiting`.
-  """
+  @doc "Applies a corpus's resolved records, up to a limit, each as the System principal."
   @spec apply_due(String.t(), pos_integer(), (MatchRecord.t() -> atom())) ::
           [{Ecto.UUID.t(), term()}]
   def apply_due(corpus, limit, conclude) do
