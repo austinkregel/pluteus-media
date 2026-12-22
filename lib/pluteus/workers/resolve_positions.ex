@@ -1,9 +1,5 @@
 defmodule Pluteus.Workers.ResolvePositions do
-  @moduledoc """
-  One pass of spec-05 §7's resolve stage for photographs: every keyed position is
-  answered from the GeoNames snapshot the household holds, and every answer from an older
-  snapshot is made due again.
-  """
+  @moduledoc "One pass of the resolve stage for photographs."
 
   use Oban.Worker,
     queue: :matching,
