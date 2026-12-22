@@ -1,22 +1,5 @@
 defmodule Pluteus.Principals.Principal do
-  @moduledoc """
-  An identity that uses the system.
-
-  LRM's agent, person and collective agent describe entities referenced *by*
-  content. A principal is a different thing: who is looking. §10.1 places it
-  outside LRM, so a principal is not a res and cannot be named, credited, or
-  made the subject of a work.
-
-  `person_id` is the optional bridge between the two. The deployment itself acts
-  as a principal and corresponds to no person, and a person who appears in
-  household media and assigns names but holds no login is an agent and no
-  principal. Both cases have to be representable, so the link is nullable and
-  neither side implies the other.
-
-  `username` is what a principal types beside an app password (spec-07 §3.2). It is
-  unique whatever its case, its principal may change it, and nothing refers to a
-  principal by it. The System principal signs in nowhere and has none.
-  """
+  @moduledoc "An identity that uses the system."
 
   use Ecto.Schema
 
@@ -42,10 +25,7 @@ defmodule Pluteus.Principals.Principal do
 
   @roles ~w(system administrator member)
 
-  @doc """
-  The roles spec-06 §6.1 defines. Their permissions are normative, so the set
-  changes only with a release.
-  """
+  @doc "The roles a principal may hold."
   @spec roles() :: [String.t()]
   def roles, do: @roles
 
@@ -63,18 +43,14 @@ defmodule Pluteus.Principals.Principal do
     |> foreign_key_constraint(:person_id)
   end
 
-  @doc """
-  A principal taking a username in place of the one it has.
-  """
+  @doc "A principal taking a username in place of the one it has."
   def username_changeset(principal, attrs) do
     principal |> username(attrs) |> validate_required([:username], message: "can't be empty")
   end
 
   @longest_username 64
 
-  @doc """
-  The most characters a username may have.
-  """
+  @doc "The most characters a username may have."
   @spec longest_username() :: pos_integer()
   def longest_username, do: @longest_username
 
