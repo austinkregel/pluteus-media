@@ -1,21 +1,5 @@
 import Config
 
-# config/runtime.exs is executed for all environments, including
-# during releases. It is executed after compilation and before the
-# system starts, so it is typically used to load production configuration
-# and secrets from environment variables or elsewhere. Do not define
-# any compile-time configuration in here, as it won't be applied.
-# The block below contains prod specific runtime configuration.
-
-# ## Using releases
-#
-# If you use `mix release`, you need to explicitly enable the server
-# by passing the PHX_SERVER=true when you start it:
-#
-#     PHX_SERVER=true bin/pluteus start
-#
-# Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
-# script that automatically sets the env var above.
 if System.get_env("PHX_SERVER") do
   config :pluteus, PluteusWeb.Endpoint, server: true
 end
@@ -23,14 +7,6 @@ end
 config :pluteus, PluteusWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
-# The library roots (spec-04 §4.7), in development as in production. Optional: unset,
-# a deployment keeps no library outside itself. Each root as name:path:days, separated
-# by semicolons, where days is how often its files are verified:
-#
-#     LIBRARY_ROOTS="music:/library/music:180;shows:/library/shows:365"
-#
-# A test run configures roots of its own, so the variable is not read for one, even
-# where the container it runs in states it.
 with env when env != :test <- config_env(),
      stated when is_binary(stated) <- System.get_env("LIBRARY_ROOTS") do
   library_roots =
@@ -65,14 +41,10 @@ if config_env() == :prod do
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
   config :pluteus, Pluteus.Repo,
-    # ssl: true,
     url: database_url,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
-    # For machines with several cores, consider starting multiple pools of `pool_size`
-    # pool_count: 4,
     socket_options: maybe_ipv6
 
-  # Required: there is no fallback to the catalogue's database.
   jobs_database_url =
     System.get_env("JOBS_DATABASE_URL") ||
       raise """
@@ -87,7 +59,6 @@ if config_env() == :prod do
     log: false,
     socket_options: maybe_ipv6
 
-  # Required: there is no fallback to the catalogue's database.
   corpus_database_url =
     System.get_env("CORPUS_DATABASE_URL") ||
       raise """
@@ -111,11 +82,6 @@ if config_env() == :prod do
         tens of gigabytes, so it is named rather than assumed.
         """)
 
-  # The secret key base is used to sign/encrypt cookies and other secrets.
-  # A default value is used in config/dev.exs and config/test.exs but you
-  # want to use a different value for prod and you most likely don't want
-  # to check this value into version control, so we use an environment
-  # variable instead.
   secret_key_base =
     System.get_env("SECRET_KEY_BASE") ||
       raise """
@@ -154,12 +120,8 @@ if config_env() == :prod do
 
   config :pluteus, Pluteus.Analysis.Sidecar, url: sidecar_url
 
-  # Optional. Without it no MusicBrainz request is made and credits stay names.
   config :pluteus, Pluteus.Ingest.MusicBrainz, contact: System.get_env("MUSICBRAINZ_CONTACT")
 
-  # App passwords are stored encrypted under this key (spec-07 §3.2). A deployment
-  # restored without it, or started with another, cannot open the ones it holds, and
-  # each has to be made again.
   app_password_key =
     case Base.decode64(System.get_env("APP_PASSWORD_KEY") || "") do
       {:ok, <<key::binary-size(32)>>} ->
@@ -199,43 +161,7 @@ if config_env() == :prod do
   config :pluteus, PluteusWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
-      # Enable IPv6 and bind on all interfaces.
-      # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.
-      # See the documentation on https://hexdocs.pm/bandit/Bandit.html#t:options/0
-      # for details about using IPv6 vs IPv4 and loopback vs public addresses.
       ip: {0, 0, 0, 0, 0, 0, 0, 0}
     ],
     secret_key_base: secret_key_base
-
-  # ## SSL Support
-  #
-  # To get SSL working, you will need to add the `https` key
-  # to your endpoint configuration:
-  #
-  #     config :pluteus, PluteusWeb.Endpoint,
-  #       https: [
-  #         ...,
-  #         port: 443,
-  #         cipher_suite: :strong,
-  #         keyfile: System.get_env("SOME_APP_SSL_KEY_PATH"),
-  #         certfile: System.get_env("SOME_APP_SSL_CERT_PATH")
-  #       ]
-  #
-  # The `cipher_suite` is set to `:strong` to support only the
-  # latest and more secure SSL ciphers. This means old browsers
-  # and clients may not be supported. You can set it to
-  # `:compatible` for wider support.
-  #
-  # `:keyfile` and `:certfile` expect an absolute path to the key
-  # and cert in disk or a relative path inside priv, for example
-  # "priv/ssl/server.key". For all supported SSL configuration
-  # options, see https://hexdocs.pm/plug/Plug.SSL.html#configure/1
-  #
-  # We also recommend setting `force_ssl` in your config/prod.exs,
-  # ensuring no data is ever sent via http, always redirecting to https:
-  #
-  #     config :pluteus, PluteusWeb.Endpoint,
-  #       force_ssl: [hsts: true]
-  #
-  # Check `Plug.SSL` for all available options in `force_ssl`.
 end
