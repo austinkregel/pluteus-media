@@ -1,8 +1,5 @@
 defmodule Pluteus.Music.ShelfTest do
-  @moduledoc """
-  What the music library is ordered, filtered and counted by (spec-07 §6.4), over files
-  placed by the real pipeline.
-  """
+  @moduledoc "What the music library is ordered, filtered and counted by."
 
   use Pluteus.DataCase, async: true
 
@@ -20,7 +17,6 @@ defmodule Pluteus.Music.ShelfTest do
 
   describe "what a track's file says of it" do
     test "genres and a year, from whichever block the format keeps its tags on", context do
-      # A release is in one format, so each of these is an album of its own.
       tracks =
         context
         |> placed!(
@@ -159,7 +155,6 @@ defmodule Pluteus.Music.ShelfTest do
     )
   end
 
-  # The albums the files are placed as, each file in one directory.
   defp placed!(%{inbox: inbox} = context, files) do
     for {name, bytes} <- files, do: drop!(inbox, "music/#{context.artist}/#{name}", bytes)
 
