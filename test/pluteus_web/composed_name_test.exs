@@ -159,7 +159,9 @@ defmodule PluteusWeb.ComposedNameTest do
       refute Map.has_key?(body, "composed_name")
     end
 
-    test "§6.3 resolution of such a res still raises rather than fabricating a label", %{conn: conn} do
+    test "§6.3 resolution of such a res still raises rather than fabricating a label", %{
+      conn: conn
+    } do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Middlemarch")
 
       {:ok, %{address: address}} =
