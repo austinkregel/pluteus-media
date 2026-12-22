@@ -1,16 +1,5 @@
 defmodule Pluteus.Similarity do
-  @moduledoc """
-  Songs that sound alike, from what was measured of the household's own recordings
-  (spec-09 §3.1, §15.2).
-
-  Nothing here reads who is asking or what anyone has played, so the answer is the same for
-  everyone. A similarity runs from 1, the same, to 0, as different as two songs can be, and
-  is worked out from the cosine between vectors in the one index that answers.
-
-  A song with no vector is left out of every answer, and one asked about has nothing like
-  it (§11.3). Only songs on a live album are given. Another recording of a work already in
-  an answer, or another copy of a recording already there, is passed over.
-  """
+  @moduledoc "Songs that sound alike, from what was measured of the household's own recordings."
 
   import Ecto.Query
 
@@ -25,15 +14,11 @@ defmodule Pluteus.Similarity do
 
   @type near :: {Shelf.track(), float()}
 
-  # How many songs are looked up at a time, nearest first, until enough are found.
   @at_a_time 200
 
-  # Below this the arc between two songs has no middle of its own to speak of.
   @no_arc 1.0e-6
 
-  @doc """
-  The songs nearest one song, nearest first.
-  """
+  @doc "The songs nearest one song, nearest first."
   @spec nearest(Ecto.UUID.t(), non_neg_integer()) :: [near()]
   def nearest(track_id, count) do
     case Index.answering() do
@@ -42,13 +27,7 @@ defmodule Pluteus.Similarity do
     end
   end
 
-  @doc """
-  Songs to play after some, nearest first: those near any component of the songs given, no
-  artist's making up more of them than its share.
-
-  After one song the list does not hold that song. After an album's or an artist's, it may
-  hold theirs.
-  """
+  @doc "Songs to play after some, nearest first, with no artist above its share."
   @spec radio([Ecto.UUID.t()], non_neg_integer()) :: [Shelf.track()]
   def radio(track_ids, count) do
     played = if match?([_one], track_ids), do: track_ids, else: []
@@ -64,14 +43,7 @@ defmodule Pluteus.Similarity do
     end
   end
 
-  @doc """
-  A way from one song to another through songs between them: the first, the last, and those
-  nearest evenly spaced points on the arc from one to the other.
-
-  Each is given with its similarity to the first song, and they are in the order it falls.
-  None between is further from the first than the last is. Empty where either end has no
-  vector or is on no live album.
-  """
+  @doc "A way from one song to another through songs between them, in the order their similarity falls."
   @spec path(Ecto.UUID.t(), Ecto.UUID.t(), pos_integer()) :: [near()]
   def path(from_id, to_id, count) do
     with %Index{} = index <- Index.answering(),
@@ -84,10 +56,6 @@ defmodule Pluteus.Similarity do
     end
   end
 
-  # --- Nearness -----------------------------------------------------------------
-
-  # Every song of the index with its similarity to the nearest component of the songs
-  # given, nearest first.
   defp near_to(index, track_ids) do
     index
     |> vectors(track_ids)
@@ -133,10 +101,6 @@ defmodule Pluteus.Similarity do
 
   defp similarity(cosine), do: (1 + cosine) / 2
 
-  # --- Choosing -----------------------------------------------------------------
-
-  # The first `count` of the songs nearest those given, passing over any already heard,
-  # those played among them, and any by an artist that has its share.
   defp chosen(index, track_ids, played, share, count) do
     most = ceil(count * share)
 
@@ -160,9 +124,6 @@ defmodule Pluteus.Similarity do
     |> Enum.take(count)
   end
 
-  # The songs given that are on a live album and in the index, in the order given, each
-  # with the work it is of, the artists it is by, the household's name for it and its
-  # vector.
   defp described(index, track_ids) do
     placed = track_ids |> Shelf.placed() |> Enum.uniq_by(& &1.id)
     %{works: works, songs: artists} = Billing.of([], placed, %Profile{})
@@ -181,10 +142,6 @@ defmodule Pluteus.Similarity do
     end
   end
 
-  # Whether one of the songs taken is of the same work, or sounds so nearly the same that
-  # it is the same song: a copy on another release that matching has not found to be one.
-  # Another mastering of a song sounds less like it than another copy does, and goes by its
-  # name.
   defp heard?(song, taken) do
     Enum.any?(taken, fn other ->
       named = if song.name && song.name == other.name, do: :under_one_name, else: :under_any_name
@@ -196,9 +153,6 @@ defmodule Pluteus.Similarity do
 
   defp dot(one, other), do: one |> Enum.zip_with(other, &(&1 * &2)) |> Enum.sum()
 
-  # --- The way between two songs ------------------------------------------------
-
-  # Every live song no further from the first than the last is, with its cosine to each.
   defp between(index, from, to) do
     cosines =
       Repo.all(
@@ -236,14 +190,12 @@ defmodule Pluteus.Similarity do
     [first | Enum.sort_by(middle, &{-&1.to_first, &1.track.id})] ++ [last]
   end
 
-  # How much of each end makes the point the given part of the way along the arc.
   defp on_the_arc(angle, along) do
     if :math.sin(angle) > @no_arc,
       do: {:math.sin((1 - along) * angle), :math.sin(along * angle)},
       else: {1 - along, along}
   end
 
-  # The song nearest the point added to those taken, passing over any already heard.
   defp take([], [last, first | middle], _nearness), do: {[], [last, first | middle]}
 
   defp take(left, [last, first | middle] = taken, nearness) do
