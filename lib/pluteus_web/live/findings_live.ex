@@ -1,38 +1,5 @@
 defmodule PluteusWeb.FindingsLive do
-  @moduledoc """
-  What a stage could not do, or would not guess about ([spec-04] §9, [spec-10] §16.1), and
-  the pairs of holdings nobody has decided (spec-03 §8.3).
-
-  Findings belong to the household: one list, and every member sees the same one. Clearing
-  is attributed to whoever cleared it.
-
-  A pair nobody has decided is a card. "Decide how" opens the levels inside it, each said
-  in the words of what the two are and described by what deciding it would do, with the
-  name that survives chosen beside them; "Not the same" decides them distinct, which keeps
-  the pair from being raised again ([spec-05] §8.5). Nothing is chosen until a person
-  chooses it.
-
-  An equation matching performed ([spec-05] §8.4) is a card too, saying what it joined.
-  "Seen" clears the report and leaves the equation standing. "Not right?" opens the same
-  levels with matching's own checked, and whatever is decided there replaces matching's
-  decision exactly (`Pluteus.Dedup.redecide/4`): the two separated again, or joined at
-  another level, or kept under the other name.
-
-  Other findings are grouped by what went wrong and by the stage that raised them, one card
-  per group.
-
-  An episode numbered only by its file name is numbered from it by "Number it", or all of a
-  card's at once, at the season and episode the name gives. One whose place another episode
-  holds stays as it is. Clearing it leaves the episode in its series without a place.
-
-  Files not checked within their interval are one card (spec-03 §5.3). It is not cleared;
-  "Verify now" queues a check for each file. The card is drawn again as each check finishes.
-
-  Files a check found damaged are a card for each outcome: changed since they arrived;
-  changed in a library root's folders without their size or time changing; and not readable
-  at all. Nothing here repairs one (spec-03 §5.4). The card says where each is kept, and
-  "Check again" checks it once more.
-  """
+  @moduledoc "The findings, undecided pairs and equations surface."
 
   use PluteusWeb, :surface
 
@@ -61,7 +28,6 @@ defmodule PluteusWeb.FindingsLive do
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
 
-  # An episode its file name alone numbers: a person numbers it from the name, or clears it.
   @numbered_by_name "numbered_only_by_file_name"
 
   @impl Phoenix.LiveView
@@ -83,7 +49,6 @@ defmodule PluteusWeb.FindingsLive do
      |> gathered()}
   end
 
-  # A pair given in the params opens its levels.
   @impl Phoenix.LiveView
   def handle_params(%{"pair" => id}, _uri, socket) do
     card = card!(socket, id)
@@ -94,13 +59,9 @@ defmodule PluteusWeb.FindingsLive do
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
-  # A check finishing changes what the household knows of a file, whichever it was.
   @impl Phoenix.LiveView
   def handle_info({:checked, _asset}, socket), do: {:noreply, gathered(socket)}
 
-  # The §5.2 states in their two groups, each with its A.8.8 marker. Marker names are built
-  # here rather than in a template: a glyph name assembled at render time is missing from the
-  # stylesheet build and has no rule (A.9.5). *Held* comes first and has no marker (A.8.8).
   defp vocabulary do
     markers =
       Map.new(Glyphs.markers(), fn {state, _contour, _field, _mark} ->
@@ -131,7 +92,6 @@ defmodule PluteusWeb.FindingsLive do
     end
   end
 
-  # Clears every finding in the group in one transaction, so a failure part way clears none.
   def handle_event("clear-group", %{"key" => key}, socket) do
     group =
       Enum.find(socket.assigns.groups, &(&1.key == key)) ||
@@ -174,8 +134,6 @@ defmodule PluteusWeb.FindingsLive do
     end
   end
 
-  # Each episode is numbered on its own: one whose place another holds stays as it is, and
-  # the rest are numbered.
   def handle_event("number-group-from-names", %{"key" => key}, socket) do
     group =
       Enum.find(socket.assigns.groups, &(&1.key == key and numbered_by_name?(&1.kind))) ||
@@ -197,8 +155,6 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> numbered_shown(numbered, taken)}
   end
 
-  # Queues a check for each file not already being checked. The worker runs one check per
-  # file at a time.
   def handle_event("verify-now", _params, %{assigns: %{unverified: %{to_check: []}}}),
     do: raise(ArgumentError, "every file this surface names is being checked already")
 
@@ -211,7 +167,6 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
 
-  # Checks again the files of a damage outcome this surface shows, except any already waiting.
   def handle_event("check-again", %{"kind" => kind}, socket) do
     damage =
       Enum.find(socket.assigns.damaged, &(Atom.to_string(&1.kind) == kind)) ||
@@ -229,7 +184,6 @@ defmodule PluteusWeb.FindingsLive do
     end
   end
 
-  # Clears an equation's report; the equation stands.
   def handle_event("seen", %{"id" => id}, socket) do
     %{finding: finding} = equation!(socket, id)
     {:ok, _cleared} = Ingest.clear_finding(finding.id, socket.assigns.principal_id)
@@ -237,8 +191,6 @@ defmodule PluteusWeb.FindingsLive do
     {:noreply, socket |> gathered() |> assign(:announcement, "Cleared.")}
   end
 
-  # Opens the levels with nothing chosen for a pair, and with matching's decision chosen for an
-  # equation (`PluteusWeb.Deciding.open/2`).
   def handle_event("decide-how", %{"id" => id}, socket) do
     card = card!(socket, id)
     principal = socket.assigns.principal_id
@@ -267,7 +219,6 @@ defmodule PluteusWeb.FindingsLive do
      end)}
   end
 
-  # Clears an equation's report when its decision is made.
   def handle_event("decide", %{"pair" => id} = params, socket) do
     card = card!(socket, id)
     principal = socket.assigns.principal_id
@@ -284,7 +235,6 @@ defmodule PluteusWeb.FindingsLive do
     socket |> card!(id) |> Deciding.distinct(socket.assigns.principal_id) |> decided(socket, id)
   end
 
-  # Removes the card's decision panel and shows what the decision did.
   defp decided({:ok, notice}, socket, id) do
     {:noreply,
      socket
@@ -313,7 +263,6 @@ defmodule PluteusWeb.FindingsLive do
 
   defp numbered_by_name?(kind), do: kind == @numbered_by_name
 
-  # The episode a finding offers a place to, as this surface names and links it.
   defp numbered_holding(socket, finding) do
     %{each: each} = Enum.find(socket.assigns.groups, &numbered_by_name?(&1.kind))
     [{:holding, work}] = Map.fetch!(each, finding.id)
@@ -334,7 +283,6 @@ defmodule PluteusWeb.FindingsLive do
     equated_pairs =
       Map.new(Repo.all(from c in Candidate, where: c.id in ^equated_ids), &{&1.id, &1})
 
-    # The cards for every pair and equation are built in one call.
     cards =
       (undecided ++ Enum.map(equated_ids, &Map.fetch!(equated_pairs, &1)))
       |> Pairs.cards(profile)
@@ -369,10 +317,6 @@ defmodule PluteusWeb.FindingsLive do
     )
   end
 
-  # The files whose latest check found them damaged, one card per outcome: each with the
-  # holding it belongs to, where it is kept, and whether a check is already waiting for it.
-  # The rewritten outcome is a mismatched file in a library root, whose size and modification
-  # time are as recorded (spec-03 §5.4).
   defp damaged do
     found = Assets.findings()
     held = found |> Enum.map(& &1.digital_item_id) |> Enum.uniq() |> Affects.items()
@@ -397,8 +341,6 @@ defmodule PluteusWeb.FindingsLive do
 
   defp damage_kind(%{outcome: :unreadable}), do: :unreadable
 
-  # The files not checked within their interval: what they belong to, how long the
-  # longest overdue has been, and which of them a check is already waiting or running for.
   defp unverified do
     now = DateTime.utc_now()
     overdue = Assets.overdue(now)
@@ -417,8 +359,6 @@ defmodule PluteusWeb.FindingsLive do
     }
   end
 
-  # Findings are newest first within a group, and groups are largest first. A group is one kind
-  # at one stage.
   defp grouped(findings, affects) do
     findings
     |> Enum.group_by(&{&1.stage, &1.kind})
@@ -439,7 +379,6 @@ defmodule PluteusWeb.FindingsLive do
     |> Enum.sort_by(& &1.count, :desc)
   end
 
-  # The name and address of every holding a finding affects, resolved in one pass.
   defp holdings(affected_lists, profile) do
     works =
       for affected <- affected_lists, {:holding, work} <- affected, uniq: true, do: work
@@ -539,7 +478,6 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # The line beneath the heading says what the page holds, each kind counted in words.
   defp outstanding([], [], [], 0, 0), do: "Nothing outstanding"
 
   defp outstanding(pairs, equations, findings, damaged, unverified) do
@@ -566,7 +504,6 @@ defmodule PluteusWeb.FindingsLive do
   attr :deciding, :map, default: nil
   attr :principal_name, :any, required: true
 
-  # One card for an undecided pair or an equation. An open card has the strong border.
   defp pair(assigns) do
     assigns = assign(assigns, :equation?, not is_nil(assigns.card.candidate.decision))
 
@@ -708,8 +645,6 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # The §5.2 states with their A.8.8 markers. *Held* has none; its row keeps the marker's width
-  # empty.
   attr :states, :list, required: true
 
   defp vocabulary(assigns) do
@@ -746,12 +681,8 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # The number of affected holdings a group card names before the rest are behind one control.
   @named 5
 
-  # A.9.3 finding card: what was attempted, what happened, what it affects and what may be
-  # done. One card per kind at a stage; each finding stays reachable beneath it, with what was
-  # recorded.
   attr :group, :map, required: true
   attr :holdings, :map, required: true
 
@@ -860,8 +791,6 @@ defmodule PluteusWeb.FindingsLive do
   defp times(1), do: "finding"
   defp times(_many), do: "findings"
 
-  # A.9.3 finding for files not checked within their interval. Not checked is not damaged
-  # (§16.3), so it carries the overdue glyph rather than the warning triangle.
   attr :unverified, :map, required: true
   attr :holdings, :map, required: true
 
@@ -963,7 +892,6 @@ defmodule PluteusWeb.FindingsLive do
   defp unverified_happened(%{files: files}),
     do: "#{Words.capitalized(Words.number(files))} files past their interval"
 
-  # The holdings counted, and how long the longest overdue has gone past its date.
   defp unverified_affects(held, days) do
     case Enum.reject(
            [held > 0 && "#{held} #{holdings_word(held)}", days && overdue_said(days)],
@@ -988,9 +916,6 @@ defmodule PluteusWeb.FindingsLive do
   defp checking_said(checking, files),
     do: "Checking #{Words.number(checking)} of #{Words.number(files)}"
 
-  # A.9.3 finding for files a check found damaged, one card per outcome. Each file is named by
-  # its holding and by where it is kept (spec-03 §5.4); nothing here writes over it. Damage
-  # carries the error glyph and hue.
   attr :damage, :map, required: true
   attr :holdings, :map, required: true
 
@@ -1168,8 +1093,6 @@ defmodule PluteusWeb.FindingsLive do
   defp number_all(1), do: "Number it"
   defp number_all(count), do: "Number all #{Words.number(count)} from their file names"
 
-  # What numbering a card's episodes did, shown where a decision's outcome is shown; where
-  # none was numbered, shown as the error it is.
   defp numbered_shown(socket, 0, taken) do
     said = left_unnumbered(taken)
     socket |> put_flash(:error, said) |> assign(:announcement, said)
@@ -1200,8 +1123,6 @@ defmodule PluteusWeb.FindingsLive do
   defp episode_named(%{"season" => season, "episode" => episode}),
     do: "season #{season}, episode #{episode}"
 
-  # What a finding is about, said as the thing a person recognises: a holding by its name,
-  # leading to it, and anything nothing holds said as what it is.
   attr :affected, :any, required: true
   attr :holdings, :map, required: true
 
@@ -1330,22 +1251,16 @@ defmodule PluteusWeb.FindingsLive do
     """
   end
 
-  # What playing a recording through found ([spec-04] §5.4): the two lengths, where its sound
-  # is if the file does not lead to it, what its bytes show, and what the decoder complained
-  # of.
   @played_through ~w(recording_cut_short recording_partly_unwritten recording_sound_misplaced)
 
   defp played_through?(%Finding{kind: kind}), do: kind in @played_through
 
-  # These kinds carry what their file's bytes show under `bytes`. Others carry a count of
-  # bytes under the same name, which is said with the rest of the detail.
   defp examined_bytes(%Finding{kind: kind, detail: detail})
        when kind == "undecodable" or kind in @played_through,
        do: detail["bytes"]
 
   defp examined_bytes(%Finding{}), do: nil
 
-  # The detail nothing else on the card says.
   defp detail_beside(%Finding{kind: "undecodable", detail: detail}),
     do: Map.delete(detail, "bytes")
 
@@ -1391,7 +1306,6 @@ defmodule PluteusWeb.FindingsLive do
 
   attr :bytes, :map, required: true
 
-  # What a file shows in its own bytes ([spec-04] §9).
   defp bytes_shown(assigns) do
     ~H"""
     <dl data-bytes class="flex flex-col gap-0.5">
