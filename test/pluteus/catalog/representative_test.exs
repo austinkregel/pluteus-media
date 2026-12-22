@@ -1,11 +1,5 @@
 defmodule Pluteus.Catalog.RepresentativeTest do
-  @moduledoc """
-  spec-01 §6.5: what a work is taken to be inherently, what an expression is, and the
-  promotion LRM §5.6 grounds.
-
-  The attributes order competing expressions and do nothing else. An attribute the work's
-  type does not name cannot be stored. The promotion's condition is checked.
-  """
+  @moduledoc "The representative attributes of works and expressions, and the promotion from one to the other."
 
   use Pluteus.DataCase, async: true
 
@@ -79,8 +73,6 @@ defmodule Pluteus.Catalog.RepresentativeTest do
     end
 
     test "a second expression stops it" do
-      # A container carrying two audio languages is placed like this, so the commonest
-      # multi-expression holding a household has is one the promotion must not touch.
       %{work: work, expression: expression, manifestation: manifestation} = a_film()
       {:ok, _described} = Representative.describe(expression.id, %{"aspect_ratio" => 1.78})
 
