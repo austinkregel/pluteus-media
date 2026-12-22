@@ -1,18 +1,5 @@
 defmodule Pluteus.Ingest.Credits do
-  @moduledoc """
-  Credits: who a release says made it, and the artists they name (spec-04
-  §6.4).
-
-  Placement records credits as the tags state them. Every credit names an artist from the
-  moment it is placed: one per MusicBrainz artist identifier, or one per name for a credit
-  with no identifier. Each artist is created where none exists and is credited as creator
-  of the credit's work.
-
-  The resolve stage runs on a schedule, outside placement's transaction. It asks
-  MusicBrainz the type of each artist with an identifier and narrows the artist: Person
-  becomes a person; Group, Orchestra and Choir become collective agents. Character and
-  Other remain artists, as does an artist with no identifier.
-  """
+  @moduledoc "Credits: who a release says made it, and the artists they name."
 
   import Ecto.Query, only: [from: 2]
 
@@ -40,22 +27,9 @@ defmodule Pluteus.Ingest.Credits do
   }
   @attempts 3
 
-  # The separator Picard writes into its structured fields (`artists` and the identifier
-  # fields), whatever the container.
   @structured ";"
 
-  @doc """
-  The credits a track's tags make, as `{name, musicbrainz_id}` in order, for a
-  role: `:artist` from `artists` or else `artist`, paired with
-  `musicbrainz_artistid`; `:album_artist` from `album_artist`, paired with
-  `musicbrainz_albumartistid`.
-
-  Identifiers pair with names by position only where every identifier is one
-  and the counts agree; otherwise none is paired.
-
-  `separator` is the container's, from `Pluteus.Ingest.Registry.tag_separator/1`, and
-  applies to the display fields alone. A nil separator takes the field whole.
-  """
+  @doc "The credits a track's tags make, as {name, musicbrainz_id} in order, for a role."
   @spec from_tags(map(), :artist | :album_artist, String.t() | nil) ::
           [{String.t(), Ecto.UUID.t() | nil}]
   def from_tags(tags, role, separator \\ nil)
@@ -79,14 +53,7 @@ defmodule Pluteus.Ingest.Credits do
     pair(names, values(tags["musicbrainz_albumartistid"], @structured))
   end
 
-  @doc """
-  The names the first of these tags carries, as credits naming no identifier.
-
-  Credits read this way carry no MusicBrainz identifier. Matching may later link the name
-  to an artist.
-
-  `separator` is the container's, not the field's.
-  """
+  @doc "The names the first of these tags carries, as credits naming no identifier."
   @spec named_by(map(), [String.t()], String.t() | nil) :: [{String.t(), nil}]
   def named_by(tags, tag_names, separator \\ nil) do
     tags |> Streams.first(tag_names) |> values(separator) |> Enum.map(&{&1, nil})
@@ -94,7 +61,6 @@ defmodule Pluteus.Ingest.Credits do
 
   defp values(nil, _separator), do: []
 
-  # With no separator, the whole field is one value, commas included.
   defp values(value, nil), do: trimmed([value])
 
   defp values(value, separator), do: value |> String.split(separator) |> trimmed()
@@ -110,14 +76,7 @@ defmodule Pluteus.Ingest.Credits do
     end
   end
 
-  @doc """
-  Records a res's credits in a role, with automatic provenance, each naming
-  the artist it credits. Runs inside placement's transaction and reaches
-  nothing outside the database.
-
-  The subject is `{:work, id}` or `{:expression, id}`. A credit on a work names its
-  creators; a credit on an expression names its narrators (spec-04 §6.9).
-  """
+  @doc "Records a res's credits in a role, with automatic provenance, each naming the artist it credits."
   @spec record({:work | :expression, Ecto.UUID.t()}, atom(), [
           {String.t(), Ecto.UUID.t() | nil}
         ]) :: :ok
@@ -154,19 +113,14 @@ defmodule Pluteus.Ingest.Credits do
   defp subject({:work, work_id}), do: %{work_id: work_id}
   defp subject({:expression, expression_id}), do: %{expression_id: expression_id}
 
-  # A creator relation holds between an agent and a work (LRM-R5). An expression credit
-  # records no creator relation.
   defp creator_of({:work, work_id}, agent_id), do: credit_creator(work_id, agent_id)
   defp creator_of({:expression, _expression_id}, _agent_id), do: :ok
 
-  # A stored credit names a work or an expression.
   defp subject_of(%Credit{work_id: work_id}) when not is_nil(work_id), do: {:work, work_id}
 
   defp subject_of(%Credit{expression_id: expression_id}) when not is_nil(expression_id),
     do: {:expression, expression_id}
 
-  # Artists are taken in key order, so placements naming the same artists in different
-  # orders do not deadlock.
   defp artists_for(credits) do
     credits
     |> Enum.uniq()
@@ -176,17 +130,7 @@ defmodule Pluteus.Ingest.Credits do
     end)
   end
 
-  @doc """
-  The artist a credit names: the one for its MusicBrainz artist identifier, or
-  the one for its name where it carries none, created where none exists.
-
-  An artist keyed by identifier and an artist keyed by name are separate artists, even
-  where the names agree. Matching or a person links them. A key whose artist has been
-  recycled or purged names a new one.
-
-  A created artist takes the provenance given. Placement uses `:automatic`. `:local` is
-  for a name a member typed.
-  """
+  @doc "The artist a credit names, created where none exists."
   @spec artist_for(String.t(), Ecto.UUID.t() | nil, :automatic | :local) :: Res.t()
   def artist_for(name, musicbrainz_id, provenance \\ :automatic) do
     name = normalize(name)
@@ -199,8 +143,6 @@ defmodule Pluteus.Ingest.Credits do
         conflict_target: :key
       )
 
-    # The row lock is held until the transaction ends. It is taken on this read, since a
-    # conflicting insert takes no lock, and before `create_artist/3` updates the row.
     existing = Repo.one!(from k in ArtistKey, where: k.key == ^key, lock: "FOR UPDATE")
 
     if inserted == 0 and live?(existing.artist_id),
@@ -234,14 +176,7 @@ defmodule Pluteus.Ingest.Credits do
     artist
   end
 
-  @doc """
-  Brings a work's creators (LRM-R5) into line with the credits on it in force.
-
-  Placement makes each agent that a work's tags credit a creator of the work. When a
-  member's correction outranks a credit, an agent whose credits are all outranked stops
-  being a creator, and an agent the member credits becomes one. A creator that no credit
-  on the work names is left unchanged.
-  """
+  @doc "Brings a work's creators into line with the credits on it in force."
   @spec creators_in_force(Ecto.UUID.t()) :: :ok
   def creators_in_force(work_id) do
     in_force =
@@ -276,9 +211,7 @@ defmodule Pluteus.Ingest.Credits do
     unless credited, do: {:ok, _} = Catalog.credit_creator(work_id, agent_id)
   end
 
-  @doc """
-  The credits about one res, whether they name it as a work or as an expression.
-  """
+  @doc "The credits about one res, whether they name it as a work or as an expression."
   @spec credits_of(Ecto.UUID.t()) :: [Credit.t()]
   def credits_of(res_id) do
     Repo.all(
@@ -288,26 +221,13 @@ defmodule Pluteus.Ingest.Credits do
     )
   end
 
-  @doc """
-  One pass of the resolve stage: an artist for every credit that has none, and
-  a MusicBrainz lookup narrowing each artist whose identifier it answers for.
-
-  Options:
-
-    * `:client` — the module that asks MusicBrainz; the real one unless given.
-    * `:interval_ms` — the pause between two requests, one second unless given.
-      MusicBrainz allows one request per second.
-
-  Returns `{:error, :no_contact_configured}`, and asks nothing, where the real
-  client is to be used and no contact is configured.
-  """
+  @doc "One pass of the resolve stage: an artist for each credit, and a MusicBrainz lookup of each."
   @spec resolve_due(keyword()) ::
           {:ok, [{Ecto.UUID.t(), atom()}]} | {:error, :no_contact_configured}
   def resolve_due(opts \\ []) do
     client = Keyword.get(opts, :client, MusicBrainz)
     interval = Keyword.get(opts, :interval_ms, 1_000)
 
-    # Naming needs no MusicBrainz contact, so it runs when no contact is configured.
     name_unnamed()
 
     if client == MusicBrainz and is_nil(MusicBrainz.contact()) do
@@ -324,8 +244,6 @@ defmodule Pluteus.Ingest.Credits do
     end
   end
 
-  # A credit with no artist is given the artist its identifier or name calls for, by the
-  # rule placement uses.
   defp name_unnamed do
     unnamed = Repo.all(from c in Credit, where: is_nil(c.agent_id), order_by: c.id)
 
@@ -342,8 +260,6 @@ defmodule Pluteus.Ingest.Credits do
     end)
   end
 
-  # Identifiers carried by a credit whose artist is still an artist, that
-  # MusicBrainz has not yet answered for, and that no open finding holds back.
   defp due_identifiers do
     answered =
       from a in MusicBrainzArtist, where: not is_nil(a.looked_up_at), select: a.musicbrainz_id
@@ -364,7 +280,6 @@ defmodule Pluteus.Ingest.Credits do
     )
   end
 
-  # Each request after the first waits the interval.
   defp look_up_in_turn(0, _interval, client, musicbrainz_id), do: look_up(client, musicbrainz_id)
 
   defp look_up_in_turn(_index, interval, client, musicbrainz_id) do
@@ -410,8 +325,6 @@ defmodule Pluteus.Ingest.Credits do
     end
   end
 
-  # A type with no agent kind (Character, Other) leaves the artist as an artist. Narrowing
-  # keeps the artist's identifier, so credits and creator relations follow it.
   defp narrow(nil, _artist_id), do: :stays_an_artist
 
   defp narrow(kind, artist_id) do
