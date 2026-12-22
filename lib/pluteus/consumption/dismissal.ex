@@ -1,7 +1,5 @@
 defmodule Pluteus.Consumption.Dismissal do
-  @moduledoc """
-  That a principal dismissed a res from its Continue list, and when.
-  """
+  @moduledoc "A res a principal dismissed from its Continue list, and when."
 
   use Ecto.Schema
 
