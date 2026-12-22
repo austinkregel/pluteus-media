@@ -1,30 +1,15 @@
 defmodule Pluteus.Presentation.Cues do
-  @moduledoc """
-  Converts an Advanced SubStation Alpha script to WebVTT ([spec-10] §11.5).
-
-  Keeps the text, the timing, the placement, and bold, italic and underline. Drops faces,
-  sizes and colours, which are the person's own setting (§17.4), and drops drawings, hidden
-  text and comments.
-
-  A line repeated while it is still showing is one cue, placed where it was first put, and
-  a line typeset in pieces is one cue (`Pluteus.Presentation.Cues.Lettering`). A line that
-  moves is placed where it ends, or where it starts if it stands there for more than half
-  its time. Text at a point that shows for under a fifth of a second is dropped.
-  """
+  @moduledoc "Converts an Advanced SubStation Alpha script to WebVTT."
 
   alias Pluteus.Presentation.Cues.Lettering
 
-  # PlayResX and PlayResY where the script states neither.
   @picture {384, 288}
 
-  # The milliseconds text at a point has to show for.
   @read 200
 
   @unstyled %{italic: false, underline: false, align: 2, size: 18.0, left: 0.0, right: 0.0}
 
-  @doc """
-  The script as a WebVTT file and the number of cues in it, or what could not be read.
-  """
+  @doc "The script as a WebVTT file and the number of cues in it, or what could not be read."
   @spec webvtt(String.t()) ::
           {:ok, %{text: String.t(), cues: non_neg_integer()}} | {:error, String.t()}
   def webvtt(script) do
@@ -46,8 +31,6 @@ defmodule Pluteus.Presentation.Cues do
   catch
     {:unreadable, what} -> {:error, what}
   end
-
-  # --- The script ------------------------------------------------------------------
 
   defp read(script) do
     script
@@ -105,15 +88,12 @@ defmodule Pluteus.Presentation.Cues do
   defp unstarred(nil), do: unreadable("a line with no style name")
   defp unstarred(name), do: name |> String.trim() |> String.trim_leading("*")
 
-  # True is written as -1 or as 1.
   defp set?(value), do: value != nil and String.trim(value) not in ["0", ""]
 
   defp alignment("[v4 styles]", legacy), do: numpad(legacy)
   defp alignment("[v4+ styles]", align) when align in 1..9, do: align
   defp alignment(_section, align), do: unreadable("alignment #{align}")
 
-  # Legacy alignments are 1 to 3 along the bottom, 5 to 7 along the top and 9 to 11 across
-  # the middle.
   defp numpad(legacy) when legacy in 1..3, do: legacy
   defp numpad(legacy) when legacy in 5..7, do: legacy + 2
   defp numpad(legacy) when legacy in 9..11, do: legacy - 5
@@ -124,7 +104,6 @@ defmodule Pluteus.Presentation.Cues do
   defp picture(nil, height), do: {height * 4 / 3, height}
   defp picture(width, height), do: {width, height}
 
-  # Zero states no size.
   defp extent(value) do
     case whole(value) do
       0 -> nil
@@ -146,8 +125,6 @@ defmodule Pluteus.Presentation.Cues do
 
   @spec unreadable(String.t()) :: no_return()
   defp unreadable(what), do: throw({:unreadable, what})
-
-  # --- One line of it --------------------------------------------------------------
 
   defp cue(event, read) do
     style = styled(read.styles, event["Style"])
@@ -199,18 +176,14 @@ defmodule Pluteus.Presentation.Cues do
 
   defp text({marks, text}), do: {marks, IO.iodata_to_binary(text)}
 
-  # A line that moves is placed where it ends, or where it starts if it stands there for more
-  # than half its time.
   defp resting([x1, y1, _x2, _y2, begins, _ends], lasts) when begins * 2 > lasts, do: {x1, y1}
   defp resting([_x1, _y1, x2, y2 | _times], _lasts), do: {x2, y2}
   defp resting([x, y | _rest], _lasts), do: {x, y}
   defp resting(nil, _lasts), do: nil
 
-  # A style the script does not define is the one named Default.
   defp styled(styles, name),
     do: styles[unstarred(name)] || styles["Default"] || @unstyled
 
-  # A line's margin of zero takes its style's.
   defp margin(own, style) do
     own = number(own)
     if own == 0, do: style, else: own
@@ -227,7 +200,6 @@ defmodule Pluteus.Presentation.Cues do
     end
   end
 
-  # Text in braces is a run of override tags, or a comment where it holds no tag.
   defp said("", state), do: state
   defp said("\\N" <> rest, state), do: said(rest, add(state, "\n"))
   defp said("\\n" <> rest, state), do: said(rest, add(state, " "))
@@ -256,7 +228,6 @@ defmodule Pluteus.Presentation.Cues do
     end
   end
 
-  # The tags inside `\t(…)` are the end of an animation and are not read.
   defp tags(block) do
     ~r/\\([^\\(]*(?:\((?:[^()]|\([^()]*\))*\)?)?)/
     |> Regex.scan(block, capture: :all_but_first)
@@ -286,7 +257,6 @@ defmodule Pluteus.Presentation.Cues do
     end
   end
 
-  # `\b` takes 0, 1 or a weight from 100.
   defp set(["b", weight], state),
     do: %{state | bold: weight == "1" or String.to_integer(weight) > 500}
 
@@ -294,7 +264,6 @@ defmodule Pluteus.Presentation.Cues do
   defp set(["fs", size], state), do: %{state | size: number(size)}
   defp set(["alpha", alpha], state), do: %{state | hidden: String.upcase(alpha) == "FF"}
 
-  # The first placement in a line wins.
   defp set([kind, place], %{align: nil} = state) when kind in ["an", "a"] do
     case {kind, String.to_integer(place)} do
       {"an", place} when place in 1..9 -> %{state | align: place}
@@ -326,10 +295,6 @@ defmodule Pluteus.Presentation.Cues do
     }
   end
 
-  # --- The cue ---------------------------------------------------------------------
-
-  # The lines at a point of their own, those typeset in pieces joined. A cue of several
-  # lines is no piece of one.
   defp lettered(cues, picture) do
     {stacked, placed} = Enum.split_with(cues, &is_map_key(&1, :settings))
     {pieces, blocks} = Enum.split_with(placed, &match?([_only], &1.lines))
@@ -341,7 +306,6 @@ defmodule Pluteus.Presentation.Cues do
     stacked ++ Enum.map(lines ++ blocks, &Map.put(&1, :settings, pointed(&1, picture)))
   end
 
-  # Neighbouring text with the same marks as one run of it.
   defp merged(spans) do
     spans
     |> Enum.chunk_by(&elem(&1, 0))
@@ -350,7 +314,6 @@ defmodule Pluteus.Presentation.Cues do
     end)
   end
 
-  # A blank line ends a WebVTT cue, so blank lines are dropped.
   defp lines(spans) do
     spans
     |> Enum.flat_map(fn {marks, text} ->
@@ -382,8 +345,6 @@ defmodule Pluteus.Presentation.Cues do
     |> String.replace(">", "&gt;")
   end
 
-  # A line with no point of its own is stacked by the player: at the bottom, or at the top
-  # with `line:0`.
   defp stacked(align, {width, _height}, room) do
     along =
       case rem(align - 1, 3) do
@@ -399,8 +360,6 @@ defmodule Pluteus.Presentation.Cues do
     end
   end
 
-  # WebVTT places a cue by its top edge, so a line aligned to its bottom or middle is raised
-  # by its height.
   defp top(y, align, height) do
     case div(align - 1, 3) do
       0 -> y - height
@@ -417,15 +376,12 @@ defmodule Pluteus.Presentation.Cues do
     :erlang.float_to_binary(of, [:compact, decimals: 2]) <> "%"
   end
 
-  # Takes the cues in order of when each begins.
   defp joined(cues) do
     {held, _last} = Enum.reduce(cues, {%{}, %{}}, &join/2)
 
     held |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1))
   end
 
-  # `held` is each cue kept, by its place in the file, and `last` the place of the latest
-  # cue with each text.
   defp join(cue, {held, last}) do
     at = last[cue.lines]
 
