@@ -1,5 +1,4 @@
 {
-  "description": "The languages a file may name ([spec-10] §17.4), from the ISO 639-2 code list the Library of Congress publishes. `tag` is the subtag BCP 47 uses, `codes` are the three-letter codes a container may carry for it, and `name` is its English name.",
   "source": "https://www.loc.gov/standards/iso639-2/ISO-639-2_utf-8.txt",
   "languages": [
     {
