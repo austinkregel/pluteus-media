@@ -1,51 +1,19 @@
 defmodule Pluteus.Proxy do
-  @moduledoc """
-  The authenticating proxy, for a browser driven by a test.
-
-  Pluteus runs no login flow. It reads the identity a reverse proxy has established and
-  reads it only from a request that also carries a secret the proxy injects and a browser
-  cannot — so a surface is unreachable without something in front of it doing that job.
-  `nginx/dev.conf` is that something in development, and this is it for a test.
-
-  It asserts an identity the way the development proxy does, by setting the two headers
-  `PluteusWeb.ForwardAuth` reads, and the application is unchanged: no test-env branch in
-  `lib/`, no config a deployment could set to the same effect. What reaches the endpoint is
-  indistinguishable from what reaches it in production.
-
-  ## Wiring
-
-  `nginx` runs in its own container and reaches the application as `app`, a name the test
-  container does not have. The browser, its driver and this plug are all inside the test
-  container. The plug sits in front of the endpoint's own pipeline, served by one listener.
-  Requests are not re-issued, so the live socket upgrades on the only connection there is.
-
-  ## Who it says you are
-
-  The same cookie the development proxy reads, so a test choosing a principal does it the
-  way a person does in a browser. A request that names nobody is the default subject.
-  """
+  @moduledoc "The authenticating proxy, for a browser driven by a test."
 
   @behaviour Plug
 
   @subject_cookie "pluteus_dev_subject"
 
-  @doc """
-  The subject asserted for a request that names none.
-  """
+  @doc "The subject asserted for a request that names none."
   @spec default_subject() :: String.t()
   def default_subject, do: "browser@household.test"
 
-  @doc """
-  The cookie a request sets to be somebody else.
-  """
+  @doc "The cookie a request sets to be somebody else."
   @spec subject_cookie() :: String.t()
   def subject_cookie, do: @subject_cookie
 
-  @doc """
-  The port this answers on, which is the endpoint's own configured one — it serves that
-  endpoint and the endpoint runs no listener of its own, so there is nothing to collide
-  with.
-  """
+  @doc "The port the endpoint's configuration names."
   @spec port() :: pos_integer()
   def port do
     :pluteus
@@ -54,9 +22,7 @@ defmodule Pluteus.Proxy do
     |> Keyword.fetch!(:port)
   end
 
-  @doc """
-  Where a browser reaches the interface.
-  """
+  @doc "Where a browser reaches the interface."
   @spec url(String.t()) :: String.t()
   def url(path \\ "/"), do: "http://127.0.0.1:#{port()}#{path}"
 
@@ -69,8 +35,6 @@ defmodule Pluteus.Proxy do
     conn = Plug.Conn.fetch_cookies(conn)
 
     conn
-    # Set rather than added: a header a browser sent under the same name is replaced, and
-    # never arrives twice. The deployment reads two as no identity at all.
     |> Plug.Conn.put_req_header(
       Keyword.fetch!(config, :secret_header),
       Keyword.fetch!(config, :secret)
