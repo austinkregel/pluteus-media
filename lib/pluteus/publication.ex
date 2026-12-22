@@ -1,49 +1,24 @@
 defmodule Pluteus.Publication do
-  @moduledoc """
-  An EPUB's text, in the order the publication reads in ([spec-10] §11.5, §12.1).
-
-  A publication of this kind is an archive of documents plus a package document saying
-  which of them are the publication and in what order. So reading one is three reads:
-  the container, which names the package; the package, whose spine is the reading order;
-  and each document the spine names.
-
-  The divisions are the spine's own documents.
-
-  **Every document is somebody else's XML**, so `Pluteus.Xml` governs each parse: nothing
-  a document names is opened, an entity is not expanded into more than it is, and each
-  read is bounded in bytes and in time. A document that is not well-formed is refused,
-  naming the entry.
-  """
+  @moduledoc "An EPUB's text, in the order the publication reads in."
 
   alias Pluteus.Archive
   alias Pluteus.Storage
   alias Pluteus.Xml
 
-  # The EPUB `mimetype` entry is first in the archive and stored uncompressed. Its content
-  # begins where the local file header's stated name and extra-field lengths place it.
   @signature "application/epub+zip"
   @name "mimetype"
 
-  # The bytes read from the archive's head.
   @head 1_024
 
   @container "META-INF/container.xml"
 
-  # Container and package documents are small. Documents of the publication are prose.
   @structure 2_000_000
   @content 16_000_000
 
-  @typedoc """
-  Why a publication could not be read: the archive would not open, the entry a document
-  named is not in it, or a document would not parse — each naming what it was reading.
-  """
+  @typedoc "Why a publication could not be read."
   @type refusal :: {:no_entry, String.t()} | {:unreadable, String.t(), term()}
 
-  @doc """
-  Whether the bytes at a location are a publication of this kind.
-
-  Read from the archive's head, not its name (spec-04 §4.5).
-  """
+  @doc "Whether the bytes at a location are a publication of this kind."
   @spec publication?(String.t()) :: boolean()
   def publication?(location) do
     case Storage.leading(location, @head) do
@@ -65,9 +40,7 @@ defmodule Pluteus.Publication do
     end
   end
 
-  @doc """
-  The publication's documents, in reading order, as text.
-  """
+  @doc "The publication's documents, in reading order, as text."
   @spec divisions(String.t()) :: {:ok, [String.t()]} | {:error, refusal()}
   def divisions(location) do
     with {:ok, package} <- package(location),
@@ -76,20 +49,14 @@ defmodule Pluteus.Publication do
     end
   end
 
-  @typedoc """
-  One identifier a package document states: its value as written, the scheme an EPUB 2
-  package names in its `opf:scheme` attribute, and each `identifier-type` an EPUB 3
-  package refines it with, as the refinement's scheme and value.
-  """
+  @typedoc "One identifier a package document states, with its scheme and types."
   @type stated_identifier :: %{
           value: String.t(),
           scheme: String.t() | nil,
           types: [{String.t() | nil, String.t()}]
         }
 
-  @doc """
-  The identifiers the publication's package document states, in document order.
-  """
+  @doc "The identifiers the publication's package document states, in document order."
   @spec identifiers(String.t()) :: {:ok, [stated_identifier()]} | {:error, refusal()}
   def identifiers(location) do
     with {:ok, package} <- package(location),
@@ -98,11 +65,7 @@ defmodule Pluteus.Publication do
     end
   end
 
-  @doc """
-  The identifiers a package document states when read on its own, such as a `metadata.opf`
-  beside a book. Refused where its root is not a package. `name` names the document in a
-  refusal.
-  """
+  @doc "The identifiers a package document states when read on its own."
   @spec package_identifiers(binary(), String.t()) ::
           {:ok, [stated_identifier()]} | {:error, refusal()}
   def package_identifiers(bytes, name) do
@@ -132,8 +95,6 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # A `dc:identifier`'s text is gathered until it ends. A `meta` refining one names it by
-  # `#id`, and its text is the type.
   defp identifying({:startElement, @dublin_core, ~c"identifier", _qname, attributes}, _, read) do
     open = %{
       kind: :identifier,
@@ -178,7 +139,6 @@ defmodule Pluteus.Publication do
 
   defp identifying(_event, _location, read), do: read
 
-  # The first rootfile named by the container is the package document.
   defp package(location) do
     with {:ok, bytes} <- entry(location, @container, @structure),
          {:ok, named} <- parse(bytes, @container, &rootfile/3, []) do
@@ -196,8 +156,6 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # The spine names items by identifier and the manifest gives each one's href. A spine
-  # identifier the manifest does not carry is refused as `names_no_item`.
   defp ordered(%{items: items, spine: spine}, package) do
     Enum.reduce_while(Enum.reverse(spine), {:ok, []}, fn id, {:ok, so_far} ->
       case Map.fetch(items, id) do
@@ -211,8 +169,6 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # An href is relative to the package document. Its fragment is dropped. The result is
-  # resolved against the archive root, so `..` cannot reach outside the archive.
   defp beside(package, href) do
     path = href |> URI.parse() |> Map.get(:path) |> URI.decode()
 
@@ -245,7 +201,6 @@ defmodule Pluteus.Publication do
     end
   end
 
-  # Each run of prose or of a listing is tidied separately.
   defp assembled(chunks) do
     chunks
     |> Enum.reverse()
@@ -303,15 +258,11 @@ defmodule Pluteus.Publication do
 
   defp package_of(_event, _location, read), do: read
 
-  # Elements whose text is not prose. Counted, so nested ones close correctly.
   @hidden ~w(head script style)
 
-  # Block elements end a passage of prose, and a blank line is written where one ends. An
-  # inline element does not end it. A `br` is a line break within a passage.
   @ends_a_line ~w(p div li h1 h2 h3 h4 h5 h6 tr blockquote pre figcaption
                   td th section article dd dt caption)
 
-  # Text inside `pre` is kept as written.
   @verbatim "pre"
 
   defp written({:startElement, _uri, name, _qname, _attributes}, _location, state) do
@@ -343,14 +294,11 @@ defmodule Pluteus.Publication do
   defp written({:characters, written}, _location, %{skipping: 0} = state),
     do: push(state, as_written(state, written))
 
-  # Whitespace between elements is text, which the parser reports separately.
   defp written({:ignorableWhitespace, written}, _location, %{skipping: 0} = state),
     do: push(state, as_written(state, written))
 
   defp written(_event, _location, state), do: state
 
-  # In prose, a run of space, tab, line feed, carriage return or form feed is one space. A
-  # no-break space is kept. In a listing every character is kept.
   defp as_written(%{verbatim: 0}, written),
     do: String.replace(to_string(written), ~r/[ \t\n\r\f]+/, " ")
 
@@ -361,8 +309,6 @@ defmodule Pluteus.Publication do
 
   defp push(state, written), do: %{state | text: [{:verbatim, written} | state.text]}
 
-  # Spaces around a line break are dropped, and a run of blank lines becomes one paragraph
-  # break. Listings are not collapsed.
   defp tidied(text, :verbatim), do: String.normalize(text, :nfc)
 
   defp tidied(text, :flowed) do
@@ -375,8 +321,6 @@ defmodule Pluteus.Publication do
 
   defp folded(name), do: name |> to_string() |> String.downcase()
 
-  # xmerl states an attribute as its namespace, its prefix, its name and its value, each
-  # as a charlist.
   defp attribute(attributes, wanted) do
     Enum.find_value(attributes, fn {_uri, _prefix, name, value} ->
       folded(name) == wanted and to_string(value)
