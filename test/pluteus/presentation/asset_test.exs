@@ -1,8 +1,5 @@
 defmodule Pluteus.Presentation.AssetTest do
-  @moduledoc """
-  The presentation asset store ([spec-10] §11.1 and §11.6): what a row asserts,
-  where its bytes lie, and that purging a holding takes its derivatives with it.
-  """
+  @moduledoc "The presentation asset store: what a row asserts, where its bytes lie, and what purging takes with it."
 
   use Pluteus.DataCase, async: true
 
@@ -229,7 +226,7 @@ defmodule Pluteus.Presentation.AssetTest do
     end
   end
 
-  describe "discarding takes the row and the bytes" do
+  describe "spec-10 §11.6 discarding takes the row and the bytes" do
     test "one artefact goes", context do
       recorded = record!(context)
 
