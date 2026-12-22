@@ -67,11 +67,14 @@ why is a fact about the holding or the setting â€” "The audio is in English." â€
 and not a sentence about what the interface did.
 
 The Pluteus prototype canvas, https://claude.ai/artifact/JhYiEUSwmVZ7VHaKycA1VW,
-is the reference for page text. Its boards' visible text is the voice. Its
-sticky notes and the HTML comments inside its boards are design rationale: a
-page sentence that restates one is the violation above, however accurate. The
-Homelab-in-a-box canvas, https://claude.ai/artifact/HZmbL91C6ZG4eYoto1XfkX, is
-the model of the same voice across a whole product.
+is the reference for page text where this rule leaves a choice open. Its
+boards' visible text is the voice, except where a board sentence breaks this
+rule: the Artist board's "Nothing is joined from here." is one, and the rule
+wins. Its sticky notes and the HTML comments inside its boards are design
+rationale: a page sentence that restates one is the violation above, however
+accurate. The Homelab-in-a-box canvas,
+https://claude.ai/artifact/HZmbL91C6ZG4eYoto1XfkX, is the model of the same
+voice across a whole product.
 
 Before finishing a template or a module that composes page text, read each
 sentence a person will see and delete every clause whose subject is the
