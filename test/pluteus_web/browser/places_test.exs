@@ -1,11 +1,5 @@
 defmodule PluteusWeb.Browser.PlacesTest do
-  @moduledoc """
-  [spec-10] §9.2's Places as a browser draws it: the map is the land, and each place of
-  capture is on it where the gazetteer the household holds says it is.
-
-  Asserts the drawing, which rendered markup does not carry: the frame holds land, and a
-  place's marker lies inside the map.
-  """
+  @moduledoc "Places on the map as a browser draws it: the land, and each place of capture on it."
 
   use PluteusWeb.BrowserCase
 
@@ -20,7 +14,7 @@ defmodule PluteusWeb.Browser.PlacesTest do
   @grand_rapids {42.96336, -85.66809}
 
   describe "§9.2. Places, as a map" do
-    test "the land is drawn, and the place of capture is on it inside the map" do
+    test "§9.2 the land is drawn, and the place of capture is on it inside the map" do
       place = captured!()
       browser = open!("/places")
 
@@ -34,9 +28,6 @@ defmodule PluteusWeb.Browser.PlacesTest do
       assert x >= left and x + marker <= left + width, "the marker is off the map's sides"
       assert y >= top and y + marker <= top + height, "the marker is off the map's top or foot"
 
-      # The point at the middle of the marker is land, which a frame around Michigan is
-      # mostly made of; a projection flipped or offset would put it in the sea or off the
-      # outline entirely.
       on_land =
         Browser.evaluate(browser, """
         const svg = document.querySelector("#places-map svg");
@@ -52,7 +43,6 @@ defmodule PluteusWeb.Browser.PlacesTest do
     end
   end
 
-  # A photograph made in Grand Rapids, which the gazetteer places.
   defp captured! do
     {latitude, longitude} = @grand_rapids
 
