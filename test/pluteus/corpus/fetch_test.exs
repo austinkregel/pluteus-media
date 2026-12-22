@@ -1,11 +1,5 @@
 defmodule Pluteus.Corpus.FetchTest do
-  @moduledoc """
-  A corpus file is fetched whole, resumed from where it stopped, and never taken as whole
-  when it is not (spec-05 §5.7).
-
-  Tests run against a real HTTP server on this host. The fetch is tested against what the
-  server answers: honouring a range, ignoring one, answering short.
-  """
+  @moduledoc "Corpus file fetches: whole files, resumed partial files, and refusals of files that are not whole."
 
   use ExUnit.Case, async: true
 
@@ -33,7 +27,6 @@ defmodule Pluteus.Corpus.FetchTest do
       end
     end
 
-    # Honours a range the way a publisher's server does.
     defp serve(conn, "/whole", nil), do: send_resp(conn, 200, @body)
     defp serve(conn, "/whole", from) when from >= byte_size(@body), do: past_the_end(conn)
 
@@ -45,17 +38,14 @@ defmodule Pluteus.Corpus.FetchTest do
       |> send_resp(206, binary_part(@body, from, byte_size(@body) - from))
     end
 
-    # Answers every request with the whole file, whatever range was asked for.
     defp serve(conn, "/ignores-range", _from), do: send_resp(conn, 200, @body)
 
-    # Claims a whole a hundred times longer than what it sends.
     defp serve(conn, "/short", _from) do
       conn
       |> put_resp_header("content-range", "bytes 0-9/#{100 * byte_size(@body)}")
       |> send_resp(206, binary_part(@body, 0, 10))
     end
 
-    # Answers a range starting somewhere other than where it was asked to.
     defp serve(conn, "/elsewhere", _from) do
       conn
       |> put_resp_header("content-range", "bytes 5-9/#{byte_size(@body)}")
@@ -64,7 +54,6 @@ defmodule Pluteus.Corpus.FetchTest do
 
     defp serve(conn, "/missing", _from), do: send_resp(conn, 404, "")
 
-    # A file announcing a header of its publisher's own beside its length and date.
     defp serve(conn, "/announced", _from) do
       conn
       |> put_resp_header("last-modified", "Tue, 24 Nov 2026 00:48:21 GMT")
@@ -72,7 +61,6 @@ defmodule Pluteus.Corpus.FetchTest do
       |> send_resp(200, @body)
     end
 
-    # A fixed address naming the newest snapshot by redirecting to it.
     defp serve(conn, "/latest", _from) do
       conn
       |> put_resp_header("location", "https://elsewhere.example/item_2026-10-31/dump.gz")
@@ -125,8 +113,6 @@ defmodule Pluteus.Corpus.FetchTest do
   end
 
   describe "§5.7. A file served from an object store is digested as its entity tag" do
-    # Amazon S3's tag for an object uploaded in parts: the MD5 of each part's MD5 joined,
-    # a hyphen, and the number of parts.
     defp tag(body, part_size) do
       count = div(byte_size(body) + part_size - 1, part_size)
 
@@ -221,7 +207,6 @@ defmodule Pluteus.Corpus.FetchTest do
       assert {:ok, _arrived} =
                Fetch.file("#{origin}/ignores-range", path, user_agent: "pluteus-test")
 
-      # Appended, the file would be the held part followed by a second whole copy.
       assert File.read!(path) == @body
     end
 
