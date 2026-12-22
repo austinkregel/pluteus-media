@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.PlacementTest do
-  @moduledoc """
-  Placement (spec-04 §6) and the conformance criteria it carries.
-  """
+  @moduledoc "Placement: a file becomes a holding, identified and placed in the catalogue."
 
   use Pluteus.DataCase, async: true
 
@@ -91,12 +89,10 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Repo.get!(Asset, photo.id).verification_interval_seconds == configured.image
     end
 
-    test "the probe's reading becomes a derived annotation on the asset it read",
+    test "spec-04 §6.1 the probe's reading becomes a derived annotation on the asset it read",
          %{inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1))})
 
-      # §6.1. The asset takes the acquisition's identifier, so the probe's input is the
-      # acquisition's own id (spec-02 §4.1).
       assert [%{body_type: "probe", body: body, derivation_id: derivation_id}] =
                Annotations.current_on(track.id)
 
@@ -138,7 +134,6 @@ defmodule Pluteus.Ingest.PlacementTest do
           derivation_id: derivation.id
         })
 
-      # Both readings are ffprobe's at one version. Each is current over its own input.
       assert [_] = Annotations.current_on(track.id)
       assert [_] = Annotations.current_on(part_two.id)
       assert Annotations.superseded_on(track.id) == []
@@ -174,7 +169,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Catalog.category_of(work_of_release(track), Place.category_scheme()) == "album"
     end
 
-    # The video, audio and image classes decide no category on their own.
     test "a class that means several things decides nothing" do
       assert Registry.category_from_class(:video) == nil
       assert Registry.category_from_class(:audio) == nil
@@ -185,8 +179,8 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Registry.category_from_class(:text) == "document"
     end
 
-    # A holding reaching placement carries a category (§4.3).
-    test "a file nothing states anything about is not taken", %{inbox: inbox} do
+    test "spec-04 §4.3 a file nothing states anything about is not taken",
+         %{inbox: inbox} do
       drop!(inbox, "a day out/clip.mkv", media!(:ffv1))
 
       [id] = inbox |> acquire_settled!(@t0) |> acquired()
@@ -199,13 +193,10 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert File.exists?(Path.join(inbox, "a day out/clip.mkv"))
 
-      # Each pass looks at it again.
       acquire_settled!(inbox, DateTime.add(@t0, 3_600, :second))
       assert [%{kind: "category_undecided"}] = Ingest.findings_for_acquisition(id)
     end
 
-    # A person answers the finding by putting a document beside the file; the next pass
-    # reads it. Nothing about the bytes is read again.
     test "a document put beside it afterwards is what takes it", %{inbox: inbox} do
       drop!(inbox, "a day out/clip.mkv", media!(:ffv1))
       [id] = inbox |> acquire_settled!(@t0) |> acquired()
@@ -219,7 +210,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       refute File.exists?(Path.join(inbox, "a day out/clip.mkv"))
 
-      # The document answered the finding, which is cleared.
       assert [%{kind: "category_undecided", cleared_at: cleared}] =
                Ingest.findings_for_acquisition(id)
 
@@ -260,7 +250,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "a rule decides only for the broad classes it names", %{inbox: inbox} do
-      # A still image whose genre tag reads Audiobook is a photograph.
       placed = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
 
       assert categories(placed) == %{"photos/holiday/IMG_0001.png" => "photograph"}
@@ -276,8 +265,6 @@ defmodule Pluteus.Ingest.PlacementTest do
   end
 
   describe "the category from a document beside the holding (§6.3)" do
-    # A document as Sonarr writes it beside an episode. The container states no title,
-    # show or number.
     defp episode_document(series, season, episode, name) do
       """
       <details>
@@ -317,13 +304,9 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert names(series_of(episode)) == ["Overlord"]
 
-      # The document states both figures; the season is the stride and the episode sits
-      # within it.
       assert [%{position: 4001}] = Catalog.parts_of(serial_manifestation(episode))
     end
 
-    # A film document is `<details>` with a title, a genre and an overview, and nothing
-    # saying it belongs to a series.
     test "a root written for more than one kind of thing decides by what it carries",
          %{inbox: inbox} do
       film = """
@@ -346,7 +329,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
     test "a document about what the holding belongs to does not say what it is",
          %{inbox: inbox} do
-      # An album document beside a track does not decide the track's category.
       prefix = unique_prefix()
 
       album = """
@@ -366,10 +348,7 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert categories(placed)["#{prefix}/01.flac"] == "music_recording"
     end
 
-    # §4.6 already tells a media manager's document from a release's notes by its root.
-    # The notes state nothing, so nothing does: the file is not taken, and it stays where
-    # the household put it until something says what it is.
-    test "a root the registry does not name states nothing", %{inbox: inbox} do
+    test "spec-04 §4.6 a root the registry does not name states nothing", %{inbox: inbox} do
       prefix = unique_prefix()
 
       drop!(inbox, "#{prefix}/birthday.mkv", media!(:film))
@@ -397,8 +376,6 @@ defmodule Pluteus.Ingest.PlacementTest do
   end
 
   describe "a match file names a show and says which episode each file is (§6.3)" do
-    # A match file: the show's fields, then one line per file naming it by its path relative
-    # to the match file's directory.
     defp match_file(show, episodes) do
       lines =
         for {season, episode, path} <- episodes,
@@ -428,7 +405,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert names(series_of(episode)) == ["King of the Hill"]
     end
 
-    # Both figures are stated; the arrangement is one integer built from them.
     test "the season and the episode together are where it sits", %{inbox: inbox} do
       prefix = unique_prefix()
 
@@ -507,7 +483,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert episode.container_tags["showpremiered"] == "1977-12-01"
     end
 
-    # A match file speaks for the files it names and no others.
     test "a file the match file does not name is not spoken for", %{inbox: inbox} do
       prefix = unique_prefix()
 
@@ -526,12 +501,10 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert [%{category: "television_episode", state: :placed}] =
                Ingest.acquisitions_from("#{prefix}/Season 11/1101 - Named.mkv")
 
-      # Nothing says what the other file is, so it is not taken.
       assert [%{category: nil, state: :recorded}] =
                Ingest.acquisitions_from("#{prefix}/Season 11/1102 - Unnamed.mkv")
     end
 
-    # A line stating a season and no episode states only the season.
     test "a line stating no episode leaves the file unnumbered", %{inbox: inbox} do
       prefix = unique_prefix()
 
@@ -557,7 +530,6 @@ defmodule Pluteus.Ingest.PlacementTest do
   describe "the category from where a household filed a holding (§6.3)" do
     test "a video filed under television is an episode and not a home video",
          %{inbox: inbox} do
-      # The class default for video is a home video; the rip states nothing about itself.
       placed = ingest!(inbox, %{"TV/Pinwheel/Season 01/101 - Pilot.mkv" => media!(:film)})
 
       assert categories(placed) == %{
@@ -575,14 +547,11 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert [%{category: "television_episode"}] =
                Ingest.acquisitions_from("tv/Pinwheel/101 - Pilot.mkv")
 
-      # Nothing else states anything about the second file, so it is not taken.
       assert [%{category: nil, state: :recorded}] =
                Ingest.acquisitions_from("TV Rips/Pinwheel/101 - Pilot.mkv")
     end
 
     test "a rule decides only for the broad classes it names", %{inbox: inbox} do
-      # An image beside the episodes is not an episode: the rule decides only for the classes
-      # it names.
       drop!(inbox, "TV/Pinwheel/the cast.png", media!(:png))
       [id] = inbox |> acquire_settled!(@t0) |> acquired()
 
@@ -875,13 +844,10 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert comic.media_class == :package
       assert Catalog.category_of(work_of(comic), Place.category_scheme()) == "comic_issue"
 
-      # One digital item carrying one asset: the archive itself. No page became a holding of
-      # its own.
       assert [%{id: _asset}] = Catalog.assets_of(comic.digital_item_id)
     end
 
-    test "a page is addressable within the whole", %{inbox: inbox} do
-      # The page reader asks where a page sits in the whole (§12.1).
+    test "§12.1 a page is addressable within the whole", %{inbox: inbox} do
       comic = a_comic(inbox, 3)
       manifestation = manifestation_of(comic)
 
@@ -898,8 +864,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     test "an archive holding something unrenderable names it rather than guessing", %{
       inbox: inbox
     } do
-      # The format is any ZIP, so the entries are the only evidence. An entry no surface can
-      # open means the archive is not a comic; the finding names that entry.
       prefix = unique_prefix()
 
       entries = [{"page-1.png", comic_page(1)}, {"setup.exe", <<0x4D, 0x5A, 0, 0>>}]
@@ -920,7 +884,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "a directory the archive declares is not a page", %{inbox: inbox} do
-      # A directory entry is not a page.
       prefix = unique_prefix()
 
       entries = [
@@ -956,7 +919,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert comic.container_tags["title"] == "The Weight of Water"
       assert comic.container_tags["series"] == "Excitebike Weekly"
 
-      # The name comes from the document, as it would from an audio file's own `title` tag.
       assert names(work_of(comic)) == ["The Weight of Water"]
     end
 
@@ -970,8 +932,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert comic.companion_kind == nil
       assert Catalog.category_of(work_of(comic), Place.category_scheme()) == "comic_issue"
 
-      # One acquisition, one digital item, one asset. A document that described the
-      # container did not become a holding of its own.
       assert [%{id: _asset}] = Catalog.assets_of(comic.digital_item_id)
     end
 
@@ -985,8 +945,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "a document the registry does not name is content", %{inbox: inbox} do
-      # An XML whose root names nothing the registry knows is content, and content no
-      # surface can render leaves the archive unclassified, naming the entry.
       invoice = ~s(<?xml version="1.0"?><invoice><total>3</total></invoice>)
       prefix = unique_prefix()
 
@@ -999,9 +957,7 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert finding.detail["entries"] == ["invoice.xml"]
     end
 
-    test "a document naming a file outside itself is refused, naming it", %{inbox: inbox} do
-      # §11. The finding names the entry and what it reached for, and carries none of what
-      # it read.
+    test "§11 a document naming a file outside itself is refused, naming it", %{inbox: inbox} do
       hostile = """
       <?xml version="1.0"?>
       <!DOCTYPE ComicInfo [ <!ENTITY leak SYSTEM "file:///etc/passwd"> ]>
@@ -1030,9 +986,6 @@ defmodule Pluteus.Ingest.PlacementTest do
            media!(:flac,
              tags:
                Map.merge(
-                 # Tags as a published reading states them: the author in `artist`, with no
-                 # `album_artist`; the narrator in `narratedby`; the book in `album`; the part
-                 # as "n/total".
                  %{
                    "genre" => "Audiobook",
                    "album" => book,
@@ -1056,7 +1009,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     test "the author is on the work and the narrator on the expression", %{inbox: inbox} do
       [reading] = a_reading(inbox, "A Wizard of Earthsea", [%{"track" => "1"}])
 
-      # The work is the text, named by the book.
       assert names(work_of(reading)) == ["A Wizard of Earthsea"]
       assert Catalog.category_of(work_of(reading), Place.category_scheme()) == "audiobook"
 
@@ -1067,9 +1019,7 @@ defmodule Pluteus.Ingest.PlacementTest do
                Credits.credits_of(expression_of(reading))
     end
 
-    test "the narrator is credited on the reading and not on the text", %{inbox: inbox} do
-      # §6.9. The narrator's credit names the expression; the narrator is no creator of the
-      # work.
+    test "§6.9 the narrator is credited on the reading and not on the text", %{inbox: inbox} do
       [reading] = a_reading(inbox, "A Wizard of Earthsea", [%{"track" => "1"}])
 
       [narrator] = Credits.credits_of(expression_of(reading))
@@ -1082,7 +1032,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     test "it is not a release of tracks", %{inbox: inbox} do
       [reading] = a_reading(inbox, "A Wizard of Earthsea", [%{"track" => "1"}])
 
-      # There is no release, medium or release key for the reading.
       assert Catalog.wholes_of(manifestation_of(reading)) == []
       assert Repo.all(ReleaseKey) == []
     end
@@ -1123,7 +1072,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "each part keeps its own probe", %{inbox: inbox} do
-      # A derivation is current per tool and input; each part is its own input.
       [first, second] =
         a_reading(inbox, "A Wizard of Earthsea", [%{"track" => "1/2"}, %{"track" => "2/2"}])
 
@@ -1158,13 +1106,11 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert %{selector_type: :temporal, start_ms: 0, end_ms: 2000} = first
       assert %{selector_type: :temporal, start_ms: 2000, end_ms: 4000} = second
 
-      # The container titles them, so the addresses are named by it.
       assert names(first.id) == ["The Warrior"]
       assert names(second.id) == ["The Shadow"]
     end
 
     test "a chapter is no holding of its own", %{inbox: inbox} do
-      # A chapter is a region of the reading, not a holding.
       prefix = unique_prefix()
       bytes = reading(chapters: [{"The Warrior", {0, 2000}}, {"The Shadow", {2000, 4000}}])
 
@@ -1176,7 +1122,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "a chapter in a later part is offset past the parts before it", %{inbox: inbox} do
-      # A container numbers its chapters from nought; the address is against the whole reading.
       prefix = unique_prefix()
 
       [first, _second] =
@@ -1197,8 +1142,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
     test "a part arriving after one that follows it moves that one's chapters past it",
          %{inbox: inbox} do
-      # Part three is placed before part two. When part two arrives, part three's chapters
-      # move past it.
       prefix = unique_prefix()
 
       part = fn number ->
@@ -1228,7 +1171,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
     test "a part arriving after one that follows it moves where a person stopped past it",
          %{inbox: inbox} do
-      # A position a second into part three moves past part two when part two is placed.
       prefix = unique_prefix()
 
       part = fn number ->
@@ -1291,7 +1233,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert %{position_ms: ^moved} = Repo.get!(PlayQueue, principal.id)
 
-      # A position in part one is not moved.
       assert %{position_ms: ^before_it} = Repo.get!(PlayQueue, other.id)
     end
 
@@ -1347,9 +1288,7 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert part == manifestation_of(issue)
     end
 
-    test "the series work has no part, which is the whole of the criterion", %{inbox: inbox} do
-      # spec-01 §5.4. A series does not contain its issues; the issue's position is a fact
-      # about the series' manifestation.
+    test "spec-01 §5.4 the series work has no part, which is the whole of the criterion", %{inbox: inbox} do
       issue = an_issue(inbox, "Excitebike Weekly", 7)
 
       assert Catalog.work_parts_of(series_of(issue)) == []
@@ -1415,12 +1354,9 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert show == series_of(second)
       assert names(show) == ["Ologies"]
 
-      # An episode is a work of its own: there is no release above it, only the show's
-      # manifestation.
       assert [%{position: 1}, %{position: 2}] = Catalog.parts_of(serial_manifestation(first))
       assert Repo.all(ReleaseKey) == []
 
-      # The host is still credited, as the artist of the episode's own work.
       assert [%{role: :artist, name: "Alie Ward"}] = Credits.credits_of(work_of(first))
     end
 
@@ -1455,8 +1391,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "no signal raises them as a candidate, because their bytes differ", %{inbox: inbox} do
-      # Detection raises a pair only by identical bytes or a shared external identifier, and
-      # two dumps of one game share neither.
       prefix = unique_prefix()
 
       ingest!(inbox, %{
@@ -1467,7 +1401,7 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Dedup.detect() == 0
     end
 
-    test "a same work decision leaves them as two expressions of one work", %{
+    test "§8.3 a same work decision leaves them as two expressions of one work", %{
       inbox: inbox,
       actor: actor
     } do
@@ -1489,14 +1423,12 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert work_of(american) == kept
 
-      # The two realize one creation (§8.3), so they are two expressions of one work.
       assert [_one, _other] = Catalog.expressions_of(kept)
     end
   end
 
   describe "[spec-01] §6.5. What the bytes say a work is" do
     test "a moving image's shape reaches its expression and its work", %{inbox: inbox} do
-      # The ratio is the one the presentation layer reserves a box with.
       [film] = ingest!(inbox, %{"#{filed("home video")}/birthday.mkv" => media!(:ffv1)})
       manifestation = manifestation_of(film)
       %{^manifestation => geometry} = Geometry.for_res([manifestation])
@@ -1518,8 +1450,7 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Repo.get!(Work, work_of(photo)).representative_attributes == %{"orientation" => 6}
     end
 
-    test "a recording derives nothing, because a key is not in the bytes", %{inbox: inbox} do
-      # A key and a medium of performance are not readable from a container (§6.5).
+    test "§6.5 a recording derives nothing, because a key is not in the bytes", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"#{unique_prefix()}/01 So What.flac" => media!(:flac)})
 
       assert Repo.get!(Work, work_of(track)).representative_attributes == %{}
@@ -1589,8 +1520,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Catalog.category_of(work_of(cover), Place.category_scheme()) == "cover_art"
     end
 
-    # A rip log is UTF-16 as Exact Audio Copy writes it; a playlist is bare file names with
-    # no header. Neither has a signature.
     test "a playlist and a rip log link to the release, and neither is undecodable",
          %{inbox: inbox} do
       log = "Exact Audio Copy V1.3 from 2. September 2016\r\n"
@@ -1614,8 +1543,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       end
     end
 
-    # Recognized as a companion, the holding is linked to the release beside it and is no
-    # photograph.
     test "a holding placed before its name was a companion's is placed as one",
          %{inbox: inbox} do
       directory = filed("photos")
@@ -1631,7 +1558,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert Catalog.category_of(work_of(picture), Place.category_scheme()) == "photograph"
 
-      # The holding takes the name of a companion.
       picture =
         picture |> Ecto.Changeset.change(inbox_path: "#{directory}/discart.png") |> Repo.update!()
 
@@ -1643,7 +1569,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Catalog.category_of(work_of(picture), Place.category_scheme()) == "cover_art"
       assert [release_of(track)] == Catalog.associated(manifestation_of(picture), "cover-art-of")
 
-      # Again, nothing changes.
       assert Place.recognize_companion(picture) == :already
     end
 
@@ -1660,7 +1585,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert Ingest.get_acquisition!(picture.id).companion_kind == nil
     end
 
-    # A purged holding's bytes are gone; nothing reads them.
     test "a purged holding is counted as purged without its bytes being read",
          %{inbox: inbox} do
       [picture] = ingest!(inbox, %{"#{filed("photos")}/IMG_0003.png" => media!(:png)})
@@ -1670,8 +1594,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       refute File.exists?(Pluteus.Storage.path(picture.location))
 
-      # The name below is one only the file's first bytes could settle; the purged holding is
-      # answered without them.
       purged =
         picture.id
         |> Ingest.get_acquisition!()
@@ -1730,15 +1652,12 @@ defmodule Pluteus.Ingest.PlacementTest do
         assert Catalog.category_of(work_of(companion), Place.category_scheme()) == "metadata"
       end
 
-      # Named after the film, it describes the film; named after nothing, the
-      # directory's one release, which for a film is the film itself.
       assert Catalog.associated(manifestation_of(sidecar), "metadata-of") ==
                [manifestation_of(film)]
 
       assert Catalog.associated(manifestation_of(match), "metadata-of") ==
                [manifestation_of(film)]
 
-      # A thumbnail written beside the film is artwork, whatever its extension says.
       assert thumbnail.companion_kind == "cover_art"
 
       for artwork <- [cover, thumbnail] do
@@ -2304,7 +2223,6 @@ defmodule Pluteus.Ingest.PlacementTest do
 
     test "it hangs off the manifestation, because the date is the edition's",
          %{inbox: inbox} do
-      # The work carries no date.
       [track] =
         ingest!(inbox, %{
           "KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1, date: "1959"))
@@ -2315,7 +2233,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "two holdings stating one date relate to one time-span", %{inbox: inbox} do
-      # Time-spans are keyed by the date stated, so one date is one span.
       [first, second] =
         ingest!(inbox, %{
           "KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1, date: "1959")),
@@ -2328,7 +2245,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "two dates stated to different precisions are two time-spans", %{inbox: inbox} do
-      # `1959` and `1959-08` are different statements.
       [coarse, fine] =
         ingest!(inbox, %{
           "A/01.flac" => media!(:flac, tags: album("A", 1, date: "1959")),
@@ -2340,8 +2256,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "a reading in several parts is dated once, not once per part", %{inbox: inbox} do
-      # Every part of a reading is an asset of one digital item under one manifestation, so
-      # each part states the same date about the same res.
       placed =
         ingest!(inbox, %{
           "Earthsea/01.m4b" => reading(book: "Earthsea", tags: %{"date" => "1968"}),
@@ -2364,7 +2278,6 @@ defmodule Pluteus.Ingest.PlacementTest do
           "KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1, date: "1959"))
         })
 
-      # Removes the relation, so record_date has one to write.
       manifestation = manifestation_of(track)
       [span] = issued(manifestation)
       Repo.delete_all(from a in Association, where: a.object_id == ^span)
@@ -2415,8 +2328,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     end
 
     test "the file's own timestamp is never the date", %{inbox: inbox} do
-      # A file's timestamp says when its bytes were last written. These bytes are written now
-      # and state 1959.
       [track] =
         ingest!(inbox, %{
           "KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1, date: "1959"))
@@ -2563,7 +2474,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       [%{whole_id: medium}] = Catalog.wholes_of(manifestation_of(track))
       [label] = issued_by(release)
 
-      # Removes what record_issue writes, so it has to write it again.
       Repo.delete_all(
         from a in Association, where: a.subject_id == ^release and a.object_id == ^label
       )
@@ -2578,9 +2488,7 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert issued_by(release) == [label]
     end
 
-    # LRM-R7: a reading is issued by its publisher, and the relation is on the manifestation
-    # the reading is held as.
-    test "a reading is issued by the publisher its files name", %{inbox: inbox} do
+    test "LRM-R7 a reading is issued by the publisher its files name", %{inbox: inbox} do
       [part] =
         ingest!(inbox, %{
           "Earthsea/earthsea.m4b" =>
@@ -2607,7 +2515,6 @@ defmodule Pluteus.Ingest.PlacementTest do
       reading = manifestation_of(part)
       [publisher] = issued_by(reading)
 
-      # The reading is identified from the catalogue, not from the acquisition's category.
       Repo.delete_all(
         from a in Association, where: a.subject_id == ^reading and a.object_id == ^publisher
       )
@@ -2701,8 +2608,6 @@ defmodule Pluteus.Ingest.PlacementTest do
   end
 
   describe "names written in either Unicode form compare equal" do
-    # "Bourrée" with é as one code point, and as e with a combining accent, as
-    # macOS and the Internet Archive write file names.
     @composed "Bourrée"
     @decomposed "Bourrée"
 
@@ -2795,16 +2700,13 @@ defmodule Pluteus.Ingest.PlacementTest do
       [{film_work, [_, _]}, {commentary_work, [_]}] =
         Enum.sort_by(by_work, fn {_work, expressions} -> -length(expressions) end)
 
-      # The commentary is embodied in the film's manifestation and is not listed as a work.
       listed = Entries.ids(%Query{mode: "everything"}, 100)
 
       assert film_work in listed
       refute commentary_work in listed
     end
 
-    test "a track's own title names the track and not the film", %{inbox: inbox} do
-      # spec-04 §5.1. A Matroska track's title is its label in a player's menu. The file
-      # states no title of its own, so the film is named by its file.
+    test "spec-04 §5.1 a track's own title names the track and not the film", %{inbox: inbox} do
       bytes =
         media!(:film,
           audio: [{"fre", "aac", nil}, {"eng", "aac", nil}],
@@ -2979,8 +2881,6 @@ defmodule Pluteus.Ingest.PlacementTest do
     ids |> Enum.map(&Ingest.get_acquisition!/1) |> Enum.sort_by(& &1.inbox_path)
   end
 
-  # §6.3 reads the inbox path as evidence: `filed/1` puts a holding in a directory that says
-  # what it is. A tagged recording needs no directory.
   defp filed(word), do: "#{word}/#{unique_prefix()}"
 
   defp album(name, track \\ nil, opts \\ []) do
@@ -3001,8 +2901,6 @@ defmodule Pluteus.Ingest.PlacementTest do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  # The work the holding is of: the one embodied as content, not a commentary embodied as an
-  # augmentation.
   defp work_of(acquisition) do
     manifestation = manifestation_of(acquisition)
 
