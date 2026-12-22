@@ -1,31 +1,5 @@
 defmodule Pluteus.Matching.Music do
-  @moduledoc """
-  Which recording, track, release, release group and work a piece of music is, from the
-  identifiers it carries and the MusicBrainz copy the household holds (spec-05 §9.1), in
-  spec-05 §7's stages.
-
-    * **Key** reads each placed track's MusicBrainz identifiers and ISRCs
-      (`Pluteus.Matching.MusicKeys`), and a release ripped to one file the disc ID its
-      cue sheet's table of contents hashes to, and records each on a match record about
-      the res its scheme identifies (§4.1): the recording's expression, the track's
-      manifestation, the work, the release's manifestation, the release's work and the
-      medium. A scheme a holding carries nothing for is recorded empty. A scheme added later
-      finds every holding due (§7.1).
-    * **Resolve** answers each keyed record from the snapshot in use, recording what the
-      corpus holds for each identifier, unaltered. A corpus holding nothing for one is
-      silent (§5.2), and the record is empty. A newer snapshot makes every record resolved
-      from an older one due again, as a successor that supersedes it (§6.5, §8.7).
-    * **Apply** writes each identifier the corpus holds as a nomen at the level its scheme
-      identifies, assigned by MusicBrainz (§8.2), and equates two expressions or two works
-      found carrying one (§8.4, `Pluteus.Matching.Equation`). An ISRC the corpus gives to
-      exactly one recording yields that recording's identifier; a disc ID the corpus
-      attaches to exactly one medium yields its release's identifier and, by position,
-      each of its tracks' recordings. An identifier a member wrote on a res is never
-      replaced (§8.7).
-
-  Nothing here asks anyone outside the house, runs inside placement's transaction, or runs
-  because someone looked at anything (§14). Catalog writes are the System principal's.
-  """
+  @moduledoc "Which recording, track, release, release group and work a piece of music is."
 
   import Ecto.Query, only: [from: 2]
 
@@ -50,9 +24,6 @@ defmodule Pluteus.Matching.Music do
 
   @corpus "musicbrainz"
 
-  # The res each scheme identifies, for a holding that is one track and for one that is a
-  # whole release ripped to one file. A release's own file carries the release's
-  # identifiers and not its tracks'.
   @track_schemes %{
     "musicbrainz_recording" => :recording,
     "isrc" => :recording,
@@ -69,12 +40,7 @@ defmodule Pluteus.Matching.Music do
     "musicbrainz_disc" => :medium
   }
 
-  # --- Key ------------------------------------------------------------------------------
-
-  @doc """
-  Keys every placed piece of music some scheme of which has no current MusicBrainz match
-  record about the res it identifies, and no open matching finding, up to `limit` of them.
-  """
+  @doc "Keys placed pieces of music that have a scheme with no current record, up to a limit."
   @spec key_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def key_due(limit \\ 200) do
     holdings = holdings()
@@ -101,7 +67,6 @@ defmodule Pluteus.Matching.Music do
 
   defp swap({scheme, res}), do: {res, scheme}
 
-  # Every placed piece of music that is live, with the res each scheme identifies for it.
   defp holdings do
     tracks =
       Repo.all(
@@ -213,8 +178,6 @@ defmodule Pluteus.Matching.Music do
     end
   end
 
-  # A release in one file is its disc's audio, and its cue sheet gives the table of contents.
-  # A disc ID a tagger wrote must agree with the one computed.
   defp disc(%{kind: :track}, _acquisition, tagged), do: {:ok, %{values: tagged}}
 
   defp disc(%{kind: :release}, acquisition, tagged) do
@@ -240,24 +203,16 @@ defmodule Pluteus.Matching.Music do
 
   defp computed({:error, _unkeyable} = refused, _tagged), do: refused
 
-  # What is asked of the corpus: the identifiers carried, and for a computed disc ID the
-  # table of contents it was computed from.
   defp query("musicbrainz_disc", values, %{toc: toc}), do: %{"values" => values, "toc" => toc}
   defp query(_scheme, values, _disc), do: %{"values" => values}
 
-  # Why nothing was asked: for a disc, what kept a table of contents from being computed.
   defp unkeyed("musicbrainz_disc", %{not_computable: reason}), do: %{"not_computable" => reason}
   defp unkeyed(_scheme, _disc), do: nil
 
   defp record_key(asset_id, res, scheme, query, state, conclusion \\ nil),
     do: Keyed.record(@corpus, asset_id, res, scheme, query, state, conclusion)
 
-  # --- Resolve --------------------------------------------------------------------------
-
-  @doc """
-  Resolves keyed records against the MusicBrainz snapshot in use, first making a successor
-  for every record resolved from an older one. With no snapshot imported nothing is due.
-  """
+  @doc "Resolves keyed records against the snapshot in use, up to a limit."
   @spec resolve_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def resolve_due(limit \\ 200) do
     case Corpus.current(@corpus) do
@@ -302,22 +257,7 @@ defmodule Pluteus.Matching.Music do
   defp answer("musicbrainz_disc", discid), do: Discography.media_with_disc(discid)
   defp answer(scheme, mbid), do: Discography.identifier(scheme, mbid)
 
-  # --- What identified a release ---------------------------------------------------------
-
-  @doc """
-  The schemes through which the household's MusicBrainz copy established what a release
-  is, read from the current records about the release, its work, its media, its tracks
-  and the recordings they carry.
-
-  Where something identified it, `{:identified, schemes}`, each scheme once whatever
-  number of tracks it identified, in the order of the schemes' names. Where nothing did,
-  why not, each a different fact a surface says differently ([spec-10] §5.2):
-
-    * `:candidate` — an answer is waiting for a person to decide it;
-    * `:failed` — matching tried and could not;
-    * `:not_yet_examined` — keying has not reached it, or an answer is still to come;
-    * `:unknown` — the copy was consulted and holds nothing for what it carries.
-  """
+  @doc "The schemes through which the copy established what a release is, or why it did not."
   @spec release_identified_by(Ecto.UUID.t()) ::
           {:identified, [String.t()]} | :candidate | :failed | :not_yet_examined | :unknown
   def release_identified_by(release_manifestation_id) do
@@ -331,8 +271,6 @@ defmodule Pluteus.Matching.Music do
       else: unidentified(MapSet.new(records, &elem(&1, 1)))
   end
 
-  # Why nothing identified it, the most actionable reason first. No record at all is a
-  # release keying has not reached.
   defp unidentified(states) do
     cond do
       :candidate in states -> :candidate
@@ -343,8 +281,6 @@ defmodule Pluteus.Matching.Music do
     end
   end
 
-  # Every current record about the release, its work, its media, its tracks and the
-  # recordings they carry, as {scheme, state}.
   defp records_about_a_release(release_manifestation_id) do
     media =
       from p in ManifestationPart,
@@ -374,12 +310,7 @@ defmodule Pluteus.Matching.Music do
     )
   end
 
-  # --- Apply ----------------------------------------------------------------------------
-
-  @doc """
-  Applies resolved records: writes the identifiers each answer holds, and performs the
-  equations they license.
-  """
+  @doc "Applies resolved records, up to a limit."
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def apply_due(limit \\ 200),
     do: Keyed.apply_due(@corpus, limit, &conclude(&1, Sources.agent!(@corpus)))
@@ -443,8 +374,6 @@ defmodule Pluteus.Matching.Music do
     finish(record, %{"written" => [written], "equations" => equations_after(written, record)})
   end
 
-  # The one medium a disc ID names: its release, and each of its tracks' recordings by
-  # position, where the medium holds as many tracks as the disc's table of contents.
   defp from_medium(medium, held, record, agent) do
     through = {:through, record}
     [%{whole_id: release}] = Catalog.wholes_of(medium)
@@ -470,8 +399,6 @@ defmodule Pluteus.Matching.Music do
     end
   end
 
-  # Every identifier is MusicBrainz's to assign (§8.2), and is written, equated and found
-  # contradictory as any corpus's is.
   defp written(res, scheme, value, agent, reached \\ :directly),
     do: Conclusions.written(res, scheme, value, agent, reached)
 
