@@ -1,24 +1,5 @@
 defmodule Pluteus.Catalog.Address do
-  @moduledoc """
-  A region within a resource: the res naming the coordinate space, and the
-  selector naming the region within it (§8.2).
-
-  LRM addresses whole entities only, so a subtitle cue, a scene boundary and an OCR word
-  position have no LRM form. This is the form.
-
-  Every row is reified: it holds a primary identifier (§4) and is itself a res (§8.2).
-
-  An address a derivation produced carries that derivation. Authored content is not
-  anchored to one (spec-02 §3.3).
-
-  The columns are the whole of §8.4's permitted basis. Byte offsets, frame numbers and
-  absolute pixel coordinates are not in it, since a re-encode changes them.
-
-  A `track` selector names one stream of a container by its kind, language, disposition
-  and channel count, and its ordinal among streams alike in all four. A stream's index and
-  codec are not recorded, since normalization may change both. A temporal or
-  spatiotemporal selector may target a track address.
-  """
+  @moduledoc "A region within a resource, named by a selector of its coordinate space."
 
   use Ecto.Schema
 
@@ -95,31 +76,15 @@ defmodule Pluteus.Catalog.Address do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  The closed set of selector types (§8.3). A new capability arrives as a new type.
-  """
+  @doc "The closed set of selector types."
   @spec selector_types() :: [atom()]
   def selector_types, do: @selector_types
 
-  @doc """
-  The entity kinds a selector type may address (§8.5).
-
-  Spatial, page and track selectors address only carriers: a manifestation, item or
-  digital item. A temporal or spatiotemporal selector may also target an address, which
-  the database accepts only where that address is a track.
-  """
+  @doc "The entity kinds a selector type may address."
   @spec valid_levels(atom()) :: [atom()]
   def valid_levels(selector_type), do: Map.fetch!(@levels, selector_type)
 
-  @doc """
-  The unit a selector counts in, which is the unit its extent is recorded in
-  (§8.4).
-
-  Spatial, text quote and track selectors have none.
-
-  A text position carries its unit: the caller chooses between a word and a character
-  (§8.5).
-  """
+  @doc "The unit a selector counts in, or nil where it has none."
   @spec unit(t()) :: atom() | nil
   def unit(%__MODULE__{selector_type: :temporal}), do: :millisecond
   def unit(%__MODULE__{selector_type: :spatiotemporal}), do: :millisecond
@@ -145,13 +110,7 @@ defmodule Pluteus.Catalog.Address do
     ]
   }
 
-  @doc """
-  The columns a selector type records its region in (§8.4).
-
-  The `*_columns_match_selector_type` constraints hold each group to all-or-none. A page
-  selector has no `start_ms`; a null there would be a field carried by its omission, which
-  [spec-07] §4.1 forbids.
-  """
+  @doc "The columns a selector type records its region in."
   @spec basis(atom()) :: [atom()]
   def basis(selector_type), do: Map.fetch!(@basis, selector_type)
 
@@ -185,8 +144,6 @@ defmodule Pluteus.Catalog.Address do
     |> foreign_key_constraint(:derivation_id)
   end
 
-  # A disposition is a set of flags. Stored sorted and without repeats, one set
-  # has one representation, which the one-address-per-stream index relies on.
   defp canonical_disposition(changeset) do
     case get_change(changeset, :stream_disposition) do
       nil -> changeset
