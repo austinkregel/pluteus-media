@@ -1,13 +1,5 @@
 defmodule PluteusWeb.NoticesLiveTest do
-  @moduledoc """
-  The third-party notices, a surface of the interface (spec-10 Annex A.8.1, spec-05 §6.4).
-
-  A.8.1 puts half of the glyph set's licence obligation beside the files and the other
-  half in the interface, and a corpus's terms may require its credit be shown where its
-  data is used. So what is asserted is that every notice arrives, that every held corpus
-  is credited as it requires, and that the chrome reaches the page from every surface
-  without stopping what is playing.
-  """
+  @moduledoc "The third-party notices page."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -18,16 +10,13 @@ defmodule PluteusWeb.NoticesLiveTest do
   end
 
   describe "A.8.1. The notice every vendored thing states" do
-    test "each arrives, read from the files that state it", %{conn: conn} do
+    test "each arrives, read from the files that state it, and A.3.5's faces under the OFL",
+         %{conn: conn} do
       {:ok, _live, html} = live(conn, ~p"/notices")
 
       assert html =~ "Copyright (c) Tailwind Labs, Inc."
       assert html =~ "The above copyright notice and this permission notice shall be included"
 
-      # A.3.5's two self-hosted faces are redistributed by this repository under the OFL,
-      # whose own terms require the copyright and licence notice accompany the files. Each
-      # face's copyright line is the first line of the licence it ships with, so asserting
-      # both licences arrived asserts both notices did.
       assert html =~ "The Roboto Flex Project Authors"
       assert html =~ "Adobe"
 
@@ -44,7 +33,6 @@ defmodule PluteusWeb.NoticesLiveTest do
 
   describe "spec-05 §6.4. A corpus the household holds is credited as its terms oblige" do
     test "with its publisher's link, its licence and the snapshot read", %{conn: conn} do
-      # GeoNames is CC BY 4.0, and its publisher asks for credit with a link.
       held("geonames", ~D[2026-11-06])
 
       {:ok, _live, html} = live(conn, ~p"/notices")
@@ -58,8 +46,6 @@ defmodule PluteusWeb.NoticesLiveTest do
     end
 
     test "with the statement its terms require, word for word", %{conn: conn} do
-      # IMDb allows its datasets' non-commercial use on condition that this statement is
-      # included; GeoNames requires none, and shows none.
       held("imdb", ~D[2026-11-24])
       held("geonames", ~D[2026-11-24])
 
@@ -75,7 +61,6 @@ defmodule PluteusWeb.NoticesLiveTest do
     end
 
     test "identified by its key, which holds no space", %{conn: conn} do
-      # A publisher's name for its data may hold one, and an id holding a space is no id.
       held("open_library", ~D[2026-10-31])
 
       {:ok, live, _html} = live(conn, ~p"/notices")
@@ -92,11 +77,7 @@ defmodule PluteusWeb.NoticesLiveTest do
   end
 
   describe "The notices are reached from every surface, and keep what is playing" do
-    # The player is a sticky child of the chrome, which survives a live navigation and
-    # nothing else, so whether reaching the notices stops it is a property of the link.
     test "the rail and the top bar's menu each reach them by live navigation", %{conn: conn} do
-      # A navigation followed leaves the page it was followed from, so each link is
-      # followed from a page of its own.
       for link <- ["#rail-notices", "#top-bar-notices"] do
         {:ok, live, _html} = live(conn, ~p"/everything")
 
