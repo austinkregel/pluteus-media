@@ -1,7 +1,5 @@
 defmodule Pluteus.CorpusTest do
-  @moduledoc """
-  Which snapshot of a corpus the household holds (spec-05 §5.6, §5.7, §12).
-  """
+  @moduledoc "Which snapshot of a corpus the household holds."
 
   use Pluteus.DataCase, async: true
 
