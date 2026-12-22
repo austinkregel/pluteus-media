@@ -1,11 +1,5 @@
 defmodule Pluteus.DiscIdTest do
-  @moduledoc """
-  A cue sheet yields a disc table of contents, which hashes to the disc ID MusicBrainz
-  holds for the disc (spec-05 §9.1, criterion 32).
-
-  The IDs are the ones the publisher and libdiscid publish beside their inputs, so the
-  module is checked against them and not against its own reading of the algorithm.
-  """
+  @moduledoc "A cue sheet's disc table of contents, and the disc ID it hashes to."
 
   use ExUnit.Case, async: true
 
@@ -13,7 +7,7 @@ defmodule Pluteus.DiscIdTest do
   alias Pluteus.Ingest.Cue
 
   describe "the ID a table of contents hashes to" do
-    test "the audio CD in MusicBrainz's Disc ID Calculation" do
+    test "criterion 32 the audio CD in MusicBrainz's Disc ID Calculation" do
       toc = %{
         first: 1,
         last: 6,
@@ -55,8 +49,6 @@ defmodule Pluteus.DiscIdTest do
     end
   end
 
-  # The audio CD above, ripped to one file: each INDEX 01 is its offset less 150 sectors,
-  # and the file is 95312 sectors of 588 samples.
   @sheet """
   PERFORMER "An artist"
   TITLE "A release"
