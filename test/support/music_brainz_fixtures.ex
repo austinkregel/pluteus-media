@@ -1,13 +1,5 @@
 defmodule Pluteus.MusicBrainzFixtures do
-  @moduledoc """
-  MusicBrainz core dumps, small and laid out as the publisher lays out its own: a bzip2
-  tar holding `SCHEMA_SEQUENCE` and one `mbdump/<table>` member per table, each its
-  table's `COPY` output in PostgreSQL's text format.
-
-  Rows are given per table as lists of column values in the dump's column order, with
-  `nil` for a null. A table given no rows is in the archive and empty, as a table the
-  publisher holds nothing in would be.
-  """
+  @moduledoc "Small MusicBrainz core dumps in the publisher's bzip2 tar layout."
 
   alias Pluteus.Corpus
   alias Pluteus.Corpus.MusicBrainz
@@ -16,12 +8,7 @@ defmodule Pluteus.MusicBrainzFixtures do
 
   @corpus "musicbrainz"
 
-  @doc """
-  An archive holding `rows`, built by tar and bzip2 as the publisher's is, so the import
-  under test reads the format it reads in production. The schema sequence it states is
-  the one the held tables are written for unless one is given, which is how a dump from
-  another schema is made.
-  """
+  @doc "An archive of the rows given per table, with the schema sequence stated."
   @spec dump(%{String.t() => [list()]}, pos_integer()) :: binary()
   def dump(rows, schema_sequence \\ Registry.dump!(@corpus).schema_sequence) do
     root =
@@ -46,10 +33,7 @@ defmodule Pluteus.MusicBrainzFixtures do
     bytes
   end
 
-  @doc """
-  A snapshot dated `stated_on`, verified, with `archive` placed where its fetch would
-  have left it.
-  """
+  @doc "A verified snapshot dated `stated_on`, with the archive placed."
   @spec verified(binary(), Date.t()) :: Snapshot.t()
   def verified(archive, stated_on) do
     directory = Corpus.snapshot_directory(@corpus, stated_on)
@@ -61,17 +45,13 @@ defmodule Pluteus.MusicBrainzFixtures do
     |> Corpus.verified(%{"mbdump.tar.bz2" => %{"size" => byte_size(archive)}})
   end
 
-  @doc """
-  Imports `rows` as the MusicBrainz snapshot in use, taking every step.
-  """
+  @doc "The MusicBrainz snapshot in use, imported from the rows given."
   @spec held!(%{String.t() => [list()]}, Date.t()) :: Snapshot.t()
   def held!(rows, stated_on \\ ~D[2026-11-04]) do
     rows |> dump() |> verified(stated_on) |> import_whole()
   end
 
-  @doc """
-  Takes every step of importing a verified snapshot.
-  """
+  @doc "Takes every step of importing a verified snapshot."
   @spec import_whole(Snapshot.t()) :: Snapshot.t()
   def import_whole(%Snapshot{} = snapshot) do
     case MusicBrainz.import_snapshot(snapshot) do
@@ -80,8 +60,6 @@ defmodule Pluteus.MusicBrainzFixtures do
     end
   end
 
-  # PostgreSQL's text format: tab-separated, `\N` for a null, and a backslash, tab,
-  # newline or carriage return in a value escaped with a backslash.
   defp copied(rows),
     do: Enum.map_join(rows, &(Enum.map_join(&1, "\t", fn v -> field(v) end) <> "\n"))
 
