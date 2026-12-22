@@ -1,13 +1,5 @@
 defmodule Pluteus.Corpus.Gazetteer do
-  @moduledoc """
-  Answers a coordinate from the GeoNames snapshot the household holds (spec-05 §9.7).
-
-  **Nothing leaves the house** (criterion 31). Every answer is read from the corpora's own
-  database.
-
-  The answer is the nearest populated places and how far each is (§9.7).
-  `Pluteus.Matching.Places` decides what it supports.
-  """
+  @moduledoc "Answers places near a coordinate, and country and region codes, from the GeoNames snapshot."
 
   alias Pluteus.Corpus.Repo
 
@@ -24,12 +16,7 @@ defmodule Pluteus.Corpus.Gazetteer do
   @typedoc "A place the gazetteer names: a country or a first-order division."
   @type named :: %{geonameid: pos_integer(), name: String.t()}
 
-  @doc """
-  The nearest places answering a coordinate, nearest first: at most `count`, none further
-  than `within` metres, and only those whose feature code is among `codes`.
-
-  The codes filter the scan of the position index, which holds every populated place.
-  """
+  @doc "The nearest populated places to a coordinate, nearest first, within a distance."
   @spec nearest(float(), float(), %{
           answering_codes: [String.t()],
           agreeing_places: pos_integer(),
@@ -67,10 +54,7 @@ defmodule Pluteus.Corpus.Gazetteer do
     |> Enum.take_while(&(&1.metres <= within))
   end
 
-  @doc """
-  The first-order division a country code and an admin1 code name, as the publisher's code
-  file names it, or nil where the file holds no such code.
-  """
+  @doc "The first-order division a country code and an admin1 code name, or nil."
   @spec region(String.t(), String.t()) :: named() | nil
   def region(country_code, admin1_code) do
     one("SELECT geonameid, name FROM geonames.admin1 WHERE code = $1", [
@@ -78,20 +62,13 @@ defmodule Pluteus.Corpus.Gazetteer do
     ])
   end
 
-  @doc """
-  The country a country code names, as the publisher's country file names it, or nil
-  where the file holds no such code.
-  """
+  @doc "The country a country code names, or nil."
   @spec country(String.t()) :: named() | nil
   def country(country_code) do
     one("SELECT geonameid, name FROM geonames.countries WHERE iso = $1", [country_code])
   end
 
-  @doc """
-  Where each of many places the gazetteer holds is, by its identifier: its latitude and
-  longitude as the publisher states them. A place the snapshot does not hold is absent
-  from the answer.
-  """
+  @doc "The latitude and longitude of each place, by identifier, where the snapshot holds it."
   @spec positions([pos_integer()]) :: %{pos_integer() => {float(), float()}}
   def positions([]), do: %{}
 
