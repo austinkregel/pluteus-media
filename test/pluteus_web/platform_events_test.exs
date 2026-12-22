@@ -1,14 +1,5 @@
 defmodule PluteusWeb.PlatformEventsTest do
-  @moduledoc """
-  spec-01 §11.2's two classes, and criteria 41 and 42.
-
-  41: a consumption event of one principal is not observable by another through
-  any surface; a platform event is observable by every member, including one the
-  System principal recorded.
-
-  42: no platform event carries, or can be combined into, what any principal
-  consumed.
-  """
+  @moduledoc "Platform events visible to every member, and consumption events visible to none but their principal."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -100,7 +91,7 @@ defmodule PluteusWeb.PlatformEventsTest do
   end
 
   describe "§11.3's platform types, and which of them this deployment records" do
-    test "a member correcting a category produces a household-visible event",
+    test "§11.2 a member correcting a category produces a household-visible event",
          %{conn: conn, ada: ada, ada_subject: ada_subject, bo_subject: bo_subject} do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
 
@@ -109,9 +100,6 @@ defmodule PluteusWeb.PlatformEventsTest do
       |> post("/works/#{work.id}/categories", %{"scheme" => "genre", "value" => "Jazz"})
       |> json_response(201)
 
-      # §11.2: the class is decided by what the event records and not by who acted,
-      # so a member's correction is a platform event and the household sees it —
-      # including Bo, who did not make it.
       body = conn |> through_proxy(bo_subject) |> get("/platform-events") |> json_response(200)
 
       assert [%{"type" => "corrected", "subject" => subject, "recorded_by" => by}] =
@@ -122,11 +110,6 @@ defmodule PluteusWeb.PlatformEventsTest do
     end
 
     test "the types this deployment records, and the two it does not" do
-      # Each of these five is asserted where its own machinery is tested. It fails if a
-      # recorder is added without moving a name across, or if a type is added to the registry
-      # without deciding.
-      #
-      # `matched` is spec-05 §8's and waits with it.
       recorded = ~w(acquired placed normalized verified corrected)
 
       assert Registry.types(:platform) -- recorded == ~w(matched)
@@ -134,9 +117,7 @@ defmodule PluteusWeb.PlatformEventsTest do
   end
 
   describe "42. No platform event carries, or can be combined into, what anyone consumed" do
-    test "the table has no column that could scope a row to a principal" do
-      # `recorded_by` is who acted. §11.2 says that does not decide the class, and §6.4
-      # requires it be visible.
+    test "§11.2 §6.4 the table has no column that could scope a row to a principal" do
       assert PlatformEvent.__schema__(:fields) == [
                :id,
                :type,
@@ -152,9 +133,6 @@ defmodule PluteusWeb.PlatformEventsTest do
     end
 
     test "the module answers without being told who is asking" do
-      # The counterpart of the closed list asserted for `Pluteus.Events`, whose every
-      # read takes its principal first. Adding a read here that takes one is how §11.2
-      # would be violated from this side.
       exported = Pluteus.PlatformEvents.__info__(:functions) |> Enum.sort()
 
       assert exported == [
@@ -167,13 +145,10 @@ defmodule PluteusWeb.PlatformEventsTest do
              ]
     end
 
-    test "an event is about exactly one subject, never both and never neither" do
+    test "§11.1 an event is about exactly one subject, never both and never neither" do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
       system = Principals.system!()
 
-      # §11.1 gives "a file arriving" as an event, and an arrival has no res, so the
-      # column cannot be required. The check is what keeps that from becoming an
-      # event about nothing.
       assert {:error, changeset} = PlatformEvents.record("placed", {:res, nil}, system.id)
       assert Keyword.has_key?(changeset.errors, :res_id)
 
@@ -198,8 +173,6 @@ defmodule PluteusWeb.PlatformEventsTest do
          %{conn: conn, ada: ada, ada_subject: ada_subject, bo_subject: bo_subject} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Kind of Blue")
 
-      # The hard case for the criterion: the platform event and the consumption
-      # event are about the same res, so sharing a res is not what keeps them apart.
       {:ok, _} =
         PlatformEvents.record("placed", {:res, manifestation.id}, Principals.system!().id)
 
@@ -210,14 +183,9 @@ defmodule PluteusWeb.PlatformEventsTest do
       assert [placed] = body["platform_events"]
       assert placed["subject"] == %{"kind" => "res", "id" => manifestation.id}
 
-      # What keeps them apart is that the row names who acted and no one else. Bo
-      # learns the manifestation was placed, and by the System principal, and
-      # nothing about anybody playing it.
       assert placed["recorded_by"] == Principals.system!().id
       assert Map.keys(placed) == ~w(id occurred_at recorded_by subject type)
 
-      # Ada's answer is the same answer, so a member cannot read their own
-      # consumption back out of it either, and Bo's cannot differ from it.
       assert conn |> through_proxy(ada_subject) |> get("/platform-events") |> json_response(200) ==
                body
     end
