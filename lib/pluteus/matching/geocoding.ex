@@ -1,26 +1,5 @@
 defmodule Pluteus.Matching.Geocoding do
-  @moduledoc """
-  Where a photograph was taken, from the position its EXIF states and the gazetteer the
-  household holds (spec-05 §9.7), in spec-05 §7's stages.
-
-    * **Key** reads a placed image's position and records it on a match record. One
-      carrying none is recorded empty. One whose position was written and cannot be read is a finding.
-    * **Resolve** answers a keyed record from the GeoNames snapshot in use, recording the
-      nearest places and the divisions and countries they name, unaltered. A newer
-      snapshot makes every record resolved from an older one due again, as a successor
-      that supersedes it (§6.5, §8.7).
-    * **Apply** writes what the answer supports (`Pluteus.Matching.Places`): the place
-      recorded, with the places containing it, as the work's place of capture, and the
-      finer place as a candidate. An earlier answer's place of capture is replaced; one a
-      member asserted is never touched, and settles the matter (§3.2, §8.7).
-
-  Nothing here asks anyone outside the house (criterion 31), runs inside placement's
-  transaction, or runs because someone looked at anything (§14): each stage is a
-  scheduled pass finding its own due work. Catalog writes are the System principal's.
-
-  The match is about the work: a place of capture is where the photograph was made. The key
-  names the asset it was read from (criterion 14).
-  """
+  @moduledoc "Where a photograph was taken, from its EXIF position and the GeoNames gazetteer."
 
   import Ecto.Query, only: [from: 2]
 
@@ -50,12 +29,7 @@ defmodule Pluteus.Matching.Geocoding do
   @corpus "geonames"
   @scheme "geonames"
 
-  # --- Key ------------------------------------------------------------------------------
-
-  @doc """
-  Keys every placed image whose work has no current GeoNames match record and no open
-  matching finding, up to `limit` of them.
-  """
+  @doc "Keys placed images whose work has no current GeoNames record, up to a limit."
   @spec key_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def key_due(limit \\ 200) do
     limit
@@ -92,8 +66,6 @@ defmodule Pluteus.Matching.Geocoding do
     )
   end
 
-  # spec-05 §12: a holding carrying an open matching finding is out of due work until a
-  # person clears it.
   defp blocked do
     from f in Finding,
       where: f.stage == :match and is_nil(f.cleared_at) and not is_nil(f.acquisition_id),
@@ -144,12 +116,7 @@ defmodule Pluteus.Matching.Geocoding do
     |> Map.fetch!(:state)
   end
 
-  # --- Resolve --------------------------------------------------------------------------
-
-  @doc """
-  Resolves keyed records against the GeoNames snapshot in use, first making a successor
-  for every record resolved from an older one. With no snapshot imported nothing is due.
-  """
+  @doc "Resolves keyed records against the GeoNames snapshot in use, up to a limit."
   @spec resolve_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def resolve_due(limit \\ 200) do
     case Corpus.current(@corpus) do
@@ -239,7 +206,6 @@ defmodule Pluteus.Matching.Geocoding do
     Gazetteer.region(country, admin1)
   end
 
-  # The gazetteer's name for each code the neighbours carry, or nil where it names nothing.
   defp named(neighbours, code, lookup) do
     neighbours
     |> Enum.map(code)
@@ -254,11 +220,7 @@ defmodule Pluteus.Matching.Geocoding do
   defp stringify_named(nil), do: nil
   defp stringify_named(named), do: stringify(named)
 
-  # --- Apply ----------------------------------------------------------------------------
-
-  @doc """
-  Applies resolved records: writes what each answer supports, and raises the finer place.
-  """
+  @doc "Applies resolved records: writes what each answer supports, and raises the finer place."
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def apply_due(limit \\ 200), do: Keyed.apply_due(@corpus, limit, &conclude/1)
 
@@ -301,8 +263,6 @@ defmodule Pluteus.Matching.Geocoding do
     })
   end
 
-  # A place a member has declared distinct from the work is not written, whatever the
-  # gazetteer answers (spec-05 §8.7). The conclusion records it as declined.
   defp unless_declined(_work, nil), do: {nil, nil}
 
   defp unless_declined(work, supported) do
@@ -323,7 +283,6 @@ defmodule Pluteus.Matching.Geocoding do
   defp position(%{"latitude" => latitude, "longitude" => longitude, "accuracy" => accuracy}),
     do: %{latitude: latitude, longitude: longitude, accuracy: accuracy}
 
-  # A neighbour's division or country is recorded only where the gazetteer names it.
   defp neighbours(%{"neighbours" => neighbours, "regions" => regions, "countries" => countries}) do
     Enum.map(neighbours, fn neighbour ->
       country = neighbour["country_code"]
@@ -344,8 +303,6 @@ defmodule Pluteus.Matching.Geocoding do
     end)
   end
 
-  # The place a decision names, made where it is not yet a res, with each containing place
-  # linked to it. Returned as what the conclusion records.
   defp place!({:locality, neighbour}, response, agent) do
     id = place_res!(neighbour.geonameid, neighbour.name, agent)
 
@@ -384,8 +341,6 @@ defmodule Pluteus.Matching.Geocoding do
       "place_id" => id
     }
 
-  # A place is one res, keyed by its GeoNames identifier. GeoNames states no language for the
-  # name.
   defp place_res!(geonameid, name, agent) do
     case Repo.get(PlaceKey, geonameid) do
       %PlaceKey{place_id: id} ->
@@ -425,9 +380,6 @@ defmodule Pluteus.Matching.Geocoding do
     end
   end
 
-  # The work's place of capture becomes the one recorded. An automatic one from an earlier
-  # answer that names another place is removed. A member's assertion is not touched: such a
-  # work is settled before this is reached.
   defp capture!(work, recorded) do
     refinement = Refinements.name!("place-of-capture")
     keep = recorded && recorded["place_id"]
@@ -480,8 +432,6 @@ defmodule Pluteus.Matching.Geocoding do
     )
   end
 
-  # Records the pair, proposal, source and evidence (spec-05 §8.5). A pair already raised or
-  # decided is met.
   defp raise!(work, candidate, record) do
     place = candidate["place_id"]
     [left, right] = Enum.sort([work, place])
