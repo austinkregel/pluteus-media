@@ -1,16 +1,5 @@
 defmodule PluteusWeb.Settings do
-  @moduledoc """
-  A preference as a control, drawn from the domain §20 gives its key.
-
-  Every bound, every value and every step is the registry's.
-
-  A named set is offered as a group of choices. A quantity is offered as a slider. The
-  slider shows its value in words beside it. A step either way is a button of its own,
-  by the registry's step (§17.5).
-
-  What each surface offers is the surface's own. The key a control carries is the only
-  thing the event needs.
-  """
+  @moduledoc "A preference as the control its domain asks for."
 
   use PluteusWeb, :html
 
@@ -18,27 +7,18 @@ defmodule PluteusWeb.Settings do
   alias Pluteus.Languages
   alias Pluteus.Preferences.Registry, as: Preferences
 
-  # Face, then the three that decide how much of a line a person takes in at once, then
-  # the two that space what is inside it, then how a line ends, then the theme.
   @reading ~w(reading_face reading_size reading_line_height reading_measure
               reading_letter_spacing reading_word_spacing reading_alignment
               reading_hyphenation reading_theme)
 
-  # §17.4's caption presentation, in order.
   @captions ~w(caption_face caption_size caption_ground caption_edge)
 
-  @doc """
-  The keys a surface offers, in the order it offers them.
-
-  A key the registry carries under a group's prefix that this order omits raises.
-  """
+  @doc "The keys a surface offers, in the order it offers them."
   @spec keys(:reading | :captions) :: [String.t()]
   def keys(:reading), do: offered("reading_", @reading)
   def keys(:captions), do: offered("caption_", @captions)
 
-  @doc """
-  Every key any surface may set, which is what an event is answered against.
-  """
+  @doc "Every key any surface may set."
   @spec settable() :: [String.t()]
   def settable,
     do: keys(:reading) ++ keys(:captions) ++ ~w(subtitle_visibility subtitle_language)
@@ -53,9 +33,7 @@ defmodule PluteusWeb.Settings do
     end
   end
 
-  @doc """
-  One preference, as the control its domain asks for.
-  """
+  @doc "One preference, as the control its domain asks for."
   attr :key, :string, required: true
   attr :value, :string, required: true
   attr :prefix, :string, default: ""
@@ -93,8 +71,6 @@ defmodule PluteusWeb.Settings do
             "aria-pressed:bg-fill-subtle-strong aria-pressed:text-on-surface-strong"
           ]}
         >
-          <%!-- A.8.3: a fill and an ink are colour, and under forced colours they are the
-                system's for every option alike, so the chosen one carries a glyph. --%>
           <.icon name="hero-check-circle-micro" class="hidden shrink-0 group-aria-pressed:block" />
           {said(value)}
         </button>
@@ -164,8 +140,6 @@ defmodule PluteusWeb.Settings do
     """
   end
 
-  # A range the list does not hold, such as one naming a region, is offered as itself while
-  # it is the one held.
   defp languages(held, any) do
     listed = Enum.map(Languages.all(), &{&1.name, &1.tag})
 
@@ -174,8 +148,6 @@ defmodule PluteusWeb.Settings do
       else: [{Languages.name(held), held} | listed]
   end
 
-  # One step of the registry's either way, to the bound and no further: at the bound the
-  # button has nowhere to go and says so by being unavailable.
   attr :key, :string, required: true
   attr :label, :string, required: true
   attr :to, :any, required: true
@@ -202,8 +174,6 @@ defmodule PluteusWeb.Settings do
     """
   end
 
-  # The value a step reaches, counted in decimals so a step of 0.05 lands on 1.6 rather
-  # than on a float a hair beside it; nil past the bound.
   defp stepped(key, value, direction) do
     %{"minimum" => low, "maximum" => high} = Preferences.domain(key)
     step = key |> Preferences.step() |> decimal()
@@ -224,10 +194,7 @@ defmodule PluteusWeb.Settings do
   defp decimal(number) when is_integer(number), do: Decimal.new(number)
   defp decimal(number) when is_float(number), do: Decimal.from_float(number)
 
-  # The key, less the prefix that says which kind of thing it governs.
-  @doc """
-  What a key is called where its group is already named.
-  """
+  @doc "The label of a key, without its group's prefix."
   @spec label(String.t(), String.t()) :: String.t()
   def label(key, prefix) do
     said = key |> String.replace_prefix(prefix, "") |> String.replace("_", " ")
@@ -239,10 +206,6 @@ defmodule PluteusWeb.Settings do
   defp said("foreign_audio"), do: "Foreign audio"
   defp said(value), do: String.replace(value, ~r/^./, &String.upcase(&1))
 
-  # A unit is said as a reader would say it, not as the registry keys it.
-  #
-  # A `ch` is not a character (A.3.4), so the count of prose characters in the chosen face
-  # is said beside it.
   defp quantity(value, "percent", _face), do: "#{value} per cent"
   defp quantity(value, "ratio", _face), do: "#{value} times the size"
   defp quantity(value, "em", _face), do: "#{value} em"
