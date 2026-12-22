@@ -1,12 +1,5 @@
 defmodule Pluteus.Surfaces.SamenessTest do
-  @moduledoc """
-  The words a pair of holdings is asked about in (spec-03 §8.3, [spec-10] §8.5).
-
-  A pair of any category can reach the findings surface, so every category a holding is
-  placed as — a drawn one, or a companion's, since a companion is a holding of its own
-  (spec-04 §4.6) — has to say each level in its own words, and a pair whose halves share
-  no category has to be said in words that claim none.
-  """
+  @moduledoc "The words a pair of holdings is asked about in, for every category a holding is placed as."
 
   use ExUnit.Case, async: true
 
@@ -16,7 +9,7 @@ defmodule Pluteus.Surfaces.SamenessTest do
   @levels ~w(same_work same_expression same_manifestation same_holding)a
   @placeholders ~w({kept} {other} {work} {expression} {expressions} {manifestation} {going} {credited})
 
-  test "every category a holding is placed as says each level, and the nouns for the bin" do
+  test "spec-03 §8.3 every category a holding is placed as says each level, and the nouns for the bin" do
     assert Surfaces.sameness_categories() ==
              Enum.sort(Surfaces.drawn_categories() ++ Ingest.companion_categories())
 
@@ -43,7 +36,7 @@ defmodule Pluteus.Surfaces.SamenessTest do
     assert words.nouns.digital_item == "file"
   end
 
-  test "halves of no one category are said in words that claim none" do
+  test "spec-10 §8.5 halves of no one category are said in words that claim none" do
     words = Surfaces.sameness(nil)
 
     assert words.levels.same_work == "The same thing"
