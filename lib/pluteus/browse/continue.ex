@@ -1,16 +1,5 @@
 defmodule Pluteus.Browse.Continue do
-  @moduledoc """
-  A principal's Continue list ([spec-10] §13.4).
-
-  An entry is a holding, and what to go back to in it: the film itself, or the episode of a
-  series. A holding is listed for:
-
-    * a position held in it, or in something it carries;
-    * a finished member of an ordered grouping, where a later member can be played.
-
-  Each holding has one entry, for what the principal did in it last, and the most recent
-  comes first. A dismissed holding has none until the principal does something in it again.
-  """
+  @moduledoc "A principal's Continue list: the holdings to go back to, most recent first."
 
   import Ecto.Query, only: [from: 2]
 
@@ -31,11 +20,7 @@ defmodule Pluteus.Browse.Continue do
   alias Pluteus.Repo
   alias Pluteus.Serials
 
-  @typedoc """
-  A holding to go back to. `work` is what is opened, which is `holding` itself where the
-  holding carries no members. `stopped` is nil for a next member nothing has been played
-  of, and `missing` is how many members before it have nothing to play.
-  """
+  @typedoc "A holding to go back to, with where it was left and what follows it."
   @type entry :: %{
           holding: Ecto.UUID.t(),
           work: Ecto.UUID.t(),
@@ -45,19 +30,12 @@ defmodule Pluteus.Browse.Continue do
           missing: non_neg_integer()
         }
 
-  @typedoc """
-  Where in its grouping a member is: the season and number its serial gives it, or its
-  place in the order of everything the grouping carries.
-  """
+  @typedoc "A member's place in its grouping."
   @type place ::
           {:numbered, season :: pos_integer() | nil, number :: non_neg_integer()}
           | {:of, pos_integer(), pos_integer()}
 
-  @typedoc """
-  What a surface says of an entry. `name` is nil where what is opened is the holding
-  itself. `position` is nil for a next member nothing has been played of, and `extent` is
-  in its unit.
-  """
+  @typedoc "What a surface says of an entry."
   @type described :: %{
           work: Ecto.UUID.t(),
           category: String.t() | nil,
@@ -70,9 +48,7 @@ defmodule Pluteus.Browse.Continue do
           device: %{id: Ecto.UUID.t(), label: String.t()} | nil
         }
 
-  @doc """
-  A principal's entries, most recent first.
-  """
+  @doc "A principal's entries, most recent first."
   @spec entries(Ecto.UUID.t(), Profile.t()) :: [entry()]
   def entries(principal_id, %Profile{} = profile) do
     positions = Events.resumable(principal_id)
@@ -100,9 +76,7 @@ defmodule Pluteus.Browse.Continue do
     |> undismissed(principal_id)
   end
 
-  @doc """
-  What a surface says of each entry, keyed by holding.
-  """
+  @doc "What a surface says of each entry, keyed by holding."
   @spec describe([entry()], Profile.t()) :: %{Ecto.UUID.t() => described()}
   def describe(entries, %Profile{} = profile) do
     ids = Enum.map(entries, & &1.res)
@@ -128,8 +102,6 @@ defmodule Pluteus.Browse.Continue do
     end)
   end
 
-  # The next member after the one finished last in each grouping, at the time that was
-  # finished.
   defp followed(principal_id, profile) do
     finished = Events.last_recorded(principal_id, "completed")
     memberships = finished |> Map.keys() |> Grouping.memberships()
@@ -158,7 +130,6 @@ defmodule Pluteus.Browse.Continue do
     )
   end
 
-  # Anything done in a holding after it was dismissed brings it back.
   defp undismissed(entries, principal_id) do
     dismissed = Consumption.dismissed_at(principal_id, Enum.map(entries, & &1.holding))
 
@@ -184,8 +155,6 @@ defmodule Pluteus.Browse.Continue do
         do: {id, place}
   end
 
-  # A serial's positions are its own numbering, so a member it gives none has no place. What
-  # any other grouping carries is counted along its order.
   defp place(id, category, position, members) do
     if category in Formats.serial_categories() do
       case Serials.seasoned(position, Formats.season_stride(category)) do
