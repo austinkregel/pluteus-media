@@ -1,22 +1,5 @@
 defmodule Pluteus.Music.SongPage do
-  @moduledoc """
-  What a song's page shows ([spec-10] §8.4, §8.1): the song, through the recording that
-  plays for the person looking, the other recordings of it they may choose between, and
-  what is known of the one that plays.
-
-  A song is a work, and each of its recordings an expression of it. Which one plays is
-  §8.1's selection (`Pluteus.Catalog.Selection`): the person's own choice, then the one
-  nearest what the song is, then their preference, and where nothing tells two apart the
-  first of them, said as nobody's choice.
-
-  Each recording is described by where it is held: on a release, as a track of it, or as
-  a file on its own. A recording held in several places — the same recording on an album
-  and a compilation — is one recording held twice, and is said with every place.
-
-  The kind of recording each is (spec-01 §6.5) is said with who said it ([spec-10] §15.3).
-  Each recording another was decided to be the same song as is listed with who decided it
-  (§15.4).
-  """
+  @moduledoc "What a song's page shows: the recording that plays, and the others of the song."
 
   import Ecto.Query, only: [from: 2]
 
@@ -51,20 +34,14 @@ defmodule Pluteus.Music.SongPage do
           said: %{by: String.t(), at: DateTime.t()} | nil
         }
 
-  @doc """
-  Whether a work is a song this page presents: a work of the musical type that is not a
-  release. Releases are presented by the surface they are played on
-  ([spec-10] §12.1).
-  """
+  @doc "Whether a work is a song this page presents: a musical work that is not a release."
   @spec drawn?(Ecto.UUID.t()) :: boolean()
   def drawn?(work_id) do
     Representative.type_of(work_id) == "musical" and
       Catalog.category_of(work_id, Place.category_scheme()) != Registry.release_category()
   end
 
-  @doc """
-  What the page about one song shows, for one principal.
-  """
+  @doc "What the page about one song shows, for one principal."
   @spec of(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: map()
   def of(work_id, principal_id, %Profile{} = profile) do
     selection = Selection.for_principal(work_id, principal_id, profile)
@@ -115,8 +92,6 @@ defmodule Pluteus.Music.SongPage do
     }
   end
 
-  # The year a release says it was issued in, from the track's own date where it states
-  # one and the release's otherwise.
   defp year(track_id, album_id) do
     case Reading.stated(track_id) || Reading.stated(album_id) do
       nil -> nil
@@ -131,8 +106,6 @@ defmodule Pluteus.Music.SongPage do
     %{by: Map.fetch!(names, by), at: at}
   end
 
-  # The pairs decided to be one song whose surviving song is this one: by a member on the
-  # findings surface or the native API, or by matching (spec-05 §8.4).
   defp joined(work_id) do
     Repo.all(
       from c in Candidate,
@@ -142,8 +115,6 @@ defmodule Pluteus.Music.SongPage do
     )
   end
 
-  # Each principal that said something is named by the name it is known by. The System
-  # principal is named as matching.
   defp said_by_names(expressions, joined, profile) do
     system = Principals.system!().id
 
@@ -196,7 +167,6 @@ defmodule Pluteus.Music.SongPage do
     end
   end
 
-  # Who performs the recording that plays, each linked at the page of the kind it is.
   defp artists(%{places: [%{song: song} | _rest]}) do
     kinds =
       Repo.all(
@@ -210,9 +180,6 @@ defmodule Pluteus.Music.SongPage do
 
   defp artists(%{places: []}), do: []
 
-  # Where the credits naming its performers came from: the file's tags, or a member's
-  # correction, which outranks them (spec-04 §6.4). The recording's own credits are read
-  # where there are any, as `Pluteus.Music` reads them, and the song's otherwise.
   defp performed_as(work_id, expression_id) do
     provenances =
       Repo.all(
