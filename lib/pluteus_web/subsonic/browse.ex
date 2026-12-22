@@ -1,13 +1,5 @@
 defmodule PluteusWeb.Subsonic.Browse do
-  @moduledoc """
-  The browsing endpoints of spec-07 §6.3: the one music folder, artists,
-  albums and songs, the directory presentation of the same catalog, genres,
-  cover art and lyrics.
-
-  `getIndexes` and `getMusicDirectory` present the catalog as directories —
-  artists, an artist's albums, an album's songs — naming nothing the
-  filesystem holds (§6.4).
-  """
+  @moduledoc "The OpenSubsonic browsing endpoints: folders, artists, albums, songs and lyrics."
 
   alias Pluteus.Ingest.Streams
   alias Pluteus.Music
@@ -33,8 +25,6 @@ defmodule PluteusWeb.Subsonic.Browse do
   @spec endpoints() :: [String.t()]
   def endpoints, do: @endpoints
 
-  # Every operation here reads the catalog. `getCoverArt` serves a catalog image;
-  # renditions are in retrieval (spec-07 §6.7).
   @impl true
   @spec operations(String.t()) :: [atom()]
   def operations(endpoint) when endpoint in @endpoints, do: [:read_catalog]
@@ -81,7 +71,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # The identifier is an album's or an artist's.
   defp answer("getMusicDirectory", conn) do
     with {:error, 70, _message} <- album_directory(conn),
          {:ok, {artist, album_ids}} <- artist(conn) do
@@ -102,9 +91,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # Notes come from the release's description companion; the MusicBrainz identifier from
-  # its tracks' tags. No image URLs are given: a client asks getCoverArt by the album's
-  # coverArt.
   defp answer("getAlbumInfo2", conn) do
     with {:ok, album} <- album(conn) do
       notes =
@@ -168,8 +154,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # --- Lookups ------------------------------------------------------------------
-
   defp artist(conn) do
     with {:ok, id} <- Request.id(conn, "id") do
       case Music.artist(id, Request.profile(conn)) do
@@ -179,7 +163,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # An artist's albums, with what the principal did with them and with the artist.
   defp albums(conn, artist, album_ids) do
     {Music.listings(album_ids, Request.profile(conn)),
      Shape.context(conn, [artist.id | album_ids])}
@@ -223,7 +206,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # When the last album or song was added, and the epoch for a library holding none.
   defp last_modified do
     album_ids = Shelf.album_ids()
 
@@ -233,14 +215,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # --- Cover art (§6.4) ---------------------------------------------------------
-
-  # The cover-art companion linked to the release, or else the picture embedded in the
-  # first song that carries one. `songs` is asked only where there is no companion.
-  #
-  # The integer `size` (§6.7) maps to the smallest profile at or above it (spec-10 §11.1),
-  # and the response names the profile served. The artefact is generated while the request
-  # waits; no 202 is returned here.
   defp cover(conn, album_id, songs) do
     case Music.companion(album_id, "cover_art") do
       nil ->
@@ -272,7 +246,6 @@ defmodule PluteusWeb.Subsonic.Browse do
         )
 
       :none ->
-        # No derivative could be made. The stored cover is served (§17.1).
         ContentController.serve(conn, asset)
     end
   end
@@ -290,8 +263,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     end
   end
 
-  # A size that is not a positive integer names no width, and the default profile answers
-  # (§6.7).
   defp requested_width(nil), do: nil
 
   defp requested_width(size) when is_binary(size) do
@@ -304,8 +275,6 @@ defmodule PluteusWeb.Subsonic.Browse do
   defp requested_width(size) when is_integer(size) and size > 0, do: size
   defp requested_width(_not_a_width), do: nil
 
-  # The attached picture is copied out of the acquired original as it is
-  # stored, not re-encoded.
   defp embedded_picture(%Song{original: nil}), do: nil
 
   defp embedded_picture(%Song{original: original, probe: probe}) do
@@ -354,11 +323,6 @@ defmodule PluteusWeb.Subsonic.Browse do
     String.trim(bytes)
   end
 
-  # --- Lyrics (§6.4) ------------------------------------------------------------
-
-  # An LRC companion: `[mm:ss.xx]` stamps make its lines synchronized, and a
-  # line may carry several. Tags such as `[ar:…]` describe the file and are not
-  # lines.
   defp structured(text, song, album) do
     unless String.valid?(text), do: raise(ArgumentError, "lyrics of #{song.id} are not UTF-8")
 
