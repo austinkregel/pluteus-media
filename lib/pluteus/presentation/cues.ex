@@ -81,7 +81,6 @@ defmodule Pluteus.Presentation.Cues do
 
   defp fields([], value), do: unreadable("no Format line before: #{value}")
 
-  # The last field is the text, which may contain commas.
   defp fields(format, value),
     do: format |> Enum.zip(String.split(value, ",", parts: length(format))) |> Map.new()
 
