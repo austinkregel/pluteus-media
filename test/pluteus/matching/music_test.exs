@@ -1,14 +1,5 @@
 defmodule Pluteus.Matching.MusicTest do
-  @moduledoc """
-  A piece of music is matched by the identifiers it carries against the MusicBrainz copy
-  the household holds (spec-05 §7, §8.2, §8.4, §9.1; criteria 6, 12, 18, 19, 23, 24, 25,
-  32, 33).
-
-  Tracks are placed by the real pipeline from files made by ffmpeg, and run through the
-  key, resolve and apply stages against a small dump imported the way a real one is.
-
-  Not async: holding a snapshot exchanges the `musicbrainz` schema itself.
-  """
+  @moduledoc "A piece of music, matched by the identifiers it carries against the MusicBrainz copy."
 
   use Pluteus.DataCase, async: false
 
@@ -51,7 +42,6 @@ defmodule Pluteus.Matching.MusicTest do
   @isrc "USRC17607839"
   @shared_isrc "GBAYE0601498"
 
-  # A three-track disc ripped to one file of 6750 sectors.
   @toc %{first: 1, last: 3, leadout: 6900, offsets: [150, 2400, 4650]}
   @sectors 6750
 
@@ -203,7 +193,6 @@ defmodule Pluteus.Matching.MusicTest do
       {:ok, length} = Pluteus.Id3.tag_bytes(mp3)
       audio = binary_part(mp3, length, byte_size(mp3) - length)
 
-      # The album and its artist, as a tagged MP3 states them, and the recording in UFID.
       frames =
         id3_frame("TALB", <<0>> <> "Album") <>
           id3_frame("TPE2", <<0>> <> "An artist") <>
@@ -246,7 +235,6 @@ defmodule Pluteus.Matching.MusicTest do
       recording = expression(id).id
 
       assert identifiers(recording, "isrc") == [@shared_isrc, @isrc] |> Enum.sort()
-      # The shared ISRC is given to two recordings, so it names neither; the other names one.
       assert identifiers(recording, "musicbrainz_recording") == [@song]
       assert match_findings() == []
     end
@@ -364,7 +352,6 @@ defmodule Pluteus.Matching.MusicTest do
       assert Enum.sort(Enum.map(Catalog.manifestations_of(one.id), & &1.id)) ==
                Enum.sort([album_track, compilation_track])
 
-      # The compilation still holds the track, now as the one expression.
       assert Repo.exists?(
                from a in Aggregation,
                  where:
@@ -415,7 +402,6 @@ defmodule Pluteus.Matching.MusicTest do
       [%{detail: detail}] = match_findings()
       {:ok, _} = Dedup.redecide(detail["candidate"], :distinct, member.id)
 
-      # A newer snapshot makes every match due again.
       later = corpus_rows() |> dump() |> verified(~D[2026-12-04]) |> import_whole()
       assert later.state == :imported
       run_stages!()
@@ -451,7 +437,6 @@ defmodule Pluteus.Matching.MusicTest do
       assert expression(compilation).work_id == expression(album).work_id
       refute expression(album).id == compiled.id
 
-      # A newer snapshot makes every match due again, and the member's level stands.
       later = corpus_rows() |> dump() |> verified(~D[2026-12-04]) |> import_whole()
       assert later.state == :imported
       run_stages!()
@@ -461,10 +446,7 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
-  # A file's ISRC and its recording identifier are two records about one expression, and
-  # either names the recording. The first applied licenses the equation, which recycles the
-  # expression the other is still about.
-  describe "§8.4. An answer about an expression already equated with another" do
+    describe "§8.4. An answer about an expression already equated with another" do
     setup %{inbox: inbox} do
       carried = %{"musicbrainz_trackid" => @song, "isrc" => @isrc}
 
@@ -508,8 +490,6 @@ defmodule Pluteus.Matching.MusicTest do
       Music.key_due()
       Music.resolve_due()
 
-      # The waiting record is older than the other's recording and release, and takes no
-      # place in the pass.
       for _each <- 1..2, do: assert([{_record, :applied}] = Music.apply_due(1))
       assert Music.apply_due() == []
 
@@ -547,7 +527,6 @@ defmodule Pluteus.Matching.MusicTest do
         )
       end
 
-      # Each is placed on its own, so which was minted first is known.
       [first, second, third] =
         for {album, release, frequency} <- [
               {"Album", @album, 440},
@@ -600,8 +579,7 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
-  # A holding with an open matching finding is out of due work until a person clears it.
-  defp hold_back!(acquisition_id) do
+    defp hold_back!(acquisition_id) do
     Ingest.record_finding(%{
       stage: :match,
       kind: "crashed",
@@ -619,10 +597,7 @@ defmodule Pluteus.Matching.MusicTest do
     )
   end
 
-  # A cover is still the song: one work, and another performance of it (spec-01 §6.4).
-  # Two recordings carrying one work identifier are two expressions of one work, and each
-  # keeps the performer who made it.
-  describe "§6.4. A cover is another performance of the same work" do
+    describe "§6.4. A cover is another performance of the same work" do
     setup %{inbox: inbox} do
       placed =
         place!(inbox, %{
@@ -685,8 +660,7 @@ defmodule Pluteus.Matching.MusicTest do
     end
   end
 
-  # Who a song is by, as the music surfaces read it.
-  defp performers(acquisition_id) do
+    defp performers(acquisition_id) do
     [{song, _album}] = Library.songs([manifestation(acquisition_id)], %Profile{})
     Enum.map(song.artists, & &1.name)
   end
@@ -735,7 +709,6 @@ defmodule Pluteus.Matching.MusicTest do
     end
 
     test "a file that is not a CD's audio yields no disc ID, and no finding", %{inbox: inbox} do
-      # One channel: not what a CD holds, however exactly it was ripped.
       sheet = "FILE \"mono.flac\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n"
 
       %{"mono.flac" => id} =
