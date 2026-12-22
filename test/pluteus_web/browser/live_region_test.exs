@@ -1,24 +1,8 @@
 defmodule PluteusWeb.Browser.LiveRegionTest do
-  @moduledoc """
-  Criterion 43: no live region contains a position, a buffer state or a progress value.
-
-  [spec-10] §17.7: playback position, buffer state and scan progress are rendered outside
-  any live region, and the position slider is never inside one.
-
-  The structural check covers every element whose politeness is not off, against every
-  element carrying a value a person scrubs or watches. A value that changes as playback
-  runs is not found by a list of selectors, so a second check plays a real recording,
-  records every node that changes, and asks whether any of them is inside a region.
-
-  Both are measured against a release actually playing, because that is the state in
-  which the values exist and change.
-  """
+  @moduledoc "Live regions in a playing transport carry no position, buffer state or progress value."
 
   use PluteusWeb.BrowserCase
 
-  # What makes an element a live region: an explicit politeness other than off, or one of
-  # the roles whose implicit politeness is not off. `timer` is left out because its implicit
-  # politeness is off, which is the whole reason the role exists.
   @live """
   const live = (node) => {
     for (let e = node && node.nodeType === 1 ? node : node && node.parentElement;
@@ -38,7 +22,7 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
   end
 
   describe "43. No live region contains a position, a buffer state or a progress value" do
-    test "no value a person scrubs or watches sits inside any live region",
+    test "§17.7 no value a person scrubs or watches sits inside any live region",
          %{release: release} do
       browser = playing!(release)
 
@@ -57,7 +41,6 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
         };
         """)
 
-      # Without both of these the last assertion is true of an empty page.
       assert regions != [], "no live region was rendered, so this asserts nothing"
       assert carriers != [], "no value carrier was rendered, so this asserts nothing"
 
@@ -70,7 +53,6 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
          %{release: release} do
       browser = playing!(release)
 
-      # Watched once it is playing, so what is recorded is what changes during playback.
       Browser.evaluate(browser, """
       #{@live}
       window.__changed = [];
@@ -91,7 +73,6 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
                 advanced: document.querySelector("#transport-medium").currentTime - window.__from};
         """)
 
-      # Otherwise a page where nothing played would pass.
       assert advanced > 1.0, "playback advanced #{advanced}s, so nothing was watched ticking"
       assert changed != [], "nothing on the page changed while it played"
 
@@ -102,9 +83,6 @@ defmodule PluteusWeb.Browser.LiveRegionTest do
     end
 
     test "nothing focusable on a playing transport is without an id", %{release: release} do
-      # The controls a loaded transport draws are not drawn when nothing is queued, so the
-      # chrome's identity check on an idle page cannot see them; and the queue's entries
-      # are drawn only once it is opened.
       browser = playing!(release)
 
       Browser.click(browser, "#transport-queue-toggle")
