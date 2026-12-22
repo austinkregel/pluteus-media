@@ -1,12 +1,5 @@
 defmodule PluteusWeb.AbsenceTest do
-  @moduledoc """
-  spec-07 criterion 22: every field of a representation carries a value and a
-  state, no field is carried by its omission, and a field the deployment cannot
-  establish a state for reports *not yet examined*.
-
-  spec-10 criterion 4: a representation carries a value and a state for every
-  field, and all eight states of §5.2 are distinguishable in it.
-  """
+  @moduledoc "Field values and states in a representation."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -50,7 +43,6 @@ defmodule PluteusWeb.AbsenceTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # The identifier, kind and state describe the row's existence.
       for key <- @envelope do
         assert is_binary(body[key]), "#{key} is not a plain value"
       end
@@ -64,8 +56,6 @@ defmodule PluteusWeb.AbsenceTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # Nothing is recorded about who made it. The representation states that in the
-      # creators field.
       assert Map.has_key?(body["related"], "creators")
       assert body["related"]["creators"] == %{"state" => "not_yet_examined"}
       refute Map.has_key?(body["related"]["creators"], "value")
@@ -76,8 +66,6 @@ defmodule PluteusWeb.AbsenceTest do
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
 
-      # `parts` is no field an absence may be asserted about, so the deployment
-      # cannot establish any of the last three for it, and says the one it can.
       assert body["related"]["parts"]["state"] == "not_yet_examined"
     end
 
@@ -133,9 +121,6 @@ defmodule PluteusWeb.AbsenceTest do
       assert body["own"]["loudness"] == %{"state" => "not_yet_examined"}
     end
 
-    # The registry names the tool a field is answered by. Another tool writing a body of the
-    # same type over the same bytes, carrying measures of its own and not this one, does
-    # not make the field unexamined.
     test "held: the value the field's own tool measured, beside another tool's body",
          %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("The Dig")
@@ -183,7 +168,6 @@ defmodule PluteusWeb.AbsenceTest do
       body = conn |> get("/manifestations/#{manifestation.id}") |> json_response(200)
       assert body["own"]["loudness"] == %{"state" => "attempted_failed"}
 
-      # Clearing a finding returns the field to the state that says nobody has an answer yet.
       {:ok, _cleared} = Ingest.clear_finding(finding.id, principal.id)
 
       body = conn |> get("/manifestations/#{manifestation.id}") |> json_response(200)
@@ -224,10 +208,7 @@ defmodule PluteusWeb.AbsenceTest do
       assert body["own"]["language"] == %{"state" => "unknown"}
     end
 
-    test "known absent: a null the model itself settles", %{conn: conn} do
-      # spec-01 §7.2 makes a null language mean the name belongs to no language,
-      # so the record establishes the absence and no annotation is needed. This is
-      # the one field §5.2's rule about the last three states admits.
+    test "spec-01 §7.2 known absent: a null the model itself settles", %{conn: conn} do
       {:ok, %{work: work}} = Catalog.create_work("The Dig")
 
       {:ok, absent} = Catalog.create_nomen(%{res_id: work.id, nomen_string: "Sutton Hoo"})
