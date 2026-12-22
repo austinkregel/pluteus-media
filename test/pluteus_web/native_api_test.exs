@@ -187,7 +187,7 @@ defmodule PluteusWeb.NativeApiTest do
     end
   end
 
-  describe "7. Keyset paging neither skips nor repeats" do
+  describe "spec-07 §4.2 7. Keyset paging neither skips nor repeats" do
     test "a work created and one recycled between pages disturb nothing else", %{conn: conn} do
       works =
         for n <- 1..5 do
@@ -220,7 +220,7 @@ defmodule PluteusWeb.NativeApiTest do
     end
   end
 
-  describe "8. Asset content honours byte ranges and is served as stored" do
+  describe "spec-07 §4.4 8. Asset content honours byte ranges and is served as stored" do
     setup do
       bytes = StorageFixtures.png("served as stored")
       %{asset: asset_of(bytes), bytes: bytes}
@@ -257,7 +257,7 @@ defmodule PluteusWeb.NativeApiTest do
     end
   end
 
-  describe "9. Recycled, purged and absent are told apart" do
+  describe "spec-07 §4.5 9. Recycled, purged and absent are told apart" do
     test "each answers its own status and type", %{conn: conn} do
       principal = Principals.principal_for(issuer(), @subject) || admitted(conn)
       {:ok, %{work: recycled}} = Catalog.create_work("Recycled")
@@ -291,7 +291,7 @@ defmodule PluteusWeb.NativeApiTest do
     end
   end
 
-  describe "10. Another principal's consumption datum answers 404" do
+  describe "spec-07 §4.5 10. Another principal's consumption datum answers 404" do
     test "another's device cannot be revoked, and is not confirmed to exist", %{conn: conn} do
       {:ok, other} = Principals.create_principal(%{role: "member"})
       %{device: device} = PrincipalFixtures.an_app_password(other.id, "Grace's phone")
@@ -355,7 +355,7 @@ defmodule PluteusWeb.NativeApiTest do
     end
   end
 
-  describe "writes are attributed to the requesting principal" do
+  describe "spec-07 §4.3 writes are attributed to the requesting principal" do
     test "a name written through the API is recorded as the principal's write", %{conn: conn} do
       {:ok, %{work: work}} = Catalog.create_work("Untitled")
 
