@@ -1,19 +1,5 @@
 defmodule Pluteus.Catalog.Representative do
-  @moduledoc """
-  spec-01 §6.5's representative expression attributes: recording them, and the promotion
-  LRM §5.6 grounds.
-
-  A work's type decides which attributes are significant, and the type comes from the
-  work's category through `Pluteus.Catalog.WorkTypes`. A work carrying no category has no
-  type, so it has no attribute set and none may be recorded against it.
-
-  **The promotion.** §6.5 permits promoting an expression's attributes to the work's where
-  the work has a single expression in a single manifestation. [ANNEX-A] §A.9 quotes LRM
-  §5.6 as grounding it.
-
-  The condition is checked. A work with several expressions is not promoted, and the
-  selection described in §8.6 chooses among them.
-  """
+  @moduledoc "Records representative attributes, and promotes an expression's to its work."
 
   import Ecto.Query, only: [from: 2]
 
@@ -25,11 +11,7 @@ defmodule Pluteus.Catalog.Representative do
   alias Pluteus.Ingest.Place
   alias Pluteus.Repo
 
-  @doc """
-  The type of work a work is, from the category it carries.
-
-  Nil where the work carries no category.
-  """
+  @doc "The type of work a work is, from the category it carries."
   @spec type_of(Ecto.UUID.t()) :: String.t() | nil
   def type_of(work_id) do
     case Catalog.category_of(work_id, Place.category_scheme()) do
@@ -38,9 +20,7 @@ defmodule Pluteus.Catalog.Representative do
     end
   end
 
-  @doc """
-  The attributes significant for a work, or none where it carries no category.
-  """
+  @doc "The attributes significant for a work, or none where it carries no category."
   @spec significant(Ecto.UUID.t()) :: [String.t()]
   def significant(work_id) do
     case type_of(work_id) do
@@ -49,12 +29,7 @@ defmodule Pluteus.Catalog.Representative do
     end
   end
 
-  @doc """
-  Records what an expression's §6.5 attributes are.
-
-  Refused where a key is not significant for the work the expression realizes, which is every
-  key where the work carries no category.
-  """
+  @doc "Records what an expression's attributes are."
   @spec describe(Ecto.UUID.t(), map()) :: {:ok, Expression.t()} | {:error, Ecto.Changeset.t()}
   def describe(expression_id, attributes) do
     expression = Repo.get!(Expression, expression_id)
@@ -67,9 +42,7 @@ defmodule Pluteus.Catalog.Representative do
     |> Repo.update()
   end
 
-  @doc """
-  Records what a work's representative attributes are.
-  """
+  @doc "Records what a work's representative attributes are."
   @spec represent(Ecto.UUID.t(), map()) :: {:ok, Work.t()} | {:error, Ecto.Changeset.t()}
   def represent(work_id, attributes) do
     Work
@@ -78,15 +51,7 @@ defmodule Pluteus.Catalog.Representative do
     |> Repo.update()
   end
 
-  @doc """
-  A person's revision of a work's or an expression's attributes: those named are set,
-  the rest are kept, and a nil value removes the one it names.
-
-  Merges with the attributes already recorded.
-
-  Who said each attribute named, and when, is recorded beside it ([spec-10] §15.3).
-  Removing an attribute removes that record too.
-  """
+  @doc "Revises a work's or an expression's attributes, recording who said each."
   @spec revise(:work | :expression, Ecto.UUID.t(), map(), Ecto.UUID.t()) ::
           {:ok, Work.t() | Expression.t()} | {:error, Ecto.Changeset.t()}
   def revise(:work, work_id, changes, principal_id) do
@@ -133,12 +98,7 @@ defmodule Pluteus.Catalog.Representative do
     end)
   end
 
-  @doc """
-  Promotes an expression's attributes to its work's, where §6.5's condition holds.
-
-  Answers `:promoted`, or `{:not_promoted, reason}` naming the part of the condition that
-  failed.
-  """
+  @doc "Promotes an expression's attributes to its work's, where the work has one expression in one manifestation."
   @spec promote(Ecto.UUID.t()) ::
           :promoted
           | {:not_promoted, :several_expressions | :several_manifestations | :nothing_to_promote}
