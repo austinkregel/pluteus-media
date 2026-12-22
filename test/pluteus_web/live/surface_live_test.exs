@@ -130,10 +130,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
     test "a holding with no file says so inside the box it reserved", %{conn: conn} do
       film = named("Duck and Cover", "home_video")
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{film}/play")
+      {:ok, live, html} = live(conn, ~p"/works/#{film}/play")
 
       assert html =~ ~s|id="player-refusal"|
-      assert html =~ "No file is held for this."
+      assert live |> element("#player-refusal p") |> render() =~ ~r|>\s*No file\s*</p>|
     end
   end
 
@@ -379,7 +379,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       render_hook(live, "medium-refused", %{"code" => 4, "said" => "unsupported codec"})
 
-      assert render(live) =~ "This browser does not play what this is held as."
+      assert render(live) =~ "Format not played by this browser"
       assert render(live) =~ "unsupported codec"
 
       # A.9.3 reserves an alert for playback failing, which this is.
@@ -481,7 +481,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                ~s|#player-subtitles-3[aria-disabled="true"]|,
-               "image-based, so it cannot be searched or shown here"
+               "image-based · cannot be searched or shown"
              )
 
       assert has_element?(
@@ -922,10 +922,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn} do
       letter = named("A letter", "document")
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{letter}/read")
+      {:ok, live, html} = live(conn, ~p"/works/#{letter}/read")
 
       assert html =~ ~s|id="reader-absence"|
-      assert html =~ "No text is held for this."
+      assert live |> element("#reader-absence") |> render() =~ ~r|>\s*No text\s*</p>|
       refute html =~ ~s|id="reader-position"|
     end
 
@@ -944,7 +944,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{notes}/read")
 
-      assert has_element?(live, "#reader-absence", "No text could be read from this file.")
+      assert has_element?(live, "#reader-absence", "Text unreadable")
 
       assert has_element?(
                live,
@@ -1038,7 +1038,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(player, ~s|#transport-next[data-chapter="next"]|)
       refute has_element?(player, "#transport-next[disabled]")
-      assert has_element?(player, ~s|#transport-next[aria-label="The chapter after this one"]|)
+      assert has_element?(player, ~s|#transport-next[aria-label="Next chapter"]|)
       assert render(player) =~ ~r/style="left: [\d.]+%"/
 
       assert has_element?(
@@ -1533,7 +1533,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#shell-announcement",
-               "Nothing was recorded. Write the date as a year, a month or a day"
+               "Not recorded. Write the date as a year, a month or a day"
              )
 
       refute has_element?(live, "#listening-recorded")
@@ -1545,7 +1545,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#listening-not-right") |> render_click()
       live |> form("#listening-correcting") |> render_submit()
 
-      assert has_element?(live, "#listening-recorded", "Nothing differs from what it says now.")
+      assert has_element?(live, "#listening-recorded", "No changes")
     end
 
     test "an agent the list did not offer is refused, not recorded", %{conn: conn, book: book} do
@@ -1870,10 +1870,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
     test "a holding whose pages nothing counted has no page to turn to", %{conn: conn} do
       issue = named("An issue", "comic_issue")
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{issue}/read")
+      {:ok, live, html} = live(conn, ~p"/works/#{issue}/read")
 
       assert html =~ ~s|id="page-absence"|
-      assert html =~ "Nothing has counted the pages of this"
+      assert has_element?(live, "#page-absence", "Pages not counted")
       refute html =~ ~s|id="page-position"|
     end
   end
@@ -1883,10 +1883,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn, inbox: inbox} do
       comic = a_comic(inbox, 2)
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{comic}/read")
+      {:ok, live, html} = live(conn, ~p"/works/#{comic}/read")
 
       assert html =~ ~s|id="page-absent"|
-      assert html =~ "This page is being made."
+      assert has_element?(live, "#page-absent", "Not made yet")
       assert html =~ "aspect-ratio: 0.6471"
       assert html =~ "Page 1 of 2"
     end
@@ -1915,9 +1915,9 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn, inbox: inbox} do
       comic = a_comic(inbox, 2)
 
-      {:ok, live, html} = live(conn, ~p"/works/#{comic}/read")
+      {:ok, live, _html} = live(conn, ~p"/works/#{comic}/read")
 
-      assert html =~ "This page is being made."
+      assert has_element?(live, "#page-absent", "Not made yet")
 
       {:ok, made} = Generate.run(manifestation_of(comic), "image-160", 0)
       on_exit(fn -> Storage.delete(made.location) end)
@@ -1960,7 +1960,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element(~s|#page-position button[phx-value-to="1"]|) |> render_click()
       html = render(live)
 
-      assert html =~ "This page could not be read from the file."
+      assert has_element?(live, "#page-absent", "Page unreadable")
       assert has_element?(live, "#page-absent-why", "The image tool stopped with an error")
       assert has_element?(live, "#page-absent-remedy", "not made again until this is cleared")
       assert html =~ "Page 2 of 2"
