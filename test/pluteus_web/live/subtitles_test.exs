@@ -33,7 +33,7 @@ defmodule PluteusWeb.SubtitlesTest do
     }
   end
 
-  test "cues not read yet are asked for, and shown once they are", context do
+  test "spec-10 §12.2, §17.4 cues not read yet are asked for, and shown once they are", context do
     prefer(context, "subtitle_visibility", "on")
     film = film!(context, [{"eng", nil, @srt}])
 
@@ -66,7 +66,7 @@ defmodule PluteusWeb.SubtitlesTest do
            )
   end
 
-  test "the cues are served at the address the track names", context do
+  test "spec-10 §12.2, §17.4 the cues are served at the address the track names", context do
     film = film!(context, [{"eng", nil, @srt}])
     read!(film.res)
 
@@ -76,7 +76,7 @@ defmodule PluteusWeb.SubtitlesTest do
     assert get_resp_header(answer, "content-type") == ["text/vtt; charset=utf-8"]
   end
 
-  test "choosing a track uses it without showing it", context do
+  test "spec-10 §12.2, §17.4 choosing a track uses it without showing it", context do
     film = film!(context, [{"eng", "default", @srt}, {"fre", nil, @srt}])
     read!(film.res)
 
@@ -93,7 +93,7 @@ defmodule PluteusWeb.SubtitlesTest do
     assert Preferences.held_by(context.principal.id)["subtitle_visibility"] == "off"
   end
 
-  test "the language preferred is the one used, and is kept", context do
+  test "spec-10 §12.2, §17.4 the language preferred is the one used, and is kept", context do
     film = film!(context, [{"eng", nil, @srt}, {"fre", nil, @srt}])
     prefer(context, "subtitle_visibility", "on")
 
@@ -114,7 +114,7 @@ defmodule PluteusWeb.SubtitlesTest do
     assert has_element?(live, "#player-shown-said", "None in Japanese")
   end
 
-  test "for foreign audio, it says why they are shown or are not", context do
+  test "spec-10 §12.2, §17.4 for foreign audio, it says why they are shown or are not", context do
     film =
       film!(context, [{"eng", nil, @srt}], [{"rus", "flac", "default"}, {"eng", "flac", nil}])
 
@@ -132,7 +132,7 @@ defmodule PluteusWeb.SubtitlesTest do
     assert has_element?(live, ~s|#player-captions-shown[data-shown="false"]|)
   end
 
-  test "a video with no subtitles has none to turn on", context do
+  test "spec-10 §12.2, §17.4 a video with no subtitles has none to turn on", context do
     film = film!(context, [])
 
     {:ok, live, _html} = live(context.conn, ~p"/works/#{film.work}/play")
@@ -141,7 +141,7 @@ defmodule PluteusWeb.SubtitlesTest do
     refute has_element?(live, "track")
   end
 
-  test "a browser that could not load them says so", context do
+  test "spec-10 §12.2, §17.4 a browser that could not load them says so", context do
     film = film!(context, [{"eng", nil, @srt}])
 
     {:ok, live, _html} = live(context.conn, ~p"/works/#{film.work}/play")
@@ -150,7 +150,7 @@ defmodule PluteusWeb.SubtitlesTest do
              "Subtitles failed to load"
   end
 
-  test "the next episode opens with the track chosen on this one", context do
+  test "spec-10 §12.2, §17.4 the next episode opens with the track chosen on this one", context do
     folder = unique_prefix()
 
     for name <- ["101 - Pilot.mkv", "102 - Square Peg.mkv"] do
