@@ -1,8 +1,5 @@
 defmodule Pluteus.Similarity.Vector do
-  @moduledoc """
-  How one song sounds, as a direction: a vector of unit length in the space of the index
-  holding it (spec-09 §10.2).
-  """
+  @moduledoc "How one song sounds, as a unit-length vector in its index's space."
 
   use Ecto.Schema
 
