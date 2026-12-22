@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.ApplyTelevision do
-  @moduledoc """
-  One pass of spec-05 §7's apply stage for television: every resolved IMDb match record has
-  the identifier its answer holds written, and the equations it licenses performed.
-  """
+  @moduledoc "One pass of the apply stage for television."
 
   use Oban.Worker,
     queue: :matching,
