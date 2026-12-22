@@ -1,27 +1,13 @@
 defmodule Pluteus.Ingest.Streams do
-  @moduledoc """
-  Reading placement evidence out of probe output: embedded tags, positions,
-  durations, and the identity of each stream in a container.
-  """
+  @moduledoc "Reading placement evidence out of probe output."
 
   alias Pluteus.Ingest.Registry
 
   @key {__MODULE__, :ffprobe_version}
 
-  # Dispositions that identify no stream: a player's preference, which muxers rewrite freely.
   @unstable_dispositions ["default"]
 
-  @doc """
-  A file's embedded tags, with keys lowercased: the container's, and, for a format
-  the registry says keeps its tags on the audio stream, those of its first audio
-  stream. The container's win where both carry a key.
-
-  Only such a format's stream is read. Elsewhere a stream's tags describe that stream,
-  not the file.
-
-  Keys and values are in Unicode normal form C, since taggers store "é" as one code point
-  or as a combining sequence.
-  """
+  @doc "A file's embedded tags, with keys lowercased and in Unicode normal form C."
   @spec tags(map() | nil) :: map()
   def tags(nil), do: %{}
 
@@ -44,16 +30,11 @@ defmodule Pluteus.Ingest.Streams do
     |> Map.get("tags", %{})
   end
 
-  @doc """
-  The first of several tag keys a file carries a value for.
-  """
+  @doc "The first of several tag keys a file carries a value for."
   @spec first(map(), [String.t()]) :: String.t() | nil
   def first(tags, keys), do: Enum.find_value(keys, &tags[&1])
 
-  @doc """
-  A position from a tag such as `3` or `3/12`. A value that is not a number,
-  such as a vinyl side's `A1`, gives no position.
-  """
+  @doc "A position from a tag such as `3` or `3/12`, or nil where the value is not a number."
   @spec number(map(), [String.t()]) :: pos_integer() | nil
   def number(tags, keys) do
     with value when is_binary(value) <- first(tags, keys),
@@ -64,9 +45,7 @@ defmodule Pluteus.Ingest.Streams do
     end
   end
 
-  @doc """
-  The number of discs in the release, from a total tag or from `n/m`.
-  """
+  @doc "The number of discs in the release, from a total tag or from `n/m`."
   @spec disc_total(map()) :: pos_integer() | nil
   def disc_total(tags) do
     case first(tags, ["disctotal", "totaldiscs"]) do
@@ -84,15 +63,7 @@ defmodule Pluteus.Ingest.Streams do
     end
   end
 
-  @doc """
-  The date a container states, at the precision it states it: a year, a year and a
-  month, or a day.
-
-  The precision is kept: a container stating `2019` gives the year alone. A value carrying
-  a time of day is read to the day.
-
-  Only [RFC3339]'s ordering is read. Other orderings, such as `04/05/2019`, give no date.
-  """
+  @doc "The date a container states, at the precision it states it."
   @spec date(map(), [String.t()]) :: String.t() | nil
   def date(tags, keys) do
     case first(tags, keys) do
@@ -122,10 +93,7 @@ defmodule Pluteus.Ingest.Streams do
 
   defp numeric?(parts), do: Enum.all?(parts, &match?({_number, ""}, Integer.parse(&1)))
 
-  @doc """
-  The MusicBrainz release identifiers a file carries, distinct. Taggers write
-  them under different keys, and ffprobe joins repeated values with `;`.
-  """
+  @doc "The MusicBrainz release identifiers a file carries, distinct."
   @spec release_identifiers(map()) :: [String.t()]
   def release_identifiers(tags) do
     ["musicbrainz_albumid", "musicbrainz album id"]
@@ -135,12 +103,7 @@ defmodule Pluteus.Ingest.Streams do
     |> Enum.uniq()
   end
 
-  @doc """
-  The pixel dimensions of a file's first visual stream, or nil where it has none.
-
-  A still image is one video stream to a probe, so this answers for a photograph as for a
-  film. Attached pictures are passed over ([spec-10] §11.2).
-  """
+  @doc "The pixel dimensions of a file's first visual stream, or nil where it has none."
   @spec dimensions(map() | nil) :: {pos_integer(), pos_integer()} | nil
   def dimensions(nil), do: nil
 
@@ -160,10 +123,7 @@ defmodule Pluteus.Ingest.Streams do
     end
   end
 
-  @doc """
-  The picture a file carries of itself — the cover art embedded beside its audio — as
-  the probe read that stream, or nil where it carries none.
-  """
+  @doc "The picture a file carries of itself, as the probe read that stream, or nil."
   @spec attached_picture(map() | nil) :: map() | nil
   def attached_picture(nil), do: nil
 
@@ -173,13 +133,7 @@ defmodule Pluteus.Ingest.Streams do
     |> Enum.find(&(get_in(&1, ["disposition", "attached_pic"]) == 1))
   end
 
-  @doc """
-  The chapters a container declares, each with its title and its range in
-  milliseconds ([spec-10] §11.3).
-
-  The probe reads the chapter list from the container's own metadata. A container declaring
-  none has none (§11.3, "where present").
-  """
+  @doc "The chapters a container declares, each with its title and its range in milliseconds."
   @spec chapters(map() | nil) :: [map()]
   def chapters(nil), do: []
 
@@ -205,11 +159,7 @@ defmodule Pluteus.Ingest.Streams do
     end
   end
 
-  @doc """
-  The container's duration in milliseconds, or nil where it states none.
-
-  A still image has no duration field (spec-01 §8.4).
-  """
+  @doc "The container's duration in milliseconds, or nil where it states none."
   @spec duration_ms(map()) :: non_neg_integer() | nil
   def duration_ms(probe) do
     case probe |> get_in(["format", "duration"]) |> seconds() do
@@ -227,11 +177,7 @@ defmodule Pluteus.Ingest.Streams do
     end
   end
 
-  @doc """
-  The `track` selector for each content stream (spec-01 §8.5): kind, language,
-  the dispositions that say what the stream is, channel count, and an ordinal
-  among streams alike in all four. Index and codec are not part of it.
-  """
+  @doc "The track selector for each content stream."
   @spec track_selectors([map()]) :: [map()]
   def track_selectors(content_streams) do
     content_streams
@@ -259,9 +205,7 @@ defmodule Pluteus.Ingest.Streams do
     end)
   end
 
-  @doc """
-  The version of the ffprobe build, which names the probing tool's derivations.
-  """
+  @doc "The version of the ffprobe build, which names the probing tool's derivations."
   @spec ffprobe_version() :: String.t()
   def ffprobe_version do
     case :persistent_term.get(@key, nil) do
