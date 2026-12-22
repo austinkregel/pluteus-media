@@ -1,12 +1,5 @@
 defmodule Pluteus.Catalog.WorkPart do
-  @moduledoc """
-  LRM-R18, where one work's content is a component of another's.
-
-  This is not how aggregates are expressed. An anthology does not contain the
-  works it collects; it selects and arranges their expressions (§5.3). The
-  database refuses a whole-part relation between works standing in that
-  relationship.
-  """
+  @moduledoc "Where one work's content is a component of another's."
 
   use Ecto.Schema
 
