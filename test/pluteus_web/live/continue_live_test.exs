@@ -32,7 +32,7 @@ defmodule PluteusWeb.ContinueLiveTest do
   test "with nothing left part way through, says so", %{conn: conn} do
     {:ok, live, _html} = live(conn, ~p"/continue")
 
-    assert has_element?(live, "#rows-none", "You are part way through nothing.")
+    assert has_element?(live, "#rows-none", "Nothing part way through")
     refute has_element?(live, "#further-heading")
   end
 
