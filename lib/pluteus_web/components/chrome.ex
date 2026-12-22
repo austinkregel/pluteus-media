@@ -489,7 +489,7 @@ defmodule PluteusWeb.Chrome do
 
   # Who the surface is acting as, in words, for every place that states it. A principal
   # with no person of its own is said so in words (§14.1).
-  defp who(nil), do: "a principal with no person of its own"
+  defp who(nil), do: "a principal with no person"
   defp who(principal_name), do: principal_name
 
   # The name is isolated ([spec-10] §7). A template places it inside `<bdi>`, or alone in
@@ -508,7 +508,7 @@ defmodule PluteusWeb.Chrome do
       <.link
         id="rail-search"
         navigate={searched_at(@query && Query.search(@query, nil))}
-        aria-label="Search every name a thing carries"
+        aria-label="Search"
         class={[
           "min-h-target-touch min-w-target-touch flex items-center justify-center rounded-md",
           "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
@@ -527,7 +527,7 @@ defmodule PluteusWeb.Chrome do
   defp search(assigns) do
     ~H"""
     <form id="rail-search-form" role="search" phx-submit="search" class="px-4 pb-4">
-      <label for="rail-search" class="sr-only">Search every name a thing carries</label>
+      <label for="rail-search" class="sr-only">Search</label>
       <div class="relative">
         <span class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-muted">
           <.icon name="hero-magnifying-glass-mini" />
@@ -744,7 +744,7 @@ defmodule PluteusWeb.Chrome do
       <.link
         id="top-bar-search"
         navigate={searched_at(@query && Query.search(@query, nil))}
-        aria-label="Search every name a thing carries"
+        aria-label="Search"
         class="ms-auto min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center rounded-md text-on-surface-strong"
       >
         <.icon name="hero-magnifying-glass-mini" />
