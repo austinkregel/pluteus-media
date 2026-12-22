@@ -1,16 +1,5 @@
 defmodule Pluteus.Serials do
-  @moduledoc """
-  What a serial work gathers, as the surface listing it reads ([spec-10] §8.4, §12.1).
-
-  An issue's work is connected to the serial's work by inspiration (spec-01 §5.4). Order
-  is the serial's arrangement of its own manifestation. A member the serial does not
-  number follows the ones it does.
-
-  A member the household does not hold is listed, in the state *not held* (§5.2).
-
-  What a principal has watched is that principal's own (§14.3). It is read for the
-  principal asking and never composed across the household.
-  """
+  @moduledoc "What a serial work gathers, as the surface listing it reads."
 
   import Ecto.Query, only: [from: 2]
 
@@ -31,9 +20,7 @@ defmodule Pluteus.Serials do
   alias Pluteus.Repo
   alias Pluteus.Representation.ComposedName
 
-  @typedoc """
-  One member of a serial, as a surface lists it.
-  """
+  @typedoc "One member of a serial, as a surface lists it."
   @type member :: %{
           work_id: Ecto.UUID.t() | nil,
           manifestation_id: Ecto.UUID.t(),
@@ -50,14 +37,7 @@ defmodule Pluteus.Serials do
           watched?: boolean()
         }
 
-  @doc """
-  The members of a serial work, in the order its manifestation arranges them.
-
-  An empty list for a work that is not a serial. Every whole arranges something on its
-  manifestation and only a serial arranges its members there: a release arranges the
-  media it was pressed on, and a medium is not a track — a list of them would report
-  every disc of a set as a thing the household does not hold.
-  """
+  @doc "The members of a serial work, in the order its manifestation arranges them."
   @spec members(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: [member()]
   def members(work_id, principal_id, %Profile{} = profile) do
     with true <- serial?(work_id),
@@ -70,17 +50,13 @@ defmodule Pluteus.Serials do
     end
   end
 
-  @doc """
-  Whether a work is a serial: one that gathers issues of itself (spec-01 §5.4).
-  """
+  @doc "Whether a work is a serial."
   @spec serial?(Ecto.UUID.t()) :: boolean()
   def serial?(work_id) do
     Catalog.category_of(work_id, Place.category_scheme()) in Formats.serial_categories()
   end
 
-  @doc """
-  The manifestation a serial work arranges its members on, or nil.
-  """
+  @doc "The manifestation a serial work arranges its members on, or nil."
   @spec gathering(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def gathering(work_id) do
     with [expression | _rest] <- Catalog.expressions_of(work_id),
@@ -126,12 +102,7 @@ defmodule Pluteus.Serials do
     end
   end
 
-  @doc """
-  The season a member is in and its number within it, from the one integer placement
-  arranges it by: the season times the serial's stride, and the episode added.
-
-  A figure below the stride is in no season. Season nought is not told apart from it.
-  """
+  @doc "The season a member is in and its number within it, from the one integer placement arranges it by."
   @spec seasoned(non_neg_integer() | nil, pos_integer() | nil) ::
           {pos_integer() | nil, non_neg_integer() | nil}
   def seasoned(nil, _stride), do: {nil, nil}
@@ -139,8 +110,6 @@ defmodule Pluteus.Serials do
   def seasoned(position, stride) when position < stride, do: {nil, position}
   def seasoned(position, stride), do: {div(position, stride), rem(position, stride)}
 
-  # What each member is. One query for the whole list, since a category is recorded on
-  # the work and every member has one.
   defp categories(works) do
     ids = works |> Map.values() |> Enum.uniq()
     scheme = Place.category_scheme()
@@ -152,9 +121,6 @@ defmodule Pluteus.Serials do
     end
   end
 
-  # A member's correction over an automatic assignment over a seeded one (§7.5), as
-  # `Catalog.category_of/2` answers for one res. The row is chosen by rank, not by the
-  # order the rows come back in.
   defp effective(categories, scheme) do
     categories
     |> Enum.filter(&(&1.scheme == scheme))
@@ -168,8 +134,6 @@ defmodule Pluteus.Serials do
   defp value(nil), do: nil
   defp value(category), do: category.value
 
-  # A member is named by its own work where it has one, and by §6.3's composed name where
-  # resolution answers none. Which of the two it was is carried (§5.2).
   defp named([], _works, _profile), do: %{}
 
   defp named(ids, works, profile) do
@@ -186,8 +150,6 @@ defmodule Pluteus.Serials do
     end)
   end
 
-  # Held is carrying a file. A manifestation the catalog records and the household has no
-  # digital item for is the §5.2 state the gap in a run of episodes is made of.
   defp held([]), do: MapSet.new()
 
   defp held(ids) do
@@ -231,7 +193,6 @@ defmodule Pluteus.Serials do
     )
   end
 
-  # §13.3's positions for the one asking, which is the only principal any of this reads.
   defp resumed(principal_id) do
     Map.new(Events.resumable(principal_id), fn position ->
       {position.res_id, position.position}
