@@ -1,10 +1,5 @@
 defmodule Pluteus.Workers.AcquireCorpusTest do
-  @moduledoc """
-  The jobs keeping a fetched corpus current: the daily pass asks its publisher nothing on
-  a day the corpus is not due, a file's job leaves a snapshot no longer being fetched
-  alone, an import runs only on a verified snapshot, and retries are spread over hours
-  (spec-05 §5.7, §12).
-  """
+  @moduledoc "The jobs keeping a fetched corpus current: the daily pass, file fetches, imports and retries."
 
   use Pluteus.DataCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -21,9 +16,7 @@ defmodule Pluteus.Workers.AcquireCorpusTest do
     digests: %{}
   }
 
-  test "a corpus whose snapshot is current is left alone, and nothing is fetched" do
-    # The registry's address is the publisher's own, so a pass that fetched here would
-    # reach it; finishing with no snapshot begun shows it did not.
+  test "§5.7 a corpus whose snapshot is current is left alone, and nothing is fetched" do
     held =
       "geonames" |> Corpus.begin(Date.utc_today()) |> Corpus.verified(%{}) |> Corpus.imported()
 
@@ -52,7 +45,7 @@ defmodule Pluteus.Workers.AcquireCorpusTest do
     assert :ok = perform_job(ImportCorpus, %{corpus: "geonames", snapshot_id: imported.id})
   end
 
-  test "an attempt that stops waits ten minutes, then twice as long each time" do
+  test "§12 an attempt that stops waits ten minutes, then twice as long each time" do
     for worker <- [AcquireCorpus, FetchCorpusFile] do
       assert Enum.map(1..4, &worker.backoff(%Oban.Job{attempt: &1})) == [600, 1200, 2400, 4800]
     end
