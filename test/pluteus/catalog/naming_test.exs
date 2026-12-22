@@ -1,12 +1,5 @@
 defmodule Pluteus.Catalog.NamingTest do
-  @moduledoc """
-  Naming behaviour spec-01 §7 requires that §15 does not enumerate.
-
-  The numbered criteria check that resolution returns something and that the
-  shipped layer can be swapped. They say nothing about whether a transliteration
-  can be recorded, whether a name can belong to no language, or whether one
-  person may hold two identifiers. Those are the cases the model was built for.
-  """
+  @moduledoc "Name obligations, derived and typed names, calendar renderings and household vocabulary."
 
   use Pluteus.DataCase, async: true
 
