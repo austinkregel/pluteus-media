@@ -1,10 +1,5 @@
 defmodule Pluteus.Design.BuildTest do
-  @moduledoc """
-  Annex A.10: the shape the generated stylesheet must have for a context to take effect.
-
-  A.10.1 names the failure mode "the context attribute does nothing, with no error". The
-  layers, their order and the `inline` keyword are asserted.
-  """
+  @moduledoc "The generated stylesheet: forced-colour pairs, the three theme layers, and the contexts on the root."
 
   use ExUnit.Case, async: true
 
@@ -16,8 +11,6 @@ defmodule Pluteus.Design.BuildTest do
   end
 
   describe "A.2.7. Under forced colours every colour role is the system's" do
-    # CSS Color 4's system colours. A keyword outside the list is no colour at all under
-    # forced colours, and a declaration naming one is dropped.
     @system ~w(AccentColor AccentColorText ActiveText ButtonBorder ButtonFace ButtonText
                Canvas CanvasText Field FieldText GrayText Highlight HighlightText LinkText
                Mark MarkText SelectedItem SelectedItemText VisitedText)
@@ -40,9 +33,7 @@ defmodule Pluteus.Design.BuildTest do
       end
     end
 
-    test "a ground and the ink drawn on it are one of the system's pairs" do
-      # A.2.7: "System colours are used in their defined pairs." Each ground is listed
-      # with the ink the interface draws on it; a pair either way round is the pair.
+    test "A.2.7 a ground and the ink drawn on it are one of the system's pairs" do
       pairs = [
         MapSet.new(~w(Canvas CanvasText)),
         MapSet.new(~w(ButtonFace ButtonText)),
@@ -84,9 +75,6 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "the rebinding outweighs every context and region that rebinds a role", %{css: css} do
-      # `contrast: more` rebinds roles on `:root[data-contrast]` and a reading region on
-      # `:root[data-contrast] [data-reading-theme]`, so a bare `:root` after them would lose
-      # to both; each forced selector is as specific as the heaviest and comes later.
       assert css =~
                "@media (forced-colors: active) {\n  :root:root, :root:root [data-reading-theme] {"
 
@@ -106,18 +94,13 @@ defmodule Pluteus.Design.BuildTest do
       assert root < inline, "a registration must follow the runtime variable it points at"
     end
 
-    test "layer 3 carries the inline keyword", %{css: css} do
-      # Without it the build copies the value at compile time and layer 2's rebinding
-      # silently has no effect. This is the assertion that the mechanism exists at all.
+    test "A.10.1 layer 3 carries the inline keyword", %{css: css} do
       assert css =~ "@theme inline {"
       assert css =~ "--color-surface-raised: var(--sys-color-surface-raised);"
       assert css =~ "--spacing: var(--sys-spacing-base);"
     end
 
-    test "every semantic colour role is registered into Tailwind's namespace", %{css: css} do
-      # A.1.4 confines templates to `sys`, and a role with no utility is a role a
-      # template cannot use — so each one is registered, and the count is asserted so
-      # that adding a role without registering it fails here.
+    test "A.1.4 every semantic colour role is registered into Tailwind's namespace", %{css: css} do
       roles =
         Tokens.all()
         |> Map.keys()
@@ -133,8 +116,6 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "A.4.2's targets, the control height and A.4.4's inset are utilities", %{css: css} do
-      # The sizes are registered in the namespace that generates width and height utilities,
-      # in layer 3, where `density` rebinds the control height and `distance` the inset.
       inline = scope(css, "@theme inline")
 
       spaced =
@@ -154,9 +135,7 @@ defmodule Pluteus.Design.BuildTest do
       end
     end
 
-    test "the measure is registered as a width and not as a spacing step", %{css: css} do
-      # A.3.4's measure is a maximum width. It is the one `sys.size` role outside the spacing
-      # namespace, registered where it yields `max-w-measure`.
+    test "A.3.4 the measure is registered as a width and not as a spacing step", %{css: css} do
       inline = scope(css, "@theme inline")
 
       assert inline =~ "--container-measure: var(--sys-size-measure);"
@@ -164,13 +143,10 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "the measure carries the unit the token file cannot hold", %{css: css} do
-      # The format's dimension type admits px and rem only, so the build applies `ch`.
       assert css =~ "--sys-size-measure: 55ch;"
     end
 
-    test "a colour carries its sRGB fallback before its OKLCH", %{css: css} do
-      # A.2.1 requires both be authored. In CSS these are two declarations, the sRGB fallback
-      # first, since a renderer that cannot read OKLCH keeps the one it can.
+    test "A.2.1 a colour carries its sRGB fallback before its OKLCH", %{css: css} do
       assert css =~ "--color-grey-01: #101113;\n  --color-grey-01: oklch(0.178 0.004 264);"
     end
   end
@@ -182,8 +158,6 @@ defmodule Pluteus.Design.BuildTest do
                "#{modifier}/#{context} overrides tokens but emits no scope"
       end
 
-      # A default is what the root already carries, so the modifier naming it would
-      # reassign nothing. Stated per modifier.
       for {modifier, default} <- [
             {"theme", "dark"},
             {"contrast", "normal"},
@@ -196,18 +170,10 @@ defmodule Pluteus.Design.BuildTest do
       end
     end
 
-    test "long-form text takes its own theme, in both directions", %{css: css} do
-      # A.3.6 makes the theme a person reads in a choice of its own, which the root's
-      # own context cannot express: a light pane on a dark interface and a dark pane on
-      # a light one are both asked for, and the second needs the authored theme restated
-      # because the root has moved it.
+    test "A.3.6 long-form text takes its own theme, in both directions", %{css: css} do
       assert css =~ ~s(:root [data-reading-theme="light"] {)
       assert css =~ ~s(:root [data-reading-theme="dark"] {)
 
-      # The authored block states the primitives at their authored values, and each block
-      # restates the colour roles: a `var()` resolves on the element declaring it, so a
-      # role declared only on the root names the root's ramp inside every region, and
-      # rebinding the region's primitives alone changes nothing on screen.
       authored = scope(css, ~s(:root [data-reading-theme="dark"]))
       light = scope(css, ~s(:root [data-reading-theme="light"]))
 
@@ -222,8 +188,6 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "a context that moves a role moves it inside a reading region too", %{css: css} do
-      # `contrast: more` moves roles, not primitives. A region restating the authored roles
-      # undoes it unless the context applies inside the region too.
       more = scope(css, ~s(:root[data-contrast="more"] [data-reading-theme]))
 
       assert more =~ "--sys-color-on-surface-muted: var(--color-grey-12);"
@@ -234,11 +198,6 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "a context with a media feature also applies before any script runs", %{css: css} do
-      # A person who has asked their system for a light theme, more contrast or less
-      # motion has already said so, and an interface that honours it only once a script
-      # has run shows them the wrong thing first. Each of those three is emitted a
-      # second time under its query, guarded by the resolved attribute's absence so a
-      # recorded choice wins. The other two have no system signal to read.
       for {modifier, context, query} <- [
             {"theme", "light", "(prefers-color-scheme: light)"},
             {"contrast", "more", "(prefers-contrast: more)"},
@@ -257,23 +216,16 @@ defmodule Pluteus.Design.BuildTest do
       end
     end
 
-    test "density rebinds the spacing base, which is what moves the whole scale",
+    test "A.4.1 density rebinds the spacing base, which is what moves the whole scale",
          %{css: css} do
-      # A.4.1's "a density change is one number", end to end: compact rebinds the
-      # primitive, the primitive feeds --sys-spacing-base, and that feeds Tailwind's
-      # --spacing. Asserted as a chain because breaking any link leaves the attribute
-      # doing nothing.
       assert css =~ ~s(:root[data-density="compact"] {)
       assert css =~ "--spacing-050: 0.1875rem;"
       assert css =~ "--sys-spacing-base: var(--spacing-050);"
       assert css =~ "--spacing: var(--sys-spacing-base);"
     end
 
-    test "distance changes the root size and nothing else has to follow it",
+    test "A.3.3 distance changes the root size and nothing else has to follow it",
          %{css: css} do
-      # A.3.3's strategy: one number, and every rem moves with it. The type scale, the
-      # target floors, the radii and the focus width are all authored in rem, so none
-      # of them appears in the far scope.
       assert css =~ "--root-size: 16px;"
       assert css =~ "font-size: var(--root-size);"
 
@@ -285,8 +237,6 @@ defmodule Pluteus.Design.BuildTest do
     end
 
     test "theme rebinds primitives and contrast rebinds roles", %{css: css} do
-      # Resolving contrast after theme is what lets `more` pick a further step of
-      # whichever ramp theme chose.
       light = scope(css, ~s(:root[data-theme="light"]))
       more = scope(css, ~s(:root[data-contrast="more"]))
 
@@ -300,8 +250,6 @@ defmodule Pluteus.Design.BuildTest do
 
   describe "A.10.2. Breakpoints are literal" do
     test "the four near breakpoints are declared, and far has none", %{css: css} do
-      # A custom property is not a legal value in a media query condition. A root-size change
-      # does not move a rem breakpoint, so `far` has no breakpoints.
       for {name, at} <- [{"sm", "40rem"}, {"md", "48rem"}, {"lg", "64rem"}, {"xl", "80rem"}] do
         assert css =~ "--breakpoint-#{name}: #{at};"
       end
@@ -321,8 +269,6 @@ defmodule Pluteus.Design.BuildTest do
     inside
   end
 
-  # A scope's declarations, whitespace and order discarded, so a nested copy can be
-  # compared against the scope it must agree with.
   defp declarations(css, selector) do
     css
     |> scope(selector)
