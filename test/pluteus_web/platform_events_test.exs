@@ -23,7 +23,7 @@ defmodule PluteusWeb.PlatformEventsTest do
     %{ada: ada, bo: bo, ada_subject: ada_subject, bo_subject: bo_subject}
   end
 
-  describe "41. A platform event is observable by every member, the System principal's included" do
+  describe "spec-01 §11.2 41. A platform event is observable by every member, the System principal's included" do
     test "two members are answered the same events, one of them the System principal's",
          %{conn: conn, ada: ada, ada_subject: ada_subject, bo_subject: bo_subject} do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
@@ -69,7 +69,7 @@ defmodule PluteusWeb.PlatformEventsTest do
     end
   end
 
-  describe "41, the other half. One principal's consumption is not observable by another" do
+  describe "spec-01 §11.2 41, the other half. One principal's consumption is not observable by another" do
     test "a play by one member is in neither member's platform events",
          %{conn: conn, ada: ada, ada_subject: ada_subject, bo_subject: bo_subject} do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
@@ -109,7 +109,7 @@ defmodule PluteusWeb.PlatformEventsTest do
       assert by == ada.id
     end
 
-    test "the types this deployment records, and the two it does not" do
+    test "spec-05 §8 the types this deployment records, and the two it does not" do
       recorded = ~w(acquired placed normalized verified corrected)
 
       assert Registry.types(:platform) -- recorded == ~w(matched)
