@@ -1,7 +1,5 @@
 defmodule Pluteus.Similarity.IndexTest do
-  @moduledoc """
-  The index of how songs sound: spec-09 §10.2, §11.1 and criteria 35, 37 and 40.
-  """
+  @moduledoc "The index of how songs sound."
 
   use Pluteus.DataCase, async: true
 
@@ -12,7 +10,7 @@ defmodule Pluteus.Similarity.IndexTest do
   alias Pluteus.Similarity.Vector
   alias Pluteus.Workers.IndexSound
 
-  describe "the arithmetic" do
+  describe "spec-09 §10.2 the arithmetic" do
     @layout [
       %{weight: 1.0, scale: :linear, measures: ["a", "b"]},
       %{weight: 0.5, scale: :logarithmic, measures: ["c"]}
@@ -28,7 +26,6 @@ defmodule Pluteus.Similarity.IndexTest do
       assert_in_delta Enum.sum_by(high, &(&1 * &1)), 1.0, 1.0e-9
       assert high == Enum.map(low, &(-&1))
 
-      # Two measures share a weight of 1 between them, and the third has half of it alone.
       [a, b, c] = Enum.map(high, &abs/1)
       assert_in_delta a, b, 1.0e-9
       assert_in_delta c / a, 0.5 * :math.sqrt(2), 1.0e-9
@@ -55,7 +52,7 @@ defmodule Pluteus.Similarity.IndexTest do
     end
   end
 
-  describe "building" do
+  describe "spec-09 §11.1 building" do
     setup do
       songs = songs!(%{"One" => ["bright", "dark", "unheard"]})
       measured!(songs["bright"], %{"mfcc_02" => 5})
@@ -84,7 +81,6 @@ defmodule Pluteus.Similarity.IndexTest do
       assert Index.answering().songs == 3
       assert Index.refresh() == :unchanged
 
-      # The same song measured again, as a holding whose file was replaced is.
       measured!(songs["unheard"], %{"mfcc_04" => 4})
       assert Index.refresh() == :built
       assert Index.answering().songs == 3
@@ -102,7 +98,6 @@ defmodule Pluteus.Similarity.IndexTest do
       assert Index.answering().tool_version.version == "2"
       assert held(first) != []
 
-      # The earlier one goes at the pass after it stops answering.
       assert Index.refresh() == :unchanged
       assert held(first) == []
     end
@@ -111,7 +106,6 @@ defmodule Pluteus.Similarity.IndexTest do
       assert Index.refresh() == :built
       before = held(Index.answering())
 
-      # One song of two measured at the new version, and at the middle of a library of one.
       measured!(songs["bright"], %{"mfcc_02" => 5}, "2")
       assert Index.refresh() == :built
       assert Index.refresh() == :unchanged
