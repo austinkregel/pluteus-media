@@ -1,12 +1,5 @@
 defmodule PluteusWeb.BrowserDeviceTest do
-  @moduledoc """
-  The device a browser reaching the interface is (spec-06 §4.1, [spec-01] §11.4).
-
-  A position, a queue and an event are keyed by device, and the composite foreign key
-  admits only a device the principal holds a credential on, so the interface can record
-  nothing about where anybody is until this has answered. It answers once per browser
-  profile, two principals sharing one are one screen, and a revocation stays done.
-  """
+  @moduledoc "The device a browser reaching the interface is."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -28,7 +21,6 @@ defmodule PluteusWeb.BrowserDeviceTest do
     end
 
     test "the credential holds no app password, so none can reach it", %{conn: conn} do
-      # A browser authenticates through the proxy.
       get(conn, ~p"/everything")
 
       assert [%DeviceCredential{password_digest: nil, password_sealed: nil, revoked_at: nil}] =
@@ -47,8 +39,6 @@ defmodule PluteusWeb.BrowserDeviceTest do
 
     test "two principals sharing a browser profile are one screen with two credentials",
          %{conn: conn} do
-      # §4.1's own case, and why `player_number` belongs to the device: one television
-      # enrolled for two people is one player.
       first = get(conn, ~p"/everything")
       remembered = first.resp_cookies[Device.cookie()].value
 
@@ -64,7 +54,6 @@ defmodule PluteusWeb.BrowserDeviceTest do
 
     test "a cookie naming nothing this deployment holds enrols rather than raising",
          %{conn: conn} do
-      # A cookie is the browser's to write, so it may hold anything at all.
       answered =
         conn
         |> Plug.Test.put_req_cookie(Device.cookie(), "not an identifier")
@@ -145,7 +134,6 @@ defmodule PluteusWeb.BrowserDeviceTest do
     end
 
     test "a client stating nothing usable is said to have stated nothing", %{conn: conn} do
-      # A made-up name would read as something the client claimed.
       conn
       |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.44")
       |> get(~p"/everything")
@@ -156,8 +144,6 @@ defmodule PluteusWeb.BrowserDeviceTest do
 
     test "the address is the one the proxy observed, not the one the browser claimed",
          %{conn: conn} do
-      # A browser may send `x-forwarded-for` itself and the proxy appends to it, so its
-      # leading entries are the client's own claim.
       conn
       |> Plug.Conn.put_req_header("x-forwarded-for", "10.0.0.1, 192.168.1.45")
       |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.45")
