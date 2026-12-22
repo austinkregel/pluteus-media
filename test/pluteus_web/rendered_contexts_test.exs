@@ -104,7 +104,7 @@ defmodule PluteusWeb.RenderedContextsTest do
   describe "spec-10 §14.5. Not visible to another" do
     setup ~w(member)a
 
-    test "one principal's intent does not reach another's render", %{
+    test "spec-10 §21 one principal's intent does not reach another's render", %{
       conn: conn,
       principal: principal
     } do
