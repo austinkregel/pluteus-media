@@ -385,17 +385,16 @@ defmodule PluteusWeb.BrowseLive do
     said =
       case Bulk.undo(socket.assigns.principal_id, change) do
         {:ok, works} ->
-          "Put back what was said of #{Words.number(length(works))} before."
+          "Undone on #{Words.number(length(works))}"
 
         {:error, {:changed_since, work}} ->
-          "#{Words.isolated(name_of(socket.assigns, work))} was changed since, so nothing was put back."
+          "#{Words.isolated(name_of(socket.assigns, work))} was changed since · nothing put back"
 
         {:error, {:gone, _work}} ->
-          "One of them has since been removed or made one with another, so nothing was " <>
-            "put back."
+          "One since removed or made one with another · nothing put back"
 
         {:error, :undone} ->
-          "Someone undid this while the page was open."
+          "Already undone"
       end
 
     socket |> drawn_again() |> assign(acted: {:done, said}, announcement: said, undo: nil)
@@ -448,47 +447,40 @@ defmodule PluteusWeb.BrowseLive do
   defp change_day(%{made_at: at}), do: Calendar.strftime(at, "%-d %B %Y")
 
   defp change_stopped({:changed_since, work}, surface, profile),
-    do:
-      "#{Words.isolated(name_of(%{surface: surface, profile: profile}, work))} was changed " <>
-        "since, so this can no longer be undone."
+    do: "#{Words.isolated(name_of(%{surface: surface, profile: profile}, work))} was changed since"
 
   defp change_stopped({:gone, _work}, _surface, _profile),
-    do:
-      "One of them has since been removed or made one with another, so this can no longer be undone."
+    do: "One since removed or made one with another"
 
-  defp unenrolled do
-    "This browser holds no enrolment, so there is nowhere to record what it plays."
-  end
+  defp unenrolled, do: "Not enrolled"
 
-  defp not_played(category) do
-    "A #{Surfaces.category_icon(category).one |> String.downcase()} is not something " <>
-      "that plays, so there is nowhere to start it."
-  end
+  defp not_played(category),
+    do: "#{Surfaces.category_icon(category).one} · not a playable kind"
 
   # The refusal is named. The surface is not answered unnarrowed.
   defp refused({:unknown_category, value}),
-    do: "There is nothing here of a kind called #{value}."
+    do: "No kind called #{value}"
 
   defp refused({:not_a_year, value}),
-    do: "#{value} is not a year."
+    do: "#{value} is not a year"
 
   defp refused({:not_a_day, value}),
-    do: "#{value} is not a day."
+    do: "#{value} is not a day"
 
   defp refused({:unknown_mode, mode}),
-    do: "There is no way of looking at the catalogue called #{mode}."
+    do: "No mode called #{mode}"
 
   defp refused({:inert_axis, axis}),
-    do: "This cannot be gone through by #{axis}."
+    do: "No narrowing by #{axis}"
 
   defp refused({:not_looked, value}),
-    do: "#{value} is not something this can say about what you have looked at."
+    do: "No looked state called #{value}"
 
   defp refused({:no_absence, "person"}),
-    do: "There is no narrowing to the holdings with nobody credited."
+    do: "No narrowing to nobody credited"
 
   defp refused({:not_a_window, value}),
-    do: "#{value} is not a number of holdings to show."
+    do: "#{value} is not a count"
 
   @impl Phoenix.LiveView
   def render(assigns) do
@@ -681,11 +673,11 @@ defmodule PluteusWeb.BrowseLive do
     </ul>
 
     <p :if={@values == []} class="text-body-md text-on-surface-muted">
-      Nothing held credits anybody.
+      No one credited
     </p>
 
     <p :if={@surface.uncredited > 0} class="mt-6 text-body-sm text-on-surface-muted">
-      {@surface.uncredited} {holdings(@surface.uncredited)} with nobody credited.
+      {@surface.uncredited} {holdings(@surface.uncredited)} with nobody credited
     </p>
     """
   end
@@ -778,7 +770,7 @@ defmodule PluteusWeb.BrowseLive do
     </ul>
 
     <p :if={@values == []} class="text-body-md text-on-surface-muted">
-      No place is recorded for anything held.
+      No places recorded
     </p>
 
     <p :if={@unplaced > 0} class="mt-6 text-body-sm text-on-surface-muted">
@@ -789,7 +781,7 @@ defmodule PluteusWeb.BrowseLive do
       >
         {@unplaced} {holdings(@unplaced)}
       </.link>
-      {have(@unplaced)} no place recorded.
+      with no place recorded
     </p>
     """
   end
@@ -797,24 +789,16 @@ defmodule PluteusWeb.BrowseLive do
   defp places_said(1), do: "place"
   defp places_said(_many), do: "places"
 
-  defp drawn_said(%{placed: [_one], unplaced: []}), do: "Where the one place of capture is."
+  defp drawn_said(%{placed: [_one], unplaced: []}), do: "The one place of capture"
 
   defp drawn_said(%{placed: placed, unplaced: []}),
-    do: "Where the #{Words.number(length(placed))} places of capture are."
+    do: "The #{Words.number(length(placed))} places of capture"
 
   defp drawn_said(%{placed: placed, unplaced: unplaced}) do
-    "Where #{Words.number(length(placed))} of the " <>
-      "#{Words.number(length(placed) + length(unplaced))} " <>
-      "places of capture #{are(length(placed))}. " <>
-      "#{Words.capitalized(Words.number(length(unplaced)))} #{are(length(unplaced))} " <>
-      "not drawn: nothing held here says where."
+    "#{Words.capitalized(Words.number(length(placed)))} of the " <>
+      "#{Words.number(length(placed) + length(unplaced))} places of capture · " <>
+      "#{Words.number(length(unplaced))} with no known position"
   end
-
-  defp are(1), do: "is"
-  defp are(_many), do: "are"
-
-  defp have(1), do: "has"
-  defp have(_many), do: "have"
 
   defp were(1), do: "was"
   defp were(_many), do: "were"
@@ -874,7 +858,7 @@ defmodule PluteusWeb.BrowseLive do
         By when it was made
       </h2>
       <p class="mt-3 text-body-md text-on-surface-muted">
-        Nothing here states when it was made.
+        No dates recorded
       </p>
       <.link
         :if={@undated > 0}
@@ -1024,7 +1008,7 @@ defmodule PluteusWeb.BrowseLive do
         id="changed-together-heading"
         class="text-body-sm font-medium text-on-surface-muted"
       >
-        Changed together here
+        Changed together
       </h2>
       <ul class="flex flex-col">
         <li
@@ -1141,15 +1125,13 @@ defmodule PluteusWeb.BrowseLive do
 
   defp none_listed(query) do
     if Query.narrowed?(query),
-      do: "Nothing is held that is all of these at once. Removing one of them will widen it.",
+      do: "Nothing held matches all of these",
       else: none_in(query.mode)
   end
 
-  defp none_in("continue"),
-    do: "You are part way through nothing. Anything you stop before its end is listed here."
-
-  defp none_in("recently_added"), do: "Nothing is held."
-  defp none_in("sets"), do: "Nobody has made a set."
+  defp none_in("continue"), do: "Nothing part way through"
+  defp none_in("recently_added"), do: "Nothing held"
+  defp none_in("sets"), do: "No sets"
 
   # Facet groups beside the results (§9.3). A facet value is a toggle button (A.9.3):
   # pressed where the query carries it, with the count the surface would hold with it
@@ -1210,7 +1192,7 @@ defmodule PluteusWeb.BrowseLive do
             :if={recorded(@surface.facets[axis]) == []}
             class="mt-2 text-body-sm text-on-surface-muted"
           >
-            {nothing_on(axis, @surface.total)}
+            {nothing_on(axis)}
           </p>
         </div>
       </div>
@@ -1252,17 +1234,10 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   # What an axis says where none of the holdings shown records anything on it.
-  defp nothing_on("category", total),
-    do: "No kind is recorded for any of these #{total} #{holdings(total)}."
-
-  defp nothing_on("decade", total),
-    do: "No date is recorded for any of these #{total} #{holdings(total)}."
-
-  defp nothing_on("person", total),
-    do: "None of these #{total} #{holdings(total)} credits anybody."
-
-  defp nothing_on("place", total),
-    do: "No place is recorded for any of these #{total} #{holdings(total)}."
+  defp nothing_on("category"), do: "No kind recorded"
+  defp nothing_on("decade"), do: "No date recorded"
+  defp nothing_on("person"), do: "No one credited"
+  defp nothing_on("place"), do: "No place recorded"
 
   # A.4.3's chip at the small radius. Pressed, it takes the engaged ground and the strong
   # edge.
@@ -1286,10 +1261,6 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <header class="mb-8">
       <h1 class="text-title-lg font-medium text-on-surface-strong">Search</h1>
-      <p class="mt-1 text-body-md text-on-surface-muted">
-        Every name a holding carries is searched, along with its tracks' and the names of
-        whoever it credits. Type what you are looking for in the search field.
-      </p>
     </header>
     """
   end
@@ -1339,10 +1310,7 @@ defmodule PluteusWeb.BrowseLive do
     <.further id="search-further" surface={@surface} />
 
     <p :if={@surface.entries == []} class="text-body-md text-on-surface-muted">
-      No name held here contains “{@surface.query.term}”.
-      <span :if={Query.narrowings(@surface.query) != []}>
-        Removing a facet from the rail will search more widely.
-      </span>
+      No name contains “{@surface.query.term}”
     </p>
 
     <%!-- Shown only where the search reached something. --%>
@@ -1440,7 +1408,7 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   defp mode_noun(mode) do
-    {_slug, noun, _glyph, _what, _at} = Enum.find(Chrome.modes(), &(elem(&1, 0) == mode))
+    {_slug, noun, _glyph, _at} = Enum.find(Chrome.modes(), &(elem(&1, 0) == mode))
 
     noun
   end
@@ -1490,10 +1458,10 @@ defmodule PluteusWeb.BrowseLive do
         By kind
       </h2>
       <p :if={@unkinded == 0} class="text-body-md text-on-surface-muted">
-        Nothing is held, so there are no kinds to go by.
+        Nothing held
       </p>
       <p :if={@unkinded > 0} class="text-body-md text-on-surface-muted">
-        Nothing held here says what kind it is.
+        No kind recorded
       </p>
     </section>
     """
@@ -1504,7 +1472,7 @@ defmodule PluteusWeb.BrowseLive do
     <section aria-labelledby="kinds-heading">
       <div class="flex flex-wrap items-baseline gap-x-3">
         <h2 id="kinds-heading" class="text-title-md font-medium text-on-surface-strong">By kind</h2>
-        <p class="text-body-sm text-on-surface-muted">Most held first.</p>
+        <p class="text-body-sm text-on-surface-muted">Most held first</p>
       </div>
       <ul id="kinds" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <li
@@ -2083,11 +2051,11 @@ defmodule PluteusWeb.BrowseLive do
       </ul>
 
       <p :if={@values == []} class="mt-3 text-body-md text-on-surface-muted">
-        Nothing here credits anybody.
+        No one credited
       </p>
 
       <p :if={@places_offered == [] and @total > 0} class="mt-3 text-body-sm text-on-surface-muted">
-        No place is recorded for any of these {@total} {holdings(@total)}.
+        No place recorded
       </p>
     </section>
     """
@@ -2142,13 +2110,11 @@ defmodule PluteusWeb.BrowseLive do
   defp glyph_of("nothing_you_have_looked_at"), do: nil
 
   # What a shut door says. Each states the absence its own figure measures.
-  defp door_shut("nothing_you_have_looked_at"),
-    do: "There is nothing here you have not looked at."
-
-  defp door_shut("unverified"), do: "Nothing is overdue for verification."
-  defp door_shut("no_date_recorded"), do: "Everything held states when it was made."
-  defp door_shut("no_kind_recorded"), do: "Everything held states what kind it is."
-  defp door_shut("needs_a_decision"), do: "No pair is waiting on a decision."
+  defp door_shut("nothing_you_have_looked_at"), do: "Everything looked at"
+  defp door_shut("unverified"), do: "None overdue"
+  defp door_shut("no_date_recorded"), do: "Every holding dated"
+  defp door_shut("no_kind_recorded"), do: "Every holding has a kind"
+  defp door_shut("needs_a_decision"), do: "No pair waiting"
 
   # An axis that offers nothing is still named, with its reason.
   attr :facets, :map, required: true
@@ -2182,15 +2148,15 @@ defmodule PluteusWeb.BrowseLive do
   defp axis_noun("decade"), do: "Decades"
   defp axis_noun("language"), do: "Languages"
 
-  # A door with somewhere to go is a link. One without is rendered disabled and carries why.
-  attr :at, :string, default: nil
+  # A door with something behind it is a link. One with nothing behind it is rendered
+  # disabled and carries its state.
+  attr :at, :string, required: true
   attr :label, :string, required: true
   attr :count, :any, default: nil
   attr :open, :boolean, default: true
   attr :glyph, :any, default: nil, doc: "the glyph and its ink, where the door has one"
   attr :why, :string, required: true
 
-  # A door says whether there is nothing behind it or nowhere to go. Both are disabled.
   defp door(%{open: false} = assigns) do
     ~H"""
     <button
@@ -2205,25 +2171,6 @@ defmodule PluteusWeb.BrowseLive do
       <span :if={@count} class="font-mono text-caption text-on-surface-muted">{@count}</span>
     </button>
     <p id={"door-#{slug(@label)}-why"} class="sr-only">{@why}</p>
-    """
-  end
-
-  defp door(%{at: nil} = assigns) do
-    ~H"""
-    <button
-      type="button"
-      disabled
-      id={"door-#{slug(@label)}"}
-      aria-describedby={"door-#{slug(@label)}-why"}
-      class={[door_face(), "w-full text-start disabled:opacity-100"]}
-    >
-      <.door_glyph glyph={@glyph} />
-      <span class="grow text-on-surface-strong">{@label}</span>
-      <span :if={@count} class="font-mono text-caption text-on-surface-strong">{@count}</span>
-    </button>
-    <p id={"door-#{slug(@label)}-why"} class="sr-only">
-      {@label} has no surface to open onto.
-    </p>
     """
   end
 
