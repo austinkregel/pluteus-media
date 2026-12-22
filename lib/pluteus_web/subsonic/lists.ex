@@ -1,16 +1,5 @@
 defmodule PluteusWeb.Subsonic.Lists do
-  @moduledoc """
-  The list and search endpoints of spec-07 §6.3.
-
-  Every list that orders by consumption — `highest`, `frequent`, `recent`,
-  `starred`, `getStarred`, `getTopSongs`, `getNowPlaying` — reads only the requesting
-  principal's own stars, ratings, plays and sessions (§6.5). No list is
-  ordered or counted by anyone else's.
-
-  Search matches every name a res carries, not only the one it is shown
-  under (spec-01 §7.4); an empty query, as clients send to list everything,
-  matches all.
-  """
+  @moduledoc "The list and search endpoints of the OpenSubsonic surface."
 
   alias Pluteus.Consumption
   alias Pluteus.Consumption.NowPlaying
@@ -32,9 +21,6 @@ defmodule PluteusWeb.Subsonic.Lists do
 
   @behaviour PluteusWeb.Subsonic.Surface
 
-  # These order by the principal's own consumption or report its own sessions, so they
-  # also need `own_consumption`. `getAlbumList` is classified by its widest reading, not by
-  # its `type` parameter.
   @consumption ~w(getAlbumList getAlbumList2 getTopSongs getNowPlaying getStarred getStarred2)
 
   @impl true
@@ -55,8 +41,6 @@ defmodule PluteusWeb.Subsonic.Lists do
       {:error, code, message} -> Response.error(conn, code, message)
     end
   end
-
-  # --- Album lists --------------------------------------------------------------
 
   defp answer(endpoint, conn) when endpoint in ["getAlbumList", "getAlbumList2"] do
     with {:ok, type} <- Request.required(conn, "type"),
@@ -110,9 +94,6 @@ defmodule PluteusWeb.Subsonic.Lists do
     end
   end
 
-  # The artist's songs the principal has played, the most played first and, of those played
-  # as often, the one played last. `id` takes the place of `artist` where both are given. A
-  # name is every artist's that carries it.
   defp answer("getTopSongs", conn) do
     with {:ok, count} <- Request.integer(conn, "count", 50, 0..500),
          {:ok, artist_ids} <- named_artists(conn) do
@@ -178,8 +159,6 @@ defmodule PluteusWeb.Subsonic.Lists do
     end
   end
 
-  # --- Search -------------------------------------------------------------------
-
   defp answer(endpoint, conn) when endpoint in ["search2", "search3"] do
     with {:ok, artist_count} <- Request.integer(conn, "artistCount", 20, 0..500),
          {:ok, artist_offset} <- Request.integer(conn, "artistOffset", 0, 0..1_000_000),
@@ -218,8 +197,6 @@ defmodule PluteusWeb.Subsonic.Lists do
     end
   end
 
-  # The albums, songs and artists matching, the artists by name: those albums are by, and
-  # those credited on songs alone with the albums holding them.
   defp matching(query, profile) do
     album_ids = Shelf.album_ids()
     tracks = Shelf.tracks(album_ids)
@@ -249,7 +226,6 @@ defmodule PluteusWeb.Subsonic.Lists do
 
     by_match? = fn artists -> Enum.any?(artists, &(&1.id in matched)) end
 
-    # Albums by a matching artist are included, not only those whose title matches.
     {Enum.filter(album_ids, &(&1 in matched or by_match?.(by_album[&1]))),
      Enum.filter(
        tracks,
@@ -257,14 +233,9 @@ defmodule PluteusWeb.Subsonic.Lists do
      ), Enum.filter(artists, fn {artist, _album_ids} -> artist.id in matched end)}
   end
 
-  # An artist matches by any name it carries, and by the name a credit states.
   defp artist_matches?(%{id: id, name: name}, named, query) do
     id in named or String.contains?(String.downcase(name), String.downcase(query))
   end
-
-  # --- The album lists' orders --------------------------------------------------
-
-  # Each answers with the identifiers of every album listed, in the list's order.
 
   defp album_list("random", _conn), do: {:ok, Enum.shuffle(Shelf.album_ids())}
 
@@ -322,7 +293,6 @@ defmodule PluteusWeb.Subsonic.Lists do
      end)}
   end
 
-  # An album's year is its first track's.
   defp album_list("byYear", conn) do
     with {:ok, from_year} <- required_integer(conn, "fromYear"),
          {:ok, to_year} <- required_integer(conn, "toYear") do
@@ -354,8 +324,6 @@ defmodule PluteusWeb.Subsonic.Lists do
 
   defp album_list(type, _conn), do: {:error, 0, "Unknown album list type: #{type}"}
 
-  # The albums the principal has played songs of, the highest by `rank` first: `rank` is
-  # given how often and when last it played each of the album's songs that it played.
   defp played_albums(conn, rank) do
     tracks = Shelf.tracks(Shelf.album_ids())
     plays = Events.plays(conn.assigns.principal.id, Enum.map(tracks, & &1.id), @played)
@@ -366,8 +334,6 @@ defmodule PluteusWeb.Subsonic.Lists do
     |> Enum.sort_by(fn {album_id, played} -> {-rank.(played), album_id} end)
     |> Enum.map(&elem(&1, 0))
   end
-
-  # --- Common -------------------------------------------------------------------
 
   defp named_artists(conn) do
     case Request.optional(conn, "id") do
@@ -387,13 +353,11 @@ defmodule PluteusWeb.Subsonic.Lists do
     end
   end
 
-  # The live albums among the res given, in the order given.
   defp live_in_order(res_ids) do
     live = res_ids |> Shelf.albums_among() |> MapSet.new()
     Enum.filter(res_ids, &(&1 in live))
   end
 
-  # Tracks whose genre is `genre`, when given, and whose year is in the range, when given.
   defp tagged(tracks, nil, nil, nil), do: tracks
 
   defp tagged(tracks, genre, from_year, to_year) do
@@ -419,7 +383,6 @@ defmodule PluteusWeb.Subsonic.Lists do
     |> Enum.map(fn {song, album} -> Shape.song(song, album, context) end)
   end
 
-  # Artists, albums and songs together, the albums as directory entries or as ID3 albums.
   defp shape_found(%{artists: artists, albums: albums, songs: songs}, albums_as, context) do
     %{
       "artist" => Enum.map(artists, fn {artist, ids} -> Shape.artist(artist, ids, context) end),
