@@ -1,20 +1,5 @@
 defmodule Pluteus.Workers.FetchCorpusFile do
-  @moduledoc """
-  Fetches one file of a corpus snapshot, for no longer than one job may run (spec-05
-  §5.7).
-
-  The fetch stops at its deadline with what has arrived kept, and the job snoozes and
-  resumes from there. A snooze consumes no attempt. The deadline is twenty minutes,
-  inside the lifeline's thirty, so a job still downloading is not taken for an abandoned
-  one and run a second time beside itself, both writing the one partial file.
-
-  The job that brings in the last file the snapshot lacks verifies it and queues the
-  import. A file that is not the size announced refuses the snapshot, and the files still
-  queued for it find it refused and fetch nothing.
-
-  A fetch that stops for any other reason is tried again a bounded number of times
-  (spec-05 §12), and the last stop is recorded as a finding against the corpus.
-  """
+  @moduledoc "Fetches one file of a corpus snapshot, for no longer than one job may run."
 
   use Oban.Worker,
     queue: :corpora,
@@ -29,9 +14,7 @@ defmodule Pluteus.Workers.FetchCorpusFile do
 
   @budget_ms 20 * 60 * 1000
 
-  @doc """
-  The job fetching `file` of `snapshot`, carrying what its publisher announced for it.
-  """
+  @doc "The job fetching `file` of `snapshot`, carrying what its publisher announced for it."
   @spec new_for(Snapshot.t(), String.t(), Acquire.said()) :: Oban.Job.changeset()
   def new_for(%Snapshot{} = snapshot, file, said) do
     new(%{
