@@ -1,18 +1,5 @@
 defmodule PluteusWeb.Surfaces.Music do
-  @moduledoc """
-  The transport and its queue: the surface a recording and an album are presented on
-  ([spec-10] §12.1).
-
-  A release is drawn as §8.4's bands in their order — what it is and who made it, what
-  can be done with it, the cover, the facts, the tracks, what has been said about it —
-  with the cover placed beside the first three by the grid, not by the document. What
-  plays it is the chrome's own transport: audio continues across a move to another
-  surface, and a film does not.
-
-  Pressing a track fills the queue from the release and moves it to that track. Playing
-  track four of a release carried by one file is a range-limited play of that file, which
-  is the address spec-04 §6.4 recorded on the manifestation (§12.2).
-  """
+  @moduledoc "The transport and its queue: the surface a recording and an album are presented on."
 
   use PluteusWeb, :html
 
@@ -85,9 +72,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # §8.4's band 1: the kind and how many tracks, the name, and the line of who made it,
-  # when, under what label and for how long — each part present only where recorded, and
-  # the name, the label and the date correctable where they are shown (§15.1).
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :release, :map, required: true
@@ -150,9 +134,6 @@ defmodule PluteusWeb.Surfaces.Music do
         </.button>
       </div>
 
-      <%!-- §15.3: where what the line says came from. spec-04 reads a release's date and
-            label from its files' tags and from nothing else, so that is said where either
-            is shown, and what the household corrected is said as theirs. --%>
       <p :if={@stated} id="release-stated" class="text-body-sm text-on-surface-muted">
         {@stated}
       </p>
@@ -177,8 +158,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # The year it was issued, who issued it, and how long it runs where every track's length
-  # is known.
   defp line(release) do
     labels =
       if release.issuers != [],
@@ -190,8 +169,6 @@ defmodule PluteusWeb.Surfaces.Music do
     )
   end
 
-  # The label and the date the line shows as the tags gave them. A name is said only once
-  # the household has corrected it.
   defp stated(corrected, release) do
     shown =
       Enum.filter([:issuer, :issued], fn
@@ -202,17 +179,12 @@ defmodule PluteusWeb.Surfaces.Music do
     Correction.stated(:release, corrected, shown, release.files)
   end
 
-  # §8.4's band 2: the primary action, putting it in the queue instead, the door to the
-  # other versions with their count (§8.1), and what the household knows of the bytes
-  # (§16.2).
   attr :release, :map, required: true
   attr :alternatives, :map, required: true
 
   defp action(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-3 [grid-area:action]">
-      <%!-- §12.1, §17.2: a release with nothing to play has no Play, and each track says
-            why in its own row. --%>
       <button
         :if={first_index(@release)}
         type="button"
@@ -250,7 +222,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # The first track there is something to play of, which is where Play starts.
   defp first_index(release) do
     release.media
     |> Enum.flat_map(& &1.songs)
@@ -258,8 +229,6 @@ defmodule PluteusWeb.Surfaces.Music do
     |> Enum.find_value(&Map.fetch!(release.queued_at, &1.id))
   end
 
-  # §16.3: not knowing is a third state and is never drawn as sound. An intact release says
-  # how long ago the least recently checked of its files was found intact.
   attr :standing, :map, required: true
 
   defp standing(%{standing: %{state: :verified}} = assigns) do
@@ -277,9 +246,7 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  @doc """
-  How long ago something happened, in the words a person says it in.
-  """
+  @doc "How long ago something happened, in the words a person says it in."
   @spec ago(DateTime.t(), DateTime.t()) :: String.t()
   def ago(at, now \\ DateTime.utc_now()) do
     days = Date.diff(DateTime.to_date(now), DateTime.to_date(at))
@@ -294,7 +261,6 @@ defmodule PluteusWeb.Surfaces.Music do
     end
   end
 
-  # §8.4's band 3: the cover, or §5.3's words in the place it would have gone.
   attr :release, :map, required: true
   attr :picture, :map, default: nil, doc: "the cover's picture, from `PluteusWeb.Pictures`"
   attr :name, :string, required: true
@@ -319,8 +285,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # A cover held beside the release, drawn once its width is made and marked as being made
-  # until then.
   defp cover(assigns) do
     assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.category))
 
@@ -344,8 +308,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # §8.4's band 4: what the bytes are held as, how the release was identified, and how
-  # loud it was measured to be — each a recorded fact or its state in words.
   attr :release, :map, required: true
 
   defp facts(assigns) do
@@ -358,8 +320,6 @@ defmodule PluteusWeb.Surfaces.Music do
         "border-[length:var(--sys-border-width-hairline)] border-border-strong"
       ]}
     >
-      <%!-- §17.1: a release whose source bytes are not held is said where what it is held as
-            would have gone. For a release held in part, how much. --%>
       <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
         <dt class="text-body-sm text-on-surface-muted">Held as</dt>
         <dd :if={@release.held_as != []} class="text-body-md text-on-surface-strong">
@@ -395,8 +355,6 @@ defmodule PluteusWeb.Surfaces.Music do
 
   attr :identified_by, :any, required: true
 
-  # An answer waiting on a person is a value pending a decision, not an absence. It is
-  # decided on the findings surface.
   defp matched(%{identified_by: :candidate} = assigns) do
     ~H"""
     <.link navigate={~p"/findings"} class="underline underline-offset-4">
@@ -426,7 +384,6 @@ defmodule PluteusWeb.Surfaces.Music do
   defp absence(:not_yet_examined), do: "not_yet_examined"
   defp absence(:unknown), do: "unknown"
 
-  # §5.3: an absence in words in the value's place, under A.8.8's marker for its state.
   attr :state, :string, required: true
 
   defp state(assigns) do
@@ -435,7 +392,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # A clause per scheme MusicBrainz answers, with no catch-all.
   defp scheme("musicbrainz_disc"), do: "Disc ID"
   defp scheme("musicbrainz_release"), do: "Release identifier"
   defp scheme("musicbrainz_release_group"), do: "Release identifier"
@@ -475,15 +431,12 @@ defmodule PluteusWeb.Surfaces.Music do
 
   defp lufs(value), do: "#{figure(value)} LUFS"
 
-  # Loudness is below full scale and so negative, and a minus sign is what it is set in.
   defp figure(value) do
     said = :erlang.float_to_binary(abs(value) * 1.0, decimals: 1)
 
     if value < 0, do: "−" <> said, else: said
   end
 
-  # §8.4's band 5: the tracks, under the medium they are on and numbered as it numbers
-  # them, the one the transport is carrying marked.
   attr :release, :map, required: true
   attr :playing, :any, required: true
 
@@ -545,7 +498,6 @@ defmodule PluteusWeb.Surfaces.Music do
   attr :playing, :boolean, required: true
   attr :named_by, :any, required: true
 
-  # A track with nothing to play says why in its row, in words (§17.9).
   defp track(%{refused: refusal} = assigns) when not is_nil(refusal) do
     ~H"""
     <div
@@ -593,8 +545,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # How long a track runs, or why that is not known: no reading of the bytes yet, or a
-  # reading of a container that states none (§5.3).
   attr :song, :map, required: true
 
   defp runs(assigns) do
@@ -610,8 +560,6 @@ defmodule PluteusWeb.Surfaces.Music do
     """
   end
 
-  # §8.4's band 7: what members wrote first, then what a tool computed of the track the
-  # transport is carrying, labelled as computed and by the tool that computed it.
   attr :notes, :list, required: true
   attr :measured, :any, required: true
   attr :measured_title, :any, required: true
@@ -674,8 +622,6 @@ defmodule PluteusWeb.Surfaces.Music do
               {lufs(@measured.loudness_lufs)}
             </dd>
           </div>
-          <%!-- Each tool and its version as recorded, a line each, so the label keeps its
-                own line however long a version runs. --%>
           <div class="flex justify-between gap-3">
             <dt class="shrink-0 text-on-surface-muted">Produced by</dt>
             <dd class="min-w-0 text-end text-on-surface-muted">
@@ -691,8 +637,6 @@ defmodule PluteusWeb.Surfaces.Music do
   defp initial(nil), do: "?"
   defp initial(name), do: name |> String.first() |> String.upcase()
 
-  # A note's body as written. A body that is a map is said field by field, keys included,
-  # so nothing in it is dropped; anything other than text, numbers, lists and maps raises.
   defp said(body) when is_binary(body), do: body
   defp said(body) when is_number(body), do: to_string(body)
   defp said(body) when is_list(body), do: Enum.map_join(body, ", ", &said/1)
