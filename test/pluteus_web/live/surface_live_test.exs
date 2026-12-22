@@ -949,10 +949,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#reader-absence-why",
-               "not written in the character encoding this library reads"
+               "Not in a readable character encoding"
              )
 
-      assert has_element?(live, "#reader-absence-remedy", "not made again until this is cleared")
+      assert has_element?(live, "#reader-absence-remedy", "Clear it to make it again.")
     end
   end
 
@@ -1961,7 +1961,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(live, "#page-absent", "Page unreadable")
       assert has_element?(live, "#page-absent-why", "The image tool stopped with an error")
-      assert has_element?(live, "#page-absent-remedy", "not made again until this is cleared")
+      assert has_element?(live, "#page-absent-remedy", "Clear it to make it again.")
       assert html =~ "Page 2 of 2"
       assert Paging.ask(subject, 1) == :attempted_failed
     end
