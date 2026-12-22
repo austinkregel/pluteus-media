@@ -171,6 +171,13 @@ of the error; a catch-all swallowing an unmatched value; a retry hiding a
 persistent failure; a silent fallback; a default substituted for data that should
 have been present; the phrase "for backwards compatibility".
 
+## Comments — CLAUDE.md §1
+
+Code carries no comments. Flag every `#` comment, `<%!-- --%>`, `/* */`, `//`
+and every registry `for` or `description` field in the files under review, and
+every `@moduledoc` or `@doc` longer than one line or carrying a why, a history,
+a spec citation or narration.
+
 ## Document hygiene — CLAUDE.md §1
 
 In prose, flag any sentence whose subject is the document, the code, or a previous
