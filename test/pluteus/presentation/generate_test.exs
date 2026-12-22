@@ -1,8 +1,5 @@
 defmodule Pluteus.Presentation.GenerateTest do
-  @moduledoc """
-  Making a derivative ([spec-10] §11), and criterion 29: every derivative has its
-  orientation applied and its orientation metadata removed.
-  """
+  @moduledoc "Making a derivative, with its orientation applied and its orientation metadata removed."
 
   use Pluteus.DataCase, async: true
 
@@ -29,8 +26,6 @@ defmodule Pluteus.Presentation.GenerateTest do
     %{inbox: inbox!()}
   end
 
-  # Under a prefix of its own, because two async tests dropping one relative path
-  # contend on the sighting and acquisition rows for as long as the slower one runs.
   defp ingest!(inbox, files) do
     prefix = unique_prefix()
     for {path, bytes} <- files, do: drop!(inbox, Path.join(prefix, path), bytes)
@@ -43,7 +38,6 @@ defmodule Pluteus.Presentation.GenerateTest do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  # What is left beside a subject's artefacts of the bytes copied out to make them.
   defp copied_out(subject, kind) do
     subject
     |> Presentation.location_for(kind, 0, "any")
@@ -80,8 +74,6 @@ defmodule Pluteus.Presentation.GenerateTest do
     test "a profile is a ceiling, so a small original is not enlarged", %{inbox: inbox} do
       {_subject, made} = generated!(inbox, media!(:jpeg), "image-2048")
 
-      # The source is 64 wide. Asking for 2048 gives 64, not a stretched 2048 with
-      # no more detail in it than the original had.
       assert made.width == 64
       assert made.height == 48
     end
@@ -129,8 +121,6 @@ defmodule Pluteus.Presentation.GenerateTest do
       assert second.ordinal == 1
       assert second.width > 0
 
-      # The key is the subject, the profile and the page. One archive yields an artefact
-      # per page.
       {:ok, third} = Generate.run(subject, "image-640", 2)
       on_exit(fn -> Storage.delete(third.location) end)
 
@@ -150,7 +140,6 @@ defmodule Pluteus.Presentation.GenerateTest do
       assert detail.pages == 1
     end
 
-    # A holding carried by one file is that file, whole, and has no pages.
     test "a holding that is not a container has no second page", %{inbox: inbox} do
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.jpg" => media!(:jpeg)})
 
@@ -158,8 +147,6 @@ defmodule Pluteus.Presentation.GenerateTest do
                Generate.run(manifestation_of(photo), "image-640", 3)
     end
 
-    # The entry is extracted to make the derivative and is not an artefact of its own:
-    # what stays is the image profile, and the page it was taken from goes.
     test "the page it was taken from does not stay", %{inbox: inbox} do
       [comic] =
         ingest!(inbox, %{"comics/Excitebike 003.cbz" => cbz([{"001.png", comic_page(1)}])})
@@ -181,7 +168,6 @@ defmodule Pluteus.Presentation.GenerateTest do
       {:ok, made} = Generate.run(subject, "image-640")
       on_exit(fn -> Storage.delete(made.location) end)
 
-      # The embedded still is 64x48, so the profile's ceiling leaves it there.
       assert {made.width, made.height} == {64, 48}
       assert made.media_type == "image/jpeg"
       assert made.source_asset_id == Normalize.master_of(track.digital_item_id).id
@@ -197,8 +183,6 @@ defmodule Pluteus.Presentation.GenerateTest do
       assert copied_out(subject, "picture") == []
     end
 
-    # Every graded width of one holding is queued at once, and a surface may ask for one
-    # while its job runs: each is drawn from a copy of its own, and removes only that.
     test "every width drawn at once from one picture is made", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
       subject = manifestation_of(track)
@@ -226,9 +210,6 @@ defmodule Pluteus.Presentation.GenerateTest do
                {:refused, :profile_does_not_apply}
     end
 
-    # A lossless file outside the standard format is re-encoded, and the picture travels into
-    # the master with every other stream. The master is what the image is drawn from, so it
-    # is the master's own probe that says it carries one.
     test "a picture carried into a re-encoded master is drawn from it", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"KoB/01.m4a" => media!(:alac, art: true)})
       subject = manifestation_of(track)
@@ -255,8 +236,6 @@ defmodule Pluteus.Presentation.GenerateTest do
 
   describe "29. Every derivative has its orientation applied" do
     test "an image stating a quarter turn comes out turned", %{inbox: inbox} do
-      # Orientation 6 is a 90 degree clockwise rotation, so a 64x48 source becomes
-      # 48x64. Without the filter it would stay 64x48 and be drawn on its side.
       {_subject, made} = generated!(inbox, oriented_jpeg(6), "image-160")
 
       assert made.width == 48
@@ -304,8 +283,6 @@ defmodule Pluteus.Presentation.GenerateTest do
     test "the derivative states no orientation of its own", %{inbox: inbox} do
       {_subject, made} = generated!(inbox, oriented_jpeg(6), "image-160")
 
-      # A derivative carrying the orientation it has already been turned by would be
-      # turned twice by anything that honours EXIF.
       assert made.location
              |> Storage.leading(Orientation.head_bytes())
              |> Orientation.of() == nil
@@ -356,9 +333,6 @@ defmodule Pluteus.Presentation.GenerateTest do
 
       subjects = Map.new(placed, &{&1.media_class, manifestation_of(&1)})
 
-      # Each profile is run against one subject of its class. A profile with no generator
-      # fails here. A refusal for another reason, such as a small image under the tiling
-      # threshold, is only possible once a generator runs.
       for profile <- Registry.profiles() do
         name = Map.fetch!(profile, "name")
         classes = Enum.map(Map.fetch!(profile, "classes"), &String.to_existing_atom/1)
@@ -409,16 +383,13 @@ defmodule Pluteus.Presentation.GenerateTest do
 
   describe "the encoder is the one applying the turn" do
     test "ffmpeg decodes a tagged image already turned", %{inbox: inbox} do
-      # ffmpeg applies the stored EXIF orientation when it decodes a tagged image.
       [photo] = ingest!(inbox, %{"photos/holiday/turned.jpg" => oriented_jpeg(6)})
       master = Normalize.master_of(photo.digital_item_id)
 
       {:ok, probe} = Probe.probe(master.location)
 
-      # The probe reports the stored dimensions, before the turn.
       assert Streams.dimensions(probe) == {64, 48}
 
-      # The derivative is the turned one, and nothing in the filter chain turns it.
       {:ok, made} = Generate.run(manifestation_of(photo), "image-160")
       on_exit(fn -> Storage.delete(made.location) end)
 
