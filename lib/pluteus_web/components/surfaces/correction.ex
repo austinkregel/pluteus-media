@@ -145,7 +145,7 @@ defmodule PluteusWeb.Surfaces.Correction do
             class={field_class(:issued, @draft)}
           />
           <span id={"#{@id}-correct-issued-how"} class="text-caption text-on-surface-muted">
-            A year, a month or a day, written 1987, 1987-06 or 1987-06-14
+            Year, month or day · 1987, 1987-06 or 1987-06-14
           </span>
           <.from
             kind={@kind}
@@ -167,7 +167,7 @@ defmodule PluteusWeb.Surfaces.Correction do
           Leave it as it is
         </.button>
         <span class="text-body-sm text-on-surface-muted">
-          What the {tags(@files)} say is kept beside whatever you record.
+          The {tags(@files)} stay as they are.
         </span>
       </div>
     </.form>
@@ -183,7 +183,7 @@ defmodule PluteusWeb.Surfaces.Correction do
   # them, Escape or typing back to the field. The focus ring marks the one Enter takes.
   # The same four directions, confirm and back are a remote's (§17.5). The down arrow past
   # the last leaves the list for the control after it. A line beneath the field says how many
-  # were found and how to reach them, and the shell's live region says it as it changes. While
+  # were found, and the shell's live region says it as it changes. While
   # what was typed has not been answered the list is inert and the line says it is looking.
   # A name nobody here is known by is added only by the button saying so. Enter in the
   # field never submits the form.
@@ -253,6 +253,7 @@ defmodule PluteusWeb.Surfaces.Correction do
         value={@draft.find[@field]}
         data-found={@term}
         aria-describedby={"#{@id}-found-#{@key}"}
+        aria-controls={@offers != [] && "#{@id}-offers-#{@key}"}
         autocomplete="off"
         phx-debounce="200"
         dir="auto"
@@ -260,7 +261,7 @@ defmodule PluteusWeb.Surfaces.Correction do
       />
       <span id={"#{@id}-found-#{@key}"} class="text-caption text-on-surface-muted">
         <span data-found-words>{@found_words}</span>
-        <span data-looking hidden>Looking for who is known by that…</span>
+        <span data-looking hidden>Searching…</span>
       </span>
 
       <%!-- A picker on the overlay surface, at the overlay's radius (A.4.3). Its edge marks
@@ -293,7 +294,7 @@ defmodule PluteusWeb.Surfaces.Correction do
             <span dir="auto" class="text-body-md text-on-surface-strong">
               {if offer.id, do: offer.name, else: new(@kind, @field, offer.name)}
             </span>
-            <span class="text-caption text-on-surface-muted">{offer.said}</span>
+            <span :if={offer.said} class="text-caption text-on-surface-muted">{offer.said}</span>
           </button>
         </li>
       </ul>
@@ -450,18 +451,18 @@ defmodule PluteusWeb.Surfaces.Correction do
       (now -- was) |> Enum.map(&Words.isolated/1) |> in_list() |> then(&(&1 && "#{&1} added"))
     ]
     |> Enum.reject(&is_nil/1)
-    |> Enum.join("; ")
-    |> then(&"Changed here: #{&1}.")
+    |> Enum.join(" · ")
+    |> then(&"Not yet recorded · #{&1}")
     |> Kernel.<>(stated_count(field, draft, corrected, files))
   end
 
   defp changed(field, _draft, _corrected, _files) when field in [:name, :issued],
-    do: "Changed here."
+    do: "Not yet recorded"
 
   defp stated_count(field, draft, corrected, files) do
     if Map.has_key?(corrected, field),
       do: "",
-      else: " The #{tags(files)} name #{in_figures(length(draft.was[field]))}."
+      else: " · the #{tags(files)} name #{in_figures(length(draft.was[field]))}"
   end
 
   defp put_back(:release, :name), do: "Put back the name it had"
@@ -506,43 +507,33 @@ defmodule PluteusWeb.Surfaces.Correction do
     named? = Enum.any?(found, &(String.downcase(&1.name) == String.downcase(term)))
 
     if term != "" and not named?,
-      do: known ++ [%{id: nil, name: term, said: "Nobody here is known by that name yet"}],
+      do: known ++ [%{id: nil, name: term, said: nil}],
       else: known
   end
 
   @doc """
   What a field finding someone says it found: nothing until something is typed, then how
-  many were found, whether the name can be added as someone new, and how to reach them.
+  many were found, or that nobody found is named what was typed.
   """
   @spec found_in_words(kind(), atom(), String.t(), [map()]) :: String.t()
   def found_in_words(_kind, _field, "", _offers), do: ""
 
-  def found_in_words(kind, field, _term, offers) do
-    found(kind, field, Enum.count(offers, & &1.id), Enum.any?(offers, &is_nil(&1.id)))
+  def found_in_words(kind, field, term, offers) do
+    case Enum.count(offers, & &1.id) do
+      0 -> none_named(kind, field, term)
+      count -> counted(kind, field, count)
+    end
   end
 
-  defp found(kind, :issuer, 0, true),
-    do:
-      "No #{issuer(kind)} here is known by that name. The down arrow reaches adding it as " <>
-        "one of its own."
+  defp none_named(kind, :issuer, term), do: "No #{issuer(kind)} named “#{Words.isolated(term)}”"
 
-  defp found(_kind, role, 0, true) when role in [:author, :narrator],
-    do: "Nobody here is known by that name. The down arrow reaches adding them as someone new."
+  defp none_named(_kind, role, term) when role in [:author, :narrator],
+    do: "No one named “#{Words.isolated(term)}”"
 
-  defp found(_kind, _field, 1, false), do: "One found here. The down arrow reaches it."
-
-  defp found(_kind, _field, count, false) when count > 1,
-    do: "#{Words.capitalized(in_figures(count))} found here. The down arrow reaches them."
-
-  defp found(kind, :issuer, count, true) when count > 0,
-    do:
-      "#{Words.capitalized(in_figures(count))} found here, then a way to add the name as a " <>
-        "#{issuer(kind)} of its own. The down arrow reaches them."
-
-  defp found(_kind, role, count, true) when role in [:author, :narrator] and count > 0,
-    do:
-      "#{Words.capitalized(in_figures(count))} found here, then a way to add the name as " <>
-        "someone new. The down arrow reaches them."
+  defp counted(kind, :issuer, 1), do: "1 #{issuer(kind)}"
+  defp counted(kind, :issuer, count), do: "#{count} #{issuer(kind)}s"
+  defp counted(_kind, role, 1) when role in [:author, :narrator], do: "1 person"
+  defp counted(_kind, role, count) when role in [:author, :narrator], do: "#{count} people"
 
   defp adding(:reading, :author), do: "Add someone who wrote it"
   defp adding(:reading, :narrator), do: "Add someone who read it"
@@ -555,16 +546,16 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp new(_kind, role, name) when role in [:author, :narrator],
     do: "Add “#{Words.isolated(name)}” as someone new"
 
-  defp holdings(:reading, :issuer, 1), do: "Published 1 holding here"
-  defp holdings(:reading, :issuer, count), do: "Published #{count} holdings here"
-  defp holdings(:release, :issuer, 1), do: "Issued 1 holding here"
-  defp holdings(:release, :issuer, count), do: "Issued #{count} holdings here"
+  defp holdings(:reading, :issuer, 1), do: "Published 1 holding"
+  defp holdings(:reading, :issuer, count), do: "Published #{count} holdings"
+  defp holdings(:release, :issuer, 1), do: "Issued 1 holding"
+  defp holdings(:release, :issuer, count), do: "Issued #{count} holdings"
 
   defp holdings(_kind, role, 1) when role in [:author, :narrator],
-    do: "Credited on 1 holding here"
+    do: "Credited on 1 holding"
 
   defp holdings(_kind, role, count) when role in [:author, :narrator],
-    do: "Credited on #{count} holdings here"
+    do: "Credited on #{count} holdings"
 
   defp tags(1), do: "file's tags"
   defp tags(_files), do: "files' tags"
@@ -613,7 +604,7 @@ defmodule PluteusWeb.Surfaces.Correction do
       |> Enum.filter(&(Map.has_key?(corrected, &1) or &1 in shown))
       |> Enum.split_with(&Map.has_key?(corrected, &1))
 
-    ours = "#{fields_in_words(kind, ours)} as corrected here#{when_corrected(corrected)}"
+    ours = "corrected#{when_corrected(corrected)}: #{fields_in_words(kind, ours)}"
 
     case theirs do
       [] -> ours
