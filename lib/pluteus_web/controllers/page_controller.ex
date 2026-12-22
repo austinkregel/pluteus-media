@@ -5,10 +5,7 @@ defmodule PluteusWeb.PageController do
   alias Pluteus.Design.Glyphs
   alias Pluteus.Design.Tokens
 
-  @doc """
-  Every colour role, type step, glyph and component of the design language, in every context
-  ([spec-10] Annex A.9.2). The roles, the ramp and the type steps come from the token file.
-  """
+  @doc "Every colour role, type step, glyph and component of the design language."
   def home(conn, _params) do
     render(conn, :home,
       roles: roles(),
@@ -25,7 +22,6 @@ defmodule PluteusWeb.PageController do
     end
   end
 
-  # Each drawn glyph, and the base-set glyph it is compared with (A.8.6).
   defp glyphs do
     [
       {"scan", "hero-document-text"},
@@ -45,7 +41,6 @@ defmodule PluteusWeb.PageController do
     |> Enum.group_by(&group/1, &leaf/1)
   end
 
-  # The role's group, which is every segment between `sys.color.` and the last one.
   defp group(path) do
     path
     |> String.replace_prefix("sys.color.", "")
