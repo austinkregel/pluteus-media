@@ -261,9 +261,7 @@ defmodule Pluteus.Ingest.Registry do
   @spec issued_by() :: [String.t()]
   def issued_by, do: registry()["dates"]["issued_by"]
 
-  @doc """
-  The tags that name the label or publisher that issued a release, in the order read.
-  """
+  @doc "The tags that name the label or publisher that issued a release, in the order read."
   @spec issuers() :: [String.t()]
   def issuers, do: Map.fetch!(registry()["issuers"], "named_by")
 
@@ -271,9 +269,7 @@ defmodule Pluteus.Ingest.Registry do
   @spec carrier_scheme() :: String.t()
   def carrier_scheme, do: Map.fetch!(registry()["carriers"], "scheme")
 
-  @doc """
-  The tags that state the carrier a medium was issued on, in the order read.
-  """
+  @doc "The tags that state the carrier a medium was issued on, in the order read."
   @spec carriers_stated_by() :: [String.t()]
   def carriers_stated_by, do: Map.fetch!(registry()["carriers"], "stated_by")
 
