@@ -1,16 +1,5 @@
 defmodule Pluteus.Ingest.LockOrderTest do
-  @moduledoc """
-  The order a placement takes the rows that two placements contend for (spec-04 §6.1).
-
-  Two placements contend on the grouping key, the artist keys their credits name, the
-  time-span key for the date their containers state, and the issuer key for the label a
-  release names. Taking them in one order makes them queue. Taking them in two orders can
-  deadlock. The order applies across every placement in one transaction, which holds the
-  rows each has taken.
-
-  Not async: the assertions capture every query the repo runs, so a concurrent test's
-  queries would be captured too.
-  """
+  @moduledoc "The order a placement takes the rows that two placements contend for."
 
   use Pluteus.DataCase, async: false
 
@@ -31,8 +20,6 @@ defmodule Pluteus.Ingest.LockOrderTest do
   test "a release key is held before any artist key is taken", %{inbox: inbox} do
     acquisition = identified_track(inbox)
 
-    # A key whose release has gone is taken over by a new release. This is the path on
-    # which a placement creates a release while the key row already exists.
     {:ok, key} = Place.release_key(acquisition, Streams.tags(acquisition.probe))
     now = DateTime.utc_now()
     {1, _} = Repo.insert_all(ReleaseKey, [%{key: key, inserted_at: now, updated_at: now}])
@@ -83,7 +70,6 @@ defmodule Pluteus.Ingest.LockOrderTest do
   end
 
   test "an artist key is held from the read rather than from the write" do
-    # An insert that conflicts takes no lock, so the read holds the key.
     queries = queries_during(fn -> Credits.artist_for("Bill Evans", nil) end)
 
     assert Enum.any?(queries, &(&1 =~ "artist_keys" and &1 =~ "FOR UPDATE"))
