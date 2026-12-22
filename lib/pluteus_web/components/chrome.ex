@@ -11,15 +11,6 @@ defmodule PluteusWeb.Chrome do
 
   At 768px and above the chrome is a rail. Below that it is a top bar with a tab bar
   (§4.2). The transport sits beneath both.
-
-  ## A control with no surface is disabled, not absent
-
-  §17.3: "A control for an affordance that does not exist MUST be rendered disabled and
-  MUST carry a description saying why. A captions control that is available and does
-  nothing is a lie told by an interface."
-
-  A mode whose surface the deployment does not serve is rendered disabled, with a
-  description of what it would show.
   """
   use PluteusWeb, :html
 
@@ -34,33 +25,30 @@ defmodule PluteusWeb.Chrome do
 
   # Each glyph is the whole name of the drawing at the band the chrome renders it in
   # (A.9.5). `attr values:` checks a glyph only where it is a literal.
-  # The last element is the mode's own address, or nil where this deployment serves no
-  # surface for it. A mode with no address is rendered disabled, with its reason.
+  # The last element is the mode's own address.
   @modes [
-    {"continue", "Continue", "hero-play-mini", "what you have not finished", "/continue"},
-    {"recently_added", "Recently added", "hero-plus-mini", "what arrived most recently",
-     "/recently-added"},
-    {"people", "People", "hero-user-mini", "who made or appears in what you hold", "/people"},
-    {"places", "Places", "hero-map-pin-mini", "where a holding was made", "/places"},
-    {"time", "Time", "hero-clock-mini", "when a holding was made", "/time"},
-    {"sets", "Sets", "hero-rectangle-stack-mini", "the groupings a holding belongs to", "/sets"},
-    {"everything", "Everything", "hero-squares-2x2-mini", "the whole catalogue", "/everything"}
+    {"continue", "Continue", "hero-play-mini", "/continue"},
+    {"recently_added", "Recently added", "hero-plus-mini", "/recently-added"},
+    {"people", "People", "hero-user-mini", "/people"},
+    {"places", "Places", "hero-map-pin-mini", "/places"},
+    {"time", "Time", "hero-clock-mini", "/time"},
+    {"sets", "Sets", "hero-rectangle-stack-mini", "/sets"},
+    {"everything", "Everything", "hero-squares-2x2-mini", "/everything"}
   ]
 
   @doc """
-  §9.2's seven modes, each with the glyph and the noun it is named by, and its address
-  where it has a surface.
+  §9.2's seven modes, each with the glyph and the noun it is named by, and its address.
   """
-  @spec modes() :: [{String.t(), String.t(), String.t(), String.t(), String.t() | nil}]
+  @spec modes() :: [{String.t(), String.t(), String.t(), String.t()}]
   def modes, do: @modes
 
   @doc """
-  Every mode that has a surface, with the address it answers at.
+  Every mode, with the address it answers at.
 
   The router builds its routes from this list.
   """
   @spec addressed() :: [{String.t(), String.t()}]
-  def addressed, do: for({mode, _noun, _glyph, _what, at} <- @modes, at != nil, do: {mode, at})
+  def addressed, do: for({mode, _noun, _glyph, at} <- @modes, do: {mode, at})
 
   # The four the tab bar carries across a phone, in the order it carries them.
   @across ~w(continue people everything time)
@@ -234,7 +222,7 @@ defmodule PluteusWeb.Chrome do
           aria-expanded={to_string(!@collapsed)}
           aria-controls="rail"
           aria-label={
-            if @collapsed, do: "Show the mode names", else: "Leave the width to the surface"
+            if @collapsed, do: "Show the mode names", else: "Hide the mode names"
           }
           class={[
             "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
@@ -249,11 +237,10 @@ defmodule PluteusWeb.Chrome do
 
       <div class={["flex flex-col gap-0.5", if(@collapsed, do: "items-center px-2", else: "px-3")]}>
         <.mode
-          :for={{slug, noun, glyph, what, at} <- modes()}
+          :for={{slug, noun, glyph, at} <- modes()}
           slug={slug}
           noun={noun}
           glyph={glyph}
-          what={what}
           at={at}
           current={@mode == slug}
           collapsed={@collapsed}
@@ -378,7 +365,7 @@ defmodule PluteusWeb.Chrome do
   """
   @spec address(Query.t()) :: String.t()
   def address(%Query{term: nil} = query) do
-    {_slug, _noun, _glyph, _what, at} = Enum.find(@modes, &(elem(&1, 0) == query.mode))
+    {_slug, _noun, _glyph, at} = Enum.find(@modes, &(elem(&1, 0) == query.mode))
 
     with_params(at, Query.to_params(query))
   end
@@ -460,7 +447,7 @@ defmodule PluteusWeb.Chrome do
       </span>
       <.icon :if={!@principal_name} name="hero-user-mini" />
       <p id="identity-switch-why" class="sr-only">
-        Switching goes through the identity provider, and this deployment has no route to it.
+        Needs a sign-in as another identity at the identity provider
       </p>
     </button>
     """
@@ -494,7 +481,7 @@ defmodule PluteusWeb.Chrome do
         <.icon name="hero-chevron-up-down-mini" />
       </button>
       <p id="identity-switch-why" class="sr-only">
-        Switching goes through the identity provider, and this deployment has no route to it.
+        Needs a sign-in as another identity at the identity provider
       </p>
     </div>
     """
@@ -572,29 +559,9 @@ defmodule PluteusWeb.Chrome do
   attr :slug, :string, required: true
   attr :noun, :string, required: true
   attr :glyph, :string, required: true
-  attr :what, :string, required: true
-  attr :at, :string, default: nil
+  attr :at, :string, required: true
   attr :current, :boolean, required: true
   attr :collapsed, :boolean, default: false
-
-  defp mode(%{at: nil} = assigns) do
-    ~H"""
-    <button
-      type="button"
-      disabled
-      id={"mode-#{@slug}"}
-      aria-current={@current && "page"}
-      aria-describedby={"mode-#{@slug}-why"}
-      class={["w-full text-start", mode_face(@current, @collapsed), "disabled:opacity-100"]}
-    >
-      <.icon name={@glyph} />
-      <span class={@collapsed && "sr-only"}>{@noun}</span>
-    </button>
-    <p id={"mode-#{@slug}-why"} class="sr-only">
-      {@noun} shows {@what}. This deployment serves no surface for it.
-    </p>
-    """
-  end
 
   # Every mode with an address is a route of the same live session, so reaching one is a
   # live navigation: forward authentication and §4.4's declaration were both answered on
@@ -888,11 +855,10 @@ defmodule PluteusWeb.Chrome do
       ]}
     >
       <.tab
-        :for={{slug, noun, glyph, what, at} <- @across}
+        :for={{slug, noun, glyph, at} <- @across}
         slug={slug}
         noun={noun}
         glyph={glyph}
-        what={what}
         at={at}
         current={@mode == slug}
       />
@@ -915,12 +881,11 @@ defmodule PluteusWeb.Chrome do
           "border-t-[length:var(--sys-border-width-component)] border-border-strong",
           "bg-surface-overlay"
         ]}>
-          <li :for={{slug, noun, glyph, what, at} <- @more}>
+          <li :for={{slug, noun, glyph, at} <- @more}>
             <.more_tab
               slug={slug}
               noun={noun}
               glyph={glyph}
-              what={what}
               at={at}
               current={@mode == slug}
             />
@@ -934,27 +899,8 @@ defmodule PluteusWeb.Chrome do
   attr :slug, :string, required: true
   attr :noun, :string, required: true
   attr :glyph, :string, required: true
-  attr :what, :string, required: true
-  attr :at, :string, default: nil
+  attr :at, :string, required: true
   attr :current, :boolean, required: true
-
-  defp more_tab(%{at: nil} = assigns) do
-    ~H"""
-    <button
-      type="button"
-      disabled
-      id={"tab-#{@slug}"}
-      aria-describedby={"tab-#{@slug}-why"}
-      class={[more_face(false), "w-full disabled:opacity-100 text-on-surface-muted"]}
-    >
-      <.icon name={@glyph} />
-      <span>{@noun}</span>
-    </button>
-    <p id={"tab-#{@slug}-why"} class="sr-only">
-      {@noun} shows {@what}. This deployment serves no surface for it.
-    </p>
-    """
-  end
 
   defp more_tab(assigns) do
     ~H"""
@@ -989,28 +935,8 @@ defmodule PluteusWeb.Chrome do
   attr :slug, :string, required: true
   attr :noun, :string, required: true
   attr :glyph, :string, required: true
-  attr :what, :string, required: true
-  attr :at, :string, default: nil
+  attr :at, :string, required: true
   attr :current, :boolean, required: true
-
-  defp tab(%{at: nil} = assigns) do
-    ~H"""
-    <button
-      type="button"
-      disabled
-      id={"tab-#{@slug}"}
-      aria-current={@current && "page"}
-      aria-describedby={"tab-#{@slug}-why"}
-      class={[tab_face(@current), "disabled:opacity-100"]}
-    >
-      <.icon name={@glyph} />
-      <span>{@noun}</span>
-    </button>
-    <p id={"tab-#{@slug}-why"} class="sr-only">
-      {@noun} shows {@what}. This deployment serves no surface for it.
-    </p>
-    """
-  end
 
   defp tab(%{current: true} = assigns) do
     ~H"""
