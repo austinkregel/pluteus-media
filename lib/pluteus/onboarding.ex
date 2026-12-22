@@ -1,16 +1,5 @@
 defmodule Pluteus.Onboarding do
-  @moduledoc """
-  How a deployment gets its first Administrator (spec-06 §6.5).
-
-  The identity provider decides who is a member, and anyone it lets through is
-  admitted as one. Who administers the deployment is not something the provider
-  says, so the first Administrator is established on evidence of host access:
-  at start, a deployment with no Administrator writes a one-time secret to its
-  console, and whoever presents it while authenticated becomes the
-  Administrator — promoted if they had already arrived as a member. The System
-  principal is minted at the same moment, with no identity mapping. Once an
-  Administrator exists, onboarding refuses everything.
-  """
+  @moduledoc "Establishes a deployment's first Administrator from a one-time console secret."
 
   import Ecto.Query, only: [from: 2]
 
@@ -22,10 +11,7 @@ defmodule Pluteus.Onboarding do
   alias Pluteus.Principals.Principal
   alias Pluteus.Repo
 
-  @doc """
-  Issues a fresh one-time secret and stores its digest, while the deployment has
-  no Administrator. The secret itself is returned and never stored.
-  """
+  @doc "Issues a one-time secret and stores its digest, while the deployment has no Administrator."
   @spec prepare(DateTime.t()) :: {:ok, String.t()} | {:error, :already_onboarded}
   def prepare(now \\ DateTime.utc_now()) do
     if onboarded?() do
@@ -45,9 +31,7 @@ defmodule Pluteus.Onboarding do
     end
   end
 
-  @doc """
-  Writes a fresh secret to the console at start, while onboarding is open.
-  """
+  @doc "Writes a fresh secret to the console at start, while onboarding is open."
   @spec announce() :: :ok
   def announce do
     case prepare() do
@@ -62,9 +46,7 @@ defmodule Pluteus.Onboarding do
     end
   end
 
-  @doc """
-  Makes the claimant the first Administrator and mints the System principal.
-  """
+  @doc "Makes the claimant the first Administrator and mints the System principal."
   @spec claim(String.t(), {String.t(), String.t()}) ::
           {:ok, %{administrator: Principal.t(), system: Principal.t()}} | {:error, atom()}
   def claim(secret, {issuer, subject}) do
