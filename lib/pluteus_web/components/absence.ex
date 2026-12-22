@@ -16,11 +16,11 @@ defmodule PluteusWeb.Absence do
   @words %{
     "not_held" => "not held",
     "not_yet_examined" => "not yet examined",
-    "attempted_failed" => "a tool tried and could not establish this",
-    "unknown" => "unknown — a source was consulted and stated none",
-    "sought_not_found" => "looked for and not found",
-    "known_unknowable" => "known to be unrecoverable",
-    "known_absent" => "known to be absent"
+    "attempted_failed" => "attempted, failed",
+    "unknown" => "unknown",
+    "sought_not_found" => "sought, not found",
+    "known_unknowable" => "known unknowable",
+    "known_absent" => "known absent"
   }
 
   # §5.2's table: each state's name and what it means, in the table's order. The first
