@@ -1,22 +1,5 @@
 defmodule Pluteus.Corpus.Geonames do
-  @moduledoc """
-  Imports a verified snapshot of GeoNames into the corpora's database (spec-05 §5.7,
-  §9.7).
-
-  **A lookup reads one whole snapshot or the other.** The new snapshot is loaded into a
-  staging schema shaped like `geonames`, and in the same transaction the two are exchanged
-  and the snapshot is marked imported. A lookup running alongside sees the snapshot that was
-  in use until the transaction commits, and the new one after; an import that fails rolls
-  back to the snapshot it started from, staging schema and all.
-
-  **The files are loaded as the publisher wrote them.** They are tab-separated UTF-8 with
-  no header row, and a name may hold a double quote or a backslash. They are read as CSV
-  delimited by tabs with a quote character the publisher never writes, so neither is taken
-  for syntax; an empty field is absent.
-
-  Once imported, the snapshot's downloaded files are removed: they are kept until they are
-  imported and no longer.
-  """
+  @moduledoc "Imports a verified GeoNames snapshot into the corpora's database."
 
   alias Ecto.Adapters.SQL
   alias Pluteus.Corpus
@@ -25,9 +8,6 @@ defmodule Pluteus.Corpus.Geonames do
 
   @corpus "geonames"
 
-  # Each table, the file it is loaded from — inside the archive where the publisher zips
-  # it, or after the comment lines the publisher opens it with — and its columns in the
-  # order the publisher gives them.
   @tables [
     {"places", {:zipped, "allCountries.zip", "allCountries.txt"},
      ~w(geonameid name asciiname alternatenames latitude longitude feature_class feature_code
@@ -41,9 +21,7 @@ defmodule Pluteus.Corpus.Geonames do
         geonameid neighbours equivalent_fips_code)}
   ]
 
-  @doc """
-  Imports a verified snapshot, making it the one lookups read.
-  """
+  @doc "Imports a verified snapshot, making it the one lookups read."
   @spec import_snapshot(Snapshot.t()) :: Snapshot.t()
   def import_snapshot(%Snapshot{corpus: @corpus, state: :verified} = snapshot) do
     directory = Corpus.snapshot_directory(@corpus, snapshot.stated_on)
@@ -74,9 +52,6 @@ defmodule Pluteus.Corpus.Geonames do
     imported
   end
 
-  # The bytes to load, as a stream: a zipped file extracted beside its archive and read in
-  # blocks, a plain one read in blocks, and a commented one read by line with every line the
-  # publisher marked as a comment left out — its column header among them.
   defp rows(directory, {:zipped, archive, entry}) do
     {:ok, [extracted]} =
       :zip.extract(String.to_charlist(Path.join(directory, archive)),
