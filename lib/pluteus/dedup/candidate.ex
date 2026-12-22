@@ -1,26 +1,5 @@
 defmodule Pluteus.Dedup.Candidate do
-  @moduledoc """
-  A pair that one signal suggests may be the same thing, and what a person
-  decided about it (spec-03 §8.3).
-
-  The pair is stored in one order. Detecting it again meets this row. A decision made
-  here is not reopened by a later run.
-
-  One row per pair, whatever raised it ([spec-05] §8.5). `signal` records the signal
-  that first raised the pair. A second signal meeting the pair adds nothing.
-
-  A candidate matching raised carries the decision it proposes, the source that
-  suggested it, the match record holding the evidence, and the source's own score where
-  it gave one. It is decided as proposed or as distinct.
-
-  A level of sameness is proposed where matching equates two res itself ([spec-05]
-  §8.4), and is decided as proposed by the System principal. A member may decide such a
-  pair at any level of sameness, or distinct; a proposed association only as proposed or
-  distinct.
-
-  A decision at a level of sameness records what it moved. A decision at no level of
-  sameness records nothing.
-  """
+  @moduledoc "A pair one signal suggests may be the same thing, and what a person decided about it."
 
   use Ecto.Schema
 
@@ -53,15 +32,11 @@ defmodule Pluteus.Dedup.Candidate do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  The levels a decision may name.
-  """
+  @doc "The levels a decision may name."
   @spec decisions() :: [atom()]
   def decisions, do: @decisions
 
-  @doc """
-  A pair a member proposes, which no signal found.
-  """
+  @doc "A pair a member proposes, which no signal found."
   def proposal_changeset(candidate, attrs) do
     candidate
     |> cast(attrs, [:left_id, :right_id, :signal, :detected_at, :raised_by])
@@ -76,10 +51,7 @@ defmodule Pluteus.Dedup.Candidate do
     |> foreign_key_constraint(:raised_by)
   end
 
-  @doc """
-  A pair matching raised from a resemblance, with what it proposes and the record of
-  why ([spec-05] §8.5).
-  """
+  @doc "A pair matching raised from a resemblance, with what it proposes and its evidence."
   def raised_changeset(candidate, attrs) do
     candidate
     |> cast(attrs, [
@@ -108,9 +80,7 @@ defmodule Pluteus.Dedup.Candidate do
     |> foreign_key_constraint(:match_record_id)
   end
 
-  @doc """
-  Withdraws a decision, leaving the pair open.
-  """
+  @doc "Withdraws a decision, leaving the pair open."
   def reopened_changeset(candidate),
     do: change(candidate, decision: nil, decided_by: nil, decided_at: nil, moved: nil)
 
