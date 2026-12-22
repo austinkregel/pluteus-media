@@ -1,11 +1,5 @@
 defmodule Pluteus.Design.TokensTest do
-  @moduledoc """
-  Annex A's own numbers, under continuous integration.
-
-  A.1.1, A.2.6, A.3.2 and A.2.4 each require a figure be checked in CI. A value may change:
-  Annex A holds every value as a starting value maintained as a registry. A change that
-  breaks a published guarantee fails with the number.
-  """
+  @moduledoc "Annex A's own numbers, checked under continuous integration."
 
   use ExUnit.Case, async: true
 
@@ -19,13 +13,8 @@ defmodule Pluteus.Design.TokensTest do
   @classes ~w(video audio software image text)
   @statuses ~w(error warning success info)
 
-  # The two themes, by the file each resolves from. The dark theme is the token file
-  # itself (A.2.3 makes it the default), so it has no context of its own.
   @themes ~w(tokens light)
 
-  # A.11's emphasis ladder, as pairs of the resting rung and the engaged one. Per A.1.5
-  # rule 3, `strong` is what "hovered" and "active" both resolve to; ramp steps 04 and 05
-  # answer one role.
   @ladder [
     {"sys.color.fill.subtle", "sys.color.fill.subtle-strong"},
     {"sys.color.fill.solid", "sys.color.fill.solid-strong"},
@@ -52,9 +41,6 @@ defmodule Pluteus.Design.TokensTest do
 
   describe "A.1.3. The px primitives are a closed set of four" do
     test "exactly the four A.1.3 names, and every other dimension is rem" do
-      # "A px dimension outside those four is an error, and the lint A.1.5 requires
-      # enforces the list rather than the unit." The root size is the fourth and is
-      # not a token: it is emitted by the build, so three appear here.
       permitted = ~w(sys.border.width.hairline sys.border.width.component sys.shape.radius.full)
 
       in_px =
@@ -89,8 +75,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "every sys reference points at base, or at sys where the format requires it" do
-      # A.1.4 lets sys reference base. A composite's inner reference may point at another sys
-      # token, as the format allows; none appears here.
       for {path, token} <- Tokens.all(),
           String.starts_with?(path, "sys."),
           is_binary(token["$value"]),
@@ -111,9 +95,6 @@ defmodule Pluteus.Design.TokensTest do
 
   describe "A.1.5. The naming rules bind" do
     test "a sys name does not exceed four segments after its tier" do
-      # Rule 2. Counted after the tier, because rule 4's own example —
-      # `sys.color.on.surface.strong` — has five dot-separated parts and is written as
-      # a legal sys name, which only holds under that reading.
       for {path, _token} <- Tokens.all(), String.starts_with?(path, "sys.") do
         ["sys" | rest] = String.split(path, ".")
         counted = Enum.count_until(rest, 6)
@@ -129,19 +110,12 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "`on` sits immediately after the category" do
-      # Rule 4: "`on` denotes polarity and is the segment immediately after the
-      # category". So `sys.color.on.…` and never `sys.on.color.…` or deeper.
       for {path, _token} <- Tokens.all(), String.contains?(path, ".on.") do
         assert ["sys", _category, "on" | _rest] = String.split(path, ".")
       end
     end
 
     test "no name carries a context" do
-      # Rule 1, for the context names that are unambiguous in this vocabulary.
-      # `full` is excluded: it names a radius that is fully round and a
-      # duration that is a full transition, neither of which is the motion context of
-      # the same English word. `surface` is excluded because rule 4's own example
-      # contains it — rule 1 forbids naming *which* surface, not the word.
       forbidden = ~w(dark light compact comfortable near far reduced)
 
       for {path, _token} <- Tokens.all(), segment <- String.split(path, ".") do
@@ -152,10 +126,6 @@ defmodule Pluteus.Design.TokensTest do
 
   describe "A.1.6. Every declared modifier resolves to values that exist" do
     test "all five modifiers are declared, each with its default context empty" do
-      # A.10.1's failure mode in another guise: a context pointing at nothing passes
-      # the schema and silently does nothing. The default's override is empty because
-      # the default is what the token file already holds; every other context has a
-      # file, and that file is non-empty.
       declared = Tokens.resolver()["modifiers"]
 
       assert Enum.sort(Map.keys(declared)) ==
@@ -183,8 +153,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "density changes only spacing and control height" do
-      # A.1.6: "Density MUST NOT change text size, MUST NOT reduce a target below
-      # A.4.2's floor, and MUST NOT change colour, border width, radius or elevation."
       for {path, _token} <- Tokens.all("compact") do
         assert String.starts_with?(path, "base.space.") or path == "sys.size.control.height",
                "compact changes #{path}, which A.1.6 scopes it away from"
@@ -205,8 +173,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "contrast introduces no colour of its own" do
-      # Under `more`, the remap moves which step a role resolves to, and every value it
-      # reaches already exists in the ramp.
       for {_path, token} <- Tokens.all("more") do
         assert is_binary(token["$value"]) and String.starts_with?(token["$value"], "{base.grey.")
       end
@@ -232,9 +198,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "step 01 is not pure black and step 12 is not pure white" do
-      # A.2.3, stated as a MUST NOT for a reason the annex gives: a black page leaves
-      # no room to express elevation downward, and maximal light-on-dark contrast
-      # blooms, worst for uncorrected astigmatism.
       refute hex("base.grey.01") == {0, 0, 0}
       refute hex("base.grey.12") == {255, 255, 255}
     end
@@ -260,11 +223,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "every solid clears both instruments against the ink it is paired with" do
-      # A.2.4 binds both instruments, and they disagree here. Against the error solid the
-      # dark ink measures 4.54:1 under WCAG 2 and Lc 37.2 under APCA, so a pairing can pass
-      # one and fail the other.
-      #
-      # Three of the four `on.status` roles take the dark ink; the error solid cannot.
       for status <- @statuses do
         solid = resolved_hex("sys.color.status.#{status}")
         ink = resolved_hex("sys.color.on.status.#{status}")
@@ -279,9 +237,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a status solid is perceivable against every surface it can sit on" do
-      # §1.4.11 asks 3:1 of a component's boundary, and a filled marker's boundary is
-      # its own colour against the surface under it. The overlay is the worst case,
-      # being the lightest surface a marker sits on.
       for status <- @statuses, surface <- ~w(base subtle raised overlay) do
         measured =
           Colour.contrast_ratio(
@@ -294,11 +249,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a status solid holds up in the light theme too, where WCAG 2 alone binds" do
-      # A.2.4 scopes its four APCA floors to the dark theme, so what a light-theme value
-      # answers to is §1.4.11's 3:1 for a component and the same against its own ink.
-      # The dark-theme set does not survive the move — the warning solid falls to 1.54:1
-      # against a light page, which is no perceivable boundary at all — so the light theme
-      # retunes them, and this is what says the retuning was enough.
       for status <- @statuses do
         solid = in_theme("sys.color.status.#{status}", "light")
         ink = in_theme("sys.color.on.status.#{status}", "light")
@@ -317,11 +267,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a status colour is a solid and is never text, on either theme's surfaces" do
-      # A.2.6 defines a status role as "a solid with an `on` pair", and the measurement is
-      # why that wording matters: no status colour clears §1.4.3's 4.5:1 as body text on
-      # the surfaces a form sits on, in either theme. So a message takes the surface's own
-      # ink and the status colour takes the glyph — which is also the non-colour carrier
-      # spec-10 §17.9 asks for.
       for status <- @statuses do
         readable =
           for theme <- @themes, surface <- ~w(base subtle raised) do
@@ -354,8 +299,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a class solid carries a glyph and not body text" do
-      # The ink clears A.2.4's Lc 45 non-text floor on every class solid and is below Lc 75
-      # on each. The annex does not state this.
       ink = resolved_hex("sys.color.on.class")
 
       for class <- @classes do
@@ -369,8 +312,6 @@ defmodule Pluteus.Design.TokensTest do
 
   describe "A.11 and A.2.2. The emphasis ladder sits on the steps whose job it is" do
     test "every fill and border rung is the ramp step A.2.2 names for that role" do
-      # A.2.2 gives each of the twelve steps "a stated job". These seven roles carry A.11's
-      # ladder, and each resolves to the step whose written job it is.
       assert primitive("sys.color.surface.subtle") == "base.grey.02"
       assert primitive("sys.color.fill.subtle") == "base.grey.03"
       assert primitive("sys.color.fill.subtle-strong") == "base.grey.04"
@@ -391,12 +332,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a solid fill carries a glyph or large text, and never body text" do
-      # The measurement a button is designed around. Against its own ink a solid rung
-      # clears WCAG 2 §1.4.11's 3:1 for a component and §1.4.3's 3:1 for large text in
-      # both themes, and 4.5:1 in neither — so nothing may set body text on one. The
-      # APCA figures are asserted in the dark theme only, because A.2.4 scopes its four
-      # floors to it; the light theme answers to WCAG 2 alone, where the same pairing
-      # measures 5.0:1 while APCA reads Lc 41.
       for solid <- ~w(sys.color.fill.solid sys.color.fill.solid-strong) do
         ratios =
           for theme <- @themes,
@@ -419,8 +354,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a control with a word in it is a subtle fill, not a solid one" do
-      # The subtle rung with the surface's own ink carries body text, on both instruments and
-      # in both themes.
       for theme <- @themes do
         assert Colour.contrast_ratio(
                  in_theme("sys.color.on.surface.strong", theme),
@@ -435,10 +368,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "increased contrast keeps the ladder in order and leaves the solid rungs alone" do
-      # A.1.6 resolves theme before contrast, so a remapped role is followed in the theme.
-      # Two things are asserted: what the context moves still ascends, and it does not move
-      # a solid fill. For a solid fill, a step away from the surface is a step toward the
-      # ink: step 11 would put the ink at Lc 34, under the non-text floor.
       remapped = Tokens.all("more")
 
       for theme <- @themes, {below, above} <- @ladder, Map.has_key?(remapped, above) do
@@ -469,9 +398,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "every pair is at least 134 rgb units apart" do
-      # The figure A.2.6 rests its whole six-classes-five-colours argument on: the
-      # best available sixth hue falls 95 units from its nearest neighbour, against a
-      # tightest existing pair of 134.
       assert closest(@classes, "tokens") >= 134
     end
 
@@ -484,9 +410,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "at distance far the band rises and the separation stays above 95" do
-      # The trade this context makes, asserted so that moving the lightness reports
-      # what it cost. At 0.84 the five would sit 97 units apart, which is where A.2.6
-      # rejected a sixth hue at 95, so this is the assertion that finds it.
       ground = hex("base.grey.02")
 
       ratios =
@@ -516,9 +439,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "a significant boundary clears 3:1 against every elevation surface" do
-      # A.6 makes the obligation the ratio and not the step: "in this ramp no border
-      # step and no surface pair reach the ratio", so border.strong resolves to the
-      # ring's primitive, which does.
       boundary = resolved_hex("sys.color.border.strong")
 
       for step <- ~w(01 02 03 04 05) do
@@ -545,9 +465,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "the two self-hosted faces lead the chains they serve" do
-      # A.3.5: "The interface self-hosts its faces; there is no external font host."
-      # A vendored face is of no use behind a system one, so each leads its chain, and
-      # the metric-adjusted face the build emits for it comes second.
       for face <- Faces.all() do
         [first, second | _rest] = Tokens.resolve!("sys.type.family.#{face.role}")
 
@@ -564,8 +481,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "both faces carry an optical-size axis, so A.3.5's rule is expressible" do
-      # A.3.5 ties optical size to apparent size, and "a face without an optical-size axis
-      # cannot honour that rule". Both vendored faces have one.
       for face <- Faces.manifest()["faces"] do
         assert %{"min" => min, "max" => max} = face["axes"]["opsz"]
         assert max > min, "#{face["family"]} declares no optical-size range"
@@ -573,8 +488,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "every axis a CSS property cannot reach is instanced away" do
-      # A.3.5 sets weight with the weight property, not raw variation settings. Roboto Flex
-      # ships thirteen; two survive.
       for face <- Faces.manifest()["faces"] do
         assert Enum.sort(Map.keys(face["axes"])) == ~w(opsz wght)
       end
@@ -591,9 +504,6 @@ defmodule Pluteus.Design.TokensTest do
     end
 
     test "55ch counts to approximately 65 characters of prose" do
-      # A.3.4: "The character count is what matters and MUST be verified by counting
-      # when the face changes." The count is taken from the advances the vendor task
-      # reads from the served file.
       measure = Tokens.resolve!("sys.size.measure")
 
       counted =
@@ -606,18 +516,11 @@ defmodule Pluteus.Design.TokensTest do
 
       assert counted == %{"serif" => 62, "sans" => 71}
 
-      # Long-form text is set in the reading face, so that is the count the measure is
-      # judged by. WCAG 2.2 SC 1.4.8 asks that no more than 80 characters be reachable,
-      # and 45 to 75 is the band conventionally held comfortable.
       assert counted["serif"] <= 80
       assert counted["serif"] in 45..75
     end
 
     test "the zero glyph is not always the wider one, and the count holds anyway" do
-      # A.3.4 attributes the gain to the zero being wider than the average lowercase
-      # letter. In the reading face it is narrower, so the stated mechanism does not
-      # hold there while its conclusion does — the zero is wider than the average
-      # character of prose, which the space and the narrow letters pull down.
       reading = Enum.find(Faces.manifest()["faces"], &(&1["role"] == "serif"))
       %{"zero" => zero, "lowercase_mean" => letters} = reading["advances"]
       %{"sample_advance" => advance, "sample_characters" => characters} = reading["advances"]
@@ -629,9 +532,6 @@ defmodule Pluteus.Design.TokensTest do
 
   describe "A.4.4. The safe inset" do
     test "far carries A.4.4's figures against its own root" do
-      # A.4.4 gives 96px horizontal and 60px vertical at 1920 x 1080, the stricter of
-      # Roku's two published figures per edge. The far root is 32px. The inset does not
-      # follow the type.
       assert Tokens.resolve!("sys.space.safe.x", "far")["value"] * 32 == 96
       assert Tokens.resolve!("sys.space.safe.y", "far")["value"] * 32 == 60
     end
@@ -653,9 +553,6 @@ defmodule Pluteus.Design.TokensTest do
 
   describe "motion: reduced, and what the token set cannot express" do
     test "the three that move something are zeroed and the shortest is retained" do
-      # A.7 requires transform and position durations resolve to zero while short opacity
-      # transitions are retained. The duration tokens are named by purpose, so the rule is
-      # mapped onto them by purpose. This mapping is a reading; A.7 does not state it.
       reduced = Tokens.all("reduced")
 
       for scope <- ~w(container full focus-move) do
@@ -672,18 +569,13 @@ defmodule Pluteus.Design.TokensTest do
     Tokens.root() |> Path.join(name) |> File.read!() |> Jason.decode!()
   end
 
-  # A.1.3's lint is on the unit a token authors. A role that references a primitive takes
-  # the primitive's unit and is counted there. The guard matches the value's shape: a
-  # reference is a string.
-  defp px?({_path, %{"$value" => %{"unit" => unit}}}), do: unit == "px"
+    defp px?({_path, %{"$value" => %{"unit" => unit}}}), do: unit == "px"
   defp px?({_path, _token}), do: false
 
   defp hex(path), do: path |> Tokens.resolve!() |> Map.fetch!("hex") |> Colour.from_hex()
 
   defp resolved_hex(path), do: hex(path)
 
-  # The ramp step a role's reference chain ends at. A role holding a literal returns its own
-  # path, and the theme lookup then raises.
   defp primitive(dotted) do
     case Tokens.fetch!(dotted)["$value"] do
       "{" <> rest -> rest |> String.trim_trailing("}") |> primitive()
@@ -691,9 +583,6 @@ defmodule Pluteus.Design.TokensTest do
     end
   end
 
-  # A primitive a theme names comes from the theme. A primitive it does not name is read
-  # from the default file. The inks are not theme-scoped: a theme-following ink would be
-  # near-white on a mid-red in one theme and near-black on it in the other.
   defp in_theme(dotted, theme) do
     path = primitive(dotted)
 
@@ -703,9 +592,6 @@ defmodule Pluteus.Design.TokensTest do
     end
   end
 
-  # A contrast context rebinds the role; a theme rebinds the primitive. A role the context
-  # moves is followed in the theme; one it leaves alone keeps its own primitive. This is
-  # A.1.6's resolution order, theme before contrast.
   defp under_more(dotted, theme) do
     case Tokens.all("more") do
       %{^dotted => %{"$value" => "{" <> rest}} ->
