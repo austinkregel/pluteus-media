@@ -1,8 +1,5 @@
 defmodule Pluteus.Ingest.RestateTest do
-  @moduledoc """
-  Recording again what the documents beside a file state, and correcting what placement
-  read from what was recorded before (spec-04 §6.3).
-  """
+  @moduledoc "Recording again what the documents beside a file state."
 
   use Pluteus.DataCase, async: true
 
