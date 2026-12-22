@@ -44,7 +44,7 @@ defmodule PluteusWeb.ChangeFeedTest do
     %{conn: through_proxy(build_conn(), subject), subject: subject, principal: principal}
   end
 
-  describe "spec-07 criterion 11. The feed never releases a write before every lower-numbered one ends" do
+  describe "spec-07 §5.1 criterion 11. The feed never releases a write before every lower-numbered one ends" do
     test "a committed write waits for a lower-numbered one in flight to commit",
          %{conn: conn, principal: principal} do
       start = caught_up()
@@ -103,7 +103,7 @@ defmodule PluteusWeb.ChangeFeedTest do
     end
   end
 
-  describe "spec-07 criterion 12. The socket pushes feed numbers and no rows" do
+  describe "spec-07 §5.2 criterion 12. The socket pushes feed numbers and no rows" do
     test "a push is the released number alone, and the feed recovers a gap",
          %{conn: conn, subject: subject, principal: principal} do
       caught_up()
@@ -128,7 +128,7 @@ defmodule PluteusWeb.ChangeFeedTest do
     end
   end
 
-  describe "spec-07 criterion 13. A principal's consumption notice reaches that principal's topic alone" do
+  describe "spec-07 §5.2 criterion 13. A principal's consumption notice reaches that principal's topic alone" do
     test "spec-10 §13.2 a resume position set by one principal is announced to it and no other",
          %{subject: subject, principal: principal} do
       other = Principals.admit(issuer(), "other-" <> subject)
