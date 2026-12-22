@@ -1,16 +1,5 @@
 defmodule Pluteus.Analysis.Native do
-  @moduledoc """
-  The analysing tool that runs in the deployment, on the BEAM (spec-04 §8.2).
-
-  ffmpeg decodes the requested stream and extent to mono PCM and streams it
-  through a port; everything measured from the samples is computed here as
-  they arrive: level, BS.1770 loudness, and the short-time spectrum's centroid,
-  rolloff, flux, mel bands, MFCCs and chroma. Memory stays bounded however long
-  the recording is.
-
-  The version names the algorithm. Changing what is computed, or how, changes
-  it, which makes everything measured at the earlier version due again.
-  """
+  @moduledoc "The analysing tool that runs on the BEAM, with ffmpeg as its decoder."
 
   @behaviour Pluteus.Analysis.Tool
 
@@ -50,9 +39,6 @@ defmodule Pluteus.Analysis.Native do
     end
   end
 
-  # Runs ffmpeg with its output on a port and folds each chunk of samples into
-  # the accumulator as it arrives. A float split across two chunks is carried
-  # into the next.
   defp fold_decoded(request, rate, acc, fun) do
     args =
       ["-loglevel", "error", "-nostdin"] ++
@@ -87,10 +73,7 @@ defmodule Pluteus.Analysis.Native do
     end
   end
 
-  @doc """
-  The whole 32-bit little-endian floats in what was carried over and a new
-  chunk, and the bytes of a float the chunk ended partway through.
-  """
+  @doc "Splits carried bytes and a new chunk into whole 32-bit floats and the remaining bytes."
   @spec samples(binary(), binary()) :: {[float()], binary()}
   def samples(carry, chunk) do
     bytes = carry <> chunk
