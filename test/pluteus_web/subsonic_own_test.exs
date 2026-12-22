@@ -1,8 +1,5 @@
 defmodule PluteusWeb.SubsonicOwnTest do
-  @moduledoc """
-  The requesting principal's own data on the OpenSubsonic surface: spec-07
-  §6.5, §6.6 and criteria 5, 10, 18 and 19.
-  """
+  @moduledoc "The requesting principal's own data on OpenSubsonic."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -366,9 +363,7 @@ defmodule PluteusWeb.SubsonicOwnTest do
       assert code(context, "deleteBookmark?id=#{context.so_what}") == 70
     end
 
-    test "another principal's bookmark is neither listed nor deleted", context do
-      # The device is the other principal's own: the composite foreign key on
-      # `resume_positions` admits no other (spec-01 §11.4).
+    test "spec-01 §11.4 another principal's bookmark is neither listed nor deleted", context do
       theirs = PrincipalFixtures.a_device(context.other.id, "their tv")
 
       {:ok, _} = Consumption.bookmark(context.other.id, context.so_what, theirs.id, 5_000, nil)
