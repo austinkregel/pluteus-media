@@ -1,16 +1,5 @@
 defmodule PluteusWeb.Pairs do
-  @moduledoc """
-  What a pair of holdings is said to be on the findings surface ([spec-10] §16.1), and
-  what deciding it at each level would do (spec-03 §8.3).
-
-  Each half is named as a person finds it: a track by its release and position, anything
-  else by its own name. Each links to where §12.1 presents it (`PluteusWeb.Members.path/1`).
-
-  Levels are said in the words of what the two are (`Pluteus.Surfaces.Registry.sameness/1`).
-  What each would do is read from `Pluteus.Dedup.plan/4`, which carries the decision out
-  and rolls it back. A level the pair does not admit is refused, with the reason deciding
-  would give.
-  """
+  @moduledoc "What a pair of holdings is said to be, and what deciding it at each level does."
 
   import Ecto.Query, only: [from: 2]
   import PluteusWeb.Words, only: [isolated: 1, listed: 1]
@@ -37,7 +26,6 @@ defmodule PluteusWeb.Pairs do
 
   @levels ~w(same_work same_expression same_manifestation same_holding)a
 
-  # What a level makes the two, as the noun its decision says they are one of.
   @level_nouns %{
     same_work: :work,
     same_expression: :expression,
@@ -45,20 +33,11 @@ defmodule PluteusWeb.Pairs do
     same_holding: :digital_item
   }
 
-  # Kinds the bin is said to hold, nearest the bytes first.
   @going_order [:digital_item, :item, :manifestation, :expression, :work]
 
-  # Kinds that go into the bin with those, as part of them (`Pluteus.Lifecycle`'s closure):
-  # a res's names, a file's stored bytes, the addresses into it and what tools derived from
-  # it. Any other kind raises when it would be recycled.
   @carried_along [:nomen, :asset, :address, :annotation]
 
-  @typedoc """
-  One half of a pair. `work_id` is the work it is under now, and where it is linked.
-  `own_work_id` is the work it is of in its own right, which a decision keeping it leaves
-  standing. `label` is the half as a sentence carries it (`PluteusWeb.Words.isolated/1`);
-  `name` is the bare name a control is labelled with.
-  """
+  @typedoc "One half of a pair, as the findings surface draws it."
   @type half :: %{
           id: Ecto.UUID.t(),
           work_id: Ecto.UUID.t() | nil,
@@ -69,26 +48,18 @@ defmodule PluteusWeb.Pairs do
           category: String.t() | nil
         }
 
-  @doc """
-  The levels a decision may name, widest first.
-  """
+  @doc "The levels a decision may name, widest first."
   @spec levels() :: [Dedup.level()]
   def levels, do: @levels
 
-  @doc """
-  A pair as its card says it: its halves, the words it is asked about in, who or what
-  raised it, and what has happened to it.
-  """
+  @doc "A pair's card: its halves, its words, who raised it and what happened to it."
   @spec card(Candidate.t(), Profile.t()) :: map()
   def card(%Candidate{} = candidate, %Profile{} = profile) do
     [card] = cards([candidate], profile)
     card
   end
 
-  @doc """
-  Every pair's card, as `card/2` says each, in order. Each attribute is read for all pairs
-  at once, so the query count does not grow with the number of pairs.
-  """
+  @doc "Every pair's card, in order."
   @spec cards([Candidate.t()], Profile.t()) :: [map()]
   def cards(candidates, %Profile{} = profile) do
     agents = MapSet.new(Agents.agents_among(Enum.map(candidates, & &1.left_id)))
@@ -128,17 +99,12 @@ defmodule PluteusWeb.Pairs do
     }
   end
 
-  @doc """
-  The levels a card's pair may be decided at: a holding's four, or an agent's one.
-  """
+  @doc "The levels a card's pair may be decided at."
   @spec levels_of(map()) :: [Dedup.level()]
   def levels_of(%{kind: :agents}), do: [:same_agent]
   def levels_of(%{kind: :holdings}), do: @levels
 
-  @doc """
-  What deciding the pair at each level would do, keeping the half named `kept`: each
-  level's label, and either the sentences that describe it or the reason it is refused.
-  """
+  @doc "What deciding the pair at each level would do, keeping the half named kept."
   @spec levels(map(), Ecto.UUID.t(), Ecto.UUID.t()) :: [map()]
   def levels(%{kind: :agents} = card, kept_id, principal_id),
     do: AgentPairs.levels(card, kept_id, principal_id)
@@ -159,29 +125,20 @@ defmodule PluteusWeb.Pairs do
     end
   end
 
-  @doc """
-  The noun a level makes the two one of: "song" for the same song.
-  """
+  @doc "The noun a level makes the two one of."
   @spec noun(map(), Dedup.level()) :: String.t()
   def noun(%{kind: :agents} = card, :same_agent), do: card.words.noun
   def noun(card, level), do: Map.fetch!(card.words.nouns, Map.fetch!(@level_nouns, level))
 
-  @doc """
-  Splits the halves into the one named by `kept_id` and the other.
-  """
+  @doc "Splits the halves into the one named by kept_id and the other."
   @spec kept_and_other([map()], Ecto.UUID.t()) :: {map(), map()}
   def kept_and_other([%{id: id} = kept, other], id), do: {kept, other}
   def kept_and_other([other, %{id: id} = kept], id), do: {kept, other}
 
-  @doc """
-  How long the recycle bin holds what a decision empties, in days.
-  """
+  @doc "How long the recycle bin holds what a decision empties, in days."
   @spec window_days() :: pos_integer()
   def window_days, do: Lifecycle.window_days()
 
-  # What the cards are drawn from, each read once for all halves: the manifestation and work
-  # each half is under, the work it is of, its name, its category, where each track is held,
-  # and who proposed each member pair.
   defp found(candidates, profile) do
     ids = candidates |> Enum.flat_map(&[&1.left_id, &1.right_id]) |> Enum.uniq()
     manifestations = manifestations_of(ids)
@@ -202,9 +159,6 @@ defmodule PluteusWeb.Pairs do
     }
   end
 
-  # The work each half is of in its own right, keyed by pair and identifier, as two pairs may
-  # share a half. A decision at a level of sameness moves a half under the other's work, so
-  # the half's own work is read from the decision's record of what it left.
   defp own_works(candidates, manifestations, works) do
     expressions =
       for(
@@ -231,7 +185,6 @@ defmodule PluteusWeb.Pairs do
 
   defp own_work(%Candidate{}, _manifestation, _embodied, work), do: work
 
-  # The expressions each manifestation embodies, by identifier.
   defp expressions_in([]), do: %{}
 
   defp expressions_in(manifestation_ids) do
@@ -244,13 +197,6 @@ defmodule PluteusWeb.Pairs do
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
-  # The pair is stored in identifier order; the left half is the first.
-  #
-  # A half is named by its own work, and linked where it is now. A half that is a version
-  # of nothing yet is named by its own edition.
-  #
-  # A track of a live release is said by the release and its position, and linked to the
-  # release; any other by its own name, linked where it is.
   defp half(candidate, id, found) do
     manifestation = Map.fetch!(found.manifestations, id)
     work_id = found.works[id]
@@ -284,7 +230,6 @@ defmodule PluteusWeb.Pairs do
 
   defp at(manifestation, nil, _category), do: Members.path(%{manifestation_id: manifestation})
 
-  # The manifestation each half is, or is a file of. Any other kind raises.
   defp manifestations_of(ids) do
     kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
 
@@ -301,7 +246,6 @@ defmodule PluteusWeb.Pairs do
     end)
   end
 
-  # A res with no name the profile resolves is named by §6.3's composition.
   defp names(ids, profile) do
     resolved = Resolution.resolve_many(ids, profile)
     unnamed = Repo.all(from r in Res, where: r.id in ^(ids -- Map.keys(resolved)))
@@ -312,7 +256,6 @@ defmodule PluteusWeb.Pairs do
     end)
   end
 
-  # The words are those of the category both halves share, or the category-free words.
   defp shared_category([%{category: category}, %{category: category}])
        when is_binary(category),
        do: category
@@ -333,18 +276,12 @@ defmodule PluteusWeb.Pairs do
   defp attempted(%Candidate{signal: :matching, source: source}, _proposers),
     do: "Matching against the #{Matching.name!(source)} copy"
 
-  @doc """
-  The person behind a principal who proposed or decided a pair, as `proposers/2` says each.
-  """
+  @doc "The person behind a principal who proposed or decided a pair."
   @spec proposer(Ecto.UUID.t(), Profile.t()) :: String.t()
   def proposer(principal_id, profile),
     do: [principal_id] |> proposers(profile) |> Map.fetch!(principal_id)
 
-  @doc """
-  The people behind the principals who proposed pairs, keyed by principal. Each is named as
-  the profile shows them, isolated for a sentence; a principal with no person is named as
-  such. The number of queries is fixed.
-  """
+  @doc "The people behind the principals who proposed pairs, keyed by principal."
   @spec proposers([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
   def proposers([], _profile), do: %{}
 
@@ -382,7 +319,6 @@ defmodule PluteusWeb.Pairs do
       "what that emptied is in the recycle bin"
   end
 
-  # A pair a person decided.
   defp happened(%Candidate{decision: level}, [left, right], words) when level in @levels do
     noun = Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))
 
@@ -451,7 +387,6 @@ defmodule PluteusWeb.Pairs do
     fill(sentence, %{"credited" => listed(names), "other" => other.label})
   end
 
-  # Words for each reason deciding gives. A reason with no clause raises.
   defp refused(:kept_is_no_holding, kept, _other, _words),
     do: "#{kept.label} is an edition, not a file"
 
