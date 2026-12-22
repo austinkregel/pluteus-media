@@ -1,10 +1,5 @@
 defmodule Pluteus.Presentation.MovingImageTest do
-  @moduledoc """
-  [spec-10] §11.3's required moving-image artefacts: a key frame for the poster
-  position, and a trickplay sheet with the index from a time to a tile.
-
-  Also criterion 9: no image is generated to stand for a holding that has none.
-  """
+  @moduledoc "Moving-image artefacts: a key frame for the poster, and a trickplay sheet."
 
   use Pluteus.DataCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -32,9 +27,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
     %{inbox: inbox!()}
   end
 
-  # Under a prefix of its own, because two async tests dropping one relative path
-  # contend on the sighting and acquisition rows for as long as the slower one runs, and
-  # encoding three quarters of a minute of video is slow.
   defp ingest!(inbox, files) do
     prefix = unique_prefix()
     for {path, bytes} <- files, do: drop!(inbox, Path.join(prefix, path), bytes)
@@ -74,8 +66,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
 
     test "it is bounded at both ends, so a short clip does not take frame zero",
          %{inbox: inbox} do
-      # `moving/0` is a one-second clip. A tenth of a second is inside the minimum, so the
-      # position is clamped.
       made = made!(a_film(inbox), "keyframe")
       declared = Registry.key_frame()
 
@@ -107,7 +97,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
     test "the index says how many frames the sheet actually holds", %{inbox: inbox} do
       made = made!(a_film(inbox, duration: 45, name: "home video/party.mkv"), "trickplay-320")
 
-      # Forty-five seconds at ten-second intervals is four frames.
       assert made.descriptor["frames"] == 4
 
       assert made.descriptor["frames"] <=
@@ -115,8 +104,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
     end
 
     test "a clip shorter than one interval has no sheet, and says so", %{inbox: inbox} do
-      # A one-second clip has no frames ten seconds apart. A sheet of none is not a
-      # narrower sheet, and writing one at another interval would make the index lie.
       assert Generate.run(a_film(inbox), "trickplay-320") ==
                {:refused, :shorter_than_one_interval}
     end
@@ -130,7 +117,8 @@ defmodule Pluteus.Presentation.MovingImageTest do
   end
 
   describe "a chapter list is the container's own, and needs no artefact" do
-    test "the chapters a container declares are read from the probe", %{inbox: inbox} do
+    test "spec-10 §20 the chapters a container declares are read from the probe",
+         %{inbox: inbox} do
       [film] =
         ingest!(inbox, %{
           "home video/holiday.mkv" =>
@@ -140,8 +128,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
             )
         })
 
-      # §20 names no chapter profile, and this is why: the list is the container's own
-      # metadata, which the probe already reads.
       assert [first, second] = Streams.chapters(film.probe)
 
       assert first["title"] == "Arrival"
@@ -180,7 +166,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
 
       GeneratePresentationAsset.queue_at_ingest(manifestation.id)
 
-      # The queued jobs each cancel themselves. Nothing is written.
       Oban.drain_queue(queue: :presentation)
 
       assert Presentation.for_subject(manifestation.id) == []
@@ -213,8 +198,6 @@ defmodule Pluteus.Presentation.MovingImageTest do
 
       %{success: made, cancelled: refused} = Oban.drain_queue(queue: :presentation)
 
-      # A photograph takes the image profiles; the waveform and the key frame do not
-      # apply to it.
       assert made == 2
       assert refused == 2
 
