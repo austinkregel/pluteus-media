@@ -1,7 +1,5 @@
 defmodule Pluteus.Presentation.CuesTest do
-  @moduledoc """
-  [spec-10] §11.5: a subtitle script as WebVTT.
-  """
+  @moduledoc "A subtitle script, converted to WebVTT."
 
   use ExUnit.Case, async: true
 
@@ -30,7 +28,6 @@ defmodule Pluteus.Presentation.CuesTest do
   defp dialogue({style, from, to, text}),
     do: "Dialogue: 0,#{from},#{to},#{style},,0,0,0,,#{text}"
 
-  # Each cue as its timing line and its text.
   defp cues(lines) do
     {:ok, %{text: "WEBVTT\n" <> rest, cues: count}} = Cues.webvtt(script(lines))
 
@@ -54,7 +51,7 @@ defmodule Pluteus.Presentation.CuesTest do
     String.trim(settings)
   end
 
-  test "a line is a cue with its times and its text" do
+  test "spec-10 §11.5 a line is a cue with its times and its text" do
     assert cues([{"Default", "0:59:59.99", "1:00:02.00", "Hello, there"}]) ==
              [{"00:59:59.990 --> 01:00:02.000", "Hello, there"}]
   end
@@ -265,8 +262,6 @@ defmodule Pluteus.Presentation.CuesTest do
 
   defp letters(line), do: Regex.scan(~r/ ?[^ ]/, line) |> List.flatten()
 
-  # The pieces, each at a point of its own along one row, as type of the given size falls.
-  # A space before a piece is a gap and is not in its text.
   defp typeset(pieces, as \\ []) do
     as = Keyword.merge([x: 100, y: 100, from: 1.0, to: 2.5, type: 40], as)
 
