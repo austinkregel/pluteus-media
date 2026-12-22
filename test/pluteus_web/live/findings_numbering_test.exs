@@ -63,10 +63,11 @@ defmodule PluteusWeb.FindingsNumberingTest do
     position
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 the card says what the file name gives, and offers to number them", %{
-    conn: conn,
-    first: first
-  } do
+  test "spec-04 §6.3 spec-10 §16.1 the card says what the file name gives, and offers to number them",
+       %{
+         conn: conn,
+         first: first
+       } do
     {:ok, live, _html} = live(conn, ~p"/findings")
 
     assert has_element?(live, "#{@card} h3", "given only by its file name")
