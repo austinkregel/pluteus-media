@@ -1,13 +1,5 @@
 defmodule Pluteus.Catalog.PerformanceTest do
-  @moduledoc """
-  Musical's authored attribute: what kind of recording an expression is (spec-01 §6.5).
-
-  It does the one thing §6.5's attributes do — measure distance from the canonical form —
-  so what is asserted is that its values are the registry's and no others, that a person
-  can record it without disturbing what else is known, that who said it is kept with it,
-  and that a work whose canonical recording is the studio one resolves to that recording
-  over a live or a demo one.
-  """
+  @moduledoc "The performance attribute: its values, who named it, and the studio recording a work resolves to."
 
   use Pluteus.DataCase, async: true
 
