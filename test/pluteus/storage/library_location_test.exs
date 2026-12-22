@@ -1,11 +1,5 @@
 defmodule Pluteus.Storage.LibraryLocationTest do
-  @moduledoc """
-  A location in a library root ([spec-04] §4.7): read through the same function as one
-  in primary storage, read only while its root is mounted, and never written, moved or
-  removed.
-
-  Not async: the tests configure a root of their own, and one removes its sentinel.
-  """
+  @moduledoc "A location in a library root: read like primary storage while mounted, and never written, moved or removed."
 
   use ExUnit.Case, async: false
 
@@ -25,7 +19,6 @@ defmodule Pluteus.Storage.LibraryLocationTest do
       roots: [%{name: "music", path: root, verification_interval_seconds: 86_400}]
     )
 
-    # What the household's own tools did: a sentinel placed, and an album filed.
     sentinel = Path.join(root, Mount.sentinel())
     File.mkdir_p!(Path.dirname(sentinel))
     File.write!(sentinel, "")
@@ -37,7 +30,7 @@ defmodule Pluteus.Storage.LibraryLocationTest do
     %{root: root, sentinel: sentinel, song: song}
   end
 
-  test "a location names its root and the path within it, whatever the path holds",
+  test "spec-04 §4.7 a location names its root and the path within it, whatever the path holds",
        %{song: song} do
     location = Storage.library_location("music", "An Artist/An Album: Live/01 - A Song.flac")
 
