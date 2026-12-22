@@ -48,7 +48,7 @@ defmodule PluteusWeb.SubtitlesTest do
     )
 
     assert has_element?(live, "#player-subtitles-2", "being read from the file")
-    assert has_element?(live, "#player-shown-said", "once they have been read")
+    assert has_element?(live, "#player-shown-said", "Reading from the file")
     refute has_element?(live, "track")
 
     read!(film.res)
@@ -114,7 +114,7 @@ defmodule PluteusWeb.SubtitlesTest do
     |> render_change()
 
     refute has_element?(live, ~s|#player-subtitles [aria-selected="true"]|)
-    assert has_element?(live, "#player-shown-said", "none here are in Japanese")
+    assert has_element?(live, "#player-shown-said", "None in Japanese")
   end
 
   test "for foreign audio, it says why they are shown or are not", context do
@@ -126,12 +126,12 @@ defmodule PluteusWeb.SubtitlesTest do
 
     {:ok, live, _html} = live(context.conn, ~p"/works/#{film.work}/play")
 
-    assert has_element?(live, "#player-shown-said", "because the audio is in Russian")
+    assert has_element?(live, "#player-shown-said", "On · audio in Russian")
     assert has_element?(live, ~s|#player-captions-shown[data-shown="true"]|)
 
     live |> element("#player-audio-2") |> render_click()
 
-    assert has_element?(live, "#player-shown-said", "None are shown, because the audio is in")
+    assert has_element?(live, "#player-shown-said", "Off · audio in English")
     assert has_element?(live, ~s|#player-captions-shown[data-shown="false"]|)
   end
 
@@ -150,7 +150,7 @@ defmodule PluteusWeb.SubtitlesTest do
     {:ok, live, _html} = live(context.conn, ~p"/works/#{film.work}/play")
 
     assert render_hook(live, "captions-not-loaded", %{}) =~
-             "This browser could not load the subtitles."
+             "Subtitles failed to load"
   end
 
   test "the next episode opens with the track chosen on this one", context do
