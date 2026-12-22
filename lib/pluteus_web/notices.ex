@@ -30,8 +30,8 @@ defmodule PluteusWeb.Notices do
              source: Faces.repository_url(face),
              vendored: "priv/fonts/#{Faces.file(face)}",
              what:
-               "The #{Faces.role_name(face)}, instanced to the weight and optical-size axes " <>
-                 "and subsetted to Latin.",
+               "#{String.capitalize(Faces.role_name(face))} · weight and optical-size axes · " <>
+                 "Latin subset",
              licence: File.read!(Faces.licence_path(face))
            }
          end)
@@ -46,7 +46,7 @@ defmodule PluteusWeb.Notices do
       version: Icons.version(),
       source: "https://github.com/tailwindlabs/heroicons",
       vendored: "priv/icons/heroicons",
-      what: "The icons, at 16, 20 and 24 pixels.",
+      what: "Icons at 16, 20 and 24 pixels",
       licence: File.read!(@heroicons_licence)
     },
     %{
@@ -54,21 +54,20 @@ defmodule PluteusWeb.Notices do
       version: "3.0.0",
       source: "http://buunguyen.github.io/topbar",
       vendored: "assets/vendor/topbar.js",
-      what: "The progress bar shown during a live navigation.",
+      what: "Progress bar for live navigation",
       licence:
         "MIT License\n\nCopyright (c) 2024 Buu Nguyen\n\n" <>
-          "The file carries its licence and copyright as a header comment; the full " <>
-          "MIT text is the same as the one above."
+          "Full text in the file's header comment"
     },
     %{
       name: "Design Tokens Format Module and Resolver Module",
       version: "2025.10",
       source: "https://www.designtokens.org/",
       vendored: "priv/design/schemas/dtcg/2025.10",
-      what: "The JSON Schemas the design tokens are validated against.",
+      what: "JSON Schemas for validating the design tokens",
       licence:
-        "The published schema files carry no licence, copyright or rights statement, " <>
-          "and none accompanied them at the URLs recorded in their SOURCES.json."
+        "No licence, copyright or rights statement, in the schema files or at the URLs " <>
+          "in their SOURCES.json"
     }
   ]
 
