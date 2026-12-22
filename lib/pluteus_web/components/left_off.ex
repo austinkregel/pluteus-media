@@ -1,9 +1,5 @@
 defmodule PluteusWeb.LeftOff do
-  @moduledoc """
-  The lines of a Continue row ([spec-10] §13.4): which member of the holding it goes back
-  to, then how far into it the principal is, in the medium's own unit, and on which device.
-  A next member not begun says that it is next, and how many before it cannot be played.
-  """
+  @moduledoc "The lines of a Continue row."
 
   use PluteusWeb, :html
 
@@ -42,8 +38,6 @@ defmodule PluteusWeb.LeftOff do
   defp placed({:numbered, season, number}, noun), do: "Season #{season}, #{noun} #{number}"
   defp placed({:of, at, count}, noun), do: "#{String.capitalize(noun)} #{at} of #{count}"
 
-  # What one member of the holding is called. A category that names no members is carried in
-  # parts.
   defp noun(nil), do: "part"
 
   defp noun(category) do
