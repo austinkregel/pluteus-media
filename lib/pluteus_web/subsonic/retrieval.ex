@@ -1,16 +1,5 @@
 defmodule PluteusWeb.Subsonic.Retrieval do
-  @moduledoc """
-  `stream` and `download` (spec-07 §6.7).
-
-  `stream` serves the song's normalized master as stored, honouring byte
-  ranges; until spec-08, `format`, `maxBitRate` and `estimateContentLength`
-  change nothing, and the content type says what was served. `download`
-  serves the acquired original, the bytes as they arrived.
-
-  A track of a release held in one file has no digital item of its own.
-  Serving it means cutting its extent from the release's master, which is a
-  transcode, and waits for spec-08; until then both answer error 0 and say so.
-  """
+  @moduledoc "The `stream` and `download` endpoints, serving a song's stored bytes."
 
   alias Pluteus.Music
   alias PluteusWeb.ContentController
@@ -25,11 +14,6 @@ defmodule PluteusWeb.Subsonic.Retrieval do
   @spec endpoints() :: [String.t()]
   def endpoints, do: @endpoints
 
-  # Streaming, which spec-08 §14.1 makes a grant recorded with the credential and
-  # checked on every request. Not also `read_catalog`: resolving the song is how
-  # the asset is found, so a credential that may stream but could not resolve one
-  # could not stream anything. `download` has no other home among the three names
-  # the specs give, and it is the one classification they do not settle.
   @impl true
   @spec operations(String.t()) :: [atom()]
   def operations(endpoint) when endpoint in @endpoints, do: [:stream]
