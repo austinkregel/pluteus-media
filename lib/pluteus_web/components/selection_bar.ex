@@ -119,7 +119,7 @@ defmodule PluteusWeb.SelectionBar do
   def handle_event("maker-unpick", _params, socket), do: {:noreply, assign(socket, chosen: nil)}
 
   def handle_event("maker-name", _params, %{assigns: %{chosen: nil}} = socket),
-    do: {:noreply, assign(socket, refused: "Choose who first.")}
+    do: {:noreply, assign(socket, refused: "No one chosen")}
 
   def handle_event("maker-name", _params, socket) do
     %{selected: selected, principal_id: principal, chosen: chosen, address: address} =
@@ -129,7 +129,7 @@ defmodule PluteusWeb.SelectionBar do
       {:ok, change} ->
         done(
           socket,
-          "#{Words.isolated(chosen.name)} is named on #{Words.number(length(selected))}.",
+          "#{Words.isolated(chosen.name)} named on #{Words.number(length(selected))}",
           change
         )
 
@@ -148,7 +148,7 @@ defmodule PluteusWeb.SelectionBar do
       {:ok, change} ->
         done(
           socket,
-          "The date #{date |> String.trim() |> Words.date()} is set on #{Words.number(length(selected))}.",
+          "#{date |> String.trim() |> Words.date()} set on #{Words.number(length(selected))}",
           change
         )
 
@@ -156,15 +156,14 @@ defmodule PluteusWeb.SelectionBar do
         {:noreply,
          assign(socket,
            date: date,
-           refused: "Write the date as a year, a month or a day, such as 1943-03-14."
+           refused: "Not a date · 1943, 1943-03 or 1943-03-14"
          )}
 
       {:error, {:holds_nothing, work}} ->
         {:noreply,
          assign(socket,
            date: date,
-           refused:
-             "#{Words.isolated(Map.fetch!(socket.assigns.names, work))} is held as no edition, so there is nothing to date."
+           refused: "#{Words.isolated(Map.fetch!(socket.assigns.names, work))}: no edition held"
          )}
     end
   end
@@ -179,7 +178,7 @@ defmodule PluteusWeb.SelectionBar do
   end
 
   def handle_event("set-add", _params, %{assigns: %{set: nil}} = socket),
-    do: {:noreply, assign(socket, refused: "Choose a set first.")}
+    do: {:noreply, assign(socket, refused: "No set chosen")}
 
   def handle_event("set-add", _params, socket) do
     %{selected: selected, principal_id: principal, set: set, set_name: name} = socket.assigns
@@ -202,8 +201,7 @@ defmodule PluteusWeb.SelectionBar do
       self(),
       {:selection,
        {:checking,
-        "Checking the files of #{Words.number(count)} #{holdings(count)} against what was " <>
-          "recorded when they arrived. Each row's state changes when its check finishes."}}
+        "Checking the files of #{Words.number(count)} #{holdings(count)}"}}
     )
 
     {:noreply, closed(socket)}
@@ -229,45 +227,38 @@ defmodule PluteusWeb.SelectionBar do
       raise ArgumentError, "#{id} is not a set offered"
   end
 
-  defp set_said({:new, name}, _result, _socket),
-    do: "Made the set #{Words.isolated(String.trim(name))} and put these in it."
+  defp set_said({:new, name}, _result, socket),
+    do:
+      "#{Words.isolated(String.trim(name))} made · " <>
+        "#{Words.number(length(socket.assigns.selected))} in it"
 
   defp set_said({:set, id}, %{added: added, already: already}, socket) do
     name = offered_set!(socket, id).name
-    added_said = "Added #{Words.number(length(added))} to #{Words.isolated(name)}."
+    added_said =
+      "#{Words.capitalized(Words.number(length(added)))} added to #{Words.isolated(name)}"
 
     case already do
-      [] ->
-        added_said
-
-      [_one] ->
-        added_said <> " One was in it already and keeps its place."
-
-      several ->
-        added_said <>
-          " #{Words.capitalized(Words.number(length(several)))} were in it already and keep their places."
+      [] -> added_said
+      already -> added_said <> " · #{Words.number(length(already))} already in it"
     end
   end
 
-  defp set_refused(:unnamed, _names), do: "A set has to be called something."
+  defp set_refused(:unnamed, _names), do: "Needs a name"
 
   defp set_refused({:several_versions, work}, names),
-    do:
-      "#{Words.isolated(Map.fetch!(names, work))} has more than one version, so which of them belongs in a set is not said."
+    do: "#{Words.isolated(Map.fetch!(names, work))}: more than one version"
 
   defp proposal_refused({:holds_nothing, work}, names),
-    do:
-      "#{Words.isolated(Map.fetch!(names, work))} is held as no file, so there is nothing to say it is the same as."
+    do: "#{Words.isolated(Map.fetch!(names, work))}: no file"
 
   defp proposal_refused({:several_editions, work}, names),
-    do:
-      "#{Words.isolated(Map.fetch!(names, work))} is held as more than one edition. Open it to say which is the same."
+    do: "#{Words.isolated(Map.fetch!(names, work))}: more than one edition"
 
   defp proposal_refused({:already_decided, :distinct}, _names),
-    do: "These two were decided not to be the same."
+    do: "Already decided: not the same"
 
   defp proposal_refused({:already_decided, _level}, _names),
-    do: "These two were decided to be one already."
+    do: "Already decided: the same"
 
   defp holdings(1), do: "holding"
   defp holdings(_many), do: "holdings"
@@ -368,7 +359,7 @@ defmodule PluteusWeb.SelectionBar do
 
         <div class="flex items-center gap-3 md:ms-auto">
           <span class="text-body-sm text-on-surface-muted md:max-w-[14rem]">
-            Each correction is recorded against {recorded(@principal_name)}
+            Recorded against {recorded(@principal_name)}
           </span>
           <.button
             type="button"
@@ -412,14 +403,12 @@ defmodule PluteusWeb.SelectionBar do
   defp maker_action({:ok, %{action: action}}), do: action
   defp maker_action({:refused, _why}), do: "Name who made them"
 
-  defp maker_why({:refused, :several_kinds}),
-    do: "These are of more than one kind, so who made them is named one kind at a time."
+  defp maker_why({:refused, :several_kinds}), do: "More than one kind selected"
 
-  defp maker_why({:refused, :unkinded}),
-    do: "Nothing says what kind of thing these are, so there is no maker to name."
+  defp maker_why({:refused, :unkinded}), do: "Kind unknown"
 
   defp maker_why({:refused, {:no_maker, category}}),
-    do: "#{Surfaces.category_icon(category).name} are not credited to a maker here."
+    do: "#{Surfaces.category_icon(category).name}: no maker credited"
 
   defp asked(%{asked_one: one}, 1), do: one
 
@@ -448,7 +437,7 @@ defmodule PluteusWeb.SelectionBar do
         if(
           term != "" and
             not Enum.any?(assigns.found, &(String.downcase(&1.name) == String.downcase(term))),
-          do: [%{id: nil, name: term, said: "Nobody here is known by that name yet"}],
+          do: [%{id: nil, name: term, said: nil}],
           else: []
         )
 
@@ -510,6 +499,7 @@ defmodule PluteusWeb.SelectionBar do
               " "
             )
           }
+          aria-controls={@offers != [] && "selection-maker-offers"}
           autocomplete="off"
           phx-debounce="200"
           dir="auto"
@@ -519,11 +509,12 @@ defmodule PluteusWeb.SelectionBar do
           ]}
         />
         <span id="selection-maker-found" class="text-caption text-on-surface-muted">
-          <span data-found-words>{found_words(@term, @found, @offers)}</span>
-          <span data-looking hidden>Looking for who is known by that…</span>
+          <span data-found-words>{found_words(@term, @found)}</span>
+          <span data-looking hidden>Searching…</span>
         </span>
         <ul
           :if={@offers != []}
+          id="selection-maker-offers"
           data-offers
           aria-label="People found"
           class={[
@@ -546,16 +537,18 @@ defmodule PluteusWeb.SelectionBar do
               <span dir="auto" class="text-body-md text-on-surface-strong">
                 {if offer.id,
                   do: offer.name,
-                  else: "Add ‘#{Words.isolated(offer.name)}’ as someone new"}
+                  else: "Add “#{Words.isolated(offer.name)}” as someone new"}
               </span>
-              <span class="text-caption text-on-surface-muted">{offer.said}</span>
+              <span :if={offer.said} class="text-caption text-on-surface-muted">
+                {offer.said}
+              </span>
             </button>
           </li>
         </ul>
       </div>
 
       <p :if={@already != []} id="selection-maker-already" class="text-body-sm text-on-surface-muted">
-        Already named on {@named_on} of them: {names_said(@already)}. {@words.replaces}
+        {@named_on} of {@count} already named: {names_said(@already)}. {@words.replaces}
       </p>
 
       <p
@@ -573,7 +566,7 @@ defmodule PluteusWeb.SelectionBar do
         </.button>
         <.button type="button" phx-click="cancel" phx-target={@myself} variant="bare">Cancel</.button>
         <span class="text-body-sm text-on-surface-muted">
-          Each is recorded against {recorded(@principal_name)}.
+          Recorded against {recorded(@principal_name)}
         </span>
       </div>
     </form>
@@ -583,24 +576,15 @@ defmodule PluteusWeb.SelectionBar do
   defp holdings_said(1), do: "1 holding"
   defp holdings_said(count), do: "#{count} holdings"
 
-  # The offer to add someone new is not one of the people found. It is said after them.
-  defp found_words("", _found, _offers), do: "Type a name to find who is known by it."
-
-  defp found_words(_term, [], [_new]),
-    do: "Nobody here is known by that name. The down arrow reaches adding them as someone new."
-
-  defp found_words(_term, found, offers) when length(offers) > length(found),
-    do:
-      "#{found_count(found)} The down arrow reaches them, and then adding the name as someone new."
-
-  defp found_words(_term, found, offers) when length(offers) == length(found),
-    do: "#{found_count(found)} The down arrow reaches them."
-
-  defp found_count(found), do: "#{Words.capitalized(Words.number(length(found)))} found."
+  # The offer to add someone new is not one of the people found, and is not counted.
+  defp found_words("", _found), do: ""
+  defp found_words(term, []), do: "No one named “#{Words.isolated(term)}”"
+  defp found_words(_term, [_one]), do: "1 person"
+  defp found_words(_term, found), do: "#{length(found)} people"
 
   defp names_said(names), do: names |> Enum.map(&Words.isolated/1) |> Words.listed()
 
-  defp recorded(nil), do: "a principal with no person of its own"
+  defp recorded(nil), do: "a principal with no person"
   defp recorded(name), do: Words.isolated(name)
 
   defp date_panel(assigns) do
@@ -647,12 +631,12 @@ defmodule PluteusWeb.SelectionBar do
           ]}
         />
         <span id="selection-date-form" class="text-caption text-on-surface-muted">
-          A year, a month or a day, such as 1943-03-14
+          Year, month or day · 1943, 1943-03 or 1943-03-14
         </span>
       </div>
 
       <p :if={@dates != %{}} id="selection-date-already" class="text-body-sm text-on-surface-muted">
-        {dated_said(map_size(@dates), @count)}: {Words.listed(@dated)}. Setting one replaces what was said of each, and leaves what their files say beside it.
+        {dated_said(map_size(@dates), @count)}: {Words.listed(@dated)}. Setting one replaces these. The files' tags stay as they are.
       </p>
 
       <p
@@ -670,19 +654,15 @@ defmodule PluteusWeb.SelectionBar do
         </.button>
         <.button type="button" phx-click="cancel" phx-target={@myself} variant="bare">Cancel</.button>
         <span class="text-body-sm text-on-surface-muted">
-          Recorded against {recorded(@principal_name)}.
+          Recorded against {recorded(@principal_name)}
         </span>
       </div>
     </form>
     """
   end
 
-  defp dated_said(dated, dated) when dated > 1, do: "All #{dated} have a date already"
-  defp dated_said(1, 1), do: "It has a date already"
-  defp dated_said(1, _count), do: "One of them has a date already"
-
-  defp dated_said(dated, _count),
-    do: "#{Words.capitalized(Words.number(dated))} of them have a date already"
+  defp dated_said(1, 1), do: "Already dated"
+  defp dated_said(dated, count), do: "#{dated} of #{count} already dated"
 
   defp set_panel(assigns) do
     ~H"""
@@ -749,7 +729,7 @@ defmodule PluteusWeb.SelectionBar do
         </.button>
         <.button type="button" phx-click="cancel" phx-target={@myself} variant="bare">Cancel</.button>
         <span class="text-body-sm text-on-surface-muted">
-          Recorded against {recorded(@principal_name)}.
+          Recorded against {recorded(@principal_name)}
         </span>
       </div>
     </form>
@@ -762,20 +742,20 @@ defmodule PluteusWeb.SelectionBar do
   # since "some of these" leaves a person to find out which.
   defp in_set(set, selected, names) do
     held = Enum.filter(set.members, &(&1 in selected))
-    now = "#{length(set.members)} in it now"
+    now = "#{length(set.members)} in it"
 
     case {held, length(selected) - length(held)} do
       {[], _going} ->
-        "#{now}; these go at the end, in the order they are listed"
+        "#{now} · these go at the end"
 
       {_held, 0} ->
-        "#{now}, these among them"
+        "#{now} · these among them"
 
       {held, 1} ->
-        "#{now}, #{named(held, names)} among them; the other one goes at the end"
+        "#{now} · #{named(held, names)} among them · the other goes at the end"
 
       {held, going} ->
-        "#{now}, #{named(held, names)} among them; the other #{Words.number(going)} go at the end, in the order they are listed"
+        "#{now} · #{named(held, names)} among them · the other #{going} go at the end"
     end
   end
 
