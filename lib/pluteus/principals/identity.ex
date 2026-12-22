@@ -1,9 +1,5 @@
 defmodule Pluteus.Principals.Identity do
-  @moduledoc """
-  The `(issuer, subject)` composite an OIDC provider knows a principal by (§10.1). A
-  `subject` is unique only within its issuer, so the pair is keyed. Every other reference
-  in the system is to the principal's own identifier.
-  """
+  @moduledoc "The (issuer, subject) composite an OIDC provider knows a principal by."
 
   use Ecto.Schema
 
