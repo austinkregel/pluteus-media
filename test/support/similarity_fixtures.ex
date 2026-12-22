@@ -1,7 +1,5 @@
 defmodule Pluteus.SimilarityFixtures do
-  @moduledoc """
-  Songs on live albums whose measurements a test chooses.
-  """
+  @moduledoc "Songs on live albums with measurements a test chooses."
 
   import Pluteus.IngestFixtures
 
@@ -15,10 +13,7 @@ defmodule Pluteus.SimilarityFixtures do
 
   @tool "pluteus-native"
 
-  @doc """
-  Places one album for each artist given, holding the titles given, and answers with each
-  song's track by its title. The titles are all different.
-  """
+  @doc "Places one album per artist and answers each song's track by its title."
   @spec songs!(%{String.t() => [String.t()]}) :: %{String.t() => Ecto.UUID.t()}
   def songs!(by_artist) do
     inbox = inbox!()
@@ -46,10 +41,7 @@ defmodule Pluteus.SimilarityFixtures do
     end)
   end
 
-  @doc """
-  Puts the songs given in an index of two measures, each in the direction given in degrees,
-  so that how far apart two sound is the angle between them.
-  """
+  @doc "Places songs in a two-measure index, each at the direction given in degrees."
   @spec sounding!(%{Ecto.UUID.t() => number()}) :: :ok
   def sounding!(angles) do
     {:ok, version} = Annotations.record_tool_version(@tool, "1")
@@ -74,17 +66,12 @@ defmodule Pluteus.SimilarityFixtures do
     :ok
   end
 
-  @doc """
-  Records a song's measurements: every measure alike for every song, but for those given,
-  which are that much more or less.
-  """
+  @doc "Records a song's measurements, every measure at 100 but those given."
   @spec measured!(Ecto.UUID.t(), %{String.t() => number()}, String.t()) :: :ok
   def measured!(track_id, departing, version \\ "1"),
     do: body!(track_id, body(departing), version)
 
-  @doc """
-  Records a body as a song's measurements, whatever it holds.
-  """
+  @doc "Records a body as a song's measurements."
   @spec body!(Ecto.UUID.t(), map(), String.t()) :: :ok
   def body!(track_id, body, version \\ "1") do
     {:ok, derivation} =
@@ -107,9 +94,7 @@ defmodule Pluteus.SimilarityFixtures do
     :ok
   end
 
-  @doc """
-  A body holding every measure of the layout, each at 100 but for those given.
-  """
+  @doc "A body holding every measure of the layout, each at 100 but those given."
   @spec body(%{String.t() => number()}) :: map()
   def body(departing) do
     for %{measures: names} <- Registry.layout(@tool), name <- names, into: %{} do
