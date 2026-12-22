@@ -1,10 +1,5 @@
 defmodule Pluteus.Catalog.DistanceTest do
-  @moduledoc """
-  spec-01 §6.5's measure of distance from the canonical form.
-
-  Pure: every case is a struct. §7.4 rests on the ordering's determinism, which is asserted
-  here.
-  """
+  @moduledoc "The measure of distance from the canonical form, and the order it gives."
 
   use ExUnit.Case, async: true
 
@@ -37,7 +32,6 @@ defmodule Pluteus.Catalog.DistanceTest do
     end
 
     test "nearness is not measured, only difference" do
-      # Nearness is not measured. 1.85 and 2.35 are equally far from 1.78.
       canonical = work(%{"aspect_ratio" => 1.78})
 
       near = expression("a", %{"aspect_ratio" => 1.85})
@@ -65,7 +59,6 @@ defmodule Pluteus.Catalog.DistanceTest do
     end
 
     test "a described expression is no further than an undescribed one that matches" do
-      # Counting an absence as a difference would let it stand for a negation.
       canonical = work(%{"aspect_ratio" => 1.78, "colourization" => "colour"})
 
       whole = expression("a", %{"aspect_ratio" => 1.78, "colourization" => "colour"})
@@ -87,7 +80,7 @@ defmodule Pluteus.Catalog.DistanceTest do
       assert Distance.order([far, near, middle], canonical, @significant) == [near, middle, far]
     end
 
-    test "a tie breaks on the identifier, so the same set always answers alike" do
+    test "§7.4 a tie breaks on the identifier, so the same set always answers alike" do
       canonical = work(%{"aspect_ratio" => 1.78})
 
       first = expression("01a0-a", %{"aspect_ratio" => 1.33})
@@ -99,8 +92,6 @@ defmodule Pluteus.Catalog.DistanceTest do
     end
 
     test "a work carrying nothing orders by identifier alone" do
-      # The shape §6.5's promotion leaves where it did not apply. Nothing is known that
-      # would separate them, so the order says nothing beyond being stable.
       first = expression("01a0-a", %{"aspect_ratio" => 2.35})
       second = expression("01a0-b", %{"aspect_ratio" => 1.33})
 
