@@ -1,25 +1,5 @@
 defmodule Pluteus.Representation.Absence do
-  @moduledoc """
-  What establishes the state of a field that holds no value (spec-10 §5.2).
-
-  §5.2 gives each state its own source, and this reads them in order:
-
-  1. **An authored assertion** — *sought, not found*, *known unknowable* or
-     *known absent*, carried by an annotation whose subject is a named field
-     (spec-02 §6.5). Only a person writes one.
-  2. **A finding at the current tool version** — *attempted, failed*. A tool
-     looked and could not (spec-04 §9).
-  3. **Otherwise** the state the caller names: *not held* where the catalog
-     itself establishes it — zero digital items (spec-01 §5.2), zero assets
-     (spec-01 §5.5) — and *not yet examined* everywhere else.
-
-  **An authored assertion outranks a finding** (spec-01 §7.5).
-
-  The last three are never inferred from the catalog's silence: a deployment MUST
-  NOT report *sought, not found* where nobody has looked.
-
-  Evidence is gathered once per page in two queries, whatever the number of res.
-  """
+  @moduledoc "What establishes the state of a field that holds no value."
 
   import Ecto.Query, only: [from: 2]
 
@@ -33,10 +13,7 @@ defmodule Pluteus.Representation.Absence do
 
   @type t :: %__MODULE__{asserted: %{String.t() => atom()}, failed: MapSet.t(String.t())}
 
-  @doc """
-  The evidence for each of many res, keyed by identifier. Every identifier asked
-  for is a key, and a res with no evidence carries an empty struct.
-  """
+  @doc "The evidence for each of many res, keyed by identifier."
   @spec for_res([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => t()}
   def for_res([]), do: %{}
 
@@ -53,16 +30,11 @@ defmodule Pluteus.Representation.Absence do
     end)
   end
 
-  @doc """
-  The evidence for one res.
-  """
+  @doc "The evidence for one res."
   @spec for_one(Ecto.UUID.t()) :: t()
   def for_one(res_id), do: Map.fetch!(for_res([res_id]), res_id)
 
-  @doc """
-  The state a field with no value is in, given the evidence and the state the
-  catalog establishes where nothing else does.
-  """
+  @doc "The state a field with no value is in, given the evidence and the catalog's own state."
   @spec state(t(), String.t(), atom()) :: atom()
   def state(%__MODULE__{} = evidence, field, otherwise) do
     cond do
@@ -72,9 +44,6 @@ defmodule Pluteus.Representation.Absence do
     end
   end
 
-  # spec-02 §6.5's bodies. Ordered by identifier so that where a person has
-  # asserted twice about one field the later assertion stands, the identifier
-  # being time-ordered (spec-01 §4.1).
   defp asserted(res_ids) do
     Repo.all(
       from a in Annotation,
@@ -94,10 +63,6 @@ defmodule Pluteus.Representation.Absence do
     end)
   end
 
-  # An analysis finding names the input, the tool and the version. Only one at the
-  # tool's current version establishes *attempted, failed*: a failure at a version
-  # a newer build has superseded says nothing about what the newer one would do,
-  # and spec-04 §9 makes the input due again when the version changes.
   defp failed(res_ids) do
     current_sequence =
       from t in ToolVersion,
@@ -122,10 +87,6 @@ defmodule Pluteus.Representation.Absence do
     end)
   end
 
-  # A finding naming the field it is about fails that field alone: a tool may
-  # measure several things and leave one of them undefined, and the others are
-  # answered. A finding naming none is a failure of the whole run, so every field
-  # the tool answers for is in it.
   defp failed_fields(_tool, %{"field" => field}), do: MapSet.new([field])
   defp failed_fields(tool, _whole_run), do: fields_of(tool)
 
