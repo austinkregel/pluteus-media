@@ -1,12 +1,5 @@
 defmodule Pluteus.Design.TiersTest do
-  @moduledoc """
-  A.1.4's lint: "Only `sys` tokens may be referenced from templates, component code or
-  component styles, enforced by the lint rule A.1.5 requires."
-
-  A primitive generates utilities of its own, so a template naming one renders exactly
-  as intended. A.1.4 admits only `sys`, and a match has to sit inside a quoted string
-  to count.
-  """
+  @moduledoc "The design lint: templates and components name only sys tokens, and their classes meet the forced-colours, target and width rules."
 
   use ExUnit.Case, async: true
 
@@ -15,7 +8,7 @@ defmodule Pluteus.Design.TiersTest do
   @sources ["lib/pluteus_web/**/*.{ex,heex}", "assets/css/app.css"]
 
   describe "A.1.4. Only sys is referenced outside the token layer" do
-    test "no template or component names a primitive" do
+    test "A.1.4 no template or component names a primitive" do
       for {file, line, class} <- findings(primitive_classes()) do
         flunk("#{file}:#{line} names the primitive `#{class}`; A.1.4 admits only sys")
       end
@@ -61,9 +54,6 @@ defmodule Pluteus.Design.TiersTest do
   end
 
   describe "A.2.7. What is drawn on a solid draws its own pair under forced colours" do
-    # A forced-colours browser keeps an authored system colour and plates text in Canvas,
-    # so Canvas ink on a solid bound to CanvasText vanishes unless the element opts out of
-    # the adjustment and renders the pair the build binds (build.ex's `@forced`).
     @solid ~r/(?:^|\s)bg-(?:class-[a-z]+|status-[a-z]+|fill-solid)(?:\s|$)/
 
     test "every class string with a solid ground opts out of the adjustment" do
@@ -80,8 +70,6 @@ defmodule Pluteus.Design.TiersTest do
       end
     end
 
-    # The scan above reads class strings, so a solid set through an inline style is one it
-    # cannot see. A solid is therefore drawn only by its utility.
     @inline_solid ~r/background(?:-color)?:\s*var\(--sys-color-(?:class|status|fill-solid)/
 
     test "no inline style sets a solid ground the scan cannot see" do
@@ -129,10 +117,6 @@ defmodule Pluteus.Design.TiersTest do
     end
   end
 
-  # The token layer clears Tailwind's own theme (`--*: initial`), so a named width it does
-  # not register generates no rule at all: the class reads as a limit and sets none. The
-  # registered one is A.3.4's measure; the rest are keywords Tailwind derives from no theme
-  # value, and an arbitrary value states its own.
   describe "A.3.4. A maximum width is one the token layer registers" do
     @max_width ~r/\bmax-w-([a-z0-9]+)\b/
     @keywords ~w(measure none full min max fit px)
@@ -164,7 +148,6 @@ defmodule Pluteus.Design.TiersTest do
     end
   end
 
-  # Each primitive under every utility prefix Tailwind generates it for.
   defp primitive_classes do
     names =
       Tokens.all()
@@ -190,7 +173,6 @@ defmodule Pluteus.Design.TiersTest do
     end
   end
 
-  # A class attribute and a `var()` reference both sit inside a quoted string.
   defp offences(line, needles) do
     quoted = Regex.scan(~r/"([^"]*)"/, line, capture: :all_but_first) |> List.flatten()
 
