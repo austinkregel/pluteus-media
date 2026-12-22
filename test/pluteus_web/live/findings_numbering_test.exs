@@ -1,11 +1,5 @@
 defmodule PluteusWeb.FindingsNumberingTest do
-  @moduledoc """
-  An episode numbered only by its file name is offered on the findings surface, and a person
-  numbers it from there or clears it ([spec-04] §6.3, [spec-10] §16.1).
-
-  Three episodes of one show are placed by the real pipeline. Two carry the same season and
-  episode in their names, so only one of them can be put there.
-  """
+  @moduledoc "Episodes numbered only by their file names, offered on the findings surface."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -43,8 +37,6 @@ defmodule PluteusWeb.FindingsNumberingTest do
 
     [first, copy, next] = for file <- files, do: hd(Ingest.acquisitions_from(file))
 
-    # Placement attributed its own writes. A deployed page has no actor until it sets one,
-    # so the sandbox's member is cleared before the page is opened.
     :ok = Pluteus.Actor.set("")
 
     conn =
@@ -71,7 +63,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
     position
   end
 
-  test "the card says what the file name gives, and offers to number them", %{
+  test "spec-04 §6.3 spec-10 §16.1 the card says what the file name gives, and offers to number them", %{
     conn: conn,
     first: first
   } do
