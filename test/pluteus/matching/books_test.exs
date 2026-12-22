@@ -1,13 +1,5 @@
 defmodule Pluteus.Matching.BooksTest do
-  @moduledoc """
-  A book is matched by the ISBN it carries against the Open Library copy the household
-  holds (spec-05 §7, §8.2, §8.4, §9.3; criteria 12 and 23).
-
-  Books are placed by the real pipeline from EPUBs made here, and run through the key,
-  resolve and apply stages against a small dump imported the way a real one is.
-
-  Not async: holding a snapshot exchanges the `open_library` schema itself.
-  """
+  @moduledoc "A book, matched by the ISBN it carries against the household's Open Library copy."
 
   use Pluteus.DataCase, async: false
 
@@ -42,8 +34,7 @@ defmodule Pluteus.Matching.BooksTest do
     ]
   end
 
-  # OL9W was merged into OL1W, so the hardback and the ebook are one work.
-  defp corpus_redirects, do: [redirect("/works/OL9W", "/works/OL1W")]
+    defp corpus_redirects, do: [redirect("/works/OL9W", "/works/OL1W")]
 
   setup do
     _system = Principals.system!()
@@ -110,7 +101,6 @@ defmodule Pluteus.Matching.BooksTest do
 
       run_stages!()
 
-      # The ebook's edition names OL9W, which the publisher merged into OL1W.
       assert identifiers(manifestation(ebook))["openlibrary_edition"] == "OL2M"
       assert manifestation(hardback) != manifestation(ebook)
 
