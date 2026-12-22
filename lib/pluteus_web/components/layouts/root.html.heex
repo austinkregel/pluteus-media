@@ -11,30 +11,13 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
     <script>
-      // Annex A.10.1's context attributes. Each modifier records its resolved value and
-      // the person's intent, and "system" is an intent of its own.
-      //
-      // If the browser refuses site data, the first read here throws and nothing below
-      // runs. The server-rendered attributes stay on the root. Where the server rendered
-      // nothing, the stylesheet's `prefers-color-scheme`, `prefers-contrast` and
-      // `prefers-reduced-motion` queries answer.
-      //
-      // A server-named intent is followed. Otherwise `localStorage` holds the choice, for
-      // a page with nobody signed in and for `distance` (spec-10 §4.4). Preferences that
-      // §14.5 makes one person's are not stored there.
       (() => {
-        // Each modifier that has a system signal, with the context its query means
-        // and the context its absence means.
         const systems = {
           theme: ["(prefers-color-scheme: light)", "light", "dark"],
           contrast: ["(prefers-contrast: more)", "more", "normal"],
           motion: ["(prefers-reduced-motion: reduce)", "reduced", "full"]
         };
 
-        // The token file's own default resolution for each modifier this script resolves.
-        // A modifier absent from `systems` has no media feature to read, so its intent is
-        // always an outright choice. §4.4 makes `distance` the device's declaration, which
-        // the server renders.
         const defaults = {
           theme: "dark",
           contrast: "normal",
@@ -46,21 +29,16 @@
         const key = (modifier) => `pluteus:${modifier}`;
         const modifiers = Object.keys(defaults);
 
-        // The modifiers the server holds an intent for.
         const stored = new Set((root.dataset.stored || "").split(" ").filter(Boolean));
 
-        // The modifiers §4.4 makes a declaration of the device's. The server renders them.
         const declared = new Set((root.dataset.declared || "").split(" ").filter(Boolean));
 
-        // Read before `apply` writes these attributes.
         const intents = {};
         modifiers.forEach((modifier) => {
           const rendered = root.getAttribute(`data-${modifier}-intent`);
           if (rendered) intents[modifier] = rendered;
         });
 
-        // A stored modifier does not read this browser's key. The key is left in place; it
-        // answers again once nobody is signed in.
         const intentOf = (modifier) =>
           intents[modifier] ||
           (stored.has(modifier) ? null : localStorage.getItem(key(modifier))) ||
@@ -84,7 +62,6 @@
 
         modifiers.forEach(apply);
 
-        // A system preference change moves the resolved value and leaves the intent.
         Object.entries(systems).forEach(([modifier, [query]]) => {
           window.matchMedia(query).addEventListener("change", () => apply(modifier));
         });
@@ -94,8 +71,6 @@
           if (modifiers.includes(modifier)) apply(modifier);
         });
 
-        // A stored modifier's choice goes to the store. The page updates first; if the store
-        // refuses, the page moves back.
         const persist = (modifier, context, previous) =>
           fetch("/preferences", {
             method: "PUT",
@@ -109,10 +84,6 @@
             throw new Error(`${modifier} was not stored: ${response.status}`);
           });
 
-        // A declaration is posted to `/surface`, and the page is reloaded. The modifier is
-        // the parameter name (§4.4).
-        //
-        // `return_to` carries the query string as well as the path.
         const declare = (modifier, context) => {
           const token = document.querySelector("meta[name='csrf-token']").content;
           const body = new URLSearchParams({
@@ -150,8 +121,6 @@
           }
         });
 
-        // The buttons do not exist when this runs, so their pressed state is set once
-        // the document has them.
         document.addEventListener("DOMContentLoaded", () => modifiers.forEach(apply));
       })();
     </script>
