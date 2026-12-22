@@ -32,7 +32,9 @@ defmodule PluteusWeb.PreferencesApiTest do
       assert body["preferences"]["density"] == Registry.default("density")
     end
 
-    test "§17.4 and §9.2 a caption property and a browse mode are settable over the wire", %{conn: conn} do
+    test "§17.4 and §9.2 a caption property and a browse mode are settable over the wire", %{
+      conn: conn
+    } do
       body =
         conn
         |> through_proxy(@ada)
