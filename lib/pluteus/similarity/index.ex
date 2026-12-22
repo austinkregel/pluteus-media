@@ -1,16 +1,5 @@
 defmodule Pluteus.Similarity.Index do
-  @moduledoc """
-  The index of how the household's songs sound, worked out from what one tool measured at
-  one version (spec-09 §10.2).
-
-  Each measure is put on the library's own scale, its distance from the library's mean in
-  standard deviations, and weighted by the registry. A song is then the direction that
-  takes it from the library's middle, so two songs are near where they depart from the
-  rest of the library in the same ways.
-
-  A song lacking one of the measures is not in the index, and no value stands in for the
-  one it lacks (§11.1).
-  """
+  @moduledoc "The index of how the household's songs sound, from one tool's measurements at one version."
 
   use Ecto.Schema
 
@@ -28,10 +17,8 @@ defmodule Pluteus.Similarity.Index do
 
   @measurements "measurements"
 
-  # Each row is three parameters of the 65,535 one statement takes.
   @rows_a_statement 5_000
 
-  # A spread this small beside the mean is the rounding of a measure every song has alike.
   @rounding 1.0e-9
 
   @primary_key false
@@ -50,12 +37,7 @@ defmodule Pluteus.Similarity.Index do
 
   @type t :: %__MODULE__{}
 
-  # --- Answering ----------------------------------------------------------------
-
-  @doc """
-  The index that answers: of those over the preferred tool's versions, the one holding the
-  most songs and, of two holding as many, the newer version's. Nil where none is built.
-  """
+  @doc "The index that answers for the preferred tool, or nil where none is built."
   @spec answering() :: t() | nil
   def answering do
     Repo.one(
@@ -68,14 +50,7 @@ defmodule Pluteus.Similarity.Index do
     )
   end
 
-  # --- Building -----------------------------------------------------------------
-
-  @doc """
-  Brings the index of the preferred tool's newest version up to what has been measured.
-
-  An earlier version's index is left as it is while it is the one that answers, and goes
-  at the pass after it stops being.
-  """
+  @doc "Brings the index of the preferred tool's newest version up to what has been measured."
   @spec refresh() :: :unchanged | :unmeasured | :built
   def refresh do
     retire(answering())
@@ -124,7 +99,6 @@ defmodule Pluteus.Similarity.Index do
     )
   end
 
-  # The measurements in force of the songs given that the tool took at this version.
   defp measured(track_ids, version) do
     from a in Annotations.current(track_ids, @measurements),
       join: d in Derivation,
@@ -183,15 +157,7 @@ defmodule Pluteus.Similarity.Index do
 
   defp tool, do: @measurements |> Analysis.preferred() |> hd()
 
-  # --- The arithmetic -----------------------------------------------------------
-
-  @doc """
-  The direction each song departs from the rest in, for the songs whose measurements hold
-  every measure of the layout.
-
-  A song at the middle of the library in every measure departs in no direction, and is
-  left out.
-  """
+  @doc "The direction each song departs from the library in, keyed by track."
   @spec vectors([{Ecto.UUID.t(), map()}], [Registry.group()]) :: [{Ecto.UUID.t(), [float()]}]
   def vectors(bodies, layout) do
     whole =
@@ -214,8 +180,6 @@ defmodule Pluteus.Similarity.Index do
     end
   end
 
-  # Nil for a measure the body lacks, and for one with no logarithm: a song with nothing in
-  # its spectrum has no brightness.
   defp measures(body, layout) do
     for %{scale: scale, measures: names} <- layout, name <- names do
       case {scale, body[name]} do
@@ -227,7 +191,6 @@ defmodule Pluteus.Similarity.Index do
     end
   end
 
-  # A measure every song has alike tells none from another.
   defp place([value, {mean, deviation}, weight]) do
     if deviation > abs(mean) * @rounding,
       do: (value - mean) / deviation * weight,
@@ -240,9 +203,7 @@ defmodule Pluteus.Similarity.Index do
     vectors |> Enum.map(&elem(&1, 1)) |> moments() |> Enum.map(&elem(&1, 1))
   end
 
-  @doc """
-  The mean and variance of each column of the rows given.
-  """
+  @doc "The mean and variance of each column of the rows given."
   @spec moments([[number()]]) :: [{float(), float()}]
   def moments([]), do: []
 
