@@ -1,9 +1,5 @@
 defmodule PluteusWeb.ChangeController do
-  @moduledoc """
-  `GET /changes?after={n}` (spec-07 §5.1): each released catalog write after
-  `n`, in order, with the res it touched. `released` is how far the feed then
-  reached; a client that has read through it has seen every write so far.
-  """
+  @moduledoc "Lists the released catalog writes after a number, with the res each touched."
 
   use PluteusWeb, :controller
 
