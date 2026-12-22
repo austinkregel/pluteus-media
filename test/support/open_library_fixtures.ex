@@ -1,9 +1,5 @@
 defmodule Pluteus.OpenLibraryFixtures do
-  @moduledoc """
-  Open Library dumps, small and laid out as the publisher lays out its own: gzipped,
-  one record per line as `type, key, revision, last_modified, JSON`, tab-separated, the
-  JSON being the record.
-  """
+  @moduledoc "Small Open Library dumps in the publisher's gzipped, tab-separated layout."
 
   alias Pluteus.Corpus
   alias Pluteus.Corpus.OpenLibrary
@@ -12,10 +8,7 @@ defmodule Pluteus.OpenLibraryFixtures do
 
   @corpus "open_library"
 
-  @doc """
-  An edition's dump line. `record` is merged into a record carrying the edition's key and
-  type, so a test states only the fields it is about.
-  """
+  @doc "An edition's dump line, merged with the fields given in `record`."
   @spec edition(String.t(), map()) :: String.t()
   def edition(key, record \\ %{}),
     do: line("/type/edition", "/books/" <> key, Map.merge(%{"title" => "A book"}, record))
@@ -33,10 +26,7 @@ defmodule Pluteus.OpenLibraryFixtures do
     ) <> "\n"
   end
 
-  @doc """
-  A snapshot dated `stated_on`, verified, with dumps of `editions` and `redirects` placed
-  where its fetch would have left them, under the names the registry gives them.
-  """
+  @doc "A verified snapshot dated `stated_on`, with its dumps placed gzipped."
   @spec verified([String.t()], [String.t()], Date.t()) :: Snapshot.t()
   def verified(editions, redirects, stated_on) do
     directory = Corpus.snapshot_directory(@corpus, stated_on)
@@ -53,10 +43,7 @@ defmodule Pluteus.OpenLibraryFixtures do
     |> Corpus.verified(%{editions_file => %{}, redirects_file => %{}})
   end
 
-  @doc """
-  Imports `editions` and `redirects` as the Open Library snapshot in use, taking every
-  step.
-  """
+  @doc "The Open Library snapshot in use, imported from the dumps given."
   @spec held!([String.t()], [String.t()], Date.t()) :: Snapshot.t()
   def held!(editions, redirects \\ [], stated_on \\ ~D[2026-10-31]) do
     editions |> verified(redirects, stated_on) |> import_whole()
