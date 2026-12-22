@@ -1,11 +1,5 @@
 defmodule PluteusWeb.SearchLiveTest do
-  @moduledoc """
-  The search surface as a person meets it ([spec-10] §9.5, criteria 13, 14 and 52).
-
-  What a search reaches and in what order is covered in `Pluteus.Browse.SearchTest`.
-  The surface is reached from every mode with the facet set intact, is a page of its
-  own, and each row says what §6.2 says it must.
-  """
+  @moduledoc "The search surface as a person meets it."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -16,8 +10,6 @@ defmodule PluteusWeb.SearchLiveTest do
     %{conn: conn |> through_proxy(a_subject()) |> on_a_surface()}
   end
 
-  # Criterion 52: "Browsing and searching do not share a results page, and reaching search
-  # from a mode does not discard the active facet set."
   describe "52. Search is a page of its own, reached with the facet set intact" do
     test "searching from a narrowed mode carries the mode and its facets", %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/sets?#{[category: "album"]}")
@@ -107,7 +99,6 @@ defmodule PluteusWeb.SearchLiveTest do
     test "the row states the name that matched", %{conn: conn} do
       title = "Le Rouge et le Noir #{unique()}"
       book = named(title, "ebook")
-      # As placement records one, so the title it was placed under is still the one shown.
       {:ok, _} =
         Catalog.create_nomen(%{
           res_id: book,
