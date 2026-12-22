@@ -1,7 +1,5 @@
 defmodule PluteusWeb.SubsonicRetrievalTest do
-  @moduledoc """
-  `stream` and `download`: spec-07 §6.7 and criterion 20.
-  """
+  @moduledoc "Stream and download endpoints on OpenSubsonic."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -117,7 +115,6 @@ defmodule PluteusWeb.SubsonicRetrievalTest do
     end
   end
 
-  # The master and the acquired original of a song's digital item.
   defp assets_of(song) do
     [item] = Repo.all(from d in DigitalItem, where: d.manifestation_id == ^song, select: d.id)
 
