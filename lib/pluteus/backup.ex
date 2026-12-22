@@ -1,26 +1,5 @@
 defmodule Pluteus.Backup do
-  @moduledoc """
-  What a backup must hold, and what it must not spend capacity on (spec-01
-  §13.7, spec-03 §7).
-
-  The division is regenerability. Acquired originals, normalized masters,
-  authored annotations, events and the catalog itself cannot be recomputed from
-  anything else the household keeps; derived assets and derived annotations can,
-  from a master and a recipe.
-
-  Every table is classified here. A table missing from the classification is a
-  test failure.
-
-  An asset's record and its bytes are selected apart. The bytes of an acquired original
-  in a library root are backed up by whatever keeps the root, and the deployment's backup
-  does not copy them (spec-03 §7); its record — which root, which path, which digest —
-  is catalogue, and is backed up with the rest of it. So `selection("assets")` is the
-  rows the backup holds, and `bytes/0` is the assets whose bytes it copies.
-
-  Each other database has its own classification: `queue_classification/0` for the
-  queue's and `corpus_classification/0` for the corpora's. Everything in both is excluded:
-  the queue is operational state the schedule rebuilds, and a corpus is refetched.
-  """
+  @moduledoc "Classifies the catalogue's tables and assets for backup."
 
   import Ecto.Query, only: [from: 2]
 
@@ -47,27 +26,13 @@ defmodule Pluteus.Backup do
 
   @selected ~w(assets asset_roles verifications addresses annotations)
 
-  # Derived data is excluded with its provenance. Inbox and library sightings are excluded,
-  # and the next pass over the inbox or a root takes them again. Now-playing state is
-  # excluded.
-  #
-  # A presentation asset is regenerable from the master it names ([spec-10] §11.1), and its
-  # eviction log is excluded with it.
-  #
-  # Sound indexes and vectors are derived from measurements ([spec-09] §10.2), which are
-  # derived as well.
   @excluded ~w(
     tool_versions derivations inbox_sightings library_sightings now_playing
     presentation_assets presentation_evictions sound_indexes sound_vectors
   )
 
-  # The queue's database holds these tables only. Its migration record is excluded with them.
   @queue ~w(oban_jobs oban_peers schema_migrations)
 
-  # The corpora's database holds these tables. Corpus data is refetched after loss (spec-05
-  # §5.7), and corpus_snapshots is excluded with it. A corpus importer's own tables live in
-  # schemas of their own, named here as `schema.table`. An import's staging schema exists
-  # only while the import runs and holds the same tables.
   @corpora ~w(
     corpus_snapshots schema_migrations
     geonames.places geonames.admin1 geonames.admin2 geonames.countries
@@ -82,10 +47,7 @@ defmodule Pluteus.Backup do
     imdb.title imdb.episode
   )
 
-  @doc """
-  Every table of the catalogue's database, classified as backed up whole, backed up in
-  part, or excluded.
-  """
+  @doc "Classifies every table of the catalogue's database as whole, selected or excluded."
   @spec classification() :: %{String.t() => :whole | :selected | :excluded}
   def classification do
     Map.new(
@@ -94,22 +56,15 @@ defmodule Pluteus.Backup do
     )
   end
 
-  @doc """
-  Every table of the queue's database, which is all of them and all excluded.
-  """
+  @doc "Classifies every table of the queue's database as excluded."
   @spec queue_classification() :: %{String.t() => :excluded}
   def queue_classification, do: Map.new(@queue, &{&1, :excluded})
 
-  @doc """
-  Every table of the corpora's database, all excluded: a corpus is the publisher's data
-  and is refetched after loss.
-  """
+  @doc "Classifies every table of the corpora's database as excluded."
   @spec corpus_classification() :: %{String.t() => :excluded}
   def corpus_classification, do: Map.new(@corpora, &{&1, :excluded})
 
-  @doc """
-  The rows of a partly backed-up table that the backup holds.
-  """
+  @doc "The rows of a partly backed-up table that the backup holds."
   @spec selection(String.t()) :: Ecto.Query.t()
   def selection("assets"), do: backed_up_assets()
 
@@ -124,18 +79,12 @@ defmodule Pluteus.Backup do
   def selection("addresses"), do: from(a in Address, where: is_nil(a.derivation_id))
   def selection("annotations"), do: from(a in Annotation, where: not is_nil(a.principal_id))
 
-  @doc """
-  The assets whose bytes the backup copies: every one whose record it holds, but for
-  those in a library root. A normalized master made from a library file is in primary
-  storage, and its bytes are copied as any master's are.
-  """
+  @doc "The assets whose bytes the backup copies."
   @spec bytes() :: Ecto.Query.t()
   def bytes do
     from a in backed_up_assets(), where: not like(a.location, ^Storage.library_pattern())
   end
 
-  # A redundant copy is itself the backup, and a derived one is regenerable, so
-  # only the acquired and normalized classes are copied.
   defp backed_up_assets do
     from a in Asset, where: a.id in subquery(backed_up_asset_ids())
   end
