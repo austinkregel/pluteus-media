@@ -1,13 +1,5 @@
 defmodule PluteusWeb.Choice do
-  @moduledoc """
-  One of a set of choices a person makes by picking one: a native radio with its label
-  and, beneath it, what picking it says or does.
-
-  A native radio carries its own state under forced colours, which is what A.2.7 asks of a
-  chosen state. The engaged ground and the strong starting edge are the chosen row's alone, so
-  the row reads as chosen at a glance as well, and the rows beside it keep their text where
-  it would be with the edge, so nothing moves when another is picked.
-  """
+  @moduledoc "One choice in a set a person picks one of, with its label and what picking it says."
 
   use PluteusWeb, :html
 
@@ -17,11 +9,9 @@ defmodule PluteusWeb.Choice do
   attr :checked, :boolean, required: true
   attr :disabled, :boolean, default: false
   attr :label, :string, required: true
-  attr :said, :string, default: nil, doc: "what picking it says or does; none for a bare choice"
+  attr :said, :string, default: nil, doc: "what picking it says or does"
 
-  slot :inner_block,
-    doc:
-      "what the choice asks for once it is picked, such as a name; drawn in its row while it is"
+  slot :inner_block, doc: "the field the choice asks for once picked"
 
   def choice(assigns) do
     ~H"""
@@ -34,7 +24,6 @@ defmodule PluteusWeb.Choice do
         !@checked && "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
       ]}
     >
-      <%!-- A field a choice asks for sits in its row, beneath the label. --%>
       <label
         for={@id}
         class={[
@@ -54,8 +43,6 @@ defmodule PluteusWeb.Choice do
           class="mt-1 size-4 shrink-0 accent-[color:var(--sys-color-fill-solid)]"
         />
         <span class="flex grow flex-col gap-0.5">
-          <%!-- A label is often a name — a set's, or one a pair may keep — so it takes its
-              direction from what it says ([spec-10] §7). --%>
           <span
             dir="auto"
             class={[
