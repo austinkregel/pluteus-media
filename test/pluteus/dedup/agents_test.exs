@@ -1,12 +1,5 @@
 defmodule Pluteus.Dedup.AgentsTest do
-  @moduledoc """
-  Two records of one agent decided to be one (spec-03 §8.3's *same agent*), what that
-  refuses, and the records an identical name joins (spec-05 §10).
-
-  The records are made the way placement makes them, from the credits a file carries, so
-  each one is keyed as placement keys it and the decision has to keep the next file
-  arriving under the one kept.
-  """
+  @moduledoc "Same-agent decisions: the moves they make, what they refuse, and the records an identical name joins."
 
   use Pluteus.DataCase, async: true
 
@@ -44,14 +37,12 @@ defmodule Pluteus.Dedup.AgentsTest do
 
       named_work = credited("Good Apollo", "Coheed & Cambria", nil)
 
-      # Both credited on one work: a creator row each, which the decision makes one.
-      both = credited("The Second Stage Turbine Blade", "Coheed and Cambria", @identified)
+      both =credited("The Second Stage Turbine Blade", "Coheed and Cambria", @identified)
       Credits.record({:work, both}, :artist, [{"Coheed & Cambria", nil}])
 
       kept = Credits.artist_for("Coheed and Cambria", @identified).id
       other = Credits.artist_for("Coheed & Cambria", nil).id
 
-      # One principal starred both, and another only the record that goes.
       {:ok, _} = Consumption.star(member, kept)
       {:ok, _} = Consumption.star(member, other)
       {:ok, _} = Consumption.star(other_member, other)
@@ -76,7 +67,6 @@ defmodule Pluteus.Dedup.AgentsTest do
       assert creators(ctx.both) == [ctx.kept]
       assert creators(ctx.named_work) == [ctx.kept]
 
-      # The next file carrying the other key arrives under the one kept, not a new artist.
       assert Repo.get!(ArtistKey, "name:Coheed & Cambria").artist_id == ctx.kept
       assert Credits.artist_for("Coheed & Cambria", nil).id == ctx.kept
 
@@ -309,7 +299,6 @@ defmodule Pluteus.Dedup.AgentsTest do
     |> Enum.map(& &1.nomen_string)
   end
 
-  # Everything the decision could have moved, read the same way before and after.
   defp snapshot(ctx) do
     %{
       credits:
