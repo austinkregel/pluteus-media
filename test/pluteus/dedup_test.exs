@@ -1,12 +1,5 @@
 defmodule Pluteus.DedupTest do
-  @moduledoc """
-  A decision about a pair records what it moved, is made once, and is changed only by
-  reversing exactly what it moved (spec-03 §8.3).
-
-  The catalog is compared whole, table by table, before a decision and after it is
-  reversed: a reversal that leaves anything behind, or puts anything back somewhere else,
-  is a difference here.
-  """
+  @moduledoc "Decisions about candidate pairs, and their exact reversal."
 
   use Pluteus.DataCase, async: true
 
@@ -28,9 +21,6 @@ defmodule Pluteus.DedupTest do
   alias Pluteus.Principals
   alias Pluteus.StorageFixtures
 
-  # A song and its live performance, each placed as a work of its own with a performer
-  # credited on it, a scan held under each, a print of the live one, and a compilation
-  # selecting the live one: something at every level a decision moves.
   setup do
     {:ok, member} = Principals.create_principal(%{role: "member"})
 
@@ -91,7 +81,6 @@ defmodule Pluteus.DedupTest do
     }
   end
 
-  # Everything a decision can move or recycle, as rows.
   defp catalog do
     %{
       embodiments:
@@ -154,9 +143,6 @@ defmodule Pluteus.DedupTest do
   end
 
   describe "§8.3. A commentary riding in a half is no part of what the pair is" do
-    # spec-04 §6.5: a commentary is a work of its own embodied in the film's manifestation
-    # as an augmentation. A decision reading every expression a half embodies would find
-    # two and refuse, or realize the commentary under the kept work.
     setup context do
       commentaries =
         for half <- [context.studio, context.live] do
@@ -173,7 +159,8 @@ defmodule Pluteus.DedupTest do
     end
 
     for level <- ~w(same_expression same_work)a do
-      test "#{level} is decided, and each commentary stays a work of its own", context do
+      test "spec-04 §6.5 #{level} is decided, and each commentary stays a work of its own",
+           context do
         before = catalog()
 
         assert {:ok, _decided} =
