@@ -264,12 +264,6 @@ defmodule PluteusWeb.Members do
     |> Enum.join(" · ")
   end
 
-  @doc """
-  What a name composed under §6.3 is said to be, wherever one stands in a name's place.
-  """
-  @spec composed() :: String.t()
-  def composed, do: "A name composed from what it is related to"
-
   defp reached(%{resumed_ms: nil, extent_ms: nil}), do: nil
   defp reached(%{resumed_ms: nil, extent_ms: extent}), do: Medium.clock(extent)
 
