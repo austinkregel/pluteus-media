@@ -1,18 +1,5 @@
 defmodule Pluteus.Agents.Page do
-  @moduledoc """
-  What an agent's page shows ([spec-10] §8.4): what kind of agent it is and by which
-  names, what it is credited on, the facts a person asks of a body of work, and what has
-  been written about it.
-
-  What it is credited on is the browse selection narrowed to the agent. Its holdings are
-  the ones a browse surface would list. They are grouped by what each holding is, under
-  the word the registry counts that kind of thing by (§8.5), and each carries what the
-  household knows of its bytes, how long it runs, and whether it is what the transport is
-  playing.
-
-  The figures are gathered for the page in one walk over the manifestations under every
-  holding, and one query for their acquired assets.
-  """
+  @moduledoc "What an agent's page shows: its kind and names, its holdings, facts and notes."
 
   import Ecto.Query, only: [from: 2, recursive_ctes: 2, subquery: 1, union_all: 2, with_cte: 3]
 
@@ -38,11 +25,8 @@ defmodule Pluteus.Agents.Page do
   alias Pluteus.Representation.ComposedName
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
-  # spec-01 §3.1's three agent kinds, which are the three a credit may name.
   @agents [:artist, :person, :collective_agent]
 
-  # The body an authored account of an agent is written as: what band 7 invites when
-  # nothing has been written.
   @history "history"
 
   @typedoc "One holding the agent is credited on, as the page draws it."
@@ -59,15 +43,11 @@ defmodule Pluteus.Agents.Page do
           plays?: boolean()
         }
 
-  @doc """
-  The body type an authored history of an agent is written as.
-  """
+  @doc "The body type an authored history of an agent is written as."
   @spec history() :: String.t()
   def history, do: @history
 
-  @doc """
-  Everything the page draws for one agent, under the requesting principal's profile.
-  """
+  @doc "Everything the page draws for one agent, under the requesting principal's profile."
   @spec of(Res.t(), Ecto.UUID.t(), Profile.t()) :: map()
   def of(%Res{kind: kind, id: id}, principal_id, %Profile{} = profile) when kind in @agents do
     surface = credited_on(id, principal_id, profile)
@@ -92,36 +72,26 @@ defmodule Pluteus.Agents.Page do
     }
   end
 
-  @doc """
-  Every holding of the agent's that the transport plays, in the order Play plays them: each
-  kind in the order the page draws the kinds, and within one, oldest first. A film is not
-  among them, since the transport has no picture to show it on.
-  """
+  @doc "Every holding the transport plays, in the order Play plays them."
   @spec playable(map()) :: [Ecto.UUID.t()]
   def playable(%{groups: groups}) do
     for %{holdings: holdings} <- groups, %{plays?: true, id: id} <- holdings, do: id
   end
 
-  @doc """
-  The holdings in the opposite order: newest first, with the undated still last, since an
-  undated holding is not older or newer than anything.
-  """
+  @doc "The holdings, newest first, with the undated last."
   @spec newest_first([holding()]) :: [holding()]
   def newest_first(holdings) do
     {dated, undated} = Enum.split_with(holdings, & &1.year)
     Enum.sort_by(dated, &{&1.year, &1.date}, :desc) ++ undated
   end
 
-  @doc """
-  The holdings in the order the page draws them by default.
-  """
+  @doc "The holdings, oldest first, with the undated last."
   @spec oldest_first([holding()]) :: [holding()]
   def oldest_first(holdings) do
     {dated, undated} = Enum.split_with(holdings, & &1.year)
     Enum.sort_by(dated, &{&1.year, &1.date}) ++ Enum.sort_by(undated, & &1.name)
   end
 
-  # Every holding, not a page of them: the facts describe the whole work.
   defp credited_on(agent_id, principal_id, profile) do
     {:ok, query} = Query.parse("everything", %{"person" => agent_id})
     Browse.holdings(query, principal_id, profile)
@@ -145,12 +115,8 @@ defmodule Pluteus.Agents.Page do
     }
   end
 
-  # What the transport plays through one after another, which is what Play and Shuffle fill
-  # it with. A film plays and is watched, on a surface with a picture.
   defp sounds?(category), do: Surfaces.plays?(category) and not Surfaces.watched?(category)
 
-  # A recorded date begins with its year where it has one; a date known only to a decade
-  # or a season does not, and is shown as recorded and ordered with the undated.
   defp year(nil), do: nil
 
   defp year(date) do
@@ -160,9 +126,6 @@ defmodule Pluteus.Agents.Page do
     end
   end
 
-  # How long a holding runs: the sum of what each member that carries nothing further is
-  # recorded to run (spec-01 §8.4), and nil where any of them has no recorded figure, since
-  # a sum missing a term is not the length of the whole.
   defp length_ms([]), do: nil
 
   defp length_ms(under) do
@@ -171,8 +134,6 @@ defmodule Pluteus.Agents.Page do
     if Enum.all?(leaves, & &1.ms), do: leaves |> Enum.map(& &1.ms) |> Enum.sum()
   end
 
-  # Each holding's manifestation and everything beneath it, with whether it carries
-  # anything further and its recorded length. One walk for the page.
   defp tree(borne) when map_size(borne) == 0, do: %{}
 
   defp tree(borne) do
@@ -212,9 +173,6 @@ defmodule Pluteus.Agents.Page do
     |> Enum.group_by(& &1.work_id)
   end
 
-  # The acquired bytes under each holding, which is what §16.2's standing is about: a
-  # derived or normalized copy is regenerable from them and a fault in it is not a fault
-  # in what the household holds. A recycled or purged digital item holds nothing any more.
   defp acquired_assets(tree) do
     by_manifestation =
       for {work_id, under} <- tree, %{manifestation_id: m} <- under, into: %{}, do: {m, work_id}
@@ -236,8 +194,6 @@ defmodule Pluteus.Agents.Page do
     |> Enum.group_by(&Map.fetch!(by_manifestation, elem(&1, 0)), &elem(&1, 1))
   end
 
-  # The manifestation the transport is on for this principal, which a holding is playing
-  # where it is among the holding's own.
   defp playing(principal_id, profile) do
     case Playback.current(principal_id, profile) do
       nil -> nil
@@ -245,9 +201,6 @@ defmodule Pluteus.Agents.Page do
     end
   end
 
-  # One group per kind of holding, in the order the registry draws the kinds, each under
-  # the word it is counted by. A holding nothing has categorized is counted as what it is
-  # known to be: a holding.
   defp grouped(holdings) do
     holdings
     |> Enum.group_by(& &1.category)
@@ -263,8 +216,6 @@ defmodule Pluteus.Agents.Page do
   defp order(nil), do: {1, ""}
   defp order(category), do: {0, Enum.find_index(Surfaces.drawn_categories(), &(&1 == category))}
 
-  # §8.4's band 4 for a body of work: how many of each kind, the years it spans, how long
-  # all of it runs, and what the household does not know to be intact.
   defp facts(holdings) do
     years = holdings |> Enum.map(& &1.year) |> Enum.reject(&is_nil/1)
     lengths = Enum.map(holdings, & &1.length_ms)
@@ -278,10 +229,6 @@ defmodule Pluteus.Agents.Page do
     }
   end
 
-  # §8.4's band 6: the holdings beside these ones. The year the earliest of them came out
-  # and the day the earliest of them arrived, each with how many others are there, which
-  # is what following it shows that this page does not. One with no others leads nowhere
-  # new and is not offered.
   defp connections(agent_id, holdings) do
     [
       beside("everything", "year", earliest_year(holdings), agent_id),
@@ -307,8 +254,6 @@ defmodule Pluteus.Agents.Page do
 
   defp beside(_mode, _axis, nil, _agent_id), do: nil
 
-  # The agent is among the holdings the value came from, so its own count is present. A
-  # distribution without it raises.
   defp beside(mode, axis, value, agent_id) do
     {:ok, query} = Query.parse(mode, %{axis => value})
     %{"person" => %{^agent_id => own}} = Entries.distributions(["person"], query)
@@ -319,14 +264,9 @@ defmodule Pluteus.Agents.Page do
     end
   end
 
-  # §16.3: not intact when nothing has been checked, or the check found fault. A holding
-  # with no bytes is not counted as either.
   defp not_known_intact?(%{standing: nil}), do: false
   defp not_known_intact?(%{standing: %{state: state}}), do: state != :verified
 
-  # The name the page is headed by, the other names the agent carries, and whether the
-  # headed name is the household's own. An identifier is not a name, so it is not among
-  # the others.
   defp names(agent_id, profile) do
     nomens = Map.get(Resolution.visible_many([agent_id], profile), agent_id, [])
     chosen = nomens != [] && Resolution.choose(nomens, profile)
@@ -342,8 +282,6 @@ defmodule Pluteus.Agents.Page do
     }
   end
 
-  # MusicBrainz's type is the one source that narrows an artist to a person or a group
-  # (spec-04 §6.2), so a narrowed agent says so where its kind is shown.
   defp narrowed_by(agent_id) do
     Repo.exists?(
       from m in MusicBrainzArtist,
@@ -351,8 +289,6 @@ defmodule Pluteus.Agents.Page do
     ) && "MusicBrainz"
   end
 
-  # §8.4's band 7: what members of the household have written about the agent, each
-  # attributed to its author by name.
   defp notes(agent_id, profile) do
     authored =
       agent_id
