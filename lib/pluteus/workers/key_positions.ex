@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.KeyPositions do
-  @moduledoc """
-  One pass of spec-05 §7's key stage for photographs: every placed image whose work has
-  no current GeoNames match record has its EXIF position read and recorded.
-  """
+  @moduledoc "One pass of the key stage for photographs."
 
   use Oban.Worker,
     queue: :matching,
