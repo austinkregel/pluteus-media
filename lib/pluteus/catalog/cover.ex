@@ -1,13 +1,5 @@
 defmodule Pluteus.Catalog.Cover do
-  @moduledoc """
-  The cover a holding is known by.
-
-  A cover is catalogued as a holding of its own (spec-04 §4.6) and presented as a property
-  of what it describes (spec-10 §12.2).
-
-  Answered as the manifestation carrying it. A surface asks the presentation layer for the
-  size it draws at (§11.1), not the stored bytes (spec-03 §10).
-  """
+  @moduledoc "The cover a holding is known by."
 
   import Ecto.Query, only: [from: 2]
 
@@ -19,10 +11,7 @@ defmodule Pluteus.Catalog.Cover do
   alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Repo
 
-  @doc """
-  The cover each of the given works wears, keyed by work, in one query. A work with no
-  cover is absent from the map.
-  """
+  @doc "The cover each of the given works wears, keyed by work."
   @spec for_works([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => Ecto.UUID.t()}
   def for_works([]), do: %{}
 
@@ -43,10 +32,7 @@ defmodule Pluteus.Catalog.Cover do
     )
   end
 
-  @doc """
-  The cover one manifestation wears, or the one worn by the work it belongs to: a track
-  has none of its own and wears its release's.
-  """
+  @doc "The cover one manifestation wears, or the one worn by the work it belongs to."
   @spec for_manifestation(Ecto.UUID.t(), Ecto.UUID.t() | nil) :: Ecto.UUID.t() | nil
   def for_manifestation(manifestation_id, grouping_work_id) do
     case own(manifestation_id) do
