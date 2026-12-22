@@ -1,33 +1,5 @@
 defmodule Pluteus.Browse.Search do
-  @moduledoc """
-  Which holdings a term reaches, through which of their names, and in what order
-  ([spec-10] §9.5, §6.2, §6.4).
-
-  ## Every nomen, and the holding it belongs to
-
-  §9.5 requires the search to match every nomen a res carries, and spec-01 §7.4 leaves
-  search free to do so while confining resolution to output. A browse surface lists
-  holdings, though, and the names a person searches for are as often a track's or an
-  artist's as the holding's own. So a term reaches an entry through any res the entry
-  answers for:
-
-    * the work itself, its expressions and the manifestations they embody — one holding
-      named at each level;
-    * a work its expression aggregates — a track, which reaches the release that
-      presents it;
-    * an agent a credit names — the artist, which reaches what they are credited on.
-
-  Each reach records the nomen it went through, which is what lets a result say which
-  name matched where it is not the one shown (§6.2's third slot, criterion 13).
-
-  Only names the profile may see are matched, through the same rule resolution reads
-  (`Pluteus.Catalog.Resolution.assigned_for/2`): a member's personal label for a holding
-  is that member's, and a search that matched it for anybody else would both find the
-  holding by it and show it to them.
-
-  Matching is case-insensitive containment. Ranking is spec-09's, and nothing here ranks:
-  it decides what is reached, and §6.4 decides the order.
-  """
+  @moduledoc "The holdings a term reaches, and the names each is reached through."
 
   import Ecto.Query
 
@@ -44,21 +16,10 @@ defmodule Pluteus.Browse.Search do
   alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
-  @typedoc """
-  The order a list of results is in, which the surface states (§6.4): every result by
-  its ordering nomen, every result by its resolved one, or each by the first of those it
-  carries.
-  """
+  @typedoc "The order a list of results is in."
   @type basis :: :ordering | :resolved | :mixed
 
-  @doc """
-  Each work a term reaches, with the nomen it was reached through, as a query selecting
-  `%{work_id, nomen_id}`. A work reached through several names appears once per name.
-
-  Not narrowed to browse entries: what a surface lists is decided by the selection this
-  is read inside, so a track's own work reached here drops out there and the release it
-  reached through its aggregation stays.
-  """
+  @doc "Each work a term reaches, with the nomen it was reached through."
   @spec reaching(String.t(), Profile.t()) :: Ecto.Query.t()
   def reaching(term, %Profile{} = profile) do
     matching = matching(term, profile)
@@ -108,17 +69,13 @@ defmodule Pluteus.Browse.Search do
     |> union_all(^credited)
   end
 
-  @doc """
-  The works a term reaches, for a selection to be narrowed by.
-  """
+  @doc "The works a term reaches."
   @spec works(String.t(), Profile.t()) :: Ecto.Query.t()
   def works(term, %Profile{} = profile) do
     from r in subquery(reaching(term, profile)), where: not is_nil(r.work_id), select: r.work_id
   end
 
-  @doc """
-  The names each of a page's results was reached through, keyed by work.
-  """
+  @doc "The names each result was reached through, keyed by work."
   @spec matched([Ecto.UUID.t()], String.t(), Profile.t()) :: %{Ecto.UUID.t() => [String.t()]}
   def matched([], _term, _profile), do: %{}
 
@@ -135,23 +92,13 @@ defmodule Pluteus.Browse.Search do
     |> Map.new(fn {work_id, names} -> {work_id, Enum.sort(names)} end)
   end
 
-  @doc """
-  The name a result is said to have matched through, or nil where the name it is shown by
-  is one of them (§6.2).
-  """
+  @doc "The name a result matched through, or nil when its shown name is one of them."
   @spec matched_through([String.t()], String.t()) :: String.t() | nil
   def matched_through(names, shown) do
     if shown in names, do: nil, else: List.first(names)
   end
 
-  @doc """
-  Results in §6.4's order, with the basis the surface states.
-
-  A result carrying an ordering nomen is ordered by it, and one carrying none by its
-  resolved nomen. No ingest path writes an ordering nomen, so the household's results are
-  ordered by name and say so; the clause exists so a household that records one gets it.
-  Ties fall to the identifier, so one set of results has one order.
-  """
+  @doc "Results in the order the surface states, with that basis."
   @spec ordered([Ecto.UUID.t()], Profile.t()) :: {[Ecto.UUID.t()], basis()}
   def ordered([], _profile), do: {[], :resolved}
 
@@ -172,8 +119,6 @@ defmodule Pluteus.Browse.Search do
   defp basis(results, results), do: :ordering
   defp basis(_some, _results), do: :mixed
 
-  # The ordering nomen each result carries that the profile may see. Where one carries
-  # several, the least of them, so the order does not depend on the order rows arrive in.
   defp orderings(work_ids, profile) do
     from(n in Nomen,
       where: n.res_id in ^work_ids,
@@ -186,8 +131,6 @@ defmodule Pluteus.Browse.Search do
     |> Map.new()
   end
 
-  # The nomens containing the term that the profile may see and the catalog holds: a
-  # nomen is a res, so a recycled or purged one matches nothing.
   defp matching(term, profile) do
     from(n in Nomen,
       where: ilike(n.nomen_string, ^pattern(term)),
@@ -198,8 +141,6 @@ defmodule Pluteus.Browse.Search do
     |> Resolution.assigned_for(profile)
   end
 
-  # Containment, with the term's own wildcard characters taken literally: a person
-  # searching for "100%" is looking for those four characters.
   defp pattern(term) do
     escaped = String.replace(term, ["\\", "%", "_"], &("\\" <> &1))
 
