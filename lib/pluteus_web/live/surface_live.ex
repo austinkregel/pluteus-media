@@ -323,19 +323,19 @@ defmodule PluteusWeb.SurfaceLive do
          socket
          |> assign(:correcting, nil)
          |> corrected()
-         |> acknowledged("Recorded #{Correction.fields_in_words(kind, fields)}. #{kept}")}
+         |> acknowledged("Recorded: #{Correction.fields_in_words(kind, fields)} · #{kept}")}
 
       # A refusal is said beside its fields and announced.
       {:error, refused} ->
         said =
           Corrections.fields()
           |> Enum.filter(&Map.has_key?(refused, &1))
-          |> Enum.map_join(" ", &refused[&1])
+          |> Enum.map_join(" · ", &refused[&1])
 
         {:noreply,
          socket
          |> assign(:correcting, %{draft | refused: refused})
-         |> assign(:announcement, "Not recorded. #{said}")}
+         |> assign(:announcement, "Not recorded · #{said}")}
     end
   end
 
