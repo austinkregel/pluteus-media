@@ -1,21 +1,5 @@
 defmodule PluteusWeb.Browser.AnnouncementTest do
-  @moduledoc """
-  Criterion 42: a live region exists before it speaks, and an unchanged message does not
-  re-announce.
-
-  [spec-10] §17.7 gives the second half as a rule about computation — "Announcement
-  content MUST be computed so that re-rendering an unchanged message produces no change."
-  A screen reader announces a polite region when its contents change, and replacing a text
-  node with an identical one is a change to the document even though it is not a change to
-  the words. So the obligation is about the DOM and not about the string, and the only
-  instrument that sees it is one watching the document.
-
-  A `MutationObserver` watches the document. The text alone would be the same while the
-  region was torn out and rebuilt on every patch.
-
-  Both halves are checked together, because either alone is passed by a region that never
-  changes at all: the first clearing must reach the region, and the second must not.
-  """
+  @moduledoc "A live region exists before it speaks, and an unchanged message does not re-announce."
 
   use PluteusWeb.BrowserCase
 
@@ -40,13 +24,10 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
   end
 
   describe "42. An unchanged message produces no re-announcement" do
-    test "the first message reaches the region and the second does not touch it",
+    test "spec-10 §17.7 the first message reaches the region and the second does not touch it",
          %{findings: [one, two]} do
       browser = open!("/findings")
 
-      # A group's records are collapsed until someone opens them, and a closed `details` is
-      # laid out but not hit-testable, so the control inside is reached the way a person
-      # reaches it.
       Browser.click(browser, "#records-normalize-#{@kind}-summary")
 
       Browser.await(
@@ -61,14 +42,9 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
 
       assert said(browser) == "Cleared."
 
-      # Clearing one re-renders its group, which closes again. The watched region is not
-      # touched.
       Browser.click(browser, "#records-normalize-#{@kind}-summary")
       Browser.await(browser, ~s|return document.querySelector("#clear-#{two.id}")|)
 
-      # The same words again. §17.7 asks that this reach the document as nothing at all,
-      # because a polite region announces what changed in it and an identical text node
-      # put back is still a change.
       forget(browser)
 
       Browser.click(browser, "#clear-#{two.id}")
