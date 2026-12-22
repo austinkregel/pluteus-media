@@ -1,17 +1,5 @@
 defmodule Pluteus.Presentation.Eviction do
-  @moduledoc """
-  Keeping the derivative cache within a bound ([spec-10] §11.6).
-
-  Keeps the derivative cache within a bound (§11.6). An artefact not served within the
-  idle period is evicted. Then, while the rest exceed the byte ceiling, the least
-  recently served are evicted.
-
-  **Nothing is exempt, including the profiles §20 generates at ingest.** The at-ingest
-  profiles are generated again on the next pass over the holdings that need them.
-
-  Eviction never touches a holding. Derivatives are regenerable from the master they
-  name (spec-01 §13.7).
-  """
+  @moduledoc "Keeping the derivative cache within a bound."
 
   import Ecto.Query, only: [from: 2]
 
@@ -21,11 +9,7 @@ defmodule Pluteus.Presentation.Eviction do
   alias Pluteus.Presentation.EvictionRun
   alias Pluteus.Repo
 
-  @doc """
-  Runs one pass, and records that it ran.
-
-  Returns the counts that the run row also records.
-  """
+  @doc "Runs one pass and records it, returning its counts."
   @spec run(DateTime.t()) :: %{
           considered: non_neg_integer(),
           evicted: non_neg_integer(),
@@ -53,10 +37,7 @@ defmodule Pluteus.Presentation.Eviction do
     counted
   end
 
-  @doc """
-  Whether the latest pass is overdue: it finished more than twice the period ago, or it
-  started that long ago and has not finished (§11.6).
-  """
+  @doc "Whether the latest pass is overdue."
   @spec overdue?(DateTime.t()) :: boolean()
   def overdue?(now \\ DateTime.utc_now()) do
     window = 2 * period_seconds()
@@ -68,11 +49,7 @@ defmodule Pluteus.Presentation.Eviction do
     end
   end
 
-  @doc """
-  Records a finding where a pass is overdue.
-
-  The insert is skipped while an open finding for `presentation/` exists.
-  """
+  @doc "Records a finding where a pass is overdue."
   @spec report_if_overdue(DateTime.t()) :: :ok
   def report_if_overdue(now \\ DateTime.utc_now()) do
     if overdue?(now) do
@@ -101,8 +78,6 @@ defmodule Pluteus.Presentation.Eviction do
     :ok
   end
 
-  # Every idle artefact is chosen. The bytes of the others are summed, and the least
-  # recently served of them are chosen until the sum is at or under the ceiling.
   defp choose(held, now) do
     {idle, fresh} = Enum.split_with(held, &idle?(&1, now))
 
@@ -111,7 +86,6 @@ defmodule Pluteus.Presentation.Eviction do
     idle ++ over_ceiling(fresh, remaining)
   end
 
-  # `held` arrives least recently served first, which is the order §11.6 evicts in.
   defp over_ceiling(_fresh, remaining) when remaining <= 0, do: []
 
   defp over_ceiling(fresh, remaining) do
