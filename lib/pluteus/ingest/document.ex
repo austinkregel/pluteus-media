@@ -1,31 +1,12 @@
 defmodule Pluteus.Ingest.Document do
-  @moduledoc """
-  Reads a metadata document's fields as embedded tags (spec-04 §5, §6.3).
-
-  The document comes from the inbox and is untrusted input (spec-04 §11). `Pluteus.Xml`
-  handles untrusted documents. This module builds no tree. It keeps a flat map of the
-  root's own fields, which is all §6.3 reads.
-
-  No schema or field vocabulary is applied. A field is whatever the root carries, named as
-  the document names it. §6.3 decides what it means. A root that carries structure rather
-  than a value contributes no fields.
-  """
+  @moduledoc "Reads a metadata document's fields as embedded tags."
 
   alias Pluteus.Xml
 
-  @typedoc """
-  Why a document could not be read.
-  """
+  @typedoc "Why a document could not be read."
   @type refusal :: Xml.refusal()
 
-  @doc """
-  The fields a document's root carries, keyed as `Pluteus.Ingest.Streams.tags/1` keys a
-  container's: folded to lower case and NFC, so a document and a container that name the
-  same field name it the same way.
-
-  A field appearing more than once keeps the first, which is the one a reader of the
-  document would see first.
-  """
+  @doc "The fields a document's root carries, keyed as a container's tags are, and the first of any repeated."
   @spec fields(binary()) :: {:ok, %{optional(String.t()) => String.t()}} | {:error, refusal()}
   def fields(bytes) when is_binary(bytes) do
     case Xml.read(bytes, &accumulate/3, %{depth: 0, field: nil, text: [], fields: %{}}) do
@@ -34,8 +15,6 @@ defmodule Pluteus.Ingest.Document do
     end
   end
 
-  # The root is depth 1; its children at depth 2 are fields. Opening an element deeper than
-  # that clears the enclosing field, so a field holding elements contributes nothing.
   defp accumulate({:startElement, _uri, name, _qname, _attributes}, _location, state) do
     depth = state.depth + 1
 
