@@ -29,7 +29,6 @@ defmodule PluteusWeb.Finder do
   attr :cancel, JS, required: true, doc: "what Cancel does"
   attr :looking, :string, required: true, doc: "what the line says while it looks"
   attr :offered, :string, required: true, doc: "the accessible name of the offers' list"
-  attr :explained, :string, required: true, doc: "what choosing one does"
 
   attr :unready, :string,
     default: nil,
@@ -68,6 +67,7 @@ defmodule PluteusWeb.Finder do
           value={@state.typed}
           data-found={@state.found}
           aria-describedby={"#{@id}-found"}
+          aria-controls={@state.offers != [] && "#{@id}-offers"}
           autocomplete="off"
           phx-debounce="200"
           phx-mounted={JS.focus()}
@@ -137,7 +137,6 @@ defmodule PluteusWeb.Finder do
       </ul>
 
       <div class="flex flex-wrap items-center gap-3">
-        <p class="grow text-body-sm text-on-surface-muted">{@explained}</p>
         <.button type="button" id={"#{@id}-cancel"} phx-click={@cancel} variant="bare">
           Cancel
         </.button>
