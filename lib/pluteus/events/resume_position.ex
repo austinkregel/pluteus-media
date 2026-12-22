@@ -1,20 +1,5 @@
 defmodule Pluteus.Events.ResumePosition do
-  @moduledoc """
-  How far through something a principal is, on one of its devices.
-
-  This is current state, not event history (§11.1). A newer report for a device
-  replaces that device's row. The row belongs to the principal who authenticated
-  (§11.2).
-
-  **A position is kept per device and per res** (§11.4). The device is part of the
-  key. [spec-10] §13.3 names the device of the position it shows.
-
-  The unit is stored with the position: a time for a recording, a page for a scan,
-  a position in the index for reflowable text. Proportions are not stored (§8.4).
-
-  `sequence` and `playing` come from the reporting session. §13.3 orders reports
-  by them.
-  """
+  @moduledoc "How far through something a principal is, on one of its devices."
 
   use Ecto.Schema
 
@@ -50,9 +35,7 @@ defmodule Pluteus.Events.ResumePosition do
 
   @required ~w(principal_id res_id device_id position unit reported_at sequence playing)a
 
-  @doc """
-  The fields §11.4 requires of every position.
-  """
+  @doc "The fields every position requires."
   @spec required() :: [atom()]
   def required, do: @required
 
