@@ -1,8 +1,5 @@
 defmodule PluteusWeb.PrincipalsConformanceTest do
-  @moduledoc """
-  Conformance with spec-06 §7 for the criteria observed through the
-  authenticating proxy: identity, admission and onboarding.
-  """
+  @moduledoc "Identity, admission and onboarding through the proxy."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -11,7 +8,7 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
   alias Pluteus.Onboarding
   alias Pluteus.Principals
 
-  describe "3. sub alone is never accepted: the proxy's identity is paired with its issuer" do
+  describe "spec-06 §7 criterion 3. sub alone is never accepted: the proxy's identity is paired with its issuer" do
     test "a principal mapped under another issuer is not the one served", %{conn: conn} do
       {:ok, elsewhere} = Principals.create_principal(%{role: "member"})
       viewer = a_subject()
@@ -27,7 +24,7 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
     end
   end
 
-  describe "the proxy is the only way identity arrives" do
+  describe "spec-06 §7 the proxy is the only way identity arrives" do
     setup do
       {:ok, principal} = Principals.create_principal(%{role: "member"})
       viewer = a_subject()
@@ -79,7 +76,7 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
     end
   end
 
-  describe "9. Whoever the provider admits is served as a Member on their first request" do
+  describe "spec-06 §7 criterion 9. Whoever the provider admits is served as a Member on their first request" do
     test "a cousin added to the household's team is let in without further admission", %{
       conn: conn
     } do
@@ -91,7 +88,7 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
     end
   end
 
-  describe "12. Onboarding needs evidence of host access and closes once an Administrator exists" do
+  describe "spec-06 §7 criterion 12. Onboarding needs evidence of host access and closes once an Administrator exists" do
     @describetag :no_actor
 
     test "the console's secret makes the claimant the first Administrator", %{conn: conn} do
@@ -147,7 +144,7 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
     end
   end
 
-  describe "13. The System principal cannot be reached through the proxy" do
+  describe "spec-06 §7 criterion 13. The System principal cannot be reached through the proxy" do
     @describetag :no_actor
 
     test "no identity names it, so a request claiming to be it is someone else", %{conn: conn} do
