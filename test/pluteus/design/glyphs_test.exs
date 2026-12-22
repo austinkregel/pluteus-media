@@ -1,20 +1,5 @@
 defmodule Pluteus.Design.GlyphsTest do
-  @moduledoc """
-  Annex A.8.4's construction and A.8.6's two hard separators, as far as either can be
-  checked without an eye.
-
-  A.8.5: "where no reduction preserves the meaning, the meaning changes", which is a
-  judgement. The tests check what can be checked from coordinates: that a radius sits on
-  the grid, that a drawing stays inside its box, that a dot is a zero-length segment rather
-  than a circle, and that the geometric fact A.8.6 rests each hard pair on holds at every
-  grid.
-
-  A.8.6 names those two pairs. *scan* against a document: both are a sheet, and the
-  scanner bar crossing **beyond** the sheet's edges is the whole separator. *audiobook*
-  against an ebook: both are an open book, and the arc rising **clear of** the book's
-  outer edge is the separator. A.8.6 also separates *music video* from *television
-  episode*, both a screen: the music video's has no stand, and its disk's hole stays open.
-  """
+  @moduledoc "The glyph constructions, checked from coordinates: radii on the grid, drawings inside their boxes, and the hard separators."
 
   use ExUnit.Case, async: true
 
@@ -25,9 +10,6 @@ defmodule Pluteus.Design.GlyphsTest do
 
   describe "A.8.4. Radii sit on the grid, and nothing else can reach a path" do
     test "a radius off the grid is snapped to it" do
-      # 0.375 at 24 and 0.25 at 20 and 16, which is about 1.5% of the box. A.8.4's figures
-      # — 1.875 and 2.25 for an outer rect, 0.375 to 0.75 for an interior feature — are all
-      # multiples of the 24 atom. A radius is snapped to the grid.
       assert Glyph.snap(2.2, 24) == 2.25
       assert Glyph.snap(1.9, 24) == 1.875
       assert Glyph.snap(0.4, 24) == 0.375
@@ -36,9 +18,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "every corner radius in a drawing is a multiple of its grid's atom" do
-      # Snapping happens inside the geometry, so this is the assertion that no drawing
-      # reaches a path by another route — a hand-written path string among the generated
-      # ones would fail here.
       for name <- Glyphs.names(),
           box <- @grids,
           {part, drawings} <- Glyphs.parts(name, box),
@@ -55,8 +34,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "a dot is a zero-length segment and no drawing uses a circle element" do
-      # A.8.4: a small circle has its interior swallowed by its own stroke and closes up,
-      # so the dot is `h.008v.008h-.008Z` under a round cap instead.
       assert Glyph.dot(4, 4) == "M4 4h.008v.008h-.008Z"
 
       for name <- Glyphs.names(), box <- @grids do
@@ -65,8 +42,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "an arc beyond half a turn sets the large-arc flag" do
-      # An arc command carries two endpoints and no span, so the flag is the only thing
-      # separating a 270-degree arc from the 90-degree one with the same ends.
       assert Glyph.wave(12, 12, 6, 1.5, 0.7854, 5.4978) =~ ~r/A[\d.]+ [\d.]+ 0 1 /
       refute Glyph.wave(12, 12, 6, 1.5, -0.5, 0.5) =~ ~r/A[\d.]+ [\d.]+ 0 1 /
 
@@ -75,7 +50,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "every forward shape winds the same way" do
-      # A shape wound against the rest adds where it should subtract: it fills a hole in.
       shapes = [
         Glyph.rect(4, 4, 12, 8, 1.5, 24),
         Glyph.circle(12, 12, 6, 24),
@@ -91,8 +65,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "a bar closes its own terminals, whichever way it runs" do
-      # A.8.4: a bar is "a closed shape with its terminals in the geometry, not a line
-      # with a round cap". That holds off the axes, where the shape is a stadium.
       for {x2, y2} <- [{12, 4}, {4, 12}, {12, 12}] do
         path = Glyph.bar(4, 4, x2, y2, 1.5, 24)
 
@@ -102,9 +74,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "a polygon opens on its first arc, not on a zero-length line" do
-      # The move already sits on the first tangent point. A line to where the pen is would
-      # be a zero-length segment, which under a round cap draws the dot A.8.4 reserves it
-      # for — a stray dot at one corner of every polygon.
       path = Glyph.plus(12, 12, 3, 1, 24)
 
       refute path =~ ~r/^M([\d.]+) ([\d.]+)L\1 \2/
@@ -120,8 +89,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the outline grid carries the round cap a dot needs" do
-      # A.8.4's dot is a zero-length segment, which renders as one stroke-width across
-      # under a round cap and as nothing without it.
       assert Glyphs.paths("integrity-overdue", 24) =~ ~s(stroke-linecap="round")
       assert Glyphs.paths("integrity-overdue", 24) =~ "h.008v.008h-.008Z"
     end
@@ -137,8 +104,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "no grid is a scaled copy of another" do
-      # A.8.5: repeats reduce in count and are respaced, and a construction serving only a
-      # refinement is deleted. No grid is a scaled copy of another.
       for name <- Glyphs.names() do
         shapes = Enum.map(@grids, fn box -> Glyphs.paths(name, box) end)
 
@@ -147,14 +112,9 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the disk drops its groove at 16 rather than shrinking it" do
-      # A.8.5: a construction serving only a refinement is deleted. At 16 the groove would be
-      # three quarters of a unit of hole between two filled regions. The centre hole
-      # identifies the disk and is kept at every grid.
       assert Keyword.has_key?(Glyphs.parts("music-recording", 24), :groove)
       refute Keyword.has_key?(Glyphs.parts("music-recording", 16), :groove)
 
-      # The hole is its own part at 24, or a knockout in the disk below it. The counts are
-      # of distinct radii.
       assert concentric("music-recording", 24) == 3
       assert concentric("music-recording", 20) == 4
       assert concentric("music-recording", 16) == 2
@@ -163,8 +123,6 @@ defmodule Pluteus.Design.GlyphsTest do
 
   describe "A.8.6. The separator each hard pair rests on" do
     test "the scanner bar crosses beyond the sheet at every grid" do
-      # A.8.6: the sheet keeps its folded corner at every grid and loses its text lines, so
-      # the bar is the entire signal.
       for box <- @grids do
         parts = Glyphs.parts("scan", box)
 
@@ -180,8 +138,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the sound arc rises clear of the book's outer edge at every grid" do
-      # A.8.6 puts the signal outside the silhouette. At 16 the pages become one knocked-out
-      # region.
       for box <- @grids do
         parts = Glyphs.parts("audiobook", box)
         {_left, book_right} = span(parts[:book], :x)
@@ -196,8 +152,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the music video's screen stands on nothing" do
-      # Against `tv`, which is a screen on a stand: nothing is drawn below the screen's
-      # bottom edge.
       for {box, bottom} <- [{24, 20.25}, {20, 17}, {16, 14}] do
         lowest =
           for {_part, shapes} <- Glyphs.parts("music-video", box),
@@ -211,8 +165,6 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the music video's disk keeps an open hole that grows as a share of the box" do
-      # At the filled grids the hole is a subpath wound against the disk, so it is open
-      # under the nonzero rule; at 24 it is a stroked ring of its own.
       assert [hole] = Glyphs.parts("music-video", 24)[:hole]
       assert radii(hole) |> Enum.uniq() == [1.5]
 
@@ -232,20 +184,13 @@ defmodule Pluteus.Design.GlyphsTest do
     end
 
     test "the arcs reduce in count at 16, where the pages become one region" do
-      # A.8.6 for this glyph, stated as counts: two arcs above 16 and one at it. Repeats
-      # reduce in count, not in weight.
       assert [_outer, _inner] = Glyphs.parts("audiobook", 24)[:arcs]
       assert [_outer, _inner] = Glyphs.parts("audiobook", 20)[:arcs]
       assert [_only] = Glyphs.parts("audiobook", 16)[:arcs]
     end
   end
 
-  # Which way a closed path runs, from the signed area of the polygon its endpoints
-  # describe. The y axis points down, so a positive area is clockwise on screen.
-  #
-  # A circle is two half arcs and has no polygon to measure, so its direction comes from
-  # the sweep flag instead, where 1 is the direction of increasing angle and so clockwise.
-  defp winding(data) do
+    defp winding(data) do
     points = data |> endpoints() |> Enum.uniq()
 
     if Enum.count_until(points, 3) < 3 do
@@ -270,8 +215,6 @@ defmodule Pluteus.Design.GlyphsTest do
     drawings |> Enum.flat_map(&endpoints/1) |> Enum.map(&elem(&1, 0)) |> Enum.min_max()
   end
 
-  # Concentric circles in one glyph, counted by distinct arc radius — which is what the
-  # disk's construction is: a filled circle with rings knocked out of it.
   defp concentric(name, box) do
     for {_part, drawings} <- Glyphs.parts(name, box), data <- drawings, radius <- radii(data) do
       radius
@@ -280,8 +223,6 @@ defmodule Pluteus.Design.GlyphsTest do
     |> length()
   end
 
-  # Every point a path's pen lands on. An arc may bulge slightly past its endpoints, so this
-  # bounds the vertices, not the rendered shape.
   defp endpoints(data) do
     data
     |> tokens()
@@ -308,8 +249,6 @@ defmodule Pluteus.Design.GlyphsTest do
     |> elem(0)
   end
 
-  # An arc's radii are its first two arguments, and this geometry only ever draws circular
-  # arcs, so the two agree and one of them is the radius.
   defp radii(data) do
     for {"A", [rx, _ry | _rest]} <- tokens(data), do: rx
   end
