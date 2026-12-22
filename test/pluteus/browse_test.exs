@@ -1,13 +1,5 @@
 defmodule Pluteus.BrowseTest do
-  @moduledoc """
-  What a render of a browse surface costs.
-
-  §9.3 requires every facet value's count be recomputed on every render, so the number of
-  queries a render makes is asserted directly.
-
-  Not async: the repo's telemetry is process-wide, so a test running beside this would
-  put its own queries in the stream being counted.
-  """
+  @moduledoc "What a render of a browse surface costs, in queries."
 
   use Pluteus.DataCase, async: false
 
@@ -39,23 +31,12 @@ defmodule Pluteus.BrowseTest do
     end
 
     test "a render makes no more queries than the bound", %{principal: principal} do
-      # A render queries the entries, their names, what each of them is, what
-      # carries it and at what shape, what it is held as, how much
-      # it gathers, who it credits and the cover it wears, the query's total and the whole
-      # catalogue's, the bytes it takes and when the first of it arrived, how many of it
-      # nothing credits, a distribution per narrowable axis, this principal's own looking
-      # and the works it names, the overdue holdings, the undated ones, the unkinded ones
-      # and the undecided pairs. Resolving a set of names is bounded in three; the page
-      # resolves two, the entries and the agents they credit.
-      #
-      # The bound is thirty. An axis costs one query however many values it offers, and a
-      # row costs none.
       holdings(5, "photograph")
 
       assert cost(principal) <= 30, "a render now costs #{cost(principal)} queries"
     end
 
-    test "the cost does not grow with how many values a facet offers",
+    test "§9.3 the cost does not grow with how many values a facet offers",
          %{principal: principal} do
       holdings(2, "photograph")
       one_value = cost(principal)
@@ -87,8 +68,6 @@ defmodule Pluteus.BrowseTest do
       bare = cost(principal)
       narrowed = cost(principal, 60, %{"category" => "photograph"})
 
-      # A narrowing adds the axis's own count of what is currently held, and nothing
-      # that grows: one more query, whatever is being narrowed by.
       assert narrowed - bare <= 1,
              "narrowing cost #{narrowed - bare} extra queries"
     end
@@ -103,9 +82,7 @@ defmodule Pluteus.BrowseTest do
       assert many == one, "Continue cost #{one} queries for one entry and #{many} for eleven"
     end
 
-    test "a search costs the same however many holdings it reaches", %{principal: principal} do
-      # Every result is ordered before the page is taken, since §6.4 orders by a name only
-      # resolution decides; resolution over a set is bounded, so the count holds anyway.
+    test "§6.4 a search costs the same however many holdings it reaches", %{principal: principal} do
       holdings(3, "photograph")
       few = searched_cost(principal, "photograph")
 
@@ -141,10 +118,7 @@ defmodule Pluteus.BrowseTest do
       assert surface.query == %{query | principal_id: principal.id, profile: %Profile{}}
     end
 
-    # §14.3 makes a mode selecting on consumption one principal's own, and the surface is
-    # what every count is taken against, so whose it is travels with the query rather
-    # than beside it.
-    test "the surface names whose query it is", %{principal: principal} do
+    test "§14.3 the surface names whose query it is", %{principal: principal} do
       {:ok, query} = Query.parse("continue", %{})
 
       assert Browse.surface(query, principal.id, %Profile{}).query.principal_id ==
@@ -170,7 +144,6 @@ defmodule Pluteus.BrowseTest do
     queries_during(fn -> Browse.surface(query, principal.id, %Profile{}) end) |> length()
   end
 
-  # Films left part way through.
   defp left_off(principal, count) do
     for number <- 1..count do
       %{work: film, device: device} = resumable_work!(principal.id, "Film #{number}")
