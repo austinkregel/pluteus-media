@@ -1,11 +1,5 @@
 defmodule Pluteus.Catalog.ConformanceTest do
-  @moduledoc """
-  Behavioural conformance with spec-01 §15.
-
-  Each `describe` block states one numbered criterion verbatim. A failure here
-  means the implementation has stopped conforming, not that a test needs
-  adjusting.
-  """
+  @moduledoc "Behavioural conformance for the catalog's numbered criteria."
 
   use Pluteus.DataCase, async: true
 
@@ -239,10 +233,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     test "deleting a work's last expression leaves the work standing" do
       {:ok, %{work: work, expression: expression}} = Catalog.create_work("Odyssey")
 
-      # Discharges the creation-time check before anything is removed. Without
-      # it the sandbox would hold the creation and the deletion in one
-      # transaction, and the obligation would be evaluated against a state that
-      # never exists at any real commit.
       Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
 
       Repo.delete_all(from e in Embodiment, where: e.expression_id == ^expression.id)
@@ -398,9 +388,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     test "the choice does not depend on the order the names arrive in" do
       {:ok, work} = one_work()
 
-      # Every preference ties, so only the identifier separates them. A database
-      # gives no ordering guarantee without ORDER BY, so the selection must not
-      # inherit one.
       nomens =
         for string <- ~w(Alpha Beta Gamma Delta) do
           {:ok, nomen} = Catalog.create_nomen(%{res_id: work.id, nomen_string: string})
@@ -902,7 +889,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
       assert position.position == 1_820_000
       assert Events.resume_position(ada.id, resumable.work.id).position == 1_820_000
 
-      # Each sees only their own, though the res and the moment are shared.
       assert [theirs] = Events.resumable(bo.id)
       assert theirs.position == 640_000
     end
@@ -1390,7 +1376,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
   end
 
   describe "34. A local row and a later release's seed for one concept both persist and link" do
-    test "the household's own row survives the release that ships a seed for the same place" do
+    test "§7.5 the household's own row survives the release that ships a seed for the same place" do
       %{local: local, seeded: seeded} = a_place_the_household_named_first()
 
       assert Catalog.get_res(local.id)
@@ -1545,11 +1531,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     end
   end
 
-  # 39. A nomen whose language is unknown is distinguishable from one whose
-  # language is absent, and neither is reported as the other; resolution treats
-  # both as carrying no language.
-  #
-  # ExUnit bounds a test's computed name, which includes its describe, at 255 characters.
   describe "39. Unknown and absent are distinguishable, and neither is reported as the other" do
     test "a language, an absence and an unknown are three different things" do
       {:ok, %{work: work}} = Catalog.create_work("The Dig")
@@ -1605,10 +1586,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
       assert reported.(absent.id) == %{"state" => "known_absent"}
     end
 
-    test "resolution treats both as carrying no language" do
-      # [spec-10] §6.1's fourth clause prefers an untagged name over one in a
-      # language the profile did not ask for. An unknown language is untagged for
-      # that purpose.
+    test "spec-10 §6.1 resolution treats both as carrying no language" do
       german = a_nomen("Das Grabungsfeld", language: "de")
       unknown = a_nomen("Sutton Hoo", language_unknown: true)
       absent = a_nomen("SH-1939")
@@ -1617,9 +1595,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
       assert Resolution.choose([german, absent], %Profile{language: "en"}) == absent
     end
 
-    test "an unknown language never satisfies a language range" do
-      # §6.1's second clause: where anything matches the range, only matches are
-      # candidates. A name whose language is unknown is not a match (§7.2).
+    test "spec-10 §6.1 an unknown language never satisfies a language range" do
       unknown = a_nomen("Sutton Hoo", language_unknown: true)
       english = a_nomen("The Dig", language: "en")
 
@@ -1629,7 +1605,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
   end
 
   describe "40. Two devices reporting different positions produce two positions" do
-    test "each names its device, unit, reporting time, session sequence and playing flag" do
+    test "§11.4 each names its device, unit, reporting time, session sequence and playing flag" do
       %{principal: principal} = a_household_member()
 
       resumable = ConsumptionFixtures.resumable_work!(principal.id)
@@ -1653,8 +1629,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
         playing: true
       )
 
-      # Two devices holding different positions for one principal and one res is
-      # the ordinary case, not the error case (§11.4).
       assert [_, _] = positions = Events.positions_for(principal.id, resumable.work.id)
 
       for position <- positions do
@@ -1691,12 +1665,11 @@ defmodule Pluteus.Catalog.ConformanceTest do
       assert by_device[television.id] == 1_500_000
     end
 
-    test "a position above the ceiling is not kept, and the res is recorded as consumed" do
+    test "§11.3 a position above the ceiling is not kept, and the res is recorded as consumed" do
       %{principal: principal} = a_household_member()
 
       resumable = ConsumptionFixtures.resumable_work!(principal.id)
 
-      # spec-01 §11.3: *completed* is established by the deployment, not reported by a client.
       assert {:discarded, :consumed} =
                ConsumptionFixtures.report(
                  principal.id,
@@ -1709,15 +1682,12 @@ defmodule Pluteus.Catalog.ConformanceTest do
       assert Events.play_count(principal.id, resumable.work.id, "completed") == 1
     end
 
-    test "the whole extent is the catalog's, so a session cannot decide what finished" do
+    test "§13.2 the whole extent is the catalog's, so a session cannot decide what finished" do
       %{principal: principal} = a_household_member()
 
       resumable = ConsumptionFixtures.resumable_work!(principal.id)
       whole = Addressing.get_extent(resumable.work.id, :millisecond).magnitude
 
-      # §13.2's ceiling is measured against §8.4's recorded figure. Shortening it
-      # in the catalog turns a position that was kept into one that finishes the
-      # res, and nothing a session sends can do that.
       assert {:ok, _} =
                ConsumptionFixtures.report(
                  principal.id,
@@ -1737,7 +1707,7 @@ defmodule Pluteus.Catalog.ConformanceTest do
                )
     end
 
-    test "a res whose extent nobody recorded keeps no position" do
+    test "§13.2 a res whose extent nobody recorded keeps no position" do
       %{principal: principal} = a_household_member()
 
       {:ok, catalogued} = Catalog.create_work("An Unmeasured Film")
@@ -1747,10 +1717,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
 
       device = PrincipalFixtures.a_device(principal.id, "a television")
 
-      # §13.2's floor and ceiling have nothing to be measured against, so the report is
-      # discarded and said to be. Raising instead would take down any surface that
-      # reported one, for a holding the catalog admits: §8.4's figure is recorded where a
-      # probe reads one and left where it does not.
       assert {:discarded, :unmeasured} =
                ConsumptionFixtures.report(principal.id, catalogued.work.id, device.id, 900_000)
 
@@ -1758,8 +1724,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     end
   end
 
-  # An artist one principal follows: named, credited on a work it created, and
-  # both starred and rated.
   defp a_followed_artist do
     {:ok, %{res: artist}} =
       Catalog.create_named_res(:artist, %{
@@ -1798,8 +1762,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     %{artist: artist, work: work, principal: principal}
   end
 
-  # A person with a login, the work they were watching, and the provider that
-  # knows them.
   defp a_household_member do
     {:ok, person} = Catalog.create_res(%{kind: :person})
     {:ok, principal} = Principals.create_principal(%{role: "member", person_id: person.id})
@@ -1820,8 +1782,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     %{person: person, principal: principal}
   end
 
-  # The household named a place before any release shipped a seed for it. §7.5
-  # leaves both rows standing.
   defp a_place_the_household_named_first do
     {:ok, local} = Catalog.create_res(%{kind: :place})
 
@@ -1844,7 +1804,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     %{local: local, seeded: seeded}
   end
 
-  # A film: one work, one expression, one manifestation embodying it.
   defp a_film do
     {:ok, %{work: work, expression: expression, manifestation: manifestation}} =
       Catalog.create_work("The Dig")
@@ -1852,7 +1811,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     %{work: work, expression: expression, manifestation: manifestation}
   end
 
-  # `choose/2` is pure: resolution's language step is exercised over structs.
   defp a_nomen(string, attrs \\ []) do
     struct!(
       %Nomen{id: UUIDv7.generate(), nomen_string: string, provenance: :local},
@@ -1872,7 +1830,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     }
   end
 
-  # Bypasses the changeset: the database's refusal is what is tested.
   defp insert_address_directly(target_id, target_kind, selector) do
     {:ok, res} = Catalog.create_res(%{kind: :address})
     now = DateTime.utc_now()
@@ -1898,8 +1855,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     |> Enum.sort()
   end
 
-  # A scanned letter whose bytes are really in primary storage, under a location
-  # no other test writes to.
   defp a_letter_on_disk do
     {:ok, %{work: work, manifestation: manifestation}} =
       Catalog.create_work("Letter from Ada, 12 April 1943")
@@ -1932,7 +1887,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     Repo.all(from a in Asset, where: a.id in ^ids, select: a.id)
   end
 
-  # One stored file, with everything spec-03 §3.2 requires recorded about it.
   defp a_stored_scan(overrides \\ %{}) do
     %{digital_item: digital_item} = a_scanned_letter()
 
@@ -1942,7 +1896,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     asset
   end
 
-  # A lossless original and the standardized master made from it.
   defp an_original_and_its_master do
     acquired = a_stored_scan()
 
@@ -1958,11 +1911,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
 
   defp days_ago(days), do: DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)
 
-  # What spec-03 §3.2 requires an asset to record, for a scan of a letter.
-  #
-  # The bytes are really written, since an asset's size, digest and format are
-  # read from them. A location given in `overrides` supplies the file name; the
-  # directory is always fresh.
   defp a_scan(overrides \\ %{}) do
     {requested, overrides} = Map.pop(overrides, :location, "letters/1943-04-12.tiff")
     file_name = Path.basename(requested)
@@ -1979,7 +1927,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     )
   end
 
-  # A scan of a physical letter: one manifestation, one file carrying it.
   defp a_scanned_letter do
     {:ok, %{manifestation: manifestation}} =
       Catalog.create_work("Letter from Ada, 12 April 1943")
@@ -1990,7 +1937,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     %{manifestation: manifestation, digital_item: digital_item}
   end
 
-  # An album aggregating one track's expression, with the track's file.
   defp an_album_track do
     {:ok, %{expression: album_expression}} = Catalog.create_work("Kind of Blue")
 
@@ -2020,8 +1966,6 @@ defmodule Pluteus.Catalog.ConformanceTest do
     {:ok, work}
   end
 
-  # A res the constructors have not named, for tests that need the whole set of
-  # names a res carries to be the one they wrote.
   defp an_unnamed_res do
     {:ok, res} = Catalog.create_res(%{kind: :work})
     {:ok, res}
