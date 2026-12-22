@@ -284,7 +284,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   end
 
   # The finder: each offer raises the pair and opens its card on the findings surface,
-  # where which name the one agent keeps is decided. Nothing is joined from here.
+  # where which name the one agent keeps is decided.
   attr :same_agent, :map, required: true
   attr :name, :string, required: true
   attr :noun, :string, required: true
@@ -297,9 +297,8 @@ defmodule PluteusWeb.Surfaces.Agent do
       change="same-agent-find"
       choose="same-agent-raise"
       cancel={JS.push("same-agent") |> JS.focus(to: "#agent-same")}
-      looking="Looking for who is known by that…"
-      offered="Who is known by that"
-      explained={"Choosing one raises the pair on Findings, where you decide which name the one #{@noun} keeps. Nothing is joined from here."}
+      looking="Searching…"
+      offered="Matches"
     >
       <:question>Which {@noun} is the same as <bdi>{@name}</bdi>?</:question>
     </Finder.finder>
@@ -595,7 +594,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           ]}
         >
           <span>Other groups held</span>
-          <span>· no artist yet narrowed to a group</span>
+          <span>· not narrowed to a person or group</span>
         </span>
       </div>
     </section>
@@ -634,7 +633,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       >
         <p class="text-body-sm text-on-surface-muted">
           <span dir="auto" class="text-on-surface-strong">
-            {note.by || "Someone with no name of their own"}
+            {note.by || "A principal with no person"}
           </span>
           · {Calendar.strftime(note.at, "%-d %B %Y")} · written by a person
         </p>
