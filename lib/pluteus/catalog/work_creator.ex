@@ -1,11 +1,5 @@
 defmodule Pluteus.Catalog.WorkCreator do
-  @moduledoc """
-  LRM-R5, WORK was created by AGENT, many to many.
-
-  The creator is an agent, not a principal. The author of a scanned letter and
-  the household that shot a home video are ordinary creators, and neither will
-  ever authenticate (spec-06 §3.4).
-  """
+  @moduledoc "A work's creator, an agent, many to many."
 
   use Ecto.Schema
 
