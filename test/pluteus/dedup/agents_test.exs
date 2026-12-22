@@ -37,7 +37,7 @@ defmodule Pluteus.Dedup.AgentsTest do
 
       named_work = credited("Good Apollo", "Coheed & Cambria", nil)
 
-      both =credited("The Second Stage Turbine Blade", "Coheed and Cambria", @identified)
+      both = credited("The Second Stage Turbine Blade", "Coheed and Cambria", @identified)
       Credits.record({:work, both}, :artist, [{"Coheed & Cambria", nil}])
 
       kept = Credits.artist_for("Coheed and Cambria", @identified).id
