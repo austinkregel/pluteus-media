@@ -1,13 +1,5 @@
 defmodule Pluteus.Catalog.DigitalItem do
-  @moduledoc """
-  A file, or package of files, carrying a manifestation's content.
-
-  LRM's `item` is entirely physical, so a downloaded file has no LRM form. §5.2 places a
-  digital item between manifestation and item.
-
-  It states what the household holds. Whether any bytes still exist is a
-  separate question, answered by `Pluteus.Catalog.Asset`.
-  """
+  @moduledoc "A file, or package of files, carrying a manifestation's content."
 
   use Ecto.Schema
 
