@@ -1,19 +1,5 @@
 defmodule PluteusWeb.Deciding do
-  @moduledoc """
-  Deciding what a pair of holdings is, wherever the pair is shown (spec-03 §8.3, [spec-10]
-  §15.4): the levels, each said in the words of what the two are and described by what
-  deciding it would do, the name that survives, and the decision itself.
-
-  The same control is shown wherever a pair is shown (§15.4). What else happens in the
-  transaction is passed in by the caller; the findings surface clears the report of an
-  equation it replaces.
-
-  A pair nobody has decided opens with nothing chosen. A decided pair opens on its own
-  decision. "Not the same" is offered beside the levels.
-
-  A pair of agents has one level, which the panel states. It opens on the first name
-  whose record may be kept; keeping some records is refused (`Pluteus.Dedup.Agents`).
-  """
+  @moduledoc "Deciding what a pair of holdings is, wherever the pair is shown."
 
   use PluteusWeb, :html
 
@@ -29,11 +15,7 @@ defmodule PluteusWeb.Deciding do
   @typedoc "What is chosen in an open panel, and what each level would do with that name kept."
   @type state :: %{kept: Ecto.UUID.t(), level: Dedup.level() | :distinct | nil, levels: [map()]}
 
-  @doc """
-  Opens the panel on a pair. The first half is offered as the name kept. A pair of
-  agents opens on the first half whose level says something. A decided pair opens on
-  its own decision.
-  """
+  @doc "Opens the panel on a pair, with the name kept and the level chosen."
   @spec open(map(), Ecto.UUID.t()) :: state()
   def open(%{kind: :agents} = card, principal_id) do
     offered =
@@ -55,10 +37,7 @@ defmodule PluteusWeb.Deciding do
     }
   end
 
-  @doc """
-  Updates the panel after a change to the chosen level or the kept name. The levels are
-  recomputed only when the kept name changes.
-  """
+  @doc "Updates the panel after a change to the chosen level or the kept name."
   @spec changed(state(), map(), map(), Ecto.UUID.t()) :: state()
   def changed(state, card, params, principal_id) do
     kept = Map.get(params, "kept", state.kept)
@@ -71,11 +50,7 @@ defmodule PluteusWeb.Deciding do
     %{state | kept: kept, level: level, levels: levels}
   end
 
-  @doc """
-  Reads the level named by the form against the levels offered. No atom is created from
-  it. `"distinct"` is accepted only for a decided pair. Any other value that is not
-  offered raises.
-  """
+  @doc "Reads the level named by the form against the levels offered."
   @spec level!(String.t() | nil, map()) :: Dedup.level() | :distinct | nil
   def level!(nil, _card), do: nil
 
@@ -88,10 +63,7 @@ defmodule PluteusWeb.Deciding do
       raise ArgumentError, "#{inspect(level)} is not a level this surface offers"
   end
 
-  @doc """
-  Decides the pair as the person chose, attributed to them, in one transaction with
-  `also`. Returns `{:error, :decided_meanwhile}` when someone decided the pair first.
-  """
+  @doc "Decides the pair as the person chose, in one transaction with `also`."
   @spec decide(map(), map(), Ecto.UUID.t(), (-> term())) ::
           {:ok, map()} | {:error, :decided_meanwhile}
   def decide(card, params, principal_id, also \\ fn -> :ok end) do
@@ -111,9 +83,7 @@ defmodule PluteusWeb.Deciding do
     end
   end
 
-  @doc """
-  Decides a pair nobody has decided as distinct.
-  """
+  @doc "Decides a pair nobody has decided as distinct."
   @spec distinct(map(), Ecto.UUID.t()) :: {:ok, map()} | {:error, :decided_meanwhile}
   def distinct(%{candidate: %Candidate{decision: nil}} = card, principal_id) do
     Actor.as(principal_id, fn -> Dedup.decide(card.id, :distinct, principal_id) end)
@@ -143,7 +113,6 @@ defmodule PluteusWeb.Deciding do
   defp decision(_decided, id, level, {kept, _other}, principal),
     do: Dedup.redecide(id, level, principal, kept: kept.id)
 
-  # Says what a decision did, and where to look.
   defp notice(%{kind: :agents} = card, :distinct, nil) do
     [left, right] = card.halves
 
@@ -173,7 +142,6 @@ defmodule PluteusWeb.Deciding do
   defp notice(card, level, {kept, other}) do
     noun = Pairs.noun(card, level)
 
-    # The kept half's own work is the one the decision leaves standing.
     survivor = kept.own_work_id
 
     %{
@@ -187,9 +155,7 @@ defmodule PluteusWeb.Deciding do
   attr :deciding, :map, required: true
   attr :principal_name, :string, required: true
 
-  @doc """
-  The levels and the name that survives, in one form.
-  """
+  @doc "The levels and the name that survives, in one form."
   def panel(%{card: %{kind: :agents}} = assigns) do
     [level] = assigns.deciding.levels
 
