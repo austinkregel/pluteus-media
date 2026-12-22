@@ -287,7 +287,7 @@ defmodule PluteusWeb.PresentationTest do
     end
   end
 
-  describe "spec-10 criterion 27. A request by arbitrary dimensions is refused" do
+  describe "spec-07 criterion 25 spec-10 criterion 27. A request by arbitrary dimensions is refused" do
     test "every spelling of a dimension is refused, whatever profile it names",
          %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
@@ -329,7 +329,7 @@ defmodule PluteusWeb.PresentationTest do
       assert response_content_type(conn, :jpeg)
     end
 
-    test "a profile outside the closed set is refused, and the set is named",
+    test "spec-10 §11.1 a profile outside the closed set is refused, and the set is named",
          %{conn: conn, inbox: inbox} do
       {_photo, manifestation} = a_photograph(inbox)
 
@@ -632,7 +632,7 @@ defmodule PluteusWeb.PresentationTest do
     end
   end
 
-  describe "serving reorders the eviction queue" do
+  describe "spec-10 §11.6 serving reorders the eviction queue" do
     test "a served artefact moves to the back", %{conn: conn, inbox: inbox} do
       {photo, manifestation} = a_photograph(inbox)
       source = Normalize.master_of(photo.digital_item_id)
