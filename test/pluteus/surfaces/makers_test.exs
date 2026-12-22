@@ -1,9 +1,5 @@
 defmodule Pluteus.Surfaces.MakersTest do
-  @moduledoc """
-  How a category's maker is named for several holdings at once ([spec-10] §15.2, §8.5):
-  in a credit role the catalogue holds, and in the household's words, so a selection of
-  letters is asked whose hand they are in and a selection of songs whose they are.
-  """
+  @moduledoc "How a category's maker is named for several holdings at once, in a credit role and in the household's words."
 
   use ExUnit.Case, async: true
 
