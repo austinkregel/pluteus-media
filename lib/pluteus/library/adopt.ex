@@ -1,39 +1,5 @@
 defmodule Pluteus.Library.Adopt do
-  @moduledoc """
-  The pass that adopts files where they lie in the library roots ([spec-04] §4.8), and
-  follows what the tools maintaining them change (§4.9).
-
-  Each mounted root is walked by the inbox's own rules (§4.1): what the registry
-  ignores, a symbolic link and anything that is not a regular file is held back. What
-  the walk finds is compared with what was recorded of the roots, in this order:
-
-    1. A file at a recorded path with its recorded size and modification time is the
-       file adopted there: one nothing has decided yet is looked at again, and one
-       recorded as gone has come back. A settled file there with a different size or
-       modification time has replaced it, and the path is released to the new file.
-    2. A settled file at a path nothing records, whose size is that of a recorded file
-       whose path is now empty, is measured: with that file's digest too, it is that
-       file, moved, and its record and asset follow it. Otherwise it is adopted with
-       the digest just read.
-    3. Every other settled file at a path nothing records is adopted: measured where it
-       lies — its size, its digest and its modification time — recorded with its root,
-       and examined where it lies, identified (§5) and its category decided from the
-       evidence around it (§6.3), the path among it. One nothing decides stays
-       undecided, as a finding, and is looked at on every pass, so a document put
-       beside it, or the tool maintaining the root filing it somewhere that says what it
-       is, is what answers it.
-    4. Once every file that could be a moved one has settled and been measured, a
-       recorded file at no path is gone: a placed one is recorded as missing, with a
-       finding, and its holding stays; one not yet placed is released.
-
-  Nothing here moves, copies, writes or removes anything in a root. Placement,
-  normalization and analysis then take an adopted file as they take one from the
-  inbox.
-
-  A root whose sentinel is absent is not walked, and nothing recorded of it is taken
-  for gone. Every other root is, and the pass then raises naming each one it could not
-  read, so a share that is late fails the job loudly and holds nothing else back.
-  """
+  @moduledoc "The pass that adopts files where they lie in the library roots, and follows what moves them."
 
   import Ecto.Query, only: [from: 2]
 
@@ -54,20 +20,7 @@ defmodule Pluteus.Library.Adopt do
 
   @removed "library_file_removed"
 
-  @doc """
-  One pass over every configured root.
-
-  Options:
-
-    * `:now` — the moment of the pass, against which settling is measured.
-    * `:settle_seconds` — how long a file must be seen unchanged.
-    * `:budget_seconds` — how long the pass may spend reading files; a settled file
-      reached after it is `:deferred` to the next pass, and a pass that defers one
-      that could be a moved file records nothing as gone.
-
-  Returns, per root walked, what the pass did with every file it found, what it held
-  back, and what it found gone.
-  """
+  @doc "One pass over every configured root, reporting what it did with each file."
   @spec pass(keyword()) :: %{String.t() => map()}
   def pass(opts \\ []) do
     settle =
@@ -118,8 +71,6 @@ defmodule Pluteus.Library.Adopt do
     walked
   end
 
-  # 1. A file at a recorded path is the file recorded there, or has replaced it, in which
-  # case the path is released and what is there now is a file nothing records.
   defp at_recorded_paths(pass, found), do: Enum.reduce(found, pass, &at_recorded_path/2)
 
   defp at_recorded_path({root, relative, stat} = file, pass) do
@@ -149,9 +100,6 @@ defmodule Pluteus.Library.Adopt do
     }
   end
 
-  # A file renamed is found at its new path before it has been seen there long enough to
-  # settle, and one copied across shares reaches its full size before it settles. Until it
-  # has, whether it is a missing file moved is not yet known, and nothing is taken for gone.
   defp settle_unrecorded(pass) do
     {settled, unsettled} =
       pass.unrecorded
@@ -173,8 +121,6 @@ defmodule Pluteus.Library.Adopt do
 
   defp gone_sizes(pass), do: MapSet.new(pass.gone, & &1.size)
 
-  # 2. A settled file the size of a recorded file at no path is read before anything is
-  # adopted or taken for gone: with that file's digest too, it is that file, moved.
   defp measure_possible_moves(pass) do
     sizes = gone_sizes(pass)
     {could_have_moved, others} = Enum.split_with(pass.settled, &(elem(&1, 2).size in sizes))
@@ -209,8 +155,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # 3. Every other settled file is adopted as it is reached, while the pass is within its
-  # budget.
   defp adopt_the_rest(pass) do
     Enum.reduce(pass.settled, pass, fn {root, relative, stat}, pass ->
       outcome = if over?(pass.deadline), do: :deferred, else: adopt(root, relative, stat)
@@ -240,18 +184,12 @@ defmodule Pluteus.Library.Adopt do
 
   defp over?(deadline), do: System.monotonic_time(:second) >= deadline
 
-  # The acquisition of each path the mounted roots hold a file at, as recorded: one whose
-  # file has not been replaced since (§4.9), whether or not the file is still there.
   defp recorded(names) do
     from(a in Acquisition, where: a.root in ^names and is_nil(a.inbox_released_at))
     |> Repo.all()
     |> Map.new(&{{&1.root, &1.inbox_path}, &1})
   end
 
-  # --- A file at a recorded path ----------------------------------------------------
-
-  # The file adopted there, with the size and modification time recorded. One recorded as
-  # gone has come back; one nothing decided yet is looked at again.
   defp recorded_file(root, _relative, stat, %Acquisition{} = acquisition, _now, _settle)
        when stat.size == acquisition.size and stat.mtime == acquisition.mtime do
     cond do
@@ -262,8 +200,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # A different file at the path, once it has settled: the tool maintaining the root put a
-  # new file where the recorded one was.
   defp recorded_file(root, relative, stat, %Acquisition{} = acquisition, now, settle) do
     if settled?(root, relative, stat, now, settle) do
       replace(acquisition, now)
@@ -282,11 +218,6 @@ defmodule Pluteus.Library.Adopt do
     :returned
   end
 
-  # §4.9: the asset recorded at the path is recycled before the new file is placed, with
-  # what was derived from it, and its holding is recorded as having lost its file. What
-  # playing the old file through found is about bytes the path no longer holds, and the new
-  # file is played through itself (§5.4). A file not yet placed has no holding, and what was
-  # found about it is about a file now gone.
   defp replace(%Acquisition{state: :placed} = acquisition, now) do
     system = Principals.system!().id
 
@@ -300,8 +231,6 @@ defmodule Pluteus.Library.Adopt do
 
   defp replace(%Acquisition{} = acquisition, now), do: release(acquisition, now)
 
-  # A crash while examining a file is a finding against it, and the file is left alone
-  # until a person clears it, as the inbox leaves one (§9).
   defp held_back?(acquisition) do
     Repo.exists?(
       from f in Finding,
@@ -333,8 +262,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # --- A file at a path nothing records ------------------------------------------
-
   defp adopt(root, relative, stat) do
     case measure(root, relative, stat) do
       {:ok, measured} -> record(root, relative, measured)
@@ -342,8 +269,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # Read where it lies. A file that changed while it was being read is not the file the
-  # digest is of, and waits for the next pass to settle again.
   defp measure(root, relative, stat) do
     source = Path.join(root.path, relative)
 
@@ -363,7 +288,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # §4.8: recorded, then examined where it lies.
   defp record(root, relative, measured) do
     acquisition =
       %{
@@ -381,16 +305,12 @@ defmodule Pluteus.Library.Adopt do
 
     forget_sighting(root, relative)
 
-    # spec-01 §11.1's "a file arriving", as the inbox announces one: the household's
-    # library gained a file, whether or not anything yet says what it is.
     {:ok, _event} =
       PlatformEvents.record("acquired", {:acquisition, acquisition.id}, Principals.system!().id)
 
     {:adopted, examine(root, acquisition)}
   end
 
-  # §4.9: the same bytes at another path, in this root or another. The record and the
-  # asset follow the file, and nothing else about it changes.
   defp move(acquisition, root, relative, measured) do
     from = acquisition.location
 
@@ -417,9 +337,6 @@ defmodule Pluteus.Library.Adopt do
   defp forget_sighting(root, relative),
     do: Repo.delete_all(from s in Sighting, where: s.root == ^root.name and s.path == ^relative)
 
-  # A file that cannot be read has no digest to record and so no acquisition. It is a
-  # finding against where it lies, one while it stays unreadable, and the next pass reads
-  # it again.
   defp unreadable(location, reason) do
     open? =
       Repo.exists?(from f in Finding, where: f.location == ^location and is_nil(f.cleared_at))
@@ -437,10 +354,6 @@ defmodule Pluteus.Library.Adopt do
     :unreadable
   end
 
-  # --- A recorded file at no path ---------------------------------------------------
-
-  # §4.9: a placed file's holding stays, recorded as having lost its file, once. One not
-  # yet placed leaves nothing in the catalog.
   defp gone(%Acquisition{state: :placed, missing_since: nil} = acquisition, now) do
     Repo.transaction(fn ->
       acquisition |> Acquisition.missing_changeset(now) |> Repo.update!()
@@ -483,9 +396,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # What the pass established answers what was found about the file: it came back, it
-  # turned up elsewhere, or it is gone before anything was made of it. Answered by the
-  # deployment, which is who found it out.
   defp resolve(acquisition, kinds) do
     open =
       from f in Finding,
@@ -502,8 +412,6 @@ defmodule Pluteus.Library.Adopt do
 
     :ok
   end
-
-  # --- Examination ------------------------------------------------------------------
 
   defp examine(root, acquisition) do
     Ingest.isolated(:acquire, %{acquisition_id: acquisition.id}, fn ->
@@ -538,9 +446,6 @@ defmodule Pluteus.Library.Adopt do
     end
   end
 
-  # What a previous pass read from the same file, where there was one: the file has the
-  # size and modification time it was measured with, so what its bytes are has not
-  # changed, and what is looked at again is the evidence around it.
   defp read_bytes(%Acquisition{format: format} = acquisition) when is_binary(format),
     do: {:ok, Map.take(acquisition, Acquisition.read_fields())}
 
