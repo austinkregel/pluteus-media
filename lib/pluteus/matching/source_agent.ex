@@ -1,8 +1,5 @@
 defmodule Pluteus.Matching.SourceAgent do
-  @moduledoc """
-  The collective agent a source is (spec-05 §3.1), found again by the name the registry
-  gives the source.
-  """
+  @moduledoc "The collective agent a source is, found by the source's registry name."
 
   use Ecto.Schema
 
