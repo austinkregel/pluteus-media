@@ -1,21 +1,9 @@
 defmodule Pluteus.Ingest.Registry do
-  @moduledoc """
-  The vocabularies ingest decides by (spec-01 §17): names an inbox never
-  acquires, companion patterns, codec and format essence, the containers that
-  hold a still image, category defaults, and the standard format per broad
-  class.
-
-  They are seed data, not specification, and ship as a file under `priv` that a
-  release replaces. The file is read once and held for the life of the node.
-  """
+  @moduledoc "The vocabularies ingest decides by."
 
   @key {__MODULE__, :registry}
 
-  @doc """
-  Whether a path relative to the inbox names something that is never a holding:
-  operating-system metadata, a download still in progress, or anything inside a
-  directory that holds only such things.
-  """
+  @doc "Whether a path relative to the inbox names something that is never a holding."
   @spec ignored?(String.t()) :: boolean()
   def ignored?(relative_path) do
     %{"names" => names, "prefixes" => prefixes, "suffixes" => suffixes, "directories" => dirs} =
@@ -28,22 +16,7 @@ defmodule Pluteus.Ingest.Registry do
       String.starts_with?(file_name, prefixes) or String.ends_with?(file_name, suffixes)
   end
 
-  @doc """
-  The companion kind a file name matches, or nil (spec-04 §4.6).
-
-  A pattern matches by extension, optionally narrowed to a set of base names,
-  or by the whole file name: a dot file such as `.plexmatch` has no extension
-  to match on.
-
-  A pattern naming root elements matches only a file whose markup begins with
-  one of them, read from `leading`, which answers the file's first bytes. One
-  extension carries more than one thing: `.nfo` is a media manager's metadata
-  where its root says so, and a release's notes where it is not markup at all.
-
-  A pattern may match by suffix, where an extension is not the whole of what names
-  the file. A `.info.json` file has the extension `json`, and its base name is whatever
-  comes before `.info`.
-  """
+  @doc "The companion kind a file name matches, or nil."
   @spec companion_kind(String.t(), (-> binary())) :: String.t() | nil
   def companion_kind(file_name, leading \\ fn -> "" end) do
     file_name = String.downcase(file_name)
@@ -53,11 +26,7 @@ defmodule Pluteus.Ingest.Registry do
     end)
   end
 
-  @doc """
-  Every companion kind a pattern can answer with.
-
-  `companion_kind/2` returns one of these or nil.
-  """
+  @doc "Every companion kind a pattern can answer with."
   @spec companion_kinds() :: [String.t()]
   def companion_kinds do
     registry()["companions"] |> Enum.map(& &1["kind"]) |> Enum.uniq() |> Enum.sort()
@@ -79,8 +48,6 @@ defmodule Pluteus.Ingest.Registry do
   defp rooted?(%{"roots" => roots}, leading), do: root_element(leading.()) in roots
   defp rooted?(_pattern, _leading), do: true
 
-  # The first element of a document, without its namespace prefix. Text that is
-  # not markup, and bytes that are not text, have no root element.
   defp root_element(bytes) when is_binary(bytes) do
     with true <- String.valid?(bytes),
          markup = String.replace(bytes, ~r/<!--.*?-->/s, ""),
@@ -91,10 +58,7 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  The essence of one stream, from its codec and, for a codec with both modes,
-  the probed parameter that tells them apart (spec-04 §5.2).
-  """
+  @doc "The essence of one stream, from its codec and, where the codec has both, a probed parameter."
   @spec stream_essence(map()) :: :lossy | :lossless | :unknown
   def stream_essence(%{"codec_name" => codec} = stream) do
     case Map.fetch(registry()["codecs"], codec) do
@@ -120,10 +84,7 @@ defmodule Pluteus.Ingest.Registry do
     end)
   end
 
-  @doc """
-  The class and essence of a format whose files carry no streams, or nil where
-  the registry has no entry for it.
-  """
+  @doc "The class and essence of a format whose files carry no streams, or nil."
   @spec streamless_format(String.t()) :: %{class: atom(), essence: atom()} | nil
   def streamless_format(format) do
     case registry()["streamless_formats"][format] do
@@ -135,13 +96,7 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  The class and essence an archive format takes where its entries corroborate it, or nil
-  where the registry names no archive of that format.
-
-  The class is taken only where the entries corroborate it, since the format alone is any ZIP
-  or any RAR.
-  """
+  @doc "The class and essence an archive format takes where its entries corroborate it, or nil."
   @spec archive_format(String.t()) :: %{class: atom(), essence: atom()} | nil
   def archive_format(format) do
     case registry()["archive_formats"][format] do
@@ -153,11 +108,7 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  Whether an archive entry is one a surface could render (spec-04 §5.3).
-
-  Read by extension, from the archive's listing, without extracting any entry.
-  """
+  @doc "Whether an archive entry is one a surface could render."
   @spec renderable_entry?(String.t()) :: boolean()
   def renderable_entry?(name) do
     extension = name |> Path.extname() |> String.trim_leading(".") |> String.downcase()
@@ -165,12 +116,7 @@ defmodule Pluteus.Ingest.Registry do
     extension in registry()["renderable_entries"]["extensions"]
   end
 
-  @doc """
-  Whether an archive entry is worth opening to see if it is a metadata document
-  (spec-04 §5.3).
-
-  Decided from the listing alone. The entry is not extracted to read its root element.
-  """
+  @doc "Whether an archive entry is worth opening to see if it is a metadata document."
   @spec container_candidate?(String.t()) :: boolean()
   def container_candidate?(name) do
     extension = name |> Path.extname() |> String.trim_leading(".") |> String.downcase()
@@ -178,36 +124,21 @@ defmodule Pluteus.Ingest.Registry do
     extension in registry()["container_documents"]["extensions"]
   end
 
-  @doc """
-  Whether these bytes are a metadata document the registry names, by their root element.
-
-  Decided by the root element, not the file name, as for a companion (`companion_kind/2`).
-  """
+  @doc "Whether these bytes are a metadata document the registry names, by their root element."
   @spec container_document?(binary()) :: boolean()
   def container_document?(bytes) when is_binary(bytes),
     do: root_element(bytes) in registry()["container_documents"]["roots"]
 
-  @doc """
-  The most a metadata document inside a container may weigh (spec-04 §11).
-
-  A document longer than this is refused rather than parsed.
-  """
+  @doc "The most a metadata document inside a container may weigh."
   @spec container_document_ceiling() :: pos_integer()
   def container_document_ceiling, do: registry()["container_documents"]["byte_ceiling"]
 
-  @doc """
-  The system identifiers of the document type definitions the W3C publishes for XHTML,
-  which a document may declare and still be read (spec-04 §11). None is ever fetched.
-  """
+  @doc "The system identifiers of the W3C XHTML document type definitions."
   @spec published_dtds() :: [String.t()]
   def published_dtds,
     do: registry() |> Map.fetch!("published_dtds") |> Map.fetch!("system_identifiers")
 
-  @doc """
-  How much of a file's head a deployment signature can need (spec-04 §5.1).
-
-  One read of this length answers every signature.
-  """
+  @doc "How much of a file's head a deployment signature can need."
   @spec signature_span() :: pos_integer()
   def signature_span do
     registry()["byte_signatures"]
@@ -215,15 +146,7 @@ defmodule Pluteus.Ingest.Registry do
     |> Enum.max()
   end
 
-  @doc """
-  The format a deployment signature names for these bytes, or nil where none
-  matches (spec-04 §5.1).
-
-  A signature is a literal sequence at a stated offset in the file's own content:
-  iNES names itself in the first four bytes, a Mega Drive dump at 0x100, an ISO 9660
-  volume descriptor at 0x8001. The formats here are ones PRONOM holds no byte signature
-  for, or holds only an extension match for; spec-03 §6 refuses an extension match.
-  """
+  @doc "The format a deployment signature names for these bytes, or nil where none matches."
   @spec byte_signature(binary()) :: String.t() | nil
   def byte_signature(head) when is_binary(head) do
     Enum.find_value(registry()["byte_signatures"], fn signature ->
@@ -239,29 +162,11 @@ defmodule Pluteus.Ingest.Registry do
 
   defp bytes_of(signature), do: Base.decode16!(signature["hex"], case: :lower)
 
-  @doc """
-  Whether a probed container holds a still image rather than moving pictures.
-  """
+  @doc "Whether a probed container holds a still image rather than moving pictures."
   @spec image_container?(String.t() | nil) :: boolean()
   def image_container?(format_name), do: format_name in registry()["image_containers"]
 
-  @doc """
-  The category the file's own embedded tags name, or nil where they name none
-  (spec-04 §6.3).
-
-  A rule names one tag, the broad classes it may decide for, and a closed map from
-  tag value to category. The value is matched **whole and case-folded**: `genre`
-  reading `Audiobook` decides, and `Audiobooks & Spoken Word` does not.
-
-  A rule may instead decide on a tag being **there at all**: a file that says which album
-  it is a track of, and which track, is a track of an album. The rules are read in order,
-  so one that reads a value decides before one that reads only presence.
-
-  A rule applies only to the classes it names: a video file whose genre reads `Audiobook`
-  is not placed as one.
-
-  A miss is nil (spec-04 §6.3).
-  """
+  @doc "The category the file's own embedded tags name, or nil where they name none."
   @spec category_from_tags(atom(), map()) :: String.t() | nil
   def category_from_tags(class, tags) do
     class = Atom.to_string(class)
@@ -282,46 +187,25 @@ defmodule Pluteus.Ingest.Registry do
   defp folded(nil), do: nil
   defp folded(value), do: value |> String.trim() |> String.downcase()
 
-  @doc """
-  The category a companion's kind is (spec-04 §4.6).
-
-  A companion's category follows from its kind alone. A cover is cover art wherever it sits.
-  """
+  @doc "The category a companion's kind is."
   @spec companion_category(String.t()) :: String.t()
   def companion_category(companion_kind),
     do: Map.fetch!(registry()["categories"]["companion"], companion_kind)
 
-  @doc """
-  Every category a companion is placed as (spec-04 §4.6).
-  """
+  @doc "Every category a companion is placed as."
   @spec companion_categories() :: [String.t()]
   def companion_categories,
     do: registry()["categories"]["companion"] |> Map.values() |> Enum.uniq() |> Enum.sort()
 
-  @doc """
-  The category a release takes (spec-04 §6.4).
-
-  A release is not a holding and has no bytes of its own. Placement records it when it
-  makes one.
-  """
+  @doc "The category a release takes."
   @spec release_category() :: String.t()
   def release_category, do: Map.fetch!(registry()["categories"], "release")
 
-  @doc """
-  The category a track of a release takes (spec-04 §6.4).
-
-  A track read from a cue sheet is not a file and has no evidence of its own. Its category
-  follows from the sheet.
-  """
+  @doc "The category a track of a release takes."
   @spec track_category() :: String.t()
   def track_category, do: Map.fetch!(registry()["categories"], "audio")
 
-  @doc """
-  The category a format alone says a holding is, or nil (spec-04 §6.3).
-
-  A format is evidence where it means one kind of thing: an EPUB is a book. A FLAC is a
-  recording or a reading, and the format does not say which.
-  """
+  @doc "The category a format alone says a holding is, or nil."
   @spec category_from_format(String.t()) :: String.t() | nil
   def category_from_format(format) do
     case registry()["streamless_formats"][format] do
@@ -330,52 +214,26 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  The category a broad class says a holding is, or nil (spec-04 §6.3).
-
-  A class decides only where it means one kind of thing. Video, audio and image mean
-  several things, so they decide nothing: a birthday, a film and an episode are told apart
-  by what is stated about them.
-  """
+  @doc "The category a broad class says a holding is, or nil."
   @spec category_from_class(atom()) :: String.t() | nil
   def category_from_class(class),
     do: registry()["class_evidence"]["of_class"][Atom.to_string(class)]
 
-  @doc """
-  The separator a container writes between several values in one tag, or nil where the
-  registry names none for it and the field is taken whole (spec-04 §6.4, §6.9).
-
-  Keyed by the format name the probe reports. MP4 metadata separates names with a comma,
-  and ID3 with a semicolon.
-  """
+  @doc "The separator a container writes between several values in one tag, or nil."
   @spec tag_separator(String.t() | nil) :: String.t() | nil
   def tag_separator(nil), do: nil
   def tag_separator(format_name), do: registry()["tag_separators"]["of_format"][format_name]
 
-  @doc """
-  Whether a container's own tags are reported on its audio stream (spec-04 §6.3).
-
-  Keyed by the format name the probe reports. An Ogg file keeps its tags in the codec's
-  header packets, so the probe reports them on the stream. A Matroska or MP4 file keeps
-  its own in its header, and gives each track tags describing that track.
-  """
+  @doc "Whether a container's own tags are reported on its audio stream."
   @spec tags_on_stream?(String.t()) :: boolean()
   def tags_on_stream?(format_name) when is_binary(format_name),
     do: format_name in formats_tagged_on_stream()
 
-  @doc """
-  The formats whose own tags the probe reports on the audio stream.
-  """
+  @doc "The formats whose own tags the probe reports on the audio stream."
   @spec formats_tagged_on_stream() :: [String.t()]
   def formats_tagged_on_stream, do: registry()["stream_tags"]["of_format"]
 
-  @doc """
-  Who a holding of this category credits, per level, or nil where the registry names none
-  (spec-04 §6.9).
-
-  The level is what the credit means: an author made the text and is credited on the work,
-  and a narrator made one reading of it and is credited on that expression.
-  """
+  @doc "Who a holding of this category credits, per level, or nil where the registry names none."
   @spec credits_of_category(String.t()) ::
           %{optional(:work | :expression) => %{String.t() => [String.t()]}} | nil
   def credits_of_category(category) do
@@ -391,9 +249,7 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  What names a reading and what orders its parts (spec-04 §6.9).
-  """
+  @doc "What names a reading and what orders its parts."
   @spec audiobook() :: %{titled_by: [String.t()], sequenced_by: [String.t()]}
   def audiobook do
     %{"titled_by" => titled_by, "sequenced_by" => sequenced_by} = registry()["audiobooks"]
@@ -401,10 +257,7 @@ defmodule Pluteus.Ingest.Registry do
     %{titled_by: titled_by, sequenced_by: sequenced_by}
   end
 
-  @doc """
-  The tags that state when a manifestation was issued, in the order they are read
-  (spec-01 §6.3, §6.4).
-  """
+  @doc "The tags that state when a manifestation was issued, in the order they are read."
   @spec issued_by() :: [String.t()]
   def issued_by, do: registry()["dates"]["issued_by"]
 
@@ -414,9 +267,7 @@ defmodule Pluteus.Ingest.Registry do
   @spec issuers() :: [String.t()]
   def issuers, do: Map.fetch!(registry()["issuers"], "named_by")
 
-  @doc """
-  The categorization scheme a medium's carrier is recorded under.
-  """
+  @doc "The categorization scheme a medium's carrier is recorded under."
   @spec carrier_scheme() :: String.t()
   def carrier_scheme, do: Map.fetch!(registry()["carriers"], "scheme")
 
@@ -426,12 +277,7 @@ defmodule Pluteus.Ingest.Registry do
   @spec carriers_stated_by() :: [String.t()]
   def carriers_stated_by, do: Map.fetch!(registry()["carriers"], "stated_by")
 
-  @doc """
-  Every category placement can record (spec-04 §6.3, §6.9).
-
-  Three sources reach the category scheme: the default for a broad class or a companion
-  kind, a value the file's own tags decide, and the category a serial work takes.
-  """
+  @doc "Every category placement can record."
   @spec recordable_categories() :: [String.t()]
   def recordable_categories do
     defaults =
@@ -461,19 +307,7 @@ defmodule Pluteus.Ingest.Registry do
     |> Enum.sort()
   end
 
-  @doc """
-  What the path a holding arrived at states about it, or nil where it states nothing
-  (spec-04 §6.3).
-
-  Segments are compared whole and case-folded: a directory called `TV` decides, and one
-  called `TV Rips` does not. Of the segments the registry names, the one nearest the file
-  answers: a `Films` directory inside a show's holds films.
-
-  The answer carries the category and the serial the path names where the rule says a
-  segment names one. A path numbers nothing: a file name beginning with digits is not read
-  as a season and an episode. A rule that applies to other classes than this holding's
-  states nothing about it.
-  """
+  @doc "What the path a holding arrived at states about it, or nil where it states nothing."
   @spec path_evidence(String.t(), atom()) ::
           %{category: String.t(), serial_name: String.t() | nil} | nil
   def path_evidence(inbox_path, media_class) do
@@ -515,14 +349,7 @@ defmodule Pluteus.Ingest.Registry do
 
   defp serial_name(_naming_none, _directories, _index), do: nil
 
-  @doc """
-  The serial a holding of this category is an issue of, or nil where the category belongs
-  to no serial (spec-04 §6.9, spec-01 §5.4).
-
-  The rule carries the serial's own category, the tags that may name it, and the tags that
-  may number the issue within it. A category the registry does not list here is placed on
-  its own.
-  """
+  @doc "The serial a holding of this category is an issue of, or nil where the category belongs to none."
   @spec serial_of(String.t()) ::
           %{
             category: String.t(),
@@ -548,11 +375,7 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  How far apart a serial of this category arranges its seasons, which is the figure an
-  issue's season is multiplied by before its number within the season is added; nil
-  where the serial's issues are numbered without seasons (spec-04 §6.9).
-  """
+  @doc "The figure a serial's season is multiplied by to number its issues, or nil where none."
   @spec season_stride(String.t() | nil) :: pos_integer() | nil
   def season_stride(serial_category) do
     Enum.find_value(registry()["serials"]["of_category"], fn {_issue, rule} ->
@@ -560,21 +383,7 @@ defmodule Pluteus.Ingest.Registry do
     end)
   end
 
-  @doc """
-  What a metadata document with this root element is about, or nil where the registry
-  names no such root (spec-04 §6.3).
-
-  `describes` is `:holding` where the document is about the file itself, and the category
-  it states is that file's; `:whole` where it is about what the file belongs to, such as an
-  album document describing a release.
-
-  A root a format writes for more than one kind of thing is told apart by the fields it
-  carries, which the rule names. A document carrying none of them states what the holding
-  is called and decides no category.
-
-  `fields_as` is the names the document's fields are read under, where they differ from
-  the names it writes: an album document's `title` is the album's.
-  """
+  @doc "What a metadata document with this root element is about, or nil where the registry names none."
   @spec sidecar_document(String.t() | nil, map()) ::
           %{
             describes: :holding | :whole,
@@ -609,26 +418,15 @@ defmodule Pluteus.Ingest.Registry do
   defp describes("holding"), do: :holding
   defp describes("whole"), do: :whole
 
-  @doc """
-  The root element a document begins with, without its namespace prefix, or nil where
-  the bytes are not markup.
-  """
+  @doc "The root element a document begins with, or nil where the bytes are not markup."
   @spec document_root(binary()) :: String.t() | nil
   def document_root(bytes), do: root_element(bytes)
 
-  @doc """
-  How much of a sidecar document is read. A document past this is refused rather than
-  parsed.
-  """
+  @doc "How much of a sidecar document is read."
   @spec sidecar_ceiling() :: pos_integer()
   def sidecar_ceiling, do: registry()["sidecar_documents"]["byte_ceiling"]
 
-  @doc """
-  The rule for a document that names the files it is about by path, or nil.
-
-  Such a document applies to every directory beneath its own. Its fields are read under the
-  names the rest of this registry uses.
-  """
+  @doc "The rule for a document that names the files it is about by path, or nil."
   @spec members_named_by(String.t()) ::
           %{category: String.t(), fields_as: %{String.t() => String.t()}} | nil
   def members_named_by(file_name) do
@@ -638,43 +436,22 @@ defmodule Pluteus.Ingest.Registry do
     end
   end
 
-  @doc """
-  Every category that is a serial work rather than an issue of one (spec-01 §5.4).
-
-  A serial arranges its issues on its own manifestation, so the parts of that
-  manifestation are the serial's members. Every other whole arranges something else:
-  a release arranges the media it was pressed on, and those are not its tracks.
-  """
+  @doc "Every category that is a serial work rather than an issue of one."
   @spec serial_categories() :: [String.t()]
   def serial_categories do
     for {_issue, rule} <- registry()["serials"]["of_category"], do: rule["category"]
   end
 
-  @doc """
-  The media type a format is served as, or `application/octet-stream` where the
-  registry maps none (spec-07 §4.4).
-  """
+  @doc "The media type a format is served as, or `application/octet-stream` where none is mapped."
   @spec media_type(String.t()) :: String.t()
   def media_type(format),
     do: Map.get(registry()["media_types"], format, "application/octet-stream")
 
-  @doc """
-  What a household calls the format, for a surface telling two holdings of one name
-  apart.
-
-  Keyed through `media_type/1`, so the four PRONOM identifications of a PDF are one
-  word. A media type the registry holds no word for raises. Surfaces do not show a media
-  type (§8.5).
-  """
+  @doc "What a household calls the format."
   @spec format_name(String.t()) :: String.t()
   def format_name(format), do: name_of_media_type(media_type(format))
 
-  @doc """
-  What a household calls what is served under a media type.
-
-  A surface saying what it handed a client knows the media type it set, not the format
-  identified from the bytes.
-  """
+  @doc "What a household calls what is served under a media type."
   @spec name_of_media_type(String.t()) :: String.t()
   def name_of_media_type(media_type) do
     registry()
@@ -683,17 +460,10 @@ defmodule Pluteus.Ingest.Registry do
     |> Map.fetch!(media_type)
   end
 
-  @doc """
-  The standard format a broad class is normalized into, or nil where the
-  registry names none and a lossless acquisition is adopted as its own master.
-  """
+  @doc "The standard format a broad class is normalized into, or nil."
   @spec standard_format(atom()) :: map() | nil
   def standard_format(class), do: registry()["standard_formats"][Atom.to_string(class)]
 
-  # The essences and classes the registry may name, mapped to the atoms they mean.
-  #
-  # Held as literals, so the atoms exist whenever this module does. A value outside a map
-  # raises `KeyError` naming that value.
   @essences %{
     "lossy" => :lossy,
     "lossless" => :lossless,
@@ -711,10 +481,7 @@ defmodule Pluteus.Ingest.Registry do
     "software" => :software
   }
 
-  @doc """
-  The essences and classes this registry admits, which the schema's own vocabularies are
-  asserted against.
-  """
+  @doc "The essences and classes this registry admits."
   @spec vocabularies() :: %{essences: [atom()], classes: [atom()]}
   def vocabularies,
     do: %{essences: Map.values(@essences), classes: Map.values(@classes)}
