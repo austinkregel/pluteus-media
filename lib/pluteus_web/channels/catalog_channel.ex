@@ -1,9 +1,5 @@
 defmodule PluteusWeb.CatalogChannel do
-  @moduledoc """
-  The `catalog` topic (spec-07 §5.2): the number of the newest write released
-  to the feed, whenever it advances, and no rows. A client fetches `/changes`
-  from the last number it reconciled.
-  """
+  @moduledoc "The `catalog` topic, announcing the number of the newest released write."
 
   use Phoenix.Channel
 
