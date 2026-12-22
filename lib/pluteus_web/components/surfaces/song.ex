@@ -1,17 +1,5 @@
 defmodule PluteusWeb.Surfaces.Song do
-  @moduledoc """
-  A song's page, as the "A song and its recordings" board draws it ([spec-10] §8.4, §8.1).
-
-  The song is shown through the recording that plays for the person looking. Its bands, in
-  order: what it is and who performs it; Play, Queue and the door to the other versions,
-  which states how many there are (§8.1); the question §8.1 asks once where two recordings
-  cannot be told apart; and, side by side once the door is open, which recording plays
-  and what is known of the one that does.
-
-  Every fact says where it came from (§15.3), and the two a person may say — what kind of
-  recording it is, and which recordings are the same song — are said and changed where
-  they are shown (§15.1, §15.4).
-  """
+  @moduledoc "A song's page, through the recording that plays for the person looking."
 
   use PluteusWeb, :html
 
@@ -162,10 +150,6 @@ defmodule PluteusWeb.Surfaces.Song do
     """
   end
 
-  # The finder: each offer raises the pair with a track of the recording that plays and
-  # opens its card on the findings surface, where the level they are the same at is
-  # decided. A recording held as several tracks asks which of them first, and offers
-  # nothing it could raise until it is answered.
   attr :same_track, :map, required: true
   attr :name, :string, required: true
 
@@ -250,7 +234,6 @@ defmodule PluteusWeb.Surfaces.Song do
   attr :page, :map, required: true
   attr :icon, :map, required: true
 
-  # §8.1: asked once, beside the action, only while nothing tells two recordings apart.
   defp tie(assigns) do
     ~H"""
     <section
@@ -307,8 +290,6 @@ defmodule PluteusWeb.Surfaces.Song do
 
   attr :page, :map, required: true
 
-  # §8.1's alternatives, each told apart by what distinguishes it (§8.2), the one that plays
-  # chosen. Choosing records this person's answer and nobody else's (§14.5).
   defp versions(assigns) do
     ~H"""
     <section id="song-versions" aria-labelledby="song-which" class="flex min-w-0 flex-col gap-2">
@@ -340,7 +321,6 @@ defmodule PluteusWeb.Surfaces.Song do
   attr :page, :map, required: true
   attr :kinds_open, :boolean, required: true
 
-  # spec-01 §6.5's performance: a person's to say, said by whoever said it, and changed here.
   defp kind(assigns) do
     assigns = assign(assigns, :playing, assigns.page.playing)
 
@@ -402,7 +382,6 @@ defmodule PluteusWeb.Surfaces.Song do
   attr :cards, :map, required: true
   attr :principal_name, :string, default: nil
 
-  # §15.4: a decision that two recordings are one song is changed from where it is shown.
   defp also(assigns) do
     assigns = assign(assigns, :work, Surfaces.sameness(assigns.page.category).nouns.work)
 
@@ -489,7 +468,6 @@ defmodule PluteusWeb.Surfaces.Song do
   attr :id, :string, required: true
   slot :inner_block, required: true
 
-  # A fact: its label beside its value at width, above it on a phone.
   defp row(assigns) do
     ~H"""
     <div
@@ -513,7 +491,6 @@ defmodule PluteusWeb.Surfaces.Song do
 
   defp kinds, do: WorkTypes.vocabulary("performance")
 
-  # A recording told apart by where it is held, and by its kind where it is on no release.
   defp version_label(%{places: []}), do: "No file"
 
   defp version_label(version) do
