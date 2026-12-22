@@ -1,7 +1,5 @@
 defmodule Pluteus.SimilarityTest do
-  @moduledoc """
-  Songs that sound alike: spec-09 §3.1, §11.3, §15.2 and criteria 1, 3, 40, 61 and 62.
-  """
+  @moduledoc "Songs that sound alike, and the sequences they make."
 
   use Pluteus.DataCase, async: true
 
@@ -13,7 +11,6 @@ defmodule Pluteus.SimilarityTest do
   alias Pluteus.Principals
   alias Pluteus.Similarity
 
-  # Songs each sounding in the direction given, in degrees.
   defp library!(by_artist, angles) do
     songs = songs!(by_artist)
     sounding!(Map.new(angles, fn {title, degrees} -> {songs[title], degrees} end))
@@ -103,16 +100,11 @@ defmodule Pluteus.SimilarityTest do
 
       given = songs["here"] |> Similarity.nearest(10) |> titles(songs)
 
-      # As near as a copy under another name.
       refute "again" in given
-      # Another recording of the song asked about.
       refute "live" in given
-      # Fifteen degrees apart, and called the same but for case.
       assert "Copy" in given
       refute "copy" in given
-      # As far from the first, and called something else.
       assert "COPY THAT" in given
-      # Called the same, and nothing like each other.
       assert "Far" in given and "far" in given
     end
   end
@@ -128,11 +120,9 @@ defmodule Pluteus.SimilarityTest do
             [{"by two", 90}, {"opposite", 200}]
         )
 
-      # A fifth of five is one.
       after_one = songs["by one 1"] |> List.wrap() |> Similarity.radio(5) |> titles(songs)
       assert after_one == ["by one 2", "by two", "opposite"]
 
-      # After an artist, its own songs may be among them, within its share.
       after_artist =
         titles |> Enum.map(&songs[&1]) |> Similarity.radio(10) |> titles(songs)
 
@@ -228,7 +218,6 @@ defmodule Pluteus.SimilarityTest do
     end
   end
 
-  # Both tracks embody recordings of the first one's work.
   defp one_work!(one, other) do
     Repo.update_all(
       from(x in Expression,
