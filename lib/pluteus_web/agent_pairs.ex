@@ -1,19 +1,5 @@
 defmodule PluteusWeb.AgentPairs do
-  @moduledoc """
-  What a pair of agents is said to be, wherever it is shown (spec-03 §8.3's *same agent*):
-  on the findings surface, on the page of the agent kept, and in the finder an agent's
-  page raises a pair from.
-
-  Each half is named by the name it is shown under, counted by what it is credited on in
-  the word the registry counts that kind of thing by, and said to be named by whoever
-  named it — the source identifying it, the household, or the files' tags — since that
-  is what tells two records of one name apart.
-
-  The one level is said in the words of what the two are: an artist, or the person or
-  group one of them is known to be. What deciding it would do is read from
-  `Pluteus.Dedup.plan/4`, as every level of a holding is, and a refusal is said in words
-  that name the record to keep instead.
-  """
+  @moduledoc "What a pair of agents is said to be, wherever it is shown."
 
   import Ecto.Query, only: [from: 2]
   import PluteusWeb.Words, only: [isolated: 1]
@@ -41,14 +27,9 @@ defmodule PluteusWeb.AgentPairs do
   alias PluteusWeb.Surfaces.Agent
   alias PluteusWeb.Words
 
-  # As many as a finder offers before a person narrows what they typed.
   @offered 8
 
-  @doc """
-  Each pair of agents as its card says it, in order. What the halves are, what each is
-  credited on, who proposed a pair and which the System joined for carrying one name are
-  each read for all of them at once.
-  """
+  @doc "Each pair of agents as its card says it, in order."
   @spec cards([Candidate.t()], Profile.t()) :: [map()]
   def cards([], _profile), do: []
 
@@ -66,7 +47,6 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  # `joined_by_name` is whether the System made the two one for carrying the same name.
   defp card(candidate, halves, joined_by_name, proposers) do
     noun = noun(halves)
 
@@ -83,10 +63,7 @@ defmodule PluteusWeb.AgentPairs do
     }
   end
 
-  @doc """
-  What deciding the pair would do keeping the half named `kept`, as the one level a pair
-  of agents is decided at.
-  """
+  @doc "What deciding the pair would do keeping the half named kept."
   @spec levels(map(), Ecto.UUID.t(), Ecto.UUID.t()) :: [map()]
   def levels(card, kept_id, principal_id) do
     {kept, other} = kept_and_other(card.halves, kept_id)
@@ -101,15 +78,7 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  @doc """
-  The agents a finder on an agent's page offers for what a person typed: the first of the
-  other live agents carrying a name containing it, each said as a half of a pair is and by
-  what it is credited on and who named it, with the reason it could not be the same where
-  one says so whichever were kept (`PluteusWeb.Finder`'s offers).
-
-  Answers the offers and how many agents were found in all, so the finder can say where it
-  offers only the first of them.
-  """
+  @doc "The agents offered for what was typed on an agent's page, and how many were found."
   @spec offers(Ecto.UUID.t(), String.t(), Profile.t()) :: {[map()], non_neg_integer()}
   def offers(agent_id, typed, %Profile{} = profile) do
     case String.trim(typed) do
@@ -131,17 +100,12 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  @doc """
-  The half named, and the other one.
-  """
+  @doc "The half named, and the other one."
   @spec kept_and_other([map()], Ecto.UUID.t()) :: {map(), map()}
   def kept_and_other([%{id: id} = kept, other], id), do: {kept, other}
   def kept_and_other([other, %{id: id} = kept], id), do: {kept, other}
 
-  @doc """
-  The pairs deciding an agent is the same as another that it is a half of, with what was
-  decided: what its page shows, and changes with "Not right?".
-  """
+  @doc "The same-agent decisions an agent is a half of."
   @spec decided_on(Ecto.UUID.t()) :: [Candidate.t()]
   def decided_on(agent_id) do
     agent_id
@@ -150,10 +114,7 @@ defmodule PluteusWeb.AgentPairs do
     |> Enum.sort_by(& &1.decided_at, DateTime)
   end
 
-  @doc """
-  What an agent's page says of a decision that it and another are one: the other, who
-  decided it or, for two joined for carrying one name, that reason, and when.
-  """
+  @doc "What an agent's page says of a decision that it and another are one."
   @spec decision_said(map(), Ecto.UUID.t(), Profile.t()) :: String.t()
   def decision_said(card, agent_id, profile) do
     [other] = Enum.reject(card.halves, &(&1.id == agent_id))
@@ -167,15 +128,6 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  # The first agents carrying a name holding what was typed, and how many carry one.
-  #
-  # A name that is what was typed comes first, then one beginning with it, then one with a
-  # word beginning with it, then any holding it, each in the order of the names: "Co"
-  # offers Coheed and Cambria before ATCO Records, which holds it only inside a word.
-  #
-  # A record label is an agent placement keys by the label a release names and never
-  # credits, and is not offered as the same as an artist; an agent the files both credit
-  # and name as a label is.
   defp named_like(typed, except) do
     escaped = String.replace(typed, ~w(\\ % _), &("\\" <> &1))
     anywhere = "%" <> escaped <> "%"
@@ -248,8 +200,6 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  # The source whose identifier each agent carries, keyed by agent. One carrying none is
-  # absent.
   defp identified_by(agent_ids) do
     schemes = Agents.agent_schemes()
 
@@ -267,14 +217,10 @@ defmodule PluteusWeb.AgentPairs do
   defp origin(%Nomen{provenance: :local}, nil), do: "named by the household"
   defp origin(%Nomen{}, nil), do: "named by the files' tags"
 
-  # Whoever named it: a name the household gave is the household's whatever identifies the
-  # record (spec-10 §15.3).
   defp named_by(%Nomen{provenance: :local}, _source), do: "As the household names it"
   defp named_by(%Nomen{}, source) when is_binary(source), do: "As #{source} names it"
   defp named_by(%Nomen{}, nil), do: "As the files' tags name it"
 
-  # What each agent is credited on, keyed by agent, counted by the word the registry counts
-  # that kind of thing by where all of it is one kind, and as holdings otherwise.
   defp credited_on(agent_ids) do
     works =
       Repo.all(
@@ -297,7 +243,6 @@ defmodule PluteusWeb.AgentPairs do
     end)
   end
 
-  # Every category recorded for each work, keyed by work.
   defp categorized(work_ids) do
     Map.new(Catalog.categories_of_many(work_ids), fn {work, categories} ->
       {work, for(c <- categories, c.scheme == Place.category_scheme(), do: c.value)}
@@ -309,8 +254,6 @@ defmodule PluteusWeb.AgentPairs do
   defp counted(_several_or_none, 1), do: "holding"
   defp counted(_several_or_none, _many), do: "holdings"
 
-  # An artist is not yet known to be a person or a group, so a pair one of whose halves is
-  # known to be one is a pair of that.
   defp noun(halves) do
     kinds = Enum.map(halves, & &1.kind)
     narrowed = Enum.find(kinds, &(&1 != :artist))
@@ -321,11 +264,7 @@ defmodule PluteusWeb.AgentPairs do
   defp nouns("person"), do: "people"
   defp nouns(noun), do: noun <> "s"
 
-  @doc """
-  What a finder says it found for what was typed, which is also what the page announces:
-  how many, or that nobody else carries a name holding it, and where only the first of
-  them are offered, that they are the first. Nothing typed says nothing.
-  """
+  @doc "What a finder says it found for what was typed, which is also what the page announces."
   @spec found_said(String.t(), [map()], non_neg_integer(), atom()) :: String.t()
   def found_said("", _offers, _total, _kind), do: ""
 
@@ -366,8 +305,6 @@ defmodule PluteusWeb.AgentPairs do
   defp happened(%Candidate{decision: :distinct}, [left, right], _noun, _joined_by_name),
     do: "#{isolated(left.name)} and #{isolated(right.name)} were decided not to be the same."
 
-  # spec-05 §10: detection joins two of one name as the System. A person deciding the same
-  # pair afterwards is a person's decision, said as one.
   defp joined_by_name(candidates) do
     joined = for %{signal: :shared_name, decision: :same_agent} = c <- candidates, do: c
     deciders = joined |> Enum.map(& &1.decided_by) |> Enum.uniq()
@@ -391,7 +328,6 @@ defmodule PluteusWeb.AgentPairs do
     ]
   end
 
-  # A pair already decided not to be the same is offered as refused.
   defp refused_either_way(agent_id, half) do
     [left, right] = Enum.sort([agent_id, half.id])
 
@@ -410,8 +346,6 @@ defmodule PluteusWeb.AgentPairs do
     end
   end
 
-  # Each reason a decision about two agents gives, in words that say which record to keep
-  # instead where keeping the other would do. A reason with no clause raises.
   defp refused({:identified_as_two, scheme}, _kept, _other),
     do: "#{Matching.issuer!(scheme)} names them as two"
 
