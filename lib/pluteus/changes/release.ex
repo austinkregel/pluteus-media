@@ -1,20 +1,5 @@
 defmodule Pluteus.Changes.Release do
-  @moduledoc """
-  Decides how far the change feed may be read (spec-07 §5.1).
-
-  A write's number is taken from a sequence when its row is written, and
-  transactions commit in their own order. Reading every committed number would
-  let a client pass a lower number still in flight.
-
-  The release is two readings in order. First the highest number allocated,
-  `n`; then a fresh transaction identifier, `x`. A transaction that took a
-  number up to `n` had already written, so already held an identifier, before
-  `x` was assigned, and identifiers are assigned in increasing order. Once the
-  oldest transaction still running is no older than `x`, every one of them has
-  committed or failed, and `n` is released.
-
-  A transaction left open holds the release back until it ends.
-  """
+  @moduledoc "Decides how far the change feed may be read."
 
   use GenServer
 
@@ -26,15 +11,12 @@ defmodule Pluteus.Changes.Release do
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
   end
 
-  @doc """
-  The highest number the feed may be read through.
-  """
+  @doc "The highest number the feed may be read through."
   @spec released(GenServer.server()) :: non_neg_integer()
   def released(server \\ __MODULE__), do: GenServer.call(server, :released)
 
   @impl GenServer
   def init(opts) do
-    # Traps exits, so a stop waits for the reading in progress.
     Process.flag(:trap_exit, true)
 
     interval =
