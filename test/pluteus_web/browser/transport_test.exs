@@ -1,11 +1,5 @@
 defmodule PluteusWeb.Browser.TransportTest do
-  @moduledoc """
-  The transport as a browser plays through it ([spec-10] §12.3).
-
-  The hook draws the bar as the element plays and passes on what reaches the element from
-  the page beside it; a rendered page carries neither: the server renders the bar once and
-  the client moves it.
-  """
+  @moduledoc "The transport as a browser plays through it."
 
   use PluteusWeb.BrowserCase
 
@@ -87,7 +81,6 @@ defmodule PluteusWeb.Browser.TransportTest do
     """)
   end
 
-  # A reading placed and normalized from the inbox, answered as its work.
   defp a_reading! do
     inbox = IngestFixtures.inbox!()
 
