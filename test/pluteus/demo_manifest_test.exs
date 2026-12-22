@@ -1,8 +1,5 @@
 defmodule Pluteus.DemoManifestTest do
-  @moduledoc """
-  The demo corpus manifest: every file is openly licensed, pinned by digest,
-  credited, and says what it is there to show.
-  """
+  @moduledoc "The demo corpus manifest's entries: pinned, credited, openly licensed, with a purpose."
 
   use ExUnit.Case, async: true
 
