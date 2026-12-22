@@ -40,12 +40,16 @@ Never write, on a page:
   for this, so there is no page to turn to." The fact is "No file is held for
   this." The rest is the interface defending itself.
 - What the interface does not do. "Nothing is joined from here."
-- The page, "here" or the interface as the subject. "Nobody here is known by
-  that name."
-- How the system works inside, where the person does not act on it. "Choosing
-  one raises the pair on Findings, where you decide what the two are."
-- How a widget is operated, where the control's own name already says it. "The
-  down arrow reaches adding them as someone new."
+- The page or the interface as the subject. "This cannot be gone through by
+  language." "This deployment serves no surface for it." ("Here" meaning the
+  household's library is a fact: "Nobody here is known by that name yet.")
+- How the system works inside, where the person does not act on it. "A file
+  name is not taken as a number on its own, so the episode joined its series
+  without a place." The fact is "The episode joined its series without a
+  place."
+- Advice on using the interface. "Removing a facet from the rail will search
+  more widely." (Telling a screen reader where the results of what was typed
+  are is not advice: "Two people found here. The down arrow reaches them.")
 - A spec, a section number or a design rule.
 
 Write:
