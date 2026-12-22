@@ -77,16 +77,14 @@ defmodule PluteusWeb.TrackPairs do
   """
   @spec found_said(String.t(), [map()], non_neg_integer()) :: String.t()
   def found_said("", _offers, _total), do: ""
-  def found_said(_found, [], 0), do: "No other track is found for that."
-  def found_said(_found, [_one], 1), do: "One track found for that."
+  def found_said(found, [], 0), do: "No other track matches “#{Words.isolated(found)}”"
+  def found_said(_found, [_one], 1), do: "One track"
 
   def found_said(_found, offers, total) when length(offers) == total,
-    do: "#{Words.capitalized(Words.number(total))} tracks found for that."
+    do: "#{Words.capitalized(Words.number(total))} tracks"
 
   def found_said(_found, offers, total),
-    do:
-      "The first #{Words.number(length(offers))} of #{Words.number(total)} tracks found " <>
-        "for that. Type more to narrow them."
+    do: "#{Words.capitalized(Words.number(length(offers)))} of #{Words.number(total)} tracks"
 
   # The songs a term reaches, in §6.4's order: works of the musical type that are not
   # releases, which is what `SongPage.drawn?/1` presents.
@@ -155,8 +153,8 @@ defmodule PluteusWeb.TrackPairs do
              select: c.decision
          ) do
       nil -> nil
-      :distinct -> "These two were decided not to be the same"
-      _level -> "These two were decided to be one already"
+      :distinct -> "Already decided not the same"
+      _level -> "Already decided as one"
     end
   end
 end
