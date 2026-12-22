@@ -1,15 +1,5 @@
 defmodule PluteusWeb.Subsonic.CrossOrigin do
-  @moduledoc """
-  Lets a music app that is a page in a browser, at an address of its own, read what the
-  OpenSubsonic surface answers (spec-07 §6.1).
-
-  Every origin is allowed. A browser adds nothing to these requests by itself: the app
-  password is in the request, put there by the app, and the wildcard refuses cookies. So
-  a page that has no app password is answered what anybody without one is.
-
-  A browser asks first, with `OPTIONS`, before a request whose headers or body it does
-  not consider simple. That question carries no credential and is answered here.
-  """
+  @moduledoc "Lets a browser-hosted music app read the OpenSubsonic surface across origins."
 
   @behaviour Plug
 
