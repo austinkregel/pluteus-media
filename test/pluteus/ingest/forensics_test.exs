@@ -1,7 +1,5 @@
 defmodule Pluteus.Ingest.ForensicsTest do
-  @moduledoc """
-  What the bytes of a file nothing could decode show (spec-04 §9, criterion 50).
-  """
+  @moduledoc "What the bytes of a file nothing could decode show."
 
   use ExUnit.Case, async: true
 
@@ -22,7 +20,6 @@ defmodule Pluteus.Ingest.ForensicsTest do
     assert shown["data_from"] == from
     assert shown["data_to"] == from + byte_size(written)
 
-    # The block the data is in is not an empty one, for all the zeros in it.
     assert shown["empty"] == 4 * @block + 700
     assert shown["begins"] == String.duplicate("00", 16)
     assert shown["format"] == nil
@@ -37,7 +34,6 @@ defmodule Pluteus.Ingest.ForensicsTest do
   end
 
   test "the zeros a tag is padded with are not empty, and those after it are" do
-    # An ID3v2.3 tag of four blocks, its size written seven bits to a byte.
     size = 4 * @block - 10
     <<a::7, b::7, c::7, d::7>> = <<size::28>>
     tag = <<"ID3", 3, 0, 0, a, b, c, d>> <> "TIT2" <> zeros(size - 4)
