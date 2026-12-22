@@ -1,37 +1,19 @@
 defmodule Pluteus.Presentation.Registry do
-  @moduledoc """
-  The presentation profiles spec-10 §20 holds: the graded image widths, the
-  aspect ratio a surface reserves before a probe has run, the tiling threshold,
-  the trickplay and key-frame profiles, and the waveform resolutions.
-
-  **The set of profile names is closed** (spec-10 §11.1). A surface asks for an
-  artefact by name. A request naming dimensions is refused.
-
-  A profile declares its own resolution. No zoom finer than the stored artefact supports
-  is offered.
-  """
+  @moduledoc "The presentation profiles: image widths, aspect ratios, tiling, frames and waveforms."
 
   alias Pluteus.Registry
 
   @source "presentation"
 
-  @doc """
-  Every image profile, from the narrowest width to the widest.
-  """
+  @doc "Every image profile, from the narrowest width to the widest."
   @spec image_profiles() :: [map()]
   def image_profiles, do: Enum.sort_by(registry()["image_profiles"], & &1["width"])
 
-  @doc """
-  Every profile name the deployment serves, across all families.
-
-  This is the closed set §11.1 names, and it is what a refusal lists.
-  """
+  @doc "Every profile name the deployment serves, across all families."
   @spec profile_names() :: [String.t()]
   def profile_names, do: Enum.map(profiles(), & &1["name"])
 
-  @doc """
-  Every profile the deployment serves, across all families.
-  """
+  @doc "Every profile the deployment serves, across all families."
   @spec profiles() :: [map()]
   def profiles do
     image_profiles() ++
@@ -39,10 +21,7 @@ defmodule Pluteus.Presentation.Registry do
       waveform_detail() ++ text_profiles() ++ [text_track()]
   end
 
-  @doc """
-  The profile a name refers to, or `:error` where the name is outside the closed
-  set.
-  """
+  @doc "The profile a name refers to, or `:error` where the name is not a profile."
   @spec profile(String.t()) :: {:ok, map()} | :error
   def profile(name) do
     case Enum.find(profiles(), &(&1["name"] == name)) do
@@ -51,13 +30,7 @@ defmodule Pluteus.Presentation.Registry do
     end
   end
 
-  @doc """
-  The image profile an OpenSubsonic `size` maps to: the smallest whose width is
-  at or above it (spec-07 §6.7, spec-10 §11.1).
-
-  A request naming no size takes the default. A size above the widest profile takes the
-  widest.
-  """
+  @doc "The image profile an OpenSubsonic size maps to."
   @spec image_profile_for_size(pos_integer() | nil) :: map()
   def image_profile_for_size(nil), do: default_image_profile()
 
@@ -73,70 +46,43 @@ defmodule Pluteus.Presentation.Registry do
     Enum.find(image_profiles(), &(&1["name"] == name)) || raise_unnamed("default_image_profile")
   end
 
-  @doc """
-  The low-fidelity profile spec-10 §5.4 permits as a loading state, computed from
-  the image's own pixels. It asserts nothing the image does not.
-  """
+  @doc "The low-fidelity loading profile, computed from the image's own pixels."
   @spec placeholder_profile() :: map()
   def placeholder_profile, do: fetch("placeholder_profile")
 
-  @doc """
-  The aspect ratio a surface reserves for a category before a probe has run
-  (spec-10 §11.2), or nil for a companion kind that is never presented as a
-  holding (spec-10 §12.2).
-
-  A category the registry does not name raises `KeyError`.
-  """
+  @doc "The aspect ratio a surface reserves for a category before a probe has run."
   @spec assumed_aspect_ratio(String.t()) :: float() | nil
   def assumed_aspect_ratio(category), do: Map.fetch!(fetch("assumed_aspect_ratio"), category)
 
-  @doc """
-  Every category the registry names a ratio for, which is every category presented
-  as a holding.
-  """
+  @doc "Every category the registry names a ratio for."
   @spec categories_with_ratio() :: [String.t()]
   def categories_with_ratio do
     for {category, ratio} <- fetch("assumed_aspect_ratio"), ratio != nil, do: category
   end
 
-  @doc """
-  The pixel count above which a scan is tiled rather than served by profile, and
-  the tile geometry (spec-10 §11.2).
-  """
+  @doc "The pixel count above which a scan is tiled, and the tile geometry."
   @spec tiling() :: map()
   def tiling, do: fetch("tiling")
 
   @spec trickplay() :: map()
   def trickplay, do: fetch("trickplay")
 
-  @doc """
-  Where in a moving image the poster frame is taken: a proportion of the duration,
-  bounded at both ends.
-  """
+  @doc "Where in a moving image the poster frame is taken."
   @spec key_frame() :: map()
   def key_frame, do: fetch("key_frame")
 
-  @doc """
-  The overview waveform: a fixed point count independent of duration, which is
-  what a transport bar draws (spec-10 §11.4).
-  """
+  @doc "The overview waveform."
   @spec waveform_overview() :: map()
   def waveform_overview, do: Map.fetch!(fetch("waveform_profiles"), "overview")
 
-  @doc """
-  The detail waveforms, whose size scales with duration, generated on demand for
-  inspecting a region.
-  """
+  @doc "The detail waveforms, generated on demand."
   @spec waveform_detail() :: [map()]
   def waveform_detail, do: Map.fetch!(fetch("waveform_profiles"), "detail")
 
   @spec text_profiles() :: [map()]
   def text_profiles, do: fetch("text_profiles")
 
-  @doc """
-  One subtitle track as WebVTT (spec-10 §11.5). The ordinal of the artefact is the track's
-  place among the file's subtitle tracks.
-  """
+  @doc "One subtitle track as WebVTT."
   @spec text_track() :: map()
   def text_track, do: fetch("text_track")
 
@@ -160,17 +106,11 @@ defmodule Pluteus.Presentation.Registry do
     }
   end
 
-  @doc """
-  The most characters a page of plain text holds, which is what divides a text that has
-  no divisions of its own.
-  """
+  @doc "The most characters a page of plain text holds."
   @spec plain_text_page() :: pos_integer()
   def plain_text_page, do: Map.fetch!(fetch("plain_text_page"), "characters")
 
-  @doc """
-  The profiles generated at ingest (spec-10 §11.6). Everything else is generated on
-  demand. These are subject to eviction like every other profile.
-  """
+  @doc "The profiles generated at ingest."
   @spec generated_at_ingest() :: [String.t()]
   def generated_at_ingest, do: fetch("generated_at_ingest")
 
