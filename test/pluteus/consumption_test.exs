@@ -359,7 +359,7 @@ defmodule Pluteus.ConsumptionTest do
     setup %{ada: ada, devices: devices, songs: [song, next | _]} do
       began = ~U[2026-09-01 10:00:00.000000Z]
 
-      report =fn seconds, state, position_s, changes ->
+      report = fn seconds, state, position_s, changes ->
         playback =
           Map.merge(
             %{
