@@ -1,17 +1,5 @@
 defmodule Pluteus.Principals.AppPassword do
-  @moduledoc """
-  The password a principal signs one app in with (spec-07 §3.2).
-
-  Twenty characters from a 32-character alphabet (100 bits), in groups of four. The
-  alphabet omits `i`, `l`, `o` and `u`.
-
-  Two forms are stored: a digest, which finds the credential, and the password sealed,
-  which is needed to check a Subsonic token (`md5(password + salt)`).
-
-  The sealed form is AES-256-GCM under the deployment's key, with the credential's device
-  and principal authenticated. A sealed password moved onto another credential does not
-  open, and raises.
-  """
+  @moduledoc "The password a principal signs one app in with."
 
   alias Pluteus.Principals.DeviceCredential
 
@@ -22,9 +10,7 @@ defmodule Pluteus.Principals.AppPassword do
   @nonce 12
   @tag 16
 
-  @doc """
-  A new app password.
-  """
+  @doc "A new app password."
   @spec generate() :: String.t()
   def generate do
     @length
@@ -38,9 +24,7 @@ defmodule Pluteus.Principals.AppPassword do
   @spec digest(String.t()) :: String.t()
   def digest(password), do: :sha256 |> :crypto.hash(password) |> Base.encode16(case: :lower)
 
-  @doc """
-  An app password encrypted for the credential that holds it.
-  """
+  @doc "An app password encrypted for the credential that holds it."
   @spec seal(String.t(), Ecto.UUID.t(), Ecto.UUID.t()) :: binary()
   def seal(password, device_id, principal_id) do
     nonce = :crypto.strong_rand_bytes(@nonce)
@@ -59,9 +43,7 @@ defmodule Pluteus.Principals.AppPassword do
     nonce <> tag <> sealed
   end
 
-  @doc """
-  The app password a credential holds.
-  """
+  @doc "The app password a credential holds."
   @spec open!(DeviceCredential.t()) :: String.t()
   def open!(%DeviceCredential{password_sealed: sealed} = credential) do
     <<nonce::binary-size(@nonce), tag::binary-size(@tag), text::binary>> = sealed
@@ -84,16 +66,12 @@ defmodule Pluteus.Principals.AppPassword do
     end
   end
 
-  @doc """
-  Whether a credential's app password is the one presented whole.
-  """
+  @doc "Whether a credential's app password is the one presented whole."
   @spec presented?(DeviceCredential.t(), String.t()) :: boolean()
   def presented?(%DeviceCredential{} = credential, password),
     do: Plug.Crypto.secure_compare(credential.password_digest, digest(password))
 
-  @doc """
-  Whether a Subsonic token was made from a credential's app password and this salt.
-  """
+  @doc "Whether a Subsonic token was made from a credential's app password and this salt."
   @spec token?(DeviceCredential.t(), String.t(), String.t()) :: boolean()
   def token?(%DeviceCredential{} = credential, token, salt) do
     expected = :md5 |> :crypto.hash(open!(credential) <> salt) |> Base.encode16(case: :lower)
