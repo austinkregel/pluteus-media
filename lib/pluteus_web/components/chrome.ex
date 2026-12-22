@@ -221,9 +221,7 @@ defmodule PluteusWeb.Chrome do
           phx-click="rail-toggle"
           aria-expanded={to_string(!@collapsed)}
           aria-controls="rail"
-          aria-label={
-            if @collapsed, do: "Show the mode names", else: "Hide the mode names"
-          }
+          aria-label={if @collapsed, do: "Show the mode names", else: "Hide the mode names"}
           class={[
             "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
             "rounded-md text-on-surface-muted hover:bg-fill-subtle-strong"
