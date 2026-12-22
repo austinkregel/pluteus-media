@@ -1,17 +1,5 @@
 defmodule Pluteus.Sets do
-  @moduledoc """
-  The sets the household keeps holdings in, and putting holdings into one ([spec-10] §9.2's
-  Sets mode, §8.3's arrangement).
-
-  A set is a work whose expression aggregates others (LRM-R25): it selects and arranges
-  them, and they do not become part of it. A member added goes after the last one, in the
-  order given. A holding already in the set keeps its place.
-
-  A holding is put in a set as its one expression. A work realized by several is refused.
-
-  A new set is made the way every work is (spec-01 §6.2: a work, its expression and a
-  manifestation together), named by the household, and filled in the same transaction.
-  """
+  @moduledoc "The sets the household keeps holdings in, and putting holdings into one."
 
   import Ecto.Query, only: [from: 2]
 
@@ -32,16 +20,7 @@ defmodule Pluteus.Sets do
   @typedoc "A set as it is offered: its work, its name and the members it arranges."
   @type t :: %{id: Ecto.UUID.t(), name: String.t(), members: [Ecto.UUID.t()]}
 
-  @doc """
-  Every live set the household made, by name, each with the works it arranges in their
-  order.
-
-  A release, a series and a podcast arrange their members too, but what they gather is
-  what their files say they hold, and each is presented by a surface of its own; a person
-  adds holdings to a set of their own making. Placement categorizes every grouping it
-  makes and a set the household makes carries no category, so that is what tells them
-  apart.
-  """
+  @doc "Every live set the household made, by name, with the works it arranges in order."
   @spec all(Profile.t()) :: [t()]
   def all(%Profile{} = profile) do
     rows =
@@ -68,19 +47,12 @@ defmodule Pluteus.Sets do
     |> Enum.sort_by(&{String.downcase(&1.name), &1.id})
   end
 
-  @doc """
-  The works carrying a category (spec-04 §6.3). Placement categorizes every grouping it
-  makes and a set the household makes carries none, so an aggregating work among these
-  is a release, a series or a podcast and one outside them is a set.
-  """
+  @doc "The works carrying a category."
   @spec categorized() :: Ecto.Query.t()
   def categorized,
     do: from(c in Category, where: c.scheme == ^Place.category_scheme(), select: c.res_id)
 
-  @doc """
-  Puts the works given at the end of a set, in the order given, attributed to the
-  principal. A work already in it keeps its place and is answered among `already`.
-  """
+  @doc "Puts the works given at the end of a set, in the order given, attributed to the principal."
   @spec add(Ecto.UUID.t(), Ecto.UUID.t(), [Ecto.UUID.t()]) ::
           {:ok, %{added: [Ecto.UUID.t()], already: [Ecto.UUID.t()]}}
           | {:error, {:several_versions, Ecto.UUID.t()}}
@@ -90,10 +62,7 @@ defmodule Pluteus.Sets do
     end
   end
 
-  @doc """
-  Makes a set named as the household names it, and puts the works given in it in the
-  order given, attributed to the principal. A name that says nothing is refused.
-  """
+  @doc "Makes a set named as given, and puts the works given in it in the order given."
   @spec make(Ecto.UUID.t(), String.t(), [Ecto.UUID.t()]) ::
           {:ok, Ecto.UUID.t()} | {:error, :unnamed | {:several_versions, Ecto.UUID.t()}}
   def make(principal_id, name, work_ids) do
@@ -111,7 +80,6 @@ defmodule Pluteus.Sets do
     work.id
   end
 
-  # The principal's, and all of it or none of it.
   defp attributed(principal_id, write),
     do: Actor.as(principal_id, fn -> Repo.transaction(write) end)
 
@@ -122,7 +90,6 @@ defmodule Pluteus.Sets do
     end
   end
 
-  # Each work's one expression, in the order the works were given.
   defp members(work_ids) do
     Enum.reduce_while(work_ids, {:ok, []}, fn work_id, {:ok, held} ->
       case Catalog.expressions_of(work_id) do
@@ -132,9 +99,6 @@ defmodule Pluteus.Sets do
     end)
   end
 
-  # The set's own expression, which is the one doing the arranging. A set is a work that
-  # arranges others, so a set work arranging through two of its expressions, or through
-  # none, is not a set this can add to.
   defp gathering!(set_id) do
     [gathering] =
       Repo.all(
