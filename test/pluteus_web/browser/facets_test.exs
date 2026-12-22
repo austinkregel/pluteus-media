@@ -1,12 +1,5 @@
 defmodule PluteusWeb.Browser.FacetsTest do
-  @moduledoc """
-  [spec-10] §9.3's facet groups, pressed in a real browser.
-
-  A facet value reaches the server as a parameter of the press, and a button sends its own
-  `value` attribute under the name `value` whatever else it carries, so a value sent under
-  that name arrives empty. A test of rendered markup sends the parameters it is handed and
-  cannot see this; only a browser sends what the button carries.
-  """
+  @moduledoc "Facet groups as a browser presses them."
 
   use PluteusWeb.BrowserCase
 
