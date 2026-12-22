@@ -1,14 +1,5 @@
 import Config
 
-# Configure your database
-#
-# The MIX_TEST_PARTITION environment variable can be used
-# to provide built-in test partitioning in CI environment.
-# Run `mix help test` for more information.
-# Postgres allows 100 connections by default. `schedulers_online() * 2` asks for
-# 128 on this host, so the pool is capped instead. `max_cases` in
-# test/test_helper.exs is held to the same number: a sandboxed async test holds
-# one connection for its duration, so exceeding the pool only makes tests queue.
 config :pluteus, Pluteus.Repo,
   username: "postgres",
   password: "postgres",
@@ -16,20 +7,10 @@ config :pluteus, Pluteus.Repo,
   database: "pluteus_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: 32,
-  # Ingest keys what it records by inbox path, and tests drop files at the same relative
-  # path. Each sandboxed test holds its rows uncommitted, so a second test writing the same
-  # key waits until the first finishes. A wait can exceed the default statement timeout.
   timeout: 120_000,
-  # A sandboxed test shares its one connection with every process it starts, including a
-  # page and the player inside it, so each waits its turn. DBConnection drops a request once
-  # waits have stayed above `queue_target` for a whole `queue_interval`. A request waiting
-  # on a held lock is bounded by the statement `timeout` above.
   queue_target: 5_000,
   queue_interval: 10_000
 
-# The queue's own database, sandboxed like the catalogue's. A test that inserts or drains
-# a job holds a connection to this one as well as to that one, so both are checked out per
-# test and both must be in manual mode.
 config :pluteus, Pluteus.Jobs.Repo,
   username: "postgres",
   password: "postgres",
@@ -40,8 +21,6 @@ config :pluteus, Pluteus.Jobs.Repo,
   log: false,
   timeout: 120_000
 
-# The corpora's database, sandboxed the same way: a test that records a snapshot or reads a
-# corpus's rows holds a connection here too.
 config :pluteus, Pluteus.Corpus.Repo,
   username: "postgres",
   password: "postgres",
@@ -52,41 +31,26 @@ config :pluteus, Pluteus.Corpus.Repo,
   log: false,
   timeout: 120_000
 
-# Scratch, emptied at the start of every run as the storage root is.
 config :pluteus, Pluteus.Corpus, directory: Path.expand("../tmp/corpora/test", __DIR__)
 
-# We don't run a server during test. If one is required,
-# you can enable the server option below.
-# The endpoint runs no listener of its own. Browser-driven tests serve it through
-# `Pluteus.Proxy`, a listener that runs the endpoint's pipeline behind the headers the
-# authenticating proxy sets. The live socket upgrades on that connection.
-#
-# `check_origin` is off: the test listener answers on a loopback address and port, not on
-# the configured url's host.
 config :pluteus, PluteusWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
   secret_key_base: "tFUMUMAbmai5feQMvsNvsIqf4Mqvm77mvGgpG59V9D8TES9OgtfXVSpxhHhB/5fY",
   check_origin: false,
   server: false
 
-# Print only warnings and errors during test
 config :logger, level: :warning
 
-# Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
 
-# Enable helpful, but potentially expensive runtime checks
 config :phoenix_live_view,
   enable_expensive_runtime_checks: true
 
-# Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
 
-# Stored bytes live under the repository's tmp/storage/test directory.
 config :pluteus, Pluteus.Storage, root: Path.expand("../tmp/storage/test", __DIR__)
 
-# byte_ceiling is in bytes. idle_seconds is one hour.
 config :pluteus, Pluteus.Presentation,
   byte_ceiling: 10_000,
   idle_seconds: 3_600,
@@ -105,8 +69,6 @@ config :pluteus, Pluteus.Ingest,
   },
   inbox: Path.expand("../tmp/inbox/test", __DIR__)
 
-# One library root, under the same ignored tmp directory. A test writes the files a
-# household's other tools would; the deployment's own code never does.
 config :pluteus, Pluteus.Library,
   roots: [
     %{
@@ -116,7 +78,6 @@ config :pluteus, Pluteus.Library,
     }
   ]
 
-# Jobs are inserted but not run, so a test drives each one explicitly.
 config :pluteus, Oban, testing: :manual
 
 config :pluteus, PluteusWeb.ForwardAuth,
