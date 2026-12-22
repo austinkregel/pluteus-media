@@ -1,9 +1,5 @@
 defmodule Pluteus.Presentation.GeometryTest do
-  @moduledoc """
-  [spec-10] §11.2's geometry-before-bytes rule, and criterion 28: a visual res's
-  geometry is available in the batched call that resolves its name, and a rendered
-  collection does not shift as images arrive.
-  """
+  @moduledoc "A visual res's geometry, available before its bytes and stable as images arrive."
 
   use Pluteus.DataCase, async: true
 
@@ -25,8 +21,6 @@ defmodule Pluteus.Presentation.GeometryTest do
     %{inbox: inbox!()}
   end
 
-  # Under a prefix of its own, because two async tests dropping one relative path
-  # contend on the sighting and acquisition rows for as long as the slower one runs.
   defp ingest!(inbox, files) do
     prefix = unique_prefix()
     for {path, bytes} <- files, do: drop!(inbox, Path.join(prefix, path), bytes)
@@ -45,7 +39,6 @@ defmodule Pluteus.Presentation.GeometryTest do
 
       found = Geometry.for_res([manifestation])
 
-      # `still/0` renders 64x48, so the ratio is four thirds.
       assert %{width: 64, height: 48, aspect_ratio: ratio} = found[manifestation]
       assert_in_delta ratio, 1.3333, 0.001
     end
@@ -66,8 +59,6 @@ defmodule Pluteus.Presentation.GeometryTest do
     end
 
     test "embedded cover art is not the holding's geometry", %{inbox: inbox} do
-      # A FLAC carrying a JPEG of its sleeve has a video stream, and that stream is
-      # an attached picture. Its dimensions are the artwork's.
       [track] = ingest!(inbox, %{"KoB/01.flac" => media!(:flac, art: true)})
 
       assert Geometry.for_res([manifestation_of(track)]) == %{}
@@ -103,7 +94,6 @@ defmodule Pluteus.Presentation.GeometryTest do
                "value" => %{"width" => 64, "height" => 48, "aspect_ratio" => 1.3333}
              }
 
-      # The same call resolved the name, which is what criterion 28 asks.
       assert representation["name"]["state"] == "held"
     end
 
@@ -119,10 +109,6 @@ defmodule Pluteus.Presentation.GeometryTest do
   end
 
   describe "§6.1. A reading belongs to the bytes it read" do
-    # A holding placed before the probe was recorded against its asset carries a true
-    # reading that nothing asks about, and reserves its category's assumed shape rather
-    # than its own. Recording it again is what puts it where a surface looks, and it has
-    # to be safe to run over a catalogue that is already right.
     test "a holding already read is not read again", %{inbox: inbox} do
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
 
@@ -167,14 +153,13 @@ defmodule Pluteus.Presentation.GeometryTest do
     end
   end
 
-  describe "28. …and a rendered collection does not shift as images arrive" do
+  describe "28. §11.2 …and a rendered collection does not shift as images arrive" do
     test "the representation carries the ratio to reserve", %{inbox: inbox} do
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
       res = Repo.get!(Catalog.Res, manifestation_of(photo))
 
       [representation] = Representation.of_many([res], %Profile{})
 
-      # Measured, so the ratio is the image's own.
       assert_in_delta representation["reserve_aspect_ratio"], 1.3333, 0.001
     end
 
@@ -188,20 +173,16 @@ defmodule Pluteus.Presentation.GeometryTest do
 
       [representation] = Representation.of_many([res], %Profile{})
 
-      # Nothing has been probed, so the geometry is absent — and the ratio is still
-      # answerable, which is what keeps the tile from collapsing to nothing.
       assert representation["geometry"] == %{"state" => "not_yet_examined"}
       assert representation["reserve_aspect_ratio"] == Registry.assumed_aspect_ratio("scan")
     end
 
-    test "the category is read from the work, not from the manifestation" do
+    test "spec-04 §6.3 the category is read from the work, not from the manifestation" do
       {:ok, catalogued} = Catalog.create_work("A Film")
 
       {:ok, _} =
         Catalog.categorize(catalogued.work.id, Place.category_scheme(), "film", :automatic)
 
-      # spec-04 §6.3 records the category on the work, so a manifestation carries none
-      # of its own and the ratio has to be reached through it.
       assert Catalog.categories_of(catalogued.manifestation.id) == []
 
       res = Repo.get!(Catalog.Res, catalogued.manifestation.id)
