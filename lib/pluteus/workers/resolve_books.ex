@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.ResolveBooks do
-  @moduledoc """
-  One pass of spec-05 §7's resolve stage for books: every keyed Open Library match record
-  is answered from the snapshot the household holds.
-  """
+  @moduledoc "One pass of the resolve stage for books."
 
   use Oban.Worker,
     queue: :matching,
