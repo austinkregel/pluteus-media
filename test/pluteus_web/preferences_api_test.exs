@@ -81,7 +81,9 @@ defmodule PluteusWeb.PreferencesApiTest do
   end
 
   describe "spec-10 §14.5. Not visible to another" do
-    test "spec-10 §21 one principal's preferences do not appear in another's answer", %{conn: conn} do
+    test "spec-10 §21 one principal's preferences do not appear in another's answer", %{
+      conn: conn
+    } do
       conn
       |> through_proxy(@ada)
       |> put("/preferences", %{"preferences" => %{"motion" => "reduced"}})
