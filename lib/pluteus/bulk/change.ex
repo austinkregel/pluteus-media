@@ -1,15 +1,5 @@
 defmodule Pluteus.Bulk.Change do
-  @moduledoc """
-  A change made to several holdings at once from a browse surface, kept so it can be
-  undone from there later (`Pluteus.Bulk.undo/2`).
-
-  `said` is what the change said of them all: the field and the value, a date as stated or
-  the name an agent was credited under. `fields` holds one entry for each field the change
-  wrote, saying what the household said of it before and what the change left it saying,
-  in the form `Pluteus.Listening.Corrections.household_said/3` answers. `address` is the
-  surface it was made from. Undoing it records who undid it and when, and a change is
-  undone once.
-  """
+  @moduledoc "A change made to several holdings at once, kept so it can be undone."
 
   use Ecto.Schema
 
