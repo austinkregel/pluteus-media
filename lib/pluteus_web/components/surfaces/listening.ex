@@ -1,11 +1,5 @@
 defmodule PluteusWeb.Surfaces.Listening do
-  @moduledoc """
-  The page a reading and a podcast episode are presented on ([spec-10] §12.1, §8.4).
-
-  Resume starts from the principal's own position (§13.3). Pressing a chapter starts from
-  that chapter. A reading in several files has one position over all of them, and its files
-  are not listed as chapters.
-  """
+  @moduledoc "The page a reading and a podcast episode are presented on."
 
   use PluteusWeb, :html
 
@@ -85,9 +79,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # §8.4's band 1: what it is and how it is divided, its name, who wrote and who read it,
-  # when it was issued and how long it runs, and where those came from — correctable where
-  # they are shown (§15.1).
   attr :name, :string, required: true
   attr :category, :string, required: true
   attr :chapters, :list, required: true
@@ -118,8 +109,6 @@ defmodule PluteusWeb.Surfaces.Listening do
         {@name}
       </h1>
 
-      <%!-- §5.3: what the line does not hold is said in its place. A line naming no
-            publisher reads as a source that stated none. --%>
       <p id="listening-said" class="text-body-md text-on-surface-muted">
         <.credited :if={@reading.credits != []} credits={@reading.credits} />
         <.absent :if={@reading.credits == []} id="listening-credits-absent" part={@credits_absent} />
@@ -129,8 +118,6 @@ defmodule PluteusWeb.Surfaces.Listening do
       </p>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <%!-- §15.3: where what the line says came from — the files' tags, or the
-              household, field by field. --%>
         <p id="listening-stated" class="text-body-sm text-on-surface-muted">
           {stated(@corrected, @reading)}
         </p>
@@ -168,8 +155,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # Who it credits, each a door to their own page. Where the people who wrote it are the
-  # people who read it, they are named once.
   attr :credits, :list, required: true
 
   defp credited(assigns) do
@@ -189,9 +174,6 @@ defmodule PluteusWeb.Surfaces.Listening do
         )
       )
 
-    # Written compactly and kept from the formatter: a line break between a name and the
-    # comma after it is a space a person reads. A link is known by its role as well as its
-    # agent, because one person may be credited in two (§17.7).
     ~H"""
     <span :for={{credit, index} <- Enum.with_index(@said)} phx-no-format><span :if={index > 0}> · </span>{credit.words <> " "}<span :for={{agent, at} <- Enum.with_index(credit.agents)}>{joined(at, length(credit.agents))}<.link id={"listening-credit-#{credit.role}-#{agent.id}"} navigate={"/#{Native.paths()[agent.kind]}/#{agent.id}"} class="text-on-surface-strong underline decoration-border-strong underline-offset-4"><bdi>{agent.name}</bdi></.link></span></span>
     """
@@ -199,16 +181,10 @@ defmodule PluteusWeb.Surfaces.Listening do
 
   defp authors(credits), do: Enum.find(credits, &(&1.role == :author)).agents
 
-  # Names in a list are said as a person says them: commas, and "and" before the last. The
-  # first follows the role's words, which carry the space before it: a text node of a
-  # space alone is one a document may drop.
   defp joined(0, _count), do: ""
   defp joined(at, count) when at == count - 1, do: " and "
   defp joined(_at, _count), do: ", "
 
-  # §8.4's band 2: Resume from where the principal stopped, the beginning, the queue, and
-  # what the household knows of the bytes (§16.2). While the reading plays the primary
-  # action is to pause it, since a control states the action it will perform (§12.3).
   attr :playable, :any, required: true
   attr :reading, :map, required: true
   attr :chapters, :list, required: true
@@ -272,8 +248,6 @@ defmodule PluteusWeb.Surfaces.Listening do
         <.standing :if={@reading.standing} standing={@reading.standing} />
       </div>
 
-      <%!-- Written compactly and kept from the formatter: a line break beside the
-            position is a space before what follows it. --%>
       <p
         :if={@reading.stopped}
         id="listening-stopped"
@@ -302,7 +276,6 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp on(:this), do: "on this browser"
   defp on(label), do: "on #{label}"
 
-  # §16.3: not knowing is a third state and is never drawn as sound.
   attr :standing, :map, required: true
 
   defp standing(%{standing: %{state: :verified}} = assigns) do
@@ -343,8 +316,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # §8.4's band 3: the cover, or §5.3's words in the place it would have gone. A cover
-  # taken from the file's own picture is labelled so beneath it.
   attr :cover, :any, required: true
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -408,9 +379,6 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp embedded_in(1), do: "the file"
   defp embedded_in(_several), do: "its files"
 
-  # §8.4's band 4: what the bytes are held as, what they are held in, and where the
-  # chapters come from, each a recorded fact or its state in words. The box's edge is the
-  # strong border at a boundary's width (A.6).
   attr :reading, :map, required: true
   attr :chapters, :list, required: true
 
@@ -473,9 +441,6 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp held_in(%{files: files}),
     do: "#{Words.capitalized(Words.number(files))} files, played as one"
 
-  # §8.4's band 5: the chapters, each a range of the one reading — from where it starts to
-  # where the next begins — pressable to be taken there. The one the principal stopped in
-  # is marked, with how far into it they are.
   attr :chapters, :list, required: true
   attr :at, :any, required: true
   attr :stopped, :any, required: true
@@ -542,11 +507,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  @doc """
-  How a credit's role is said to a person (§8.5).
-
-  A clause per role in `Pluteus.Catalog.Credit.roles/0`, with no catch-all.
-  """
+  @doc "How a credit's role is said to a person."
   @spec in_role(atom()) :: String.t()
   def in_role(:author), do: "Written by"
   def in_role(:narrator), do: "Read by"
@@ -557,12 +518,6 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp counted([_one]), do: " · 1 chapter"
   defp counted(chapters), do: " · #{length(chapters)} chapters"
 
-  # Who published it, when it was issued and how long it runs: each as recorded, or its
-  # absence in §5.2's words. A date's state is the record's (`Facts`): what a person
-  # asserted, a failure, or the tags read and stating none. A publisher is not a field an
-  # assertion may be about (the registry's absence fields). A length's state is the
-  # playback refusal's: no file is *not held*, a part nobody has measured is *not yet
-  # examined*.
   defp line(reading, length_ms, length_absent) do
     [
       case reading.issuers do
@@ -598,8 +553,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # An absence in the line: what is absent, and the state in §5.2's words under the
-  # marker A.8.8 draws for it.
   attr :id, :string, required: true
   attr :part, :any, required: true
 
@@ -613,16 +566,11 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  # Why a reading has no length to state, one clause per refusal `Playback` gives: no file
-  # is *not held*; bytes not yet normalized, or a part no probe has measured, are *not yet
-  # examined*. Only read where no length was had.
   defp length_absent({:error, {:holds_no_file, _manifestation}}), do: "not_held"
   defp length_absent({:error, {:not_normalized, _manifestation}}), do: "not_yet_examined"
   defp length_absent({:error, {:sequence_unmeasured, _manifestation}}), do: "not_yet_examined"
   defp length_absent({:ok, _playable}), do: "not_yet_examined"
 
-  # Each naming only what the line shows: a credit or a date the tags state none of is not
-  # said to be as the tags state it.
   defp stated(corrected, reading) do
     shown = Enum.filter(Correction.fields(:reading), &shown?(&1, reading))
 
@@ -636,8 +584,6 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp shown?(role, reading) when role in [:author, :narrator],
     do: Enum.any?(reading.credits, &(&1.role == role))
 
-  # The chapter the principal stopped in, where they stopped somewhere and the reading is
-  # divided.
   defp at(_chapters, nil), do: nil
   defp at([], _stopped), do: nil
 
@@ -649,7 +595,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     |> elem(1)
   end
 
-  # How far into its chapter the stopping place is, as a share of the chapter.
   defp into(%{start_ms: start, end_ms: finish}, %{position_ms: position}) when finish > start,
     do: Float.round(min(max(position - start, 0) / (finish - start), 1.0) * 100, 1)
 
