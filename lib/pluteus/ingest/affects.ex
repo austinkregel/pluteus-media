@@ -1,33 +1,5 @@
 defmodule Pluteus.Ingest.Affects do
-  @moduledoc """
-  What each of many findings is about, said as the things a person would recognise.
-
-  A finding is recorded against whatever its stage was working on: an acquisition record,
-  an analysis input that is a stream inside a container, or the asset one part of a
-  reading was held in. Each is mapped to the holding it belongs to. Where no holding
-  exists (a file that never became a holding, bytes whose record is gone, a corpus), the
-  answer names that instead.
-
-  ## What an answer is
-
-    * `{:holding, work_id}` — a holding the catalogue holds, which has a page.
-    * `{:arrived, inbox_path}` — a file as it arrived, which never became a holding or
-      whose holding has since gone.
-    * `{:in_library, root, path}` — a file in a library root, by the root's name and its
-      path there. Said whether or not it became a holding, beside the holding where it
-      did: the path is where the household's own tools keep the file, or where it was
-      last found, and is where a person goes to look at it.
-    * `{:bytes, location}` — bytes in primary storage that no record accounts for.
-    * `{:corpus, name}` — one of the open data sets the deployment keeps.
-    * `{:artist, musicbrainz_id}` — an artist a corpus names that the catalogue does not.
-    * `{:gone, res_id}` — something the finding names that the catalogue no longer holds.
-
-  A finding about a holding that has since been purged is `{:gone, res_id}`.
-
-  ## A fixed number of queries
-
-  Queries are issued per kind of subject, not per finding.
-  """
+  @moduledoc "What each of many findings is about, said as the things a person would recognise."
 
   import Ecto.Query, only: [from: 2]
 
@@ -49,9 +21,7 @@ defmodule Pluteus.Ingest.Affects do
           | {:artist, Ecto.UUID.t()}
           | {:gone, Ecto.UUID.t()}
 
-  @doc """
-  What each finding is about, keyed by the finding's identifier, in a stable order.
-  """
+  @doc "What each finding is about, keyed by the finding's identifier."
   @spec of([Finding.t()]) :: %{Ecto.UUID.t() => [affected()]}
   def of(findings) do
     acquisitions = acquisitions(findings)
@@ -70,10 +40,7 @@ defmodule Pluteus.Ingest.Affects do
     end)
   end
 
-  @doc """
-  What each digital item belongs to: the holding it is part of, or `{:gone, res_id}` where
-  the catalogue no longer holds it. Keyed by the item.
-  """
+  @doc "What each digital item belongs to, keyed by the item."
   @spec items([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => affected()}
   def items(item_ids) do
     works = Catalog.works_of_many(item_ids)
@@ -90,7 +57,6 @@ defmodule Pluteus.Ingest.Affects do
       bytes(finding) ++ corpus(finding) ++ artist(finding)
   end
 
-  # A res brought back to the holding it belongs to, where the catalogue still holds one.
   defp held(res, works, live) do
     case Map.fetch(works, res) do
       {:ok, work} -> if MapSet.member?(live, work), do: {:holding, work}, else: {:gone, res}
@@ -98,9 +64,6 @@ defmodule Pluteus.Ingest.Affects do
     end
   end
 
-  # The res a finding's own columns reach, before they are brought back to a work: the
-  # digital item an acquisition was placed into or the finding names, and what an
-  # analysis input is a stream or a part of.
   defp reached(finding, acquisitions, carried) do
     placed =
       case acquisitions[finding.acquisition_id] do
@@ -117,15 +80,10 @@ defmodule Pluteus.Ingest.Affects do
     placed ++ named ++ input ++ named_in(finding.detail)
   end
 
-  # What a finding's detail names besides its subject: the releases a companion's folder
-  # names, and the series a place was taken in.
   defp named_in(detail) do
     List.wrap(detail["releases"]) ++ List.wrap(detail["serial_manifestation_id"])
   end
 
-  # A file with no holding, or whose holding is gone, is named by its inbox path.
-  #
-  # A file in a library root is named by its path there, whatever became of it.
   defp arrived(finding, acquisitions, held) do
     case acquisitions[finding.acquisition_id] do
       nil ->
@@ -171,9 +129,6 @@ defmodule Pluteus.Ingest.Affects do
     )
   end
 
-  # An analysis input is a manifestation, a stream addressed inside one, or the asset one
-  # part of a reading is held in. The first is a res a work is reached from; the other two
-  # are brought to the manifestation or digital item that is.
   defp carried(findings) do
     ids = findings |> Enum.map(& &1.input_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
