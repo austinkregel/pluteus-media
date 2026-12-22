@@ -1,20 +1,5 @@
 defmodule PluteusWeb.Members do
-  @moduledoc """
-  §8.4's band 5 for a work that gathers others: a series, a comic series, a podcast.
-
-  The members are listed in the order the serial's manifestation arranges them. The
-  number on each row is that arrangement, not a property of the member (spec-01 §5.4).
-
-  A serial numbered within seasons is listed season by season (§8.3), each under its own
-  heading, and each member by its number within its season.
-
-  Three things a row may say that a list of links cannot. A member the household does not
-  hold is drawn as not held, with A.8.8's marker, because the gap in a run of episodes is
-  the thing a person is looking for and a list that left it out would show a run with no
-  gap in it; a run of them is one row saying how many, since a gap twenty-seven rows long
-  is one gap. A member resolution answers no name for carries §6.3's composed name. And
-  what this principal has watched is said on the row, for that principal alone (§14.3).
-  """
+  @moduledoc "The members of a work that gathers others, as a list of rows."
 
   use PluteusWeb, :html
 
@@ -25,9 +10,7 @@ defmodule PluteusWeb.Members do
 
   attr :members, :list, required: true
 
-  attr :pictures, :map,
-    required: true,
-    doc: "each held member's key frame, keyed by its manifestation, from `PluteusWeb.Pictures`"
+  attr :pictures, :map, required: true, doc: "each held member's key frame, by manifestation"
 
   attr :word, :string, required: true
   attr :principal_name, :any, default: nil
@@ -87,10 +70,6 @@ defmodule PluteusWeb.Members do
     """
   end
 
-  # The members in their seasons, in the arrangement's order: a season is the run of
-  # members the arrangement puts in it. Where some are in seasons, those in none are under
-  # a heading saying so, since beneath the last season they would read as its own; where
-  # none is, there is nothing to set them apart from and no heading.
   defp seasons(members) do
     chunks = Enum.chunk_by(members, & &1.season)
     seasoned? = Enum.any?(members, & &1.season)
@@ -103,7 +82,6 @@ defmodule PluteusWeb.Members do
   defp seasoned("none"), do: "In no season"
   defp seasoned(season), do: "Season #{season}"
 
-  # Each held member a row of its own, and each run of two or more not held one row.
   defp rows(members) do
     members
     |> Enum.chunk_by(& &1.held?)
@@ -137,7 +115,6 @@ defmodule PluteusWeb.Members do
     """
   end
 
-  # The numbers a run spans, where the arrangement numbers both its ends.
   defp span(run) do
     case {hd(run).number, List.last(run).number} do
       {first, last} when is_integer(first) and is_integer(last) -> "#{first}–#{last}"
@@ -146,7 +123,7 @@ defmodule PluteusWeb.Members do
   end
 
   attr :member, :map, required: true
-  attr :picture, :map, default: nil, doc: "its key frame, where it is a moving image"
+  attr :picture, :map, default: nil, doc: "the key frame, where it is a moving image"
 
   defp member(%{member: %{held?: false}} = assigns) do
     ~H"""
@@ -202,8 +179,6 @@ defmodule PluteusWeb.Members do
       </span>
 
       <span class="flex min-w-0 grow flex-col">
-        <%!-- Wrapped, not truncated: an episode's name is how a person finds it, and the
-              part that tells two apart is as often the end of it as the start. --%>
         <span dir="auto" class="break-words text-body-md text-on-surface-strong">
           {@member.name}
         </span>
@@ -224,12 +199,7 @@ defmodule PluteusWeb.Members do
     """
   end
 
-  @doc """
-  Where a row goes: the surface §12.1 presents that kind of holding on, and the holding's
-  own page where its category is presented by a page.
-
-  A clause per segment, with no catch-all.
-  """
+  @doc "The link target for a row."
   @spec path(map()) :: String.t()
   def path(%{work_id: id, category: category}) when is_binary(id) and is_binary(category) do
     case Surfaces.surface_of(category) do
@@ -247,7 +217,6 @@ defmodule PluteusWeb.Members do
 
   attr :number, :any, required: true
 
-  # A member the serial does not number carries no number (§5.4).
   defp ordinal(assigns) do
     ~H"""
     <span class="w-12 shrink-0 text-end font-mono text-caption text-on-surface-muted">
@@ -256,8 +225,6 @@ defmodule PluteusWeb.Members do
     """
   end
 
-  # What is known about the member beside its name: when it was issued, how long it is,
-  # and how far into it this principal is. Each is left out where nothing recorded it.
   defp beneath(member) do
     [member.issued, reached(member)]
     |> Enum.reject(&is_nil/1)
