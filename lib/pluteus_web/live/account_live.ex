@@ -47,7 +47,7 @@ defmodule PluteusWeb.AccountLive do
   def handle_event("change-username", %{"principal" => %{"username" => username}}, socket) do
     case Principals.change_username(socket.assigns.principal, username) do
       {:ok, principal} ->
-        {:noreply, socket |> acting_as(principal) |> put_flash(:info, "Username saved.")}
+        {:noreply, socket |> acting_as(principal) |> put_flash(:info, "Username saved")}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :username_form, to_form(changeset))}
@@ -59,7 +59,7 @@ defmodule PluteusWeb.AccountLive do
     granted = Authorization.grantable_to(principal)
 
     if String.trim(name) == "" do
-      form = to_form(params, as: :app, errors: [name: {"Give it a name", []}])
+      form = to_form(params, as: :app, errors: [name: {"Needs a name", []}])
       {:noreply, assign(socket, :app_form, form)}
     else
       {:ok, created} = Principals.create_app_password(principal.id, String.trim(name), granted)
@@ -122,8 +122,7 @@ defmodule PluteusWeb.AccountLive do
             Username
           </h2>
           <p class="mt-1 mb-4 text-body-sm text-on-surface-muted">
-            You sign in to apps with this and an app password. Apps that are already signed in
-            need the new one if you change it.
+            Changing it signs out every app that uses it.
           </p>
           <.form for={@username_form} id="username-form" phx-submit="change-username">
             <.input
@@ -145,8 +144,7 @@ defmodule PluteusWeb.AccountLive do
             App passwords
           </h2>
           <p class="mt-1 text-body-sm text-on-surface-muted">
-            An app password signs one music app in as you. It isn't your own password, and you
-            can revoke it without affecting anything else.
+            Each signs one music app in as you.
           </p>
 
           <.connection
@@ -210,8 +208,7 @@ defmodule PluteusWeb.AccountLive do
               </span>
             </div>
             <p class="mt-2 mb-4 text-body-sm text-on-surface-muted">
-              Copy it now. It isn't shown again. If the app asks for an API key instead, use
-              this and leave the username out.
+              Not shown again · also accepted as an API key, without the username
             </p>
             <.button id="app-password-done" type="button" phx-click="close">Done</.button>
           </div>
