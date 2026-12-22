@@ -1,17 +1,5 @@
 defmodule Pluteus.Representation.Field do
-  @moduledoc """
-  One field of a representation: a value, and the state that value is in
-  (spec-07 §4.1, spec-10 §5.2).
-
-      "taken_at":     %{"state" => "held", "value" => "2009-07-14T16:12:00Z"}
-      "photographer": %{"state" => "sought_not_found"}
-      "loudness":     %{"state" => "not_yet_examined"}
-
-  **A field is never carried by its omission.**
-
-  A state that is not `held` carries no `value` key at all. Rendering an absence as
-  a default, a zero, an epoch date or an empty string is forbidden (spec-10 §5.3).
-  """
+  @moduledoc "One field of a representation: a value, and the state that value is in."
 
   @states ~w(
     held
@@ -26,37 +14,23 @@ defmodule Pluteus.Representation.Field do
 
   @absent @states -- [:held]
 
-  @doc """
-  spec-10 §5.2's eight states. A surface MUST distinguish all of them.
-  """
+  @doc "The states a field may be in."
   @spec states() :: [atom()]
   def states, do: @states
 
-  @doc """
-  The seven a field carries where it holds no value.
-  """
+  @doc "The states a field carries where it holds no value."
   @spec absent_states() :: [atom()]
   def absent_states, do: @absent
 
-  @doc """
-  A field holding a value.
-  """
+  @doc "A field holding a value."
   @spec held(term()) :: map()
   def held(value), do: %{"state" => "held", "value" => value}
 
-  @doc """
-  A field holding none, in the state that establishes why.
-
-  A state outside the seven raises.
-  """
+  @doc "A field holding none, in the state that establishes why."
   @spec absent(atom()) :: map()
   def absent(state) when state in @absent, do: %{"state" => to_string(state)}
 
-  @doc """
-  A field from a value and the state to report where there is none.
-
-  An empty list is an absence, not a value.
-  """
+  @doc "A field from a value, and the state to report where there is none."
   @spec of(term(), atom()) :: map()
   def of(nil, state), do: absent(state)
   def of([], state), do: absent(state)
