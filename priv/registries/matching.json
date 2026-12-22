@@ -1,8 +1,5 @@
 {
-  "description": "spec-05 §15's registries for matching: the external identifier schemes a corpus answers, the corpora the deployment holds, and the order of evidence rank it applies. A corpus's fetch address and verification arrive with the phase that builds its importer, checked against the publisher's own page at that time; an entry without them is a corpus not yet acquirable, and asking for its address raises.",
-
   "levels": {
-    "for": "The entity levels spec-05 §4.1 names a scheme as identifying.",
     "known": [
       "work",
       "aggregating_work",
@@ -27,17 +24,13 @@
     "musicbrainz_disc": {
       "level": "medium_manifestation",
       "several": false,
-      "syntax": "discid",
-      "for": "spec-05 §9.1: a disc ID encodes the audio tracks of one session and nothing of a data track, so a disc whose data track comes first yields none that names it, and none is computed from part of the disc."
-    },
+      "syntax": "discid"    },
     "musicbrainz_track": { "level": "track_manifestation", "several": false, "syntax": "uuid" },
     "musicbrainz_artist": { "level": "agent", "several": false, "syntax": "uuid", "issued_by": "MusicBrainz" },
     "isrc": {
       "level": "expression",
       "several": true,
-      "syntax": "isrc",
-      "for": "spec-05 §5.4 and §9.1: distributors assign their own ISRCs to one recording, so several on one expression are ordinary."
-    },
+      "syntax": "isrc"    },
     "iswc": { "level": "work", "several": false, "check": "mod10" },
     "discogs_master": { "level": "aggregating_work", "several": false },
     "discogs_release": { "level": "release_manifestation", "several": false },
@@ -48,15 +41,12 @@
     "isbn": {
       "level": "manifestation",
       "several": false,
-      "check": "isbn",
-      "for": "spec-05 §4.4: an ISBN-13 checks modulo 10 and an ISBN-10 modulo 11, the length deciding which."
-    },
+      "check": "isbn"    },
     "geonames": { "level": "place", "several": false },
     "imdb_title": {
       "level": "work",
       "several": false,
       "syntax": "tconst",
-      "for": "spec-05 §4.1: an IMDb title is a film, a series or an episode, and the title's own type says which. A series' identifier is of its serial work and every other title's is of a work, so the level an answer is at is read from the type the publisher gives the title, by `levels_by_title_type`; `level` is the level of every type but a series'. An identifier is `tt` and at least seven digits.",
       "levels_by_title_type": {
         "tvSeries": "serial_work",
         "tvMiniSeries": "serial_work",
@@ -69,9 +59,7 @@
         "short": "work",
         "video": "work",
         "videoGame": "work"
-      },
-      "levels_by_title_type_for": "Every type title.basics gives a title in November 2026. A type outside these is one the publisher has added since, and answering it raises rather than guessing what it is a title of."
-    },
+      }    },
     "imdb_name": { "level": "agent", "several": false, "issued_by": "IMDb" },
     "gcd_series": { "level": "serial_work", "several": false },
     "gcd_issue": { "level": "manifestation", "several": false },
@@ -94,30 +82,22 @@
       ],
       "terms": "The core data is CC0. The cover art, edit, editor, derived and statistics dumps, and the replication packets, are CC BY-NC-SA 3.0 and are not held.",
       "attribution": {
-        "for": "CC0 obliges no credit. The household credits every corpus it holds, so that what a page says came from outside the house can be traced to where.",
         "what": "Which recording, track, release, release group and work a piece of music is, and which release a ripped disc is, read from the household's own copy.",
         "link": "https://musicbrainz.org/",
         "licence": "CC0 1.0 Universal",
         "licence_link": "https://creativecommons.org/publicdomain/zero/1.0/"
       },
       "acquisition": "fetched",
-      "acquisition_for": "The core dump, fetched, rather than the database replicated: replication asks for a token that identifies the deployment on every packet (spec-05 §5.7), and its packets are CC BY-NC-SA where the core is CC0. Matching reads identifiers, which a dump a few weeks old answers as well as one an hour old.",
       "advances": true,
       "fetch": {
-        "for": "The publisher's full exports. It keeps the two most recent, each in a directory named for the time the export began, and `LATEST` names the newer one. mbdump.tar.bz2 is the CC0 core, the only one of an export's archives the household reads.",
         "from": "https://data.metabrainz.org/pub/musicbrainz/data/fullexport/",
         "files": ["mbdump.tar.bz2"],
         "pointer": "LATEST",
         "verified_by": "sha256",
         "checksums": "SHA256SUMS",
-        "verified_by_for": "Each export publishes SHA256SUMS beside its archives, one `<digest> *<file>` line per archive, so a file is verified by its SHA-256 against the line naming it.",
         "stated_by": "pointer",
-        "stated_by_for": "The directory `LATEST` names is the time the export began, and the archives are of the database as it stood then; the snapshot is dated by it.",
-        "every_months": 1,
-        "every_months_for": "The publisher exports twice a week, but a newer snapshot makes every match drawn from the older one due again (spec-05 §8.7), and an identifier, once assigned, is redirected rather than changed when it is merged. A snapshot is due once the one in use is a month old, or where none is."
-      },
+        "every_months": 1      },
       "keys": {
-        "for": "Where a holding carries each identifier MusicBrainz answers (spec-05 §9.1), as Picard writes them and ffprobe reports them, keys lowercased. In Vorbis comments MUSICBRAINZ_TRACKID is the recording and MUSICBRAINZ_RELEASETRACKID the track; in MP4 and ID3 TXXX frames, `MusicBrainz Track Id` is the recording and `MusicBrainz Release Track Id` the track. An MP3's recording identifier is in an ID3 UFID frame under the owner below, and its ISRC in TSRC, neither of which ffprobe reports. A value tagged twice is joined by ffprobe with `;`.",
         "tags": {
           "musicbrainz_recording": ["musicbrainz_trackid", "musicbrainz track id"],
           "musicbrainz_track": ["musicbrainz_releasetrackid", "musicbrainz release track id"],
@@ -133,14 +113,12 @@
           "text": { "TSRC": "isrc" }
         },
         "disc": {
-          "for": "A disc ID is computed from a cue sheet only for a file that is a CD's audio sample for sample: two channels at 44.1 kHz, in a codec that keeps every sample. A lossy file's length is not the disc's, and its table of contents would name another disc.",
           "sample_rate": 44100,
           "channels": 2,
           "codecs": ["flac", "alac", "wavpack", "ape", "tta", "pcm_s16le", "pcm_s16be"]
         }
       },
       "dump": {
-        "for": "What is held of the core dump: the tables matching reads, loaded whole from the archive's mbdump/ directory in the column order of the schema the dump is written in. An archive stating another schema sequence is not imported, since its columns are not the ones these tables were written for.",
         "schema_sequence": 31,
         "tables": [
           "recording",
@@ -172,7 +150,6 @@
       "answers": ["openlibrary_work", "openlibrary_edition", "isbn"],
       "terms": "The Internet Archive asserts no new rights over the data; some contributions may carry rights of their own.",
       "attribution": {
-        "for": "The publisher names no licence and asks for no credit. The household credits every corpus it holds, so that what a page says came from outside the house can be traced to where, and the licence it links is the publisher's own statement of the data's terms.",
         "what": "Which edition and which work a book is, from the ISBN it carries, read from the household's own copy.",
         "link": "https://openlibrary.org/",
         "licence": "No new rights asserted by the Internet Archive",
@@ -181,24 +158,16 @@
       "acquisition": "fetched",
       "advances": true,
       "fetch": {
-        "for": "The publisher's monthly dumps, each an Internet Archive item named for its date, holding one file per record type named for the same date. The editions dump states each edition's ISBNs and the works it belongs to, which is everything matching reads; the redirects dump says which edition or work a merged one became. The works dump is not held: an edition names its work's key, and nothing reads a work's own record.",
         "from": "https://archive.org/download/",
         "files": ["ol_dump_editions_{stated_on}.txt.gz", "ol_dump_redirects_{stated_on}.txt.gz"],
         "verified_by": "files_xml",
         "checksums": "ol_dump_{stated_on}_files.xml",
-        "verified_by_for": "The Internet Archive keeps a file list for every item, stating each file's size, MD5 and SHA-1, so a file is verified by its SHA-1 against the entry naming it.",
         "stated_by": "redirect",
         "redirect": "https://openlibrary.org/data/ol_dump_editions_latest.txt.gz",
-        "stated_by_for": "The publisher's address for the newest editions dump redirects to that dump's file in its item, and the file is named for the date of the dump; the snapshot is dated by it.",
-        "every_months": 1,
-        "every_months_for": "The publisher dumps monthly, and a newer snapshot makes every match drawn from the older one due again (spec-05 §8.7). A snapshot is due once the one in use is a month old, or where none is."
-      },
+        "every_months": 1      },
       "keys": {
-        "for": "Where a book carries its ISBN (spec-05 §9.3): the `dc:identifier` elements of the package document inside an EPUB, and of a `metadata.opf` a library manager writes beside one, which is a metadata companion whose root is a package. A package says an identifier is an ISBN in one of four ways, and each is read: an EPUB 2 package's `opf:scheme` attribute; an EPUB 3 package's `identifier-type` refinement (EPUB 3.3 §5.5.3.1.1), whose ONIX code list 5 value 15 is ISBN-13; a `urn:isbn:` value, or the `isbn:` prefix Calibre writes; and a value naming no scheme at all that is thirteen digits beginning with a prefix the EAN system gives to books, which is how the household's own EPUBs state theirs.",
         "formats": ["fmt/483"],
-        "formats_for": "The formats whose holdings are an EPUB and are read for a package document.",
         "companions": ["metadata.opf"],
-        "companions_for": "The names of the metadata companions read as a package: the one a library manager writes beside a book. A metadata companion of another name — a media manager's `.nfo`, a `.plexmatch` — is another kind of document and is not read for an ISBN.",
         "schemes": ["isbn"],
         "identifier_types": { "onix:codelist5": ["15"] },
         "prefixes": ["urn:isbn:", "isbn:"],
@@ -210,7 +179,6 @@
       "answers": ["geonames"],
       "terms": "CC BY 4.0, which obliges attribution.",
       "attribution": {
-        "for": "CC BY 4.0 obliges credit, and the publisher asks for it with a link or another reference to GeoNames.",
         "what": "Where a photograph was taken: the places, divisions and countries a position is answered with, read from the household's own copy.",
         "link": "https://www.geonames.org/",
         "licence": "Creative Commons Attribution 4.0 International",
@@ -219,36 +187,23 @@
       "acquisition": "fetched",
       "advances": true,
       "fetch": {
-        "for": "The publisher's dump directory and its readme. allCountries is the gazetteer, every feature class of every country. A place's country, admin1 and admin2 columns are codes, and the code files are where the publisher names the country or division each code stands for, with its geonameid.",
         "from": "https://download.geonames.org/export/dump/",
         "files": ["allCountries.zip", "admin1CodesASCII.txt", "admin2Codes.txt", "countryInfo.txt"],
         "verified_by": "size",
-        "verified_by_for": "GeoNames publishes no checksum for any dump file, so a file's size against the Content-Length the server announces is the only check there is.",
         "stated_by": "last_modified",
-        "stated_by_for": "The publisher regenerates the dump daily and states no date beyond each file's Last-Modified. A snapshot's files must all carry the same date, or they are not one snapshot.",
-        "every_months": 1,
-        "every_months_for": "The dump changes daily, but a newer snapshot makes every match drawn from the older one due again (spec-05 §8.7), and a place changes slowly. A snapshot is due once the one in use is a month old, or where none is."
-      },
+        "every_months": 1      },
       "reverse_geocoding": {
-        "for": "spec-05 §9.7: a coordinate is recorded at the granularity the evidence supports, and the finer place is a candidate. Every feature class is held; only a populated place (class P, the class the gazetteer indexes by position) answers a coordinate, and the region and country are the ones that place's codes name, since the publisher gives no boundary finer than a country's.",
         "answering_codes": ["PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLA5", "PPLC", "PPLG", "PPLF", "PPLL", "PPLR", "PPLS", "STLMT"],
-        "answering_codes_for": "The populated places someone can be standing in today. Left out: historical (PPLH, PPLCH), abandoned (PPLQ) and destroyed (PPLW) places, which are nowhere anyone stands now, and sections of a populated place (PPLX), which are finer than a locality. Without these exclusions the nearest place to central Paris is a historical quarter.",
         "locality_accuracy_metres": 100,
-        "locality_accuracy_metres_for": "The horizontal error a device must state, at most, for its coordinate to support a locality. One stating none supports a region.",
         "locality_within_metres": 5000,
-        "locality_within_metres_for": "How near the nearest populated place must be to be the locality a photograph was taken in, however accurate the coordinate. Further than this, the photograph was taken near it rather than in it.",
         "agreeing_places": 5,
-        "agreeing_places_for": "How many of the nearest populated places must name one first-order division for the region to be asserted. Near a border they disagree, and the country they share is asserted instead, or nothing where they span two.",
-        "nearby_within_metres": 50000,
-        "nearby_within_metres_for": "How near a populated place must be to say anything at all. With none this near, the gazetteer's answer supports nothing, and the place stays not yet examined (spec-05 §11)."
-      }
+        "nearby_within_metres": 50000      }
     },
     "imdb": {
       "name": "IMDb",
       "answers": ["imdb_title"],
       "terms": "Personal and non-commercial use only, and the source acknowledged with the statement the publisher gives.",
       "attribution": {
-        "for": "The publisher allows limited personal and non-commercial use of the datasets on condition that the source is acknowledged by including the statement below, which is shown word for word.",
         "what": "Which series and which episode a holding is, from the identifier its match file states, read from the household's own copy.",
         "link": "https://www.imdb.com/",
         "licence": "Personal and non-commercial use",
@@ -258,20 +213,14 @@
       "acquisition": "fetched",
       "advances": true,
       "fetch": {
-        "for": "The publisher's datasets, regenerated daily under fixed names. title.basics gives every title's type, which says whether an identifier is a series' or a work's; title.episode gives each episode's series and its season and episode numbers within it. The other datasets — alternative titles, crew, principals, ratings and people — are not held, since nothing reads them.",
         "from": "https://datasets.imdbws.com/",
         "files": ["title.basics.tsv.gz", "title.episode.tsv.gz"],
         "verified_by": "etag",
         "part_size": 8388608,
-        "verified_by_for": "The publisher states no checksum. Each file is served from Amazon S3 under the entity tag of a multipart upload: the MD5 of its parts' MD5s joined, a hyphen, and the number of parts. A file is verified by computing that from what arrived, in parts of the size the publisher uploads in — the size that gives each file the number of parts its tag states, 7 for title.episode's 55,636,025 bytes and 28 for title.basics' 230,969,188 in November 2026, and which reproduced title.episode's tag exactly when it was checked on 2026-11-25. A tag naming no number of parts is an upload in one part, whose tag is the MD5 of the whole file.",
         "stated_by": "header",
         "header": "x-amz-meta-run-date",
-        "stated_by_for": "Each file states the date of the run that produced it in this header. The files are not regenerated together, so one may state a later run than the other for a while; they are one snapshot only where they state one date.",
-        "every_months": 1,
-        "every_months_for": "The datasets change daily, but a newer snapshot makes every match drawn from the older one due again (spec-05 §8.7), and a title keeps its identifier. A snapshot is due once the one in use is a month old, or where none is."
-      },
+        "every_months": 1      },
       "keys": {
-        "for": "Where a holding states an IMDb title (spec-05 §9.2): the match file a media manager writes at the top of a show states the show's identifier among its own fields, and which season and episode each file under it is. The show's identifier is the series'; an episode's own is the one the publisher numbers in that series at that season and episode.",
         "match_file_series": "imdbid"
       }
     },
@@ -296,7 +245,6 @@
   },
 
   "rank_order": {
-    "for": "spec-05 §5.3's order of evidence. A member's assertion is first and may not be moved; this deployment applies the specification's order for the rest.",
     "order": ["member", "companion", "embedded_tags", "corpus", "provider"]
   }
 }
