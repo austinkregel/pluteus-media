@@ -85,11 +85,12 @@ defmodule PluteusWeb.FindingsEquationTest do
     report
   end
 
-  test "spec-05 §8.4 criterion 18 spec-10 §16.1 the card says what matching joined, and against what", %{
-    conn: conn,
-    album: album,
-    compilation: compilation
-  } do
+  test "spec-05 §8.4 criterion 18 spec-10 §16.1 the card says what matching joined, and against what",
+       %{
+         conn: conn,
+         album: album,
+         compilation: compilation
+       } do
     report = equated!()
     pair = report.detail["candidate"]
 
@@ -105,11 +106,12 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert has_element?(live, "#rail-findings", "1 finding")
   end
 
-  test "spec-05 §8.4 criterion 18 spec-10 §16.1 Seen clears the report and leaves the equation standing", %{
-    conn: conn,
-    album: album,
-    compilation: compilation
-  } do
+  test "spec-05 §8.4 criterion 18 spec-10 §16.1 Seen clears the report and leaves the equation standing",
+       %{
+         conn: conn,
+         album: album,
+         compilation: compilation
+       } do
     report = equated!()
 
     {:ok, live, _html} = live(conn, ~p"/findings")
@@ -124,10 +126,11 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert html =~ "Nothing outstanding"
   end
 
-  test "spec-05 §8.4 criterion 18 spec-10 §16.1 Not right? opens on matching's level, and not the same separates the two again", %{
-    conn: conn,
-    compilation: compilation
-  } do
+  test "spec-05 §8.4 criterion 18 spec-10 §16.1 Not right? opens on matching's level, and not the same separates the two again",
+       %{
+         conn: conn,
+         compilation: compilation
+       } do
     [compiled] = expressions(compilation)
     report = equated!()
     pair = report.detail["candidate"]
