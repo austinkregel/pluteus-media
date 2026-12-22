@@ -1,11 +1,5 @@
 defmodule PluteusWeb.Subsonic.Similar do
-  @moduledoc """
-  The endpoints answering with songs that sound alike (spec-09 §15.2): `getSimilarSongs`
-  and `getSimilarSongs2`, and the `sonicSimilarity` extension's `getSonicSimilarTracks` and
-  `findSonicPath`.
-
-  Which songs are given, and in what order, does not depend on who asks.
-  """
+  @moduledoc "The endpoints answering with songs that sound alike."
 
   alias Pluteus.Music
   alias Pluteus.Music.Shelf
@@ -66,9 +60,6 @@ defmodule PluteusWeb.Subsonic.Similar do
     end
   end
 
-  # --- What an identifier names ---------------------------------------------------
-
-  # The songs the first of the readings given finds under the identifier.
   defp first_of(readings, conn, id) do
     case Enum.find_value(readings, & &1.(conn, id)) do
       nil -> Request.not_found(id)
@@ -94,8 +85,6 @@ defmodule PluteusWeb.Subsonic.Similar do
   end
 
   defp ids(tracks), do: Enum.map(tracks, & &1.id)
-
-  # --- What is answered -----------------------------------------------------------
 
   defp radio(conn, song_ids, count), do: songs(conn, Similarity.radio(song_ids, count))
 
