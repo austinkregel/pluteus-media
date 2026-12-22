@@ -1,15 +1,5 @@
 defmodule Pluteus.Catalog.Seeds do
-  @moduledoc """
-  Loads shipped catalog data from JSON files.
-
-  Identifiers are read from the files and never minted (spec-01 §4.2). An upgrade
-  matches a shipped row by that identifier.
-
-  A seed entry missing an identifier raises.
-
-  `replace/1` removes every name marked as shipped and writes the release's own.
-  Res rows are left in place.
-  """
+  @moduledoc "Loads shipped catalog data from JSON files."
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Res
@@ -28,30 +18,19 @@ defmodule Pluteus.Catalog.Seeds do
   )
 
   defmodule Error do
-    @moduledoc """
-    Raised when a seed file cannot be loaded as written.
-    """
+    @moduledoc "Raised when a seed file cannot be loaded as written."
     defexception [:message]
   end
 
-  @doc """
-  Loads every `.json` file in the application's `priv/seeds` directory.
-  """
+  @doc "Loads every `.json` file in the application's `priv/seeds` directory."
   @spec load() :: :ok
   def load, do: load(default_dir())
 
-  @doc """
-  Loads every `.json` file in `dir`, in filename order.
-  """
+  @doc "Loads every `.json` file in `dir`, in filename order."
   @spec load(Path.t()) :: :ok
   def load(dir), do: load_dir(dir, :insert)
 
-  @doc """
-  Replaces the shipped set with the one in `dir`.
-
-  Names the household wrote, and its corrections to shipped names (§7.5 local
-  rows), are kept.
-  """
+  @doc "Replaces the shipped set with the one in `dir`, keeping the household's own names."
   @spec replace(Path.t()) :: :ok
   def replace(dir) do
     entries = read(dir)
@@ -72,7 +51,6 @@ defmodule Pluteus.Catalog.Seeds do
     |> Enum.each(&apply_entry(&1, mode))
   end
 
-  # Every file is parsed before anything is written.
   defp read(dir) do
     unless File.dir?(dir) do
       raise Error, message: "seed directory does not exist: #{dir}"
@@ -119,8 +97,6 @@ defmodule Pluteus.Catalog.Seeds do
       message: "seed nomen needs an id and a nomen_string, got #{inspect(nomen)} in #{path}"
   end
 
-  # One transaction per entry. §6.1 requires a res of a named kind to carry a
-  # nomen at commit.
   defp apply_entry(%{"id" => id, "kind" => kind} = entry, mode) do
     attrs = %{id: id, kind: String.to_existing_atom(kind)}
 
