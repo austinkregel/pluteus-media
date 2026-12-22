@@ -1,11 +1,5 @@
 defmodule PluteusWeb.SurfaceLiveTest do
-  @moduledoc """
-  The surface a holding's category is presented on (spec-10 §12.1, §10.1, §11.2).
-
-  A path beneath a res reaches the surface its
-  category names and nothing else, the four refusals are refusals, and a player reserves
-  a box before any byte of the medium arrives.
-  """
+  @moduledoc "The surface a holding's category is presented on: player, viewer, reader and listening."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -66,7 +60,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "A letter"
     end
 
-    # Every segment the router carries comes from the registry.
     test "every segment the router builds is one a category is presented at" do
       addressed = Surfaces.surfaces()
 
@@ -102,7 +95,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       end
     end
 
-    # The identifier stays refused, with a different answer from a work nobody holds.
     test "a recycled holding is gone, not absent", %{conn: conn} do
       film = named("Duck and Cover", "home_video")
       {:ok, principal} = Principals.create_principal(%{role: "member"})
@@ -115,9 +107,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
   end
 
   describe "§11.2. A player reserves its box before the medium arrives" do
-    # A page that reflows as its medium loads moves what a person was reaching for. The
-    # holding here has no bytes at all, so what is reserved is §20's own figure for the
-    # category and not a measurement.
     test "a holding nothing has probed still reserves the category's ratio",
          %{conn: conn} do
       film = named("Duck and Cover", "home_video")
@@ -138,7 +127,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
   end
 
   describe "§8.1, §11.3. The player says what it is playing before it plays it" do
-    # The key frame stands in the picture until the medium plays.
     test "the key frame is the picture's poster where it is held, and asked for where not",
          %{conn: conn, inbox: inbox} do
       film = a_moving_picture(inbox)
@@ -174,9 +162,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert live |> element("#surface-said") |> render() =~ ~r|>\s*0:11\s*</p>|
     end
 
-    # §8.1: the alternatives are one action away from the primary action, and that action
-    # states how many there are. The player carries the primary action, so it carries the
-    # door too.
     test "a film held in two versions offers the other, counted, from the player",
          %{conn: conn} do
       film = named("Duck and Cover", "home_video")
@@ -191,8 +176,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
-    # The player is where a film lands, so its own page — the facts, credits, copies and
-    # notes — is reached from it in one step, named for what the holding is.
     test "the player leads to the holding's own page, named for its kind", %{conn: conn} do
       film = named("Duck and Cover", "home_video")
 
@@ -226,9 +209,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
   describe "§12.2. The medium's own tracks, each choice its own state" do
     test "the audio tracks a file carries are listed, by what the file states",
          %{conn: conn, inbox: inbox} do
-      # Two audio tracks, one Russian and one English, which is what the fixture's
-      # container declares. What a person may choose between is a property of the bytes,
-      # so it is read from them.
       film = a_film(inbox)
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
@@ -236,18 +216,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#player-audio", "Russian")
       assert has_element?(live, "#player-audio", "English")
 
-      # The codec in the household's words for it, and what the container flags say a
-      # track is beside its language (§17.4): the English one is marked as commentary.
       assert has_element?(live, "#player-audio", "FLAC")
       assert has_element?(live, "#player-audio", "AAC")
       assert has_element?(live, ~s|#player-audio-2|, "English · Commentary")
       refute has_element?(live, "#player-audio", "flac")
     end
 
-    # A.9.3: a track is a value, not an action, so the picker is a listbox. The heading
-    # names it; there is one tab stop, on the chosen option or else the first; and an
-    # option holds nothing a person can press, since a listbox may not.
-    test "each picker is a listbox of options, named by its heading, with one tab stop",
+    test "A.9.3 each picker is a listbox of options, named by its heading, with one tab stop",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
@@ -265,7 +240,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, ~s|#player-audio-1[role="option"][aria-selected="false"]|)
       assert has_element?(live, ~s|#player-audio-2[role="option"][aria-selected="false"]|)
 
-      # Nothing is marked default in the fixture, so the stop is on the first option.
       assert has_element?(live, ~s|#player-audio-1[tabindex="0"]|)
       assert has_element?(live, ~s|#player-audio-2[tabindex="-1"]|)
 
@@ -295,9 +269,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "/content"
     end
 
-    # The medium carries no controls of its own: §12.3's are below it, and two sets
-    # over one medium leaves a person pressing whichever they reached first.
-    test "the medium carries no second set of controls", %{conn: conn, inbox: inbox} do
+    test "§12.3 the medium carries no second set of controls", %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
       {:ok, _live, html} = live(conn, ~p"/works/#{film}/play")
@@ -306,9 +278,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ ~s|phx-hook="Player"|
     end
 
-    # A.8.3: the hook flips aria-pressed and nothing else, so the glyph follows that
-    # attribute in the stylesheet, and forced colours, which takes the fill, keeps it.
-    test "mute draws both glyphs, and aria-pressed decides which shows",
+    test "A.8.3 mute draws both glyphs, and aria-pressed decides which shows",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
@@ -328,19 +298,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert muted =~ drawing("hero-speaker-x-mark-mini")
     end
 
-    # §11.3's frames, which a person scrubbing is shown. The surface carries the figures
-    # that find a frame in the sprite: which one to show follows from a position the server
-    # does not have.
-    test "the frames are offered where they are held, and asked for where they are not",
+    test "§11.3 the frames are offered where they are held, and asked for where they are not",
          %{conn: conn, inbox: inbox} do
-      # Longer than one interval, because §20 puts a frame every ten seconds and a
-      # holding shorter than that has no frame to put anywhere.
       film = a_moving_picture(inbox)
       manifestation = manifestation_of(film)
 
       {:ok, _live, asked} = live(conn, ~p"/works/#{film}/play")
 
-      # Nothing has made them yet, so the first visit shows none and asks.
       refute asked =~ ~s|id="player-trickplay"|
 
       {:ok, made} = Generate.run(manifestation, Registry.trickplay()["name"])
@@ -353,9 +317,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert held =~ ~s|data-frame-width="320"|
     end
 
-    # The canvas's own note on this board: a pill reading "Direct play — no transcode"
-    # asserts an outcome nothing has established. What this deployment can state is what
-    # it handed over, which is the stored bytes under the media type it served them as.
     test "the surface states what it served, not what will happen",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
@@ -367,9 +328,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "Matroska"
     end
 
-    # The browser reports whether the bytes play, and the surface words it. §8.5 keeps a
-    # media error code off a surface.
-    test "a browser that will not play it says so on the surface",
+    test "§8.5 A.9.3 a browser that will not play it says so on the surface",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
@@ -382,14 +341,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert render(live) =~ "Format not played by this browser"
       assert render(live) =~ "unsupported codec"
 
-      # A.9.3 reserves an alert for playback failing, which this is.
       assert has_element?(live, ~s|#player-stopped[role="alert"]|)
     end
 
-    # §12.2 and spec-01 §8.6 keep apart which audio plays, which subtitle track is chosen,
-    # and whether subtitles are shown. Whether subtitles are shown is the principal's, and
-    # outlives the holding.
-    test "whether subtitles are shown is a third state, and it is kept",
+    test "§12.2 spec-01 §8.6 whether subtitles are shown is a third state, and it is kept",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
@@ -407,15 +362,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
                ~s|button[value="foreign_audio"][aria-pressed="true"]|
              )
 
-      # Choosing it says nothing about which track is chosen, which §12.2 forbids
-      # collapsing into one setting.
       refute has_element?(live, ~s|#player-subtitles [aria-selected="true"]|)
     end
 
-    # §17.4 requires a caption's presentation be adjustable and persisted per principal,
-    # and names no property of it; these four are what this deployment draws and §20 is
-    # where their values live.
-    test "a caption is drawn as this principal asked", %{conn: conn, inbox: inbox} do
+    test "§17.4 a caption is drawn as this principal asked", %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
       {:ok, live, html} = live(conn, ~p"/works/#{film}/play")
@@ -429,26 +379,22 @@ defmodule PluteusWeb.SurfaceLiveTest do
       end
     end
 
-    test "choosing a track holds the choice, and holds the other apart from it",
+    test "§12.2 choosing a track holds the choice, and holds the other apart from it",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
-      # The fixture's container marks no track default, so nothing is in use to mark.
       refute has_element?(live, ~s|#player-audio [aria-selected="true"]|)
 
       live |> element("#player-audio-2") |> render_click()
 
       assert has_element?(live, ~s|#player-audio-2[aria-selected="true"]|)
 
-      # §12.2 keeps the two apart: choosing audio says nothing about subtitles.
       refute has_element?(live, ~s|#player-subtitles [aria-selected="true"]|)
     end
 
-    # A.8.3: a state that exists is marked. Until a person chooses, the track in use is the
-    # one the container marks default.
-    test "the track the container marks default is drawn as chosen until another is",
+    test "A.8.3 the track the container marks default is drawn as chosen until another is",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox, audio: [{"rus", "flac", "default"}, {"eng", "aac", "comment"}])
 
@@ -465,9 +411,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, ~s|#player-audio-1[aria-selected="true"]|)
     end
 
-    # §17.4: a subtitle track says its classification beside its language, which its
-    # container flags establish or nothing does, and a track of pictures says so.
-    test "a subtitle track says what kind it is, and that pictures of text cannot be shown",
+    test "§17.4 a subtitle track says what kind it is, and that pictures of text cannot be shown",
          %{conn: conn, inbox: inbox} do
       srt = "1\n00:00:00,100 --> 00:00:00,500\nAttention\n"
 
@@ -495,7 +439,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
     test "a choice of a selection the player does not draw is refused, not recorded",
          %{conn: conn, inbox: inbox} do
-      # The kind arrives from the client, and is matched against the two selections.
       film = a_film(inbox)
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
@@ -520,8 +463,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
   end
 
   describe "§12.1, §11.2. A photograph is looked at, and its box is reserved" do
-    # The widest width is asked for by the page, which says it is being made until it is.
-    # The browser is offered only the widths held, so none it picks answers with nothing.
     test "the viewer asks for the picture at the manifestation's own address",
          %{conn: conn, inbox: inbox} do
       photo = a_photograph(inbox)
@@ -542,8 +483,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#viewer-picture-absent")
     end
 
-    # §20's assumed ratio for the category, since nothing has probed these bytes. A box
-    # that collapsed to nothing and grew would move what a person was reaching for.
     test "a holding nothing has probed still reserves the category's ratio",
          %{conn: conn} do
       photo = named("A photograph", "photograph")
@@ -553,9 +492,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "aspect-ratio: 1.5"
     end
 
-    # A still image is a container with no duration: ffprobe's format block has no such
-    # field for a JPEG. The surface asks what is playable before it knows the category, so a
-    # reading with no length is returned.
     test "a photograph whose bytes were read has no length, and still renders",
          %{conn: conn, inbox: inbox} do
       photo = a_photograph(inbox)
@@ -612,10 +548,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert html =~ ~s|id="viewer-place-#{michigan}"|
       assert html =~ "Taken in"
-      # §7: each name isolated in its own direction.
       assert html =~ said(["Michigan", "United States"])
       assert html =~ "Matched from the photograph&#39;s own location"
-      # §15.1: correctable where it is shown.
       assert html =~ ~s|id="viewer-wrong-place-#{michigan}"|
 
       assert html =~ "Possibly taken in " <> said(["Grand Rapids"])
@@ -641,7 +575,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ "Possibly taken in"
       assert Repo.get!(Candidate, candidate).decision == :place_of_capture
 
-      # §15.4: the decision is undone where it is shown, and what it replaced comes back.
       html = live |> element("#viewer-undo-#{candidate}") |> render_click()
 
       assert html =~ ~s|id="viewer-place-#{michigan}"|
@@ -694,11 +627,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ "Not taken in " <> said(["Michigan"])
     end
 
-    test "a place no name of which this profile may see is still named, not dropped", %{
-      conn: conn
-    } do
-      # Matching names a place with GeoNames as the assigner, which resolution shows to no
-      # profile. §5.3 names such a res by §6.3's composed name.
+    test "§5.3 §6.3 a place no name of which this profile may see is still named, not dropped",
+         %{conn: conn} do
       photo = named("A photograph taken somewhere", "photograph")
 
       place =
@@ -771,8 +701,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
   end
 
-  # A place's names as the viewer says them: each isolated in its own direction ([spec-10]
-  # §7), separated by a comma.
   defp said(names) do
     {init, [last]} = Enum.split(names, -1)
     Enum.map_join(init, &"<span><bdi>#{&1}</bdi>, </span>") <> "<span><bdi>#{last}</bdi></span>"
@@ -787,8 +715,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     place.id
   end
 
-  # A finer place matching raised for a photograph, with the match record holding why: the
-  # coarser place it recorded, as Apply concludes one.
   defp proposed!(photo, place, recorded) do
     record =
       %MatchRecord{}
@@ -851,9 +777,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#reader-position", "Page 2 of 2")
     end
 
-    # A position past the end is the end. A person pressing the last page twice, or a
-    # slider arriving at a figure from a copy with more pages in it, has not asked for
-    # a page the publication does not have.
     test "a position outside the publication is clamped to it", %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
 
@@ -864,8 +787,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#reader-position", "Page 2 of 2")
     end
 
-    # The column is what has been marked. With nothing marked it has nothing to show, and
-    # the text is given its width.
     test "the marked passages are shown where a passage is marked, and not otherwise",
          %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
@@ -906,8 +827,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "PDF"
     end
 
-    # The copy is named by a parameter of the surface. One the household does not hold is
-    # not found.
     test "a copy nobody holds is not found", %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
 
@@ -916,9 +835,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       end
     end
 
-    # §11.6 answers an artefact nobody has made and one there is nothing to make alike,
-    # and §5.2 is where they differ. A holding with no bytes is the second.
-    test "a holding with no bytes states the absence of its text in words",
+    test "§11.6 §5.2 a holding with no bytes states the absence of its text in words",
          %{conn: conn} do
       letter = named("A letter", "document")
 
@@ -929,8 +846,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ ~s|id="reader-position"|
     end
 
-    # A text a tool could not read says why, in the words the findings list uses, so a
-    # person can tell a file in an encoding nothing reads from a tool that stopped.
     test "a text a tool could not read says why, and what may be done",
          %{conn: conn, inbox: inbox} do
       drop!(inbox, "#{unique_prefix()}/notes.txt", <<0xFF, 0xFE, 0x41, 0x00, 0xC3>>)
@@ -994,7 +909,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#listening-chapters")
     end
 
-    # Pressing a chapter tells the player where to be.
     test "pressing a chapter starts the reading and takes the player there",
          %{conn: conn, inbox: inbox} do
       book =
@@ -1009,9 +923,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert live |> find_live_child("transport-live") |> render() =~ ~s|data-position="3000"|
     end
 
-    # The transport moves through a reading the way the reading is divided: previous and
-    # next by chapter, where each begins marked on the bar, and which one is playing said
-    # beneath the name.
     test "the transport steps a reading by chapter and says which it is in",
          %{conn: conn, inbox: inbox} do
       book =
@@ -1058,8 +969,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(player, "#transport-previous[disabled]")
     end
 
-    # §12.3: the speed a listener chooses is held, and the next reading is played at it.
-    test "a reading is played at the speed its listener chose, and keeps it",
+    test "§12.3 A.2.7 a reading is played at the speed its listener chose, and keeps it",
          %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil)
 
@@ -1068,7 +978,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       player = find_live_child(live, "transport-live")
 
-      # A.2.7: native radios, not buttons given a role.
       assert has_element?(player, ~s|#transport-speed input[type="radio"][name="speed"]|)
       refute has_element?(player, ~s|#transport-speed [role="radio"]|)
       assert has_element?(player, ~s|#transport-speed-1[checked]|)
@@ -1099,7 +1008,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, ~s|#listening-said a[href^="/artists/"]|, "Rob Inglis")
     end
 
-    # Someone reading their own book is one fact, not two lines naming them twice.
     test "a reading its author reads is said to be written and read by them",
          %{conn: conn, inbox: inbox} do
       book =
@@ -1114,9 +1022,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute credit_line(live) =~ "Read by"
     end
 
-    # LRM-R7: a reading is issued by its publisher, which its files' tags name and the line
-    # beneath its name says before when it was issued.
-    test "the publisher its files name is said beside who wrote and read it",
+    test "LRM-R7 §15.3 the publisher its files name is said beside who wrote and read it",
          %{conn: conn, inbox: inbox} do
       book =
         a_reading(inbox,
@@ -1132,7 +1038,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert credit_line(live) =~ "Read by Rob Inglis · #{isolated("Recorded Books")}"
 
-      # §15.3: the line says where each thing it shows came from, the publisher among them.
       assert has_element?(
                live,
                "#listening-stated",
@@ -1140,16 +1045,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
-    # §12.3: a control states the action it will perform, so while the reading plays its
-    # primary action is to pause it, and pausing it from the page pauses the player.
-    test "while the reading plays its primary action pauses it", %{conn: conn, inbox: inbox} do
+    test "§12.3 while the reading plays its primary action pauses it", %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil)
 
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
       live |> element("#listening-start") |> render_click()
       player = find_live_child(live, "transport-live")
 
-      # Rendering the player handles the messages it has been sent, in the order they arrived.
       _ = render(player)
 
       assert has_element?(live, ~s|#listening-start[aria-label="Pause"]|, "Pause")
@@ -1161,8 +1063,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, ~s|#listening-start[phx-click="play-entry"]|, "Play")
     end
 
-    # Resume is the primary action once there is somewhere to resume from, and its name
-    # carries where that is; the beginning is the one alternative.
     test "a reading begun is resumed from where its listener stopped, on this browser",
          %{conn: conn, inbox: inbox} do
       book =
@@ -1177,14 +1077,11 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       live |> element("#listening-start") |> render_click()
 
-      # A reading that is playing is paused from here.
       live
       |> find_live_child("transport-live")
       |> element(~s|#transport-play[aria-label="Pause"]|)
       |> render_click()
 
-      # §13.2's thresholds keep a reading this short from being resumable. The position is
-      # inserted directly.
       [queue] = Repo.all(Pluteus.Consumption.PlayQueue)
 
       Repo.insert!(%Pluteus.Events.ResumePosition{
@@ -1198,7 +1095,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
         playing: false
       })
 
-      # Opened again in the same browser, which is the device the position came from.
       render_patch(live, ~p"/works/#{book}/play")
 
       assert has_element?(live, "#listening-start", "Resume")
@@ -1207,7 +1103,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#listening-stopped", "in chapter #{isolated("The Loosing")}")
       assert has_element?(live, "#listening-stopped", "on this browser")
 
-      # A day is said with its year, as every other day on a surface is.
       assert has_element?(
                live,
                "#listening-stopped",
@@ -1220,8 +1115,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
                "The Loosing"
              )
 
-      # Opened in another browser, which says where the position came from by the label
-      # that browser was enrolled under.
       label = Repo.get!(Pluteus.Principals.Device, queue.changed_by_device_id).label
       {:ok, elsewhere, _html} = live(conn, ~p"/works/#{book}/play")
 
@@ -1239,9 +1132,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#listening-chapters-from", "The file's own chapter marks")
     end
 
-    # A reading held with no cover beside it is known by the picture its file carries, and
-    # says that is where its cover came from. The width drawn is made before the page is,
-    # because an image answering that it is still being made would be drawn broken.
     test "the picture its file carries is its cover, and is said to be",
          %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil, art: true)
@@ -1278,10 +1168,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#listening-cover-from")
     end
 
-    # The transport is known by the cover the holding's own page is known by, so a reading
-    # whose cover is its file's picture is not drawn as its glyph while it plays. Its own
-    # width is being made when it starts, which it says, and it draws the picture once
-    # that width is made.
     test "the transport shows the picture its file carries while it plays",
          %{conn: conn, inbox: inbox} do
       book = a_reading(inbox, chapters: nil, art: true)
@@ -1313,9 +1199,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(transport, "#transport-cover-absent")
     end
 
-    # §8.5 keeps the model's own vocabulary off a surface, and a role with no words for it
-    # would reach a person as the column's value.
-    test "every role a credit may be in is said in words" do
+    test "§8.5 every role a credit may be in is said in words" do
       for role <- Credit.roles() do
         assert is_binary(Listen.in_role(role)), "#{role} is a credit role nothing says"
       end
@@ -1329,9 +1213,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
     defp corrected_today, do: Calendar.strftime(Date.utc_today(), "%-d %B %Y")
 
-    # §5.3: the line says in words what the tags do not state, in the place the value would
-    # have gone.
-    test "what the tags state none of is said as unknown on the line",
+    test "§5.3 what the tags state none of is said as unknown on the line",
          %{conn: conn, book: book} do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
@@ -1351,9 +1233,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#listening-credits-absent")
     end
 
-    # §5.2: the state is the record's, so a person's assertion about the field is what the
-    # line says, not the tags' silence beneath it.
-    test "a date a person looked for and did not find is said so on the line",
+    test "§5.2 a date a person looked for and did not find is said so on the line",
          %{conn: conn, book: book} do
       {:ok, member} = Principals.create_principal(%{role: "member"})
 
@@ -1444,7 +1324,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
-    test "someone already known is offered with how much they are credited on",
+    test "A.2.7 §17.7 someone already known is offered with how much they are credited on",
          %{conn: conn, book: book} do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
       live |> element("#listening-not-right") |> render_click()
@@ -1453,8 +1333,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       |> form("#listening-correcting", %{"find" => %{"narrator" => "inglis"}})
       |> render_change(%{"_target" => ["find", "narrator"]})
 
-      # A.2.7: what was found is a native button each, not an element given a role, so
-      # forced colours map it and real focus reaches it.
       assert has_element?(live, "#listening-offers-narrator button[data-offer]", "Rob Inglis")
 
       assert has_element?(
@@ -1466,9 +1344,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#listening-correcting [role=option]")
       refute has_element?(live, "#listening-correcting [role=listbox]")
 
-      # §17.7: said through the shell's region, which exists before the form does, and
-      # written beneath the field. "inglis" matches no name exactly, so the list also offers
-      # it as someone new.
       found = "1 person"
 
       assert has_element?(live, "#shell-announcement", found)
@@ -1502,7 +1377,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute credit_line(live) =~ "1968"
       assert has_element?(live, "#listening-recorded", "Put back from the tags: the date")
 
-      # The tags state no date, so the line says nothing of one being as they state it.
       assert has_element?(
                live,
                "#listening-stated",
@@ -1594,8 +1468,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#release-tracks", "one medium, positions from each file's tags")
     end
 
-    # The width the band draws is asked for by the page, which says it is being made until
-    # it is, and draws it once it is made.
     test "the cover held for it is its picture", %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1621,9 +1493,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute has_element?(live, "#release-cover-image-absent")
     end
 
-    # §5.3: what nothing has established is said in words in the value's place. Matching
-    # has not keyed this release, which is a different fact from one it found in nothing.
-    test "what its bytes are held as is said, and a match nobody has made is said as that",
+    test "§5.3 what its bytes are held as is said, and a match nobody has made is said as that",
          %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1665,15 +1535,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
     test "the year it was issued is said, as its songs and its tile say it",
          %{conn: conn, release: release} do
-      # The fixture's tracks state the day they were issued.
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
       assert has_element?(live, "#release-said", "1959")
       refute has_element?(live, "#release-said", ~r/1959-\d/)
     end
 
-    # §16.3: bytes nobody has checked are not drawn as sound.
-    test "bytes nobody has checked are unverified, and checked ones say when",
+    test "§16.3 bytes nobody has checked are unverified, and checked ones say when",
          %{conn: conn, library: library, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1705,8 +1573,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert live |> find_live_child("transport-live") |> render() =~ "Freddie Freeloader"
     end
 
-    # §12.3: queueing is not starting, so nothing becomes current.
-    test "Queue puts its tracks in the queue without playing them",
+    test "§12.3 Queue puts its tracks in the queue without playing them",
          %{conn: conn, library: library, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1720,8 +1587,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
                [library.songs["01 So What.flac"], library.songs["02 Freddie.flac"]]
     end
 
-    # §15.1: a value is correctable where it is shown, and the correction is acknowledged.
-    test "a name that is not right is replaced by the household's own, where it is shown",
+    test "§15.1 a name that is not right is replaced by the household's own, where it is shown",
          %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1742,7 +1608,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(again, "#release-name", "Kind of Blue (Legacy Edition)")
     end
 
-    # The household's name is one name: correcting it again replaces it.
     test "a name corrected twice is known by the second", %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
 
@@ -1773,8 +1638,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#release-recorded", "Put back from the tags: the date")
     end
 
-    # The label is found among the labels known here, or named as one of its own, as a
-    # reading's publisher is.
     test "the label is corrected by finding one known here or naming a new one",
          %{conn: conn, release: release} do
       {:ok, live, _html} = live(conn, ~p"/works/#{release}/play")
@@ -1800,8 +1663,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#release-recorded", "Recorded: the label")
     end
 
-    # A release held as a file per track carries its date on each track, and tracks that
-    # state different dates leave no one date for the field to begin from.
     test "tracks stating different dates are said beneath the date, and none is chosen",
          %{conn: conn, library: library, release: release} do
       freddie = library.songs["02 Freddie.flac"]
@@ -1826,7 +1687,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
   end
 
-  # Opens a release's correction, changes what is given, and records it.
   defp corrected(live, changes) do
     live |> element("#release-not-right") |> render_click()
     live |> form("#release-correcting", changes) |> render_submit()
@@ -1853,7 +1713,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#page-position", "Page 2 of 3")
     end
 
-    # A page past the end is the end, as a position past the end of a publication is.
     test "a page outside the issue is clamped to it", %{conn: conn, inbox: inbox} do
       comic = a_comic(inbox, 3)
 
@@ -1864,8 +1723,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#page-position", "Page 3 of 3")
     end
 
-    # Nothing counted the pages, so §12.3 has nowhere to put a position: the slider would
-    # run over a figure this deployment made up.
     test "a holding whose pages nothing counted has no page to turn to", %{conn: conn} do
       issue = named("An issue", "comic_issue")
 
@@ -1890,8 +1747,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "Page 1 of 2"
     end
 
-    # The widths of one page are not the shape of the holding: an archive has no one
-    # shape, so what reserves the box is what the page itself was measured at.
     test "a page that has been made is shown at its own shape, at every width held",
          %{conn: conn, inbox: inbox} do
       comic = a_comic(inbox, 2)
@@ -1908,8 +1763,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ "aspect-ratio: 0.6471"
     end
 
-    # The page arrives on its own: the surface asked for it, looked again and drew it,
-    # because an image element has no way to ask a second time for itself.
     test "a page made while the surface is open is drawn when it arrives",
          %{conn: conn, inbox: inbox} do
       comic = a_comic(inbox, 2)
@@ -1926,8 +1779,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert render(live) =~ ~s|id="page-image"|
     end
 
-    # A page offered at a width that is not there would draw nothing where a browser
-    # chose it, so the set a browser chooses from is the set that is held.
     test "a width nothing has made is not offered", %{conn: conn, inbox: inbox} do
       comic = a_comic(inbox, 2)
 
@@ -1939,10 +1790,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ "presentation/image-2048/0"
     end
 
-    # §5.2 distinguishes a page nobody has made from one a tool tried and could not, and
-    # the second is not asked for again: the same entry at the same version answers the
-    # same way, and the finding is what a person clears to say try once more.
-    test "a page a tool could not read says so, and is not asked for again",
+    test "§5.2 a page a tool could not read says so, and is not asked for again",
          %{conn: conn, inbox: inbox} do
       comic =
         a_comic(inbox, [
@@ -1982,8 +1830,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert render(live) =~ "font-family: var(--font-sans);"
 
-      # A second member on the same holding is read to as they asked, which is what
-      # §14.5 means by a preference not being visible to another.
       another = build_conn() |> through_proxy(a_subject("marie")) |> on_a_surface()
 
       {:ok, _live, theirs} = live(another, ~p"/works/#{book}/read")
@@ -2003,9 +1849,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       end
     end
 
-    # A.3.4 sets the measure at 55ch, and a ch is not a character: the measure is said as
-    # what it is and as the prose it holds in the face chosen.
-    test "the measure is 55 ch, said with the characters of prose it holds in the face",
+    test "A.3.4 the measure is 55 ch, said with the characters of prose it holds in the face",
          %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
 
@@ -2024,9 +1868,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
-    # §17.5: a range has a path that is not dragging. Each step is the registry's, counted
-    # so a step of 0.05 from 1.55 lands on 1.6, and a step past a bound is unavailable.
-    test "each quantity steps either way by the registry's step, to its bounds",
+    test "§17.5 each quantity steps either way by the registry's step, to its bounds",
          %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
 
@@ -2068,8 +1910,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
       refute html =~ ~s|id="transport-live"|
     end
 
-    # Music is the other way about: the surface starts the queue and the chrome's
-    # transport carries it, which is what lets audio outlive moving to another surface.
     test "a surface that starts the queue carries the player that outlives it",
          %{conn: conn} do
       song = named("A song", "music_recording")
@@ -2080,8 +1920,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     end
   end
 
-  # Placed and normalized, so there is a master to play from: the surface reads the
-  # tracks off the bytes, and bytes nothing has normalized are refused before it looks.
   defp a_film(inbox, opts \\ []) do
     drop!(inbox, "home video/#{unique_prefix()}/duck.mkv", media!(:film, opts))
 
@@ -2092,10 +1930,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
   end
 
-  # Placed, probed and normalized, so the surface meets a holding whose reading states no
-  # duration. Normalized because playback refuses bytes nothing has adopted a master for
-  # before it ever asks how long they are, which is what made an earlier version of this
-  # test pass against the defect it was written for.
   defp a_photograph(inbox) do
     drop!(inbox, "photos/#{unique_prefix()}/IMG_0001.png", media!(:png))
 
@@ -2106,8 +1940,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
   end
 
-  # Two pages of a publication, which is what makes a division a division: the text is
-  # read out of the file and the form feed between the pages is the file's own.
   defp a_book(inbox) do
     drop!(inbox, "#{unique_prefix()}/letters.pdf", two_pages())
 
@@ -2154,16 +1986,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
   end
 
-  # A reading placed and normalized, named and credited the way a published one arrives:
-  # the author in `artist`, the narrator in `narratedby`, and the chapters the container
-  # declares.
   defp a_reading(inbox, opts) do
     drop!(
       inbox,
       "#{unique_prefix()}/earthsea.m4b",
-      # The narrator in `composer`, which is where an MP4 tagger writes one: the muxer
-      # carries no field called after the act, and the registry names it among the tags a
-      # narrator arrives in.
       reading(
         chapters: opts[:chapters],
         tags: opts[:tags] || %{"artist" => "Ursula K. Le Guin", "composer" => "Rob Inglis"},
@@ -2178,7 +2004,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
   end
 
-  # A reading carried by several files, each a numbered part of the one book.
   defp a_reading_in_files(inbox, count) do
     prefix = unique_prefix()
 
@@ -2206,10 +2031,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
   end
 
-  # A comic archive placed and normalized, so the page reader meets a holding whose pages
-  # placement counted from the archive's own entries and whose master a page can be
-  # extracted from. Entries may be given outright, so a caller can put something in the
-  # archive that an encoder cannot read.
   defp a_comic(inbox, pages) when is_integer(pages) do
     a_comic(inbox, for(n <- 1..pages, do: {"page-#{n}.png", comic_page(n)}))
   end
@@ -2224,7 +2045,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
   end
 
-  # The line beneath a reading's name as a person reads it, whatever elements carry it.
   defp credit_line(live) do
     live
     |> element("#listening-said")
@@ -2249,7 +2069,6 @@ defmodule PluteusWeb.SurfaceLiveTest do
     work.id
   end
 
-  # A glyph's first path, which is what tells one drawing from another in rendered markup.
   defp drawing(name) do
     rendered = render_component(&PluteusWeb.Icon.icon/1, name: name)
     [_whole, path] = Regex.run(~r/ d="([^"]+)"/, rendered)
