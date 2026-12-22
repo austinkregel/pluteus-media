@@ -1,9 +1,5 @@
 defmodule Pluteus.LibraryTest do
-  @moduledoc """
-  The library roots as configured, and whether one may be read ([spec-04] §4.7).
-
-  Not async: each test sets the roots the application is configured with.
-  """
+  @moduledoc "The library roots as configured, and whether one may be read."
 
   use ExUnit.Case, async: false
 
@@ -91,7 +87,7 @@ defmodule Pluteus.LibraryTest do
     end
   end
 
-  describe "ensure_mounted!/1" do
+  describe "spec-04 §4.7. ensure_mounted!/1" do
     test "refuses a root without its sentinel, naming it and saying nothing was read",
          %{directory: directory} do
       configure([a_root("music", directory)])
