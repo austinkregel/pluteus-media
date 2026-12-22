@@ -447,7 +447,8 @@ defmodule PluteusWeb.BrowseLive do
   defp change_day(%{made_at: at}), do: Calendar.strftime(at, "%-d %B %Y")
 
   defp change_stopped({:changed_since, work}, surface, profile),
-    do: "#{Words.isolated(name_of(%{surface: surface, profile: profile}, work))} was changed since"
+    do:
+      "#{Words.isolated(name_of(%{surface: surface, profile: profile}, work))} was changed since"
 
   defp change_stopped({:gone, _work}, _surface, _profile),
     do: "One since removed or made one with another"
