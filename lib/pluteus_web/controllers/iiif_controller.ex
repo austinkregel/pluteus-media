@@ -1,20 +1,5 @@
 defmodule PluteusWeb.IiifController do
-  @moduledoc """
-  A tiled image, under the [IIIF-IMAGE] URL grammar ([spec-10] §11.2).
-
-  A deep-zoom viewer that speaks the grammar needs only the identifier. The grammar's
-  paths are the route: `{region}/{size}/{rotation}/{quality}.{format}` is read from the
-  path.
-
-  **The information document is the contract.** It names the identifier, the tile size,
-  the scale factors and the compliance level, and a client asks for nothing the document
-  did not offer. `vips` writes a level 0 pyramid: only the tiles it generated are
-  addressable. The information document declares `regionByPct` and `sizeByW` as extra
-  features and does not claim level 1.
-
-  The pyramid is a presentation asset, generated on demand and evicted under §11.6's
-  bound. Its absence is not an error.
-  """
+  @moduledoc "A tiled image, served under the IIIF image URL grammar."
 
   use PluteusWeb, :controller
 
@@ -54,7 +39,6 @@ defmodule PluteusWeb.IiifController do
           |> send_resp(200, bytes)
 
         {:error, :no_such_tile} ->
-          # Level 0 offers exactly the tiles the pyramid holds; any other is not found.
           Native.not_found(conn)
       end
     else
@@ -91,8 +75,6 @@ defmodule PluteusWeb.IiifController do
 
   defp held(subject_id), do: Presentation.get(subject_id, profile())
 
-  # The absence of a pyramid is answered under §11.6: 202 when a build is queued, 204 when
-  # there is nothing to generate or the attempt failed.
   defp awaited(conn, id) do
     {:ok, subject_id} = Ecto.UUID.cast(id)
     conn = put_resp_header(conn, "presentation-profile", profile())
@@ -115,12 +97,9 @@ defmodule PluteusWeb.IiifController do
     end
   end
 
-  # Percentage regions are accepted under §11.2. `percent:` is the deep-link spelling
-  # (spec-01 §8.4).
   defp translated("percent:" <> _rest = region), do: Tiles.pct(region)
   defp translated(region), do: region
 
-  # The image service's base URL, which a client resolves every tile against.
   defp identifier(conn, id) do
     path = Map.fetch!(Native.paths(), conn.assigns.kind)
 
