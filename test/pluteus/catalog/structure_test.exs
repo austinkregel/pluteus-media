@@ -1,9 +1,5 @@
 defmodule Pluteus.Catalog.StructureTest do
-  @moduledoc """
-  Stream addressing (spec-01 §8.5), the work a container belongs to where a
-  commentary rides in it (spec-01 §5.3), and manifestation whole-part (spec-01
-  §12.1, §14.3).
-  """
+  @moduledoc "Stream addressing, commentary placement and whole-part positions of containers."
 
   use Pluteus.DataCase, async: true
 
@@ -163,9 +159,6 @@ defmodule Pluteus.Catalog.StructureTest do
 
   describe "§5.3, a commentary riding in a film's container is not the film's work" do
     test "the container belongs to the film, whichever of the two was identified first" do
-      # Identifiers order by the millisecond they were made in and at random within one,
-      # so the commentary is made a millisecond before the film to be first by
-      # identifier, then moved into the film's container.
       {:ok, %{manifestation: elsewhere}} = Catalog.create_work("Stalker, an earlier transfer")
 
       {:ok, %{work: commentary, embodiment: riding}} =
