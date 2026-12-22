@@ -1,13 +1,5 @@
 defmodule Pluteus.ScheduledWorkTest do
-  @moduledoc """
-  The queries a scheduled pass makes to find its own work (spec-04 §3, §8).
-
-  A stage finds its due items from recorded state. A pass runs whether or not there is
-  anything to do.
-
-  Not async. `queries_during/1` reads the repo's telemetry, which is process-wide, so a
-  test running beside this one would put its queries in the same stream.
-  """
+  @moduledoc "The queries a scheduled pass makes to find its own work."
 
   use Pluteus.DataCase, async: false
 
@@ -30,9 +22,6 @@ defmodule Pluteus.ScheduledWorkTest do
   describe "spec-04 §3, §8. A pass finds its work at a cost the catalogue does not set" do
     test "a pass over many finished holdings costs what a pass over one does",
          %{inbox: inbox} do
-      # Lossy, so each is adopted as its own master on the first pass and none is due on
-      # the second. That is the case this is about: the stage runs every minute over a
-      # library that is already normalized.
       ingest!(inbox, %{"one.mp3" => media!(:mp3)})
       assert [{_, :adopted}] = Normalize.normalize_due(standard(@flac))
 
