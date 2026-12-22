@@ -1288,7 +1288,9 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert part == manifestation_of(issue)
     end
 
-    test "spec-01 §5.4 the series work has no part, which is the whole of the criterion", %{inbox: inbox} do
+    test "spec-01 §5.4 the series work has no part, which is the whole of the criterion", %{
+      inbox: inbox
+    } do
       issue = an_issue(inbox, "Excitebike Weekly", 7)
 
       assert Catalog.work_parts_of(series_of(issue)) == []
