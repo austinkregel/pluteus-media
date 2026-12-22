@@ -95,7 +95,7 @@ defmodule PluteusWeb.SearchLiveTest do
     end
   end
 
-  describe "13. A result reached through another name says which name it was" do
+  describe "spec-10 §6.2 13. A result reached through another name says which name it was" do
     test "the row states the name that matched", %{conn: conn} do
       title = "Le Rouge et le Noir #{unique()}"
       book = named(title, "ebook")
@@ -123,7 +123,7 @@ defmodule PluteusWeb.SearchLiveTest do
     end
   end
 
-  describe "14. Results shown by one name are each told apart" do
+  describe "spec-10 §6.2 14. Results shown by one name are each told apart" do
     test "on the search surface", %{conn: conn} do
       name = "Ivanhoe #{unique()}"
       book = named(name, "ebook")
