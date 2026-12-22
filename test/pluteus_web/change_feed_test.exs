@@ -1,12 +1,5 @@
 defmodule PluteusWeb.ChangeFeedTest do
-  @moduledoc """
-  The change feed and the socket's pushes: spec-07 §5 and criteria 11 to 13.
-
-  What is tested here is how writes in separate transactions commit relative
-  to one another, which a sandbox's one uncommitted transaction cannot show.
-  These tests commit, so they run with no other test alongside, and remove what
-  they wrote.
-  """
+  @moduledoc "Change feed release order and socket pushes."
 
   use ExUnit.Case, async: false
 
@@ -51,7 +44,7 @@ defmodule PluteusWeb.ChangeFeedTest do
     %{conn: through_proxy(build_conn(), subject), subject: subject, principal: principal}
   end
 
-  describe "11. The feed never releases a write before every lower-numbered one ends" do
+  describe "spec-07 criterion 11. The feed never releases a write before every lower-numbered one ends" do
     test "a committed write waits for a lower-numbered one in flight to commit",
          %{conn: conn, principal: principal} do
       start = caught_up()
@@ -110,7 +103,7 @@ defmodule PluteusWeb.ChangeFeedTest do
     end
   end
 
-  describe "12. The socket pushes feed numbers and no rows" do
+  describe "spec-07 criterion 12. The socket pushes feed numbers and no rows" do
     test "a push is the released number alone, and the feed recovers a gap",
          %{conn: conn, subject: subject, principal: principal} do
       caught_up()
@@ -135,8 +128,8 @@ defmodule PluteusWeb.ChangeFeedTest do
     end
   end
 
-  describe "13. A principal's consumption notice reaches that principal's topic alone" do
-    test "a resume position set by one principal is announced to it and no other",
+  describe "spec-07 criterion 13. A principal's consumption notice reaches that principal's topic alone" do
+    test "spec-10 §13.2 a resume position set by one principal is announced to it and no other",
          %{subject: subject, principal: principal} do
       other = Principals.admit(issuer(), "other-" <> subject)
       on_exit(fn -> remove(other.id) end)
@@ -148,8 +141,6 @@ defmodule PluteusWeb.ChangeFeedTest do
       {:ok, theirs} = connect_as("other-" <> subject)
       {:ok, _reply, _channel} = subscribe_and_join(theirs, PrincipalChannel, other_topic)
 
-      # A position is weighed against its category ([spec-10] §13.2). It is reported against
-      # a categorized work.
       resumable =
         Actor.as(principal.id, fn -> ConsumptionFixtures.resumable_work!(principal.id) end)
 
@@ -213,7 +204,6 @@ defmodule PluteusWeb.ChangeFeedTest do
     end
   end
 
-  # Every write so far released, so a test's own writes are the ones after.
   defp caught_up do
     number = allocated()
     wait_for_release(number)
@@ -313,8 +303,6 @@ defmodule PluteusWeb.ChangeFeedTest do
 
     Repo.query!("DELETE FROM events WHERE principal_id = $1", [id])
 
-    # Credentials are deleted before devices. A device is shared (spec-06 §4.1) and is
-    # removed only once no credential references it.
     Repo.query!("DELETE FROM device_credentials WHERE principal_id = $1", [id])
 
     Repo.query!("""
@@ -322,8 +310,6 @@ defmodule PluteusWeb.ChangeFeedTest do
       (SELECT 1 FROM device_credentials c WHERE c.device_id = devices.id)
     """)
 
-    # These tests commit for real, so they delete what they create. Each row is keyed on
-    # a res identifier, so each goes before its res.
     {:ok, _} =
       Actor.as(principal_id, fn ->
         Repo.delete_all(from e in Extent, where: e.res_id in ^res_ids)
