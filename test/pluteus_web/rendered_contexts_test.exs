@@ -1,17 +1,5 @@
 defmodule PluteusWeb.RenderedContextsTest do
-  @moduledoc """
-  What the document root says about a principal's contexts, and what it does not.
-
-  spec-10 §14.5 makes a motion, contrast, text-size, caption and described-audio
-  preference that principal's and "MUST NOT be visible to another"; §21 adds that they
-  "are not household-visible". `localStorage` on a household browser is one store shared
-  by everyone who uses it — so a principal's own intents come from the server, and
-  nothing of one principal's reaches another's render.
-
-  Annex A.10.1 requires the resolved value and the intent both be recorded, "so that
-  'follow the system' is a third state rather than a lost one", and the generated
-  stylesheet's fallbacks are scoped `:root:not([data-<modifier>])`.
-  """
+  @moduledoc "Context modifiers and the resolved value a page renders."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -34,15 +22,10 @@ defmodule PluteusWeb.RenderedContextsTest do
 
   describe "Annex A.1.6. Which modifiers the store answers for" do
     test "the stored set is the registry's and the controls', never a list of its own" do
-      # A modifier is stored where the preference registry names a key after it.
-      #
-      # The order is the resolver's `resolutionOrder`, read from the declaration.
       assert Contexts.stored() == ~w(theme contrast motion density)
     end
 
-    test "distance is not stored, because §4.4 records it with the device" do
-      # §4.4:198 records the declaration "with the device", and A.10.3:1088 makes `distance`
-      # follow from it.
+    test "distance is not stored, because §4.4 records it with the device and A.10.3 makes it follow" do
       refute "distance" in Contexts.stored()
       refute "distance" in Registry.keys()
     end
@@ -78,10 +61,6 @@ defmodule PluteusWeb.RenderedContextsTest do
       principal: principal,
       viewer: viewer
     } do
-      # `system` means a media feature decides, and a media feature is a fact about the
-      # browser. The stylesheet's query is scoped `:root:not([data-theme])`, so the
-      # resolved attribute's absence is the condition it waits on: rendering one here
-      # would switch the query off with nothing put in its place.
       {:ok, _set} = Preferences.set(principal.id, "theme", "system")
 
       html = rendered(conn, viewer)
@@ -92,11 +71,6 @@ defmodule PluteusWeb.RenderedContextsTest do
 
     test "choosing the default context still renders it, or the machine overrules the person",
          %{conn: conn, principal: principal, viewer: viewer} do
-      # `dark` is what `:root` already holds, so `data-theme="dark"` matches no rule in
-      # the stylesheet. Matching nothing is not the same as doing nothing: it is what
-      # takes `@media (prefers-color-scheme: light)` out of force. Dropping the attribute
-      # for being the default would let a machine set to light overrule someone who asked
-      # for dark.
       {:ok, _set} = Preferences.set(principal.id, "theme", "dark")
 
       html = rendered(conn, viewer)
@@ -144,8 +118,6 @@ defmodule PluteusWeb.RenderedContextsTest do
     end
 
     test "what the wire stored is what the page renders", %{conn: conn, viewer: viewer} do
-      # The same principal over both surfaces. A preference set by a client is the one the
-      # interface draws.
       build_conn()
       |> through_proxy(viewer)
       |> put("/preferences", %{"preferences" => %{"contrast" => "more"}})
@@ -156,10 +128,7 @@ defmodule PluteusWeb.RenderedContextsTest do
   end
 
   describe "The script prefers what the server said" do
-    test "a rendered intent outranks this browser's own key", %{conn: conn} do
-      # The precedence is the whole of the fix: with `localStorage` first, the next person
-      # to use a household browser inherits the last one's settings, which is what §14.5
-      # forbids.
+    test "spec-10 §14.5 a rendered intent outranks this browser's own key", %{conn: conn} do
       html = conn |> get("/design") |> html_response(200)
 
       {intent_at, _length} = :binary.match(html, "intents[modifier] ||")
@@ -169,21 +138,13 @@ defmodule PluteusWeb.RenderedContextsTest do
     end
 
     test "a stored modifier does not read this browser's key at all", %{conn: conn} do
-      # Ordering alone would leave the shared key as the fallback, so a stored modifier the
-      # server said nothing about would inherit whatever the last person chose here.
       html = conn |> get("/design") |> html_response(200)
 
       assert html =~ "(stored.has(modifier) ? null : localStorage.getItem(key(modifier)))"
     end
 
-    test "this browser's key is touched only for a modifier the store does not hold", %{
-      conn: conn
-    } do
-      # The device's key carries what someone chose here before the proxy named anybody, and
-      # on a shared browser it is equally the last person's. A stored modifier neither reads
-      # it nor writes it: writing would put a preference §14.5 makes confidential into
-      # storage the next person can read, and clearing would lose an anonymous choice for
-      # good the moment someone signs in.
+    test "spec-10 §14.5 this browser's key is touched only for a modifier the store does not hold",
+         %{conn: conn} do
       html = conn |> get("/design") |> html_response(200)
 
       {branch_at, _length} = :binary.match(html, "if (stored.has(modifier)) {")
