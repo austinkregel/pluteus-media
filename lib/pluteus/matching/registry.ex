@@ -1,65 +1,38 @@
 defmodule Pluteus.Matching.Registry do
-  @moduledoc """
-  spec-05 §15's registries: the external identifier schemes, the corpora the deployment
-  holds, and the order of evidence rank it applies.
-
-  **This is the one list of external identifier schemes.** A nomen carrying an identifier
-  is written in one of these. `Pluteus.Surfaces.Registry.nomen_schemes/0` reads them from
-  here.
-
-  A scheme names the level it identifies (§4.1). A match at one level licenses conclusions
-  about the levels above it and none below (§4.3).
-  """
+  @moduledoc "The matching registry: identifier schemes, corpora, levels and evidence rank."
 
   alias Pluteus.Registry
 
   @source "matching"
 
-  @doc """
-  Every external identifier scheme the registry names.
-  """
+  @doc "Every external identifier scheme the registry names."
   @spec schemes() :: [String.t()]
   def schemes, do: "schemes" |> section() |> Map.delete("for") |> Map.keys() |> Enum.sort()
 
-  @doc """
-  A scheme's name, where the registry holds it. Raises for a scheme the registry does not
-  hold.
-  """
+  @doc "A scheme's name, where the registry holds it."
   @spec scheme!(String.t()) :: String.t()
   def scheme!(name) do
     _entry = scheme(name)
     name
   end
 
-  @doc """
-  The entity level a scheme identifies (§4.1).
-  """
+  @doc "The entity level a scheme identifies."
   @spec level(String.t()) :: String.t()
   def level(scheme), do: scheme |> scheme() |> Map.fetch!("level")
 
-  @doc """
-  Who issues a scheme identifying an agent, by the name a person knows them by. A scheme
-  that names no issuer raises.
-  """
+  @doc "Who issues a scheme identifying an agent, by the name a person knows them by."
   @spec issuer!(String.t()) :: String.t()
   def issuer!(scheme), do: scheme |> scheme() |> Map.fetch!("issued_by")
 
-  @doc """
-  Whether one res may carry several identifiers of a scheme at one level (§5.4).
-  """
+  @doc "Whether one res may carry several identifiers of a scheme at one level."
   @spec several?(String.t()) :: boolean()
   def several?(scheme), do: scheme |> scheme() |> Map.fetch!("several")
 
-  @doc """
-  The check-digit algorithm a scheme's identifiers carry (§4.4), or nil where it has none.
-  """
+  @doc "The check-digit algorithm a scheme's identifiers carry, or nil."
   @spec check(String.t()) :: String.t() | nil
   def check(scheme), do: scheme |> scheme() |> Map.get("check")
 
-  @doc """
-  The form a scheme's identifiers take (§4.4), where the phase that reads the scheme has
-  recorded it. A scheme no phase reads yet has none, and asking raises.
-  """
+  @doc "The form a scheme's identifiers take."
   @spec syntax!(String.t()) :: :uuid | :isrc | :discid | :tconst
   def syntax!(scheme) do
     case scheme |> scheme() |> Map.fetch!("syntax") do
@@ -70,41 +43,24 @@ defmodule Pluteus.Matching.Registry do
     end
   end
 
-  @doc """
-  The level an identifier of a scheme is at, where the scheme's level depends on what its
-  publisher says the identified thing is: an IMDb title's type says whether it is a
-  series or a work (§4.1). A type the registry does not name raises, since it is one the
-  publisher added after the registry was written and nothing here knows what it is.
-  """
+  @doc "The level an identifier of a scheme is at, given the type its publisher states."
   @spec level_of_type(String.t(), String.t()) :: String.t()
   def level_of_type(scheme, type),
     do: scheme |> scheme() |> Map.fetch!("levels_by_title_type") |> Map.fetch!(type)
 
-  @doc """
-  The levels a scheme may identify.
-  """
+  @doc "The levels a scheme may identify."
   @spec levels() :: [String.t()]
   def levels, do: "levels" |> section() |> Map.fetch!("known")
 
-  @doc """
-  Every corpus the deployment holds.
-  """
+  @doc "Every corpus the deployment holds."
   @spec corpora() :: [String.t()]
   def corpora, do: "corpora" |> section() |> Map.delete("for") |> Map.keys() |> Enum.sort()
 
-  @doc """
-  The name a corpus's publisher gives it, which is the name its collective agent is
-  known by (§3.1).
-  """
+  @doc "The name a corpus's publisher gives it."
   @spec name!(String.t()) :: String.t()
   def name!(corpus), do: corpus |> corpus() |> Map.fetch!("name")
 
-  @doc """
-  How a corpus is credited where its terms oblige it (§6.4): what the household uses it
-  for, a link to its publisher, its licence with a link to the licence, and the statement
-  its publisher requires shown word for word, where its terms require one and nil where
-  they do not.
-  """
+  @doc "How a corpus is credited where its terms oblige it."
   @spec attribution!(String.t()) :: %{
           what: String.t(),
           link: String.t(),
@@ -124,15 +80,11 @@ defmodule Pluteus.Matching.Registry do
     }
   end
 
-  @doc """
-  The schemes a corpus answers.
-  """
+  @doc "The schemes a corpus answers."
   @spec answers(String.t()) :: [String.t()]
   def answers(corpus), do: corpus |> corpus() |> Map.fetch!("answers")
 
-  @doc """
-  How a corpus reaches the household (§5.7): fetched, replicated or dropped.
-  """
+  @doc "How a corpus reaches the household: fetched, replicated or dropped."
   @spec acquisition(String.t()) :: :fetched | :replicated | :dropped
   def acquisition(corpus) do
     case corpus |> corpus() |> Map.fetch!("acquisition") do
@@ -142,36 +94,15 @@ defmodule Pluteus.Matching.Registry do
     end
   end
 
-  @doc """
-  Whether a corpus's snapshot can advance (§5.6).
-  """
+  @doc "Whether a corpus's snapshot can advance."
   @spec advances?(String.t()) :: boolean()
   def advances?(corpus), do: corpus |> corpus() |> Map.fetch!("advances")
 
-  @doc """
-  The terms a corpus's data is published under, as the registry states them.
-  """
+  @doc "The terms a corpus's data is published under."
   @spec terms(String.t()) :: String.t()
   def terms(corpus), do: corpus |> corpus() |> Map.fetch!("terms")
 
-  @doc """
-  Where a fetched corpus's files are, which files they are, how each is verified, and what
-  states the snapshot's date (§5.7, §15).
-
-  A file is verified by its size against the length announced for it, by its SHA-256
-  against the publisher's checksum file, by its SHA-1 against the file list the Internet
-  Archive keeps for an item, or by the entity tag Amazon S3 announces for it, computed in
-  parts of the size given. The date is the last-modified time the files agree on, the
-  name of the directory a pointer file names, where the publisher keeps each snapshot in
-  a directory of its own, the file a fixed address redirects to, where the publisher
-  names each snapshot's files for its date, or the date a response header states, which
-  the files agree on.
-
-  A file named for its snapshot's date writes `{stated_on}` where the date goes, and
-  `named/2` gives the name a snapshot's file has.
-
-  A corpus whose entry gives none of this raises when asked.
-  """
+  @doc "Where a fetched corpus's files are, how each is verified, and what dates the snapshot."
   @spec fetch!(String.t()) :: %{
           from: String.t(),
           files: [String.t()],
@@ -196,11 +127,7 @@ defmodule Pluteus.Matching.Registry do
     }
   end
 
-  @doc """
-  Where a holding carries each identifier a corpus answers: the tag keys per scheme, the
-  ID3 frames an MP3 carries them in, and what a file must be for a disc ID to be computed
-  from its cue sheet.
-  """
+  @doc "Where a holding carries each identifier a corpus answers."
   @spec keys!(String.t()) :: %{
           tags: %{String.t() => [String.t()]},
           ufid_owner: String.t(),
@@ -226,13 +153,7 @@ defmodule Pluteus.Matching.Registry do
     }
   end
 
-  @doc """
-  Where a book carries an ISBN a corpus answers (§9.3): the formats whose holdings are
-  read for a package document, the names of the metadata companions read as one, and the
-  four ways a package says an identifier is one — the scheme an attribute names, the type
-  a refinement gives as a code list's value, a prefix on the value, and the prefixes a
-  value naming no scheme begins with to claim it.
-  """
+  @doc "Where a book carries an ISBN a corpus answers, in its package document."
   @spec package_keys!(String.t()) :: %{
           formats: [String.t()],
           companions: [String.t()],
@@ -254,20 +175,14 @@ defmodule Pluteus.Matching.Registry do
     }
   end
 
-  @doc """
-  Where a holding states a title a corpus answers through the match file a media manager
-  writes at the top of a show (§9.2): the match file's field naming the series.
-  """
+  @doc "The field of a match file that names the series a title belongs to."
   @spec match_file_keys!(String.t()) :: %{series: String.t()}
   def match_file_keys!(corpus) do
     entry = corpus |> corpus() |> Map.fetch!("keys")
     %{series: Map.fetch!(entry, "match_file_series")}
   end
 
-  @doc """
-  What is held of a corpus published as a database dump: the schema sequence the held
-  tables are written for, and the tables, in the order they are loaded.
-  """
+  @doc "The schema sequence and tables held for a corpus published as a database dump."
   @spec dump!(String.t()) :: %{schema_sequence: pos_integer(), tables: [String.t()]}
   def dump!(corpus) do
     entry = corpus |> corpus() |> Map.fetch!("dump")
@@ -278,12 +193,7 @@ defmodule Pluteus.Matching.Registry do
     }
   end
 
-  @doc """
-  How a gazetteer's answer to a coordinate is recorded at the granularity the evidence
-  supports (§9.7): the feature codes that may answer, the stated accuracy a locality needs,
-  how near it must be, how many neighbours must agree on a region, and how near anything
-  must be to say anything at all.
-  """
+  @doc "How a gazetteer's answer to a coordinate is recorded at the granularity the evidence supports."
   @spec reverse_geocoding!(String.t()) :: %{
           answering_codes: [String.t()],
           locality_accuracy_metres: number(),
@@ -315,19 +225,12 @@ defmodule Pluteus.Matching.Registry do
 
   @stated_on "{stated_on}"
 
-  @doc """
-  The name a snapshot's file has: the registry's name, with the snapshot's date where the
-  name writes `{stated_on}`. A name with no such place is the same for every snapshot.
-  """
+  @doc "The name a snapshot's file has, with the snapshot's date in place of `{stated_on}`."
   @spec named(String.t(), Date.t()) :: String.t()
   def named(file, %Date{} = stated_on),
     do: String.replace(file, @stated_on, Date.to_iso8601(stated_on))
 
-  @doc """
-  The date a file's name states, read against the registry's name for it: `{:ok, date}`
-  where the name is the registry's with an ISO 8601 date in place of `{stated_on}`, and
-  `:error` where it is not, or where the registry's name has no place for a date.
-  """
+  @doc "The date a file's name states, read against the registry's name for it."
   @spec stated_on(String.t(), String.t()) :: {:ok, Date.t()} | :error
   def stated_on(file, name) do
     with [before, rest] <- String.split(file, @stated_on, parts: 2),
@@ -340,9 +243,7 @@ defmodule Pluteus.Matching.Registry do
     end
   end
 
-  @doc """
-  The order of evidence rank the deployment applies (§5.3).
-  """
+  @doc "The order of evidence rank the deployment applies."
   @spec rank_order() :: [String.t()]
   def rank_order, do: "rank_order" |> section() |> Map.fetch!("order")
 
