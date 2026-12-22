@@ -1,33 +1,10 @@
 defmodule Pluteus.Id3 do
-  @moduledoc """
-  Reads the frames of an MP3's leading ID3v2 tag, versions 2.2, 2.3 and 2.4 ([ID3v2.2],
-  [ID3v2.3], [ID3v2.4]).
-
-  `UFID` frames are read. Picard stores the MusicBrainz recording identifier in them under
-  the owner `http://musicbrainz.org` (spec-05 §9.1). `TSRC` (ISRC) is also read.
-
-  A file with no ID3v2 tag at its head yields `:none`. A tag that is present but cannot be
-  read yields `{:error, why}`.
-
-  Unsynchronisation is undone, and a 2.4 frame's data length indicator is skipped. A frame
-  that is compressed, encrypted or carries a group identifier is `:unsupported`, and asking
-  for one is an error naming it. A 2.2 tag marked compressed is unsupported as a whole.
-
-  In a 2.2 tag the frames are named `UFI` for `UFID` and `TRC` for `TSRC`. Both names are
-  read.
-
-  A frame is listed under the identifier it carries, including identifiers outside capital
-  letters and digits. An identifier that is not printable ASCII is an error.
-
-  An appended tag, after the audio and marked by a footer, is not read. Only the tag at the
-  head of the file is read.
-  """
+  @moduledoc "Reads the frames of an MP3's leading ID3v2 tag, versions 2.2 to 2.4."
 
   import Bitwise
 
   @header_bytes 10
 
-  # The 2.2 names of the frames this module is asked for.
   @three_character %{"UFID" => "UFI", "TSRC" => "TRC"}
 
   @typedoc "One frame: its identifier, and its body, or why its body is not read."
@@ -40,10 +17,7 @@ defmodule Pluteus.Id3 do
           | {:malformed, atom()}
           | {:unsupported, String.t()}
 
-  @doc """
-  How many bytes from the head of a file the leading tag occupies, read from its first
-  ten bytes.
-  """
+  @doc "How many bytes from the head of a file the leading tag occupies."
   @spec tag_bytes(binary()) :: {:ok, pos_integer()} | :none | {:error, unreadable()}
   def tag_bytes(<<"ID3", _major, _revision, _flags, size::binary-4, _rest::binary>>) do
     with {:ok, size} <- synchsafe(size, :tag_size), do: {:ok, @header_bytes + size}
@@ -51,9 +25,7 @@ defmodule Pluteus.Id3 do
 
   def tag_bytes(_no_tag), do: :none
 
-  @doc """
-  The frames of the tag these bytes begin with, in the order the tag holds them.
-  """
+  @doc "The frames of the tag these bytes begin with, in the order the tag holds them."
   @spec frames(binary()) :: {:ok, [frame()]} | :none | {:error, unreadable()}
   def frames(<<"ID3", major, _revision, flags, size::binary-4, rest::binary>>)
       when major in [3, 4] do
@@ -83,10 +55,7 @@ defmodule Pluteus.Id3 do
   def frames(<<"ID3", major, _rest::binary>>), do: {:error, {:unsupported_version, major}}
   def frames(_no_tag), do: :none
 
-  @doc """
-  The identifiers the tag's `UFID` frames give under one owner, such as
-  `"http://musicbrainz.org"`.
-  """
+  @doc "The identifiers the tag's `UFID` frames give under one owner."
   @spec unique_file_identifiers([frame()], String.t()) ::
           {:ok, [String.t()]} | {:error, unreadable()}
   def unique_file_identifiers(frames, owner) do
@@ -100,10 +69,7 @@ defmodule Pluteus.Id3 do
     end
   end
 
-  @doc """
-  The values of one text frame, such as `"TSRC"`, decoded to UTF-8. A 2.4 frame may hold
-  several, separated by a null.
-  """
+  @doc "The values of one text frame, decoded to UTF-8."
   @spec text([frame()], String.t()) :: {:ok, [String.t()]} | {:error, unreadable()}
   def text(frames, id) do
     with {:ok, bodies} <- bodies(frames, id) do
@@ -127,8 +93,6 @@ defmodule Pluteus.Id3 do
       else: {:ok, matching}
   end
 
-  # In 2.3 the extended header's size excludes its own four bytes; in 2.4 it is synchsafe
-  # and includes them.
   defp after_extended(body, _major, false), do: {:ok, body}
 
   defp after_extended(<<size::32, rest::binary>>, 3, true) do
@@ -144,13 +108,11 @@ defmodule Pluteus.Id3 do
 
   defp after_extended(_short, _major, true), do: {:error, {:truncated, :extended_header}}
 
-  # Frames end at the tag's end or where padding, which is zero bytes, begins.
   defp read_frames(<<>>, _major, _unsynchronised, read), do: {:ok, Enum.reverse(read)}
 
   defp read_frames(<<0, _padding::binary>>, _major, _unsynchronised, read),
     do: {:ok, Enum.reverse(read)}
 
-  # A 2.2 frame is a three-character identifier and a three-byte size, with no flags.
   defp read_frames(<<id::binary-3, size::24, rest::binary>>, 2, sync, read) do
     with :ok <- frame_id(id),
          {:ok, body} <- exactly(rest, size, :frame) do
@@ -158,7 +120,6 @@ defmodule Pluteus.Id3 do
     end
   end
 
-  # The first flag byte is the frame status. The body is read using the second flag byte.
   defp read_frames(
          <<id::binary-4, size::binary-4, _status, format, rest::binary>>,
          major,
@@ -180,13 +141,9 @@ defmodule Pluteus.Id3 do
     if id =~ ~r/^[\x21-\x7E]+$/, do: :ok, else: {:error, {:malformed, :frame_id}}
   end
 
-  # A 2.3 frame's size is a plain 32-bit integer; a 2.4 frame's is synchsafe.
   defp frame_size(<<size::32>>, 3), do: {:ok, size}
   defp frame_size(size, 4), do: synchsafe(size, :frame_size)
 
-  # 2.3's second flag byte is %ijk00000 — compression, encryption, grouping; 2.4's is
-  # %0h00kmnp — grouping, compression, encryption, unsynchronisation, data length
-  # indicator.
   defp frame_body(body, 3, format, _sync) do
     if (format &&& 0xE0) != 0, do: :unsupported, else: body
   end
@@ -210,8 +167,6 @@ defmodule Pluteus.Id3 do
   defp drop_length(<<_length::binary-4, data::binary>>), do: data
   defp drop_length(_short), do: :unsupported
 
-  # Unsynchronisation inserts a zero byte after each $FF followed by a byte whose top three
-  # bits are set, or by a zero byte. Removing the zero after every $FF reverses it.
   defp resynchronised(:unsupported), do: :unsupported
   defp resynchronised(bytes), do: :binary.replace(bytes, <<0xFF, 0x00>>, <<0xFF>>, [:global])
 
@@ -225,8 +180,6 @@ defmodule Pluteus.Id3 do
 
   defp exactly(_bytes, _size, what), do: {:error, {:truncated, what}}
 
-  # A text frame's first byte names its encoding: ISO-8859-1, UTF-16 with a byte order
-  # mark, UTF-16 big-endian, or UTF-8 — the last two from 2.4.
   defp decoded(<<encoding, text::binary>>) when encoding in 0..3 do
     case :unicode.characters_to_binary(text, encoding(encoding, text), :utf8) do
       decoded when is_binary(decoded) ->
