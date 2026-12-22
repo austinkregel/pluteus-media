@@ -287,17 +287,14 @@
   "archive_formats": {
     "x-fmt/263": {
       "class": "package",
-      "essence": "not_applicable",
-      "for": "a ZIP, which a .cbz is. The class is taken only where every entry is renderable: the format is any ZIP and says nothing about what it holds"
+      "essence": "not_applicable"
     },
     "fmt/613": {
       "class": "package",
-      "essence": "not_applicable",
-      "for": "a RAR, which a .cbr is, and which the household's own comics are at version 5.0"
+      "essence": "not_applicable"
     }
   },
   "container_documents": {
-    "for": "A document inside a container that states facts about what the container holds, rather than being content of it. Read at identification as an embedded tag, which is the same evidence an audio file's own tags are, and never placed as a holding of its own. Matched by root element, as a standalone companion is, so one a person renamed is still found; a document the roots do not name is content.",
     "extensions": [
       "xml"
     ],
@@ -308,7 +305,6 @@
     "byte_ceiling": 1048576
   },
   "published_dtds": {
-    "for": "The document type definitions the W3C publishes for XHTML, named by the system identifier its recommendations tell a document to declare (XHTML 1.0 §3.1.1, XHTML 1.1 §2.1.1, XHTML Basic 1.1 §2.1). A book's chapters declare one of these as a matter of form, and a declaration naming one is read. Nothing a declaration names is ever fetched; any other system identifier is still refused and named (spec-04 §11).",
     "system_identifiers": [
       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd",
       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd",
@@ -318,14 +314,12 @@
     ]
   },
   "sidecar_documents": {
-    "for": "What a metadata document beside a holding states (spec-04 §6.3, which names a companion `.nfo` among the evidence a category is decided from). A media manager writes one per release, per series and per episode, and for a great deal of what a household holds it is the only thing that says what the file is: a television rip states nothing in its own container — no title, no show, no number.\n\nThe root element says what the document is about, which is how §4.6 already tells a media manager's `.nfo` from a release's notes. A root this table does not name states nothing rather than being read as whatever it resembles.\n\n`describes` says what the document is about. `holding` is the file itself, so its category is the holding's; `whole` is what the file belongs to, so an album document dates the release and never makes a track an album. A show's document states when the show began, which is no episode's date, so its year and premiere are read under names no list of dates holds. A document's fields are read under the names it writes them, and the lists elsewhere in this registry — what names a serial, what numbers an issue, what dates an edition — name those alongside a container's own tag names, because §6.3 weighs the two alike.",
     "of_root": {
       "episodedetails": { "describes": "holding", "category": "television_episode" },
       "details": {
         "describes": "holding",
         "category": "television_episode",
-        "when": ["series_name", "season_number", "episode_number"],
-        "for": "Plex writes <details> beside a film and beside an episode alike, and only the episode's states the series it belongs to and where in it this one sits. A document stating none of those says what the holding is called, not what kind of thing it is, so it decides no category and its fields are read all the same."
+        "when": ["series_name", "season_number", "episode_number"]
       },
       "movie": { "describes": "holding", "category": "film" },
       "song": { "describes": "holding", "category": "music_recording" },
@@ -346,15 +340,13 @@
           "year": "showyear",
           "tvdbid": "tvdbid",
           "imdbid": "imdbid"
-        },
-        "for": "A match file names a show and says which of its episodes each file under it is, by path. It therefore speaks for every directory beneath its own, which no other document does, and it is the only evidence many a rip has: the container states no title, no show and no number.\n\nIts own fields are the show's, so they are read under the names the rest of this registry uses for a whole — a match file's `Title` is the show's title and never the episode's, which is why it is not read as one, and its `Year` is the year the show began and dates no episode."
+        }
       }
     },
     "byte_ceiling": 1048576
   },
 
   "renderable_entries": {
-    "for": "What an archive may hold and still be a package. A page image, or a document a reader can open. An entry outside this makes the archive unclassifiable and names itself in the finding, so a ZIP holding an installer or a game's assets is not a holding this deployment knows how to be wrong about. A ZIP of holiday photographs is renderable throughout and does become a comic issue, which a member corrects.",
     "extensions": [
       "jpg",
       "jpeg",
@@ -468,8 +460,7 @@
     "fmt/483": {
       "class": "text",
       "essence": "not_applicable",
-      "category": "ebook",
-      "for": "an EPUB, which is a book rather than a document: the one text format that says which of the two it is"
+      "category": "ebook"
     },
     "fmt/1069": {
       "class": "text",
@@ -508,7 +499,6 @@
     "release": "album"
   },
   "tag_separators": {
-    "for": "How a container's tags separate several values written into one field, keyed by the format name the probe reports. MP4 metadata holds one string per field and its taggers write a comma between names; ID3 and Vorbis comments carry a semicolon where a tagger puts several into one field. Splitting on the wrong one either joins five people into a single credit or cuts a surname-first name in half, so a container the registry does not name is not split at all: a name holding a separator is likelier than a field holding two names.",
     "of_format": {
       "mov,mp4,m4a,3gp,3g2,mj2": ",",
       "mp3": ";",
@@ -516,13 +506,11 @@
     }
   },
   "stream_tags": {
-    "for": "The containers whose own tags the probe reports on the audio stream, keyed by the format name the probe reports. An Ogg file has no header of its own to hold them: Vorbis comments and Opus tags travel in the codec's header packets, so the probe hangs every tag of the file on its audio stream and the format block carries none. Everywhere else a stream's tags describe that stream. Matroska and MP4 give each track a title and a language of its own, and a track's title is a label such as \"French (France)\" or a release group's \"JPBD@Japanese\"; read as the file's, it names an episode after its soundtrack. A format absent here is read from its format block alone.",
     "of_format": [
       "ogg"
     ]
   },
   "credit_evidence": {
-    "for": "Which tags name whom, per category and per level (spec-04 §6.9). The level is the point: an author made the text and is credited on the work, while a narrator made one reading of it and is credited on that expression. A role takes the first tag present, so a file naming nobody in any of them credits nobody and §6.2's correction supplies the name. The tag names are conventions among taggers rather than anything a container format fixes, which is why they are seed data a release replaces.",
     "of_category": {
       "audiobook": {
         "work": {
@@ -561,7 +549,6 @@
     }
   },
   "audiobooks": {
-    "for": "What names a reading and what orders its parts (spec-04 §6.9). Several files of one reading are one digital item, so they are grouped by the book they are of: the file's own title names a chapter, and the album tag names the book. A file stating no part number is still a part, placed after those that state one.",
     "titled_by": [
       "album"
     ],
@@ -572,7 +559,6 @@
     ]
   },
   "dates": {
-    "for": "The tags that state when a manifestation was issued or pressed (spec-01 §6.4). Read in this order, from the most specific statement to the coarsest: a container's own date tag, a media manager's release or broadcast date, and a bare year. A work's original date is not among them, because what is recorded is the edition's own date: a reissue carrying both states the reissue here. A file's modification time is never consulted, since a copy resets it, an extraction sets it to the extraction and a restore to the restore.",
     "issued_by": [
       "date",
       "premiered",
@@ -583,16 +569,13 @@
     ]
   },
   "issuers": {
-    "for": "The tags that name the agent who issued a release: the label of a recording, the publisher of a book read aloud (spec-01 Annex A §A.1, LRM-R7). Read in this order, the first present answering. Picard writes LABEL, and a media manager or a store writes publisher; both name the same agent, so one is not read as a second.",
     "named_by": ["label", "publisher", "organization"]
   },
   "carriers": {
-    "for": "The tags that state the physical carrier a medium was issued on, which is LRM's category of carrier for a medium manifestation (spec-01 §3.3). Recorded as stated, under its own categorization scheme: MusicBrainz's medium formats are the vocabulary these tags are written in, and a value is the container's statement rather than a class this deployment assigns.",
     "scheme": "carrier",
     "stated_by": ["media"]
   },
   "serials": {
-    "for": "Which categories are issues of a serial work, and what names the serial (spec-04 §6.9, spec-01 §5.4). Keyed by the issue's own category, because what makes a holding an issue of something is what it is rather than what class its bytes are: a comic issue belongs to a series, a photograph belongs to nothing. A category absent here is placed on its own.",
     "of_category": {
       "comic_issue": {
         "category": "comic_series",
@@ -639,7 +622,6 @@
   },
 
   "path_evidence": {
-    "for": "What a household states by where it filed a holding (spec-04 §6.3, which names the inbox path among the evidence a category is decided from). A segment of the path is matched whole and case-folded against this table, so a directory called TV decides and one called TV Rips Old does not, and of several segments it names the one nearest the file decides, so a Films directory inside a show's holds films; a holding whose own tags state a category is left alone, because a file's statement about itself outranks where somebody filed it.\n\nA rule names the broad classes it may decide for, as a tag rule does: a cover sitting in the same directory as an episode is an image and not an episode, and a rule that read the directory alone would make it one.\n\nWhere the rule names a serial, the segment that many places further along the path names it: a show is the directory its seasons sit in.\n\nA path numbers nothing. A file name beginning with digits is not a season and an episode, and reading one as the other orders a series by a convention nobody stated: within one show, episodes a match file numbers by season and episode would then sort against episodes numbered from their file names. An episode nothing numbers joins its series unnumbered, which §6.9 already admits — a serial is ordered where it says it is. A season and an episode written into a file name as a media manager writes them, S03E07, are offered to a person as a finding, who numbers the episode from them or clears it; placement never takes them as its number.\n\nSeed data, because where a household files things is the household's own convention and §6.2's correction is what makes a wrong reading of it recoverable.",
     "of_segment": {
       "tv": {
         "category": "television_episode",
@@ -767,7 +749,6 @@
     "fmt/1454": "text/vtt"
   },
   "format_names": {
-    "for": "What a household calls a format, keyed by the media type `media_types` derives rather than by PRONOM, so the four identifications of a PDF are one word. A surface shows this where it must tell two holdings of one name apart; the identification itself stays on the entity page.",
     "of_media_type": {
       "audio/flac": "FLAC",
       "audio/mpeg": "MP3",
@@ -804,25 +785,21 @@
       "values": {
         "audiobook": "audiobook",
         "podcast": "podcast_episode"
-      },
-      "for": "the genre a distributor set and a tagger wrote. Matched whole and case-folded, so 'Audiobook' decides and 'Audiobooks & Spoken Word' does not"
+      }
     },
     {
       "tag": "album",
       "classes": ["audio"],
-      "present": "music_recording",
-      "for": "a file saying which album it is a track of is saying that it is a track of an album. Read after the rules above, so a reading that states its genre and the book it belongs to is still a reading"
+      "present": "music_recording"
     },
     {
       "tag": "track",
       "classes": ["audio"],
-      "present": "music_recording",
-      "for": "and a file saying which track of one it is, likewise. Both are read, because a single released recording carries one of them and not always the other"
+      "present": "music_recording"
     }
   ],
 
   "class_evidence": {
-    "for": "A broad class decides a category only where the class means one kind of thing (spec-04 §6.3). Software is produced by a cartridge dump or a disc image and nothing else; a package by an archive whose every entry is a page a reader could open, which identification corroborated before taking the class at all; and text, once an ebook's own format is told from it, is a document.\n\nThe three classes absent here are the three that mean several things. `video` covers a film, an episode of a series and a video of a birthday; `audio` covers a recording, a reading and an episode of a podcast; `image` covers a photograph and a scan. The bytes cannot say which, so nothing here says: what tells them apart is what is stated about the holding, and a file nothing states anything about is one the household still has to deal with.",
     "of_class": {
       "software": "video_game",
       "package": "comic_issue",
@@ -833,44 +810,37 @@
     {
       "format": "ines",
       "offset": 0,
-      "hex": "4e45531a",
-      "for": "an NES cartridge dump in the iNES container"
+      "hex": "4e45531a"
     },
     {
       "format": "megadrive",
       "offset": 256,
-      "hex": "5345474120",
-      "for": "a Mega Drive or Genesis cartridge dump, whose header says SEGA at 0x100"
+      "hex": "5345474120"
     },
     {
       "format": "n64",
       "offset": 0,
-      "hex": "80371240",
-      "for": "an N64 cartridge dump in big-endian byte order"
+      "hex": "80371240"
     },
     {
       "format": "iso9660",
       "offset": 32769,
-      "hex": "4344303031",
-      "for": "a disc image, whose primary volume descriptor says CD001 at 0x8001"
+      "hex": "4344303031"
     },
     {
       "format": "unif",
       "offset": 0,
-      "hex": "554e4946",
-      "for": "an NES cartridge dump in the UNIF container, which says UNIF at 0x0"
+      "hex": "554e4946"
     },
     {
       "format": "gba",
       "offset": 4,
-      "hex": "24ffae51699aa221",
-      "for": "a Game Boy Advance cartridge dump, whose fixed Nintendo logo begins at 0x4 and which the console refuses to boot without"
+      "hex": "24ffae51699aa221"
     },
     {
       "format": "gameboy",
       "offset": 260,
-      "hex": "ceed6666cc0d000b",
-      "for": "a Game Boy or Game Boy Color cartridge dump, whose fixed Nintendo logo begins at 0x104. One signature serves both: the logo is identical and the colour flag at 0x143 distinguishes them, which says nothing about the broad class"
+      "hex": "ceed6666cc0d000b"
     }
   ]
 }
