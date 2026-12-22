@@ -1,14 +1,5 @@
 defmodule Pluteus.Matching.TelevisionTest do
-  @moduledoc """
-  A series and its episodes are matched by the identifier the show's match file states,
-  against the IMDb copy the household holds (spec-05 §4.1, §7, §8.2, §8.4, §9.2).
-
-  Episodes are placed by the real pipeline beside a `.plexmatch` made here, and run
-  through the key, resolve and apply stages against small datasets imported the way the
-  real ones are.
-
-  Not async: holding a snapshot exchanges the `imdb` schema itself.
-  """
+  @moduledoc "A series and its episodes, matched by the identifier the show's match file states."
 
   use Pluteus.DataCase, async: false
 
@@ -132,15 +123,12 @@ defmodule Pluteus.Matching.TelevisionTest do
       assert identifiers(work(id)) == %{"imdb_title" => @episode}
       assert assigner(work(id)) == Sources.agent!("imdb")
 
-      # §9.2: the household's arrangement is the household's.
       assert [%{position: ^position}] = Catalog.parts_of(serial_manifestation(id))
     end
 
     test "two holdings of one episode become one work; their two series stay two", %{
       inbox: inbox
     } do
-      # Filed under two names, the show is two serials to placement, and its match files
-      # name one series and one episode.
       one = an_episode(inbox, "King of the Hill", @show, @line)
       other = an_episode(inbox, "King of the Hill (1997)", @show, @line)
       serials = [serial(one), serial(other)]
@@ -151,8 +139,6 @@ defmodule Pluteus.Matching.TelevisionTest do
       assert work(one) == kept and work(other) == kept
       assert manifestation(one) != manifestation(other)
 
-      # A decision about works does not carry an episode's connection to its series, so
-      # the series keep the identifier and are not equated.
       assert MapSet.new(serials) == Lifecycle.live_among(serials)
       for serial <- serials, do: assert(identifiers(serial) == %{"imdb_title" => @show})
     end
@@ -171,7 +157,6 @@ defmodule Pluteus.Matching.TelevisionTest do
       assert identifiers(work(id)) == %{}
       assert identifiers(serial(id)) == %{"imdb_title" => @show}
 
-      # The episode carries no key, and is not read again.
       assert [%MatchRecord{state: :empty, query: query}] =
                Repo.all(from m in MatchRecord, where: m.res_id == ^work(id))
 
