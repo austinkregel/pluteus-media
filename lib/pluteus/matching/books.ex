@@ -1,32 +1,5 @@
 defmodule Pluteus.Matching.Books do
-  @moduledoc """
-  Which edition and which work a book is, from the ISBN it carries and the Open Library
-  copy the household holds (spec-05 §9.3), in spec-05 §7's stages.
-
-    * **Key** reads each placed text holding's ISBN (`Pluteus.Matching.BookKeys`) and
-      records it on a match record about the holding's manifestation, the level an ISBN
-      identifies (§4.1). A holding carrying none is recorded empty.
-    * **Resolve** answers each keyed record from the snapshot in use with the editions
-      carrying the ISBN and the works each belongs to (`Pluteus.Corpus.Bibliography`),
-      unaltered. A corpus holding nothing for it is silent (§5.2), and the record is
-      empty. A newer snapshot makes every record resolved from an older one due again.
-    * **Apply** writes the ISBN on the manifestation, and where exactly one edition
-      carries it, that edition's identifier there too, and the work's on the work the
-      manifestation embodies — each assigned by Open Library (§8.2). Two works carrying
-      one Open Library work identifier are one work (§8.4, `Pluteus.Matching.Equation`).
-
-  An ISBN identifies one edition in one format (§9.3). Two holdings carrying one ISBN are
-  not concluded to be one manifestation, and two carrying different ISBNs are not
-  concluded to be two works. Only the work identifier equates anything, and only at the
-  work.
-
-  A work is written only where the manifestation embodies one expression. An edition
-  stating several works, or several editions carrying one ISBN, leaves the work unwritten,
-  and the record states how many there were.
-
-  Nothing here asks anyone outside the house, runs inside placement's transaction, or runs
-  because someone looked at anything (§14). Catalog writes are the System principal's.
-  """
+  @moduledoc "Which edition and work a book is, from the ISBN it carries and the Open Library copy."
 
   import Ecto.Query, only: [from: 2]
 
@@ -48,12 +21,7 @@ defmodule Pluteus.Matching.Books do
   @corpus "open_library"
   @scheme "isbn"
 
-  # --- Key ------------------------------------------------------------------------------
-
-  @doc """
-  Keys every placed text holding whose manifestation has no current Open Library match
-  record and no open matching finding, up to `limit` of them.
-  """
+  @doc "Keys placed text holdings whose manifestation has no current record, up to a limit."
   @spec key_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def key_due(limit \\ 200) do
     holdings = holdings()
@@ -115,13 +83,7 @@ defmodule Pluteus.Matching.Books do
   defp record(holding, query, state),
     do: Keyed.record(@corpus, holding.asset_id, holding.manifestation, @scheme, query, state)
 
-  # --- Resolve --------------------------------------------------------------------------
-
-  @doc """
-  Resolves keyed records against the Open Library snapshot in use, first making a
-  successor for every record resolved from an older one. With no snapshot imported
-  nothing is due.
-  """
+  @doc "Resolves keyed records against the Open Library snapshot in use, up to a limit."
   @spec resolve_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def resolve_due(limit \\ 200) do
     case Corpus.current(@corpus) do
@@ -162,17 +124,11 @@ defmodule Pluteus.Matching.Books do
     |> Map.fetch!(:state)
   end
 
-  # --- Apply ----------------------------------------------------------------------------
-
-  @doc """
-  Applies resolved records: writes the identifiers each answer holds, and performs the
-  equations they license.
-  """
+  @doc "Applies resolved records: writes the identifiers each answer holds, and their equations."
   @spec apply_due(pos_integer()) :: [{Ecto.UUID.t(), term()}]
   def apply_due(limit \\ 200),
     do: Keyed.apply_due(@corpus, limit, &conclude(&1, Sources.agent!(@corpus)))
 
-  # A book's evidence names one ISBN (BookKeys refuses two), so the answer is about one.
   defp conclude(record, agent) do
     [{isbn, editions}] = Map.to_list(record.response["answers"])
     manifestation = record.res_id
