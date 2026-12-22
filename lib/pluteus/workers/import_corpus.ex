@@ -1,16 +1,5 @@
 defmodule Pluteus.Workers.ImportCorpus do
-  @moduledoc """
-  Imports a verified corpus snapshot, making it the one lookups read (spec-05 §5.7).
-
-  **An import that raises is recorded as a finding** against the corpus, and the corpus is
-  not due again until a person clears it: the verified files are still there to import
-  from.
-
-  An importer whose corpus is too large to import within one job's run takes one step per
-  run and answers which; the job snoozes and takes the next, a snooze consuming no
-  attempt. A snapshot its importer refuses is finished with, the refusal being the
-  finding.
-  """
+  @moduledoc "Imports a verified corpus snapshot, making it the one lookups read."
 
   use Oban.Worker,
     queue: :corpora,
@@ -25,9 +14,7 @@ defmodule Pluteus.Workers.ImportCorpus do
   alias Pluteus.Corpus.Snapshot
   alias Pluteus.Ingest
 
-  @doc """
-  The job importing `snapshot`.
-  """
+  @doc "The job importing `snapshot`."
   @spec new_for(Snapshot.t()) :: Oban.Job.changeset()
   def new_for(%Snapshot{} = snapshot),
     do: new(%{corpus: snapshot.corpus, snapshot_id: snapshot.id})
