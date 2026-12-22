@@ -1,17 +1,13 @@
 defmodule PluteusWeb.Browser.AccountTest do
-  @moduledoc """
-  Making an app password in a browser: what is copied, and what takes the focus
-  (spec-07 §3.2, spec-10 §17.7).
-  """
+  @moduledoc "Making an app password in a browser: what is copied and where focus goes."
 
   use PluteusWeb.BrowserCase
 
   alias Pluteus.PrincipalFixtures
 
-  # WebDriver's Enter.
   @enter ""
 
-  test "the app password is copied whole, and the page says so" do
+  test "spec-07 §3.2 the app password is copied whole, and the page says so" do
     browser = open!("/account")
     Browser.await_element(browser, "[data-phx-main].phx-connected")
 
@@ -37,7 +33,7 @@ defmodule PluteusWeb.Browser.AccountTest do
            """)
   end
 
-  test "the focus goes to the app password, and closed, to an empty name for the next" do
+  test "spec-10 §17.7 the focus goes to the app password, and closed, to an empty name for the next" do
     browser = open!("/account")
     Browser.await_element(browser, "[data-phx-main].phx-connected")
 
@@ -53,7 +49,7 @@ defmodule PluteusWeb.Browser.AccountTest do
     """)
   end
 
-  test "asked whether to revoke, the answer takes the focus", %{principal: principal} do
+  test "spec-10 §17.7 asked whether to revoke, the answer takes the focus", %{principal: principal} do
     %{device: device} = PrincipalFixtures.an_app_password(principal.id, "Phone")
 
     browser = open!("/account")
