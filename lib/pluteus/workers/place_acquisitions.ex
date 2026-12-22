@@ -1,8 +1,5 @@
 defmodule Pluteus.Workers.PlaceAcquisitions do
-  @moduledoc """
-  One pass of the place stage over every identified acquisition whose inbox
-  directory has settled (spec-04 §6).
-  """
+  @moduledoc "One pass of the place stage over every identified acquisition whose inbox directory has settled."
 
   use Oban.Worker,
     queue: :ingest,
