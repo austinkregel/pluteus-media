@@ -1,8 +1,5 @@
 defmodule Pluteus.Ingest.FlacBlocksTest do
-  @moduledoc """
-  Where a FLAC file's sound is, when its header leads somewhere else ([RFC9639],
-  spec-04 §5.4).
-  """
+  @moduledoc "Where a FLAC file's sound lies when its metadata blocks lead somewhere else."
 
   use ExUnit.Case, async: true
 
@@ -18,7 +15,7 @@ defmodule Pluteus.Ingest.FlacBlocksTest do
     assert FlacBlocks.sound_beyond(file!([{0, media!(:flac, duration: 1)}])) == nil
   end
 
-  test "padding too long to state its length leaves the sound a multiple of 16 MiB further" do
+  test "spec-04 §5.4 padding too long to state its length leaves the sound a multiple of 16 MiB further" do
     head = "fLaC" <> @stream_info <> <<1::1, 1::7, 100::24>>
     stated = byte_size(head) + 100
 
@@ -45,7 +42,6 @@ defmodule Pluteus.Ingest.FlacBlocksTest do
     assert FlacBlocks.sound_beyond(file!([{0, ""}])) == nil
   end
 
-  # A file of these bytes at these offsets, and zeros between them.
   defp file!(written) do
     path = Path.join(System.tmp_dir!(), "blocks-#{System.unique_integer([:positive])}.flac")
     on_exit(fn -> File.rm!(path) end)
