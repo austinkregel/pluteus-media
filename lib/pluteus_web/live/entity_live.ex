@@ -213,8 +213,7 @@ defmodule PluteusWeb.EntityLive do
   # Agent kinds (spec-01 §3.1).
   @agents [:artist, :person, :collective_agent]
 
-  # A band shows this many. The rest become one link to the whole, which is reachable by the
-  # same query on the holdings surface (§9.4).
+  # A band shows this many.
   @shown 12
 
   # An agent's page draws its own bands: what the agent is credited on, grouped by what each
@@ -294,16 +293,14 @@ defmodule PluteusWeb.EntityLive do
 
     {:ok, _chosen} = Selection.choose(principal, page.work_id, expression)
 
-    {:noreply,
-     socket |> song_shown() |> assign(:announcement, "That one plays for you from now on.")}
+    {:noreply, socket |> song_shown() |> assign(:announcement, "Chosen.")}
   end
 
   def handle_event("song-tie-yes", _params, socket) do
     %{song_page: page, principal_id: principal} = socket.assigns
     {:ok, _chosen} = Selection.choose(principal, page.work_id, page.selection.expression.id)
 
-    {:noreply,
-     socket |> song_shown() |> assign(:announcement, "That one plays for you from now on.")}
+    {:noreply, socket |> song_shown() |> assign(:announcement, "Chosen.")}
   end
 
   def handle_event("song-tie-another", _params, socket),
@@ -385,10 +382,7 @@ defmodule PluteusWeb.EntityLive do
         socket |> update(:deciding, &Map.delete(&1, id)) |> after_deciding(notice)
 
       {:error, :decided_meanwhile} ->
-        {:noreply,
-         socket
-         |> shown()
-         |> put_flash(:error, "Someone decided these while this page was open.")}
+        {:noreply, socket |> shown() |> put_flash(:error, "Already decided by someone else")}
     end
   end
 
@@ -429,12 +423,7 @@ defmodule PluteusWeb.EntityLive do
         {:noreply, push_navigate(socket, to: ~p"/findings?#{[pair: pair.id]}")}
 
       {:error, {:already_decided, :distinct}} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           "These two were decided not to be the same, so they are not raised again."
-         )}
+        {:noreply, put_flash(socket, :error, "Already decided not the same")}
     end
   end
 
@@ -492,7 +481,7 @@ defmodule PluteusWeb.EntityLive do
         {:noreply,
          socket
          |> found_tracks(socket.assigns.same_track.typed)
-         |> put_flash(:error, "Someone decided these two while this page was open.")}
+         |> put_flash(:error, "Already decided by someone else")}
     end
   end
 
@@ -518,7 +507,7 @@ defmodule PluteusWeb.EntityLive do
 
     case String.trim(name) do
       "" ->
-        {:noreply, put_flash(socket, :error, "A name has to say something.")}
+        {:noreply, put_flash(socket, :error, "Empty name")}
 
       name ->
         {:ok, _nomen} =
@@ -547,7 +536,7 @@ defmodule PluteusWeb.EntityLive do
 
     case String.trim(text) do
       "" ->
-        {:noreply, put_flash(socket, :error, "There is nothing written to keep.")}
+        {:noreply, put_flash(socket, :error, "Nothing written")}
 
       text ->
         {:ok, _annotation} =
@@ -560,7 +549,7 @@ defmodule PluteusWeb.EntityLive do
 
         {:noreply,
          socket
-         |> assign(writing: false, announcement: "Kept what you wrote.")
+         |> assign(writing: false, announcement: "Kept.")
          |> assign(:agent_page, agent_page(res, principal, profile))
          |> pictured()}
     end
@@ -598,14 +587,8 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  defp song_played(%{assigns: %{device_id: nil}} = socket, _act, _said) do
-    {:noreply,
-     put_flash(
-       socket,
-       :error,
-       "This browser holds no enrolment, so there is nowhere to record what it plays."
-     )}
-  end
+  defp song_played(%{assigns: %{device_id: nil}} = socket, _act, _said),
+    do: {:noreply, put_flash(socket, :error, "Not enrolled")}
 
   defp song_played(socket, act, said) do
     %{principal_id: principal, device_id: device, profile: profile, res: res} = socket.assigns
@@ -616,14 +599,8 @@ defmodule PluteusWeb.EntityLive do
     {:noreply, assign(socket, :announcement, said)}
   end
 
-  defp play_all(%{assigns: %{device_id: nil}} = socket, _order) do
-    {:noreply,
-     put_flash(
-       socket,
-       :error,
-       "This browser holds no enrolment, so there is nowhere to record what it plays."
-     )}
-  end
+  defp play_all(%{assigns: %{device_id: nil}} = socket, _order),
+    do: {:noreply, put_flash(socket, :error, "Not enrolled")}
 
   defp play_all(socket, order) do
     %{principal_id: principal, device_id: device, profile: profile, agent_page: page} =
@@ -702,7 +679,7 @@ defmodule PluteusWeb.EntityLive do
         raise GoneError, message: "this is in the recycle bin until #{recycling.purge_after}"
 
       {:purged, _res, _tombstone} ->
-        raise GoneError, message: "this was purged, and the identifier will not be reused"
+        raise GoneError, message: "this was purged"
 
       _absent_or_another_kind ->
         raise NotFoundError, message: "nothing of this kind is held at #{id}"
@@ -978,7 +955,7 @@ defmodule PluteusWeb.EntityLive do
           aria-labelledby="entity-action-heading"
           class="mb-10"
         >
-          <h2 id="entity-action-heading" class="sr-only">What you can do with this</h2>
+          <h2 id="entity-action-heading" class="sr-only">Actions</h2>
 
           <div class="flex flex-wrap items-center gap-3">
             <.button
@@ -1032,11 +1009,11 @@ defmodule PluteusWeb.EntityLive do
             :if={@action.by == :nearest and @action.alternatives > 0}
             class="mt-1 text-body-sm text-on-surface-muted"
           >
-            This is the version nearest what the work itself is, rather than one you asked for.
+            Not chosen
           </p>
 
           <p :if={@action.by == :tied} class="mt-1 text-body-sm text-on-surface-muted">
-            {length(@action.tied)} of these versions can't be told apart, so the first plays.
+            {length(@action.tied)} alike · first plays
           </p>
         </section>
 
@@ -1078,7 +1055,7 @@ defmodule PluteusWeb.EntityLive do
             data-to={@mark[:span] && @mark[:span].to}
             height="96"
             class="mt-4 w-full rounded-md bg-surface-raised text-on-surface-strong"
-            aria-label="The loudness of this recording over its length"
+            aria-label="Loudness over its length"
           >
           </canvas>
         </section>
@@ -1093,19 +1070,18 @@ defmodule PluteusWeb.EntityLive do
             id="entity-region-heading"
             class="mb-1 text-title-md font-medium text-on-surface-strong"
           >
-            What this link points at
+            Linked region
           </h2>
           <p :if={@placed?} class="text-body-md text-on-surface-strong">{said_region(@address)}</p>
           <p :if={!@placed?} class="text-body-md text-on-surface-strong">
-            This link points at {said_region(@address)}, which cannot be shown: how much of this
-            there is has never been recorded, so the region cannot be placed within it.
+            {said_region(@address)} · not placed · length never recorded
           </p>
           <.link
             id="entity-whole"
             navigate={@whole}
             class="mt-3 inline-block underline text-body-sm"
           >
-            Leave the region and see the whole
+            See the whole
           </.link>
         </section>
 
@@ -1309,10 +1285,9 @@ defmodule PluteusWeb.EntityLive do
   defp attribution(nomen), do: "by #{Words.isolated(nomen.nomen_string)}"
 
   # The reason a disabled action control gives (§17.3), for a holding with no surface to reach.
-  defp why(%{digital_item: nil}),
-    do: "No file is held for this."
+  defp why(%{digital_item: nil}), do: "No file"
 
-  defp why(%{}), do: "No kind is recorded for this."
+  defp why(%{}), do: "No kind recorded"
 
   # The verb for the noun band 1 said (§8.5).
   defp verb(noun) when noun in ~w(recording album film episode), do: "Play"
