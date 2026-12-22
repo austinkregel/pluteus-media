@@ -1,12 +1,5 @@
 defmodule PluteusWeb.Subsonic.Shape do
-  @moduledoc """
-  Albums, songs and artists as the Subsonic protocol represents them, with the
-  requesting principal's own stars and ratings on each (spec-07 §6.4, §6.5).
-
-  Every identifier is the res's own. A song's and an album's cover art is
-  asked for by the song's or album's identifier, and no path is given: storage
-  has no directories that mean anything (spec-04 §4.5).
-  """
+  @moduledoc "Albums, songs and artists as the Subsonic protocol represents them."
 
   alias Pluteus.Consumption
   alias Pluteus.Events
@@ -19,11 +12,7 @@ defmodule PluteusWeb.Subsonic.Shape do
 
   @type context :: %{starred: map(), ratings: map(), plays: map(), bookmarks: map()}
 
-  @doc """
-  The principal's own stars, ratings, plays and bookmarks over the res a
-  response shows. A song carries what its own principal did with it and
-  nothing of anyone else's (spec-07 §6.5).
-  """
+  @doc "The principal's own stars, ratings, plays and bookmarks over the res a response shows."
   @spec context(Plug.Conn.t(), [Ecto.UUID.t()]) :: context()
   def context(conn, res_ids) do
     principal_id = conn.assigns.principal.id
@@ -32,8 +21,6 @@ defmodule PluteusWeb.Subsonic.Shape do
       starred: Consumption.starred_at(principal_id, res_ids),
       ratings: Consumption.ratings(principal_id, res_ids),
       plays: Events.plays(principal_id, res_ids, "played"),
-      # One entry per res: a position is kept per device (spec-01 §11.4), and
-      # `bookmarks/1` answers with the one [spec-10] §13.3 shows.
       bookmarks:
         principal_id
         |> Consumption.bookmarks()
@@ -41,9 +28,7 @@ defmodule PluteusWeb.Subsonic.Shape do
     }
   end
 
-  @doc """
-  Every res identifier an album shows, its songs included.
-  """
+  @doc "Every res identifier an album shows, its songs included."
   @spec ids(Album.t()) :: [Ecto.UUID.t()]
   def ids(%Album{} = album), do: [album.id | Enum.map(album.songs, & &1.id)]
 
@@ -95,8 +80,6 @@ defmodule PluteusWeb.Subsonic.Shape do
     }
   end
 
-  # A lossy codec has no bit depth, and the protocol asks for the field all the
-  # same; zero is the value it reads as "none", as it is for a bit rate.
   defp bit_depth(stream) do
     integer(stream["bits_per_raw_sample"]) || integer(stream["bits_per_sample"]) || 0
   end
@@ -114,9 +97,7 @@ defmodule PluteusWeb.Subsonic.Shape do
   defp bookmark_seconds(nil), do: nil
   defp bookmark_seconds(position_ms), do: div(position_ms, 1000)
 
-  @doc """
-  An album as an ID3 album.
-  """
+  @doc "An album as an ID3 album."
   @spec album(Listing.t(), context()) :: map()
   def album(%Listing{} = album, context) do
     %{
@@ -138,9 +119,7 @@ defmodule PluteusWeb.Subsonic.Shape do
     }
   end
 
-  @doc """
-  An album as an ID3 album with its songs.
-  """
+  @doc "An album as an ID3 album with its songs."
   @spec album_with_songs(Album.t(), context()) :: map()
   def album_with_songs(%Album{} = album, context) do
     listing = Music.listing(album)
@@ -150,9 +129,7 @@ defmodule PluteusWeb.Subsonic.Shape do
     |> Map.put("song", Enum.map(album.songs, &song(&1, listing, context)))
   end
 
-  @doc """
-  An album as a directory entry under its artist.
-  """
+  @doc "An album as a directory entry under its artist."
   @spec album_child(Listing.t(), String.t() | nil, context()) :: map()
   def album_child(%Listing{} = album, parent, context) do
     album
@@ -165,9 +142,7 @@ defmodule PluteusWeb.Subsonic.Shape do
     })
   end
 
-  @doc """
-  An artist, with how many albums are its own and the first of them as its cover.
-  """
+  @doc "An artist, with its album count and the first album as its cover."
   @spec artist(Artist.t(), [Ecto.UUID.t()], context()) :: map()
   def artist(%Artist{} = artist, album_ids, context) do
     %{
@@ -180,10 +155,7 @@ defmodule PluteusWeb.Subsonic.Shape do
     }
   end
 
-  @doc """
-  Artists grouped under the first letter of their names, as `getArtists` and
-  `getIndexes` give them.
-  """
+  @doc "Artists grouped under the first letter of their names."
   @spec index([{Artist.t(), [Ecto.UUID.t()]}], context()) :: [map()]
   def index(artists, context) do
     artists
