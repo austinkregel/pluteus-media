@@ -1,19 +1,5 @@
 defmodule PluteusWeb.Subsonic.Own do
-  @moduledoc """
-  The requesting principal's own data on the OpenSubsonic surface (spec-07
-  §6.5, §6.6): stars, ratings, scrobbles, playlists, the play queue,
-  bookmarks, and the principal itself.
-
-  Every operation reads or writes only the requesting principal's data.
-  Another principal's playlist answers error 70, as if it did not exist, and
-  a playlist is never public: asking for one to be is error 50. What a client
-  reports is recorded against its app password's device, by identifier, and shown
-  by the device's label.
-
-  A song that is later recycled or purged stays where a playlist, queue or
-  bookmark named it, and is left out of what is shown. The positions a client
-  sees and sends back are positions among what it was shown.
-  """
+  @moduledoc "The requesting principal's own data on the OpenSubsonic surface."
 
   alias Pluteus.Authorization
   alias Pluteus.Consumption
@@ -31,16 +17,12 @@ defmodule PluteusWeb.Subsonic.Own do
 
   @behaviour PluteusWeb.Subsonic.Surface
 
-  # These shape songs into their answer, so they read the catalog as well as the
-  # principal's own data.
   @with_songs ~w(getPlaylist getPlayQueue getPlayQueueByIndex getBookmarks)
 
   @impl true
   @spec endpoints() :: [String.t()]
   def endpoints, do: @endpoints
 
-  # `getUser` reports the requesting principal's own record and reaches nothing of
-  # the household's, so it needs nothing granted.
   @impl true
   @spec operations(String.t()) :: [atom()]
   def operations("getUser"), do: []
@@ -58,8 +40,6 @@ defmodule PluteusWeb.Subsonic.Own do
       {:error, code, message} -> Response.error(conn, code, message)
     end
   end
-
-  # --- Stars and ratings --------------------------------------------------------
 
   defp answer(endpoint, conn) when endpoint in ["star", "unstar"] do
     with {:ok, targets} <- star_targets(conn) do
@@ -103,9 +83,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # `ignoreScrobble` is a client that says with `scrobble` what it played; without it the
-  # deployment decides from how much was heard. The household holds no podcasts, so a
-  # report about one names nothing here.
   defp answer("reportPlayback", conn) do
     with {:ok, id} <- Request.id(conn, "mediaId"),
          {:ok, "song"} <- Request.one_of(conn, "mediaType", ~w(song podcast)),
@@ -128,8 +105,6 @@ defmodule PluteusWeb.Subsonic.Own do
       error -> error
     end
   end
-
-  # --- Playlists (§6.6) ---------------------------------------------------------
 
   defp answer("getPlaylists", conn) do
     with :ok <- own_username(conn) do
@@ -186,8 +161,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # --- The play queue -----------------------------------------------------------
-
   defp answer("getPlayQueue", conn) do
     {:ok, "playQueue", queue(conn, fn visible_index, ids -> current_id(visible_index, ids) end)}
   end
@@ -217,8 +190,6 @@ defmodule PluteusWeb.Subsonic.Own do
       save_queue(conn, ids, current, position)
     end
   end
-
-  # --- Bookmarks ----------------------------------------------------------------
 
   defp answer("getBookmarks", conn) do
     bookmarks = Consumption.bookmarks(principal_id(conn))
@@ -268,14 +239,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # --- The principal ------------------------------------------------------------
-
-  # Every role flag comes from the credential's recorded grant and none from the
-  # principal's role. spec-06 §4.2 forbids a credential's grant to widen when its
-  # principal's role changes, and a flag computed from the role does exactly that.
-  #
-  # `adminRole` is always false, because no grant may name an administrative
-  # operation at all (§4.2, and the `grant_is_grantable` check).
   defp answer("getUser", conn) do
     with {:ok, username} <- Request.required(conn, "username"),
          :ok <- own(conn, username) do
@@ -307,14 +270,12 @@ defmodule PluteusWeb.Subsonic.Own do
   defp mark("star", principal_id, res_id), do: {:ok, _} = Consumption.star(principal_id, res_id)
   defp mark("unstar", principal_id, res_id), do: :ok = Consumption.unstar(principal_id, res_id)
 
-  # A submission is a play; without one, the song is what the client plays now.
   defp record_play(conn, device_id, true, song_id, at),
     do: {:ok, _} = Consumption.played(principal_id(conn), device_id, song_id, at)
 
   defp record_play(conn, device_id, false, song_id, at),
     do: :ok = Consumption.playing(principal_id(conn), device_id, song_id, at)
 
-  # With a playlistId, createPlaylist replaces that playlist's songs.
   defp write_playlist(conn, nil, ids) do
     with {:ok, name} <- Request.required(conn, "name"),
          do: Consumption.create_playlist(principal_id(conn), name, ids)
@@ -325,11 +286,6 @@ defmodule PluteusWeb.Subsonic.Own do
          do: Consumption.update_playlist(principal_id(conn), playlist.id, %{songs: ids})
   end
 
-  # --- Stars' and ratings' targets ----------------------------------------------
-
-  # `id` names a song or an album, `albumId` an album, `artistId` an artist.
-  # Every one is checked before any is starred, so a request naming something
-  # unknown changes nothing.
   defp star_targets(conn) do
     profile = Request.profile(conn)
 
@@ -372,9 +328,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # --- Songs --------------------------------------------------------------------
-
-  # Every identifier must name a live song, or nothing is done.
   defp live_songs(ids) do
     live = live(ids)
 
@@ -386,7 +339,6 @@ defmodule PluteusWeb.Subsonic.Own do
 
   defp live(ids), do: ids |> Shelf.placed() |> MapSet.new(& &1.id)
 
-  # How long a live song is in seconds, or nil where its file does not say.
   defp length_of(id) do
     case Shelf.placed([id]) do
       [] -> Request.not_found(id)
@@ -394,7 +346,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # The live songs the entries name, each with the album it is on, keyed by song.
   defp visible_songs(conn, entries) do
     entries
     |> Enum.map(& &1.res_id)
@@ -403,13 +354,10 @@ defmodule PluteusWeb.Subsonic.Own do
     |> Map.new(fn {song, album} -> {song.id, {song, album}} end)
   end
 
-  # The full positions of the entries a client is shown, in order.
   defp shown_positions(entries) do
     live = entries |> Enum.map(& &1.res_id) |> live()
     for entry <- entries, entry.res_id in live, do: entry.position
   end
-
-  # --- Playlists ----------------------------------------------------------------
 
   defp own_playlist(conn, key) do
     with {:ok, id} <- Request.id(conn, key) do
@@ -454,8 +402,6 @@ defmodule PluteusWeb.Subsonic.Own do
 
   defp private(false), do: :ok
 
-  # --- The play queue -----------------------------------------------------------
-
   defp queue(conn, current) do
     case Consumption.play_queue(principal_id(conn)) do
       nil ->
@@ -483,20 +429,14 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # A queue with entries names one of them current: a client reads `current` to
-  # know where it is, and the first entry is where a queue saved without one
-  # begins.
   defp current_id(nil, []), do: {"current", nil}
   defp current_id(nil, [id | _rest]), do: {"current", id}
   defp current_id(index, ids), do: {"current", Enum.at(ids, index)}
 
-  # A queue with entries is somewhere in them, and a queue saved without a
-  # current entry is at its first.
   defp visible_current(nil, []), do: nil
   defp visible_current(nil, _ids), do: 0
   defp visible_current(index, _ids), do: index
 
-  # `current` names a song; where it appears more than once, its first place.
   defp current_index(conn, ids) do
     case Request.optional(conn, "current") do
       nil ->
@@ -510,10 +450,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # spec-07 §6.5's request is a list of songs and nothing more, so each entry was queued
-  # from nothing as far as this surface can say. [spec-10] §12.3's record is of what a
-  # client supplied, and inferring a release from the song would state a grouping the
-  # client never named.
   defp save_queue(conn, ids, current, position) do
     case Consumption.save_play_queue(
            principal_id(conn),
@@ -526,8 +462,6 @@ defmodule PluteusWeb.Subsonic.Own do
       {:error, :current_outside_queue} -> {:error, 0, "The current index is outside the queue"}
     end
   end
-
-  # --- Parameters ---------------------------------------------------------------
 
   defp times(conn) do
     conn
@@ -564,7 +498,6 @@ defmodule PluteusWeb.Subsonic.Own do
     end
   end
 
-  # An app asks under the username as a person typed it, whatever its case.
   defp own(conn, asked) do
     if String.downcase(asked) == String.downcase(username(conn)),
       do: :ok,
