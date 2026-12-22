@@ -1,12 +1,5 @@
 defmodule Pluteus.Catalog.Reconstruction do
-  @moduledoc """
-  The evidence that a recompression reproduces the original it replaced
-  (spec-03 §4.3): the digest of bytes reconstructed from the recompression,
-  computed here and found equal to the original's.
-
-  It references res, not assets. The original's asset row is purged when its window
-  closes.
-  """
+  @moduledoc "The evidence that a recompression reproduces the original it replaced."
 
   use Ecto.Schema
 
