@@ -1,14 +1,9 @@
 defmodule PluteusWeb.IiifTest do
-  @moduledoc """
-  [spec-10] §11.2's tiled pyramid, under the [IIIF-IMAGE] grammar: the information
-  document, the tiles it offers, and the percentage region form the section requires be
-  accepted and be translatable both ways.
-  """
+  @moduledoc "IIIF image information documents and tile serving."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
-  # Every test here encodes a sixteen-megapixel image and tiles it. That takes minutes.
   @moduletag timeout: 300_000
 
   import Pluteus.IngestFixtures
@@ -36,9 +31,6 @@ defmodule PluteusWeb.IiifTest do
     %{conn: through_proxy(conn, viewer), inbox: inbox!()}
   end
 
-  # Under a prefix of its own, because two async tests dropping one relative path
-  # contend on the sighting and acquisition rows for as long as the slower one runs, and
-  # the tests here are the slow ones.
   defp ingest!(inbox, files) do
     prefix = unique_prefix()
     for {path, bytes} <- files, do: drop!(inbox, Path.join(prefix, path), bytes)
@@ -51,7 +43,6 @@ defmodule PluteusWeb.IiifTest do
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  # Past §20's sixteen-megapixel threshold, so the pyramid is what §11.2 asks for.
   defp a_large_scan(inbox) do
     [scan] = ingest!(inbox, %{"scans/letters/scan.png" => media!(:large_still)})
     manifestation_of(scan)
@@ -64,7 +55,7 @@ defmodule PluteusWeb.IiifTest do
   end
 
   describe "a pyramid is built past the threshold and refused below it" do
-    test "a large scan is tiled", %{inbox: inbox} do
+    test "spec-10 §11.2 a large scan is tiled", %{inbox: inbox} do
       subject = a_large_scan(inbox)
       made = tiled!(subject)
 
@@ -99,8 +90,6 @@ defmodule PluteusWeb.IiifTest do
 
       document = conn |> get("/manifestations/#{subject}/iiif/info.json") |> json_response(200)
 
-      # A document naming somebody else's host is worse than none: a client follows the
-      # identifier it is given.
       assert document["id"] =~ "/manifestations/#{subject}/iiif"
       refute document["id"] =~ "example.com"
     end
@@ -125,7 +114,6 @@ defmodule PluteusWeb.IiifTest do
 
       document = conn |> get("/manifestations/#{subject}/iiif/info.json") |> json_response(200)
 
-      # Claiming level 1 would promise the rest of level 1, which is not offered.
       assert document["profile"] == "level0"
       assert "regionByPct" in document["extraFeatures"]
     end
@@ -154,7 +142,6 @@ defmodule PluteusWeb.IiifTest do
       subject = a_large_scan(inbox)
       tiled!(subject)
 
-      # Level 0 offers exactly what it generated. This tile is outside that offer.
       assert conn
              |> get("/manifestations/#{subject}/iiif/7,7,13,13/13,13/0/default.jpg")
              |> Map.fetch!(:status) == 404
@@ -239,13 +226,10 @@ defmodule PluteusWeb.IiifTest do
       assert Tiles.xywh("full") == :error
     end
 
-    test "a pixel region is never written anywhere", %{inbox: inbox} do
+    test "spec-01 §8.4 a pixel region is never written anywhere", %{inbox: inbox} do
       subject = a_large_scan(inbox)
       made = tiled!(subject)
 
-      # spec-01 §8.4 forbids a pixel region as an addressing basis. The pyramid's own
-      # entries are pixel regions inside an archive, which is not an address; nothing
-      # about them reaches a selector or the descriptor.
       refute Map.has_key?(made.descriptor, "region")
 
       assert Address.basis(:spatial) == [
