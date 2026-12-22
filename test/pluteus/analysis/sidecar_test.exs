@@ -1,10 +1,5 @@
 defmodule Pluteus.Analysis.SidecarTest do
-  @moduledoc """
-  The analysing sidecar, over its real HTTP interface: spec-04 §8.2, §8.3 and
-  criteria 22 and 31.
-
-  The sidecar runs as its own service, which the app service depends on.
-  """
+  @moduledoc "The analysing sidecar, over its real HTTP interface."
 
   use Pluteus.DataCase, async: true
 
@@ -138,8 +133,6 @@ defmodule Pluteus.Analysis.SidecarTest do
     end
   end
 
-  # The block of the compose file describing the sidecar service: from its key
-  # to the next key at the same indentation.
   defp sidecar_service(compose) do
     [_, block] = Regex.run(~r/\n  sidecar:\n((?:    .*\n|\s*\n)+)/, compose)
     block
