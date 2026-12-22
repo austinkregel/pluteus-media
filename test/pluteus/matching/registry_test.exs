@@ -1,9 +1,5 @@
 defmodule Pluteus.Matching.RegistryTest do
-  @moduledoc """
-  spec-05 §15's registries hold together: every scheme names a level §4.1 knows, every
-  corpus answers only schemes the registry holds, and the rank order starts where §5.3
-  says it must.
-  """
+  @moduledoc "The matching registries, held together: schemes, corpora and rank order."
 
   use ExUnit.Case, async: true
 
@@ -18,9 +14,7 @@ defmodule Pluteus.Matching.RegistryTest do
       end
     end
 
-    test "several identifiers of one scheme at one level are ordinary for an ISRC alone" do
-      # §5.4: distributors assign their own ISRCs to one recording. Every other scheme's
-      # second identifier at one level is a contradiction.
+    test "§5.4 several identifiers of one scheme at one level are ordinary for an ISRC alone" do
       assert Enum.filter(Registry.schemes(), &Registry.several?/1) == ["isrc"]
     end
 
@@ -30,8 +24,7 @@ defmodule Pluteus.Matching.RegistryTest do
       assert Registry.check("musicbrainz_recording") == nil
     end
 
-    test "every scheme MusicBrainz answers states the form its identifiers take" do
-      # §4.4: the form is checked before an identifier is recorded or used as a key.
+    test "§4.4 every scheme MusicBrainz answers states the form its identifiers take" do
       for scheme <- Registry.answers("musicbrainz") do
         assert Registry.syntax!(scheme) in [:uuid, :isrc, :discid]
       end
@@ -48,12 +41,10 @@ defmodule Pluteus.Matching.RegistryTest do
       assert Registry.level_of_type("imdb_title", "tvEpisode") == "work"
       assert Registry.level_of_type("imdb_title", "movie") == "work"
 
-      # A type the publisher added after the registry was written is not guessed at.
       assert_raise KeyError, fn -> Registry.level_of_type("imdb_title", "podcastSeries") end
     end
 
-    test "every scheme identifying an agent names who issues it" do
-      # spec-03 §8.3 refuses two agents their issuer identifies as two, and says so by name.
+    test "spec-03 §8.3 every scheme identifying an agent names who issues it" do
       for scheme <- Registry.schemes(), Registry.level(scheme) == "agent" do
         assert is_binary(Registry.issuer!(scheme)), "#{scheme} names no issuer"
       end
@@ -89,8 +80,7 @@ defmodule Pluteus.Matching.RegistryTest do
       end
     end
 
-    test "GeoNames is fetched from its dump directory and verified by size alone" do
-      # The publisher states no checksum, so §5.7 leaves the announced size as the check.
+    test "§5.7 GeoNames is fetched from its dump directory and verified by size alone" do
       assert %{
                from: "https://download.geonames.org/export/dump/",
                files: [
@@ -105,8 +95,7 @@ defmodule Pluteus.Matching.RegistryTest do
              } = Registry.fetch!("geonames")
     end
 
-    test "GeoNames states how its answer to a coordinate is recorded" do
-      # §9.7 gives the rule and not the numbers; the registry holds the numbers.
+    test "§9.7 GeoNames states how its answer to a coordinate is recorded" do
       assert %{
                locality_accuracy_metres: 100,
                locality_within_metres: 5000,
@@ -119,8 +108,7 @@ defmodule Pluteus.Matching.RegistryTest do
       refute Enum.any?(~w(PPLH PPLCH PPLQ PPLW PPLX), &(&1 in codes))
     end
 
-    test "MusicBrainz's core dump is fetched from the export LATEST names, by its checksum" do
-      # §5.7: the publisher states a checksum, so the file's digest is compared with it.
+    test "§5.7 MusicBrainz's core dump is fetched from the export LATEST names, by its checksum" do
       assert Registry.acquisition("musicbrainz") == :fetched
 
       assert %{
@@ -140,8 +128,7 @@ defmodule Pluteus.Matching.RegistryTest do
       end
     end
 
-    test "every scheme MusicBrainz answers is read from tags, and the recording from UFID too" do
-      # §9.1: in Vorbis comments MUSICBRAINZ_TRACKID is the recording, not the track.
+    test "§9.1 every scheme MusicBrainz answers is read from tags, and the recording from UFID too" do
       keys = Registry.keys!("musicbrainz")
 
       assert Enum.sort(Map.keys(keys.tags)) == Enum.sort(Registry.answers("musicbrainz"))
@@ -152,8 +139,7 @@ defmodule Pluteus.Matching.RegistryTest do
       assert keys.disc.sample_rate == 44_100 and keys.disc.channels == 2
     end
 
-    test "Open Library is dated by where its latest address redirects, and verified by SHA-1" do
-      # §5.7: the Internet Archive's file list states a SHA-1 for every file of an item.
+    test "§5.7 Open Library is dated by where its latest address redirects, and verified by SHA-1" do
       assert %{
                from: "https://archive.org/download/",
                files: [
@@ -170,9 +156,7 @@ defmodule Pluteus.Matching.RegistryTest do
                "https://openlibrary.org/developers/licensing"
     end
 
-    test "IMDb is dated by the run its files state, and verified by their entity tags" do
-      # §5.7: the publisher states no checksum, and S3 serves each file under the tag of
-      # an upload in parts of this size.
+    test "§5.7 IMDb is dated by the run its files state, and verified by their entity tags" do
       assert %{
                from: "https://datasets.imdbws.com/",
                files: ["title.basics.tsv.gz", "title.episode.tsv.gz"],
@@ -204,8 +188,7 @@ defmodule Pluteus.Matching.RegistryTest do
       assert Registry.stated_on("mbdump.tar.bz2", "mbdump.tar.bz2") == :error
     end
 
-    test "a book's ISBN is read from an EPUB's package, in each of the four ways one says so" do
-      # §9.3: what decides an identifier is an ISBN is the registry's, not the reader's.
+    test "§9.3 a book's ISBN is read from an EPUB's package, in each of the four ways one says so" do
       assert %{
                formats: ["fmt/483"],
                companions: ["metadata.opf"],
