@@ -55,8 +55,8 @@ defmodule PluteusWeb.ComposedNameTest do
     end
   end
 
-  describe "5. A res with nothing displayable carries a composed name" do
-    test "spec-01 §6.1 a reified address is named by what it is a region of", %{conn: conn} do
+  describe "spec-10 §6.3 5. A res with nothing displayable carries a composed name" do
+    test "spec-07 criterion 23 spec-01 §6.1 a reified address is named by what it is a region of", %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Middlemarch")
 
       {:ok, %{address: address}} =
@@ -124,7 +124,7 @@ defmodule PluteusWeb.ComposedNameTest do
     end
   end
 
-  describe "6. A composed name is never an empty string, and is not a nomen" do
+  describe "spec-10 §6.3 6. A composed name is never an empty string, and is not a nomen" do
     test "it is not written to the catalog", %{conn: conn} do
       {:ok, %{manifestation: manifestation}} = Catalog.create_work("Middlemarch")
 
@@ -175,7 +175,7 @@ defmodule PluteusWeb.ComposedNameTest do
     end
   end
 
-  describe "the composition degrades as relations are absent" do
+  describe "spec-10 §6.3 the composition degrades as relations are absent" do
     test "a work with a credited agent names it" do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
       {:ok, %{res: miles}} = Catalog.create_named_res(:person, "Miles Davis")
