@@ -337,7 +337,10 @@ defmodule PluteusWeb.AppPasswordsTest do
 
   describe "15. The extensions advertised are those this deployment implements" do
     @tag :criterion_15_awaits_spec_08
-    test "spec-07 §6.2 each at version 1, and transcoding not advertised", %{conn: conn, password: password} do
+    test "spec-07 §6.2 each at version 1, and transcoding not advertised", %{
+      conn: conn,
+      password: password
+    } do
       advertised =
         subsonic(conn, "getOpenSubsonicExtensions", %{}, %{"apiKey" => password})
 
