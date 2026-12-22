@@ -1,23 +1,9 @@
 defmodule Pluteus.CatalogFixtures do
-  @moduledoc """
-  Catalogue entries drawn from LRM's own worked examples.
-
-  Real names carry the complications the model exists to handle: two
-  bibliographic identities behind one person, a transliteration derived from a
-  Cyrillic original, one day written in three calendars, a kin term belonging to
-  no language at all. Placeholder strings exercise none of it, and a naming
-  model that only ever sees them is untested where it matters.
-  """
+  @moduledoc "Catalogue entries drawn from LRM's worked examples."
 
   alias Pluteus.Catalog
 
-  @doc """
-  A person under two bibliographic identities, as LRM §5.5 describes them.
-
-  Agatha Christie published detective fiction under her own name and romance
-  novels as Mary Westmacott. Each identity carries its own ISNI, so one person
-  holds two.
-  """
+  @doc "A person under two bibliographic identities, each with its own ISNI."
   def agatha_christie! do
     {:ok, person} = Catalog.create_res(%{kind: :person})
 
@@ -62,12 +48,7 @@ defmodule Pluteus.CatalogFixtures do
     }
   end
 
-  @doc """
-  A name in Cyrillic and the Latin transliteration built from it (LRM-R17).
-
-  The derived form records the standard it was produced under, so a later reader
-  can tell a transliteration from an independently chosen Latin name.
-  """
+  @doc "A name in Cyrillic and the Latin transliteration derived from it."
   def anna_pavlova! do
     {:ok, person} = Catalog.create_res(%{kind: :person})
 
@@ -90,12 +71,7 @@ defmodule Pluteus.CatalogFixtures do
     %{person: person, cyrillic: cyrillic, latin: latin}
   end
 
-  @doc """
-  One day written in three calendars, the case §7.4 names directly.
-
-  Calendar preference is not a separate mechanism: these are nomens of a
-  time-span, chosen by the same resolution that chooses a title.
-  """
+  @doc "One day written in three calendars, as nomens of a time-span."
   def first_march_2015! do
     {:ok, time_span} = Catalog.create_res(%{kind: :time_span})
 
@@ -128,9 +104,7 @@ defmodule Pluteus.CatalogFixtures do
     }
   end
 
-  @doc """
-  One organisation named in four languages, from LRM's nomen examples.
-  """
+  @doc "One organisation named in four languages."
   def united_nations! do
     {:ok, agent} = Catalog.create_res(%{kind: :collective_agent})
 
@@ -150,12 +124,7 @@ defmodule Pluteus.CatalogFixtures do
     %{agent: agent, names: names}
   end
 
-  @doc """
-  A kin term in the household's own vocabulary, and one person's variant on it.
-
-  The household name carries no language and no assigner. §7.2 and §7.3 make that the
-  unmarked case.
-  """
+  @doc "A kin term in the household's vocabulary, and one person's variant on it."
   def kin_term! do
     {:ok, grandmother} = Catalog.create_res(%{kind: :person})
     {:ok, child} = Catalog.create_res(%{kind: :person})
@@ -179,17 +148,13 @@ defmodule Pluteus.CatalogFixtures do
     }
   end
 
-  @doc """
-  A work with its first expression and manifestation, as §6.2 requires.
-  """
+  @doc "A work titled Anatomy of the human body."
   def work! do
     {:ok, %{work: work}} = Catalog.create_work("Anatomy of the human body")
     work
   end
 
-  @doc """
-  Attaches a nomen to a res, returning the nomen.
-  """
+  @doc "Attaches a nomen to a res, returning the nomen."
   def nomen!(res_id, attrs) do
     {:ok, nomen} = Catalog.create_nomen(Map.put(attrs, :res_id, res_id))
     nomen
