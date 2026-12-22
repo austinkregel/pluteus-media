@@ -26,6 +26,57 @@ Writing the rule is not the same as following it. Before finishing any file,
 re-read it for sentences whose subject is the document, the code, or a previous
 version of either.
 
+### Page text
+
+Every word a person reads in the interface — headings, labels, helper text,
+empty states, flash messages, `aria-label`s, `title`s, error pages, and any
+string built in code that reaches one of them — states a fact about the
+person's things, or what a control does to them. It never explains the
+interface.
+
+Never write, on a page:
+
+- Why the interface shows, hides, offers or refuses something. "No file is held
+  for this, so there is no page to turn to." The fact is "No file is held for
+  this." The rest is the interface defending itself.
+- What the interface does not do. "Nothing is joined from here."
+- The page, "here" or the interface as the subject. "Nobody here is known by
+  that name."
+- How the system works inside, where the person does not act on it. "Choosing
+  one raises the pair on Findings, where you decide what the two are."
+- How a widget is operated, where the control's own name already says it. "The
+  down arrow reaches adding them as someone new."
+- A spec, a section number or a design rule.
+
+Write:
+
+- The fact, and stop. "Never succeeded." "Timed out after 60 min." "4 of 6
+  protected."
+- For an empty state, what is true and when or how it changes. "No backups of
+  /config yet. The first one runs tonight at 04:00."
+- For a control, what using it does to the person's things. "Changing it moves
+  every route." "Synapse stops until the files have moved."
+- For a control that cannot be used, what it needs. "Needs a valid certificate
+  for homelab.kregel.dev first."
+- "So" and "because" only for a consequence the person acts on. "Two of these
+  recordings can't be told apart, and nobody has chosen, so the one on the album
+  plays. Play that one from now on?"
+
+Where spec-10 requires a surface to say why (§12.2's subtitles among them), the
+why is a fact about the holding or the setting — "The audio is in English." —
+and not a sentence about what the interface did.
+
+The Pluteus prototype canvas, https://claude.ai/artifact/JhYiEUSwmVZ7VHaKycA1VW,
+is the reference for page text. Its boards' visible text is the voice. Its
+sticky notes and the HTML comments inside its boards are design rationale: a
+page sentence that restates one is the violation above, however accurate. The
+Homelab-in-a-box canvas, https://claude.ai/artifact/HZmbL91C6ZG4eYoto1XfkX, is
+the model of the same voice across a whole product.
+
+Before finishing a template or a module that composes page text, read each
+sentence a person will see and delete every clause whose subject is the
+interface rather than the person's things.
+
 ## 2. A command's output is never filtered before it is seen
 
 Enforced by the stackmap plugin's `no-truncate.mjs`, which denies a pipeline
