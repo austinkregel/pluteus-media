@@ -1,42 +1,5 @@
 defmodule Pluteus.Dedup.Agents do
-  @moduledoc """
-  Two records of one agent, decided to be one (spec-03 §8.3's *same agent*).
-
-  Placement makes an artist for each key a credit carries: a MusicBrainz identifier, or
-  a name where there is none (spec-04 §6.4). Placement never takes two keys to be one
-  artist. Two are joined afterwards, by detection (where a record a source identifies and
-  one known only by name carry exactly the same name, spec-05 §10) or by a person.
-
-  Either decision moves every reference to the other record to the one kept, and
-  recycles the other, which holds nothing. What was moved is recorded, so the decision is
-  reversed while the recycle bin holds the other record.
-
-  **What moves.** Every row that names the other record as an agent: the credits naming
-  it, the works it is a creator of, the keys placement finds an artist by, the
-  MusicBrainz lookups recorded against it, the associations it is either side of, what
-  was written about it and on whose behalf, and the stars and ratings given to it.
-
-  **Where two rows would become one.** A work both are creators of, a release both are
-  associated with, a principal who starred both: the kept record's row stands, and the
-  other's is removed and recorded in full. An association between the two themselves is
-  removed the same way.
-
-  **Names.** Each of the other record's names that the kept one does not carry is copied
-  onto it, and the copies are recorded. The kept record keeps the name it is shown by,
-  which the person deciding chose. A name the household gave the other record is copied
-  as an automatic one. A copy that would outrank the kept name is answered by recording
-  the kept name as the household's.
-
-  **What is refused**, each with its reason, before anything moves:
-
-    * two records each carrying an identifier in one scheme that holds one identifier to
-      an agent, whose values differ: the source names them as two agents;
-    * a person and a group, which no decision makes one;
-    * keeping a record known only as an artist over one known to be a person or a group,
-      since an agent's kind is narrowed and never widened (spec-01 §3.1);
-    * recycling a record a principal is the person of, a matching source, or the
-      household itself, each of which is one of a kind.
-  """
+  @moduledoc "Joins two records of one agent, moving every reference and recording what moved."
 
   import Ecto.Query, only: [from: 2]
 
@@ -64,29 +27,19 @@ defmodule Pluteus.Dedup.Agents do
   alias Pluteus.Principals.Principal
   alias Pluteus.Repo
 
-  # spec-01 §3.1's three agent kinds.
   @agents [:artist, :person, :collective_agent]
 
-  # The profile a name is chosen under for the household: no language and no person's
-  # variants.
   @household %Profile{language: nil, assigner_id: nil}
 
-  @doc """
-  The kinds a record of an agent may be.
-  """
+  @doc "The kinds a record of an agent may be."
   @spec kinds() :: [atom()]
   def kinds, do: @agents
 
-  @doc """
-  Whether a res is a record of an agent.
-  """
+  @doc "Whether a res is a record of an agent."
   @spec agent?(Ecto.UUID.t()) :: boolean()
   def agent?(res_id), do: Repo.get!(Res, res_id).kind in @agents
 
-  @doc """
-  Which of the res named are records of agents, read at once. A res that does not exist
-  raises, as asking `agent?/1` of it does.
-  """
+  @doc "Which of the res named are records of agents, read at once."
   @spec agents_among([Ecto.UUID.t()]) :: [Ecto.UUID.t()]
   def agents_among(res_ids) do
     kinds = Map.new(Repo.all(from r in Res, where: r.id in ^res_ids, select: {r.id, r.kind}))
@@ -94,29 +47,19 @@ defmodule Pluteus.Dedup.Agents do
     for id <- Enum.uniq(res_ids), Map.fetch!(kinds, id) in @agents, do: id
   end
 
-  @doc """
-  Why the two could not be one whichever of them were kept, or nil where nothing says so.
-
-  Refusals that do not depend on which record is kept. Refusals that do are given by
-  `refused/2`.
-  """
+  @doc "Why the two could not be one whichever is kept, or nil."
   @spec refused_either_way(Ecto.UUID.t(), Ecto.UUID.t()) :: nil | term()
   def refused_either_way(one, other) do
     identified_as_two(one, other) || kinds_differ(kind(one), kind(other))
   end
 
-  @doc """
-  Why keeping `kept` and recycling `other` is refused, or nil where it is not.
-  """
+  @doc "Why keeping one and recycling the other is refused, or nil."
   @spec refused(Ecto.UUID.t(), Ecto.UUID.t()) :: nil | term()
   def refused(kept, other) do
     refused_either_way(kept, other) || less_specific(kind(kept), kind(other)) || bound(other)
   end
 
-  @doc """
-  Moves every reference to `other` onto `kept`, recycles `other`, and answers what it
-  moved, which `put_back/1` reverses.
-  """
+  @doc "Moves every reference to the other record onto the kept one, and recycles the other."
   @spec merge(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, map()} | {:error, term()}
   def merge(kept, other, principal_id, now) do
@@ -169,11 +112,7 @@ defmodule Pluteus.Dedup.Agents do
     end
   end
 
-  @doc """
-  Puts back what `merge/4` moved. The recycled record is restored first, by the caller.
-
-  A row the decision moved that has since gone or changed raises, naming it.
-  """
+  @doc "Puts back what a merge moved, once the recycled record is restored."
   @spec put_back(map()) :: :ok
   def put_back(%{"kept" => kept, "other" => other, "other_kind" => other_kind} = moved) do
     other_kind =
@@ -207,21 +146,13 @@ defmodule Pluteus.Dedup.Agents do
     :ok
   end
 
-  @doc """
-  Every pair of agents an identical name makes one: an agent a source identifies and an
-  agent known only by the name the files gave it, carrying exactly the same name, where
-  one of the two can be kept (spec-05 §10). Two identified agents, two agents known only
-  by name, and a person with a group are not paired.
-  """
+  @doc "Every pair of agents an identical name makes one, where one of the two can be kept."
   @spec shared_name_pairs() :: [{Ecto.UUID.t(), Ecto.UUID.t(), :shared_name}]
   def shared_name_pairs do
     for {left, right} <- named_alike(), keeper(left, right), do: {left, right, :shared_name}
   end
 
-  @doc """
-  The record a pair of one name keeps: the identified one, or the other where keeping the
-  identified one is refused. Nil where neither can be kept.
-  """
+  @doc "The record a pair of one name keeps, or nil where neither can be kept."
   @spec keeper(Ecto.UUID.t(), Ecto.UUID.t()) :: Ecto.UUID.t() | nil
   def keeper(one, other) do
     {first, second} = if identified?(one), do: {one, other}, else: {other, one}
@@ -268,9 +199,7 @@ defmodule Pluteus.Dedup.Agents do
     )
   end
 
-  @doc """
-  The schemes identifying an agent that hold one identifier to it.
-  """
+  @doc "The schemes identifying an agent that hold one identifier to it."
   @spec agent_schemes() :: [String.t()]
   def agent_schemes do
     for scheme <- Registry.schemes(),
@@ -279,8 +208,6 @@ defmodule Pluteus.Dedup.Agents do
         do: scheme
   end
 
-  # Two records each holding an identifier the source gives an agent once, with values
-  # that differ, are two agents by that source's account.
   defp identified_as_two(one, other) do
     Enum.find_value(agent_schemes(), fn scheme ->
       ones = identifiers(one, scheme)
@@ -299,8 +226,6 @@ defmodule Pluteus.Dedup.Agents do
     )
   end
 
-  # An artist is an agent not yet known to be a person or a group, so either may be the
-  # same as one; a person is never the same as a group.
   defp kinds_differ(same, same), do: nil
   defp kinds_differ(:artist, _narrowed), do: nil
   defp kinds_differ(_narrowed, :artist), do: nil
@@ -341,7 +266,6 @@ defmodule Pluteus.Dedup.Agents do
     end
   end
 
-  # Rows naming the other record by `field`, each repointed, by identifier.
   defp repointed(schema, field, other, kept, also) do
     ids = Repo.all(from r in schema, where: field(r, ^field) == ^other, select: r.id)
 
@@ -351,7 +275,6 @@ defmodule Pluteus.Dedup.Agents do
     ids
   end
 
-  # Rows keyed by something other than an identifier, repointed and recorded by their key.
   defp keyed(schema, field, other, kept) do
     [key] = schema.__schema__(:primary_key)
     keys = Repo.all(from r in schema, where: field(r, ^field) == ^other, select: field(r, ^key))
@@ -402,7 +325,6 @@ defmodule Pluteus.Dedup.Agents do
     {moving, dropped}
   end
 
-  # One at a time: a later row can collide with an association already moved.
   defp associations(kept, other) do
     rows =
       Repo.all(
@@ -456,8 +378,6 @@ defmodule Pluteus.Dedup.Agents do
     }
   end
 
-  # A star or a rating is one per principal and res: where the principal gave the kept
-  # record one, theirs stands and the one given the other is recorded and removed.
   defp consumption(schema, kept, other) do
     rows = Repo.all(from r in schema, where: r.res_id == ^other)
 
@@ -505,11 +425,6 @@ defmodule Pluteus.Dedup.Agents do
     }
   end
 
-  # Each of the other record's names the kept one does not already carry, copied. A name
-  # the record has given up on its own is not one of them.
-  #
-  # A name the household gave the other record is copied as an automatic one, and stays on
-  # the other record.
   defp copied_names(kept, other) do
     carried =
       Repo.all(from n in Nomen, where: n.res_id == ^kept)
@@ -549,8 +464,6 @@ defmodule Pluteus.Dedup.Agents do
   defp copied(:local), do: :automatic
   defp copied(provenance) when provenance in [:automatic, :seeded], do: provenance
 
-  # The kept record is shown by the name it was shown by; a copy now outranking it is
-  # answered by stating that name as the household's.
   defp still_named(_kept, nil), do: []
 
   defp still_named(kept, shown) do
