@@ -1,15 +1,5 @@
 defmodule Pluteus.Lifecycle do
-  @moduledoc """
-  Deletion, restoration and purge (spec-01 §14).
-
-  Deleting something recycles it. Recycling is a catalog state: no stored
-  byte is moved, rewritten or removed while an entity is in the bin. It cascades
-  downward through the structural chain as one grouped operation, never upward, and a
-  res's nomens travel with it.
-
-  Purge is permanent. The entity's rows and its bytes in primary storage go;
-  the res row stays as the tombstone, with a record of when it was purged.
-  """
+  @moduledoc "Deletion, restoration and purge."
 
   import Ecto.Query, only: [from: 2]
 
@@ -46,18 +36,11 @@ defmodule Pluteus.Lifecycle do
 
   @window_days 30
 
-  @doc """
-  How many days the recycle bin holds what goes into it before it is purged (§14.1).
-  """
+  @doc "How many days the recycle bin holds what goes into it before it is purged."
   @spec window_days() :: pos_integer()
   def window_days, do: @window_days
 
-  @doc """
-  Where a res stands.
-
-  `:absent` means no res ever carried the identifier. A purged one is never
-  absent: its tombstone answers for it.
-  """
+  @doc "Where a res stands: live, recycled, purged, or absent."
   @spec state(Ecto.UUID.t()) ::
           {:live, Res.t()}
           | {:recycled, Res.t(), Recycling.t()}
@@ -70,13 +53,7 @@ defmodule Pluteus.Lifecycle do
     end
   end
 
-  @doc """
-  Which of many res the catalog currently holds.
-
-  The same three facts `state/1` reads: the res is there, no tombstone stands over it, and
-  nobody's recycling holds it. Answers only whether each res is live. Why a res is not live
-  is `state/1`'s to say.
-  """
+  @doc "Which of many res the catalog currently holds, as live."
   @spec live_among([Ecto.UUID.t()]) :: MapSet.t(Ecto.UUID.t())
   def live_among([]), do: MapSet.new()
 
@@ -91,18 +68,7 @@ defmodule Pluteus.Lifecycle do
     |> MapSet.new()
   end
 
-  @doc """
-  Places a res in the recycle bin, with everything below it.
-
-  The window is #{@window_days} days (§14.1). Anything below the res that is already in the
-  bin stays with the deletion that put it there.
-
-  Options:
-
-    * `:with_aggregated` — also take what an aggregate selects, so an album goes
-      with its tracks (§14.3). A track another live aggregate selects stays.
-    * `:now` — the moment of deletion, from which the window runs.
-  """
+  @doc "Places a res in the recycle bin, with everything below it, for the window the bin holds it for."
   @spec recycle(Ecto.UUID.t(), Ecto.UUID.t(), keyword()) ::
           {:ok, Recycling.t()} | {:error, atom()}
   def recycle(res_id, principal_id, opts \\ []) do
@@ -123,18 +89,13 @@ defmodule Pluteus.Lifecycle do
     end
   end
 
-  @doc """
-  Every res one recycling holds.
-  """
+  @doc "Every res one recycling holds."
   @spec contents(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def contents(recycling_id) do
     Repo.all(from r in RecycledRes, where: r.recycling_id == ^recycling_id, select: r.res_id)
   end
 
-  @doc """
-  Takes everything one recycling holds back out of the bin. Each res is reachable at the
-  identifier it always had.
-  """
+  @doc "Takes everything one recycling holds back out of the bin."
   @spec restore(Ecto.UUID.t()) :: {:ok, [Ecto.UUID.t()]} | {:error, atom()}
   def restore(recycling_id) do
     case Repo.get(Recycling, recycling_id) do
@@ -148,10 +109,7 @@ defmodule Pluteus.Lifecycle do
     end
   end
 
-  @doc """
-  Purges one principal's own deletion ahead of its window (§14.1). Another principal's
-  deletion is refused; emptying it is an administrative operation (spec-06 §6).
-  """
+  @doc "Purges one principal's own deletion ahead of its window."
   @spec empty(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, map()} | {:error, atom()}
   def empty(recycling_id, principal_id, now \\ DateTime.utc_now()) do
@@ -162,17 +120,13 @@ defmodule Pluteus.Lifecycle do
     end
   end
 
-  @doc """
-  Whether any recycling's window has closed.
-  """
+  @doc "Whether any recycling's window has closed."
   @spec expired?(DateTime.t()) :: boolean()
   def expired?(now \\ DateTime.utc_now()) do
     Repo.exists?(from r in Recycling, where: r.purge_after <= ^now)
   end
 
-  @doc """
-  Purges every recycling whose window has closed.
-  """
+  @doc "Purges every recycling whose window has closed."
   @spec purge_expired(DateTime.t()) :: [map()]
   def purge_expired(now \\ DateTime.utc_now()) do
     from(r in Recycling, where: r.purge_after <= ^now)
@@ -183,22 +137,11 @@ defmodule Pluteus.Lifecycle do
     end)
   end
 
-  @doc """
-  Permanently removes what one recycling holds.
-
-  The catalog is written first and the bytes are removed after it commits. Byte sequences
-  that cannot be removed are returned rather than raised, and each is recorded as a
-  finding against its location.
-
-  No catalog write reaches a feed entry (§14.2). A client that missed the recycling is
-  answered 410 on its next request.
-  """
+  @doc "Permanently removes what one recycling holds."
   @spec purge(Recycling.t(), DateTime.t()) :: {:ok, map()}
   def purge(%Recycling{} = recycling, now) do
     res_ids = contents(recycling.id)
 
-    # A derivative's bytes are gathered with the holding's. `Ingest.find_stray_bytes/1`
-    # walks only the holdings layout, which does not contain presentation locations.
     locations =
       Repo.all(from a in Asset, where: a.id in ^res_ids, select: a.location) ++
         Repo.all(
@@ -216,7 +159,6 @@ defmodule Pluteus.Lifecycle do
         |> Repo.transaction()
       end)
 
-    # Bytes in a library root are not removed (spec-01 §14.3).
     bytes_not_removed =
       for location <- locations,
           not Storage.library?(location),
@@ -228,7 +170,6 @@ defmodule Pluteus.Lifecycle do
     {:ok, %{purged: res_ids, bytes_not_removed: bytes_not_removed}}
   end
 
-  # One open finding per location.
   defp record_bytes_not_removed({location, reason}, now) do
     Repo.insert_all(
       Finding,
@@ -301,13 +242,6 @@ defmodule Pluteus.Lifecycle do
       Repo.all(from(t in Tombstone, select: t.res_id))
   end
 
-  # §14.3: a res goes with a parent that is its only one. Addresses are gathered after the
-  # structure, since a cue's parent may be anything the structural pass took. Derived
-  # annotations follow the addresses, since a segment embedding targets a segment. Nomens
-  # are last.
-  #
-  # Nothing authored is taken. Addresses that an authored annotation anchors to are kept
-  # (spec-02 §8.1).
   defp closure(%Res{id: id, kind: kind}) do
     structural = [id | below(kind, [id])]
     assets = Repo.all(from a in Asset, where: a.id in ^structural, select: a.id)
@@ -340,9 +274,6 @@ defmodule Pluteus.Lifecycle do
     from n in Annotation, where: not is_nil(n.principal_id), select: n.target_id
   end
 
-  # Repeats until an aggregate selects nothing further. An expression another live
-  # aggregate selects is shared and stays. A work goes only when every expression it has is
-  # gone or going.
   defp with_aggregated(held, unavailable) do
     gone = MapSet.new(held ++ unavailable)
 
@@ -420,8 +351,6 @@ defmodule Pluteus.Lifecycle do
 
   defp below(_kind, _ids), do: []
 
-  # A manifestation embodying several expressions goes only when every one of them does.
-  # Otherwise it is unlinked from the expressions being purged.
   defp wholly_embodied_by(expression_ids) do
     going = MapSet.new(expression_ids)
 
@@ -447,12 +376,8 @@ defmodule Pluteus.Lifecycle do
     end)
   end
 
-  # Children before parents, so that no foreign key points at a row already gone. The res
-  # rows themselves are kept as tombstones.
   defp delete_structure(multi, ids) do
     [
-      # Presentation assets come first, as they reference the assets they were drawn from.
-      # A res's derivatives are purged with it (spec-01 §13.7).
       presentation_assets:
         from(p in PresentationAsset,
           where: p.subject_id in ^ids or p.source_asset_id in ^ids
@@ -484,8 +409,6 @@ defmodule Pluteus.Lifecycle do
     |> Enum.reduce(multi, fn {name, query}, acc -> Multi.delete_all(acc, name, query) end)
   end
 
-  # The purging principal is `Actor.current/0`, not the recycling's `recycled_by`: an
-  # administrator may empty another principal's bin (§14.1).
   defp entomb(repo, ids, now) do
     purged_by = Actor.current()
 
