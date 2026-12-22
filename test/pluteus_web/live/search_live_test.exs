@@ -150,8 +150,8 @@ defmodule PluteusWeb.SearchLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?#{[category: "ebook"]}")
 
-      assert has_element?(live, "#row-#{one}", "nothing recorded tells these 2 apart")
-      assert has_element?(live, "#row-#{two}", "nothing recorded tells these 2 apart")
+      assert has_element?(live, "#row-#{one}", "(no recorded difference)")
+      assert has_element?(live, "#row-#{two}", "(no recorded difference)")
     end
   end
 
