@@ -1,27 +1,5 @@
 defmodule PluteusWeb.BrowserCase do
-  @moduledoc """
-  A test that drives a real browser at a real surface.
-
-  [spec-10] §17.7 names four obligations "broken by that mechanism and by nothing else,
-  and invisible to automated checks", where the mechanism is the patched live document.
-
-  ## One sandbox, shared with everything the browser reaches
-
-  The sandbox is in shared mode for the test's duration, so every process the test causes
-  uses the test's own connection: the request that renders the page, the live socket, and
-  each LiveView it joins. What a fixture writes is visible to the page without being
-  committed, and when the test ends it is rolled back together with everything the browser
-  did. Nothing is left in the database for the next test that counts something to find.
-
-  Shared mode gives every process one connection, so two such tests at once would see each
-  other's rows. An async test is refused.
-
-  ## Identity
-
-  The browser reaches the interface through `Pluteus.Proxy`, which asserts an identity the
-  way the deployment's own reverse proxy does and is the only thing that may. There is no
-  test-only authentication path in `lib/`, and this does not add one.
-  """
+  @moduledoc "A test that drives a real browser at a real surface, on one shared sandbox connection."
 
   use ExUnit.CaseTemplate
 
@@ -62,12 +40,7 @@ defmodule PluteusWeb.BrowserCase do
     actor |> Map.new() |> Map.put(:principal, principal)
   end
 
-  @doc """
-  A browser open on a path, as the proxy's principal on a declared surface.
-
-  Closed when the test ends, whether or not it passed. It closes before the sandbox does,
-  because callbacks run last-registered first.
-  """
+  @doc "A browser open on a path, as the proxy's principal on a declared surface."
   @spec open!(String.t(), keyword()) :: Pluteus.Browser.t()
   def open!(path, options \\ []) do
     browser =
@@ -81,11 +54,7 @@ defmodule PluteusWeb.BrowserCase do
     browser
   end
 
-  @doc """
-  Every focusable in the shell that carries no id, described well enough to find it.
-
-  [spec-10] §17.7's first obligation. It is asked of every state a surface can be in.
-  """
+  @doc "Each focusable element in the shell that carries no id, described."
   @spec unidentified(Pluteus.Browser.t()) :: [String.t()]
   def unidentified(browser) do
     Pluteus.Browser.evaluate(browser, """
@@ -101,10 +70,7 @@ defmodule PluteusWeb.BrowserCase do
     """)
   end
 
-  @doc """
-  A two-track release ingested from a real recording, answered as its work: what a test
-  needs something actually playing for.
-  """
+  @doc "The work id of a two-track release ingested from a real recording."
   @spec a_release!() :: Ecto.UUID.t()
   def a_release! do
     inbox = IngestFixtures.inbox!()
@@ -137,10 +103,7 @@ defmodule PluteusWeb.BrowserCase do
     expression.work_id
   end
 
-  @doc """
-  A browser with a release pressed play on from its row, the way a person starts one, and
-  left until the medium has actually begun.
-  """
+  @doc "A browser with a release playing from its row, awaited until the medium has begun."
   @spec playing!(Ecto.UUID.t()) :: Pluteus.Browser.t()
   def playing!(release) do
     browser = open!("/everything?category=album")
@@ -155,9 +118,7 @@ defmodule PluteusWeb.BrowserCase do
     browser
   end
 
-  @doc """
-  A holding the catalogue holds, named and of a kind, written as the acting principal.
-  """
+  @doc "A named work of a category, written as the acting principal."
   @spec holding!(Ecto.UUID.t(), String.t(), String.t()) :: Ecto.UUID.t()
   def holding!(principal_id, name, category) do
     Actor.as(principal_id, fn ->
