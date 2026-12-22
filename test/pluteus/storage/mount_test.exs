@@ -1,8 +1,5 @@
 defmodule Pluteus.Storage.MountTest do
-  @moduledoc """
-  The precondition the application starts behind: every root the household's bytes go
-  under is the volume it should be, and not a mount point whose volume is absent.
-  """
+  @moduledoc "The mount check: every root the household's bytes go under is the volume it should be."
 
   use ExUnit.Case, async: false
 
@@ -17,8 +14,6 @@ defmodule Pluteus.Storage.MountTest do
       for {root, bytes} <- held do
         path = Path.join(root, Mount.sentinel())
 
-        # Cleared first whatever is there: one of these tests leaves a directory at
-        # the sentinel's path, and writing a file over a directory fails.
         File.rm_rf!(path)
 
         if bytes do
@@ -47,8 +42,6 @@ defmodule Pluteus.Storage.MountTest do
       assert error.message =~ "Nothing has been read or written"
     end
 
-    # The case the check exists for. An unmounted mount point is an ordinary empty
-    # directory, so a check for the directory would pass exactly when it must not.
     test "a directory where the file should be does not count as mounted" do
       {_name, root} = hd(Mount.roots())
       path = Path.join(root, Mount.sentinel())
@@ -73,9 +66,6 @@ defmodule Pluteus.Storage.MountTest do
   end
 
   describe "The inbox does not acquire its own sentinel" do
-    # Acquisition moves what it takes, so a sentinel the walk treated as content would be
-    # carried into primary storage and removed from the inbox — and nothing would start
-    # again. This bites once, in production, after the first pass.
     test "the directory holding it is ignored by the walk" do
       assert Registry.ignored?(Path.join(Mount.sentinel(), "_"))
       assert Registry.ignored?(Mount.sentinel())
