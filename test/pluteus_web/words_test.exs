@@ -1,8 +1,5 @@
 defmodule PluteusWeb.WordsTest do
-  @moduledoc """
-  A name set among the interface's own words is isolated from them ([spec-10] §7), and a
-  date is said in words at the precision it was stated at.
-  """
+  @moduledoc "Isolation of names and wording of dates."
 
   use ExUnit.Case, async: true
 
