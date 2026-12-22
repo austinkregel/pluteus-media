@@ -1,8 +1,5 @@
 defmodule Pluteus.Playback.SubtitlesTest do
-  @moduledoc """
-  The subtitle tracks of a holding, which is in use, and whether it is shown
-  ([spec-10] §12.2, §17.4).
-  """
+  @moduledoc "The subtitle tracks of a holding, the one in use, and whether it is shown."
 
   use Pluteus.DataCase, async: true
 
@@ -19,7 +16,7 @@ defmodule Pluteus.Playback.SubtitlesTest do
 
   @srt "1\n00:00:00,100 --> 00:00:00,500\nMind the gap\n"
 
-  describe "the track in use" do
+  describe "spec-10 §12.2 the track in use" do
     test "is the one chosen, over the language preferred" do
       tracks = [track("1", "eng"), track("2", "fre")]
 
@@ -53,7 +50,7 @@ defmodule Pluteus.Playback.SubtitlesTest do
     end
   end
 
-  describe "whether it is shown" do
+  describe "spec-10 §17.4 whether it is shown" do
     test "follows the switch where it is off or on" do
       track = track("1", "eng")
 
