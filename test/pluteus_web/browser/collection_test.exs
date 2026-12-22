@@ -1,18 +1,5 @@
 defmodule PluteusWeb.Browser.CollectionTest do
-  @moduledoc """
-  Criterion 28: a collection does not shift as its images arrive.
-
-  [spec-10] §11.2 makes the means a reserved box — the ratio a probe recorded, or the one
-  §20 assumes for the category — so a tile's size is settled before its image is fetched.
-  Whether that holds is a property of the laid-out page, not of the markup asking for it:
-  a style attribute can say `aspect-ratio` while something around it lets the image push
-  the row taller anyway. So this measures every tile as the document first stands, before
-  any image has loaded, and again once every image has, and asserts nothing moved.
-
-  The photographs are of three shapes, so the justified grid's rows are made of unequal
-  tiles and the residual row carries a filler. A collection of one shape would hold still
-  under rules that a mixed one exposes.
-  """
+  @moduledoc "A collection's tiles do not move as their images arrive."
 
   use PluteusWeb.BrowserCase
 
@@ -25,7 +12,6 @@ defmodule PluteusWeb.Browser.CollectionTest do
   alias Pluteus.Repo
   alias Pluteus.Storage
 
-  # Wide, tall, and the fixture's own 4:3, so a row holds tiles of three widths.
   @shapes ~w(96x48 48x64 64x48 64x48 48x64)
 
   @measured """
@@ -43,10 +29,8 @@ defmodule PluteusWeb.Browser.CollectionTest do
   end
 
   describe "28. A collection does not shift as its images arrive" do
-    test "every tile stands where it stood before any image loaded",
+    test "spec-10 §11.2 every tile stands where it stood before any image loaded",
          %{photographs: photographs} do
-      # Tall enough that no tile is below the fold, since a lazy image there would never
-      # arrive and the comparison would be of a page still waiting.
       browser = open!("/notices", height: 1600)
 
       Browser.on_every_document(browser, """
@@ -69,8 +53,6 @@ defmodule PluteusWeb.Browser.CollectionTest do
       assert Enum.map(before, & &1["id"]) |> Enum.sort() ==
                photographs |> Enum.map(&"tile-#{&1}") |> Enum.sort()
 
-      # The comparison says nothing if the images had already arrived when the page was
-      # first measured, so at least one must have been still to come.
       assert Enum.any?(before, &(not &1["arrived"])),
              "every image had arrived before the page was first measured, so nothing " <>
                "was watched arriving"
@@ -112,8 +94,6 @@ defmodule PluteusWeb.Browser.CollectionTest do
             Enum.any?(box, &(abs(first[&1] - last[&1]) > 0.5)),
             do: first["id"]
 
-      # The bar arriving above the grid moves every tile down together, and nothing else
-      # may move: across a row, and in size, every tile stands as it did.
       assert moved == [], "tiles moved when one was chosen: #{inspect(moved)}"
 
       Browser.emulate_media(browser, %{"forced-colors" => "active"})
@@ -137,9 +117,6 @@ defmodule PluteusWeb.Browser.CollectionTest do
   describe "A tile with no image shows what it is rather than nothing" do
     test "the glyph is what is seen until the image arrives, and the image after",
          %{photographs: [shown | _rest]} do
-      # A derivative not yet made is answered 202 with nothing to draw, which is the
-      # ordinary state of a holding just placed. The box it leaves must show the
-      # category's glyph, as a tile with no source at all does.
       [unmade] = photographs(["64x48"], made: false)
 
       browser = open!("/everything?category=photograph", height: 1600)
@@ -154,8 +131,6 @@ defmodule PluteusWeb.Browser.CollectionTest do
     end
   end
 
-  # What is drawn at the centre of a tile's picture: the topmost element there, as a
-  # pointer would meet it.
   defp seen(browser, work) do
     Browser.evaluate(
       browser,
@@ -168,8 +143,6 @@ defmodule PluteusWeb.Browser.CollectionTest do
     )
   end
 
-  # Photographs placed from the inbox. By default each has the derivative the grid asks for
-  # already made.
   defp photographs(shapes \\ @shapes, options \\ []) do
     inbox = inbox!()
     prefix = unique_prefix()
