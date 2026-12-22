@@ -1,41 +1,21 @@
 defmodule Pluteus.Catalog.Addressing do
-  @moduledoc """
-  Derives where in a resource an address falls, as a fraction of the whole.
-
-  §8.4 forbids storing the fraction. A stored fraction loses precision on long
-  media, and it is silently wrong from the moment the extent it was computed
-  against is corrected — a duration read from a container header and later
-  measured properly, a page count that omitted the front matter. Deriving it
-  keeps exact in-resource addressing and cross-media comparison at once, so
-  "halfway through" means the same thing for an episode, a novel and an album.
-  """
+  @moduledoc "Derives where in a resource an address falls, as a fraction of the whole."
 
   alias Pluteus.Catalog.Address
   alias Pluteus.Catalog.Extent
   alias Pluteus.Repo
 
   defmodule NoExtentError do
-    @moduledoc """
-    Raised when the res an address targets has no recorded extent in the unit
-    the selector counts in.
-    """
+    @moduledoc "Raised when the address's res has no extent in the selector's unit."
     defexception [:message]
   end
 
   defmodule NotNormalizableError do
-    @moduledoc """
-    Raised for a selector that measures no position along a resource.
-    """
+    @moduledoc "Raised for a selector that measures no position along a resource."
     defexception [:message]
   end
 
-  @doc """
-  Where an address begins and ends, each as a fraction of the whole resource.
-
-  Raises for a spatial or text-quote selector, which mark a region without
-  measuring a distance into anything, and for a target whose extent in the
-  selector's unit has not been recorded.
-  """
+  @doc "Where an address begins and ends, as fractions of the whole resource."
   @spec normalized_position(Address.t()) :: {float(), float()}
   def normalized_position(%Address{} = address) do
     unit = normalizable_unit(address)
@@ -45,12 +25,7 @@ defmodule Pluteus.Catalog.Addressing do
     {start_at / magnitude, end_at / magnitude}
   end
 
-  @doc """
-  Records how much of a res there is, in one unit.
-
-  Correcting an extent is the same call: §8.4 expects the recorded figure to be
-  revised, and every normalized position derived from it moves with it.
-  """
+  @doc "Records how much of a res there is, in one unit."
   @spec record_extent(Ecto.UUID.t(), atom(), pos_integer()) ::
           {:ok, Extent.t()} | {:error, Ecto.Changeset.t()}
   def record_extent(res_id, unit, magnitude) do
@@ -95,8 +70,6 @@ defmodule Pluteus.Catalog.Addressing do
     {address.start_offset, address.end_offset}
   end
 
-  # A page occupies the interval between its own start and the next page's. Page one
-  # begins at zero.
   defp span(%Address{selector_type: :page, page_number: page_number}) do
     {page_number - 1, page_number}
   end
