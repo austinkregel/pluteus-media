@@ -1,18 +1,5 @@
 defmodule PluteusWeb.EntityController do
-  @moduledoc """
-  Serves a res kind's collection and each res at the URI §9.1 gives it,
-  answering for its lifecycle state as §14.2 requires (spec-07 §4).
-
-  A recycled entity is `410 Gone` with `Cache-Control: no-store`. 410 is
-  cacheable by default, and a cached tombstone would outlive a restore; the
-  problem body says when the window closes so a client can offer to restore
-  it. A purged entity is `410 Gone` too, with default cacheability left in
-  place, because its permanence is then accurate.
-
-  A collection lists live res only, paged by keyset on the identifier: the
-  identifier is time-ordered, so a res created between two pages lands on a
-  later page, and one recycled between them leaves the others where they were.
-  """
+  @moduledoc "Serves a res kind's collection and each res, answering for its lifecycle state."
 
   use PluteusWeb, :controller
 
@@ -60,9 +47,6 @@ defmodule PluteusWeb.EntityController do
     Repo.all(query)
   end
 
-  # A deep link's selector (spec-01 §9) is read before the res is looked up: a
-  # selector that names no type, or one invalid at the kind's level, makes the
-  # request malformed whatever the res's state.
   def show(conn, %{"id" => id}) do
     kind = conn.assigns.kind
 
@@ -110,17 +94,12 @@ defmodule PluteusWeb.EntityController do
 
   defp respond(conn, kind, state), do: respond(conn, kind, state, nil)
 
-  # A live res asked for as the interface is left to the route that renders it, which is
-  # what `PluteusWeb.Representation` is reading when it decides whether to halt. Every
-  # refusal below is answered here whatever was asked for, which is §10.1's one address.
   defp respond(conn, kind, {:live, %{kind: kind} = res}, nil) do
     if interface?(conn, kind),
       do: conn,
       else: json(conn, Representation.of(res, Native.profile(conn)))
   end
 
-  # The representation names the address the link selects, with the link in
-  # its canonical form.
   defp respond(conn, kind, {:live, %{kind: kind} = res}, selector) do
     address = address(kind, res, selector)
 
@@ -151,12 +130,8 @@ defmodule PluteusWeb.EntityController do
     })
   end
 
-  # Absent, or present under another kind: `/works/{id}` names nothing when the
-  # id belongs to an expression.
   defp respond(conn, _kind, _state, _selector), do: Native.not_found(conn)
 
-  # Only the live-res branch forks, so the identifier, the selector, the 400, the 404 and
-  # both 410s are answered in one place whatever was asked for.
   defp interface?(conn, kind), do: conn.assigns.interface? and Native.negotiates?(kind)
 
   defp address(kind, res, selector) do
