@@ -1,8 +1,5 @@
 defmodule Pluteus.ChangesTest do
-  @moduledoc """
-  What the change feed records of each write (spec-07 §5.1): the identifiers
-  of every res in the row it wrote, lifecycle changes included.
-  """
+  @moduledoc "The change feed's record of each write, by the res ids it names."
 
   use Pluteus.DataCase, async: true
 
@@ -75,22 +72,17 @@ defmodule Pluteus.ChangesTest do
 
       {:ok, _} = Lifecycle.purge(recycling, DateTime.utc_now())
 
-      # The purge happened, and said nothing. Not the tombstone it wrote, not the
-      # rows it deleted from the structural tables, and not the recycled_res rows
-      # the recycling's own deletion cascaded away.
       assert {:purged, _, _} = Lifecycle.state(work.id)
       assert writes("tombstones", work.id) == []
       assert writes("works", work.id) == [{"INSERT", [work.id]}]
       assert writes("recycled_res", work.id) == before
     end
 
-    test "spec-06 15. The purge still records the acting principal", %{actor: principal} do
+    test "spec-06 15. §6.2 The purge still records the acting principal", %{actor: principal} do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
       {:ok, recycling} = Lifecycle.recycle(work.id, principal.id)
       {:ok, _} = Lifecycle.purge(recycling, DateTime.utc_now())
 
-      # §6.2 requires every catalog write to record the acting principal. With no
-      # feed row to carry it, the tombstone does.
       assert Repo.get!(Tombstone, work.id).purged_by == principal.id
     end
 
@@ -100,8 +92,6 @@ defmodule Pluteus.ChangesTest do
       {:ok, recycling} = Lifecycle.recycle(work.id, principal.id)
       {:ok, _} = Lifecycle.purge(recycling, DateTime.utc_now())
 
-      # The setting is cleared before the purge's transaction closes, so the
-      # transaction enclosing it is not left silenced.
       {:ok, %{work: after_purge}} = Catalog.create_work("Sketches of Spain")
       assert [{"INSERT", [_]}] = writes("works", after_purge.id)
 
