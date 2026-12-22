@@ -179,7 +179,7 @@ defmodule PluteusWeb.BrowseLive do
 
   defp made_by(principal, _viewer, profile) do
     case Interface.principal_name(principal, profile) do
-      nil -> "a principal with no person of its own"
+      nil -> "a principal with no person"
       name -> Words.isolated(name)
     end
   end
@@ -1329,7 +1329,7 @@ defmodule PluteusWeb.BrowseLive do
 
   # How much of what the search was within it reached, and the order it lists them in.
   defp searched_of(surface) do
-    "of #{surface.catalogue} #{holdings(surface.catalogue)}#{within(surface.query.mode)}, " <>
+    "of #{surface.catalogue} #{holdings(surface.catalogue)}#{within(surface.query.mode)} · " <>
       ordered_by(surface.ordering)
   end
 
@@ -1339,11 +1339,9 @@ defmodule PluteusWeb.BrowseLive do
   defp within(mode), do: " in #{String.downcase(mode_noun(mode))}"
 
   # Ordering by name (§6.4): the ordering nomen where there is one, else the resolved name.
-  defp ordered_by(:resolved), do: "in order of their names"
-  defp ordered_by(:ordering), do: "in order of the names each is filed under"
-
-  defp ordered_by(:mixed),
-    do: "in order of the name each is filed under, or of its name where it has none"
+  defp ordered_by(:resolved), do: "by name"
+  defp ordered_by(:ordering), do: "by filing name"
+  defp ordered_by(:mixed), do: "by filing name, else name"
 
   defp holdings(1), do: "holding"
   defp holdings(_many), do: "holdings"
