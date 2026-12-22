@@ -1,37 +1,5 @@
 defmodule Pluteus.Ingest.PlayThrough do
-  @moduledoc """
-  Whether a recording plays for as long as its file says it does (spec-04 §5.4).
-
-  A download that stopped partway is often a file any player opens: its header and its
-  tags are there, a probe reads them and answers with the full length, and the sound
-  stops after fourteen seconds. Only decoding it to its end shows that.
-
-  Each recording is decoded once, the length that came out is recorded on its
-  acquisition, and one that falls short of what its file states is a finding. The file is
-  only read, and a recording found short stays in the library as it is.
-
-  ## What a file states
-
-  A length is compared only where the file states one. ffprobe answers with a length for
-  a file that states none too, by dividing its size by its bitrate, and that counts every
-  byte as sound: a second copy of the cover at a file's end makes the estimate longer
-  than the song. So an estimate is not a statement.
-
-  A file that states no length is a finding where part of it was never written: compressed
-  sound has no long stretch of zeros in it, and a download that never finished does. The
-  padding of the tag at a file's head is zeros too, and is not counted. Uncompressed sound
-  holds zeros wherever it is silent, so one that states no length says nothing either way.
-
-  ## Sound its file does not lead to
-
-  A FLAC can hold all of its sound where its header does not say it is
-  (`Pluteus.Ingest.FlacBlocks`). Nothing of it plays and nothing of it is missing, so one
-  found short is decoded from where its sound is, and is said to be misplaced where that
-  plays for the stated length.
-
-  Due work is found from recorded state: every recording nothing has been decoded from,
-  with no uncleared finding at this stage holding it back.
-  """
+  @moduledoc "Whether a recording plays for as long as its file says it does."
 
   import Ecto.Query, only: [from: 2]
 
@@ -50,32 +18,15 @@ defmodule Pluteus.Ingest.PlayThrough do
   alias Pluteus.Repo
   alias Pluteus.Storage
 
-  # How far short of its stated length a recording may play before it is said to be short.
-  # Encoders pad a recording's ends and decoders trim them, and a damaged frame is a few
-  # hundredths of a second.
   @allowed_ms 1_000
 
-  # How many bytes of zeros compressed sound does not hold: a whole block of what
-  # `Forensics` reads, where a few at a file's end are a tag's unfilled fields.
   @unwritten_bytes 65_536
 
-  # Enough of a WAV's start to hold everything a writer puts before its sound.
   @header_bytes 65_536
 
-  # What ffmpeg says where the length it answers with is its own arithmetic. Its probe
-  # reports an estimate and a statement in the same field.
   @estimated "Estimating duration from bitrate"
 
-  @typedoc """
-  What playing a recording through showed:
-
-    * `:whole` — it plays for as long as it says
-    * `:short` — less of it plays than it says there is, its end missing or parts of it
-    * `:misplaced` — all of it is there, and its file does not lead to it
-    * `:unwritten` — it states no length, and part of it was never written
-    * `:unstated` — it states no length, and nothing says it is not whole
-    * `{:not_played, why}` — the file is not the one on record, so nothing was recorded
-  """
+  @typedoc "What playing a recording through showed."
   @type outcome ::
           :whole
           | :short
@@ -85,16 +36,7 @@ defmodule Pluteus.Ingest.PlayThrough do
           | {:not_played, atom()}
           | {:crashed, String.t()}
 
-  @doc """
-  One pass over the recordings not yet played through.
-
-  Options:
-
-    * `:budget_seconds` — how long the pass may go on starting recordings. Those it does
-      not reach are the next pass's.
-
-  A library root that is not mounted is passed over, and the pass then raises naming it.
-  """
+  @doc "One pass over the recordings not yet played through."
   @spec pass(keyword()) :: [{Ecto.UUID.t(), outcome()}]
   def pass(opts \\ []) do
     budget =
@@ -116,8 +58,6 @@ defmodule Pluteus.Ingest.PlayThrough do
     outcomes
   end
 
-  # The recordings to play through whose bytes are where their record says. One placed whose
-  # asset has been recycled is the recycle bin's, and its bytes may be gone.
   defp due(mounted) do
     waiting =
       Repo.all(
@@ -134,8 +74,6 @@ defmodule Pluteus.Ingest.PlayThrough do
     for {id, state} <- waiting, state != :placed or MapSet.member?(live, id), do: id
   end
 
-  # In primary storage once taken from the inbox, and in a mounted library root while the
-  # root still holds them.
   defp at_hand(mounted) do
     from a in Acquisition,
       where:
@@ -149,9 +87,6 @@ defmodule Pluteus.Ingest.PlayThrough do
       select: f.acquisition_id
   end
 
-  # The file is looked at before and after it is decoded, so a length is recorded only of
-  # the file on record. Both looks are outside what is recorded as a crash: they raise
-  # where the root has gone, which stops the pass and is nothing about this recording.
   defp play(acquisition) do
     with :as_recorded <- as_recorded(acquisition),
          heard when is_map(heard) <-
@@ -191,8 +126,6 @@ defmodule Pluteus.Ingest.PlayThrough do
   defp suspect?(nil, _decoded_ms), do: true
   defp suspect?(stated_ms, decoded_ms), do: short?(stated_ms, decoded_ms)
 
-  # Where all of the stated sound is, if it is somewhere the file does not lead to. A file
-  # can have lost its end as well, and is then short as any other is.
   defp misplaced(path, stated_ms) do
     if from = FlacBlocks.sound_beyond(path) do
       {sound_ms, _said} = decode!(path, ["-skip_initial_bytes", "#{from}", "-f", "flac"])
@@ -212,14 +145,10 @@ defmodule Pluteus.Ingest.PlayThrough do
   defp short?(stated_ms, decoded_ms),
     do: stated_ms - decoded_ms > @allowed_ms or (decoded_ms == 0 and stated_ms > 0)
 
-  # ffprobe names every uncompressed codec by how it lays its samples out, after this.
   defp uncompressed?(%Acquisition{streams: streams}) do
     Enum.any?(streams, &(&1["kind"] == "audio" and String.starts_with?(&1["codec"], "pcm_")))
   end
 
-  # A WAV's header is asked first, since a probe of one cut short answers with the length of
-  # what is left. Its arithmetic is exact for uncompressed sound alone, where every second
-  # takes the same bytes.
   defp stated_ms(acquisition, path, said) do
     by_header =
       if uncompressed?(acquisition),
@@ -232,12 +161,6 @@ defmodule Pluteus.Ingest.PlayThrough do
     end
   end
 
-  # Decoded to nothing, for the length that comes out. Each frame is stamped by the samples
-  # before it, so a gap in the file's own timestamps is not counted as sound. Progress is
-  # written to a file of its own, so what ffmpeg says is all there is on its output. ffmpeg
-  # fails a file most of whose frames are damaged, and how much of one plays is the question
-  # here, so no share of them is too many. `reading` is how the file is to be read, where
-  # that is not how it says to.
   defp decode!(path, reading \\ []) do
     progress = Path.join(System.tmp_dir!(), "play-#{UUIDv7.generate()}.txt")
 
@@ -257,7 +180,6 @@ defmodule Pluteus.Ingest.PlayThrough do
     end
   end
 
-  # The last report is of the whole. `out_time_us` is in microseconds.
   defp played_ms!(progress) do
     [microseconds] =
       ~r/^out_time_us=(.+)$/m |> Regex.scan(progress, capture: :all_but_first) |> List.last()
@@ -265,8 +187,6 @@ defmodule Pluteus.Ingest.PlayThrough do
     round(String.to_integer(microseconds) / 1000)
   end
 
-  # What ffmpeg complained of, each thing once with how often: a damaged file says the same
-  # of every frame. Where in memory its decoder was is part of each line, and left out.
   defp complaints(said) do
     lines =
       said
@@ -322,10 +242,7 @@ defmodule Pluteus.Ingest.PlayThrough do
   defp kind(:misplaced), do: "recording_sound_misplaced"
   defp kind(:unwritten), do: "recording_partly_unwritten"
 
-  @doc """
-  Clears what playing a file through found, once that file no longer carries a holding:
-  it was replaced, or a later file has taken its place, and is played through itself.
-  """
+  @doc "Clears what playing a file through found, once it no longer carries a holding."
   @spec forget(Ecto.UUID.t(), Ecto.UUID.t()) :: :ok
   def forget(acquisition_id, principal_id) do
     open =
