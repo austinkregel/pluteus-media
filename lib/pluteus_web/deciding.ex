@@ -446,7 +446,7 @@ defmodule PluteusWeb.Deciding do
     "Decide: " <> Words.lowercased(label)
   end
 
-  defp recorded_against(nil), do: "Recorded against a principal with no person of its own"
+  defp recorded_against(nil), do: "Recorded against a principal with no person"
 
   defp recorded_against(name) when is_binary(name),
     do: "Recorded against #{Words.isolated(name)}"
