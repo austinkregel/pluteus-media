@@ -1,15 +1,5 @@
 defmodule Pluteus.Ingest.SerialKey do
-  @moduledoc """
-  The key a serial was grouped by, and the serial it names (spec-04 §6.9).
-
-  Recorded by ingest, outside the catalog, so that an issue arriving later finds its
-  series and a member's renaming of the series changes nothing about which issues join it.
-  The key is unique, which is what serializes two placements of one series.
-
-  The work and the manifestation are both named because §5.4 puts the two halves of a
-  serial at different levels: the work carries the inspiration relation to each issue's
-  work, and the manifestation carries each issue's manifestation as a part.
-  """
+  @moduledoc "The key a serial was grouped by, and the serial it names."
 
   use Ecto.Schema
 
