@@ -1,8 +1,5 @@
 defmodule Pluteus.Consumption.PlayQueue do
-  @moduledoc """
-  A principal's play queue: its songs in order, which of them is current, how
-  far into it, and which of the principal's devices saved it last.
-  """
+  @moduledoc "A principal's play queue: its songs in order, the current one, and the position in it."
 
   use Ecto.Schema
 
