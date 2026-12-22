@@ -12,8 +12,7 @@ defmodule PluteusWeb.Members do
   hold is drawn as not held, with A.8.8's marker, because the gap in a run of episodes is
   the thing a person is looking for and a list that left it out would show a run with no
   gap in it; a run of them is one row saying how many, since a gap twenty-seven rows long
-  is one gap. A member resolution answers no name for carries §6.3's composed name, said
-  to be one, never a number standing in for one. And
+  is one gap. A member resolution answers no name for carries §6.3's composed name. And
   what this principal has watched is said on the row, for that principal alone (§14.3).
   """
 
@@ -57,7 +56,7 @@ defmodule PluteusWeb.Members do
         <span class="grow"></span>
 
         <span :if={@watched > 0} class="text-caption text-on-surface-muted">
-          What you have watched is yours alone
+          Watched · yours alone
         </span>
       </div>
 
@@ -132,7 +131,7 @@ defmodule PluteusWeb.Members do
       <.ordinal number={span(@run)} />
       <.icon name="state-not-held-mini" class="shrink-0 text-on-surface-muted" />
       <span class="grow text-body-md text-on-surface-muted">
-        {Words.capitalized(Words.number(@count))} {@word} are not held.
+        {Words.capitalized(Words.number(@count))} {@word} not held
       </span>
     </div>
     """
@@ -163,9 +162,6 @@ defmodule PluteusWeb.Members do
       <span class="flex min-w-0 grow flex-col">
         <span dir="auto" class="truncate text-body-md text-on-surface-muted">
           {@member.name}
-        </span>
-        <span :if={!@member.named?} class="truncate text-body-sm text-on-surface-muted">
-          {composed()}
         </span>
       </span>
       <span class="inline-flex shrink-0 items-center gap-1 text-body-sm text-on-surface-muted">
@@ -212,13 +208,6 @@ defmodule PluteusWeb.Members do
           {@member.name}
         </span>
         <span class="truncate text-body-sm text-on-surface-muted">{beneath(@member)}</span>
-        <%!-- §5.3 renders a name nothing can show by §6.3's composed one, so what the row
-              says is what that name is. No §5.2 state is said: a res arrives here either
-              named only by its identifier or by names this profile excludes, and nothing
-              records which. --%>
-        <span :if={!@member.named?} class="truncate text-body-sm text-on-surface-muted">
-          {composed()}
-        </span>
       </span>
 
       <span :if={@member.resumed_ms} class="shrink-0 text-body-sm text-on-surface-strong">
