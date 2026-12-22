@@ -355,7 +355,7 @@ defmodule PluteusWeb.SelectionTest do
 
       live |> element("#selection-undo") |> render_click()
 
-      assert has_element?(live, "#selection-notice", "Put back what was said of two before.")
+      assert has_element?(live, "#selection-notice", "Undone on two")
       refute has_element?(live, "#selection-undo")
       assert Bulk.dates([one.work, two.work]) == %{}
     end
@@ -400,7 +400,7 @@ defmodule PluteusWeb.SelectionTest do
 
       again |> element("#changed-#{change}-undo") |> render_click()
 
-      assert has_element?(again, "#selection-notice", "Put back what was said of two before.")
+      assert has_element?(again, "#selection-notice", "Undone on two")
       refute has_element?(again, "#changed-together")
       assert Bulk.dates([one.work, two.work]) == %{}
     end
@@ -430,7 +430,7 @@ defmodule PluteusWeb.SelectionTest do
 
       again |> element("#changed-together button") |> render_click()
 
-      assert has_element?(again, "#selection-notice", "Put back what was said of two before.")
+      assert has_element?(again, "#selection-notice", "Undone on two")
       assert has_element?(again, "#row-#{one.work}")
       assert has_element?(again, "#row-#{two.work}")
       assert Bulk.dates([one.work, two.work]) == %{one.work => "1943", two.work => "1943"}
