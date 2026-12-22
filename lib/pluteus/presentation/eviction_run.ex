@@ -1,10 +1,5 @@
 defmodule Pluteus.Presentation.EvictionRun do
-  @moduledoc """
-  One pass of the eviction policy, recorded as having run ([spec-10] §11.6).
-
-  A row is written when the pass starts and completed when it ends. A pass that crashed
-  leaves `finished_at` null. The counts are set on completion.
-  """
+  @moduledoc "One pass of the eviction policy, recorded as having run."
 
   use Ecto.Schema
 
