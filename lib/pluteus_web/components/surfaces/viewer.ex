@@ -75,7 +75,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
       ]}
       style={@reserved && "aspect-ratio: #{@reserved}"}
     >
-      <p class="text-body-md text-on-surface-muted">No file is held for this.</p>
+      <p class="text-body-md text-on-surface-muted">No file</p>
     </div>
     """
   end
@@ -136,7 +136,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
     ~H"""
     <aside
       id="viewer-facts"
-      aria-label="What is recorded about this"
+      aria-label="Facts"
       class={[
         "flex w-full shrink-0 flex-col gap-4 p-4 lg:w-88",
         "border-s-[length:var(--sys-border-width-hairline)] border-border-subtle"
@@ -192,9 +192,6 @@ defmodule PluteusWeb.Surfaces.Viewer do
       >
         <p class="text-body-sm text-on-surface-strong">
           Possibly taken in <.names said={proposed.said} />
-        </p>
-        <p class="text-caption text-on-surface-muted">
-          The photograph's location is too coarse to say this for certain.
         </p>
 
         <div class="flex gap-2">
