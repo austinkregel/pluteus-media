@@ -82,7 +82,8 @@ defmodule PluteusWeb.SubsonicOwnTest do
       assert code(context, "setRating?id=#{context.so_what}") == 10
     end
 
-    test "spec-07 criterion 18 another principal's star, rating, plays or bookmark are never shown", context do
+    test "spec-07 criterion 18 another principal's star, rating, plays or bookmark are never shown",
+         context do
       other_device = PrincipalFixtures.a_device(context.other.id, "tv")
       {:ok, _} = Consumption.star(context.other.id, context.so_what)
       {:ok, _} = Consumption.rate(context.other.id, context.so_what, 5)
@@ -363,7 +364,8 @@ defmodule PluteusWeb.SubsonicOwnTest do
       assert code(context, "deleteBookmark?id=#{context.so_what}") == 70
     end
 
-    test "spec-07 criterion 10 spec-01 §11.4 another principal's bookmark is neither listed nor deleted", context do
+    test "spec-07 criterion 10 spec-01 §11.4 another principal's bookmark is neither listed nor deleted",
+         context do
       theirs = PrincipalFixtures.a_device(context.other.id, "their tv")
 
       {:ok, _} = Consumption.bookmark(context.other.id, context.so_what, theirs.id, 5_000, nil)
