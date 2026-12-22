@@ -1,11 +1,5 @@
 defmodule Pluteus.Matching.BookKeysTest do
-  @moduledoc """
-  A book's ISBN is read from the package document inside it and from a `metadata.opf`
-  beside it, in each of the ways a package says an identifier is one, and checked
-  (spec-05 §4.4, §9.3; criteria 12 and 23).
-
-  Books are placed by the real pipeline from EPUBs made here.
-  """
+  @moduledoc "A book's ISBN, read from its package document and from a metadata.opf beside it."
 
   use Pluteus.DataCase, async: true
 
@@ -114,7 +108,6 @@ defmodule Pluteus.Matching.BookKeysTest do
     test "a metadata companion of another name is another kind of document, and not read", %{
       inbox: inbox
     } do
-      # A `.plexmatch` beside a text file, as the development library holds one: not XML.
       %{"notes.txt" => id} =
         place!(inbox, [
           {"notes.txt", "Torrent downloaded from somewhere.\n"},
