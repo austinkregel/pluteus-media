@@ -1,14 +1,7 @@
 defmodule Mix.Tasks.Pluteus.Evidence.Record do
   @shortdoc "Reads again what the documents beside each file say about it"
 
-  @moduledoc """
-  Reads again what the metadata documents beside every identified or placed file state
-  about it, and records it with `Pluteus.Ingest.Place.restate/2` where it differs from what
-  was recorded.
-
-  An archive's own documents are read at identification and are not read here, so archives
-  are left alone. Running it again changes nothing.
-  """
+  @moduledoc "Records what the documents beside each identified or placed file state about it."
 
   use Mix.Task
 
