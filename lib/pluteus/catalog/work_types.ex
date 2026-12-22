@@ -40,7 +40,7 @@ defmodule Pluteus.Catalog.WorkTypes do
   @doc "The values an attribute may take, or nil where its values are not a closed set."
   @spec vocabulary(String.t()) :: [String.t()] | nil
   def vocabulary(attribute) do
-    registry() |> Map.fetch!("vocabularies") |> Map.drop(["for"]) |> Map.get(attribute)
+    registry() |> Map.fetch!("vocabularies") |> Map.get(attribute)
   end
 
   @doc "The type of work a category of work belongs to."
