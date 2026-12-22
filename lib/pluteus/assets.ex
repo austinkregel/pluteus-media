@@ -1,13 +1,5 @@
 defmodule Pluteus.Assets do
-  @moduledoc """
-  The household's custody of its stored bytes: what normalization may do, when
-  an asset was last known good, and what deleting one takes with it.
-
-  Its governing principle is spec-03's: recovery cannot be guaranteed, detection
-  can. Nothing here repairs anything. A mismatch is recorded and surfaced, and
-  what to do about it is a decision made against the backup copy with a person
-  in the loop.
-  """
+  @moduledoc "The household's custody of its stored bytes."
 
   import Ecto.Query, only: [from: 2, subquery: 1]
 
@@ -26,9 +18,7 @@ defmodule Pluteus.Assets do
   alias Pluteus.Storage
   alias Pluteus.Workers.VerifyAsset
 
-  @doc """
-  Gives an asset a further role.
-  """
+  @doc "Gives an asset a further role."
   @spec add_role(Ecto.UUID.t(), atom(), String.t()) ::
           {:ok, AssetRole.t()} | {:error, Ecto.Changeset.t()}
   def add_role(asset_id, role_class, role) do
@@ -47,28 +37,14 @@ defmodule Pluteus.Assets do
     asset_id |> roles_of() |> Enum.map(& &1.role_class) |> Enum.uniq() |> Enum.sort()
   end
 
-  @doc """
-  Adopts an acquired asset as its own normalized master.
-
-  spec-03 §4.2: where only a lossy record exists it is already the master,
-  whatever its format. The bytes are not rewritten and no second asset appears —
-  §5.5 forbids duplicating them so that each role may have a row.
-  """
+  @doc "Adopts an acquired asset as its own normalized master."
   @spec adopt_as_normalized(Ecto.UUID.t(), String.t()) ::
           {:ok, AssetRole.t()} | {:error, Ecto.Changeset.t()}
   def adopt_as_normalized(asset_id, role) do
     add_role(asset_id, :normalized, role)
   end
 
-  @doc """
-  Writes the standardized master produced from a lossless acquisition.
-
-  Refuses any source whose essence is not lossless. spec-03 §4.2 forbids
-  re-encoding lossy essence: there is no fidelity left to preserve, and the
-  result is a generation worse than what it replaced. spec-04 §5.2 extends the
-  refusal to essence that is unknown or not applicable, neither of which is
-  known to have fidelity a re-encode would keep.
-  """
+  @doc "Writes the standardized master produced from a lossless acquisition."
   @spec normalize(Ecto.UUID.t(), map(), String.t() | map()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
   def normalize(asset_id, attrs, name) do
@@ -91,13 +67,7 @@ defmodule Pluteus.Assets do
     |> Repo.transaction()
   end
 
-  @doc """
-  Records one verification attempt, successful or not.
-
-  A successful attempt also moves the asset's last-known-good timestamp, which
-  is the figure §5.3 measures the interval against. The two are written together
-  so that the recorded log and the reported state cannot disagree.
-  """
+  @doc "Records one verification attempt, successful or not."
   @spec record_verification(Ecto.UUID.t(), atom(), DateTime.t()) ::
           {:ok, map()} | {:error, atom(), term(), map()}
   def record_verification(asset_id, outcome, occurred_at \\ DateTime.utc_now()) do
@@ -119,16 +89,6 @@ defmodule Pluteus.Assets do
     |> Repo.transaction()
   end
 
-  # spec-01 §11.2's platform class: the household sees its holdings checked, and
-  # this is the deployment's own scheduled work, so the System principal records it
-  # (spec-06 §6.1). In the same transaction as the verification, so the log and the
-  # feed cannot disagree about whether a check happened.
-  #
-  # Only a successful check is announced. A mismatch or an unreadable asset is a finding,
-  # which §9 gives its own surface.
-  #
-  # Reads the outcome from the recorded row. The clauses cover the three §4 names and no
-  # others, so any other name raises.
   defp announce(:verified, asset_id, occurred_at),
     do:
       PlatformEvents.record(
@@ -141,27 +101,7 @@ defmodule Pluteus.Assets do
   defp announce(outcome, _asset_id, _occurred_at) when outcome in [:mismatched, :unreadable],
     do: {:ok, :not_announced}
 
-  @doc """
-  Reads an asset's bytes, compares them with the digest recorded for it, and
-  records the outcome.
-
-  An asset in the recycle bin is verified like any other: its bytes are kept
-  unchanged through the window so that restoring it is exact, and that promise
-  is only as good as the check behind it.
-
-  A file in a library root is checked only while it is the file its acquisition
-  recorded: at its path, with the size and modification time it had then. One whose
-  size or time changed was replaced by whatever maintains the root, and one no longer
-  at its path was taken away by it; neither is damage, and [spec-04] §4.9's next pass
-  records what each is. Nothing is recorded of either here, and the answer says which
-  it was. The size and time are looked at again once the bytes are read, so a file
-  replaced while it was being read is not taken for one whose bytes changed under it.
-  A root that is not mounted raises, naming the root, before anything is read.
-
-  Raises for a digest algorithm this system cannot compute. A digest nothing can
-  check is not an unverified asset but an unverifiable one, and that is a
-  defect in the record, not an outcome of reading it.
-  """
+  @doc "Reads an asset's bytes, compares them with the recorded digest, and records the outcome."
   @spec verify(Ecto.UUID.t(), DateTime.t()) ::
           {:ok, map()} | {:error, atom(), term(), map()} | {:not_checked, :replaced | :gone}
   def verify(asset_id, now \\ DateTime.utc_now()) do
@@ -183,14 +123,7 @@ defmodule Pluteus.Assets do
     end
   end
 
-  @doc """
-  Whether the file at a library location is still the one its acquisition records, by the
-  size and modification time [spec-04] §4.9 recognizes it by.
-
-  Asked before and after reading a library file's bytes, so what was read is known to be
-  of the file on record and not of one another tool put in its place meanwhile. Raises
-  where the root is not mounted.
-  """
+  @doc "Whether the file at a library location is still the one its acquisition records."
   @spec as_recorded(String.t(), Acquisition.t()) ::
           :as_recorded | {:not_checked, :replaced | :gone} | :unreadable
   def as_recorded(location, %Acquisition{size: size, mtime: mtime}) do
@@ -219,16 +152,7 @@ defmodule Pluteus.Assets do
     raise ArgumentError, "no digest algorithm #{inspect(other)} is supported"
   end
 
-  @doc """
-  Every asset whose most recent check found something wrong: a mismatch, or
-  bytes that could not be read.
-
-  This is not the unverified list. spec-03 §5.3 keeps the two apart: unverified
-  means the household does not currently know, and a finding means it does.
-
-  Each carries where the file is kept and the digital item it belongs to, since
-  recovering it is a person restoring the backup copy to that place (§5.4).
-  """
+  @doc "Every asset whose most recent check found a mismatch or bytes that could not be read."
   @spec findings() :: [
           %{
             asset_id: Ecto.UUID.t(),
@@ -256,18 +180,7 @@ defmodule Pluteus.Assets do
     |> Enum.reject(&(&1.outcome == :verified))
   end
 
-  @doc """
-  Discards an acquired original in favour of a recompression that reproduces it
-  (spec-03 §4.3).
-
-  `reconstructed` is the location of bytes rebuilt from the recompression. Their
-  digest is computed here and must equal the original's; a digest supplied by
-  whatever did the rebuilding would be the codec's claim, which §4.3 forbids
-  relying on. On a match the evidence is recorded, the recompression assumes the
-  Acquired role, and the original goes to the recycle bin — alone, because an
-  asset holding the Acquired role is its own support. On any mismatch nothing
-  changes.
-  """
+  @doc "Discards an acquired original in favour of a recompression that reproduces it."
   @spec discard_original(Ecto.UUID.t(), Ecto.UUID.t(), String.t(), Ecto.UUID.t()) ::
           {:ok, Pluteus.Lifecycle.Recycling.t()} | {:error, term()}
   def discard_original(original_id, recompression_id, reconstructed, principal_id) do
@@ -305,8 +218,6 @@ defmodule Pluteus.Assets do
     end
   end
 
-  # spec-03 §4.3: an original in a library root is not the deployment's to delete, so
-  # the discard does not apply to it, however well a recompression reproduces it.
   defp owned(%Asset{location: location}) do
     if Storage.library?(location), do: {:error, :original_in_a_library_root}, else: :ok
   end
@@ -336,22 +247,11 @@ defmodule Pluteus.Assets do
     Repo.all(from v in Verification, where: v.asset_id == ^asset_id, order_by: v.occurred_at)
   end
 
-  @doc """
-  Every asset the household does not currently know to be intact.
-
-  An asset that has never been verified is included. spec-03 §5.3 makes that the
-  point: unverified is not corrupt, it is not knowing, and not knowing is the
-  state that silently becomes loss.
-  """
+  @doc "Every asset the household does not currently know to be intact."
   @spec unverified(DateTime.t()) :: [Asset.t()]
   def unverified(now \\ DateTime.utc_now()), do: Repo.all(unverified_query(now))
 
-  @doc """
-  The same selection, unrun, for counting or joining.
-  """
-  #
-  # A file a library root no longer holds at its path is not checked. It is a removal, not
-  # damage ([spec-04] §4.9). An asset's identifier is its acquisition's.
+  @doc "The same selection as `unverified/1`, unrun, for counting or joining."
   @spec unverified_query(DateTime.t()) :: Ecto.Query.t()
   def unverified_query(now \\ DateTime.utc_now()) do
     from a in Asset,
@@ -369,14 +269,7 @@ defmodule Pluteus.Assets do
   defp gone_from_a_library_root,
     do: from(q in Acquisition, where: not is_nil(q.missing_since), select: q.id)
 
-  @doc """
-  Recycles the acquired original of a library file its root no longer holds: replaced
-  at its path, or gone and succeeded by a new copy ([spec-04] §4.9). Its normalized copy
-  and what was derived from it go with it (spec-03 §3.3).
-
-  A person may already have put the holding in the recycle bin, the asset with it, or had
-  it purged. That deletion stands, and there is nothing further to recycle.
-  """
+  @doc "Recycles the acquired original of a library file its root no longer holds."
   @spec recycle_gone_original(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) :: :ok
   def recycle_gone_original(asset_id, principal_id, now) do
     case Lifecycle.state(asset_id) do
@@ -392,10 +285,7 @@ defmodule Pluteus.Assets do
     end
   end
 
-  @doc """
-  The new path of a file a library root's own tools moved or renamed, with its bytes
-  unchanged ([spec-04] §4.9): the asset is the same, and only where it is changes.
-  """
+  @doc "The new path of a file a library root's own tools moved or renamed, with its bytes unchanged."
   @spec relocate_in_library(Ecto.UUID.t(), String.t()) :: :ok
   def relocate_in_library(asset_id, location) do
     true = Storage.library?(location)
@@ -409,19 +299,7 @@ defmodule Pluteus.Assets do
     :ok
   end
 
-  @doc """
-  The assets not checked within their interval, each with the digital item it belongs to
-  and when it fell due. The longest overdue come first.
-
-  The interval runs from an asset's last good check, or from its arrival where it has
-  never been checked. Every asset not known to be intact is due for a check, and
-  `unverified_query/1` is the scheduler's answer; this is the ones whose check is late. A
-  file that arrived an hour ago and waits for its first check is not late, and one that
-  arrived longer ago than its interval and has still never been checked is.
-
-  An asset whose latest check found it damaged is not among them. The household knows
-  about that one, and `findings/0` is where it is said (spec-03 §5.3).
-  """
+  @doc "The assets not checked within their interval, each with its digital item and when it fell due."
   @spec overdue(DateTime.t()) :: [
           %{asset_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t(), due: DateTime.t()}
         ]
@@ -451,10 +329,7 @@ defmodule Pluteus.Assets do
     )
   end
 
-  @doc """
-  Queues a check of each asset's bytes now. An asset whose check is already waiting or
-  running is not queued twice. The worker admits one check per asset at a time.
-  """
+  @doc "Queues a check of each asset's bytes now."
   @spec check_now([Ecto.UUID.t()]) :: :ok
   def check_now(asset_ids) do
     for asset_id <- asset_ids,
@@ -463,13 +338,7 @@ defmodule Pluteus.Assets do
     :ok
   end
 
-  @doc """
-  The assets among those given whose check is waiting or running: a check is queued for
-  it and no outcome has been recorded since it was.
-
-  The outcome ends a check, not the job's state. The worker reports a check finished when
-  it records the outcome, before the queue marks the job done.
-  """
+  @doc "The assets among those given whose check is waiting or running."
   @spec checking([Ecto.UUID.t()]) :: MapSet.t(Ecto.UUID.t())
   def checking([]), do: MapSet.new()
 
@@ -508,32 +377,16 @@ defmodule Pluteus.Assets do
   defp to_naive(%DateTime{} = at), do: DateTime.to_naive(at)
   defp to_naive(%NaiveDateTime{} = at), do: at
 
-  @doc """
-  Subscribes the caller to `{:checked, asset_id}` whenever a check of an asset's bytes
-  finishes, whatever it found.
-  """
+  @doc "Subscribes the caller to `{:checked, asset_id}` whenever a check finishes."
   @spec subscribe_checked() :: :ok
   def subscribe_checked, do: Phoenix.PubSub.subscribe(Pluteus.PubSub, "checked")
 
-  @doc """
-  Says that a check of an asset's bytes has finished.
-  """
+  @doc "Says that a check of an asset's bytes has finished."
   @spec broadcast_checked(Ecto.UUID.t()) :: :ok
   def broadcast_checked(asset_id),
     do: Phoenix.PubSub.broadcast(Pluteus.PubSub, "checked", {:checked, asset_id})
 
-  @doc """
-  What the household knows about the bytes of a holding held in the given assets.
-
-  The worst of them stands for the whole, since a release one of whose files is corrupt
-  is not a sound release: a mismatch before bytes that could not be read, either before
-  an asset not known to be intact ([spec-10] §16.3's third state), and only
-  then intact. `at` is when the least recently checked of them was last found intact,
-  which is how long the household has gone without looking at the whole; it is nil for
-  every state but intact.
-
-  Nil where there are no assets, since a holding with no bytes has no integrity to know.
-  """
+  @doc "What the household knows about the bytes of a holding held in the given assets."
   @spec standing([Ecto.UUID.t()], DateTime.t()) ::
           %{state: :mismatched | :unreadable | :unverified | :verified, at: DateTime.t() | nil}
           | nil
@@ -565,23 +418,7 @@ defmodule Pluteus.Assets do
     Repo.one(from a in Asset, where: a.id in ^asset_ids, select: min(a.verified_at))
   end
 
-  @doc """
-  The normalized copies an asset supports (spec-01 §13.2).
-
-  Only an acquired original supports anything: with it gone, nothing remains to
-  prove the household held what the copy was made from. The coupling runs one
-  way. A normalized copy supports nothing, because it is regenerable from the
-  original by definition.
-
-  An asset that itself carries the Acquired role is never coupled to another's
-  deletion: it is its own support. That is the spec-03 §4.3 case, where a
-  verified-reversible recompression assumes the Acquired role so the original
-  can be discarded, and discarding it must leave the recompression standing.
-
-  Where a digital item is realized by parts, the coupling is per part: disc
-  two's original supports disc two's normalized copy and not disc one's
-  (spec-04 §7).
-  """
+  @doc "The normalized copies an asset supports."
   @spec coupled_to(Ecto.UUID.t()) :: [Ecto.UUID.t()]
   def coupled_to(asset_id) do
     asset = Repo.get!(Asset, asset_id)
