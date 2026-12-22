@@ -1,21 +1,5 @@
 defmodule Pluteus.Catalog.Association do
-  @moduledoc """
-  LRM-R1, the association between any two res, carrying the refinement that says
-  which association it is.
-
-  LRM declares R1 at res level and expects implementations to refine it. §6.3
-  refines it for place and time-span, and §7.5 refines it for the case where a
-  household has already created something a later release then ships as a seed.
-  One table carries all of them because the relation is one relation.
-
-  The refinement vocabulary is seed data (§17), so nothing here constrains its
-  values. The one refinement this module names is the one §7.5 makes normative:
-  its effect on resolution is specified, not configured.
-
-  An association says which layer it belongs to, as a nomen does: seeded, automatic or
-  local. spec-05 lets matching replace an association it wrote and forbids it touching
-  one a member asserted, and the layer is how the two are told apart.
-  """
+  @moduledoc "The association between two res, carrying the refinement that names it."
 
   use Ecto.Schema
 
@@ -42,24 +26,11 @@ defmodule Pluteus.Catalog.Association do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  The refinement linking two res that are one thing (§7.5).
-
-  A household row and a seed for the same concept are linked, not merged.
-
-  Read from the registry, since §17 makes the refinements seed data.
-  """
+  @doc "The refinement linking two res that are one thing."
   @spec same_thing() :: String.t()
   def same_thing, do: Refinements.name!("same-thing")
 
-  @doc """
-  The associations in force, as a query a reader of a member-correctable relation starts
-  from, bound as `:association`.
-
-  Where one res is associated under one refinement from several layers, only the most
-  authoritative layer's associations are in force. A relation every layer adds to, such as
-  `same-thing` (§7.5), is read from the table itself.
-  """
+  @doc "The associations in force, as a query bound as `:association`."
   @spec in_force() :: Ecto.Query.t()
   def in_force do
     ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
