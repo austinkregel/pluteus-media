@@ -3,8 +3,8 @@ defmodule PluteusWeb.BrowseLiveTest do
   The first rendered browse mode (spec-10 §9.2, §9.3, §14.1, §17.3).
 
   The surface's own arithmetic is asserted in `Pluteus.BrowseTest` and the modules under
-  it. On the page, the counts are shown. An axis that cannot answer says why. Modes without
-  a surface cannot be followed. Everything in the rail is reachable at phone width.
+  it. On the page, the counts are shown. An axis that cannot answer says why. Every mode is
+  a link to its surface. Everything in the rail is reachable at phone width.
   """
 
   use PluteusWeb.ConnCase, async: true
@@ -167,9 +167,9 @@ defmodule PluteusWeb.BrowseLiveTest do
       # Every band renders its empty state.
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "Nothing is held, so there are no kinds to go by."
-      assert html =~ "Nothing here states when it was made."
-      assert html =~ "Nothing here credits anybody."
+      assert html =~ "Nothing held"
+      assert html =~ "No dates recorded"
+      assert html =~ "No one credited"
     end
 
     test "a narrowing is carried in the address and the surface follows it", %{conn: conn} do
@@ -300,7 +300,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything?language=en")
 
-      assert html =~ "This cannot be gone through by language."
+      assert html =~ "No narrowing by language"
     end
 
     test "a kind the registry does not name is refused, not answered", %{conn: conn} do
@@ -308,7 +308,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything?category=sculpture")
 
-      assert html =~ "nothing here of a kind called sculpture"
+      assert html =~ "No kind called sculpture"
     end
   end
 
@@ -408,12 +408,12 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert message =~ "not something this surface is narrowed by"
     end
 
-    test "a narrowing holding nothing says so and says how to widen it", %{conn: conn} do
+    test "a narrowing holding nothing says so", %{conn: conn} do
       holding("document")
 
-      {:ok, _live, html} = live(conn, ~p"/everything?category=album")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      assert html =~ "Nothing is held that is all of these at once"
+      assert has_element?(live, "#rows-none", "Nothing held matches all of these")
     end
 
     test "a row whose kind nothing records says so where the kind would have gone",
@@ -488,11 +488,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert first == "scan"
       assert has_element?(live, "#facet-decade-1940s", "1940s")
 
-      assert has_element?(
-               live,
-               "#facet-place",
-               "No place is recorded for any of these 1 holding."
-             )
+      assert has_element?(live, "#facet-place", "No place recorded")
     end
 
     test "pressing a toggle adds its value, and pressing it again takes it off",
@@ -613,12 +609,12 @@ defmodule PluteusWeb.BrowseLiveTest do
 
     test "each shut door states the absence its own figure measures", %{conn: conn} do
       # Four doors shut for four reasons. A single reason would tell three of them wrong.
-      {:ok, _live, html} = live(conn, ~p"/everything")
+      {:ok, live, _html} = live(conn, ~p"/everything")
 
-      assert html =~ "There is nothing here you have not looked at."
-      assert html =~ "Nothing is overdue for verification."
-      assert html =~ "Everything held states when it was made."
-      assert html =~ "No pair is waiting on a decision."
+      assert has_element?(live, "#door-nothing-you-have-looked-at-why", "Everything looked at")
+      assert has_element?(live, "#door-unverified-why", "None overdue")
+      assert has_element?(live, "#door-no-date-recorded-why", "Every holding dated")
+      assert has_element?(live, "#door-needs-a-decision-why", "No pair waiting")
     end
   end
 
@@ -626,7 +622,7 @@ defmodule PluteusWeb.BrowseLiveTest do
     test "each inert axis is named with its own reason", %{conn: conn} do
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "None of these say what language they are in."
+      assert html =~ "No language recorded"
       assert html =~ "Languages"
     end
 
@@ -643,7 +639,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "No place is recorded for any of these 2 holdings."
+      assert html =~ "No place recorded"
     end
 
     test "a place recorded is offered with every place containing it", %{conn: conn} do
@@ -679,7 +675,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, ~s|a[href="/everything?person=none"]|)
 
       {:ok, _live, html} = live(conn, ~p"/everything?person=none")
-      assert html =~ "There is no narrowing to the holdings with nobody credited."
+      assert html =~ "No narrowing to nobody credited"
     end
 
     test "the people the band leaves out are a link to People", %{conn: conn} do
@@ -727,7 +723,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "Most held first."
+      assert html =~ "Most held first"
     end
 
     test "the place axis does not claim the household holds nothing", %{conn: conn} do
@@ -737,31 +733,29 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
   end
 
-  describe "§9.2. A mode with no surface cannot be followed, and one with a surface can" do
+  describe "§9.2. Every mode the chrome names is a link to its surface" do
     test "every mode the chrome names has a surface, and is a link to it", %{conn: conn} do
-      {:ok, live, html} = live(conn, ~p"/everything")
+      {:ok, live, _html} = live(conn, ~p"/everything")
 
-      for {slug, _noun, _glyph, _what, at} <- Chrome.modes() do
+      for {slug, _noun, _glyph, at} <- Chrome.modes() do
         assert at, "#{slug} has no surface"
         assert has_element?(live, ~s|a#mode-#{slug}[href="#{at}"]|)
       end
-
-      refute html =~ "This deployment serves no surface for it."
     end
 
     # The chrome names a mode and the surface parses that name against §20's own list, so
     # a name only one of them knows is a link that refuses itself when pressed.
     test "every mode the chrome names is one the registry holds" do
-      named = for {slug, _n, _g, _w, _at} <- Chrome.modes(), do: slug
+      named = for {slug, _n, _g, _at} <- Chrome.modes(), do: slug
 
       assert Enum.sort(named) == Enum.sort(Surfaces.browse_modes())
     end
 
-    test "every mode with an address is reachable at phone width too", %{conn: conn} do
+    test "every mode is reachable at phone width too", %{conn: conn} do
       # §9.2: nothing is reachable in the rail and not in the tab bar. Four tabs fit
-      # across a phone and there are seven modes, so this is what stops a mode gaining a
-      # surface and quietly becoming unreachable below the rail's breakpoint.
-      with_a_surface = for {slug, _n, _g, _w, at} <- Chrome.modes(), at, do: slug
+      # across a phone and there are seven modes, so this is what stops a mode quietly
+      # becoming unreachable below the rail's breakpoint.
+      with_a_surface = for {slug, _n, _g, _at} <- Chrome.modes(), do: slug
       {across, more} = Chrome.tabs()
 
       assert [_, _, _, _] = across
@@ -853,11 +847,11 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(
                live,
                "#places-map-caption",
-               "Where one of the two places of capture is. One is not drawn: nothing held here says where."
+               "One of the two places of capture · one with no known position"
              )
 
       assert has_element?(live, "#places-none", "1 holding")
-      assert render(live) =~ "has no place recorded."
+      assert render(live) =~ "with no place recorded"
 
       # A place pressed is the holdings made there.
       live |> element("#places-list-#{grand_rapids}") |> render_click()
@@ -991,7 +985,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything?category=document&shown=ten")
 
-      assert html =~ "ten is not a number of holdings to show."
+      assert html =~ "ten is not a count"
       refute html =~ "rows-standing"
     end
 
