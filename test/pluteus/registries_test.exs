@@ -1,11 +1,5 @@
 defmodule Pluteus.RegistriesTest do
-  @moduledoc """
-  spec-10 criterion 46: every registry §20 names is populated, and no code path
-  supplies a value a registry omits.
-
-  §20 names twenty registries across five groups. Each seeded one resolves through an
-  accessor, and the unseeded ones are listed.
-  """
+  @moduledoc "The registries the spec names, each seeded or listed as not yet seeded."
 
   use ExUnit.Case, async: true
 
@@ -20,11 +14,7 @@ defmodule Pluteus.RegistriesTest do
   alias Pluteus.Television.Registry, as: Television
 
   describe "the design language's token values of Annex A" do
-    test "the token file resolves through accessors and carries every tier" do
-      # Annex A: "Every value below is a starting value, maintained as spec-10 §20's
-      # registry." What the values are, and every figure the annex requires be checked
-      # in continuous integration, are asserted in design/tokens_test.exs; this is the
-      # ledger entry saying the registry is seeded at all.
+    test "spec-10 §20 the token file resolves through accessors and carries every tier" do
       assert [_ | _] = Map.keys(Tokens.all())
       assert %{"hex" => _hex} = Tokens.resolve!("sys.color.surface.base")
       assert Tokens.resolve!("base.space.200") == %{"value" => 1, "unit" => "rem"}
@@ -89,9 +79,6 @@ defmodule Pluteus.RegistriesTest do
     end
 
     test "caption presentation carries at least the four properties §17.4 names" do
-      # §17.4 makes what caption presentation consists of this registry's, and fixes a
-      # floor: a caption sits over moving picture, so the ground is what makes a contrast
-      # floor meetable and the edge is its compensation where a person removes it.
       for property <- ~w(face size ground edge) do
         key = "caption_#{property}"
 
@@ -102,8 +89,7 @@ defmodule Pluteus.RegistriesTest do
     end
   end
 
-  test "no code path supplies a value a registry omits" do
-    # Each per-key accessor raises when the key is not in the registry.
+  test "criterion 46 no code path supplies a value a registry omits" do
     assert_raise KeyError, fn -> Presentation.Registry.assumed_aspect_ratio("hologram") end
     assert_raise KeyError, fn -> Continuity.Registry.resume_threshold("hologram") end
     assert_raise KeyError, fn -> Continuity.Registry.backwards_threshold(:furlong) end
@@ -111,8 +97,7 @@ defmodule Pluteus.RegistriesTest do
   end
 
   describe "the surfaces of §6, §9, §12 and §17" do
-    test "the ordering nomen has a scheme of its own, which nothing generates" do
-      # §6.4. No ingest path writes the ordering scheme.
+    test "§6.4 the ordering nomen has a scheme of its own, which nothing generates" do
       assert Surfaces.ordering_scheme() == "ordering"
       assert Surfaces.ordering_scheme() in Surfaces.nomen_schemes()
     end
@@ -126,9 +111,6 @@ defmodule Pluteus.RegistriesTest do
 
         assert is_binary(held["is"])
 
-        # §9.2 requires the category facet be first-class on every mode's surface. The
-        # prohibition there is on category as the only axis, not on reaching a film by
-        # asking for films.
         assert "category" in held["default_facets"]
 
         assert Enum.all?(
@@ -138,9 +120,7 @@ defmodule Pluteus.RegistriesTest do
       end
     end
 
-    test "only the mode §9.2 says may bound its index does" do
-      # People, after credits resolve, holds every credited artist. Every other mode's
-      # index is its whole set, and a bound on one of those would hide content.
+    test "§9.2 only the mode that may bound its index does" do
       bounded =
         for mode <- Surfaces.browse_modes(),
             Surfaces.browse_mode(mode)["bounding_facets"] != [],
@@ -149,9 +129,7 @@ defmodule Pluteus.RegistriesTest do
       assert bounded == ["people"]
     end
 
-    test "every category placement can record has a surface" do
-      # §12.1 carries the shape and this registry carries the values, so a category the
-      # registry omits is a holding no surface knows how to present.
+    test "§12.1 every category placement can record has a surface" do
       for category <- Ingest.recordable_categories() do
         assert category in Surfaces.presented_categories(),
                "placement can record #{category}, which no surface presents"
@@ -168,9 +146,7 @@ defmodule Pluteus.RegistriesTest do
       end
     end
 
-    test "a companion is never its own surface and needs nothing" do
-      # §12.2. A companion is catalogued as a holding so ingest does not mistake it, and
-      # presented as a property of what it describes.
+    test "§12.2 a companion is never its own surface and needs nothing" do
       for companion <- ~w(cover_art lyrics subtitles cue_sheet playlist log description metadata) do
         held = Surfaces.category_presentation(companion)
 
@@ -180,8 +156,7 @@ defmodule Pluteus.RegistriesTest do
       end
     end
 
-    test "a video game's surface offers no player" do
-      # §12.1. The deployment runs no emulator. The surface says so (§17.2).
+    test "§12.1 a video game's surface offers no player" do
       held = Surfaces.category_presentation("video_game")
 
       assert held["primary_surface"] == "its entity page, and no player"
@@ -197,9 +172,7 @@ defmodule Pluteus.RegistriesTest do
       end
     end
 
-    # §17.4: a classification is what a container flag establishes, every one that does,
-    # and unknown where none does; nothing is read as `subtitles`.
-    test "a text track's classifications are its container flags', or unknown" do
+    test "§17.4 a text track's classifications are its container flags', or unknown" do
       assert Surfaces.classifications_of(["default", "hearing_impaired"]) == ["sdh"]
       assert Surfaces.classifications_of(["forced", "captions"]) == ["captions", "forced"]
       assert Surfaces.classifications_of(["default"]) == ["unknown"]
@@ -215,8 +188,7 @@ defmodule Pluteus.RegistriesTest do
       assert_raise ArgumentError, fn -> Surfaces.image_subtitle?("not_a_codec") end
     end
 
-    # A.8.7 draws the pair's glyphs with the intervals on them, ten back and thirty forward.
-    test "the seek pair moves back ten seconds and forward thirty" do
+    test "A.8.7 the seek pair moves back ten seconds and forward thirty" do
       assert Surfaces.seek_intervals() == %{back: 10_000, forward: 30_000}
     end
 
@@ -228,9 +200,7 @@ defmodule Pluteus.RegistriesTest do
       assert Surfaces.unknown_classification() in Surfaces.text_track_classifications()
     end
 
-    test "every affordance says what establishes it and every hazard is a person's" do
-      # §17.3. The deployment must not assert either where it has not established it, so
-      # an affordance is here only where a container flag can, and no hazard is.
+    test "§17.3 every affordance says what establishes it and every hazard is a person's" do
       assert Surfaces.affordances() != []
       assert Surfaces.hazards() != []
 
@@ -246,31 +216,26 @@ defmodule Pluteus.RegistriesTest do
                   images playback_negotiation byte_serving playback_state_write_back)
     end
 
-    test "a television holds a credential per principal, not one per device" do
-      # §18.3 establishes a person. spec-06 §4.1 lets one device hold several credentials,
-      # each separately revocable.
+    test "§18.3 spec-06 §4.1 a television holds a credential per principal, not one per device" do
       assert Television.credentials_per_device() == "several"
       assert Television.credential_kind() == "client_key"
       assert Television.enrolment() == "oidc_device_authorization_grant"
     end
 
-    test "the projected API version is never supplied in the registry's place" do
-      # §18.1 makes the string a behaviour switch in the client.
+    test "§18.1 the projected API version is never supplied in the registry's place" do
       assert_raise KeyError, fn -> Television.projected_api_version() end
     end
   end
 
-  test "the registries §20 names that are not yet seeded" do
+  test "criterion 46 §17.4 the registries §20 names that are not yet seeded" do
     unseeded = ~w(projected_api_version)
 
-    # Criterion 46 is met when this list is empty.
     assert [_ | _] = unseeded
 
     refute "image_profiles" in unseeded
     refute "absence_field_names" in unseeded
     refute "design_language_tokens" in unseeded
 
-    # §17.4 places caption presentation among §20's registries.
     refute "caption_presentation" in unseeded
   end
 end
