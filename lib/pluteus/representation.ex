@@ -1,19 +1,5 @@
 defmodule Pluteus.Representation do
-  @moduledoc """
-  What the native API says about a res (spec-07 §4.1): its identifier and kind,
-  its preferred name under a resolution profile, every nomen it carries, the
-  identifiers of what it is related to by each relationship, what its kind
-  records of its own, and its lifecycle state.
-
-  A representation names related res by identifier and does not embed them.
-
-  **Every field carries a value and a state** (spec-07 §4.1). `Pluteus.Representation.Field`
-  holds the term, and `Pluteus.Representation.Absence` decides which of spec-10 §5.2's
-  states a field with no value is in.
-
-  `related` and `own` are namespaces: their leaves carry state, they do not. The envelope
-  (identifier, kind and lifecycle state) carries no state.
-  """
+  @moduledoc "What the API says about a res: its identifier, kind, names, relations and state."
 
   import Ecto.Query, only: [from: 2]
 
@@ -47,20 +33,14 @@ defmodule Pluteus.Representation do
 
   @measurements "measurements"
 
-  @doc """
-  The representation of a live res.
-  """
+  @doc "The representation of a live res."
   @spec of(Res.t(), Profile.t()) :: map()
   def of(%Res{} = res, %Profile{} = profile) do
     [representation] = of_many([res], profile)
     representation
   end
 
-  @doc """
-  The representations of many live res, in the order given.
-
-  Evidence and measurements are gathered once for the whole list.
-  """
+  @doc "The representations of many live res, in the order given."
   @spec of_many([Res.t()], Profile.t()) :: [map()]
   def of_many(res_list, %Profile{} = profile) do
     res_ids = Enum.map(res_list, & &1.id)
@@ -68,17 +48,13 @@ defmodule Pluteus.Representation do
     measurements = Annotations.current_by_tool(res_ids, @measurements)
     categories = Catalog.categories_of_many(res_ids)
 
-    # The dimensions are in this call (§11.2). Where no probe has run, the ratio to
-    # reserve is §20's for the category of the work (spec-04 §6.3).
     geometry = Geometry.for_res(res_ids)
     works = Catalog.works_of_many(res_ids)
     work_categories = Catalog.categories_of_many(Map.values(works))
 
-    # Names are resolved per profile (§7.3).
     resolved = Resolution.resolve_many(res_ids, profile)
     nomens = Resolution.visible_many(res_ids, profile)
 
-    # §6.3 composes a name only for a res resolution answered nothing for.
     composed =
       res_list
       |> Enum.reject(&Map.has_key?(resolved, &1.id))
@@ -120,15 +96,11 @@ defmodule Pluteus.Representation do
     |> put_reserved_ratio(context)
   end
 
-  # The composed name carries no state (§6.3). The key is present where one is composed.
   defp put_composed_name(representation, nil), do: representation
 
   defp put_composed_name(representation, composed),
     do: Map.put(representation, "composed_name", composed)
 
-  # The ratio to reserve (§11.2): the measured one where the bytes have been probed, and
-  # §20's for the category otherwise. It carries no state. The key is absent where
-  # `Geometry.reserve/2` returns nil.
   defp put_reserved_ratio(representation, context) do
     case Geometry.reserve(context.geometry, context.work_category) do
       nil -> representation
@@ -147,8 +119,6 @@ defmodule Pluteus.Representation do
   defp absent(context, field, otherwise \\ :not_yet_examined),
     do: Absence.state(context.evidence, field, otherwise)
 
-  # §11.2's dimensions and the ratio that follows from them. A res nobody has probed
-  # reports *not yet examined* rather than a zero-sized box.
   defp geometry(nil), do: nil
 
   defp geometry(%{width: width, height: height, aspect_ratio: aspect_ratio}),
@@ -190,7 +160,6 @@ defmodule Pluteus.Representation do
         field(ids(from p in WorkPart, where: p.part_id == ^id, select: p.whole_id), context,
           as: "wholes"
         ),
-      # Where the work was made (spec-01 §6.3).
       "place_of_capture" =>
         field(Enum.map(Places.captured(id), & &1.place_id), context, as: "place_of_capture")
     }
@@ -198,8 +167,6 @@ defmodule Pluteus.Representation do
 
   defp related(%Res{kind: :expression, id: id}, context) do
     %{
-      # LRM-R2 binds an expression to exactly one work (spec-01 §6.1), so this is
-      # a property of the row rather than something that may be unknown.
       "work" => Field.held(Repo.one(from e in Expression, where: e.id == ^id, select: e.work_id)),
       "manifestations" =>
         field(
@@ -242,8 +209,6 @@ defmodule Pluteus.Representation do
         field(ids(from i in Item, where: i.manifestation_id == ^id, select: i.id), context,
           as: "items"
         ),
-      # spec-01 §5.2: zero digital items denotes a manifestation the household
-      # describes but holds no file for, which is what establishes *not held*.
       "digital_items" =>
         field(
           ids(from d in DigitalItem, where: d.manifestation_id == ^id, select: d.id),
@@ -283,7 +248,6 @@ defmodule Pluteus.Representation do
         Field.held(
           Repo.one(from d in DigitalItem, where: d.id == ^id, select: d.manifestation_id)
         ),
-      # spec-01 §5.5: zero assets denotes a holding whose copies are all lost.
       "assets" =>
         field(ids(from a in Asset, where: a.digital_item_id == ^id, select: a.id), context,
           as: "assets",
@@ -298,8 +262,6 @@ defmodule Pluteus.Representation do
         Field.held(Repo.one(from a in Asset, where: a.id == ^id, select: a.digital_item_id))
     }
 
-  # spec-01 §3.1's agent kinds. An artist answers for the same relations as a person or a
-  # collective agent.
   defp related(%Res{kind: kind, id: id}, context)
        when kind in [:person, :collective_agent, :artist] do
     %{
@@ -336,7 +298,6 @@ defmodule Pluteus.Representation do
           select: %{"class" => r.role_class, "role" => r.role}
       )
 
-    # `location` is not carried (spec-03 §10).
     %{
       "size" => Field.held(asset.size),
       "digest" => Field.held(asset.digest),
@@ -401,7 +362,6 @@ defmodule Pluteus.Representation do
   end
 
   defp own(%Res{kind: :manifestation}, context) do
-    # Each field's measurement is read from the tool the registry names for it (spec-10 §20).
     for descriptor <- Pluteus.Representation.Registry.derived_fields(:manifestation), into: %{} do
       name = descriptor["name"]
       %{"tool" => tool, "key" => key} = descriptor["derived"]
@@ -416,8 +376,6 @@ defmodule Pluteus.Representation do
     Field.of(value, absent(context, options[:as], options[:otherwise] || :not_yet_examined))
   end
 
-  # A null language is known-absent (spec-01 §7.2), or unknown where `language_unknown` is
-  # set. A person's assertion about the field outranks both (`Absence.state/3`).
   defp language_absence(%Nomen{language_unknown: true}), do: :unknown
   defp language_absence(%Nomen{language_unknown: false}), do: :known_absent
 
@@ -433,7 +391,6 @@ defmodule Pluteus.Representation do
     %{"tool" => derivation.tool_version.tool, "version" => derivation.tool_version.version}
   end
 
-  # The credits in force.
   defp credits(work_id),
     do:
       Repo.all(
@@ -444,8 +401,6 @@ defmodule Pluteus.Representation do
 
   defp ids(query), do: Repo.all(query)
 
-  # What a credit names: a work or an expression (spec-04 §6.9), listed as named. Only a
-  # credit in force is listed.
   defp credited_as(agent_id) do
     ids(
       from c in Credit.in_force(),
