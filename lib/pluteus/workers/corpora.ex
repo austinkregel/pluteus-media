@@ -1,22 +1,13 @@
 defmodule Pluteus.Workers.Corpora do
-  @moduledoc """
-  What the jobs keeping a corpus current share: how long they wait between attempts, and
-  what the last attempt records when it stops (spec-05 §12).
-  """
+  @moduledoc "What the jobs keeping a corpus current share."
 
   alias Pluteus.Ingest
 
-  @doc """
-  Ten minutes after the first attempt, then twenty, forty and eighty: long enough for a
-  publisher regenerating its files to finish.
-  """
+  @doc "The seconds to wait before the next attempt at a corpus."
   @spec backoff(pos_integer()) :: pos_integer()
   def backoff(attempt), do: 600 * Integer.pow(2, attempt - 1)
 
-  @doc """
-  An attempt that stopped: tried again where attempts remain, and recorded as a finding
-  against the corpus where this was the last.
-  """
+  @doc "An attempt that stopped, retried or recorded as a finding against the corpus."
   @spec stopped(Oban.Job.t(), String.t(), term()) :: {:error, term()}
   def stopped(%Oban.Job{attempt: last, max_attempts: last}, corpus, stopped) do
     Ingest.record_finding(%{
