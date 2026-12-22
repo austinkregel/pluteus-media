@@ -21,12 +21,12 @@ defmodule PluteusWeb.SubsonicScanningTest do
     %{conn: via_proxy(conn), key: key}
   end
 
-  test "the status is what is held, and whether a pass is under way", context do
+  test "spec-07 §6.3 the status is what is held, and whether a pass is under way", context do
     assert status(context, "getScanStatus") ==
              %{"scanning" => false, "count" => 3, "folderCount" => 2}
   end
 
-  test "asking for a scan queues one pass, however often it is asked for", context do
+  test "spec-07 §6.3 asking for a scan queues one pass, however often it is asked for", context do
     assert status(context, "startScan")["scanning"] == true
     assert status(context, "startScan")["scanning"] == true
     assert status(context, "getScanStatus")["scanning"] == true
@@ -34,7 +34,7 @@ defmodule PluteusWeb.SubsonicScanningTest do
     assert JobsRepo.aggregate(passes(), :count) == 1
   end
 
-  test "a finished pass is when the library was last scanned", context do
+  test "spec-07 §6.3 a finished pass is when the library was last scanned", context do
     status(context, "startScan")
 
     JobsRepo.update_all(passes(),
