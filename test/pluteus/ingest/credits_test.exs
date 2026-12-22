@@ -1,8 +1,5 @@
 defmodule Pluteus.Ingest.CreditsTest do
-  @moduledoc """
-  Credits and their resolution to agents: spec-04 §6.4 and criteria 13, 32 and
-  33.
-  """
+  @moduledoc "Credits read from tags, their separation by container, and their resolution to agents."
 
   use Pluteus.DataCase, async: true
 
@@ -72,7 +69,6 @@ defmodule Pluteus.Ingest.CreditsTest do
     end
 
     test "a comma in an ID3 field is part of the name, not a separator" do
-      # Taggers write one person surname-first, with a comma between the names.
       tags = %{"artist" => "Dennett, Daniel C."}
 
       assert Credits.from_tags(tags, :artist, Registry.tag_separator("mp3")) ==
@@ -87,8 +83,6 @@ defmodule Pluteus.Ingest.CreditsTest do
     end
 
     test "the fields Picard owns carry its separator whatever the container is" do
-      # `artists` and the identifier fields are structured. They are read the same way in
-      # every container.
       tags = %{
         "artist" => "Miles Davis & John Coltrane",
         "artists" => "Miles Davis;John Coltrane",
@@ -108,8 +102,6 @@ defmodule Pluteus.Ingest.CreditsTest do
                 "genre" => "Audiobook",
                 "album" => "The Four Horsemen",
                 "artist" => "Richard Dawkins, Sam Harris",
-                # An MP4 container carries only the keys it knows, so a published
-                # reading puts its narrator in `composer` where ID3 uses `narratedby`.
                 "composer" => "Stephen Fry, Richard Dawkins"
               }
             )
@@ -422,9 +414,6 @@ defmodule Pluteus.Ingest.CreditsTest do
     )
   end
 
-  # A credit as placement wrote one before every credit named an artist. The
-  # artist it named stays, as it would in a catalog filled by an earlier
-  # release.
   defp unname(credit) do
     credit |> Ecto.Changeset.change(agent_id: nil, agent_kind: nil) |> Repo.update!()
   end
@@ -441,9 +430,6 @@ defmodule Pluteus.Ingest.CreditsTest do
     expression.work_id
   end
 
-  # An acquisition that was not placed says why: its state, and whatever
-  # finding held it back. Without that the failure is a nil identifier and
-  # nothing to act on.
   defp placed!(%{digital_item_id: nil, id: id}) do
     acquisition = Ingest.get_acquisition!(id)
     findings = Repo.all(from f in Finding, where: f.acquisition_id == ^id)
