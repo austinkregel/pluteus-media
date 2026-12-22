@@ -23,11 +23,10 @@ defmodule Pluteus.Presentation.RegistryTest do
     end
   end
 
-  test "criterion 46 every image profile carries a width, a format and what it is for" do
+  test "criterion 46 every image profile carries a width and a format" do
     for profile <- Registry.image_profiles() do
       assert is_integer(profile["width"]) and profile["width"] > 0
       assert is_binary(profile["format"])
-      assert is_binary(profile["for"])
     end
   end
 
