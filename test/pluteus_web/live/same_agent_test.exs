@@ -70,8 +70,8 @@ defmodule PluteusWeb.SameAgentTest do
       refute has_element?(live, "#same-agent-offer-#{identified}")
 
       # Said beside the field, and announced, so a person typing is told what was found.
-      assert has_element?(live, "#same-agent-found", "One artist known by that.")
-      assert has_element?(live, "#shell-announcement", "One artist known by that.")
+      assert has_element?(live, "#same-agent-found", "One artist")
+      assert has_element?(live, "#shell-announcement", "One artist")
       assert has_element?(live, "#same-agent-find[data-found=Coheed]")
     end
 
@@ -104,11 +104,8 @@ defmodule PluteusWeb.SameAgentTest do
       assert [^first, _2, _3, _4, _5, _6, _7, _8] = offered
       refute render(live) =~ "Coast Records"
 
-      assert has_element?(
-               live,
-               "#same-agent-found",
-               "The first eight of ten artists known by that. Type more to narrow them."
-             )
+      assert has_element?(live, "#same-agent-found", "Eight of ten artists")
+      refute has_element?(live, "#same-agent-found", "Type more")
     end
 
     test "a pair already decided not to be the same is offered disabled, saying so",
@@ -124,11 +121,7 @@ defmodule PluteusWeb.SameAgentTest do
 
       assert has_element?(live, "#same-agent-offer-#{named}[disabled]")
 
-      assert has_element?(
-               live,
-               "#same-agent-offer-#{named}-said",
-               "These two were decided not to be the same"
-             )
+      assert has_element?(live, "#same-agent-offer-#{named}-said", "Already decided not the same")
     end
 
     test "a record a source names as another agent is offered disabled, saying so",
@@ -147,7 +140,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#same-agent-offer-#{other}-said",
-               "Both carry a MusicBrainz identifier, and MusicBrainz names them as two"
+               "MusicBrainz names them as two"
              )
     end
 
@@ -191,22 +184,13 @@ defmodule PluteusWeb.SameAgentTest do
 
       assert has_element?(
                live,
-               "#moves-#{pair.id}",
-               "Every credit naming #{isolated("Coheed & Cambria")} moves to the one artist: " <>
-                 "1 in all."
+               "#moves-#{pair.id} li",
+               "Everything naming #{isolated("Coheed & Cambria")} moves to " <>
+                 "#{isolated("Coheed and Cambria")}, and #{isolated("Coheed & Cambria")} goes " <>
+                 "to the recycle bin."
              )
 
-      assert has_element?(
-               live,
-               "#moves-#{pair.id}",
-               "The name #{isolated("Coheed & Cambria")} stays"
-             )
-
-      assert has_element?(
-               live,
-               "#moves-#{pair.id}",
-               "#{isolated("Coheed & Cambria")} goes to the recycle bin."
-             )
+      refute has_element?(live, "#moves-#{pair.id} li + li")
 
       assert has_element?(
                live,
@@ -232,8 +216,8 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#findings-decided",
-               "You decided #{isolated("Coheed & Cambria")} is the same artist as " <>
-                 "#{isolated("Coheed and Cambria")}."
+               "#{isolated("Coheed & Cambria")} · same artist as " <>
+                 "#{isolated("Coheed and Cambria")}"
              )
 
       assert Repo.get!(Candidate, pair.id).decision == :same_agent
@@ -364,7 +348,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                artist,
                "#agent-decided-#{pair.id}",
-               "One artist with #{isolated("Coheed and Cambria")}, since the two carry the same name, joined on"
+               "One artist with #{isolated("Coheed and Cambria")}, joined on"
              )
 
       assert has_element?(artist, "#decide-how-#{pair.id}", "Not right?")
