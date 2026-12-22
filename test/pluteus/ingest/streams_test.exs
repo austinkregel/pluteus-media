@@ -1,10 +1,5 @@
 defmodule Pluteus.Ingest.StreamsTest do
-  @moduledoc """
-  Reading a container's own tags: which of a probe's tags are the file's, and the date
-  among them.
-
-  The reading is pure, so these tests call it directly, without a placed file.
-  """
+  @moduledoc "Reading a container's own tags: which of a probe's tags are the file's, and the date among them."
 
   use ExUnit.Case, async: true
 
@@ -71,15 +66,11 @@ defmodule Pluteus.Ingest.StreamsTest do
     end
 
     test "a year is not completed to January, because the file did not say January" do
-      # The precision is itself evidence. A surface showing "1 January 2019" for a file
-      # stating 2019 would be showing something nothing established.
       refute date(%{"date" => "2019"}) == "2019-01-01"
       refute date(%{"date" => "2019-05"}) == "2019-05-01"
     end
 
     test "a time of day is read to the day" do
-      # A tagger may write a full timestamp where the format permits one. What is being
-      # dated is an edition, which is not issued at a time of day.
       assert date(%{"date" => "2019-05-04T13:45:00Z"}) == "2019-05-04"
       assert date(%{"date" => "2019-05-04 13:45:00"}) == "2019-05-04"
     end
@@ -91,9 +82,6 @@ defmodule Pluteus.Ingest.StreamsTest do
     end
 
     test "a date whose field order its own form does not fix gives no date" do
-      # 04/05/2019 is the fourth of May, the fifth of April, or neither, and the form
-      # says which only by a convention the file does not carry. The three readings are
-      # a month and a year apart, so none of them is preferred here.
       assert date(%{"date" => "04/05/2019"}) == nil
       assert date(%{"date" => "2019/05/04"}) == nil
       assert date(%{"date" => "4 May 2019"}) == nil
