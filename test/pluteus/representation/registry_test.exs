@@ -1,15 +1,12 @@
 defmodule Pluteus.Representation.RegistryTest do
-  @moduledoc """
-  The field names an absence assertion may be about (spec-10 §20), which spec-02
-  §6.5 requires be drawn from a registry and which spec-02 criterion 12 tests.
-  """
+  @moduledoc "The field names an absence assertion may be about."
 
   use ExUnit.Case, async: true
 
   alias Pluteus.Catalog.Res
   alias Pluteus.Representation.Registry
 
-  test "every field names the kinds it may be asserted about, and each is a real kind" do
+  test "spec-02 §6.5 criterion 12 every field names the kinds it may be asserted about, and each is a real kind" do
     kinds = Enum.map(Res.kinds(), &to_string/1)
 
     for field <- Registry.absence_fields() do
@@ -29,7 +26,7 @@ defmodule Pluteus.Representation.RegistryTest do
     assert names == Enum.uniq(names)
   end
 
-  describe "the vocabulary is closed" do
+  describe "spec-02 §6.5 the vocabulary is closed" do
     test "a name in it is named" do
       assert Registry.named?("creators")
       assert Registry.named?("language")
