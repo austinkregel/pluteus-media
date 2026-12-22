@@ -49,7 +49,9 @@ defmodule PluteusWeb.Browser.AccountTest do
     """)
   end
 
-  test "spec-10 §17.7 asked whether to revoke, the answer takes the focus", %{principal: principal} do
+  test "spec-10 §17.7 asked whether to revoke, the answer takes the focus", %{
+    principal: principal
+  } do
     %{device: device} = PrincipalFixtures.an_app_password(principal.id, "Phone")
 
     browser = open!("/account")
