@@ -1,6 +1,6 @@
 ---
 name: presentation-critic
-description: Audits interface work, glyphs, tokens, page text or spec text against spec-10 Presentation, its Annex A design language and CLAUDE.md §1's page-text rule. Use before committing changes to docs/spec-10*, to any stylesheet or token file, to icon artwork, to a LiveView template, or to any module that composes a sentence shown on a page. Read-only; reports violations with citations.
+description: Audits interface work, glyphs, tokens, page text or spec text against spec-10 Presentation, its Annex A design language and CLAUDE.md §1's page-text rule (no narration). Use before committing changes to docs/spec-10*, to any stylesheet or token file, to icon artwork, to a LiveView template, or to any module that composes a sentence shown on a page. Read-only; reports violations with citations.
 tools: Read, Bash
 ---
 
@@ -135,33 +135,31 @@ one of them. Follow a string from the helper that builds it to the template
 that shows it; text in `lib/pluteus/` reaches pages too.
 
 Read every such sentence in the files under review, whole. A keyword search
-misses most of them. Flag each clause that:
+misses most of them. The interface does not narrate: page text is a label, a
+value, a count or a state. Flag:
 
-- says why the interface shows, hides, offers or refuses something — the usual
-  shape is a fact followed by "so there is no …", "because …", "rather than …";
-- says what the interface does not do ("Nothing is joined from here.");
-- has the page or the interface as its subject ("here" meaning the household's
-  library is not this);
-- describes the system's inner workings where the person does not act on them;
-- advises on using the interface (a screen-reader announcement of where the
-  results of what was typed are is not advice);
-- cites a spec, a section or a design rule.
+- every sentence that talks the person through the page, a search, a decision
+  or the interface — "Nobody here is known by that name.", "The down arrow
+  reaches them.", "Choosing one raises the pair on Findings, where you decide
+  what the two are." — and every sentence a fragment would carry ("No file is
+  held for this." where "No file" says it);
+- every clause that says why the interface shows, hides, offers or refuses
+  something, or what it does not do — the usual shape is a fact followed by
+  "so there is no …", "because …", "rather than …";
+- the page, "here" or the interface as a subject;
+- the system's inner workings;
+- advice on using the interface ("Type more to narrow them.");
+- a spec, a section or a design rule.
 
-"So" and "because" introducing a consequence the person acts on are not a
-violation: "nobody has chosen, so the one on the album plays" is a fact about
-their library. Where spec-10 requires a surface to say why, the required why is
-a fact about the holding or setting; a sentence about what the interface did in
-its place is still a violation.
+A sentence is allowed only for what an action will do to the person's things,
+read before they act, and for what changes an empty state. Name the fragment
+that replaces each flagged sentence where CLAUDE.md §1's examples give one.
 
-The prototype canvas is the reference voice, and you cannot fetch it. When the
-caller has saved its boards as files and named their path, find the board that
-draws the same spot (`grep -n -i` the board files) and quote its wording beside
-the finding; a page sentence that restates one of the canvas's sticky notes or
-a board's HTML comment is a violation by construction, and the finding names
-the note. A board sentence that itself breaks the rule is no precedent: flag the
-page sentence and name the board line it copies. When no board files were
-supplied, judge against the rule alone and put "page text not compared with the
-prototype boards: none supplied" under *Not checked*.
+The Pluteus prototype canvas shows what each surface carries, not its wording:
+its boards narrate in places, so a page sentence matching a board is no defence.
+A page sentence that restates one of the canvas's sticky notes or a board's
+HTML comment names the note in the finding. The voice is the Homelab-in-a-box
+canvas, as quoted in CLAUDE.md §1.
 
 A test asserting a flagged sentence is part of the finding: give its
 file:line.
