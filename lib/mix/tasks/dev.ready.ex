@@ -1,21 +1,7 @@
 defmodule Mix.Tasks.Dev.Ready do
   @shortdoc "Checks that the running server's own build and database are current"
 
-  @moduledoc """
-  Compiles the development build and reports any migration its database has not run.
-
-  `mix test` compiles `MIX_ENV=test` and the `test` alias migrates the test database, so
-  it does not check the development build or the development database.
-
-  A module in `_build/dev` compiled against an older version of another one warns on the
-  next incremental compile, and `warnings_as_errors` turns that warning into a failure.
-  The server recompiles per request, so the failure answers every page with a 500.
-
-  A migration that has not run against the development database makes every request
-  answer 503.
-
-  Nothing here writes. A pending migration is reported, not run.
-  """
+  @moduledoc "Checks that the development build and database are current."
 
   use Mix.Task
 
@@ -28,8 +14,6 @@ defmodule Mix.Tasks.Dev.Ready do
     if Mix.env() == :dev, do: here(), else: in_dev()
   end
 
-  # Runs `mix dev.ready` in a child process with `MIX_ENV=dev`. The child's output is the
-  # report, and its status is this task's status.
   defp in_dev do
     {_output, status} =
       System.cmd("mix", ["dev.ready"],
@@ -64,7 +48,6 @@ defmodule Mix.Tasks.Dev.Ready do
     end
   end
 
-  # The node does not start under a root that lacks its sentinel file.
   defp marked! do
     unmarked =
       for {name, root} <- Mount.roots(),
@@ -85,7 +68,6 @@ defmodule Mix.Tasks.Dev.Ready do
     end
   end
 
-  # Checks the migrations of every repo the deployment configures.
   defp pending do
     for repo <- Application.fetch_env!(:pluteus, :ecto_repos),
         version <- pending_for(repo),
