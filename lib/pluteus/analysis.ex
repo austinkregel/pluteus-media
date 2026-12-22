@@ -1,20 +1,5 @@
 defmodule Pluteus.Analysis do
-  @moduledoc """
-  Running deriving tools over holdings and keeping what they measure
-  (spec-04 §8, spec-02).
-
-  An input is what a derivation ran over: a manifestation for whole-file
-  analysis, a stream's `track` address for one stream of a container, and a
-  track manifestation for one track of a release held in one file. A tool
-  reads the normalized master of the input's analysis source, and the asset it
-  read is recorded in the derivation's parameters.
-
-  Due work is found from recorded state. An input is due for a tool when
-  nothing has been derived from it at the tool's current version and no
-  uncleared finding stands against it at that version. A tool reporting a
-  version not seen before is recorded at once, so everything analysed at an
-  earlier version is due before anything is analysed at the new one.
-  """
+  @moduledoc "Runs deriving tools over holdings and keeps what they measure."
 
   import Ecto.Query, only: [from: 2]
 
@@ -40,12 +25,7 @@ defmodule Pluteus.Analysis do
   alias Pluteus.Representation.Registry, as: FieldRegistry
   alias Pluteus.Storage
 
-  @typedoc """
-  One thing a tool is run over.
-
-  `part_sequence` names which file of the holding carries the bytes, since a reading in
-  several files has a master per part and `source_id` alone does not say which.
-  """
+  @typedoc "One thing a tool is run over."
   @type input :: %{
           input_id: Ecto.UUID.t(),
           source_id: Ecto.UUID.t(),
@@ -55,22 +35,15 @@ defmodule Pluteus.Analysis do
           end_ms: non_neg_integer() | nil
         }
 
-  @doc """
-  The tools configured to run, by module.
-  """
+  @doc "The tools configured to run, by module."
   @spec tools() :: [module()]
   def tools, do: config(:tools)
 
-  @doc """
-  The names of the tools producing a type of body, in the order a query prefers them
-  (spec-09 §10.1). A type the deployment has not ordered raises.
-  """
+  @doc "The names of the tools producing a type of body, in the order a query prefers them."
   @spec preferred(String.t()) :: [String.t()]
   def preferred(body_type), do: Map.fetch!(config(:preferred), body_type)
 
-  @doc """
-  Asks a tool what it is and records its version the first time it is seen.
-  """
+  @doc "Asks a tool what it is and records its version."
   @spec describe(module()) :: {:ok, map()} | {:error, :transient | :permanent, term()}
   def describe(tool) do
     with {:ok, %{name: name, version: version} = description} <- tool.describe() do
@@ -79,11 +52,7 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  @doc """
-  Every input analysis runs over: each live holding with audio content and a
-  normalized master, as a whole file or, for a container, per audio stream;
-  and each track of a release held in one file.
-  """
+  @doc "Every input analysis runs over."
   @spec inputs() :: [input()]
   def inputs do
     placed =
@@ -95,13 +64,6 @@ defmodule Pluteus.Analysis do
           select: {a, s.manifestation_id}
       )
 
-    # Each of these is a fact about the whole pass, taken once. Asked per holding they are
-    # six queries each — three for whether it is live, one for whether it has a master, and
-    # two more for what is addressed on it — which on a settled library is some thousands a
-    # run to arrive at the set that was analysed last time.
-    # An acquisition stays placed after the holding it was placed into is purged: it is the
-    # record of what arrived. So the holding and its manifestation are asked whether they
-    # are live before the asset is looked for, since a purged holding's asset is gone.
     live =
       Lifecycle.live_among(
         Enum.flat_map(placed, fn {acquisition, manifestation_id} ->
@@ -147,9 +109,6 @@ defmodule Pluteus.Analysis do
     end)
   end
 
-  # A master adopted in place is the library file itself, and one its root no longer holds
-  # has nothing to read until it comes back (spec-04 §4.9). An asset's identifier is its
-  # acquisition's.
   defp gone_from_a_library_root(master_ids) do
     from(a in Acquisition,
       where: a.id in ^master_ids and not is_nil(a.missing_since),
@@ -159,8 +118,6 @@ defmodule Pluteus.Analysis do
     |> MapSet.new()
   end
 
-  # An address in the recycle bin names nothing to analyse: a stream a holding's new file
-  # no longer carries went there with what was derived over it (spec-04 §4.9).
   defp live_addresses(addressed) do
     live =
       addressed
@@ -172,8 +129,6 @@ defmodule Pluteus.Analysis do
     end)
   end
 
-  # The asset each placed acquisition became, keyed by acquisition id and fetched in one
-  # query for the whole pass.
   defp originals_of(acquisition_ids) do
     Map.new(Repo.all(from a in Asset, where: a.id in ^acquisition_ids), &{&1.id, &1})
   end
@@ -203,10 +158,6 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  # A holding carried by one file is analysed as the manifestation it embodies. A reading
-  # in several files is analysed a part at a time, and what identifies a part is its own
-  # asset: keyed by the manifestation, every part of one reading would be the same input
-  # and the last run would supersede the rest.
   defp whole_or_part(manifestation_id, _acquisition, %Asset{part_sequence: nil}),
     do: manifestation_id
 
@@ -223,11 +174,6 @@ defmodule Pluteus.Analysis do
     }
   end
 
-  # The tracks cut from each of many single-file releases, keyed by the holding they are cut
-  # from and in the order they play. Ordered across the pass.
-  #
-  # Tracks in the recycle bin, or whose extent is there, are not input. Recycled holdings and
-  # stream addresses are not input either.
   defp extents_on_many([]), do: %{}
 
   defp extents_on_many(manifestation_ids) do
@@ -267,20 +213,11 @@ defmodule Pluteus.Analysis do
     }
   end
 
-  @doc """
-  The input with an identifier, or nil where it is no longer analysable.
-  """
+  @doc "The input with an identifier, or nil where it is no longer analysable."
   @spec input(Ecto.UUID.t()) :: input() | nil
   def input(input_id), do: Enum.find(inputs(), &(&1.input_id == input_id))
 
-  @doc """
-  The inputs due for a tool at a version.
-  """
-  #
-  # An input is done once the tool has run over it at this version reading the master it
-  # has now (spec-04 §8.1): the asset read is in the derivation's parameters, and a holding
-  # whose file a new one succeeded has a new master to read (§4.9). A failure recorded at
-  # this version holds the input back whichever master it read, until a person clears it.
+  @doc "The inputs due for a tool at a version."
   @spec due(String.t(), String.t()) :: [input()]
   def due(tool_name, version) do
     tool_version = Repo.get_by!(ToolVersion, tool: tool_name, version: version)
@@ -315,14 +252,7 @@ defmodule Pluteus.Analysis do
     end)
   end
 
-  @doc """
-  Runs a tool over one input at the version it described, and records what it
-  measured, or why it could not.
-
-  A response carrying a positional vector, or a schema version the deployment
-  does not know, is refused and recorded. A permanent failure is recorded. A
-  transient failure is returned for the caller to retry.
-  """
+  @doc "Runs a tool over one input at the version it described, and records what it measured, or why it could not."
   @spec analyse(module(), input(), map()) ::
           {:ok, Derivation.t()} | :refused | :failed | {:error, :transient, term()}
   def analyse(tool, input, %{name: name, version: version}) do
@@ -347,25 +277,17 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  @doc """
-  Records that a transient failure was retried until the retries ran out.
-  """
+  @doc "Records that a transient failure was retried until the retries ran out."
   @spec exhausted(map(), input(), term()) :: :failed
   def exhausted(%{name: name, version: version}, input, reason),
     do: fail(name, version, input, "transient_failure_exhausted", false, reason, :failed)
 
-  @doc """
-  Records that a tool raised on its last attempt at an input.
-  """
+  @doc "Records that a tool raised on its last attempt at an input."
   @spec crashed(map(), input(), String.t()) :: :failed
   def crashed(%{name: name, version: version}, input, message),
     do: fail(name, version, input, "crashed", false, message, :failed)
 
-  @doc """
-  What a tool response must be: a known schema version and measurements by
-  name, each a number or a string. A list anywhere is a positional vector, whose
-  meaning depends on an order the response does not carry, and is refused.
-  """
+  @doc "Checks that a tool response carries a known schema version and named measurements."
   @spec accept(map()) :: {:ok, map()} | {:refused, term()}
   def accept(%{"schema_version" => schema_version, "measurements" => measurements})
       when is_map(measurements) do
@@ -386,12 +308,7 @@ defmodule Pluteus.Analysis do
 
   def accept(response), do: {:refused, %{malformed: Map.keys(response)}}
 
-  @doc """
-  The request a tool receives for an input: the master's bytes and, for one
-  stream, that stream's index in the master as it now stands. The index is
-  looked up by the stream's identity each time, since the master may order its
-  streams differently from the file that was acquired.
-  """
+  @doc "The request a tool receives for an input."
   @spec request(Pluteus.Catalog.Asset.t(), input()) :: map()
   def request(master, input) do
     %{
@@ -413,12 +330,7 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  @doc """
-  The index in a probed file of the stream a `track` selector names, or nil.
-  Streams that carry no content — cover art, data, timecode, attachments — are
-  passed over, since no selector names one, but they still count towards the
-  indices of the streams after them.
-  """
+  @doc "The index in a probed file of the stream a `track` selector names, or nil."
   @spec stream_index_in(map(), map()) :: non_neg_integer() | nil
   def stream_index_in(probe, selector) do
     content =
@@ -435,8 +347,6 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  # The tool has run by now, outside any transaction. Only the recording writes,
-  # and it writes as the deployment.
   defp record(name, version, input, master, measurements) do
     result = record_measurements(name, version, input, master, measurements)
     record_undefined(name, version, input, measurements)
@@ -471,15 +381,6 @@ defmodule Pluteus.Analysis do
     end)
   end
 
-  # A registry-named field the tool answers for and left unmeasured gets a finding
-  # naming that field. spec-10 §5.2 reports *attempted, failed* only where a finding
-  # stands, so without one the derivation would make the field read *not yet
-  # examined*. Naming the field keeps the tool's other measurements answered.
-  #
-  # Permanent: the same bytes at the same version measure the same, so there is
-  # nothing to retry. Clearing it records that a person has seen it. To say more
-  # than "a tool could not", they assert *known unknowable* (spec-02 §6.5), which
-  # outranks the finding.
   defp record_undefined(name, version, input, measurements) do
     for field <- undefined(name, input.input_id, measurements) do
       Ingest.record_finding(%{
@@ -501,8 +402,6 @@ defmodule Pluteus.Analysis do
             not Map.has_key?(measurements, descriptor["derived"]["key"]),
             do: descriptor["name"]
 
-      # Recycled or purged while the tool was running. What it measured is still
-      # recorded; nothing further is recorded against a res on its way out.
       {:recycled, _res, _recycling} ->
         []
 
