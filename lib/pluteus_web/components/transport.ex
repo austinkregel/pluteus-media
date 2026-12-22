@@ -257,7 +257,7 @@ defmodule PluteusWeb.Transport do
         data-chapter="previous"
         data-entry={to_string(@entry_before?)}
         disabled={@no_previous?}
-        aria-label="The chapter before this one"
+        aria-label="Previous chapter"
         class={control()}
       >
         <.icon name="previous-mini" />
@@ -273,7 +273,7 @@ defmodule PluteusWeb.Transport do
         data-chapter="next"
         data-entry={to_string(@entry_after?)}
         disabled={@no_next?}
-        aria-label="The chapter after this one"
+        aria-label="Next chapter"
         class={control()}
       >
         <.icon name="next-mini" />
@@ -298,7 +298,7 @@ defmodule PluteusWeb.Transport do
         id="transport-previous"
         phx-click="transport-previous"
         disabled={@first?}
-        aria-label="The entry before this one"
+        aria-label="Previous entry"
         class={control()}
       >
         <.icon name="previous-mini" />
@@ -313,7 +313,7 @@ defmodule PluteusWeb.Transport do
         id="transport-next"
         phx-click="transport-next"
         disabled={@last?}
-        aria-label="The entry after this one"
+        aria-label="Next entry"
         class={control()}
       >
         <.icon name="next-mini" />
