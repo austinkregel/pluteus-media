@@ -1,11 +1,5 @@
 defmodule PluteusWeb.IconTest do
-  @moduledoc """
-  Annex A.8's size ladder and the licence obligation of A.8.1.
-
-  Forced colours override `background-color`, so a masked element draws nothing, and
-  nothing reports it (A.8.1). The test checks the mechanism: `currentColor`, the viewBox
-  for each grid, and one drawing per band.
-  """
+  @moduledoc "Icons are inline vectors in their text colour, one drawing per size band."
 
   use ExUnit.Case, async: true
 
@@ -34,14 +28,10 @@ defmodule PluteusWeb.IconTest do
     end
 
     test "a glyph is hidden from assistive technology, so its label is its control's" do
-      # A glyph is hidden from assistive technology. Its control carries the label.
       assert render("hero-x-mark-mini") =~ ~s(aria-hidden="true")
     end
 
     test "the licence and the permission notice travel with the copies" do
-      # A.8.1 requires the copyright and permission notice to travel with the vendored
-      # copies and with any glyph derived from them. The LICENSE file sits outside the
-      # `optimized` tree the drawings come from.
       licence = File.read!(Path.join(Icons.root(), "LICENSE"))
 
       assert licence =~ "MIT License"
@@ -63,7 +53,6 @@ defmodule PluteusWeb.IconTest do
     end
 
     test "each grid is a separate drawing, not the same one three times" do
-      # Each size band is a separate drawing (A.8.1).
       drawings =
         ["hero-play-micro", "hero-play-mini", "hero-play"]
         |> Enum.map(&render/1)
@@ -81,7 +70,6 @@ defmodule PluteusWeb.IconTest do
     end
 
     test "every glyph is vendored at all three bands" do
-      # Every glyph is vendored at all three bands, so each band is available.
       for glyph <- Icons.inventory(), suffix <- Map.keys(Icons.bands()) do
         assert "hero-#{glyph}#{suffix}" in Icon.names()
       end
@@ -90,8 +78,6 @@ defmodule PluteusWeb.IconTest do
 
   describe "A.9.5. The vocabulary is enumerated, and a name outside it raises" do
     test "the vocabulary on disk is exactly the one declared" do
-      # The vendor task compiles the app before it fetches the files, so the names come
-      # from the files on disk. This assertion compares them with the declaration.
       declared =
         for glyph <- Icons.inventory(), suffix <- Map.keys(Icons.bands()) do
           "hero-#{glyph}#{suffix}"
@@ -107,7 +93,6 @@ defmodule PluteusWeb.IconTest do
     end
 
     test "a drawn glyph is in the vocabulary at all three grids, with no vendored prefix" do
-      # The household's own glyphs carry no `hero-` prefix. The vendored ones do.
       for glyph <- Glyphs.names(), suffix <- Map.keys(Icons.bands()) do
         name = "#{glyph}#{suffix}"
 
@@ -117,13 +102,11 @@ defmodule PluteusWeb.IconTest do
     end
 
     test "a name the set does not carry raises rather than rendering nothing" do
-      # A name is a key into the vendored set, so a misspelling raises.
       assert_raise KeyError, fn -> render("hero-plaay-mini") end
       assert_raise KeyError, fn -> render("hero-play-solid") end
     end
 
     test "every glyph the interface names is one the set carries" do
-      # Reads the glyph names from the templates.
       named =
         Path.join(File.cwd!(), "lib/pluteus_web/**/*.{ex,heex}")
         |> Path.wildcard()
