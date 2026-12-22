@@ -1,12 +1,5 @@
 defmodule Pluteus.Design.WatcherTest do
-  @moduledoc """
-  Changes to the token files on disk reach the stylesheet. The token values are maintained
-  as spec-10 §20's registry (Annex A.10.1). `Pluteus.Design.Tokens` holds each document in
-  `:persistent_term` for the life of the node, so a rebuild forgets it first.
-
-  Runs against the real token file and restores it. Runs synchronously, as the cache it
-  clears is global.
-  """
+  @moduledoc "Changes to the token files on disk reach the stylesheet, through a cache that is forgotten on each rebuild."
 
   use ExUnit.Case, async: false
 
@@ -21,13 +14,12 @@ defmodule Pluteus.Design.WatcherTest do
       Tokens.forget()
     end)
 
-    # Warm the cache, which is the state a running node is always in.
     Tokens.resolve!("sys.color.surface.base")
 
     %{original: original}
   end
 
-  describe "A value changed on disk reaches the stylesheet" do
+  describe "A.10.1 A value changed on disk reaches the stylesheet" do
     test "forgetting is what makes the next read see the edit", %{original: original} do
       before = Tokens.resolve!("base.grey.01")["hex"]
 
@@ -54,8 +46,6 @@ defmodule Pluteus.Design.WatcherTest do
     end
 
     test "a context override is forgotten too, not only the default resolution" do
-      # Each context is a document of its own under its own cache key, so forgetting one
-      # and keeping the rest would rebuild a stylesheet that was half the edit.
       light = Path.join(Tokens.root(), "contexts/light.json")
       original = File.read!(light)
       on_exit(fn -> File.write!(light, original) end)
