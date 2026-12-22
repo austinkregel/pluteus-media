@@ -1,22 +1,11 @@
 defmodule Pluteus.Catalog.Attributes do
-  @moduledoc """
-  The rule both levels of spec-01 §6.5's attributes are held to.
-
-  A work's representative attributes and an expression's values of the same attributes are
-  keyed alike, and both are bounded by what the work's type names. The check for both is
-  here.
-  """
+  @moduledoc "Checks attribute maps against the attributes and vocabularies a work's type names."
 
   import Ecto.Changeset
 
   alias Pluteus.Catalog.WorkTypes
 
-  @doc """
-  Refuses a map carrying a key the work's type does not name, or a value outside the
-  vocabulary of an attribute whose values are a closed set.
-
-  The offending keys and values are named in the message.
-  """
+  @doc "Refuses attribute keys the work's type does not name, and values outside a closed vocabulary."
   @spec only(Ecto.Changeset.t(), atom(), [String.t()]) :: Ecto.Changeset.t()
   def only(changeset, field, permitted) do
     case get_change(changeset, field) do
