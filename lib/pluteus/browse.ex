@@ -1,20 +1,6 @@
 defmodule Pluteus.Browse do
+  @moduledoc "What a browse surface needs to render, assembled in one call."
   import Ecto.Query
-
-  @moduledoc """
-  What a browse surface needs to render, assembled in one call.
-
-  It reads across catalog, custody, ingest and consumption: what is held, what is overdue
-  for verification, what is undecided, and what the requesting principal has looked at.
-
-  ## One call, a fixed number of queries
-
-  Every facet value's count is recomputed on every render.
-
-  So the number of queries a gateway costs is fixed: it does not grow with the catalog,
-  with how many values a facet offers, or with how many rows are shown. A test asserts
-  that by counting the queries against a small catalog and against a larger one.
-  """
 
   alias Pluteus.Browse.Alike
   alias Pluteus.Browse.Continue
@@ -40,11 +26,7 @@ defmodule Pluteus.Browse do
   alias Pluteus.Representation.Absence
   alias Pluteus.Sets
 
-  @typedoc """
-  A rendered surface's own facts: the query it is showing, the entries it holds, how many
-  there are in total, what each facet value would leave held, and the doors into
-  unfinished work.
-  """
+  @typedoc "A rendered surface's own facts."
   @type surface :: %{
           query: Query.t(),
           entries: [Ecto.UUID.t()],
@@ -76,32 +58,15 @@ defmodule Pluteus.Browse do
           unfinished: [Unfinished.door()]
         }
 
-  # How many entries a surface shows at first, and how many more each step past them adds.
   @window 60
 
-  @doc """
-  How many entries a surface shows at first, and how many more each step adds.
-
-  A surface widens its window from the start (spec-10 §17.6). Every entry shown is read
-  again in its mode's order.
-  """
+  @doc "How many entries a surface shows at first, and how many more each step adds."
   @spec window() :: pos_integer()
   def window, do: @window
 
-  @doc """
-  Everything a browse surface renders from.
-
-  `entries` is bounded by `limit`. The total beside it is of the whole query and
-  `catalogue` is of the mode with nothing narrowing it.
-
-  Names are resolved under the requesting principal's own profile, so a member's private
-  label for a holding is not shown to another. They are resolved once for the page, not
-  per row.
-  """
+  @doc "Everything a browse surface renders from, with `entries` bounded by `limit`."
   @spec surface(Query.t(), Ecto.UUID.t(), Profile.t(), pos_integer()) :: surface()
   def surface(%Query{} = query, principal_id, %Profile{} = profile, limit \\ @window) do
-    # §14.3 makes a mode selecting on consumption the requesting principal's own, so the
-    # query carries whose it is before anything is selected or counted against it.
     asked = %{query | principal_id: principal_id, profile: profile}
     continued = continued(asked)
     query = %{asked | continued: continued && Enum.map(continued, & &1.holding)}
@@ -144,13 +109,7 @@ defmodule Pluteus.Browse do
     })
   end
 
-  @doc """
-  Every holding a query holds, with what a page listing all of them draws of each: its
-  name, its kind, its date, its cover and what it bears.
-
-  Computes none of a browse surface's facets, figures or window: the page narrows by
-  nothing.
-  """
+  @doc "Every holding a query holds, with what a page listing all of them draws of each."
   @spec holdings(Query.t(), Ecto.UUID.t(), Profile.t()) :: %{
           entries: [Ecto.UUID.t()],
           total: non_neg_integer(),
@@ -181,7 +140,6 @@ defmodule Pluteus.Browse do
 
   defp continued(%Query{}), do: nil
 
-  # What each row shown goes back to. Nil on every mode but Continue.
   defp described(nil, _entries, _profile), do: nil
 
   defp described(continued, entries, profile) do
@@ -190,9 +148,6 @@ defmodule Pluteus.Browse do
     continued |> Enum.filter(&MapSet.member?(shown, &1.holding)) |> Continue.describe(profile)
   end
 
-  # The household's own sets each entry is in, with its place in each and how many it
-  # holds (§8.1, §8.3): a member of a set the household made is still listed on its own,
-  # and its row says where it is kept.
   defp in_sets(entries, profile) do
     shown = MapSet.new(entries)
 
@@ -206,9 +161,6 @@ defmodule Pluteus.Browse do
     end
   end
 
-  # A browse surface's rows come in its mode's order, which a query expresses. A search's
-  # come in §6.4's, which is by a name resolution decides, so every result is ordered and
-  # then the page is taken.
   defp listed(%Query{term: nil} = query, limit), do: {Entries.ids(query, limit), nil}
 
   defp listed(%Query{} = query, limit) do
@@ -220,22 +172,6 @@ defmodule Pluteus.Browse do
   defp matched(_entries, %Query{term: nil}), do: %{}
   defp matched(entries, %Query{} = query), do: Search.matched(entries, query.term, query.profile)
 
-  # Every figure the surface states, in one pass.
-  #
-  # Three of them count holdings, and arriving at the holdings is what costs: it reads the
-  # recycle bin, the aggregating relation, the part relation and the companion kinds, none
-  # of which depends on which figure is being taken. Asked one at a time that work is
-  # repeated per figure, so they are asked together and each is the condition it counts
-  # under.
-  #
-  # Two count the query and the third counts the mode unnarrowed — the figure a narrowed
-  # surface says it is a part of. The narrowing stays in what the query counts over rather
-  # than becoming a fourth condition, so a facet leaving a tenth of the holdings leaves a
-  # tenth of the rows to count. The two sets keep separate derivations, since a shared one
-  # is a barrier the narrowing cannot be pushed through.
-  #
-  # The last two count other things: the bytes on the disk and the earliest arrival. They
-  # are read in this same query.
   defp figures(%Query{} = query) do
     whole = from w in Entries.selected(Query.unnarrowed(query)), select: count(w.id)
     credited = Entries.credited_works()
@@ -254,14 +190,10 @@ defmodule Pluteus.Browse do
     )
   end
 
-  # What is held: the bytes of every asset kept, including both a re-encoded master and its
-  # original. Postgres sums a bigint into a numeric, which arrives as a Decimal, and is
-  # converted to an integer here.
   defp bytes(nil), do: 0
   defp bytes(%Decimal{} = total), do: Decimal.to_integer(total)
   defp bytes(total) when is_integer(total), do: total
 
-  # A res carrying no nomen this profile may see is absent from resolution.
   defp named([], _profile), do: %{}
 
   defp named(entries, profile) do
@@ -270,12 +202,8 @@ defmodule Pluteus.Browse do
         do: {id, nomen.nomen_string}
   end
 
-  # The axes whose values are identifiers: an agent and a place.
   @identified ~w(person place)
 
-  # Identifier facet values are shown by name: each agent or place the axis offers, and each
-  # the query is narrowed by. Names are resolved under the requesting principal's own
-  # profile. The absence is not an identifier and is said in words.
   defp labelled(facets, query, profile) do
     ids =
       @identified
@@ -285,9 +213,6 @@ defmodule Pluteus.Browse do
 
     resolved = Resolution.resolve_many(ids, profile)
 
-    # An agent or a place is named when it is minted, so one with no name the profile sees
-    # is the broken invariant `Resolution.resolve/2` raises on, not a value to stand an
-    # identifier in for.
     case ids -- Map.keys(resolved) do
       [] ->
         Map.new(resolved, fn {id, nomen} -> {id, nomen.nomen_string} end)
@@ -301,8 +226,6 @@ defmodule Pluteus.Browse do
   defp offered_on({:available, values}), do: Enum.map(values, &elem(&1, 0))
   defp offered_on(_nothing_identified), do: []
 
-  # The kind of each credited agent (spec-01 §3.1), from which its address is built. Empty
-  # unless the axis offers somebody.
   defp kinded(facets) do
     case facets["person"] do
       {:available, [_one | _more] = values} ->
@@ -315,10 +238,6 @@ defmodule Pluteus.Browse do
     end
   end
 
-  # Who a holding is by. A holding with no credit says nothing.
-  #
-  # Credits are ordered by role and position, as placement wrote them, so an album artist
-  # leads the track artists it gathers.
   defp credited([], _profile), do: %{}
 
   defp credited(entries, profile) do
@@ -344,16 +263,11 @@ defmodule Pluteus.Browse do
     end)
   end
 
-  # The effective category, through the subquery a narrowing and a count also read.
   defp categorised(entries), do: Entries.categories_of(entries)
 
-  # The manifestation an entry is carried by, which an image profile is asked of. A
-  # photograph has no companion cover; its holding is asked instead (§12.2).
   defp borne([]), do: %{}
 
   defp borne(entries) do
-    # One per entry, by identifier, so a work embodied twice gives the same answer on every
-    # render.
     Repo.all(
       from x in Expression,
         join: e in Embodiment,
@@ -366,8 +280,6 @@ defmodule Pluteus.Browse do
     |> Map.new()
   end
 
-  # The format of the bytes behind an entry, where every asset under it agrees on one.
-  # Where an entry's assets disagree, the row names no format.
   defp formatted([]), do: %{}
 
   defp formatted(entries) do
@@ -387,8 +299,6 @@ defmodule Pluteus.Browse do
     |> Map.new(fn {id, format} -> {id, IngestRegistry.format_name(format)} end)
   end
 
-  # When each entry was issued, as the container stated it. Where a work answers for
-  # several, the earliest is shown, since a reissue states a date of its own.
   defp dated([]), do: %{}
 
   defp dated(entries) do
@@ -401,7 +311,6 @@ defmodule Pluteus.Browse do
     |> Map.new()
   end
 
-  # How many expressions an entry aggregates: a release's tracks.
   defp membered([]), do: %{}
 
   defp membered(entries) do
