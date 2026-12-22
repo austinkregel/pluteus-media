@@ -1,10 +1,5 @@
 defmodule PluteusWeb.ClientSocket do
-  @moduledoc """
-  Authenticated by forward authentication, read from the upgrade request's headers
-  (spec-07 §5.2). An app password is not a credential here. Phoenix hands a socket only
-  the request's `x-` headers, so the proxy's secret and identity headers must carry that
-  prefix. A deployment configured otherwise is refused at connect.
-  """
+  @moduledoc "The client socket, authenticated by forward authentication on connect."
 
   use Phoenix.Socket
 
