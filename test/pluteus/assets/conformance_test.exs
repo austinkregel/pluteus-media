@@ -1,9 +1,5 @@
 defmodule Pluteus.Assets.ConformanceTest do
-  @moduledoc """
-  Behavioural conformance with spec-03 §9.
-
-  Each `describe` block states one numbered criterion.
-  """
+  @moduledoc "Behavioural conformance for the numbered criteria of the asset model."
 
   use Pluteus.DataCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -128,9 +124,8 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert Storage.read(asset.location) == "not the letter"
     end
 
-    test "a check that passed is a platform event; one that failed is not", %{letter: letter} do
-      # spec-01 §11.2's platform class, recorded by the System principal (spec-06 §6.1).
-      # A failure goes to the findings surface instead.
+    test "§11.2 a check that passed is a platform event; one that failed is not",
+         %{letter: letter} do
       sound = stored!(letter.id)
       altered = stored!(letter.id)
       :ok = Storage.put(altered.location, "not the letter")
@@ -144,10 +139,8 @@ defmodule Pluteus.Assets.ConformanceTest do
     end
   end
 
-  # spec-10 §16.2 shows this on the holding and §16.3 forbids drawing not knowing as sound,
-  # so a holding in several files stands as the worst of them.
   describe "5 and 3, for a holding. Its bytes stand as the worst of the assets holding them" do
-    test "every asset checked within its interval is intact, since the least recent check",
+    test "spec-10 §16.2 a holding is intact as of its least recent check",
          %{letter: letter} do
       older = stored!(letter.id)
       newer = stored!(letter.id)
@@ -158,7 +151,8 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert at == Repo.get!(Asset, older.id).verified_at
     end
 
-    test "one never checked makes the holding unverified, not sound", %{letter: letter} do
+    test "spec-10 §16.3 one never checked makes the holding unverified, not sound",
+         %{letter: letter} do
       checked = stored!(letter.id)
       unchecked = stored!(letter.id)
       {:ok, _} = Assets.record_verification(checked.id, :verified, days_ago(2))
@@ -422,9 +416,6 @@ defmodule Pluteus.Assets.ConformanceTest do
       end
     end
 
-    # The queue has a database of its own, and a classification covering only the
-    # catalogue's would leave every table in it unanswered for — which is the one place
-    # "a new table cannot be left out of the backup by oversight" would stop holding.
     test "no table of the queue's database is left unclassified either" do
       classification = Backup.queue_classification()
 
@@ -432,8 +423,6 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert Enum.all?(Map.values(classification), &(&1 == :excluded))
     end
 
-    # The corpora's database too, read across every schema: each corpus is imported into a
-    # schema of its own.
     test "no table of the corpora's database is left unclassified either" do
       classification = Backup.corpus_classification()
 
@@ -573,7 +562,7 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert {:recycled, _, _} = Lifecycle.state(context.rescan_expression.id)
     end
 
-    test "same work keeps both expressions and recycles only the work they left",
+    test "§8.3 same work keeps both expressions and recycles only the work they left",
          context do
       [first_expression] = Catalog.expressions_in(context.manifestation.id)
 
@@ -582,9 +571,6 @@ defmodule Pluteus.Assets.ConformanceTest do
                  kept: context.letter.id
                )
 
-      # spec-03 §8.3's level above *same expression*: one work, two realizations of
-      # it. A live take and a studio take of one song stand in this relation, and so
-      # do two dumps of one game (spec-04 §6.9, criterion 40).
       assert {:live, _} = Lifecycle.state(context.rescan_expression.id)
       assert {:live, _} = Lifecycle.state(first_expression.id)
       assert [%{id: still_its_own}] = Catalog.expressions_in(context.rescan.id)
@@ -612,12 +598,6 @@ defmodule Pluteus.Assets.ConformanceTest do
     end
   end
 
-  # 13. A decision names one of same holding, same manifestation, same expression,
-  # same work or distinct, and resolving it moves children under the surviving
-  # res, recycles only what is left holding nothing, purges nothing, and deletes
-  # no asset.
-  #
-  # ExUnit bounds a test's computed name, which includes its describe, at 255 characters.
   describe "13. The two lower levels move children under the survivor and recycle what emptied" do
     setup %{letter: letter, principal: principal} do
       {:ok, %{work: rescan_work, expression: rescan_expression, manifestation: rescan}} =
@@ -642,7 +622,7 @@ defmodule Pluteus.Assets.ConformanceTest do
       }
     end
 
-    test "same holding moves the assets under the survivor and recycles what they left",
+    test "§8.3 same holding moves the assets under the survivor and recycles what they left",
          context do
       assets_before = Repo.aggregate(Asset, :count)
 
@@ -655,8 +635,6 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert held == Enum.sort([context.first.id, context.second.id])
       assert Catalog.assets_of(context.rescan_item.id) == []
 
-      # Neither asset is deleted and neither goes into the bin with the holding it
-      # left, which is §8.3's "deletes no asset" and "purges nothing".
       assert Repo.aggregate(Asset, :count) == assets_before
       assert Repo.aggregate(Tombstone, :count) == 0
       assert {:live, _} = Lifecycle.state(context.second.id)
@@ -715,8 +693,6 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert context.rescan_item.id in ids(Catalog.digital_items_of(context.manifestation.id))
       assert print.id in ids(Catalog.items_of(context.manifestation.id))
 
-      # The exemplars moved, so they stay live. The manifestation they left is removed,
-      # along with its expression's work.
       assert {:live, _} = Lifecycle.state(context.rescan_item.id)
       assert {:live, _} = Lifecycle.state(print.id)
       assert {:recycled, _, _} = Lifecycle.state(context.rescan.id)
@@ -748,7 +724,6 @@ defmodule Pluteus.Assets.ConformanceTest do
       assert Dedup.decide(pair.id, :same_manifestation, principal.id, kept: letter.id) ==
                {:error, :already_one_manifestation}
 
-      # The rollback takes the decision row with it, so the pair is still open.
       assert Repo.get!(Candidate, pair.id).decision == nil
       assert {:live, _} = Lifecycle.state(manifestation.id)
     end
@@ -777,11 +752,7 @@ defmodule Pluteus.Assets.ConformanceTest do
              ]
     end
 
-    test "what matching proposes is an association or a level of sameness, decided as proposed" do
-      # §8.3 and [spec-05] §8.5: the decision a candidate from matching proposes is one of
-      # the associations §8.3 lists, or the level of sameness of an equation matching
-      # carries out through this mechanism (spec-05 §8.4); either is decided as proposed or
-      # as distinct, and as nothing else, which the column's check constraint holds.
+    test "§8.3 what matching proposes is an association or a level of sameness, decided as proposed" do
       assert Ecto.Enum.values(Candidate, :proposed) == [
                :place_of_capture,
                :same_expression,
@@ -797,10 +768,6 @@ defmodule Pluteus.Assets.ConformanceTest do
       stored!(letter.id, bytes: bytes)
       stored!(other.id, bytes: bytes)
 
-      # The same pair under two of §8.2's signals: identical bytes, and one
-      # external identifier carried by both, which spec-01 §4.3 tolerates. Before
-      # the pair became the key, deciding under one of them left the other free to
-      # raise it again.
       for res_id <- [letter.id, other.id] do
         {:ok, _} =
           Catalog.create_nomen(%{
@@ -813,7 +780,7 @@ defmodule Pluteus.Assets.ConformanceTest do
       %{other: other}
     end
 
-    test "two signals raise one row, not one each", %{letter: letter} do
+    test "§8.2 two signals raise one row, not one each", %{letter: letter} do
       Dedup.detect()
 
       assert [%{signal: :digest}] = Dedup.involving(letter.id)
@@ -961,8 +928,6 @@ defmodule Pluteus.Assets.ConformanceTest do
     |> Enum.sort()
   end
 
-  # Every base table outside the database's own catalogues, a public one by its name and
-  # any other as `schema.table`.
   defp every_table(repo) do
     repo.query!("""
     SELECT CASE WHEN table_schema = 'public' THEN table_name
