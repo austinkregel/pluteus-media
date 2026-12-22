@@ -274,7 +274,7 @@ defmodule PluteusWeb.PresentationTest do
       html = interface(conn, "/manifestations/#{manifestation}?t=npt:10,20")
 
       refute html =~ "data-from"
-      assert html =~ "cannot be shown"
+      assert html =~ "not placed · length never recorded"
     end
 
     test "a work whose category is presented somewhere leads there",
@@ -287,7 +287,7 @@ defmodule PluteusWeb.PresentationTest do
       html = interface(conn, "/works/#{work}")
 
       assert html =~ ~s|href="/works/#{work}/view"|
-      refute html =~ "No file is held for this."
+      refute html =~ ~s|id="entity-action-why"|
     end
 
     test "a work nothing has said the kind of carries the reason instead",
@@ -300,8 +300,8 @@ defmodule PluteusWeb.PresentationTest do
       html = interface(conn, "/works/#{work}")
 
       refute html =~ ~s|href="/works/#{work}/view"|
-      assert html =~ "No kind is recorded for this."
-      refute html =~ "No file is held for this."
+      assert html =~ ~r/id="entity-action-why"[^>]*>\s*No kind recorded\s*</
+      refute html =~ ~r/id="entity-action-why"[^>]*>\s*No file\s*</
     end
 
     test "a subject with no artefact carries no band at all", %{conn: conn, inbox: inbox} do
