@@ -7,7 +7,8 @@
     "musical": {
       "attributes": ["key", "medium_of_performance", "performance"],
       "source": "LRM-E2-A2",
-      "authored": ["performance"]    },
+      "authored": ["performance"]
+    },
     "cartographic": {
       "attributes": ["cartographic_scale", "projection"],
       "source": "LRM-E2-A2"
@@ -22,16 +23,20 @@
     },
     "still_image": {
       "attributes": ["capture_device", "orientation", "colour_or_monochrome"],
-      "source": "authored"    },
+      "source": "authored"
+    },
     "personal_record": {
       "attributes": ["correspondents", "date_of_writing"],
-      "source": "authored"    },
+      "source": "authored"
+    },
     "graphic_narrative": {
       "attributes": ["language", "colourization"],
-      "source": "authored"    },
+      "source": "authored"
+    },
     "software": {
       "attributes": ["platform", "revision"],
-      "source": "authored"    }
+      "source": "authored"
+    }
   },
   "vocabularies": {
     "for": "The attributes whose values are a closed set, with the values spec-01 §6.5 defines. An attribute absent here takes any value: a key or a language is not a list this deployment could close.",
