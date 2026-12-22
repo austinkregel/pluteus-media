@@ -1,20 +1,11 @@
 defmodule Pluteus.StorageFixtures do
-  @moduledoc """
-  Real bytes in primary storage, for assets that are measured from them.
-
-  Every file is written under a directory of its own. Tests run concurrently,
-  and one that purges an asset removes its bytes; sharing a path would let that
-  pull a file out from under another test.
-  """
+  @moduledoc "Real bytes in primary storage, each test's files under a directory of its own."
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
   alias Pluteus.Storage
 
-  @doc """
-  A valid one-pixel PNG whose text chunk carries `note`, so that two calls
-  with different notes never share a digest.
-  """
+  @doc "A valid one-pixel PNG whose text chunk carries `note`."
   @spec png(String.t()) :: binary()
   def png(note) do
     header = <<1::32, 1::32, 8, 2, 0, 0, 0>>
@@ -26,10 +17,7 @@ defmodule Pluteus.StorageFixtures do
       chunk("IDAT", pixels) <> chunk("IEND", "")
   end
 
-  @doc """
-  Writes bytes under a fresh directory and returns the location, removing
-  them when the test exits.
-  """
+  @doc "Writes bytes under a fresh directory and returns the location."
   @spec stored!(String.t(), binary()) :: String.t()
   def stored!(file_name, bytes) do
     location = "t#{System.unique_integer([:positive])}/#{file_name}"
