@@ -1,24 +1,5 @@
 defmodule Pluteus.Matching.Equation do
-  @moduledoc """
-  Two res matching concludes are one (spec-05 §8.4), equated through spec-03 §8.3's
-  operation, reported, and reversible.
-
-  **The operation is the one a member's decision carries out.** A decision names
-  manifestations, not expressions or works, so the pair is the earliest-minted manifestation
-  embodying each. It is raised proposing the level the shared
-  identifier is at, and decided as proposed by the System principal, keeping the half
-  whose identifier was minted first. The decision moves the other one's children under it
-  and recycles what it leaves holding nothing, and records on the pair what it moved.
-  Nothing is purged and no asset is deleted.
-
-  **A pair a member has decided distinct is never equated** (criterion 19), and one already
-  decided at a level is not decided again.
-
-  The equation is reported as a finding against the holding whose evidence keyed the
-  match (§8.4). A member reverses it with
-  `Pluteus.Dedup.redecide/4`, which restores exactly what it moved, at the original
-  identifiers, and records what the member says the two are instead.
-  """
+  @moduledoc "Equates two res a match concludes are one, reported and reversible."
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
@@ -32,10 +13,7 @@ defmodule Pluteus.Matching.Equation do
   @typedoc "The level an equation is at, which is the decision its pair is decided as."
   @type level :: :same_expression | :same_work
 
-  @doc """
-  Equates two expressions or two works found to carry one identifier, answering what was
-  done: the equation, or why it was not performed.
-  """
+  @doc "Equates two expressions or two works, answering the equation or why it was not performed."
   @spec equate(Ecto.UUID.t(), Ecto.UUID.t(), level(), map(), MatchRecord.t()) ::
           {:equated, map()} | {:declined, map()} | {:already, map()}
   def equate(one, other, level, identifier, record) do
@@ -63,7 +41,6 @@ defmodule Pluteus.Matching.Equation do
     end
   end
 
-  # The manifestation a pair is made of, for an expression or for a work.
   defp embodiment(expression, :same_expression),
     do: expression |> Catalog.manifestations_of() |> Enum.map(& &1.id) |> Enum.min()
 
@@ -89,7 +66,6 @@ defmodule Pluteus.Matching.Equation do
   end
 
   defp report!(record, equated) do
-    # Permanent: no later pass records it again.
     Ingest.record_finding(%{
       stage: :match,
       kind: "equated",
