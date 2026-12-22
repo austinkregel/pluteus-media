@@ -1,9 +1,5 @@
 defmodule Pluteus.Events.ContinuityTest do
-  @moduledoc """
-  [spec-10] §13.3's conflict rule and §13.2's thresholds.
-
-  Asserts spec-10 criteria 31 and 32.
-  """
+  @moduledoc "The conflict rule between reports of one res, and the thresholds that weigh a position."
 
   use ExUnit.Case, async: true
 
@@ -23,13 +19,11 @@ defmodule Pluteus.Events.ContinuityTest do
     }
   end
 
-  describe "32. Of two live reports for one principal, res and device, the playing one wins" do
+  describe "spec-10 §13.3 criterion 32. Of two live reports for one principal, res and device, the playing one wins" do
     test "a playing session beats a paused one that reported later" do
       playing = report(device: "television", ago: 5_000, playing: true)
       paused = report(device: "phone", ago: 0, playing: false)
 
-      # A paused session's position is a statement about the past; a playing
-      # session's is a statement about the present.
       assert Continuity.winner([paused, playing], @now).device_id == "television"
     end
 
@@ -56,8 +50,6 @@ defmodule Pluteus.Events.ContinuityTest do
       assert Continuity.idle?(quiet, @now)
       refute Continuity.idle?(paused, @now)
 
-      # A session that has stopped reporting has stopped speaking for the present,
-      # so it no longer outranks a paused report.
       assert Continuity.winner([quiet, paused], @now).device_id == "phone"
     end
 
@@ -65,13 +57,10 @@ defmodule Pluteus.Events.ContinuityTest do
       quiet =
         report(device: "television", ago: Registry.reporting_interval_ms() * 3, playing: true)
 
-      # The only report a res has still answers, at its own age.
       assert Continuity.winner([quiet], @now).device_id == "television"
     end
 
     test "a report that kept its original time is ordered by it, not discarded for it" do
-      # This is what a flush from a declared offline queue looks like: a report
-      # made long ago, arriving now. Nothing discards it for being old.
       flushed = report(device: "phone", ago: 600_000, playing: true, position: 500)
 
       assert Continuity.winner([flushed], @now).position == 500
@@ -110,15 +99,13 @@ defmodule Pluteus.Events.ContinuityTest do
     end
   end
 
-  describe "31. A position below the floor or above the ceiling for its category is discarded" do
+  describe "spec-10 §13.2 criterion 31. A position below the floor or above the ceiling for its category is discarded" do
     test "an absolute category discards the first couple of minutes of a film" do
       assert Thresholds.weigh("film", 60_000, 7_200_000) == :below_floor
       assert Thresholds.weigh("film", 600_000, 7_200_000) == :keep
     end
 
     test "an absolute ceiling is the extent remaining, not a proportion of it" do
-      # Three minutes of credits left is the fact; nine minutes, which is five per
-      # cent of a three-hour film, is not.
       assert Thresholds.weigh("film", 7_100_000, 7_200_000) == :consumed
       assert Thresholds.weigh("film", 6_900_000, 7_200_000) == :keep
     end
@@ -147,8 +134,6 @@ defmodule Pluteus.Events.ContinuityTest do
     end
 
     test "an extent nobody recorded keeps nothing rather than being treated as long enough" do
-      # §8.4's figure is recorded where a probe reads one and left where it does not.
-      # Without it the result is :unmeasured.
       assert Thresholds.weigh("film", 600_000, nil) == :unmeasured
       assert Thresholds.weigh("comic_issue", 20, nil) == :unmeasured
     end
