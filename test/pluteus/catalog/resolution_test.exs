@@ -1,17 +1,5 @@
 defmodule Pluteus.Catalog.ResolutionTest do
-  @moduledoc """
-  spec-10 §6.1's language step: [IIIF-PRES] §4.4's selection adopted as a filter
-  that narrows the candidate set, after which spec-01 §7.4's ordering chooses
-  within it.
-
-  Criterion 10 asks that the four clauses be followed in order and that clause 3
-  apply only where every candidate carries a language. Criterion 11 asks that
-  resolution stay deterministic, including where clause 3 applies.
-
-  `choose/2` is pure, so the clauses are exercised over nomens built here rather
-  than through the database. The ordering it defers to is asserted over fixtures
-  in `Pluteus.Catalog.NamingTest`.
-  """
+  @moduledoc "Resolution's language step: the four clauses in order, the range match, and the ordering within them."
 
   use Pluteus.DataCase, async: true
 
@@ -56,9 +44,6 @@ defmodule Pluteus.Catalog.ResolutionTest do
 
       chosen = Resolution.choose([italian, hebrew], %Profile{language: "ja"})
 
-      # The ordering selects among the tagged names, and its choice fixes the
-      # language; :local outranks :seeded, so Italian is the language and the
-      # Italian name is the answer.
       assert chosen.nomen_string == "1 marzo 2015"
     end
 
@@ -71,8 +56,7 @@ defmodule Pluteus.Catalog.ResolutionTest do
       assert chosen.nomen_string == "UN"
     end
 
-    test "clause 3 does not swallow clause 4" do
-      # §6.1's clause 3 requires *all*, so this shape is answered by clause 4.
+    test "spec-10 §6.1 clause 3 does not swallow clause 4" do
       household = nomen("Amma", provenance: :automatic)
       seeded = nomen("grand-mère", language: "fr", provenance: :seeded)
 
@@ -120,8 +104,6 @@ defmodule Pluteus.Catalog.ResolutionTest do
     end
 
     test "a profile asking for a variant does not take the bare language through clause 2" do
-      # `en` does not match the range `en-GB`, so clause 2 finds nothing and clause 4 answers
-      # with the untagged name.
       english = nomen("Color Chart", language: "en", provenance: :automatic)
       untagged = nomen("The Chart")
 
@@ -136,8 +118,6 @@ defmodule Pluteus.Catalog.ResolutionTest do
 
       chosen = Resolution.choose([english, german], %Profile{language: "en-GB"})
 
-      # Clause 3 picks the language of the nomen the ordering would select. Both
-      # are household names, so provenance decides: :local outranks :automatic.
       assert chosen.nomen_string == "Farbtafel"
     end
   end
@@ -172,9 +152,6 @@ defmodule Pluteus.Catalog.ResolutionTest do
 
   describe "§6.1 inverts §7.4's precedence" do
     test "a personal name in a language the person cannot read loses to a household one" do
-      # §7.4's ordering puts a personal nomen first and treats language as a
-      # later tiebreak. Under the filter, language narrows first: clause 2 keeps
-      # only the English names, and the personal German one is not among them.
       personal_german = nomen("Sinfonie", language: "de", assigner_id: UUIDv7.generate())
       household_english = nomen("Symphony", language: "en", provenance: :automatic)
 
@@ -187,8 +164,6 @@ defmodule Pluteus.Catalog.ResolutionTest do
 
   describe "§7.4. A name is chosen over an identifier" do
     test "however the two rows were ordered when they were minted" do
-      # One placement writes an artist's name and its MusicBrainz identifier, so the two
-      # share a layer and a provenance, and the identifier may be the older row.
       identifier = %{
         nomen("ae1b47d5-5128-431c-9d30-e08fd90e0767", provenance: :automatic)
         | scheme: "musicbrainz_artist",
@@ -253,9 +228,6 @@ defmodule Pluteus.Catalog.ResolutionTest do
 
   describe "a profile naming no language narrows nothing" do
     test "a nil language does not ask for names that are themselves untagged" do
-      # Filtering to the untagged names here would discard the personal name
-      # before §7.4's ordering ever saw it, and the person would be shown the
-      # household's word for their own grandmother.
       household = nomen("Amma", provenance: :automatic)
       personal = nomen("Oma", language: "de", assigner_id: UUIDv7.generate())
 
