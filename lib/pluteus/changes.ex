@@ -1,12 +1,5 @@
 defmodule Pluteus.Changes do
-  @moduledoc """
-  Change notification (spec-07 §5): the feed of catalog writes, and the
-  subscriptions a socket relays.
-
-  The feed is the write record spec-06 §6.2 already keeps. It is read only up
-  to the number `Pluteus.Changes.Release` has released, never past a write
-  that may still be followed by a lower-numbered one committing.
-  """
+  @moduledoc "The feed of catalog writes, and the subscriptions a socket relays."
 
   import Ecto.Query, only: [from: 2]
 
@@ -16,10 +9,7 @@ defmodule Pluteus.Changes do
 
   @type entry :: %{number: pos_integer(), operation: String.t(), res: [Ecto.UUID.t()]}
 
-  @doc """
-  The writes numbered after `after_number` and at most `through`, in order, at
-  most `limit` of them.
-  """
+  @doc "The catalog writes numbered after `after_number` and up to `through`, at most `limit` of them."
   @spec feed(non_neg_integer(), pos_integer(), non_neg_integer()) :: [entry()]
   def feed(after_number, limit, through) do
     Repo.all(
@@ -35,29 +25,7 @@ defmodule Pluteus.Changes do
     )
   end
 
-  @doc """
-  Runs `fun` with its catalog writes reaching no feed entry, and returns what it
-  returns.
-
-  A purge is the one write the feed does not carry (spec-01 §14.2, [spec-07]
-  §5.1). Propagation announces that something changed and never that something is
-  absent: the recycling that preceded the purge was the entry, and a client that
-  missed it is answered 410 on its next request. Feeding the purge would mean
-  retaining it for as long as any client might be away to save that client one
-  request it was going to make regardless.
-
-  Because no write is numbered, `Pluteus.Changes.Release` has nothing to release
-  and the socket pushes nothing either.
-
-  Attribution is unaffected: the trigger still refuses a write with no acting
-  principal, and spec-06 §6.2's record of who purged is the tombstone's
-  `purged_by`.
-
-  This opens a transaction because the setting is local to one; made outside, it
-  would last a single statement. It is cleared before the transaction closes, so a
-  transaction enclosing this one is not left silenced — every production path
-  reaches a purge inside one.
-  """
+  @doc "Runs `fun` with its catalog writes reaching no feed entry, and returns what it returns."
   @spec unrecorded((-> result)) :: result when result: term()
   def unrecorded(fun) do
     {:ok, result} =
@@ -76,9 +44,7 @@ defmodule Pluteus.Changes do
     :ok
   end
 
-  @doc """
-  Subscribes the caller to `{:released, number}` whenever the feed advances.
-  """
+  @doc "Subscribes the caller to `{:released, number}` whenever the feed advances."
   @spec subscribe_released() :: :ok
   def subscribe_released, do: Phoenix.PubSub.subscribe(@pubsub, "released")
 
@@ -86,11 +52,7 @@ defmodule Pluteus.Changes do
   def broadcast_released(number),
     do: Phoenix.PubSub.broadcast(@pubsub, "released", {:released, number})
 
-  @doc """
-  Subscribes the caller to `{:consumption_changed, what}` whenever one
-  principal's own consumption data changes. Only that principal's socket may
-  call this for it (spec-06 §6.3).
-  """
+  @doc "Subscribes the caller to `{:consumption_changed, what}` when one principal's consumption changes."
   @spec subscribe_consumption(Ecto.UUID.t()) :: :ok
   def subscribe_consumption(principal_id),
     do: Phoenix.PubSub.subscribe(@pubsub, "consumption:" <> principal_id)
