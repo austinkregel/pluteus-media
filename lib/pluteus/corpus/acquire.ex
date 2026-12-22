@@ -1,34 +1,5 @@
 defmodule Pluteus.Corpus.Acquire do
-  @moduledoc """
-  Fetches a snapshot of a fetched corpus and verifies it before anything reads it
-  (spec-05 §5.7), leaving the verified files for the corpus's importer.
-
-  **The snapshot is dated before anything is fetched.** The publisher is asked what it
-  announces for every file of the snapshot — a length and a last-modified time — and the
-  date is the one the registry says states it: the time those files agree on, the name of
-  the directory the publisher's pointer file names, the name of the file a fixed address
-  redirects to, or the date a header of the publisher's own states, which the files
-  agree on. Files whose dates disagree are two snapshots, or one being regenerated
-  mid-fetch, and nothing is fetched until they agree.
-
-  **Each file is held to what was announced.** Where the publisher publishes checksums —
-  a checksum file beside the archives, or the file list the Internet Archive keeps for an
-  item — they are read before anything is fetched and each file's digest is compared with
-  its own. Where the file is served from Amazon S3, the entity tag announced for it is the
-  digest, computed from what arrived in the parts the registry says it was uploaded in; a
-  tag stating a number of parts other than that size gives the file stops the snapshot
-  before anything is fetched, since what arrived could never agree with it. Where the
-  registry says the publisher states nothing, the size announced is the only check there
-  is. A file that disagrees refuses the snapshot, which records a finding and leaves the
-  snapshot in use in use.
-
-  **Each file's address is fixed when the snapshot begins**, and travels with what was
-  announced for it, so a file fetched over several jobs is fetched from one place even
-  after the publisher's pointer has moved on to a newer snapshot.
-
-  A file already fetched whole is not fetched again, so a snapshot interrupted after its
-  largest file resumes at the next one.
-  """
+  @moduledoc "Fetches a corpus snapshot and verifies its files before anything reads them."
 
   import Ecto.Query, only: [from: 2]
 
@@ -41,13 +12,7 @@ defmodule Pluteus.Corpus.Acquire do
   alias Pluteus.Repo
   alias Pluteus.Xml
 
-  @doc """
-  Whether a corpus is due a new snapshot: none has been imported, or the one in use is as
-  old as its registry entry allows, and no finding against the corpus is open.
-
-  Answered from what the household holds, so a corpus that is not due costs the publisher
-  no request at all.
-  """
+  @doc "Whether a corpus is due a new snapshot."
   @spec due?(String.t(), Date.t()) :: boolean()
   def due?(corpus, today \\ Date.utc_today()) do
     %{every_months: months} = Registry.fetch!(corpus)
@@ -64,17 +29,11 @@ defmodule Pluteus.Corpus.Acquire do
     old_enough and not held_back?(corpus)
   end
 
-  # spec-05 §12: due work excludes anything carrying a recorded failure until a person
-  # clears it.
   defp held_back?(corpus) do
     Repo.exists?(from f in Finding, where: f.corpus == ^corpus and is_nil(f.cleared_at))
   end
 
-  @typedoc """
-  What a file of a snapshot is fetched against: where it is, the length and time its
-  publisher announced, and the digests its publisher states, keyed by the algorithm's
-  name (`"sha256"`, `"sha1"`, `"etag"`), which are none where it states none.
-  """
+  @typedoc "What a file of a snapshot is fetched against."
   @type said :: %{
           url: String.t(),
           length: non_neg_integer(),
@@ -85,24 +44,7 @@ defmodule Pluteus.Corpus.Acquire do
   @typedoc "Each file of a snapshot, and what its publisher announced for it."
   @type announcement :: [{String.t(), said()}]
 
-  @doc """
-  Asks the publisher what it announces for every file of a corpus, and begins the
-  snapshot those files are dated to.
-
-  Answers the snapshot — new, part fetched, or already verified, imported or refused —
-  with the announcement its files are fetched against. Files dated differently, a pointer
-  or a header that names no date, a redirect to anything but one of the snapshot's files,
-  a checksum file that names no line for one of them, an entity tag stating a number of
-  parts its file's length does not divide into, or a question the publisher did not
-  answer, stop here and nothing is begun.
-
-  Options:
-
-    * `:from` — the address the files, or the publisher's pointer file, are under, where
-      it is not the registry's.
-    * `:redirect` — the fixed address that redirects to the newest snapshot's file, where
-      it is not the registry's.
-  """
+  @doc "Asks the publisher what it announces for each file of a corpus and begins the snapshot."
   @spec begin(String.t(), keyword()) ::
           {:ok, Snapshot.t(), announcement()}
           | {:error, {:dates_disagree, %{String.t() => Date.t()}}}
@@ -132,8 +74,6 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # The headers of the publisher's own that date or verify a file, read with the rest of
-  # what it announces. Once they have, the date is the snapshot's and the tag is a digest.
   defp asked(stated_by, verified_by), do: dating(stated_by) ++ verifying(verified_by)
 
   defp dating({:header, name}), do: [name]
@@ -142,9 +82,6 @@ defmodule Pluteus.Corpus.Acquire do
   defp verifying({:etag, _part_size}), do: ["etag"]
   defp verifying(_verified_otherwise), do: []
 
-  # An entity tag is the digest its file is held to. One stating a number of parts the
-  # file's length does not make at the registry's part size could never agree with what
-  # arrives, which says the part size is not the one the publisher uploads in.
   defp tagged(announced, {:etag, part_size}) do
     Enum.reduce_while(announced, {:ok, []}, fn {file, said}, {:ok, tagged} ->
       tag = said.headers["etag"] |> String.trim("\"") |> String.downcase()
@@ -162,7 +99,6 @@ defmodule Pluteus.Corpus.Acquire do
 
   defp tagged(announced, _verified_otherwise), do: {:ok, announced}
 
-  # The number of parts a tag states, or nil where it is an upload in one part.
   defp parts(tag) do
     case String.split(tag, "-") do
       [_digest] -> nil
@@ -170,28 +106,12 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  @doc """
-  The files of a snapshot still to fetch: announced, and not yet recorded on it.
-  """
+  @doc "The files of a snapshot still to fetch."
   @spec outstanding(Snapshot.t(), announcement()) :: announcement()
   def outstanding(%Snapshot{files: files}, announced),
     do: Enum.reject(announced, fn {file, _said} -> Map.has_key?(files, file) end)
 
-  @doc """
-  Fetches one file of a snapshot being fetched, and records it on the snapshot once it is
-  whole and agrees with what its publisher stated.
-
-  Answers `{:verified, snapshot}` where it was the last file the snapshot lacked,
-  `{:fetched, snapshot}` where others remain, `:paused` where the deadline came first
-  and what arrived is kept to resume from, the snapshot refused where the file is not the
-  size announced or not the digest stated, or why the fetch stopped. A snapshot no longer
-  being fetched — refused meanwhile, or already verified — is answered as it is, and
-  nothing is fetched.
-
-  Options:
-
-    * `:until` — the deadline `Pluteus.Corpus.Fetch.file/3` stops at.
-  """
+  @doc "Fetches one file of a snapshot being fetched and records it on the snapshot."
   @spec fetch_file(Snapshot.t(), String.t(), said(), keyword()) ::
           {:verified | :fetched, Snapshot.t()}
           | :paused
@@ -249,19 +169,13 @@ defmodule Pluteus.Corpus.Acquire do
     end)
   end
 
-  # The algorithm a publisher names, as `Pluteus.Corpus.Fetch` names it. An entity tag
-  # stating no number of parts is an upload in one part, and is the whole file's MD5.
   defp digest_algorithm("sha256", _digest, _verified_by), do: :sha256
   defp digest_algorithm("sha1", _digest, _verified_by), do: :sha
 
   defp digest_algorithm("etag", tag, {:etag, part_size}),
     do: if(parts(tag), do: {:etag, part_size}, else: :md5)
 
-  @doc """
-  Fetches every outstanding file of the snapshot a corpus's publisher announces, one after
-  another and with no deadline, and verifies it: `begin/2` and `fetch_file/4` in turn, for
-  a fetch that is not run as scheduled jobs.
-  """
+  @doc "Fetches and verifies every outstanding file of a corpus's snapshot, with no deadline."
   @spec fetch(String.t(), keyword()) ::
           {:ok, Snapshot.t()}
           | {:refused, Snapshot.t()}
@@ -292,10 +206,6 @@ defmodule Pluteus.Corpus.Acquire do
   defp address(corpus, options),
     do: Keyword.get_lazy(options, :from, fn -> Registry.fetch!(corpus).from end)
 
-  # Where the snapshot's files are: under the address itself, under the directory the
-  # publisher's pointer file names there, or in the directory of the file the publisher's
-  # fixed address redirects to; along with the date the name states. A name stating none
-  # is no snapshot, and nothing under it is asked for.
   defp located(from, :last_modified, _files), do: {:ok, from, nil}
   defp located(from, {:header, _name}, _files), do: {:ok, from, nil}
 
@@ -320,7 +230,6 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # A directory named for the time the export began, `YYYYMMDD-HHMMSS`.
   defp named_date(directory) do
     with <<year::binary-4, month::binary-2, day::binary-2, "-", _time::binary-6>> <- directory,
          {:ok, stated_on} <- Date.from_iso8601("#{year}-#{month}-#{day}") do
@@ -330,9 +239,6 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # The redirect names one of the snapshot's files, under the registry's address, in a
-  # directory of the snapshot's own; the file's name is the date. A redirect anywhere else
-  # is not to this corpus's snapshot.
   defp redirected(from, location, files) do
     with true <- String.starts_with?(location, from),
          within = String.replace_prefix(location, from, ""),
@@ -353,15 +259,9 @@ defmodule Pluteus.Corpus.Acquire do
     end)
   end
 
-  # A snapshot's name for a registry file, where the snapshot is dated before its files
-  # are announced; one dated by its files' own times names each as the registry does.
   defp named(file, nil), do: file
   defp named(file, %Date{} = stated_on), do: Registry.named(file, stated_on)
 
-  # The digests the publisher states for each file, keyed by algorithm: read from its
-  # checksum file, one `<digest> *<file>` or `<digest>  <file>` line per file, or from the
-  # `<sha1>` of each `<file>` in an item's file list. An entity tag is announced with the
-  # file, and is read with it.
   defp checksums(_under, :size, _files, _stated_on), do: {:ok, %{}}
   defp checksums(_under, {:etag, _part_size}, _files, _stated_on), do: {:ok, %{}}
 
@@ -402,7 +302,6 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # The list's other elements — sizes, MD5s, formats — are not what a file is held to.
   defp listing({:startElement, _uri, ~c"file", _qname, attributes}, _location, state) do
     named = for {_uri, _prefix, ~c"name", value} <- attributes, do: to_string(value)
     %{state | file: List.first(named)}
@@ -473,9 +372,6 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # What is held of a file: one already whole at its destination is what arrived, and is
-  # digested by each algorithm the publisher states a digest in; otherwise it is fetched,
-  # resuming any partial download.
   defp arrived(said, destination, deadline, verified_by) do
     algorithms =
       Enum.map(said.digests, fn {name, digest} ->
@@ -495,8 +391,6 @@ defmodule Pluteus.Corpus.Acquire do
     end
   end
 
-  # The snapshot is read again under a lock, so that two files finishing at once cannot
-  # each record itself over the other; the last one the registry names verifies it.
   defp record(snapshot, file, said) do
     {:ok, recorded} =
       CorpusRepo.transaction(fn ->
@@ -517,7 +411,6 @@ defmodule Pluteus.Corpus.Acquire do
     recorded
   end
 
-  # Each digest the file agreed with is recorded under its algorithm's name.
   defp recorded(said) do
     Map.merge(said.digests, %{
       "url" => said.url,
