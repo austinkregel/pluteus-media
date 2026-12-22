@@ -1,10 +1,5 @@
 defmodule Pluteus.Analysis.Source do
-  @moduledoc """
-  The digital item whose normalized master analysis of a manifestation reads
-  (spec-04 §8.1): the earliest placed, until a member names another. Naming a
-  different one makes the manifestation due for analysis again, since the
-  asset read is part of every derivation's parameters.
-  """
+  @moduledoc "The digital item whose master a manifestation's analysis reads."
 
   use Ecto.Schema
 
