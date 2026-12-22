@@ -41,12 +41,7 @@ defmodule PluteusWeb.NoticesLive do
       <div id="notices" class="mx-auto max-w-measure px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
 
-        <.header>
-          Third-party notices
-          <:subtitle>
-            Third-party material included with Pluteus, and its licences.
-          </:subtitle>
-        </.header>
+        <.header>Third-party notices</.header>
 
         <%!-- A link or a path is one unbroken word, so each may break anywhere: at 320px
               the longest is wider than the card, and a licence read by scrolling both ways
@@ -76,12 +71,7 @@ defmodule PluteusWeb.NoticesLive do
         </article>
 
         <section :if={@corpora != []} id="notices-corpora" class="mt-12">
-          <.header>
-            Data held locally
-            <:subtitle>
-              Published data this household keeps a copy of.
-            </:subtitle>
-          </.header>
+          <.header>Data held locally</.header>
 
           <article
             :for={corpus <- @corpora}
