@@ -1,15 +1,5 @@
 defmodule Pluteus.Changes.Consumption do
-  @moduledoc """
-  Relays that a principal's own consumption data changed (spec-07 §5.2).
-
-  Each consumption table notifies on the `consumption` channel from a trigger.
-  Postgres delivers a notification when its transaction commits and drops it
-  when it rolls back, so a device told to refresh finds the change already
-  there, and is never told of one that did not happen.
-
-  The notification names the principal and the table, and nothing of what
-  was consumed.
-  """
+  @moduledoc "Relays a principal's consumption change from the database to the live feed."
 
   use GenServer
 
