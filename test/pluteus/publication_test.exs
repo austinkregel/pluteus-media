@@ -1,10 +1,5 @@
 defmodule Pluteus.PublicationTest do
-  @moduledoc """
-  Reading a publication of several documents ([spec-10] §11.5, §12.1).
-
-  The reading order is the publication's own, not the archive's. A publication that
-  contradicts itself or reaches outside itself is refused, naming what it did.
-  """
+  @moduledoc "Reading a publication of several documents, in the order its package states."
 
   use ExUnit.Case, async: true
 
@@ -61,8 +56,6 @@ defmodule Pluteus.PublicationTest do
       refute text =~ "var hidden"
     end
 
-    # A line break in a chapter's source is a space between two words, as a browser
-    # reads it: what ends a line in prose is an element.
     test "a paragraph is one line however its source was broken", %{at: at} do
       held(at, [
         {"OEBPS/ch01.html",
@@ -88,7 +81,6 @@ defmodule Pluteus.PublicationTest do
                  "A first line\nand a second."
     end
 
-    # Indentation in a listing carries meaning, so the spacing is kept.
     test "a listing keeps the spacing it was written with", %{at: at} do
       held(at, [
         {"OEBPS/ch01.html",
@@ -113,8 +105,6 @@ defmodule Pluteus.PublicationTest do
       assert text =~ "Then the allocation:"
     end
 
-    # The publication says which documents are the publication, so an image or a
-    # stylesheet in the same archive is not one of them.
     test "what the spine does not name is not read", %{at: at} do
       held(at, [{"OEBPS/cover.html", page("A cover")}], %{
         "OEBPS/notes.html" => page("Nobody reads this")
@@ -165,9 +155,8 @@ defmodule Pluteus.PublicationTest do
       assert named == ["file:///etc/passwd"]
     end
 
-    # spec-04 §11: a chapter written to XHTML 1.1 declares the W3C's definition as a
-    # matter of form, and is read without it being fetched.
-    test "a chapter declaring a definition the W3C publishes for XHTML is read", %{at: at} do
+    test "spec-04 §11 a chapter declaring a definition the W3C publishes for XHTML is read",
+         %{at: at} do
       held(at, [
         {"OEBPS/wrap0000.html",
          """
@@ -312,8 +301,6 @@ defmodule Pluteus.PublicationTest do
     end
   end
 
-  # A publication whose spine is every document given, in the order given, which is what
-  # makes the order assertable: the archive holds them in whichever order it likes.
   defp held(location, spine, beside \\ %{}) do
     ordered = Enum.map(spine, fn {path, _bytes} -> path end)
 
@@ -358,8 +345,6 @@ defmodule Pluteus.PublicationTest do
     """
   end
 
-  # EPUB requires the first entry to be `mimetype`, stored uncompressed. The fixture writes
-  # that entry first, and stores every entry uncompressed.
   defp archive(entries), do: zipped([{"mimetype", "application/epub+zip"} | entries])
 
   defp zipped(entries) do
