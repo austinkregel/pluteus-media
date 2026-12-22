@@ -1,7 +1,5 @@
 defmodule PluteusWeb.NativeApiTest do
-  @moduledoc """
-  The native API: spec-07 §4 and criteria 6 to 10.
-  """
+  @moduledoc "Native API representations, paging, assets, decisions and writes."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -26,7 +24,7 @@ defmodule PluteusWeb.NativeApiTest do
   end
 
   describe "6. A representation names related res by identifier and embeds none" do
-    test "a work names its expressions, and each is only an identifier", %{conn: conn} do
+    test "spec-07 §4.1 a work names its expressions, and each is only an identifier", %{conn: conn} do
       {:ok, %{work: work, expression: expression}} = Catalog.create_work("Kind of Blue")
 
       body = conn |> get("/works/#{work.id}") |> json_response(200)
@@ -36,9 +34,6 @@ defmodule PluteusWeb.NativeApiTest do
       assert body["name"] == %{"state" => "held", "value" => "Kind of Blue"}
       assert body["related"]["expressions"] == %{"state" => "held", "value" => [expression.id]}
 
-      # A field term is a map, carrying a value and its state (spec-07 §4.1). What
-      # a related field holds is an identifier or a list of them, and never
-      # another res's representation.
       for {_relation, field} <- body["related"], value = field["value"] do
         assert Enum.all?(List.wrap(value), &is_binary/1)
       end
@@ -112,23 +107,18 @@ defmodule PluteusWeb.NativeApiTest do
       assert Preferences.held(principal.id, "language") == "de"
     end
 
-    test "a range matches a tag that extends it at a subtag boundary", %{
+    test "§6.1 a range matches a tag that extends it at a subtag boundary", %{
       conn: conn,
       work: work,
       principal: principal
     } do
-      # §6.1: a range is satisfied by a tag more specific than itself. `en-GB` is not
-      # held here, so a principal asking for `en` is answered the `en` name. The stored range
-      # goes through basic filtering.
       {:ok, _set} = Preferences.set(principal.id, "language", "en")
 
       assert %{"name" => %{"value" => "Symphony"}} =
                conn |> get("/works/#{work.id}") |> json_response(200)
     end
 
-    test "the reserved value narrows nothing at all", %{conn: conn, work: work} do
-      # `Profile` means no preference by a nil language and §6.1's clauses turn on it: any
-      # range, the wildcard included, would make the tagged names the only candidates.
+    test "§6.1 the reserved value narrows nothing at all", %{conn: conn, work: work} do
       conn = get(conn, "/works/#{work.id}")
 
       assert Native.profile(conn).language == nil
@@ -139,8 +129,6 @@ defmodule PluteusWeb.NativeApiTest do
       work: work,
       principal: principal
     } do
-      # Naming the parameter asks to be narrowed, and an empty value names no range to
-      # narrow by, so the deployment's own language answers and the stored range does not.
       {:ok, _set} = Preferences.set(principal.id, "language", "de")
 
       assert %{"name" => %{"value" => "Symphony"}} =
@@ -150,7 +138,6 @@ defmodule PluteusWeb.NativeApiTest do
     end
 
     test "the assigner stays the principal's own person", %{conn: conn, work: work} do
-      # §7.4 holds the assigner in the profile too, taken from the principal.
       conn = get(conn, "/works/#{work.id}")
 
       assert Native.profile(conn).assigner_id == conn.assigns.principal.person_id
@@ -313,9 +300,6 @@ defmodule PluteusWeb.NativeApiTest do
 
   describe "every decision level spec-03 §8.3 names is reachable over the wire" do
     test "each of the five is accepted", %{conn: conn} do
-      # One candidate per level, because deciding one resolves it. The guard on the
-      # route is what this is about: it admitted three of the five, so `same_work`
-      # was unreachable although the level shipped.
       for decision <- ~w(same_holding same_manifestation same_expression same_work) do
         candidate = a_candidate()
 
@@ -415,8 +399,6 @@ defmodule PluteusWeb.NativeApiTest do
     end
   end
 
-  # Two holdings under two manifestations of two works, so the pair can occupy any
-  # of §8.3's levels and each decision has something to carry out.
   defp a_candidate do
     {:ok, member} = Principals.create_principal(%{role: "member"})
 
