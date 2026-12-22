@@ -1,13 +1,5 @@
 defmodule PluteusWeb.PreferencesApiTest do
-  @moduledoc """
-  spec-07 §4.1's preferences resource, and the confidentiality spec-10 §14.5 requires
-  of what it carries.
-
-  §14.5: a principal's presentation preferences "MUST NOT be visible to another".
-  §21: they "are per principal and are not household-visible". The resource keeps
-  that by carrying no principal identifier, so no request reaches another principal's
-  preferences.
-  """
+  @moduledoc "The principal's preferences resource."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -40,9 +32,7 @@ defmodule PluteusWeb.PreferencesApiTest do
       assert body["preferences"]["density"] == Registry.default("density")
     end
 
-    test "a caption property and a browse mode are settable over the wire", %{conn: conn} do
-      # §17.4 requires caption presentation be adjustable by the person; §9.2 permits a
-      # mode be hidden. Both are reachable here or they are not adjustable at all.
+    test "§17.4 and §9.2 a caption property and a browse mode are settable over the wire", %{conn: conn} do
       body =
         conn
         |> through_proxy(@ada)
@@ -56,8 +46,6 @@ defmodule PluteusWeb.PreferencesApiTest do
     end
 
     test "A.3.6's reading properties are settable over the wire", %{conn: conn} do
-      # A.3.6 requires each be settable "per principal and persisted", so each has to be
-      # reachable by a request or it is not settable at all.
       body =
         conn
         |> through_proxy(@ada)
@@ -102,9 +90,7 @@ defmodule PluteusWeb.PreferencesApiTest do
       assert body["preferences"]["motion"] == Registry.default("motion")
     end
 
-    test "no route names a principal, so no request asks for another's" do
-      # spec-07 §4.5 makes a refusal a disclosure — a 403 "would confirm that another
-      # principal's datum exists". The resource is shaped so the question has no form.
+    test "spec-07 §4.5 no route names a principal, so no request asks for another's" do
       preference_routes =
         PluteusWeb.Router.__routes__()
         |> Enum.filter(&String.starts_with?(&1.path, "/preferences"))
@@ -166,8 +152,6 @@ defmodule PluteusWeb.PreferencesApiTest do
 
   describe "spec-07 §3.4. Not reachable by an app password" do
     test "the resource is behind forward authentication", %{conn: conn} do
-      # The `:api` pipeline is what carries it, so a request without the proxy's
-      # header is refused before the controller is reached.
       assert conn |> get("/preferences") |> json_response(401)
     end
   end
