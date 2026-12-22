@@ -359,7 +359,7 @@ defmodule PluteusWeb.Pairs do
 
     Map.new(principal_ids, fn principal ->
       case Map.fetch!(people, principal) do
-        nil -> {principal, "a principal with no person of its own"}
+        nil -> {principal, "a principal with no person"}
         person -> {principal, isolated(Map.fetch!(names, person).nomen_string)}
       end
     end)
