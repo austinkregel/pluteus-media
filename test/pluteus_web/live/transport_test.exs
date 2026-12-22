@@ -1,11 +1,5 @@
 defmodule PluteusWeb.TransportTest do
-  @moduledoc """
-  The persistent transport as a person meets it (spec-10 §12.3, §12.4, criterion 40).
-
-  What the bar shows comes from the queue, which is the principal's own, so these drive
-  it the way a person does — press play on a row, then read what the chrome says — rather
-  than asserting against a state assembled for the test.
-  """
+  @moduledoc "The persistent transport as a person meets it: the bar, its controls, the queue and the offer."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -29,8 +23,6 @@ defmodule PluteusWeb.TransportTest do
 
   describe "A.9.3, §5.3. The bar names itself and says what it is playing" do
     test "the controls are a toolbar, which is what carries the name", %{conn: conn} do
-      # An aria-label on an element whose role is generic reaches nothing, so the name
-      # has to sit on something that has a role.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -42,8 +34,7 @@ defmodule PluteusWeb.TransportTest do
              )
     end
 
-    test "the kind is said in words and not only by a glyph and a hue", %{conn: conn} do
-      # §5.3 and A.2.6 each forbid a hidden glyph or a hue being the sole carrier.
+    test "§5.3 A.2.6 the kind is said in words and not only by a glyph and a hue", %{conn: conn} do
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -75,13 +66,11 @@ defmodule PluteusWeb.TransportTest do
     end
 
     test "an entry gone from the queue is said politely", %{conn: conn, subject: subject} do
-      # Not a playback failure, so it waits for a pause in what a screen reader is saying.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
-      # Another device left only the entry playing here between this render and the press.
       principal = Principals.principal_for(issuer(), subject)
       queue = Consumption.play_queue(principal.id)
       [first | _rest] = Enum.sort_by(queue.entries, & &1.position)
@@ -109,9 +98,6 @@ defmodule PluteusWeb.TransportTest do
 
   describe "A.8.3. Mute says it is pressed by its glyph, which forced colours keeps" do
     test "both glyphs are drawn, and aria-pressed decides which shows", %{conn: conn} do
-      # The script flips aria-pressed and nothing else, so the glyph has to follow from
-      # that attribute in the stylesheet: a pressed state carried by a fill alone is the
-      # system's colour for both states under forced colours.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -138,7 +124,6 @@ defmodule PluteusWeb.TransportTest do
 
   describe "A row and the bar say who a holding is by" do
     test "the artist leads the second line, and the kind follows it", %{conn: conn} do
-      # The kind stays: it is what tells two holdings of one name apart.
       %{release: release} = a_credited_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -176,8 +161,6 @@ defmodule PluteusWeb.TransportTest do
     end
 
     test "a report changes nothing the element is told", %{conn: conn} do
-      # The seek itself is the client's and no test here reaches it. This holds the
-      # server's half: a report gives the element nothing new to follow.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -190,8 +173,6 @@ defmodule PluteusWeb.TransportTest do
              "a position report changed what the element is told, so it would seek"
     end
 
-    # The element follows the count of the server's own moves, not the position, which goes
-    # stale while something plays. A pause leaves that count where it was.
     test "pausing renders the bar again without moving the element", %{conn: conn} do
       %{release: release} = a_release(conn)
 
@@ -205,13 +186,12 @@ defmodule PluteusWeb.TransportTest do
       assert moved(live) == moved
     end
 
-    # §12.3 gives a speed to spoken word alone: music at another speed is not the
-    # recording, so a principal who listens to books faster still hears it as recorded.
-    test "music is offered no speed and is played as recorded", %{conn: conn, subject: subject} do
+    test "§12.3 music is offered no speed and is played as recorded", %{
+      conn: conn,
+      subject: subject
+    } do
       %{release: release} = a_release(conn)
 
-      # The first request admits the principal, which is who the speed is held for; the
-      # transport reads it when it mounts, so the surface is opened again after.
       {:ok, _first, _html} = live(conn, ~p"/everything?category=album")
       principal = Principals.principal_for(issuer(), subject)
       {:ok, _held} = Preferences.set(principal.id, "playback_speed", "1.5")
@@ -254,7 +234,6 @@ defmodule PluteusWeb.TransportTest do
     end
 
     test "every link that narrows carries a patch rather than a load", %{conn: conn} do
-      # A load drops the socket, and with it the element that is playing.
       a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything")
@@ -277,9 +256,6 @@ defmodule PluteusWeb.TransportTest do
       assert_patch(live, "/everything")
     end
 
-    # The entity URI still answers both representations, but the fork is a plug now, so
-    # the page it leaves unanswered is a route of this live session and reaching it is a
-    # navigation. A page load would stop the music.
     test "opening a holding is a navigation, so it keeps playing", %{conn: conn} do
       a_release(conn)
 
@@ -332,11 +308,9 @@ defmodule PluteusWeb.TransportTest do
 
       slider = live |> player() |> element("#transport-position") |> render()
 
-      # The small step is the one a key press repeats; §20 holds both figures.
       assert slider =~ ~s|min="0"|
       assert slider =~ ~s|step="10000"|
 
-      # The readable value is in aria-valuetext, in words, and is announced on every change.
       assert slider =~ "aria-valuetext"
       assert slider =~ ~s|aria-valuetext="0 seconds of |
     end
@@ -350,10 +324,9 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(player(live), ~s|label[for="transport-position"]|, "Position in this ")
     end
 
-    test "a holding carried by its own file states its recorded length", %{conn: conn} do
-      # spec-01 §8.4's recorded figure, which is what §13.2 measures against. A file
-      # with no album beside its title is a release of its own, so the entry played here
-      # is carried by one file and nothing else.
+    test "spec-01 §8.4 a holding carried by its own file states its recorded length", %{
+      conn: conn
+    } do
       recording = a_recording(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -366,8 +339,7 @@ defmodule PluteusWeb.TransportTest do
       assert slider =~ "0 seconds of 2 seconds"
     end
 
-    test "§17.3. Every control that acts on the element is bound to it", %{conn: conn} do
-      # §17.3 forbids a control that exists by name and is wired to nothing.
+    test "§17.3 every control that acts on the element is bound to it", %{conn: conn} do
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -385,11 +357,8 @@ defmodule PluteusWeb.TransportTest do
       assert bar =~ ~s|data-forward="30000"|
     end
 
-    test "seeking back and forward are controls of their own, each naming its interval",
+    test "§17.5 A.8.7 seeking back and forward are controls of their own, each naming its interval",
          %{conn: conn} do
-      # §17.5 forbids a function that requires dragging, and §12.3 forbids the slider
-      # being the only way to seek. A.8.7 draws the pair for ten seconds back and thirty
-      # forward.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -399,9 +368,7 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(player(live), ~s|button[aria-label="Forward 30 seconds"]|)
     end
 
-    # A.9.3: the toolbar is one tab stop with the arrow keys moving within it, and the seek
-    # pair are buttons like the rest. Only the sliders stay outside it (A.9.4).
-    test "the seek pair are in the toolbar and the sliders are not", %{conn: conn} do
+    test "A.9.3 A.9.4 the seek pair are in the toolbar and the sliders are not", %{conn: conn} do
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -412,15 +379,12 @@ defmodule PluteusWeb.TransportTest do
       refute has_element?(player(live), ~s|[role="toolbar"] input[type="range"]|)
     end
 
-    test "the slider is not inside the live region", %{conn: conn} do
-      # §12.3 says so in those words: a position announced as it advanced would talk
-      # over everything else the region has to say.
+    test "§12.3 the slider is not inside the live region", %{conn: conn} do
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
-      # Present first, or the refutation holds of a bar that never drew a slider.
       assert has_element?(player(live), "#transport-position")
       refute has_element?(live, "#shell-announcement #transport-position")
     end
@@ -429,8 +393,6 @@ defmodule PluteusWeb.TransportTest do
   describe "criterion 40. A track of a one-file release plays as a region of it" do
     test "both tracks name one file and differ only in where they begin and end",
          %{conn: conn} do
-      # A track is reached through the queue. Its release aggregates it, and §8.1 makes the
-      # release the browse entry.
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -532,9 +494,7 @@ defmodule PluteusWeb.TransportTest do
       assert has_element?(player(live), ~s|button[phx-click="transport-offer-cancel"]|)
     end
 
-    # §17.8 has reduced motion disable auto-advance whatever else is set, so the offer
-    # stands and counts nothing: there is no interval for it to act at the end of.
-    test "under reduced motion the offer waits to be taken", %{conn: conn} do
+    test "§17.8 under reduced motion the offer waits to be taken", %{conn: conn} do
       %{release: release} = a_release(conn)
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
@@ -591,14 +551,10 @@ defmodule PluteusWeb.TransportTest do
       assert live |> player() |> element("#transport-medium") |> render() =~ ~s|data-from="0"|
     end
 
-    test "a principal who turned the offer off is not offered one",
+    test "§12.4 a principal who turned the offer off is not offered one",
          %{conn: conn, subject: subject} do
-      # §12.4 requires the offer be disableable per principal, and the preference store
-      # is where that choice lives.
       %{release: release} = a_release(conn)
 
-      # The proxy admits an identity on its first request, so the principal exists only
-      # once a surface has been reached as them.
       {:ok, _live, _html} = live(conn, ~p"/everything")
       principal = Principals.principal_for(issuer(), subject)
 
@@ -613,11 +569,8 @@ defmodule PluteusWeb.TransportTest do
     end
   end
 
-  # The player is a LiveView of its own, rendered sticky inside whatever surface is up.
-  # Its controls are addressed through the child.
   defp player(live), do: find_live_child(live, "transport-live")
 
-  # A glyph's first path, which is what tells one drawing from another in rendered markup.
   defp drawing(name) do
     rendered = render_component(&PluteusWeb.Icon.icon/1, name: name)
     [_whole, path] = Regex.run(~r/ d="([^"]+)"/, rendered)
@@ -632,7 +585,6 @@ defmodule PluteusWeb.TransportTest do
     String.to_integer(count)
   end
 
-  # `still?` is whether the browser asks for reduced motion.
   defp finished(live, still? \\ false) do
     res = live |> player() |> element("#transport-medium") |> render() |> res_of()
 
@@ -663,8 +615,6 @@ defmodule PluteusWeb.TransportTest do
     asset
   end
 
-  # A release whose files name an album artist, so placement writes a credit and the
-  # surfaces have somebody to say it is by.
   defp a_credited_release(_conn) do
     inbox = inbox!()
     prefix = unique_prefix()
@@ -688,11 +638,6 @@ defmodule PluteusWeb.TransportTest do
     %{release: Grouping.grouping_of(track)}
   end
 
-  # A holding carried by its own file: one asset, no region, and a length placement read
-  # from the probe and recorded against the manifestation.
-  #
-  # A file with no album beside its title is a release of its own. The surface offers that
-  # release, not the track.
   defp a_recording(_conn) do
     inbox = inbox!()
     prefix = unique_prefix()
@@ -710,8 +655,6 @@ defmodule PluteusWeb.TransportTest do
     Grouping.grouping_of(track)
   end
 
-  # A release held in one file, so its tracks are regions of the release's own bytes and
-  # criterion 40 is what makes them playable at all.
   defp a_release(_conn) do
     inbox = inbox!()
     prefix = unique_prefix()
