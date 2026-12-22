@@ -99,7 +99,7 @@ defmodule PluteusWeb.SearchLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/search?#{[q: suffix]}")
 
-      assert has_element?(live, "#search-standing", "in order of their names")
+      assert has_element?(live, "#search-standing", "by name")
     end
   end
 
