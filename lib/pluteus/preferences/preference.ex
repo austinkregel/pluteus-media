@@ -1,18 +1,5 @@
 defmodule Pluteus.Preferences.Preference do
-  @moduledoc """
-  One preference a principal holds (spec-10 §14.5).
-
-  Each preference belongs to one principal and is not visible to another (spec-10 §14.5,
-  §21).
-
-  The key is half the primary key, so setting a preference again replaces it. A row exists
-  only where a principal has set something; an unset preference is an absent row, and the
-  registry holds the defaults.
-
-  The key's domain is the `preference_key_is_known` check in the database. The value's
-  domain is the registry's, checked by `Pluteus.Preferences.Registry.admits?/2`.
-  `changeset/2` is the only way in.
-  """
+  @moduledoc "One preference a principal holds."
 
   use Ecto.Schema
 
@@ -34,11 +21,7 @@ defmodule Pluteus.Preferences.Preference do
 
   @type t :: %__MODULE__{}
 
-  @doc """
-  A preference a principal sets.
-
-  An unknown key is refused before its value is looked at.
-  """
+  @doc "A preference a principal sets, with a key the registry names and a value inside its domain."
   def changeset(preference, attrs) do
     preference
     |> cast(attrs, [:principal_id, :key, :value])
