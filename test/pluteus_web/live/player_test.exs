@@ -61,7 +61,7 @@ defmodule PluteusWeb.PlayerTest do
 
       said = live |> element("#player-resume-said") |> render()
 
-      assert said =~ "You stopped at"
+      assert said =~ "Stopped at"
       assert said =~ "10:00"
       assert said =~ "on this browser"
       assert has_element?(live, "#player-from-start", "From the beginning")
@@ -97,7 +97,7 @@ defmodule PluteusWeb.PlayerTest do
       said = live |> element("#player-resume-said") |> render()
 
       assert said =~ "on Living room television"
-      assert said =~ "This browser had reached"
+      assert said =~ "this browser reached"
       assert said =~ "20:00"
       assert has_element?(live, "#player-further", "Go there")
     end
@@ -116,7 +116,7 @@ defmodule PluteusWeb.PlayerTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{first.work}/play")
 
-      assert has_element?(live, "#player-unkept")
+      assert has_element?(live, "#player-unkept", "Not enrolled · position not kept")
 
       reached(live, 600_000)
 
@@ -284,7 +284,7 @@ defmodule PluteusWeb.PlayerTest do
       finished(live)
 
       assert has_element?(live, "#player-offer", "103 - Square Peg")
-      assert has_element?(live, "#player-offer-missing", "The one before it cannot be played.")
+      assert has_element?(live, "#player-offer-missing", "1 before it not playable")
     end
 
     test "offers nothing after an episode nobody numbered", %{conn: conn, inbox: inbox} do
@@ -336,7 +336,7 @@ defmodule PluteusWeb.PlayerTest do
       assert has_element?(
                live,
                ~s|#player-waiting[role="status"]|,
-               "This browser is waiting for you to press Play."
+               "Autoplay blocked by this browser"
              )
 
       reached(live, 1_000)
