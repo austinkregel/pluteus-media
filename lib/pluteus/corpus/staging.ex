@@ -1,34 +1,14 @@
 defmodule Pluteus.Corpus.Staging do
-  @moduledoc """
-  How a corpus too large to import in one job's run is imported a step at a time and
-  still made the one lookups read all at once (spec-05 §5.7).
-
-  A corpus held in a schema of its own — `musicbrainz`, `open_library` — is imported into
-  a staging schema beside it, named `<schema>_incoming` and marked with the snapshot it
-  belongs to. Each table is made, filled and indexed in one transaction, so a table staged
-  is a table whole and the tables staged so far say how far the import has got. Once every
-  table is staged, the two schemas are exchanged in the same transaction as the snapshot
-  is marked imported: a lookup sees the snapshot that was in use until the transaction
-  commits, and the new one after.
-
-  **A staging schema is one snapshot's.** One left by another snapshot's import is not
-  this one's to continue, and continuing it raises; beginning again replaces it.
-  """
+  @moduledoc "Stages a corpus import one table at a time, then exchanges it in as one snapshot."
 
   alias Pluteus.Corpus
   alias Pluteus.Corpus.Repo
   alias Pluteus.Corpus.Snapshot
 
-  @typedoc """
-  What a lookup needs of a table once its rows are in: a constraint added as written, or
-  a unique or plain index on the columns named.
-  """
+  @typedoc "A constraint added as written, or a unique or plain index on the columns named."
   @type index :: String.t() | {:unique, String.t()} | {:index, String.t()}
 
-  @doc """
-  Begins staging `snapshot` beside `schema`, replacing whatever staging schema another
-  snapshot's import left.
-  """
+  @doc "Begins staging a snapshot beside a schema, replacing any staging schema left behind."
   @spec begin(String.t(), Snapshot.t()) :: :ok
   def begin(schema, %Snapshot{id: id}) do
     staging = staging(schema)
@@ -43,10 +23,7 @@ defmodule Pluteus.Corpus.Staging do
     :ok
   end
 
-  @doc """
-  Whether staging `snapshot` beside `schema` has begun: a staging schema is there, and is
-  this snapshot's. One another snapshot's import left is not, and beginning replaces it.
-  """
+  @doc "Whether staging a snapshot beside a schema has begun."
   @spec begun?(String.t(), Snapshot.t()) :: boolean()
   def begun?(schema, %Snapshot{id: id}) do
     case Repo.query!(
@@ -58,10 +35,7 @@ defmodule Pluteus.Corpus.Staging do
     end
   end
 
-  @doc """
-  The tables staged so far for `snapshot`, each of them whole. A staging schema belonging
-  to another snapshot raises.
-  """
+  @doc "The tables staged so far for a snapshot."
   @spec staged(String.t(), Snapshot.t()) :: [String.t()]
   def staged(schema, %Snapshot{id: id}) do
     staging = staging(schema)
@@ -84,10 +58,7 @@ defmodule Pluteus.Corpus.Staging do
     List.flatten(rows)
   end
 
-  @doc """
-  Stages one table shaped like `schema`'s own: made, filled by `fill`, and indexed, in one
-  transaction. `fill` is given the staged table's qualified name.
-  """
+  @doc "Stages one table shaped like the schema's own, filled and indexed in one transaction."
   @spec load(String.t(), String.t(), (String.t() -> term()), [index()]) :: :ok
   def load(schema, table, fill, indexes) when is_function(fill, 1) do
     staged = "#{staging(schema)}.#{table}"
@@ -110,10 +81,7 @@ defmodule Pluteus.Corpus.Staging do
   defp indexed(staged, {:unique, columns}), do: "CREATE UNIQUE INDEX ON #{staged} (#{columns})"
   defp indexed(staged, {:index, columns}), do: "CREATE INDEX ON #{staged} (#{columns})"
 
-  @doc """
-  Makes the staged tables the ones lookups read, and the snapshot the one in use, in one
-  transaction; the tables they replace are dropped with it.
-  """
+  @doc "Makes the staged tables the ones lookups read, and the snapshot the one in use."
   @spec exchange(String.t(), Snapshot.t()) :: Snapshot.t()
   def exchange(schema, %Snapshot{} = snapshot) do
     {:ok, imported} =
