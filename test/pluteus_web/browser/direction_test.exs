@@ -1,17 +1,5 @@
 defmodule PluteusWeb.Browser.DirectionTest do
-  @moduledoc """
-  A name takes its direction from its own script, and layout from the direction of the
-  words around it, except a timeline ([spec-10] §7).
-
-  What the markup carries is asserted wherever a sentence is; what only a browser shows is
-  where the letters and the edges are drawn. A right-to-left name ending in punctuation is
-  the case that tells: isolated, the mark is the name's and is drawn at its left; read into
-  the sentence, it is the sentence's and lands at the right. The same words without the
-  isolate are drawn beside the page's own, so the measure is shown to tell the two apart.
-
-  Layout is measured by turning the document's direction round where it stands: the
-  rail's edge and the current mode's mark change sides, and the transport's clocks do not.
-  """
+  @moduledoc "Text direction in a browser: names, layout and mirrored glyphs."
 
   use PluteusWeb.BrowserCase
 
@@ -148,7 +136,6 @@ defmodule PluteusWeb.Browser.DirectionTest do
       Browser.evaluate(browser, ~s|document.documentElement.dir = "rtl"; return true;|)
       rtl = measured.()
 
-      # [left, right] widths: the rail's edge is at its end, the current mode's at its start.
       [none, edge] = ltr["rail"]
       assert none == 0 and edge > 0
       assert rtl["rail"] == [edge, 0]
@@ -170,8 +157,6 @@ defmodule PluteusWeb.Browser.DirectionTest do
       browser = playing!(release)
       Browser.evaluate(browser, ~s|document.documentElement.dir = "rtl"; return true;|)
 
-      # The stylesheet's mirroring, on the class `PluteusWeb.Icon` gives a traversal
-      # chevron, beside a transport glyph the page drew itself.
       %{"pointing" => pointing, "next" => next} =
         Browser.evaluate(browser, """
         const glyph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
