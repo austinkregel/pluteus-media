@@ -53,10 +53,10 @@ defmodule PluteusWeb.LeftOff do
     end
   end
 
-  defp reached(%{position: nil, missing: 0}, _device_id), do: "Next after the one you finished"
+  defp reached(%{position: nil, missing: 0}, _device_id), do: "Next · not started"
 
   defp reached(%{position: nil, missing: missing}, _device_id),
-    do: "Next after the one you finished. #{NextMember.passed_over(missing)}"
+    do: "Next · not started · #{NextMember.passed_over(missing)}"
 
   defp reached(%{position: position, unit: unit, extent: extent, device: device}, device_id),
     do: "#{measured(unit, position, extent)}, #{on(device, device_id)}"
