@@ -1,15 +1,5 @@
 defmodule PluteusWeb.Subsonic.Response do
-  @moduledoc """
-  The `subsonic-response` envelope, in XML by default and in JSON on `f=json`
-  (spec-07 §6.1).
-
-  A body is a map. Within it a scalar is an attribute in XML and a field in
-  JSON; a map is a child element; a list of maps is a repeated child element;
-  and `value` is an element's text in XML, as Subsonic writes a genre's name or
-  a lyric line.
-
-  Subsonic answers an error with HTTP 200 and `status: failed`; so does this.
-  """
+  @moduledoc "The `subsonic-response` envelope, in XML by default and in JSON on `f=json`."
 
   use PluteusWeb, :verified_routes
 
@@ -20,18 +10,12 @@ defmodule PluteusWeb.Subsonic.Response do
   @spec version() :: String.t()
   def version, do: @version
 
-  @doc """
-  Sends a successful response carrying `body` under `key`, or nothing further
-  where `key` is nil.
-  """
+  @doc "Sends a successful response carrying `body` under `key`, or nothing where `key` is nil."
   @spec ok(Plug.Conn.t(), String.t() | nil, map()) :: Plug.Conn.t()
   def ok(conn, nil, _body), do: send_envelope(conn, "ok", %{})
   def ok(conn, key, body), do: send_envelope(conn, "ok", %{key => body})
 
-  @doc """
-  Sends an error. One refusing a sign-in carries the address of the page a person
-  makes an app password on.
-  """
+  @doc "Sends an error, with the account page's address for a refused sign-in."
   @spec error(Plug.Conn.t(), non_neg_integer(), String.t()) :: Plug.Conn.t()
   def error(conn, code, message) when code in [40, 44] do
     send_envelope(conn, "failed", %{
@@ -71,7 +55,6 @@ defmodule PluteusWeb.Subsonic.Response do
     end
   end
 
-  # An absent field is left out, as XML leaves out a nil attribute.
   defp present(%{} = map), do: for({k, v} <- map, not is_nil(v), into: %{}, do: {k, present(v)})
   defp present(list) when is_list(list), do: Enum.map(list, &present/1)
   defp present(value), do: value
