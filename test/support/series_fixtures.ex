@@ -1,7 +1,5 @@
 defmodule Pluteus.SeriesFixtures do
-  @moduledoc """
-  A television series and moving images, acquired, placed and normalized.
-  """
+  @moduledoc "A television series and its episodes, acquired, placed and normalized."
 
   import Pluteus.IngestFixtures
 
@@ -14,21 +12,15 @@ defmodule Pluteus.SeriesFixtures do
   alias Pluteus.Ingest.Place
   alias Pluteus.Repo
 
-  # §13.2 keeps no position in anything much shorter.
   @half_an_hour 1_800_000
 
   @type placed :: %{work: Ecto.UUID.t(), res: Ecto.UUID.t()}
 
-  @doc """
-  How long each episode is recorded as running.
-  """
+  @doc "How long each episode is recorded as running."
   @spec half_an_hour() :: pos_integer()
   def half_an_hour, do: @half_an_hour
 
-  @doc """
-  Episodes a match file names and numbers, in their order, and the series that gathers
-  them. A name begins with its season and its number: "101 - Pilot.mkv".
-  """
+  @doc "Episodes numbered by a match file, and the series that gathers them."
   @spec series!(String.t(), [String.t(), ...]) :: %{
           series: Ecto.UUID.t(),
           episodes: [placed(), ...]
@@ -57,9 +49,7 @@ defmodule Pluteus.SeriesFixtures do
     %{series: series, episodes: episodes}
   end
 
-  @doc """
-  The moving images in the inbox, placed and normalized, by the order of their paths.
-  """
+  @doc "The moving images in the inbox, placed and normalized, by their paths."
   @spec placed!(String.t()) :: [placed()]
   def placed!(inbox) do
     ids = inbox |> acquire_settled!() |> acquired()
