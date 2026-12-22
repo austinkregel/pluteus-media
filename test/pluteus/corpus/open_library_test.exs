@@ -1,16 +1,5 @@
 defmodule Pluteus.Corpus.OpenLibraryTest do
-  @moduledoc """
-  Open Library's dumps are fetched from the item its latest address redirects to, dated
-  by the name of the file it redirects to, and verified against the SHA-1 the Internet
-  Archive's file list states for each file (spec-05 §5.7).
-
-  Against a real HTTP server on this host laid out as the publisher and the Internet
-  Archive lay out a dump, so the fetch acts on what they state.
-
-  A verified snapshot is imported whole or not at all (spec-05 §5.7, §9.3). Not async:
-  an import exchanges the `open_library` schema itself, which no other test may be
-  reading at the time.
-  """
+  @moduledoc "Open Library dumps: their fetch, their SHA-1 checks, and their import of ISBNs, works and redirects."
 
   use Pluteus.DataCase, async: false
 
@@ -31,8 +20,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
 
     def init(served), do: served
 
-    # Serves whatever path the test put in the agent: a body with the last-modified time
-    # it announces, or a redirect.
     def call(conn, served) do
       case Agent.get(served, &Map.fetch!(&1, conn.request_path)) do
         {:redirect, location} ->
@@ -68,9 +55,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
 
   defp sha1(bytes), do: :sha |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
 
-  # A dump's item under `/download/ol_dump_<date>/`, its file list stating each file's
-  # SHA-1 as the Internet Archive writes it, and the latest address redirecting to its
-  # editions file. `stated` overrides what the list says of a file.
   defp dump(served, origin, date, files, stated \\ %{}) do
     item = "/download/ol_dump_#{date}/"
 
@@ -208,7 +192,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
                  until: System.monotonic_time(:millisecond) - 1
                )
 
-      # The publisher's next dump, published while this one was still arriving.
       dump(served, origin, "2026-11-30", files("2026-11-30"))
 
       assert {:fetched, fetched} = Acquire.fetch_file(snapshot, editions, said)
@@ -255,7 +238,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
       assert %{state: :imported} = imported = OpenLibrary.import_snapshot(snapshot)
       assert Corpus.current(@corpus).id == imported.id
 
-      # An ISBN-10 and the ISBN-13 it is the same as are one row.
       assert rows("edition_isbn") == [
                ["9780107716882", "OL10000008M"],
                ["9780804429573", "OL1000115M"]
@@ -292,9 +274,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
     end
 
     test "a redirect's location is held as the key it names, path or bare, or as written" do
-      # Each form as the October 2026 dump writes one: with its path, bare, an edition
-      # merged into an author, a line of free text with a tab in it, and a key written
-      # with a trailing slash beside the record for the same work without one.
       held!([], [
         redirect("/books/OL1M", "/books/OL2M"),
         redirect("/books/OL3M", "OL4M"),
@@ -304,7 +283,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
         redirect("/works/OL16602671W/", "/works/OL2292321W")
       ])
 
-      # Ordered by the database's collation, which sorts the slash after letters.
       assert rows("redirect") == [
                ["OL16602671W", "OL2292321W"],
                ["OL1M", "OL2M"],
@@ -316,7 +294,6 @@ defmodule Pluteus.Corpus.OpenLibraryTest do
     end
 
     test "an edition the publisher keyed by its Internet Archive item is held by that key" do
-      # One of the three such records in the October 2026 dump, as the publisher wrote it.
       held!([
         edition("ia:lonestar118timbe00wesl", %{
           "isbn_13" => ["9780515108668"],
