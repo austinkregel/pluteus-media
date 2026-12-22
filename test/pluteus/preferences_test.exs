@@ -1,11 +1,5 @@
 defmodule Pluteus.PreferencesTest do
-  @moduledoc """
-  spec-10 §14.5 and §21: a principal's presentation preferences are that principal's and
-  are not household-visible.
-
-  Every public function names the principal whose preferences it answers. A value the
-  registry omits cannot reach a row (§20).
-  """
+  @moduledoc "A principal's own presentation preferences, each within its registry domain."
 
   use Pluteus.DataCase, async: true
 
@@ -32,9 +26,6 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "the database's key check and the registry agree" do
-      # The check is what a caller cannot forget; the registry is what a caller reads.
-      # Either drifting would let a key exist that nothing can validate, or refuse one
-      # the registry offers.
       %{rows: [[definition]]} =
         Repo.query!(
           "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = $1",
@@ -50,11 +41,7 @@ defmodule Pluteus.PreferencesTest do
       assert quoted |> List.flatten() |> Enum.sort() == Registry.keys()
     end
 
-    test "§9.2's seven modes are each hideable, and nothing else is" do
-      # §9.2 fixes the modes, so the key set is closed and a mode without a key would
-      # be one a principal cannot hide. Continue is among them: the
-      # section calls it "the most-used entry point in a household media system", and
-      # a person may still not want it.
+    test "§9.2 seven modes are each hideable, and nothing else is" do
       modes = ~w(continue recently_added people places time sets everything)
 
       for mode <- modes do
@@ -68,11 +55,7 @@ defmodule Pluteus.PreferencesTest do
       assert length(hideable) == length(modes)
     end
 
-    test "caption presentation is adjustable in every property the deployment draws" do
-      # §17.4 requires it "be adjustable by the person, persisted per principal" and
-      # names no property, so these four are the deployment's own seed data. The ground
-      # is the one that carries the contrast: a caption sits over moving picture, so no
-      # floor is meetable by the ink alone.
+    test "§17.4 caption presentation is adjustable in every property the deployment draws" do
       for property <- ~w(caption_face caption_size caption_ground caption_edge) do
         assert property in Registry.keys()
       end
@@ -82,9 +65,7 @@ defmodule Pluteus.PreferencesTest do
       refute Registry.admits?("caption_ground", "transparent")
     end
 
-    test "a language range is admitted, and the reserved value with it" do
-      # spec-01 §7.4's profile carries a language range, matched by [RFC4647] §3.3.1
-      # basic filtering ([spec-10] §6.1). The domain is a grammar, not a list.
+    test "spec-10 §6.1 a language range is admitted, and the reserved value with it" do
       for range <- ~w(en en-GB en-Latn-GB de zh-Hans-CN any) do
         assert Registry.admits?("language", range), "#{range} is a language range"
       end
@@ -94,11 +75,7 @@ defmodule Pluteus.PreferencesTest do
       end
     end
 
-    test "the wildcard range is refused, because it is not the absence of a preference" do
-      # §6.1's basic filtering matches `*` against every tag, so its second clause would
-      # make the tagged names the only candidates and drop the household's own untagged
-      # vocabulary (spec-01 §7.2). spec-01 §7.4 forbids it standing for no preference,
-      # and nothing else would ask for it.
+    test "spec-01 §7.4 the wildcard range is refused, because it is not the absence of a preference" do
       refute Registry.admits?("language", "*")
 
       assert Registry.default("language") == Registry.reserved("language")
@@ -109,9 +86,6 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "A.3.6's nine reading properties are each settable, and nothing else is" do
-      # A.3.6: a reader "MUST be able to set, per principal and persisted, the face, size,
-      # line height, measure, letter and word spacing, alignment, hyphenation and theme of
-      # long-form text". A key each, so the set is closed in the database.
       properties =
         ~w(face size line_height measure letter_spacing word_spacing
            alignment hyphenation theme)
@@ -130,15 +104,11 @@ defmodule Pluteus.PreferencesTest do
       assert Registry.default("reading_alignment") == "start"
       assert Registry.default("reading_hyphenation") == "off"
 
-      # Justification without hyphenation produces rivers, so a reader choosing one is
-      # choosing against A.3.6's default for the other.
       assert Registry.admits?("reading_alignment", "justify")
       assert Registry.admits?("reading_hyphenation", "on")
     end
 
     test "a reading face is one of the families the design language holds" do
-      # The domain is the token file's, not a list of its own: a family added there is one
-      # a reader may be set in, and one removed is not.
       families =
         Tokens.all()
         |> Map.keys()
@@ -151,17 +121,12 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "the reading face defaults to the family the token file gives reading" do
-      # A.3.6 states no default face. The default is the family the token file describes
-      # as reading.
       reading = Registry.default("reading_face")
 
       assert Tokens.fetch!("sys.type.family.#{reading}")["$description"] =~ "Long-form reading"
     end
 
-    test "a dyslexia face is neither a default nor a label" do
-      # A.3.6 permits one among several choices and forbids it being a default or labelled
-      # an accessibility feature: [DYSLEXIA-META] finds no reliable effect over 688
-      # readers. So no value here names a condition.
+    test "A.3.6 a dyslexia face is neither a default nor a label" do
       %{"values" => offered} = Registry.domain("reading_face")
 
       for value <- offered do
@@ -206,7 +171,6 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "nothing here reads across principals" do
-      # Every public function names the principal whose preferences it answers.
       arities = Preferences.__info__(:functions)
 
       assert Enum.sort(arities) == [
@@ -219,9 +183,6 @@ defmodule Pluteus.PreferencesTest do
     end
 
     test "a preference writes no change-feed entry", %{actor: actor} do
-      # §14.5 puts these outside both classes: a preference is not a catalog write, and
-      # the section says in terms that they "are not consumption data". So the table
-      # carries neither trigger, and nothing is pushed to anybody.
       before = Repo.aggregate("catalog_writes", :count)
 
       {:ok, _set} = Preferences.set(actor.id, "contrast", "more")
