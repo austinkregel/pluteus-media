@@ -1,20 +1,5 @@
 defmodule PluteusWeb.Picture do
-  @moduledoc """
-  A picture a surface shows, laid over the glyph that stands for it.
-
-  The glyph is always drawn and the image covers it where the picture is held. Where it
-  is not, the glyph carries A.8.8's marker for the state of its absence, with the words
-  for it read out ([spec-10] §5.3): being made is *not yet examined*, and one a tool
-  tried to make and could not is *attempted, failed*. Each is a different fact, and a box
-  that showed them alike would tell the household something false.
-
-  Where the surface has no picture to show at all, the glyph is drawn alone: a holding
-  with no picture is not missing one.
-
-  The state is the server's, from `PluteusWeb.Pictures`, so the browser is only ever sent
-  for an image that is there. An image that is there and then fails to load is a fault,
-  and the browser's own mark for a broken image is left to say so.
-  """
+  @moduledoc "A picture a surface shows, laid over the glyph that stands for it."
 
   use Phoenix.Component
 
@@ -24,16 +9,16 @@ defmodule PluteusWeb.Picture do
 
   attr :picture, :map,
     default: nil,
-    doc: "what `PluteusWeb.Pictures` says of it, or nil where there is no picture to show"
+    doc: "the picture's state, or nil"
 
   attr :loading, :string, default: "lazy", values: ~w(lazy eager)
   attr :id, :string, default: nil
 
   attr :alt, :string,
     default: "",
-    doc: "what the image shows, where it says more than the name beside it already does"
+    doc: "the image's description"
 
-  slot :inner_block, required: true, doc: "the glyph that stands for the image"
+  slot :inner_block, required: true, doc: "the glyph"
 
   def picture(assigns) do
     ~H"""
@@ -65,12 +50,7 @@ defmodule PluteusWeb.Picture do
 
   defp absent(%{state: {:absent, state}}), do: state
 
-  @doc """
-  The class colour a glyph for a broad class is drawn in.
-
-  Each is a complete literal: a class assembled from a value generates no rule, and the
-  glyph renders colourless with nothing reporting it.
-  """
+  @doc "The class colour a glyph for a broad class is drawn in."
   @spec hue(String.t()) :: String.t()
   def hue("video"), do: "text-class-video"
   def hue("audio"), do: "text-class-audio"
