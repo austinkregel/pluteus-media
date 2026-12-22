@@ -25,9 +25,7 @@
   "placeholder_profile": {
     "name": "image-blur-16", "width": 16, "format": "jpeg", "quality": 40,
     "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
-    "pictured_classes": ["audio"],
-    "for": "the blurred approximation spec-10 5.4 permits as a loading state, computed from the image's own pixels"
-  },
+    "pictured_classes": ["audio"]  },
 
   "assumed_aspect_ratio": {
     "album": 1.0,
@@ -66,9 +64,7 @@
     "format": "jpeg",
     "media_type": "application/zip",
     "compliance_level": 0,
-    "extra_features": ["regionByPct", "sizeByW"],
-    "for": "a scan past the threshold, served under the IIIF Image API grammar rather than as a graded profile"
-  },
+    "extra_features": ["regionByPct", "sizeByW"]  },
 
   "trickplay": {
     "name": "trickplay-320",
@@ -100,18 +96,14 @@
       "classes": ["audio"], "companion_kinds": [],
       "points": 1000, "bits": 8, "channels": 1,
       "media_type": "application/json",
-      "sample_rate": 8000,
-      "for": "what a transport bar draws: a constant few kilobytes for a track or a nine-hour recording"
-    },
+      "sample_rate": 8000    },
     "detail": [
       { "name": "waveform-detail-10", "classes": ["audio"], "companion_kinds": [],
         "points_per_second": 10, "bits": 8, "channels": 1,
-        "media_type": "application/json", "sample_rate": 8000,
-        "for": "inspecting a passage" },
+        "media_type": "application/json", "sample_rate": 8000 },
       { "name": "waveform-detail-100", "classes": ["audio"], "companion_kinds": [],
         "points_per_second": 100, "bits": 8, "channels": 1,
-        "media_type": "application/json", "sample_rate": 8000,
-        "for": "inspecting a single word or transient" }
+        "media_type": "application/json", "sample_rate": 8000 }
     ]
   },
 
@@ -132,12 +124,9 @@
     "classes": ["video"],
     "companion_kinds": ["subtitles"],
     "cue_format": "webvtt",
-    "media_type": "text/vtt; charset=utf-8",
-    "for": "one subtitle track of a video, or a subtitle file held beside it, as a browser reads it"
-  },
+    "media_type": "text/vtt; charset=utf-8"  },
 
   "letter_widths": {
-    "for": "How far each letter advances, in thousandths of the type size, read from Liberation Sans 1.07.4, whose widths are Arial's. Subtitles typeset a letter at a time state no spaces, only where each letter stands, so a gap wider than the letters either side of it accounts for is a space.",
     "widths": {
       "191": "'",
       "222": "ijl",
@@ -164,7 +153,6 @@
   },
 
   "plain_text_page": {
-    "for": "How much of a plain text one page holds. A plain text has no divisions of its own, so it is divided where its paragraphs end into pages of no more than this many characters, and the reader's contents and position count those pages. The figure is this deployment's: about the length of a short chapter.",
     "characters": 20000
   },
 
