@@ -1,27 +1,11 @@
 defmodule PluteusWeb.StoredBytes do
-  @moduledoc """
-  Bytes from primary storage, with a byte range where one is asked for
-  (spec-07 §4.4).
-
-  A single range is honoured with `206 Partial Content`, as a player seeking asks
-  for it; a range beyond the end is `416`. A request naming more than one range is
-  served whole, which HTTP permits and which no player seeking needs otherwise.
-
-  Nothing is transformed here. An asset's bytes are served as stored, a derivative's
-  as generated, and a transcode is spec-08's.
-  """
+  @moduledoc "Serves bytes from primary storage, with byte ranges."
 
   import Plug.Conn
 
   alias Pluteus.Storage
 
-  @doc """
-  Serves what lies at a storage location.
-
-  `content_type` and `etag` are the caller's, because what identifies a version
-  differs by what is being served: an asset's digest is its own, and a derivative's
-  is the digest of the bytes generated.
-  """
+  @doc "Serves what lies at a storage location."
   @spec send_stored(Plug.Conn.t(), String.t(), keyword()) :: Plug.Conn.t()
   def send_stored(conn, location, opts) do
     path = Storage.path(location)
