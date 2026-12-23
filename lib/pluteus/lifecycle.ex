@@ -27,6 +27,7 @@ defmodule Pluteus.Lifecycle do
   alias Pluteus.Catalog.WorkPart
   alias Pluteus.Changes
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Recycling
   alias Pluteus.Lifecycle.Tombstone
@@ -179,7 +180,7 @@ defmodule Pluteus.Lifecycle do
           stage: :purge,
           kind: "bytes_not_removed",
           permanent: false,
-          detail: %{reason: inspect(reason)},
+          detail: FindingWords.cause(reason),
           location: location,
           recorded_at: now,
           inserted_at: now,
