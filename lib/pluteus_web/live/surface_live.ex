@@ -375,7 +375,7 @@ defmodule PluteusWeb.SurfaceLive do
   end
 
   def handle_event("medium-not-started", %{"cause" => "NotAllowedError"}, socket) do
-    {:noreply, assign(socket, :waiting, "Autoplay blocked by this browser")}
+    {:noreply, assign(socket, :waiting, "Autoplay blocked")}
   end
 
   def handle_event("medium-not-started", %{"why" => why}, socket) do
@@ -1127,16 +1127,26 @@ defmodule PluteusWeb.SurfaceLive do
   defp pictured_photograph(borne) do
     held = MapSet.new(Presentation.for_subject(borne), & &1.profile)
 
+    picture =
+      Pictures.of([{:picture, borne}], @viewed_profile)[:picture] ||
+        raise(
+          "#{borne} is looked at as a photograph and its file is not one a picture " <>
+            "can be made from"
+        )
+
     %{
-      picture:
-        Pictures.of([{:picture, borne}], @viewed_profile)[:picture] ||
-          raise(
-            "#{borne} is looked at as a photograph and its file is not one a picture " <>
-              "can be made from"
-          ),
+      picture: picture,
+      failure: failure(picture, borne),
       widths: Enum.filter(Registry.image_profiles(), &MapSet.member?(held, &1["name"]))
     }
   end
+
+  defp failure(%{state: {:absent, "attempted_failed"}}, borne),
+    do:
+      Presentation.failure(borne, [@viewed_profile], 0) ||
+        raise("#{borne} is attempted, failed at #{@viewed_profile} and no finding says why")
+
+  defp failure(_picture, _borne), do: nil
 
   defp pictured(assigns) do
     for key <- [:release_cover, :viewed],
