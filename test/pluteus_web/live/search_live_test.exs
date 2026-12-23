@@ -38,7 +38,7 @@ defmodule PluteusWeb.SearchLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything?#{[q: "rob roy"]}")
 
-      refute html =~ "Searched for"
+      refute html =~ ~s(id="search-standing")
       refute html =~ ~s(id="search-results")
     end
 
@@ -73,6 +73,14 @@ defmodule PluteusWeb.SearchLiveTest do
       {:ok, live, _html} = live(conn, ~p"/search?#{[q: "blue"]}")
 
       assert has_element?(live, ~s(#rail-search[value="blue"]))
+    end
+
+    test "the heading is the term, and its chip removes it by name", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/search?#{[q: "blue"]}")
+
+      assert has_element?(live, "h1#surface-heading", "“blue”")
+      refute has_element?(live, "h1#surface-heading", "Searched for")
+      assert has_element?(live, ~s|#narrowed-term[aria-label="Remove “#{isolated("blue")}”"]|)
     end
 
     test "with nothing typed yet, the surface offers the field rather than a list",
