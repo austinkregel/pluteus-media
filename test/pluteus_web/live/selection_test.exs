@@ -152,7 +152,7 @@ defmodule PluteusWeb.SelectionTest do
       refute has_element?(live, "#selection-same")
 
       select(live, two)
-      assert has_element?(live, "#selection-same", "The same thing…")
+      assert has_element?(live, "#selection-same", "Same thing…")
 
       select(live, three)
       refute has_element?(live, "#selection-same")
@@ -292,7 +292,7 @@ defmodule PluteusWeb.SelectionTest do
       select(live, two)
       live |> element("#selection-date") |> render_click()
 
-      assert has_element?(live, "#selection-date-heading", "When were these 2 made?")
+      assert has_element?(live, "#selection-date-heading", "Date made")
 
       live |> element("#selection-date-panel") |> render_submit(%{"date" => "March 1943"})
       assert has_element?(live, "#selection-date-refused", "Not a date")
@@ -499,8 +499,8 @@ defmodule PluteusWeb.SelectionTest do
                live,
                "#selection-set-#{set}-said",
                "2 in it · #{isolated("Letter to Marie")} and " <>
-                 "#{isolated("Letter in an unrecognised hand")} among them · " <>
-                 "the other goes at the end"
+                 "#{isolated("Letter in an unrecognised hand")} already in it · " <>
+                 "1 added at the end"
              )
 
       assert has_element?(live, "#selection-set-commit", "Add 1 to #{set_name}")
@@ -543,7 +543,7 @@ defmodule PluteusWeb.SelectionTest do
       assert has_element?(
                live,
                "#selection-set-#{set}-said",
-               "1 in it · these go at the end"
+               "1 in it · 2 added at the end"
              )
 
       listed = live |> render() |> listed_order([two.work, three.work])
