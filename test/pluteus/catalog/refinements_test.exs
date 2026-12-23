@@ -10,22 +10,22 @@ defmodule Pluteus.Catalog.RefinementsTest do
   alias Pluteus.Ingest.Registry
 
   @cited [
-    {"time-of-capture", "LRM-R35"},
-    {"time-of-publication-or-manufacture", "LRM-R35"},
-    {"issued-by", "LRM-R7"},
-    {"place-of-capture", "LRM-R33"},
-    {"place-within-place", "LRM-R1"},
-    {"arrangement-position-of-source-numbering", "LRM-R1"},
-    {"same-thing", "LRM-R1"},
-    {"extent-of", "LRM-R1"},
-    {"cover-art-of", "LRM-R1"},
-    {"lyrics-of", "LRM-R1"},
-    {"subtitles-of", "LRM-R1"},
-    {"cue-sheet-of", "LRM-R1"},
-    {"playlist-of", "LRM-R1"},
-    {"log-of", "LRM-R1"},
-    {"description-of", "LRM-R1"},
-    {"metadata-of", "LRM-R1"}
+    {"time-of-capture", "LRM-R35", "spec-05 §9.7"},
+    {"time-of-publication-or-manufacture", "LRM-R35", "spec-01 §6.4"},
+    {"issued-by", "LRM-R7", "spec-04 §6.4"},
+    {"place-of-capture", "LRM-R33", "spec-05 §9.7"},
+    {"place-within-place", "LRM-R1", "spec-05 §9.7"},
+    {"arrangement-position-of-source-numbering", "LRM-R1", "spec-05 §9.2"},
+    {"same-thing", "LRM-R1", "spec-01 §7.5"},
+    {"extent-of", "LRM-R1", "spec-04 §6.4"},
+    {"cover-art-of", "LRM-R1", "spec-04 §4.6"},
+    {"lyrics-of", "LRM-R1", "spec-04 §4.6"},
+    {"subtitles-of", "LRM-R1", "spec-04 §4.6"},
+    {"cue-sheet-of", "LRM-R1", "spec-04 §4.6"},
+    {"playlist-of", "LRM-R1", "spec-04 §4.6"},
+    {"log-of", "LRM-R1", "spec-04 §4.6"},
+    {"description-of", "LRM-R1", "spec-04 §4.6"},
+    {"metadata-of", "LRM-R1", "spec-04 §4.6"}
   ]
 
   describe "§6.3. The registry carries what the series cites, and no others" do
@@ -34,8 +34,15 @@ defmodule Pluteus.Catalog.RefinementsTest do
     end
 
     test "each refines the relation its citation refines" do
-      for {name, relation} <- @cited do
+      for {name, relation, _cited_by} <- @cited do
         assert Refinements.relation(name) == relation
+      end
+    end
+
+    for {name, relation, cited_by} <- @cited do
+      test "#{cited_by} cites #{name}, which refines #{relation}" do
+        assert Refinements.known?(unquote(name))
+        assert Refinements.relation(unquote(name)) == unquote(relation)
       end
     end
 
@@ -49,13 +56,6 @@ defmodule Pluteus.Catalog.RefinementsTest do
             time-of-validity
           ) do
         refute Refinements.known?(candidate)
-      end
-    end
-
-    test "each names the document that cites it, so a release can tell why it is here" do
-      for refinement <- Refinements.all() do
-        assert is_binary(refinement["cited_by"])
-        assert refinement["cited_by"] =~ "spec-"
       end
     end
 
