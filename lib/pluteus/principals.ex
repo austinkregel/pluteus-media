@@ -186,12 +186,15 @@ defmodule Pluteus.Principals do
   def device_for_browser(%Principal{} = principal, claimed, label) do
     case claimed && Repo.get(Device, claimed) do
       nil -> mint_browser(principal, label)
-      device -> credential_for_browser(principal, device)
+      device -> credential_for_browser(principal, device, label)
     end
   end
 
-  defp credential_for_browser(principal, device) do
+  defp credential_for_browser(principal, device, label) do
     case credential_on(principal.id, device.id) do
+      %DeviceCredential{revoked_at: nil, password_digest: nil} ->
+        {:ok, relabelled(device, label)}
+
       %DeviceCredential{revoked_at: nil} ->
         {:ok, device}
 
@@ -204,6 +207,13 @@ defmodule Pluteus.Principals do
 
         {:ok, device}
     end
+  end
+
+  defp relabelled(%Device{label: label} = device, label), do: device
+
+  defp relabelled(device, label) do
+    {:ok, device} = device |> Device.changeset(%{label: label}) |> Repo.update()
+    device
   end
 
   defp mint_browser(principal, label) do
