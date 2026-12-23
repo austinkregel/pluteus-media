@@ -4,21 +4,17 @@ defmodule PluteusWeb.Notices do
   alias Pluteus.Corpus
   alias Pluteus.Design.Faces
   alias Pluteus.Design.Icons
-  alias Pluteus.Design.Schema
   alias Pluteus.Matching.Registry
 
   @heroicons_licence Path.join(Icons.root(), "LICENSE")
-  @dtcg Path.join(Schema.root("2025.10"), "SOURCES.json")
 
   @external_resource @heroicons_licence
-  @external_resource @dtcg
 
   @faces Enum.map(Faces.all(), fn face ->
            %{
              name: face.family,
              version: face.version,
              source: Faces.repository_url(face),
-             vendored: "priv/fonts/#{Faces.file(face)}",
              what:
                "#{String.capitalize(Faces.role_name(face))} · weight and optical-size axes · " <>
                  "Latin subset",
@@ -35,7 +31,6 @@ defmodule PluteusWeb.Notices do
       name: "Heroicons",
       version: Icons.version(),
       source: "https://github.com/tailwindlabs/heroicons",
-      vendored: "priv/icons/heroicons",
       what: "Icons at 16, 20 and 24 pixels",
       licence: File.read!(@heroicons_licence)
     },
@@ -43,21 +38,15 @@ defmodule PluteusWeb.Notices do
       name: "topbar",
       version: "3.0.0",
       source: "http://buunguyen.github.io/topbar",
-      vendored: "assets/vendor/topbar.js",
       what: "Progress bar for live navigation",
-      licence:
-        "MIT License\n\nCopyright (c) 2024 Buu Nguyen\n\n" <>
-          "Full text in the file's header comment"
+      licence: "MIT License\n\nCopyright (c) 2024 Buu Nguyen"
     },
     %{
       name: "Design Tokens Format Module and Resolver Module",
       version: "2025.10",
       source: "https://www.designtokens.org/",
-      vendored: "priv/design/schemas/dtcg/2025.10",
-      what: "JSON Schemas for validating the design tokens",
-      licence:
-        "No licence, copyright or rights statement, in the schema files or at the URLs " <>
-          "in their SOURCES.json"
+      what: nil,
+      licence: "No licence stated"
     }
   ]
 
