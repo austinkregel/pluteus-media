@@ -1,5 +1,5 @@
 defmodule Pluteus.Ingest.Cue do
-  @moduledoc "Reads a cue sheet: its file, the release's title and performer, and where each track starts."
+  @moduledoc "Reads a cue sheet: its files, the release's title and performer, and where each track starts."
 
   @frames_per_second 75
 
@@ -14,6 +14,7 @@ defmodule Pluteus.Ingest.Cue do
         }
   @type t :: %{
           file: String.t() | nil,
+          files: [String.t()],
           title: String.t() | nil,
           performer: String.t() | nil,
           tracks: [track()]
@@ -28,16 +29,17 @@ defmodule Pluteus.Ingest.Cue do
     |> String.split(~r/\r?\n/)
     |> Enum.map(&String.trim/1)
     |> Enum.reduce(
-      %{file: nil, current_file: nil, title: nil, performer: nil, tracks: []},
+      %{file: nil, files: [], current_file: nil, title: nil, performer: nil, tracks: []},
       &line/2
     )
     |> Map.delete(:current_file)
+    |> Map.update!(:files, &Enum.reverse/1)
     |> Map.update!(:tracks, fn tracks -> tracks |> Enum.reverse() |> Enum.map(&started!/1) end)
   end
 
   defp line("FILE " <> rest, sheet) do
     file = quoted(rest, :token)
-    %{sheet | file: sheet.file || file, current_file: file}
+    %{sheet | file: sheet.file || file, files: [file | sheet.files], current_file: file}
   end
 
   defp line("TRACK " <> rest, sheet) do
@@ -54,7 +56,7 @@ defmodule Pluteus.Ingest.Cue do
       title: nil,
       start_ms: nil,
       start_frames: nil,
-      file: sheet.current_file,
+      file: nil,
       type: type,
       pregap_frames: 0
     }
@@ -74,7 +76,13 @@ defmodule Pluteus.Ingest.Cue do
     do: %{sheet | performer: quoted(rest, :line)}
 
   defp line("INDEX 01 " <> time, %{tracks: [track | earlier]} = sheet) do
-    started = %{track | start_ms: milliseconds(time), start_frames: frames(time)}
+    started = %{
+      track
+      | start_ms: milliseconds(time),
+        start_frames: frames(time),
+        file: sheet.current_file
+    }
+
     %{sheet | tracks: [started | earlier]}
   end
 
