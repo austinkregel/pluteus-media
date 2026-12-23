@@ -202,16 +202,18 @@ defmodule PluteusWeb.Settings do
     String.replace(said, ~r/^./, &String.upcase(&1))
   end
 
-  defp said("interface"), do: "Follow"
   defp said("foreign_audio"), do: "Foreign audio"
   defp said(value), do: String.replace(value, ~r/^./, &String.upcase(&1))
 
   defp quantity(value, "percent", _face), do: "#{value} per cent"
-  defp quantity(value, "ratio", _face), do: "#{value} times the size"
-  defp quantity(value, "em", _face), do: "#{value} em"
+  defp quantity(value, "ratio", _face), do: "#{value}"
+
+  defp quantity(value, "em", _face) do
+    if Decimal.equal?(decimal(value), Decimal.new(0)), do: "None", else: "#{value} em"
+  end
 
   defp quantity(value, "ch", face) when is_binary(face) do
     {measure, ""} = Float.parse(value)
-    "#{value} ch · about #{Faces.prose_characters(measure, face)} characters"
+    "About #{Faces.prose_characters(measure, face)} characters"
   end
 end
