@@ -1,6 +1,7 @@
 defmodule Pluteus.Presentation.Text do
   @moduledoc "A publication's words, and where they sit."
 
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Presentation.Registry
   alias Pluteus.Publication
   alias Pluteus.Storage
@@ -14,9 +15,23 @@ defmodule Pluteus.Presentation.Text do
       {:ocr, path} -> some_text(from_ocr(path))
       {:plain, path} -> some_text(from_plain(path))
       {:publication, held} -> some_text(from_publication(held))
-      :none -> {:error, "text_not_extractable", %{class: class}}
+      unread -> not_extractable(unread, class)
     end
   end
+
+  @doc "The byte offset of the first byte of a binary that is not UTF-8."
+  @spec invalid_at(binary()) :: non_neg_integer()
+  def invalid_at(bytes) do
+    case :unicode.characters_to_binary(bytes) do
+      {:error, valid, _rest} -> byte_size(valid)
+      {:incomplete, valid, _rest} -> byte_size(valid)
+    end
+  end
+
+  defp not_extractable(:missing, class),
+    do: {:error, "text_not_extractable", %{class: class, stored_copy: "missing"}}
+
+  defp not_extractable(:none, class), do: {:error, "text_not_extractable", %{class: class}}
 
   @doc "Whether the lines of a reading are set or flowing."
   @spec lines(String.t()) :: :set | :flowing
@@ -45,8 +60,8 @@ defmodule Pluteus.Presentation.Text do
       {:publication, _held} ->
         {:error, "text_has_no_layout", %{reason: "a reflowable publication has no page"}}
 
-      :none ->
-        {:error, "text_not_extractable", %{class: class}}
+      unread ->
+        not_extractable(unread, class)
     end
   end
 
@@ -59,7 +74,7 @@ defmodule Pluteus.Presentation.Text do
       {:plain, path} -> plain_positions(path)
       {:publication, held} -> publication_positions(held)
       {:ocr, _path} -> {:error, "text_has_no_pagination", %{reason: "a scan is one page"}}
-      :none -> {:error, "text_not_extractable", %{class: class}}
+      unread -> not_extractable(unread, class)
     end
   end
 
@@ -68,7 +83,7 @@ defmodule Pluteus.Presentation.Text do
 
     cond do
       not File.exists?(path) ->
-        :none
+        :missing
 
       pdf?(path) ->
         {:pdf, path}
@@ -117,7 +132,7 @@ defmodule Pluteus.Presentation.Text do
         {:error, "publication_entry_missing", %{entry: entry}}
 
       {:error, {:unreadable, entry, refusal}} ->
-        {:error, "publication_unreadable", %{entry: entry, refusal: inspect(refusal)}}
+        {:error, "publication_unreadable", Map.put(FindingWords.cause(refusal), "entry", entry)}
     end
   end
 
@@ -127,7 +142,7 @@ defmodule Pluteus.Presentation.Text do
     if String.valid?(bytes) do
       {:ok, %{text: bytes |> normalise() |> paged(), source: "file"}}
     else
-      {:error, "text_is_not_utf8", %{bytes: byte_size(bytes)}}
+      {:error, "text_is_not_utf8", %{size: byte_size(bytes), invalid_at: invalid_at(bytes)}}
     end
   end
 
@@ -331,12 +346,20 @@ defmodule Pluteus.Presentation.Text do
   end
 
   defp run(command, args) do
-    case System.cmd(command, args, stderr_to_stdout: false, env: [{"OMP_THREAD_LIMIT", "2"}]) do
-      {output, 0} ->
-        {:ok, output}
+    said = Path.join(System.tmp_dir!(), "#{command}-#{System.unique_integer([:positive])}.said")
+    env = [{"OMP_THREAD_LIMIT", "2"}, {"SAID", said}]
 
-      {output, status} ->
-        {:error, "text_reader_failed", %{command: command, status: status, output: output}}
+    try do
+      case System.cmd("sh", ["-c", ~S(exec "$0" "$@" 2>"$SAID"), command | args], env: env) do
+        {output, 0} ->
+          {:ok, output}
+
+        {_output, status} ->
+          detail = %{command: command, status: status, output: File.read!(said)}
+          {:error, "text_reader_failed", detail}
+      end
+    after
+      File.rm(said)
     end
   end
 end
