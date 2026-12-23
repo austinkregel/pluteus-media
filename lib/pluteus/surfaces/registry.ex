@@ -239,6 +239,12 @@ defmodule Pluteus.Surfaces.Registry do
     end
   end
 
+  @doc "What a person calls the channel layout an audio stream is in."
+  @spec channel_layout_name(String.t()) :: String.t()
+  def channel_layout_name(layout) do
+    fetch("channel_layout_names") |> Map.fetch!("of_layout") |> Map.fetch!(layout)
+  end
+
   @doc "Whether a category carries spoken word, where a playback speed is offered."
   @spec spoken_word?(String.t() | nil) :: boolean()
   def spoken_word?(category), do: category in Map.fetch!(fetch("spoken_word"), "categories")
