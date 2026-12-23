@@ -323,7 +323,7 @@ defmodule PluteusWeb.Surfaces.Music do
         <dd :if={@release.held_as != []} class="text-body-md text-on-surface-strong">
           {Enum.join(@release.held_as, ", ")}
           <span :if={@release.held < @release.tracks} class="block text-body-sm text-on-surface-muted">
-            {@release.held} of {@release.tracks} tracks held
+            {@release.held} of {@release.tracks} tracks
           </span>
         </dd>
         <dd :if={@release.held_as == []} class="text-body-md"><.state state="not_held" /></dd>
@@ -356,7 +356,7 @@ defmodule PluteusWeb.Surfaces.Music do
   defp matched(%{identified_by: :candidate} = assigns) do
     ~H"""
     <.link navigate={~p"/findings"} class="underline underline-offset-4">
-      Match awaiting a decision
+      Awaiting a decision
     </.link>
     """
   end
