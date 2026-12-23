@@ -96,10 +96,10 @@ defmodule Pluteus.Browse.Search do
     |> Map.new(fn {work_id, names} -> {work_id, Enum.sort(names)} end)
   end
 
-  @doc "The name a result matched through, or nil when its shown name is one of them."
-  @spec matched_through([String.t()], String.t()) :: String.t() | nil
+  @doc "The name a result matched through, or nil when a name its row shows is one of them."
+  @spec matched_through([String.t()], [String.t()]) :: String.t() | nil
   def matched_through(names, shown) do
-    if shown in names, do: nil, else: List.first(names)
+    if Enum.any?(names, &(&1 in shown)), do: nil, else: List.first(names)
   end
 
   @doc "Results in the order the surface states, with that basis."
