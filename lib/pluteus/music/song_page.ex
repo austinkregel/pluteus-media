@@ -138,7 +138,7 @@ defmodule Pluteus.Music.SongPage do
     end)
   end
 
-  defp person_name(nil, _resolved), do: "a principal with no person"
+  defp person_name(nil, _resolved), do: "No person"
 
   defp person_name(person, resolved),
     do: resolved |> Map.fetch!(person) |> Map.fetch!(:nomen_string)
