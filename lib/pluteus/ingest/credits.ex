@@ -11,6 +11,7 @@ defmodule Pluteus.Ingest.Credits do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.ArtistKey
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.MusicBrainz
   alias Pluteus.Ingest.MusicBrainzArtist
   alias Pluteus.Ingest.Streams
@@ -316,7 +317,12 @@ defmodule Pluteus.Ingest.Credits do
         row |> Ecto.Changeset.change(attempts: attempts) |> Repo.insert_or_update!()
 
         if attempts >= @attempts do
-          finding(musicbrainz_id, "transient_failure_exhausted", false, %{reason: inspect(reason)})
+          finding(
+            musicbrainz_id,
+            "transient_failure_exhausted",
+            false,
+            FindingWords.cause(reason)
+          )
 
           :exhausted
         else
