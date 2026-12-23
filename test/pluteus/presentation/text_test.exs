@@ -146,8 +146,10 @@ defmodule Pluteus.Presentation.TextTest do
     test "plain text has no page, so it has no layout", %{inbox: inbox} do
       [note] = ingest!(inbox, %{"scans/letters/note.txt" => "Dear Ada\n"})
 
-      assert {:error, "text_has_no_layout", _detail} =
+      assert {:error, "text_has_no_layout", detail} =
                Generate.run(manifestation_of(note), "text-word-positions")
+
+      assert detail == %{}
     end
   end
 
@@ -183,11 +185,10 @@ defmodule Pluteus.Presentation.TextTest do
                {:refused, :profile_does_not_apply}
     end
 
-    test "asked of a scan directly, the reader still names why it cannot" do
+    test "asked of a scan directly, the reader refuses it as having no pagination" do
       location = StorageFixtures.stored!("scan.png", words_on_paper())
 
-      assert {:error, "text_has_no_pagination", _detail} =
-               Text.position_list(location, :image)
+      assert Text.position_list(location, :image) == {:error, "text_has_no_pagination", %{}}
     end
   end
 
