@@ -246,7 +246,7 @@ defmodule PluteusWeb.SelectionBar do
     ~H"""
     <section
       id={@id}
-      aria-label="What to do with the selected"
+      aria-label="Selected"
       class="flex flex-col gap-2 max-md:sticky max-md:bottom-2 max-md:order-last max-md:z-10"
     >
       <div class={[
@@ -278,7 +278,7 @@ defmodule PluteusWeb.SelectionBar do
             phx-target={@myself}
             variant="subtle"
           >
-            <.icon name="hero-square-2-stack" /> The same thing…
+            <.icon name="hero-square-2-stack" /> Same thing…
           </.button>
           <.button
             type="button"
@@ -442,7 +442,7 @@ defmodule PluteusWeb.SelectionBar do
         id="selection-maker-chosen"
         phx-click="maker-unpick"
         phx-target={@myself}
-        aria-label={"Take #{Words.isolated(@chosen.name)} off"}
+        aria-label={"Remove #{Words.isolated(@chosen.name)}"}
         class={[
           "flex min-h-target-touch items-center gap-2 self-start rounded-sm py-0 ps-4 pe-3",
           "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
@@ -556,7 +556,7 @@ defmodule PluteusWeb.SelectionBar do
 
   defp names_said(names), do: names |> Enum.map(&Words.isolated/1) |> Words.listed()
 
-  defp recorded(nil), do: "a principal with no person"
+  defp recorded(nil), do: "No person"
   defp recorded(name), do: Words.isolated(name)
 
   defp date_panel(assigns) do
@@ -577,9 +577,7 @@ defmodule PluteusWeb.SelectionBar do
       class={panel_class()}
     >
       <h2 id="selection-date-heading" class="text-title-md font-medium text-on-surface-strong">
-        <label for="selection-date-field">
-          {if @count == 1, do: "When was this made?", else: "When were these #{@count} made?"}
-        </label>
+        <label for="selection-date-field">Date made</label>
       </h2>
       <div class="flex max-w-[30rem] flex-col gap-1">
         <input
@@ -646,7 +644,7 @@ defmodule PluteusWeb.SelectionBar do
       class={panel_class()}
     >
       <h2 id="selection-set-heading" class="text-title-md font-medium text-on-surface-strong">
-        Which set?
+        Set
       </h2>
       <fieldset aria-labelledby="selection-set-heading" class="flex min-w-0 flex-col gap-1">
         <.choice
@@ -663,11 +661,11 @@ defmodule PluteusWeb.SelectionBar do
           name="set"
           value="new"
           checked={@set == "new"}
-          label="A new set"
+          label="New set"
         >
           <div class="flex max-w-[30rem] flex-col gap-1">
             <label for="selection-set-name" class="text-body-sm text-on-surface-muted">
-              Its name
+              Name
             </label>
             <input
               id="selection-set-name"
@@ -712,17 +710,14 @@ defmodule PluteusWeb.SelectionBar do
     now = "#{length(set.members)} in it"
 
     case {held, length(selected) - length(held)} do
-      {[], _going} ->
-        "#{now} · these go at the end"
+      {[], going} ->
+        "#{now} · #{going} added at the end"
 
       {_held, 0} ->
-        "#{now} · these among them"
-
-      {held, 1} ->
-        "#{now} · #{named(held, names)} among them · the other goes at the end"
+        "#{now} · all already in it"
 
       {held, going} ->
-        "#{now} · #{named(held, names)} among them · the other #{going} go at the end"
+        "#{now} · #{named(held, names)} already in it · #{going} added at the end"
     end
   end
 
