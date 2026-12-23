@@ -1,13 +1,6 @@
 defmodule Pluteus.Repo.Migrations.AddNomenProvenance do
   use Ecto.Migration
 
-  # §7.5 separates shipped data from what the household adds, and the separation
-  # has to be recorded per row: an upgrade replaces the entire seed set, and
-  # anything not marked as shipped must survive that untouched.
-  #
-  # `automatic` is the third case §7.5 names — a name obtained by matching
-  # against an external source. It ranks below a person's correction so that
-  # re-running a match cannot overwrite one.
   @provenances ~w(seeded automatic local)
 
   def change do
