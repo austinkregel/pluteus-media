@@ -10,6 +10,7 @@ defmodule Pluteus.Assets do
   alias Pluteus.Catalog.Reconstruction
   alias Pluteus.Catalog.Verification
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Jobs.Repo, as: JobsRepo
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
@@ -67,17 +68,18 @@ defmodule Pluteus.Assets do
     |> Repo.transaction()
   end
 
-  @doc "Records one verification attempt, successful or not."
-  @spec record_verification(Ecto.UUID.t(), atom(), DateTime.t()) ::
+  @doc "Records one verification attempt, successful or not, with the file error that stopped a read."
+  @spec record_verification(Ecto.UUID.t(), atom(), DateTime.t(), String.t() | nil) ::
           {:ok, map()} | {:error, atom(), term(), map()}
-  def record_verification(asset_id, outcome, occurred_at \\ DateTime.utc_now()) do
+  def record_verification(asset_id, outcome, occurred_at \\ DateTime.utc_now(), reason \\ nil) do
     Multi.new()
     |> Multi.insert(
       :verification,
       Verification.changeset(%Verification{}, %{
         asset_id: asset_id,
         outcome: outcome,
-        occurred_at: occurred_at
+        occurred_at: occurred_at,
+        reason: reason
       })
     )
     |> Multi.run(:asset, fn repo, _changes ->
@@ -109,29 +111,36 @@ defmodule Pluteus.Assets do
 
     if Storage.library?(asset.location),
       do: verify_in_library(asset, Repo.get!(Acquisition, asset.id), now),
-      else: record_verification(asset_id, read_against_digest(asset), now)
+      else: recorded(asset_id, read_against_digest(asset), now)
   end
 
   defp verify_in_library(asset, recorded, now) do
     with :as_recorded <- as_recorded(asset.location, recorded),
          outcome = read_against_digest(asset),
          :as_recorded <- as_recorded(asset.location, recorded) do
-      record_verification(asset.id, outcome, now)
+      recorded(asset.id, outcome, now)
     else
-      :unreadable -> record_verification(asset.id, :unreadable, now)
+      {:unreadable, _error} = unreadable -> recorded(asset.id, unreadable, now)
       {:not_checked, _why} = not_checked -> not_checked
     end
   end
 
+  defp recorded(asset_id, {:unreadable, error}, now) do
+    %{"error" => said} = FindingWords.cause(error)
+    record_verification(asset_id, :unreadable, now, said)
+  end
+
+  defp recorded(asset_id, outcome, now), do: record_verification(asset_id, outcome, now)
+
   @doc "Whether the file at a library location is still the one its acquisition records."
   @spec as_recorded(String.t(), Acquisition.t()) ::
-          :as_recorded | {:not_checked, :replaced | :gone} | :unreadable
+          :as_recorded | {:not_checked, :replaced | :gone} | {:unreadable, File.posix()}
   def as_recorded(location, %Acquisition{size: size, mtime: mtime}) do
     case Storage.stat(location) do
       {:ok, %{size: ^size, mtime: ^mtime}} -> :as_recorded
       {:ok, _changed} -> {:not_checked, :replaced}
       {:error, :enoent} -> {:not_checked, :gone}
-      {:error, _reason} -> :unreadable
+      {:error, error} -> {:unreadable, error}
     end
   end
 
@@ -141,7 +150,7 @@ defmodule Pluteus.Assets do
     case Storage.digest(asset.location, algorithm!(asset.digest_algorithm)) do
       {:ok, ^expected} -> :verified
       {:ok, _other} -> :mismatched
-      {:error, _reason} -> :unreadable
+      {:error, error} -> {:unreadable, error}
     end
   end
 
@@ -158,6 +167,7 @@ defmodule Pluteus.Assets do
             asset_id: Ecto.UUID.t(),
             outcome: :mismatched | :unreadable,
             occurred_at: DateTime.t(),
+            reason: String.t() | nil,
             location: String.t(),
             digital_item_id: Ecto.UUID.t()
           }
@@ -172,6 +182,7 @@ defmodule Pluteus.Assets do
         asset_id: v.asset_id,
         outcome: v.outcome,
         occurred_at: v.occurred_at,
+        reason: v.reason,
         location: a.location,
         digital_item_id: a.digital_item_id
       }
