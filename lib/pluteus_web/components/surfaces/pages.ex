@@ -8,7 +8,6 @@ defmodule PluteusWeb.Surfaces.Pages do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.FindingFacts
   alias PluteusWeb.Surfaces.Medium
-  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :category, :string, required: true
@@ -25,7 +24,6 @@ defmodule PluteusWeb.Surfaces.Pages do
 
       <.turnable
         shown={@shown}
-        name={@name}
         borne={@borne}
         page={@page}
         pages={@pages}
@@ -36,7 +34,6 @@ defmodule PluteusWeb.Surfaces.Pages do
   end
 
   attr :shown, :any, required: true
-  attr :name, :string, required: true
   attr :borne, :any, required: true
   attr :page, :integer, required: true
   attr :pages, :any, required: true
@@ -46,7 +43,7 @@ defmodule PluteusWeb.Surfaces.Pages do
     ~H"""
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex flex-1 items-start justify-center overflow-y-auto p-4 sm:p-6">
-        <.page shown={@shown} name={@name} borne={@borne} page={@page} reserved={@reserved} />
+        <.page shown={@shown} borne={@borne} page={@page} reserved={@reserved} />
       </div>
 
       <.position page={@page} pages={@pages} />
@@ -69,7 +66,6 @@ defmodule PluteusWeb.Surfaces.Pages do
   defp nothing(_borne, 0), do: "No pages"
 
   attr :shown, :any, required: true
-  attr :name, :string, required: true
   attr :borne, :any, required: true
   attr :page, :integer, required: true
   attr :reserved, :any, required: true
@@ -83,7 +79,7 @@ defmodule PluteusWeb.Surfaces.Pages do
       src={~p"/manifestations/#{@borne}/presentation/#{@widest.profile}/#{@page}"}
       srcset={srcset(@borne, @page, @shown)}
       sizes="(min-width: 48rem) 48rem, 100vw"
-      alt={"Page #{@page + 1} of #{Words.isolated(@name)}"}
+      alt={"Page #{@page + 1}"}
       style={@reserved && "aspect-ratio: #{@reserved}"}
       class={[
         "h-auto w-full max-w-[48rem] rounded-md object-contain",
@@ -190,7 +186,7 @@ defmodule PluteusWeb.Surfaces.Pages do
           <span>Previous page</span>
         </.button>
 
-        <label for="page-at" class="sr-only">Position in the issue</label>
+        <label for="page-at" class="sr-only">Position</label>
         <input
           type="range"
           id="page-at"
