@@ -119,12 +119,38 @@ defmodule Pluteus.Ingest.FindingWordsTest do
         {500, %{"detail" => "said"}},
         {500, "said"},
         {:unexpected, 500, %{}},
-        {:malformed, :gps_latitude}
+        {:malformed, :gps_status},
+        {:truncated, :jpeg_segment},
+        {:unsupported_version, 5},
+        {:unsupported, "compressed tag"},
+        {:not_announced, "location"},
+        {:failed_connect, [{:to_address, {~c"musicbrainz.org", 443}}, {:inet, [:inet], :nxdomain}]}
       ]
 
       for cause <- causes do
         assert Map.keys(FindingWords.cause(cause)) -- listed == [], "#{inspect(cause)}"
       end
+    end
+
+    test "a tag part that could not be read is recorded by the part the registry names" do
+      assert FindingWords.cause({:malformed, :gps_status}) == %{"malformed_part" => "gps_status"}
+      assert FindingWords.cause({:truncated, :jpeg_segment}) == %{"truncated_part" => "jpeg_segment"}
+      assert FindingWords.cause({:truncated, :frame}) == %{"truncated_part" => "frame"}
+    end
+
+    test "a tag part the registry does not name is refused, not spelled from its atom" do
+      assert_raise KeyError, fn -> FindingWords.cause({:malformed, :gps_latitude}) end
+    end
+
+    test "a refusal the registry does not name is refused, not spelled from its atom" do
+      assert_raise KeyError, fn -> FindingWords.cause(:nobody_has_named_this) end
+    end
+
+    test "a connection that failed names its host and the error" do
+      assert FindingWords.cause(
+               {:failed_connect,
+                [{:to_address, {~c"musicbrainz.org", 443}}, {:inet, [:inet], :econnrefused}]}
+             ) == %{"host" => "musicbrainz.org:443", "error" => "connection refused"}
     end
   end
 
