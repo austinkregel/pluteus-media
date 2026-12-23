@@ -201,7 +201,7 @@ defmodule PluteusWeb.PresentationTest do
       html = interface(conn, "/manifestations/#{manifestation}?xywh=percent:10,20,30,40")
 
       assert html =~ ~s(aria-hidden="true")
-      assert html =~ "part of the picture"
+      assert html =~ "Part of the picture"
     end
 
     test "a picture with no region carries no outline", %{conn: conn, inbox: inbox} do
