@@ -312,6 +312,99 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#{facts} dt", "bytes")
     end
 
+    test "a holding two findings affect is listed once, with each finding's facts beneath it",
+         %{conn: conn} do
+      {:ok, tool} = Pluteus.Annotations.record_tool_version("measures", "1")
+
+      {:ok, %{work: work, manifestation: measured}} =
+        Catalog.create_work(%{nomen_string: "Dolphin Dance", provenance: :automatic})
+
+      for detail <- [%{"output" => "no samples decoded"}, %{"samples" => 0}] do
+        Ingest.record_finding(%{
+          stage: :analyse,
+          kind: "analysis_failed",
+          permanent: true,
+          detail: detail,
+          input_id: measured.id,
+          tool_version_id: tool.id
+        })
+      end
+
+      {:ok, live, html} = live(conn, ~p"/findings")
+      card = "#group-analyse-analysis_failed"
+
+      assert html =~ "2 findings"
+
+      for listed <- ["#{card} dd", "#records-analyse-analysis_failed"] do
+        assert links(live, ~s|#{listed} a[href^="/works/#{work.id}"]|) == 1
+      end
+
+      assert has_element?(live, "#records-analyse-analysis_failed dd", "no samples decoded")
+      assert has_element?(live, "#records-analyse-analysis_failed dt", "Samples")
+
+      for finding <- Ingest.open_findings() do
+        assert has_element?(live, "#records-analyse-analysis_failed #clear-#{finding.id}")
+      end
+    end
+
+    test "the count past the first five holdings is a count of the holdings left, not their lines",
+         %{conn: conn} do
+      for number <- 1..7 do
+        Ingest.record_finding(%{
+          stage: :acquire,
+          kind: "library_file_unreadable",
+          permanent: false,
+          detail: Ingest.FindingWords.cause(:eacces),
+          location: "library:music:An Artist/An Album/0#{number}.flac"
+        })
+      end
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(live, "#group-acquire-library_file_unreadable-rest summary", "2 more")
+    end
+
+    test "a place another episode holds is said as its season and episode", %{conn: conn} do
+      {:ok, %{work: series, manifestation: arranged}} =
+        Catalog.create_work(%{nomen_string: "King of the Hill", provenance: :automatic})
+
+      {:ok, _} =
+        Catalog.categorize(series.id, Place.category_scheme(), "television_series", :automatic)
+
+      Ingest.record_finding(%{
+        stage: :place,
+        kind: "position_taken",
+        permanent: true,
+        detail: %{"serial_manifestation_id" => arranged.id, "position" => 14_008},
+        location: "a6/89/#{Ecto.UUID.generate()}"
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      facts = "#group-place-position_taken [data-facts]"
+
+      assert has_element?(live, "#{facts} dt", "Place")
+      assert has_element?(live, "#{facts} dd", "Season 14, episode 8")
+      refute has_element?(live, facts, "14,008")
+    end
+
+    test "a file of an undecided kind says its format and media by name", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :identify,
+        kind: "category_undecided",
+        permanent: false,
+        detail: %{"format" => "x-fmt/391", "media_class" => "image"},
+        location: "library:music:An Artist/An Album/Scan/Back.jpg"
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      facts = "#group-identify-category_undecided [data-facts]"
+
+      assert has_element?(live, "#{facts} dd", "JPEG")
+      assert has_element?(live, "#{facts} dd", "Picture")
+      refute has_element?(live, facts, "x-fmt/391")
+      refute has_element?(live, "#{facts} dd", ~r/^\s*image\s*$/)
+    end
+
     test "a group's findings are cleared together", %{conn: conn} do
       recorded("text_is_not_utf8")
       recorded("text_is_not_utf8")
@@ -432,12 +525,8 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       assert html =~ "1 damaged file"
       assert has_element?(live, "#damaged-mismatched-title", "Changed since it arrived")
-
-      assert has_element?(
-               live,
-               "#damaged-mismatched-happened",
-               "Bytes differ from those recorded on arrival"
-             )
+      refute has_element?(live, "#damaged-mismatched-happened")
+      refute has_element?(live, "#damaged-file-#{changed.asset}-reason")
 
       assert has_element?(
                live,
@@ -452,7 +541,8 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#unverified")
     end
 
-    test "a file that could not be read is a card of its own", %{conn: conn} do
+    test "a file that could not be read is a card of its own, with the file error that stopped the read",
+         %{conn: conn} do
       gone = held!("A letter whose file is gone")
       location = Pluteus.Repo.get!(Pluteus.Catalog.Asset, gone.asset).location
       :ok = Pluteus.Storage.delete(location)
@@ -461,6 +551,15 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, _html} = live(conn, ~p"/findings")
 
       assert has_element?(live, "#damaged-unreadable-title", "Could not be read")
+      assert has_element?(live, "#damaged-file-#{gone.asset}-reason dt", "Error")
+
+      assert has_element?(
+               live,
+               "#damaged-file-#{gone.asset}-reason dd",
+               "no such file or directory"
+             )
+
+      refute has_element?(live, "#damaged-unreadable", "enoent")
 
       assert has_element?(
                live,
@@ -495,8 +594,10 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(
                live,
                "#damaged-rewritten-happened",
-               "size and modification time unchanged"
+               "Size and modification time unchanged"
              )
+
+      refute has_element?(live, "#damaged-rewritten-happened", "Bytes differ")
 
       assert has_element?(live, "#damaged-rewritten-remedy", "a new modification time")
 
@@ -576,6 +677,10 @@ defmodule PluteusWeb.FindingsLiveTest do
   end
 
   defp days_ago(now, days), do: DateTime.add(now, -days * 86_400, :second)
+
+  defp links(live, selector) do
+    live |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector) |> Enum.count()
+  end
 
   defp arrived!(%{asset: asset} = held, days) do
     {1, _} =
