@@ -83,10 +83,7 @@ defmodule Pluteus.Ingest.Place do
       due
       |> Enum.reject(&(&1.root in Enum.map(unmounted, fn root -> root.name end)))
       |> Enum.filter(&settled?(inbox, &1))
-      |> Enum.map(fn acquisition ->
-        {acquisition.id,
-         Ingest.isolated(:place, %{acquisition_id: acquisition.id}, fn -> place(acquisition) end)}
-      end)
+      |> Enum.map(&{&1.id, place(&1)})
 
     Enum.each(unmounted, &Library.ensure_mounted!/1)
     outcomes
