@@ -971,8 +971,8 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert [finding] = Ingest.findings_for_acquisition(id)
       assert finding.kind == "container_document_unreadable"
       assert finding.detail["entry"] == "ComicInfo.xml"
-      assert finding.detail["reason"] =~ "file:///etc/passwd"
-      refute finding.detail["reason"] =~ "root:"
+      assert finding.detail["names_outside"] == ["file:///etc/passwd"]
+      refute inspect(finding.detail) =~ "root:"
     end
   end
 
