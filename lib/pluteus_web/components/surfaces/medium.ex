@@ -365,7 +365,7 @@ defmodule PluteusWeb.Surfaces.Medium do
 
   defp seconds(milliseconds), do: div(milliseconds, 1000)
 
-  defp spoken(position, nil), do: "#{in_words(position)}, of a length not recorded"
+  defp spoken(position, nil), do: "#{in_words(position)}, length not recorded"
   defp spoken(position, extent), do: "#{in_words(position)} of #{in_words(extent)}"
 
   defp control do
