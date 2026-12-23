@@ -72,6 +72,8 @@
     {"keys": ["stopped"], "label": "Reason", "as": "term"},
     {"keys": ["timed_out_after_ms"], "label": "Timed out after", "as": "milliseconds"},
     {"keys": ["larger_than"], "label": "Larger than", "as": "bytes"},
+    {"keys": ["expected_bytes"], "label": "Expected", "as": "bytes"},
+    {"keys": ["got_bytes"], "label": "Received", "as": "bytes"},
     {"keys": ["more_entries_than"], "label": "More entries than"},
     {"keys": ["line"], "label": "Line"},
     {"keys": ["names_outside"], "label": "External references"},
