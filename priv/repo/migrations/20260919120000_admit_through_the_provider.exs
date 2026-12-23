@@ -1,9 +1,6 @@
 defmodule Pluteus.Repo.Migrations.AdmitThroughTheProvider do
   use Ecto.Migration
 
-  # spec-06 §6.1. Membership is the identity provider's decision: a person the
-  # provider lets through is a member. What remains to distinguish in the
-  # deployment is who administers it, and the deployment acting on itself.
   @roles ~w(system administrator member)
   @roles_with_guest @roles ++ ["guest"]
 
