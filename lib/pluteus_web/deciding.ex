@@ -186,7 +186,7 @@ defmodule PluteusWeb.Deciding do
         aria-labelledby={"what-#{@card.id}"}
       >
         <h3 id={"what-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-          What are they?
+          Decision
         </h3>
 
         <.choice
@@ -207,10 +207,6 @@ defmodule PluteusWeb.Deciding do
           label="Not the same"
           said="Separates the two again."
         />
-
-        <p :if={@refused?} id={"refused-#{@card.id}"} class="text-body-sm text-on-surface-muted">
-          {@level.refused}
-        </p>
       </fieldset>
 
       <div :if={!@decided?} class="flex min-w-0 flex-col gap-2">
@@ -242,7 +238,7 @@ defmodule PluteusWeb.Deciding do
           aria-labelledby={"name-#{@card.id}"}
         >
           <h3 id={"name-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-            The {@card.words.noun} is called
+            Name kept
           </h3>
 
           <.choice
@@ -263,6 +259,7 @@ defmodule PluteusWeb.Deciding do
             disabled={@refused? or is_nil(@deciding.level)}
             aria-describedby={
               cond do
+                @refused? and @decided? -> "level-#{@card.id}-same_agent-said"
                 @refused? -> "refused-#{@card.id}"
                 is_nil(@deciding.level) -> "decide-why-#{@card.id}"
                 true -> nil
@@ -294,7 +291,7 @@ defmodule PluteusWeb.Deciding do
         </p>
 
         <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} · what it empties stays {Pairs.window_days()} days in the recycle bin
+          {recorded_against(@principal_name)} · anything emptied stays {Pairs.window_days()} days in the recycle bin
         </p>
       </div>
     </form>
@@ -318,7 +315,7 @@ defmodule PluteusWeb.Deciding do
 
       <fieldset class="flex min-w-0 flex-col gap-1" aria-labelledby={"what-#{@card.id}"}>
         <h3 id={"what-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-          What are they?
+          Decision
         </h3>
 
         <.choice
@@ -350,7 +347,7 @@ defmodule PluteusWeb.Deciding do
           aria-labelledby={"name-#{@card.id}"}
         >
           <h3 id={"name-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-            The {@card.words.nouns.work} is called
+            Name kept
           </h3>
 
           <.choice
@@ -360,7 +357,7 @@ defmodule PluteusWeb.Deciding do
             value={half.id}
             checked={@deciding.kept == half.id}
             label={half.name}
-            said={"As #{half.label} names it"}
+            said={if half.label != Words.isolated(half.name), do: half.label}
           />
         </fieldset>
 
@@ -396,7 +393,7 @@ defmodule PluteusWeb.Deciding do
         </p>
 
         <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} · what it empties stays {Pairs.window_days()} days in the recycle bin
+          {recorded_against(@principal_name)} · anything emptied stays {Pairs.window_days()} days in the recycle bin
         </p>
       </div>
     </form>
@@ -412,7 +409,7 @@ defmodule PluteusWeb.Deciding do
     "Decide: " <> Words.lowercased(label)
   end
 
-  defp recorded_against(nil), do: "Recorded against a principal with no person"
+  defp recorded_against(nil), do: "Recorded against No person"
 
   defp recorded_against(name) when is_binary(name),
     do: "Recorded against #{Words.isolated(name)}"
