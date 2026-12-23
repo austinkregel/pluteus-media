@@ -21,33 +21,33 @@ defmodule Pluteus.Browse.UnfinishedTest do
     test "it carries no count, whatever the catalogue holds", %{ada: ada} do
       for _each <- 1..4, do: work()
 
-      assert %{count: nil} = door(ada, "nothing_you_have_looked_at")
+      assert %{count: nil} = door(ada, "not_looked_at")
     end
 
     test "it is open where this principal has looked at nothing", %{ada: ada} do
       work()
 
-      assert %{any?: true} = door(ada, "nothing_you_have_looked_at")
+      assert %{any?: true} = door(ada, "not_looked_at")
     end
 
     test "it closes once this principal has looked at everything", %{ada: ada} do
       looked_at(ada, work())
 
-      assert %{any?: false} = door(ada, "nothing_you_have_looked_at")
+      assert %{any?: false} = door(ada, "not_looked_at")
     end
 
     test "another principal's looking does not close it", %{ada: ada, bob: bob} do
       looked_at(bob, work())
 
-      assert %{any?: true} = door(ada, "nothing_you_have_looked_at")
+      assert %{any?: true} = door(ada, "not_looked_at")
     end
 
     test "one principal's looking does not open or close another's", %{ada: ada, bob: bob} do
       held = work()
       looked_at(ada, held)
 
-      assert %{any?: false} = door(ada, "nothing_you_have_looked_at")
-      assert %{any?: true} = door(bob, "nothing_you_have_looked_at")
+      assert %{any?: false} = door(ada, "not_looked_at")
+      assert %{any?: true} = door(bob, "not_looked_at")
     end
   end
 
@@ -123,7 +123,7 @@ defmodule Pluteus.Browse.UnfinishedTest do
       assert [_looking, _unverified, _undated, _unkinded, _undecided] = doors
 
       for door <- doors do
-        if door.bucket == "nothing_you_have_looked_at",
+        if door.bucket == "not_looked_at",
           do: assert(door.count == nil),
           else: assert(is_integer(door.count))
       end
