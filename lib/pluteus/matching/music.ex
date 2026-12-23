@@ -57,12 +57,7 @@ defmodule Pluteus.Matching.Music do
 
     due
     |> Enum.reverse()
-    |> Enum.map(fn {holding, missing} ->
-      {holding.asset_id,
-       Ingest.isolated(:match, %{acquisition_id: holding.asset_id}, fn ->
-         key(holding, missing)
-       end)}
-    end)
+    |> Enum.map(fn {holding, missing} -> {holding.asset_id, key(holding, missing)} end)
   end
 
   defp swap({scheme, res}), do: {res, scheme}
@@ -229,12 +224,7 @@ defmodule Pluteus.Matching.Music do
             order_by: m.id,
             limit: ^limit
         )
-        |> Enum.map(fn record ->
-          {record.id,
-           Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn ->
-             resolve(record, snapshot.stated_on)
-           end)}
-        end)
+        |> Enum.map(&{&1.id, resolve(&1, snapshot.stated_on)})
     end
   end
 
