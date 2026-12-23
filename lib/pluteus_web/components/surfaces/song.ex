@@ -249,7 +249,9 @@ defmodule PluteusWeb.Surfaces.Song do
       >
         <.icon name="hero-question-mark-circle-mini" class="mt-0.5 shrink-0" />
         <span>
-          {length(@page.selection.tied)} {@icon.counted} alike · {where(@page.playing)} plays
+          {length(@page.selection.tied)} {@icon.counted} · no recorded difference · {where(
+            @page.playing
+          )} plays
         </span>
       </p>
       <div class="flex flex-wrap gap-2">
@@ -331,8 +333,7 @@ defmodule PluteusWeb.Surfaces.Song do
         id="song-kind-value"
         class="inline-flex items-center gap-2 text-body-md text-on-surface-strong"
       >
-        <.icon name="state-not-yet-examined-micro" class="shrink-0 text-on-surface-muted" />
-        Not said
+        <.icon name="state-not-yet-examined-micro" class="shrink-0 text-on-surface-muted" /> Not said
       </span>
       <span :if={@playing.said} class="text-caption text-on-surface-muted">
         Said by <bdi>{@playing.said.by}</bdi> on {day(@playing.said.at)}
