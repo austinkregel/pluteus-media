@@ -44,11 +44,7 @@ defmodule PluteusWeb.SameAgentTest do
 
       assert has_element?(live, "#agent-same[aria-expanded=true]")
 
-      assert has_element?(
-               live,
-               "label[for=same-agent-find]",
-               "Same artist as Coheed and Cambria"
-             )
+      assert has_element?(live, "label[for=same-agent-find]", "Same artist as Coheed and Cambria")
 
       live |> form("#same-agent-form", %{"typed" => "Coheed"}) |> render_change()
 
