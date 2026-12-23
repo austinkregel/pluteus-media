@@ -249,6 +249,11 @@ defmodule Pluteus.Presentation.TextTest do
                Text.extracted("nowhere/at/all", :audio)
     end
 
+    test "text that is not UTF-8 is placed at its first invalid byte" do
+      assert Text.invalid_at(<<"abc", 0xFF, "def">>) == 3
+      assert Text.invalid_at(<<"ab", 0xE2, 0x82>>) == 2
+    end
+
     test "text that is not UTF-8 is refused rather than mangled", %{inbox: inbox} do
       [note] = ingest!(inbox, %{"scans/letters/note.txt" => "a note\n"})
       location = Normalize.master_of(Repo.get!(DigitalItem, note.digital_item_id).id).location
