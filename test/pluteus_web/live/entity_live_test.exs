@@ -84,6 +84,36 @@ defmodule PluteusWeb.EntityLiveTest do
     end
   end
 
+  describe "§8.4 band 2. The primary action is said by what the holding is" do
+    test "a release's page offers Play, leading to where it plays", %{conn: conn, album: album} do
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{album}")
+
+      assert has_element?(live, ~s|#entity-primary-action[href="/works/#{album}/play"]|, "Play")
+    end
+
+    test "a film's page offers Play", %{conn: conn} do
+      film = a_work_of("Elevator to the Gallows", "film")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{film}")
+
+      assert has_element?(live, ~s|#entity-primary-action[href="/works/#{film}/play"]|, "Play")
+    end
+
+    test "a document's page offers Open", %{conn: conn} do
+      document = a_work_of("Letters home", "document")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{document}")
+
+      assert has_element?(
+               live,
+               ~s|#entity-primary-action[href="/works/#{document}/read"]|,
+               "Open"
+             )
+
+      refute has_element?(live, "#entity-primary-action", "Play")
+    end
+  end
+
   describe "§8.4. Every res the page relates to is linked at the address it has" do
     test "an album links to the artist it credits", %{conn: conn, album: album} do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
@@ -349,7 +379,8 @@ defmodule PluteusWeb.EntityLiveTest do
 
       assert body =~ ~s|id="entity-members"|
       assert body =~ "Episodes"
-      assert body =~ "2 episodes held, in arrangement order"
+      assert body =~ "2 of 2 episodes held"
+      refute body =~ "in arrangement order"
       assert body =~ "101 - Pilot"
       assert body =~ "102 - Square Peg"
     end
@@ -361,7 +392,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       body = conn |> as_a_person(~p"/works/#{series}") |> html_response(200)
 
-      assert body =~ "1 episode held, in arrangement order"
+      assert body =~ "1 of 2 episodes held"
       assert body =~ ~s|id="member-#{absent}"|
       assert body =~ "Not held"
       assert body =~ "Square Peg"
@@ -393,7 +424,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
       refute has_element?(live, "#entity-members", "2003")
 
-      assert has_element?(live, "#entity-season-none", "In no season")
+      assert has_element?(live, "#entity-season-none", "No season")
       assert has_element?(live, ~s|[aria-labelledby="entity-season-none"]|, "101 - Pilot")
     end
 
@@ -404,7 +435,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
-      assert has_element?(live, "#member-run-#{first}", "Four episodes not held")
+      assert has_element?(live, "#member-run-#{first}", "4 episodes not held")
       assert has_element?(live, "#member-run-#{first}", "2–5")
       assert has_element?(live, "#member-run-#{first} svg")
       refute has_element?(live, "#entity-members", "Episode 3")
@@ -427,7 +458,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
-      assert has_element?(live, "#member-#{episode.id}", "A holding.")
+      assert has_element?(live, "#member-#{episode.id}", "Holding")
       refute has_element?(live, "#member-#{episode.id}", "Dad's favourite")
     end
 
@@ -598,6 +629,13 @@ defmodule PluteusWeb.EntityLiveTest do
     |> Repo.insert!()
 
     film.id
+  end
+
+  defp a_work_of(name, category) do
+    {:ok, %{work: work}} = Catalog.create_work(%{nomen_string: name, provenance: :automatic})
+    {:ok, _} = Catalog.categorize(work.id, Place.category_scheme(), category, :automatic)
+
+    work.id
   end
 
   defp tracks(library), do: for({_name, held} <- library.songs, do: work_of(held))
