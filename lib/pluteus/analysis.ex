@@ -262,20 +262,24 @@ defmodule Pluteus.Analysis do
 
     case tool.analyse(request) do
       {:ok, response} ->
-        case accept(response) do
-          {:ok, measurements} ->
-            record(name, version, input, master, measurements)
-
-          {:refused, reason} ->
-            detail = Map.new(reason, fn {key, value} -> {Atom.to_string(key), value} end)
-            fail(name, version, input, "response_refused", true, detail, :refused)
-        end
+        accepted(response, name, version, input, master)
 
       {:error, :permanent, reason} ->
         fail(name, version, input, "analysis_failed", true, FindingWords.cause(reason), :failed)
 
       {:error, :transient, reason} ->
         {:error, :transient, reason}
+    end
+  end
+
+  defp accepted(response, name, version, input, master) do
+    case accept(response) do
+      {:ok, measurements} ->
+        record(name, version, input, master, measurements)
+
+      {:refused, reason} ->
+        detail = Map.new(reason, fn {key, value} -> {Atom.to_string(key), value} end)
+        fail(name, version, input, "response_refused", true, detail, :refused)
     end
   end
 
