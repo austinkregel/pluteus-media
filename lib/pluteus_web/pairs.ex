@@ -266,7 +266,10 @@ defmodule PluteusWeb.Pairs do
     do: proposed(Map.fetch!(proposers, principal))
 
   defp attempted(%Candidate{signal: :digest}, _proposers), do: "Byte comparison"
-  defp attempted(%Candidate{signal: :external_identifier}, _proposers), do: "Identifier comparison"
+
+  defp attempted(%Candidate{signal: :external_identifier}, _proposers),
+    do: "Identifier comparison"
+
   defp attempted(%Candidate{signal: :perceptual}, _proposers), do: "Picture comparison"
 
   defp attempted(%Candidate{signal: :matching, source: source}, _proposers),
