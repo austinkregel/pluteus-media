@@ -31,10 +31,7 @@ defmodule Pluteus.Matching.Books do
     |> Enum.reject(&MapSet.member?(keyed, {&1.manifestation, @scheme}))
     |> Enum.uniq_by(& &1.manifestation)
     |> Enum.take(limit)
-    |> Enum.map(fn holding ->
-      {holding.asset_id,
-       Ingest.isolated(:match, %{acquisition_id: holding.asset_id}, fn -> key(holding) end)}
-    end)
+    |> Enum.map(&{&1.asset_id, key(&1)})
   end
 
   defp holdings do
@@ -100,12 +97,7 @@ defmodule Pluteus.Matching.Books do
             order_by: m.id,
             limit: ^limit
         )
-        |> Enum.map(fn record ->
-          {record.id,
-           Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn ->
-             resolve(record, snapshot.stated_on)
-           end)}
-        end)
+        |> Enum.map(&{&1.id, resolve(&1, snapshot.stated_on)})
     end
   end
 
