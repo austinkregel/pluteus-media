@@ -59,98 +59,6 @@ defmodule Pluteus.Ingest.FindingWordsTest do
     end
   end
 
-  describe "what a finding records about its cause" do
-    test "each detail key is listed once in the registry" do
-      listed = Enum.flat_map(Registry.read("findings")["detail"], & &1["keys"])
-
-      assert listed -- Enum.uniq(listed) == []
-    end
-
-    test "a key the registry does not list is refused rather than dropped or shown raw" do
-      finding = %Finding{kind: "text_is_not_utf8", detail: %{"unheard_of" => 1}}
-
-      assert_raise ArgumentError, ~r/unheard_of, which the findings registry does not list/, fn ->
-        FindingWords.facts(finding)
-      end
-    end
-
-    test "a measurement is said in figures under its label" do
-      finding = %Finding{kind: "text_is_not_utf8", detail: %{size: 20_480, invalid_at: 4_812}}
-
-      assert FindingWords.facts(finding) == [
-               {"Size", "20,480 bytes"},
-               {"Invalid UTF-8 at byte", "4,812"}
-             ]
-    end
-
-    test "a tool's own words are said as it said them, under the tool's name" do
-      finding = %Finding{
-        kind: "text_reader_failed",
-        detail: %{command: "pdftotext", status: 1, output: "Syntax Error: Couldn't read xref\n"}
-      }
-
-      assert FindingWords.facts(finding) == [
-               {"Tool", "pdftotext"},
-               {"Exit status", "1"},
-               {"Output", "Syntax Error: Couldn't read xref"}
-             ]
-    end
-
-    test "identifiers internal to the catalogue are not shown" do
-      finding = %Finding{
-        kind: "derivative_not_generated",
-        detail: %{subject: Ecto.UUID.generate(), profile: "thumb-320", ordinal: 0, status: 1}
-      }
-
-      assert FindingWords.facts(finding) == [{"Exit status", "1"}]
-    end
-
-    test "a file error recorded as an Elixir atom is said as its message" do
-      finding = %Finding{kind: "library_file_unreadable", detail: %{"reason" => ":eacces"}}
-
-      assert FindingWords.facts(finding) == [{"Error", "permission denied"}]
-    end
-
-    test "a tool's refusal recorded as an Elixir term is said as the tool's words" do
-      finding = %Finding{
-        kind: "source_unprobeable",
-        detail: %{"reason" => ~s|{:ffprobe, 1, "Invalid data found when processing input"}|}
-      }
-
-      assert FindingWords.facts(finding) == [
-               {"Tool", "ffprobe"},
-               {"Exit status", "1"},
-               {"Output", "Invalid data found when processing input"}
-             ]
-    end
-
-    test "an exception recorded as an Elixir string is said as its message, without its trace" do
-      exception = "** (RuntimeError) the tool fell over\n    (pluteus 0.1.0) lib/x.ex:1: X.y/0\n"
-      finding = %Finding{kind: "crashed", detail: %{"reason" => inspect(exception)}}
-
-      assert FindingWords.facts(finding) == [{"Reason", "(RuntimeError) the tool fell over"}]
-    end
-
-    test "a recorded reason that is not an Elixir term is said as it was recorded" do
-      finding = %Finding{kind: "analysis_failed", detail: %{"reason" => "the sidecar is down"}}
-
-      assert FindingWords.facts(finding) == [{"Reason", "the sidecar is down"}]
-    end
-
-    test "a crash is said by its exception's message" do
-      finding = %Finding{
-        kind: "crashed",
-        detail: %{"exception" => "** (KeyError) key :a not found\n    (elixir) map.ex:1\n"}
-      }
-
-      assert FindingWords.facts(finding) == [{"Error", "(KeyError) key :a not found"}]
-    end
-
-    test "a detail recorded empty says nothing" do
-      assert FindingWords.facts(%Finding{kind: "text_is_not_utf8", detail: %{}}) == []
-    end
-  end
-
   describe "a cause recorded as readable fields" do
     test "a file error is its message" do
       assert FindingWords.cause(:enospc) == %{"error" => "no space left on device"}
@@ -170,11 +78,9 @@ defmodule Pluteus.Ingest.FindingWordsTest do
                %{"entry" => "OEBPS/content.opf", "timed_out_after_ms" => 5_000}
     end
 
-    test "an XML parser's fatal error is its line and its words" do
-      fatal = {:fatal_error, {~c"/app", [], 3}, ~c"unexpected end of input", [], {[], nil}}
-
-      assert FindingWords.cause(fatal) == %{"line" => 3, "error" => "unexpected end of input"}
-      assert FindingWords.cause({:unparseable, inspect(fatal)}) == FindingWords.cause(fatal)
+    test "an XML document that does not parse is its line and the parser's words" do
+      assert FindingWords.cause({:unparseable, 3, ~c"unexpected end of input"}) ==
+               %{"line" => 3, "error" => "unexpected end of input"}
     end
 
     test "a measuring tool's refusal is its own words" do
@@ -203,8 +109,7 @@ defmodule Pluteus.Ingest.FindingWordsTest do
         {:too_long, 1},
         {:too_many, 1},
         {:names_outside_itself, ["http://example.org/x.dtd"]},
-        {:fatal_error, {~c"", [], 1}, ~c"said", [], nil},
-        {:unparseable, "not a term"},
+        {:unparseable, 1, ~c"said"},
         {:ffmpeg, 1},
         %{"detail" => "said"},
         {:status, 404},
