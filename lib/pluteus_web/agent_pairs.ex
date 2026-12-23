@@ -25,9 +25,10 @@ defmodule PluteusWeb.AgentPairs do
   alias PluteusWeb.Native
   alias PluteusWeb.Pairs
   alias PluteusWeb.Surfaces.Agent
-  alias PluteusWeb.Words
 
   @offered 8
+
+  @keeps_other ~w(kept_is_less_specific other_is_a_principal other_is_a_source other_is_the_household)a
 
   @doc "Each pair of agents as its card says it, in order."
   @spec cards([Candidate.t()], Profile.t()) :: [map()]
@@ -119,12 +120,12 @@ defmodule PluteusWeb.AgentPairs do
   def decision_said(card, agent_id, profile) do
     [other] = Enum.reject(card.halves, &(&1.id == agent_id))
     on = Calendar.strftime(card.candidate.decided_at, "%-d %B %Y")
+    joined = "Joined with #{isolated(other.name)} · #{on}"
 
-    if card.joined_by_name do
-      "One #{card.words.noun} with #{isolated(other.name)}, joined on #{on} for the same name"
-    else
-      by = Pairs.proposer(card.candidate.decided_by, profile)
-      "One #{card.words.noun} with #{isolated(other.name)}, decided by #{by} on #{on}"
+    cond do
+      card.joined_by_name -> "#{joined} · same name"
+      by = Pairs.proposer(card.candidate.decided_by, profile) -> "#{joined} · by #{by}"
+      true -> "#{joined} · No person"
     end
   end
 
@@ -217,9 +218,9 @@ defmodule PluteusWeb.AgentPairs do
   defp origin(%Nomen{provenance: :local}, nil), do: "named by the household"
   defp origin(%Nomen{}, nil), do: "named by the files' tags"
 
-  defp named_by(%Nomen{provenance: :local}, _source), do: "As the household names it"
-  defp named_by(%Nomen{}, source) when is_binary(source), do: "As #{source} names it"
-  defp named_by(%Nomen{}, nil), do: "As the files' tags name it"
+  defp named_by(%Nomen{provenance: :local}, _source), do: "From the household"
+  defp named_by(%Nomen{}, source) when is_binary(source), do: "From #{source}"
+  defp named_by(%Nomen{}, nil), do: "From the files' tags"
 
   defp credited_on(agent_ids) do
     works =
@@ -272,38 +273,28 @@ defmodule PluteusWeb.AgentPairs do
     do: "No other #{kind |> Agent.kind_word() |> String.downcase()} named “#{isolated(found)}”"
 
   def found_said(_found, [_one], 1, kind),
-    do: "One #{kind |> Agent.kind_word() |> String.downcase()}"
+    do: "1 #{kind |> Agent.kind_word() |> String.downcase()}"
 
   def found_said(_found, offers, total, kind) when length(offers) == total,
-    do:
-      "#{Words.capitalized(Words.number(total))} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
+    do: "#{total} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
 
   def found_said(_found, offers, total, kind),
-    do:
-      "#{Words.capitalized(Words.number(length(offers)))} of #{Words.number(total)} " <>
-        "#{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
+    do: "#{length(offers)} of #{total} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
 
   defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, proposers),
-    do: "Proposed by #{Map.fetch!(proposers, principal)}"
+    do: Pairs.proposed(Map.fetch!(proposers, principal))
 
-  defp attempted(%Candidate{signal: :shared_name}, noun, _proposers),
-    do: "Two #{nouns(noun)} of one name"
+  defp attempted(%Candidate{signal: :shared_name}, _noun, _proposers), do: "Name comparison"
 
-  defp happened(%Candidate{decision: nil}, _halves, noun, _joined_by_name),
-    do: "Two #{nouns(noun)} may be one."
+  defp happened(%Candidate{decision: nil}, _halves, _noun, _joined_by_name), do: "May be the same"
 
-  defp happened(%Candidate{decision: :same_agent}, [left, right], noun, true),
-    do:
-      "#{isolated(left.name)} and #{isolated(right.name)} carry the same name and are one " <>
-        "#{noun}. What that emptied is in the recycle bin."
+  defp happened(%Candidate{decision: :same_agent}, _halves, noun, true),
+    do: "Same name · one #{noun} now"
 
-  defp happened(%Candidate{decision: :same_agent}, [left, right], noun, false),
-    do:
-      "#{isolated(left.name)} and #{isolated(right.name)} were decided to be one #{noun}. " <>
-        "What that emptied is in the recycle bin."
+  defp happened(%Candidate{decision: :same_agent}, _halves, noun, false), do: "One #{noun} now"
 
-  defp happened(%Candidate{decision: :distinct}, [left, right], _noun, _joined_by_name),
-    do: "#{isolated(left.name)} and #{isolated(right.name)} were decided not to be the same."
+  defp happened(%Candidate{decision: :distinct}, _halves, _noun, _joined_by_name),
+    do: "Decided not the same"
 
   defp joined_by_name(candidates) do
     joined = for %{signal: :shared_name, decision: :same_agent} = c <- candidates, do: c
@@ -351,22 +342,6 @@ defmodule PluteusWeb.AgentPairs do
 
   defp refused(:kinds_differ, _kept, _other), do: "One is a person and the other a group"
 
-  defp refused(:kept_is_less_specific, kept, other) do
-    kind = Agent.kind_word(other.kind) |> String.downcase()
-    other = isolated(other.name)
-
-    "#{isolated(kept.name)} is only an artist and #{other} a #{kind} · keep #{other}'s " <>
-      "record and the name it has"
-  end
-
-  defp refused(:other_is_a_principal, _kept, other),
-    do:
-      "#{isolated(other.name)} is the person a principal acts as · keep its record and the " <>
-        "name it has"
-
-  defp refused(:other_is_a_source, _kept, other),
-    do: "#{isolated(other.name)} is a source matching reads · keep its record and the name it has"
-
-  defp refused(:other_is_the_household, _kept, other),
-    do: "#{isolated(other.name)} is the household · keep its record and the name it has"
+  defp refused(reason, _kept, other) when reason in @keeps_other,
+    do: "Needs #{isolated(other.name)}'s record and name kept"
 end
