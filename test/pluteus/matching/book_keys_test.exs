@@ -129,8 +129,8 @@ defmodule Pluteus.Matching.BookKeysTest do
           {"metadata.opf", "<package><metadata>"}
         ])
 
-      assert {:error, {"package_unreadable", %{"unreadable" => unreadable}}} = carried(id)
-      assert unreadable =~ "metadata.opf"
+      assert {:error, {"package_unreadable", %{"entry" => "metadata.opf", "error" => _said}}} =
+               carried(id)
     end
   end
 end
