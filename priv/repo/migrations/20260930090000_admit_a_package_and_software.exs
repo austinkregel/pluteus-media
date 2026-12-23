@@ -1,8 +1,6 @@
 defmodule Pluteus.Repo.Migrations.AdmitAPackageAndSoftware do
   use Ecto.Migration
 
-  # spec-04 §6.9. A comic archive is a package and a cartridge or disc dump is
-  # software, so identification answers seven broad classes.
   @widened ~w(companion audio video image text package software)
   @narrowed ~w(companion audio video image text)
 
