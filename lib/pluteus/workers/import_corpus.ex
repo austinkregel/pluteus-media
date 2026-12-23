@@ -12,7 +12,6 @@ defmodule Pluteus.Workers.ImportCorpus do
   alias Pluteus.Corpus.OpenLibrary
   alias Pluteus.Corpus.Repo, as: CorpusRepo
   alias Pluteus.Corpus.Snapshot
-  alias Pluteus.Ingest
 
   @doc "The job importing `snapshot`."
   @spec new_for(Snapshot.t()) :: Oban.Job.changeset()
@@ -23,13 +22,10 @@ defmodule Pluteus.Workers.ImportCorpus do
   def perform(%Oban.Job{args: %{"corpus" => corpus, "snapshot_id" => id}}) do
     case CorpusRepo.get!(Snapshot, id) do
       %Snapshot{state: :verified} = snapshot ->
-        importing = fn -> importer(corpus).import_snapshot(snapshot) end
-
-        case Ingest.isolated(:corpus, %{corpus: corpus}, importing) do
+        case importer(corpus).import_snapshot(snapshot) do
           %Snapshot{state: :imported} -> :ok
           %Snapshot{state: :refused} -> :ok
           {:continuing, _step} -> {:snooze, 1}
-          {:crashed, message} -> {:error, message}
         end
 
       %Snapshot{state: state} when state in [:imported, :refused] ->
