@@ -176,25 +176,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
              )
     end
 
-    test "the player leads to the holding's own page, named for its kind", %{conn: conn} do
+    test "the player leads to the holding's own page as About", %{conn: conn} do
       film = named("Duck and Cover", "home_video")
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
-      assert has_element?(
-               live,
-               ~s|#surface-about[href="/works/#{film}"]|,
-               "About this home video"
-             )
-    end
-
-    test "a film's page is named for one film", %{conn: conn} do
-      film = named("Duck and Cover", "film")
-
-      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
-
-      assert has_element?(live, ~s|#surface-about[href="/works/#{film}"]|, "About this film")
-      refute has_element?(live, "#surface-about", "About this films")
+      assert has_element?(live, ~s|#surface-about[href="/works/#{film}"]|, "About")
+      refute has_element?(live, "#surface-about", "home video")
     end
 
     test "a film held in one version offers no door to others", %{conn: conn} do
@@ -428,8 +416,12 @@ defmodule PluteusWeb.SurfaceLiveTest do
                "embedded · image-based"
              )
 
-      assert has_element?(live, "#player-subtitles-4:not([aria-disabled])", "French")
-      refute has_element?(live, "#player-subtitles-4", "Kind unknown")
+      assert has_element?(
+               live,
+               "#player-subtitles-4:not([aria-disabled])",
+               "French · Kind unknown"
+             )
+
       refute has_element?(live, "#player-subtitles-4", "image-based")
     end
 
@@ -897,7 +889,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
-      assert has_element?(live, "#listening-held-in", "Two files, played as one")
+      assert has_element?(live, "#listening-held-in", "2 files · played as one")
       refute has_element?(live, "#listening-chapters")
     end
 
@@ -1116,7 +1108,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
       assert has_element?(live, "#listening-held-as", "kbps")
-      assert has_element?(live, "#listening-held-in", "One ")
+      assert has_element?(live, "#listening-held-in", "1 file · ")
       assert has_element?(live, "#listening-chapters-from", "From the file")
     end
 
@@ -1820,13 +1812,13 @@ defmodule PluteusWeb.SurfaceLiveTest do
       end
     end
 
-    test "A.3.4 the measure is 55 ch, said with the characters of prose it holds in the face",
+    test "A.3.4 the measure is 55 ch, with the characters it holds in the face",
          %{conn: conn, inbox: inbox} do
       book = a_book(inbox)
 
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
 
-      said = "55 ch, about 62 characters of prose"
+      said = "55 ch · about 62 characters"
       assert has_element?(live, ~s|#preference-reading_measure[aria-valuetext="#{said}"]|)
       assert has_element?(live, "#preference-reading_measure-said", said)
 
@@ -1835,7 +1827,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#preference-reading_measure-said",
-               "55 ch, about 71 characters of prose"
+               "55 ch · about 71 characters"
              )
     end
 
