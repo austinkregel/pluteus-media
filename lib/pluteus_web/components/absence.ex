@@ -9,8 +9,8 @@ defmodule PluteusWeb.Absence do
     "attempted_failed" => "attempted, failed",
     "unknown" => "unknown",
     "sought_not_found" => "sought, not found",
-    "known_unknowable" => "known unknowable",
-    "known_absent" => "known absent"
+    "known_unknowable" => "unknowable",
+    "known_absent" => "none"
   }
 
   @doc "The words a state is said in."
