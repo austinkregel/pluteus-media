@@ -9,6 +9,7 @@ defmodule Pluteus.Browse.SearchTest do
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Profile
   alias Pluteus.Ingest.Place
+  alias Pluteus.Matching.Registry, as: MatchingRegistry
   alias Pluteus.MusicFixtures
   alias Pluteus.Principals
   alias Pluteus.Surfaces.Registry, as: Surfaces
@@ -77,6 +78,25 @@ defmodule Pluteus.Browse.SearchTest do
 
       assert Search.matched_through(surface.matched[release], surface.names[release]) ==
                "Freddie Freeloader"
+    end
+
+    test "an identifier a result was reached through is never the name it matched",
+         %{principal: principal} do
+      book = named("Shirley #{unique()}", "ebook")
+      identifier = Ecto.UUID.generate()
+
+      {:ok, _} =
+        Catalog.create_nomen(%{
+          res_id: book,
+          nomen_string: identifier,
+          scheme: hd(MatchingRegistry.schemes()),
+          provenance: :automatic
+        })
+
+      surface = searched(principal, String.slice(identifier, 0, 13))
+
+      assert book in surface.entries
+      refute Map.has_key?(surface.matched, book)
     end
   end
 
