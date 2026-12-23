@@ -1,13 +1,6 @@
 defmodule Pluteus.Repo.Migrations.KeepWhatWasChangedTogether do
   use Ecto.Migration
 
-  # [spec-10] §15.2's field tier applied to several at once from a browse surface: a maker
-  # named or a date set on a selection. Each is kept with what it said, what every field it
-  # wrote said before and after, and the address of the surface it was made from, so it can
-  # be undone from that surface for as long as nothing has changed those fields since.
-  #
-  # The catalog writes it made are attributed and fed as every catalog write is. This row
-  # is not one, so it carries no change-feed trigger.
   def change do
     create table(:bulk_changes, primary_key: false) do
       add :id, :uuid, primary_key: true
