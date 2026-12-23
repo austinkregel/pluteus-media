@@ -74,11 +74,8 @@ defmodule PluteusWeb.SongPageTest do
          %{conn: conn, work: work} do
       live = opened(conn, work)
 
-      assert has_element?(
-               live,
-               "#song-tie",
-               "Two recordings can't be told apart · the file on its own plays."
-             )
+      assert has_element?(live, "#song-tie", "2 recordings alike · the file on its own plays")
+      assert has_element?(live, "#song-tie-yes", "Always this one")
 
       live |> element("#song-tie-yes") |> render_click()
 
@@ -145,7 +142,7 @@ defmodule PluteusWeb.SongPageTest do
          %{conn: conn, work: work, first: first} do
       live = opened(conn, work)
 
-      assert has_element?(live, "#song-kind-value", "Not yet examined")
+      assert has_element?(live, "#song-kind-value", "Not said")
 
       live |> element("#song-say-kind") |> render_click()
       assert has_element?(live, "label[for=song-kind-demo]", "Demo")
@@ -155,11 +152,7 @@ defmodule PluteusWeb.SongPageTest do
 
       assert has_element?(live, "#song-kind-value", "Demo")
 
-      assert has_element?(
-               live,
-               "#song-kind-row",
-               "Said by a principal with no person on"
-             )
+      assert has_element?(live, "#song-kind-row", "Said by No person on")
 
       assert Repo.get!(Expression, first).significant_attributes == %{"performance" => "demo"}
       refute is_nil(Repo.get!(Expression, first).attributes_said["performance"]["by"])
@@ -168,7 +161,7 @@ defmodule PluteusWeb.SongPageTest do
       live |> element("#song-kinds-form") |> render_change(%{"kind" => "unsaid"})
 
       assert Repo.get!(Expression, first).significant_attributes == %{}
-      assert has_element?(live, "#song-kind-value", "Not yet examined")
+      assert has_element?(live, "#song-kind-value", "Not said")
     end
 
     test "a kind the vocabulary does not hold raises", %{conn: conn, work: work} do
@@ -209,11 +202,8 @@ defmodule PluteusWeb.SongPageTest do
 
       assert has_element?(live, "#song-also-#{pair.id}", "Iron Fist (demo)")
 
-      assert has_element?(
-               live,
-               "#song-also-#{pair.id}",
-               "Another performance of this song, said by"
-             )
+      assert has_element?(live, "#song-also-#{pair.id}", "Said by")
+      assert has_element?(live, "#decide-how-#{pair.id}", "Change")
 
       live |> element("#decide-how-#{pair.id}") |> render_click()
       assert has_element?(live, "#level-#{pair.id}-same_work[checked]")
