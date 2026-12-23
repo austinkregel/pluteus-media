@@ -37,10 +37,7 @@ defmodule Pluteus.Ingest.Normalize do
     |> Enum.map(fn held -> {held, standard_format.(held.acquisition.media_class)} end)
     |> Enum.filter(fn {held, standard} -> due?(held, standard) end)
     |> Enum.map(fn {%{acquisition: acquisition}, standard} ->
-      {acquisition.digital_item_id,
-       Ingest.isolated(:normalize, %{digital_item_id: acquisition.digital_item_id}, fn ->
-         normalize(acquisition, standard)
-       end)}
+      {acquisition.digital_item_id, normalize(acquisition, standard)}
     end)
   end
 
