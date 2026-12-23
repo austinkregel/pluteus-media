@@ -171,6 +171,43 @@ defmodule PluteusWeb.BrowserDeviceTest do
       assert [%DeviceRow{label: "Unknown browser at 192.168.1.47"}] = Repo.all(DeviceRow)
     end
 
+    test "a returning browser's device is relabelled by what it says now", %{conn: conn} do
+      first =
+        conn
+        |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.48")
+        |> get(~p"/everything")
+
+      [device] = Repo.all(DeviceRow)
+
+      {:ok, _} =
+        device |> Ecto.Changeset.change(label: "Firefox/140.0 at 192.168.1.48") |> Repo.update()
+
+      conn
+      |> Plug.Test.put_req_cookie(Device.cookie(), first.resp_cookies[Device.cookie()].value)
+      |> Plug.Conn.put_req_header(
+        "user-agent",
+        "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+      )
+      |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.49")
+      |> get(~p"/everything")
+
+      assert [%DeviceRow{label: "Firefox on Linux at 192.168.1.49"}] = Repo.all(DeviceRow)
+    end
+
+    test "a device holding an app password keeps the label it was given", %{conn: conn} do
+      principal_id = get(conn, ~p"/everything").assigns.principal.id
+
+      {:ok, %{device: device}} =
+        Pluteus.Principals.create_app_password(principal_id, "Feishin on the desk", [:stream])
+
+      conn
+      |> Plug.Test.put_req_cookie(Device.cookie(), device.id)
+      |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.55")
+      |> get(~p"/everything")
+
+      assert Repo.get!(DeviceRow, device.id).label == "Feishin on the desk"
+    end
+
     test "the address is the one the proxy observed, not the one the browser claimed",
          %{conn: conn} do
       conn
