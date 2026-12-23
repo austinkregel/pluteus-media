@@ -45,7 +45,12 @@ defmodule Pluteus.Browse.Alike do
     ]
   end
 
-  defp kind(category), do: ComposedName.category_noun(category)
+  defp kind(category) do
+    case ComposedName.category_noun(category) do
+      nil -> nil
+      noun -> String.downcase(noun)
+    end
+  end
 
   defp credited(nil), do: nil
   defp credited([]), do: nil
