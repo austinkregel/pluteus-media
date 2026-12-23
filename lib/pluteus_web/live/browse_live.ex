@@ -409,7 +409,7 @@ defmodule PluteusWeb.BrowseLive do
     do: "No narrowing by #{axis}"
 
   defp refused({:not_looked, value}),
-    do: "No looked state called #{value}"
+    do: "Looked at: no choice called #{value}"
 
   defp refused({:no_absence, "person"}),
     do: "No narrowing to nobody credited"
@@ -1186,7 +1186,7 @@ defmodule PluteusWeb.BrowseLive do
           matched={
             Search.matched_through(
               Map.get(@surface.matched, id, []),
-              Map.fetch!(@surface.names, id)
+              on_the_row(@surface, id)
             )
           }
         />
@@ -1210,6 +1210,12 @@ defmodule PluteusWeb.BrowseLive do
       />
     </section>
     """
+  end
+
+  defp on_the_row(surface, id) do
+    [Map.fetch!(surface.names, id)] ++
+      (surface.credited[id] || []) ++
+      Enum.map(Map.get(surface.in_sets, id, []), & &1.name)
   end
 
   defp searched_of(surface) do
@@ -1743,7 +1749,7 @@ defmodule PluteusWeb.BrowseLive do
   defp ink(:unkinded), do: "text-on-surface-muted"
   defp ink(mark), do: hue(mark.class)
 
-  defp kind(:unkinded, _members), do: Absence.words("not_yet_examined")
+  defp kind(:unkinded, _members), do: Chrome.absent("category")
   defp kind(mark, members), do: "#{mark.one}#{gathered(mark, members)}"
 
   defp said(in_sets, credited, mark, members, format) do
