@@ -17,10 +17,7 @@ defmodule PluteusWeb.Members do
   def band(%{members: []} = assigns), do: ~H""
 
   def band(assigns) do
-    assigns =
-      assigns
-      |> assign(:watched, Enum.count(assigns.members, & &1.watched?))
-      |> assign(:seasons, seasons(assigns.members))
+    assigns = assign(assigns, :seasons, seasons(assigns.members))
 
     ~H"""
     <section id="entity-members" aria-labelledby="entity-members-heading" class="mb-10">
@@ -31,12 +28,6 @@ defmodule PluteusWeb.Members do
         <h2 id="entity-members-heading" class="text-title-md font-medium text-on-surface-strong">
           {String.capitalize(@word)}
         </h2>
-
-        <span class="grow"></span>
-
-        <span :if={@watched > 0} class="text-caption text-on-surface-muted">
-          Watched · yours alone
-        </span>
       </div>
 
       <div :for={{season, rows} <- @seasons} class="mb-4 flex flex-col gap-1">
