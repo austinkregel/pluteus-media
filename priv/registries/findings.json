@@ -121,6 +121,8 @@
     {"keys": ["said"], "label": "Output", "as": "output"},
     {"keys": ["refusal"], "label": "Reason"},
     {"keys": ["timed_out_after_ms"], "label": "Timed out after", "as": "milliseconds"},
+    {"keys": ["start_ms"], "label": "Starts at", "as": "milliseconds"},
+    {"keys": ["end_ms"], "label": "Ends at", "as": "milliseconds"},
     {"keys": ["larger_than"], "label": "Larger than", "as": "bytes"},
     {"keys": ["expected_bytes"], "label": "Expected", "as": "bytes"},
     {"keys": ["got_bytes"], "label": "Received", "as": "bytes"},
@@ -257,6 +259,12 @@
       "title": "Crashed",
       "happened": "Item held back",
       "remedy": "cleared"
+    },
+    "cue_track_without_length": {
+      "title": "Track without length",
+      "attempted": "Adding the tracks of its cue sheet",
+      "happened": "Not added",
+      "remedy": "corrected_copy"
     },
     "document_beside_unreadable": {
       "title": "Unreadable description file",
