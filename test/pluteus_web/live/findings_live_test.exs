@@ -1,5 +1,5 @@
 defmodule PluteusWeb.FindingsLiveTest do
-  @moduledoc "The findings surface and the vocabulary of absence it carries."
+  @moduledoc "The findings surface."
 
   use PluteusWeb.ConnCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -13,7 +13,6 @@ defmodule PluteusWeb.FindingsLiveTest do
   alias Pluteus.Principals
   alias Pluteus.StorageFixtures
   alias Pluteus.Workers.VerifyAsset
-  alias PluteusWeb.Absence
 
   setup %{conn: conn} do
     _system = Principals.system!()
@@ -33,32 +32,132 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "One finding"
+      assert html =~ "1 finding"
 
-      assert has_element?(
-               live,
-               "#group-normalize-text_is_not_utf8 h3",
-               "Unreadable text encoding"
-             )
+      assert has_element?(live, "#group-normalize-text_is_not_utf8 h3", "Text not UTF-8")
     end
 
-    test "a finding says what was attempted, what happened, what it affects and what may be done",
+    test "a finding says its step, what was attempted, what happened, what it affects and what may be done",
          %{conn: conn} do
       recorded("text_is_not_utf8")
 
       {:ok, live, _html} = live(conn, ~p"/findings")
       card = "#group-normalize-text_is_not_utf8"
 
-      for term <- ["Attempted", "What happened", "Affects", "What may be done"] do
+      for term <- ["Step", "Attempted", "What happened", "Affects", "What may be done"] do
         assert has_element?(live, "#{card} dt", term)
       end
 
+      assert has_element?(live, "#{card}-step", "Making copies and previews")
       assert has_element?(live, "#{card} dd", "Extracting the text")
       assert has_element?(live, "#{card} dd", "No text")
-      assert has_element?(live, "#{card} dd", "in storage")
+      assert has_element?(live, "#{card} dd bdi", "storage/a6/89/")
       assert has_element?(live, "#{card} dd", "Make again")
 
       refute has_element?(live, card, "text_is_not_utf8")
+    end
+
+    test "a finding's cause is said from what it records, in words", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "text_is_not_utf8",
+        permanent: false,
+        detail: %{"size" => 20_480, "invalid_at" => 4_812},
+        location: "a6/89/#{Ecto.UUID.generate()}"
+      })
+
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "text_reader_failed",
+        permanent: false,
+        detail: %{
+          "command" => "pdftotext",
+          "status" => 1,
+          "output" => "Syntax Error: Couldn't find trailer dictionary\n"
+        },
+        location: "a6/89/#{Ecto.UUID.generate()}"
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      utf8 = "#group-normalize-text_is_not_utf8 [data-facts]"
+      reader = "#group-normalize-text_reader_failed [data-facts]"
+
+      assert has_element?(live, "#{utf8} dt", "Invalid UTF-8 at byte")
+      assert has_element?(live, "#{utf8} dd", "4,812")
+      assert has_element?(live, "#{utf8} dd", "20,480 bytes")
+      assert has_element?(live, "#{reader} dd", "pdftotext")
+      assert has_element?(live, "#{reader} dt", "Exit status")
+      assert has_element?(live, "#{reader} dd", "Syntax Error: Couldn't find trailer dictionary")
+
+      for raw <- ["invalid_at", "command", "status", "output"] do
+        refute has_element?(live, "#findings dt", raw)
+      end
+    end
+
+    test "a cause recorded as an Elixir term is said in words", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: "source_unprobeable",
+        permanent: false,
+        detail: %{
+          "reason" => ~s|{:ffprobe, 1, "Invalid data found when processing input"}|,
+          "subject" => Ecto.UUID.generate(),
+          "profile" => "waveform-overview-1000",
+          "ordinal" => 0
+        },
+        location: "a6/89/#{Ecto.UUID.generate()}"
+      })
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      facts = "#group-normalize-source_unprobeable [data-facts]"
+
+      assert has_element?(live, "#{facts} dd", "ffprobe")
+      assert has_element?(live, "#{facts} dt", "Exit status")
+      assert has_element?(live, "#{facts} dd", "Invalid data found when processing input")
+      refute has_element?(live, facts, ":ffprobe")
+      refute has_element?(live, facts, "waveform-overview-1000")
+      refute has_element?(live, "#findings dt", "subject")
+    end
+
+    test "crashes say the step they came from and the exception each raised", %{conn: conn} do
+      for stage <- [:place, :analyse] do
+        Ingest.record_finding(%{
+          stage: stage,
+          kind: "crashed",
+          permanent: false,
+          location: "a6/89/#{Ecto.UUID.generate()}",
+          detail: %{
+            "exception" =>
+              "** (RuntimeError) the #{stage} tool fell over\n" <>
+                "    (pluteus 0.1.0) lib/pluteus/fell_over.ex:1: Pluteus.FellOver.run/0\n"
+          }
+        })
+      end
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+
+      assert has_element?(live, "#group-place-crashed-step", "Placing")
+      assert has_element?(live, "#group-analyse-crashed-step", "Measuring")
+
+      assert has_element?(
+               live,
+               "#group-place-crashed [data-facts] dd",
+               "(RuntimeError) the place tool fell over"
+             )
+
+      assert has_element?(
+               live,
+               "#group-analyse-crashed [data-facts] dd",
+               "(RuntimeError) the analyse tool fell over"
+             )
+
+      refute has_element?(live, "#findings [data-facts]", "lib/pluteus/fell_over.ex")
+    end
+
+    test "a detail the registry does not list is an error, not a silent omission" do
+      finding = %Ingest.Finding{kind: "text_is_not_utf8", detail: %{"unheard_of" => 1}}
+
+      assert_raise ArgumentError, ~r/unheard_of/, fn -> Ingest.FindingWords.facts(finding) end
     end
 
     test "what a finding affects is a link to the holding it is about", %{conn: conn} do
@@ -94,10 +193,12 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, _html} = live(conn, ~p"/findings")
       card = "#group-acquire-library_file_unreadable"
 
-      assert has_element?(live, "#{card} dd bdi", "An Artist/An Album/01.flac")
-      assert has_element?(live, "#{card} dd", "in the library's music folder")
+      assert has_element?(live, "#{card} dd bdi", "music/An Artist/An Album/01.flac")
+      assert has_element?(live, "#{card} [data-facts] dd", "permission denied")
+      refute has_element?(live, card, ":eacces")
       refute has_element?(live, card, "library:music:")
-      refute has_element?(live, card, "in storage")
+      refute has_element?(live, card, "in the library's")
+      refute has_element?(live, card, "storage/")
     end
 
     test "a file nothing could decode says what its bytes show", %{conn: conn} do
@@ -120,7 +221,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       })
 
       {:ok, live, _html} = live(conn, ~p"/findings")
-      shown = "#group-examine-undecodable [data-bytes]"
+      shown = "#group-examine-undecodable [data-facts]"
 
       assert has_element?(live, "#{shown} dd", "Unrecognized format")
       assert has_element?(live, "#{shown} dd", "52,169,568 bytes")
@@ -160,16 +261,17 @@ defmodule PluteusWeb.FindingsLiveTest do
       short = "#group-play-recording_cut_short"
       unwritten = "#group-play-recording_partly_unwritten"
 
-      assert has_element?(live, "#{short} [data-lengths] dd", "4:40")
-      assert has_element?(live, "#{short} [data-lengths] dd", "0:14")
-      assert has_element?(live, "#{short} [data-lengths] dd", "Header missing")
-      assert has_element?(live, "#{short} [data-bytes] dd", "11,223,040 bytes")
-      assert has_element?(live, "#{unwritten} [data-lengths] dd", "Not stated")
-      refute has_element?(live, "#{short} [data-lengths] dt", "Sound found")
+      assert has_element?(live, "#{short} [data-facts] dd", "0:14 of 4:40")
+      assert has_element?(live, "#{short} [data-facts] dd", "Header missing")
+      assert has_element?(live, "#{short} [data-facts] dd", "11,223,040 bytes")
+      assert has_element?(live, "#{short} [data-facts] dd", "MPEG 1/2 Audio Layer 3")
+      assert has_element?(live, "#{unwritten} [data-facts] dd", "0:14")
+      refute has_element?(live, "#{unwritten} [data-facts] dd", "0:14 of")
+      refute has_element?(live, "#{short} [data-facts] dt", "Sound found")
 
       assert has_element?(
                live,
-               "#group-play-recording_sound_misplaced [data-lengths] dd",
+               "#group-play-recording_sound_misplaced [data-facts] dd",
                "4:40, after the first 20,090,932 bytes"
              )
 
@@ -178,20 +280,24 @@ defmodule PluteusWeb.FindingsLiveTest do
       end
     end
 
-    test "a count of bytes another kind of finding carries is said as a count", %{conn: conn} do
-      Ingest.record_finding(%{
-        stage: :normalize,
-        kind: "waveform_has_no_samples",
-        permanent: false,
-        location: "a6/89/#{Ecto.UUID.generate()}",
-        detail: %{"bytes" => 0}
-      })
+    test "a count of bytes another kind of finding carries is said as a size", %{conn: conn} do
+      for detail <- [%{"bytes" => 0}, %{"size" => 1}] do
+        Ingest.record_finding(%{
+          stage: :normalize,
+          kind: "waveform_has_no_samples",
+          permanent: false,
+          location: "a6/89/#{Ecto.UUID.generate()}",
+          detail: detail
+        })
+      end
 
       {:ok, live, _html} = live(conn, ~p"/findings")
-      card = "#group-normalize-waveform_has_no_samples"
+      facts = "#group-normalize-waveform_has_no_samples [data-facts]"
 
-      assert has_element?(live, "#{card} dt", "bytes")
-      refute has_element?(live, "#{card} [data-bytes]")
+      assert has_element?(live, "#{facts} dt", "Size")
+      assert has_element?(live, "#{facts} dd", "0 bytes")
+      assert has_element?(live, "#{facts} dd", "1 byte")
+      refute has_element?(live, "#{facts} dt", "bytes")
     end
 
     test "a group's findings are cleared together", %{conn: conn} do
@@ -201,7 +307,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, _html} = live(conn, ~p"/findings")
 
       live
-      |> element("#clear-group-normalize-text_is_not_utf8", "Clear all two")
+      |> element("#clear-group-normalize-text_is_not_utf8", "Clear all 2")
       |> render_click()
 
       refute has_element?(live, "#group-normalize-text_is_not_utf8")
@@ -228,14 +334,14 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "Three files not checked within their interval"
+      assert html =~ "3 files overdue for a check"
 
       assert has_element?(live, "#unverified-title", "Not checked within their interval")
       assert has_element?(live, "#unverified dd", "Scheduled integrity check")
-      assert has_element?(live, "#unverified-happened", "Three files past their interval")
+      assert has_element?(live, "#unverified-happened", "Oldest overdue 41 days")
       refute has_element?(live, "#unverified-happened", "damaged")
       refute has_element?(live, "#unverified", "nobody")
-      assert has_element?(live, "#unverified-affects", "3 holdings · oldest overdue 41 days")
+      assert has_element?(live, "#unverified-affects", "3 holdings")
 
       for %{work: work, name: name} <- [never, lapsed, recent] do
         assert has_element?(live, ~s|#unverified a[href^="/works/#{work}"]|, name)
@@ -265,13 +371,14 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: one.asset})
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: other.asset})
-      assert has_element?(live, "#unverified-checking", "Checking both")
+      assert has_element?(live, "#unverified-checking", "Checking all 2")
       refute has_element?(live, "#verify-now")
 
       :ok = perform_job(VerifyAsset, %{asset_id: one.asset})
       _ = :sys.get_state(live.pid)
 
-      assert has_element?(live, "#unverified-happened", "One file past its interval")
+      assert has_element?(live, "#unverified-happened", "Oldest overdue 5 days")
+      assert has_element?(live, "#unverified-affects", "1 holding")
       refute has_element?(live, ~s|#unverified a[href^="/works/#{one.work}"]|)
 
       :ok = perform_job(VerifyAsset, %{asset_id: other.asset})
@@ -311,13 +418,13 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       {:ok, live, html} = live(conn, ~p"/findings")
 
-      assert html =~ "One file a check found damaged"
+      assert html =~ "1 damaged file"
       assert has_element?(live, "#damaged-mismatched-title", "Changed since it arrived")
 
       assert has_element?(
                live,
                "#damaged-mismatched-happened",
-               "One file's bytes differ from what was recorded when it arrived"
+               "Bytes differ from those recorded on arrival"
              )
 
       assert has_element?(
@@ -326,8 +433,8 @@ defmodule PluteusWeb.FindingsLiveTest do
                "A changed letter"
              )
 
-      assert has_element?(live, "#damaged-file-#{changed.asset}", "Kept at #{location}")
-      assert has_element?(live, "#damaged-mismatched dd", "Put the backup copy of each back")
+      assert has_element?(live, "#damaged-file-#{changed.asset} bdi", "storage/#{location}")
+      assert has_element?(live, "#damaged-mismatched-remedy", "Restore from backup")
 
       assert has_element?(live, "#rail-findings", "1 finding")
       refute has_element?(live, "#unverified")
@@ -345,8 +452,8 @@ defmodule PluteusWeb.FindingsLiveTest do
 
       assert has_element?(
                live,
-               "#damaged-unreadable-happened",
-               "One file unreadable where it is kept"
+               "#damaged-unreadable-remedy",
+               "Make its storage reachable, or restore it from backup"
              )
 
       refute has_element?(live, "#damaged-mismatched")
@@ -376,15 +483,15 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(
                live,
                "#damaged-rewritten-happened",
-               "rewritten by a program that kept its old time, or damaged"
+               "size and modification time unchanged"
              )
 
       assert has_element?(live, "#damaged-rewritten-remedy", "a new modification time")
 
       assert has_element?(
                live,
-               "#damaged-file-#{in_library.asset}",
-               "Kept at An Artist/An Album/01.flac in the library's music folder"
+               "#damaged-file-#{in_library.asset} bdi",
+               "music/An Artist/An Album/01.flac"
              )
 
       refute has_element?(live, "#damaged-file-#{in_library.asset}", "library:music:")
@@ -424,57 +531,13 @@ defmodule PluteusWeb.FindingsLiveTest do
     end
   end
 
-  describe "§5.2. Eight states, and no surface renders two of them alike" do
-    test "every state is in the vocabulary, named and defined as §5.2 states it",
-         %{conn: conn} do
-      {:ok, live, _html} = live(conn, ~p"/findings")
-
-      named = Absence.established() ++ Absence.asserted()
-      assert [_, _, _, _, _, _, _, _] = named
-
-      for {_state, name, means} <- named do
-        assert has_element?(live, "#findings-vocabulary dt", name)
-        assert has_element?(live, "#findings-vocabulary dd", means)
-
-        refute String.downcase(means) == String.downcase(name)
-      end
-
-      for state <- Absence.states() do
-        assert Enum.any?(named, &(elem(&1, 0) == state)), "#{state} is not in the vocabulary"
-      end
-    end
-
-    test "the states are in §5.2's two groups, the catalogue's and a person's",
-         %{conn: conn} do
-      {:ok, live, _html} = live(conn, ~p"/findings")
-
-      assert has_element?(
-               live,
-               "#findings-vocabulary h3",
-               "Established by the catalogue and the derivation record"
-             )
-
-      assert has_element?(live, "#findings-vocabulary h3", "Asserted by a person")
-      assert has_element?(live, "#findings-vocabulary dt", "Attempted, failed")
-      assert has_element?(live, "#findings-vocabulary dt", "Sought, not found")
-    end
-
-    test "Held carries no marker, and every other state carries its own", %{conn: conn} do
-      {:ok, live, _html} = live(conn, ~p"/findings")
-
-      assert has_element?(live, "#vocabulary-held", "Held")
-      refute has_element?(live, "#vocabulary-held svg")
-
-      for {state, _name, _means} <- tl(Absence.established()) ++ Absence.asserted() do
-        assert has_element?(live, "#vocabulary-#{state} svg")
-      end
-    end
-
+  describe "§16.1. The findings surface is a place in the shell" do
     test "the rail says this is the findings surface", %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/findings")
 
       assert has_element?(live, ~s|#rail-findings[aria-current="page"]|)
       assert has_element?(live, ~s|#top-bar-findings[aria-current="page"]|)
+      refute has_element?(live, "#findings-vocabulary")
     end
   end
 
