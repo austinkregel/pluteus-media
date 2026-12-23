@@ -195,7 +195,7 @@ defmodule Pluteus.Listening.Facts do
     sampled =
       [
         stream["sample_rate"] && "#{kilohertz(stream["sample_rate"])} kHz",
-        stream["channel_layout"]
+        stream["channel_layout"] && Surfaces.channel_layout_name(stream["channel_layout"])
       ]
       |> Enum.reject(&is_nil/1)
       |> Enum.join(" ")
