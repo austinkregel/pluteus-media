@@ -133,7 +133,7 @@ defmodule Pluteus.Music.SongPage do
       persons |> Map.values() |> Enum.reject(&is_nil/1) |> Resolution.resolve_many(profile)
 
     Map.new(principals, fn
-      ^system -> {system, "matching"}
+      ^system -> {system, "Pluteus"}
       id -> {id, person_name(persons[id], resolved)}
     end)
   end
