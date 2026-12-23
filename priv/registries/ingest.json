@@ -761,12 +761,12 @@
       "image/jpeg": "JPEG",
       "application/pdf": "PDF",
       "application/epub+zip": "EPUB",
-      "text/plain": "plain text",
-      "application/x-cue": "a cue sheet",
+      "text/plain": "Plain text",
+      "application/x-cue": "Cue sheet",
       "application/xml": "XML",
       "application/x-subrip": "SubRip",
       "text/vtt": "WebVTT",
-      "application/octet-stream": "an unknown format"
+      "application/octet-stream": "Format unknown"
     }
   },
 
