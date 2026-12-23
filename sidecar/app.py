@@ -21,7 +21,7 @@ MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.
 
 ROOTS = [os.path.realpath(root) for root in os.environ["ALLOWED_ROOTS"].split(":") if root]
 
-app = FastAPI()
+app = FastAPI(debug=True)
 
 
 class Request(BaseModel):
@@ -77,6 +77,9 @@ def chroma_and_key(samples):
     chroma = librosa.feature.chroma_cqt(y=samples, sr=SAMPLE_RATE).mean(axis=1)
     measurements = {f"cqt_chroma_{pitch}": float(value) for pitch, value in zip(PITCH_CLASSES, chroma)}
 
+    if np.ptp(chroma) == 0:
+        return measurements
+
     scores = [
         (float(np.corrcoef(np.roll(profile, tonic), chroma)[0, 1]), tonic, major)
         for tonic in range(12)
@@ -115,7 +118,10 @@ def fingerprint(samples):
         if encode.returncode != 0:
             raise RuntimeError(encode.stderr.decode(errors="replace"))
 
-        result = subprocess.run(["fpcalc", "-json", wav.name], capture_output=True, check=True)
+        result = subprocess.run(["fpcalc", "-json", wav.name], capture_output=True)
+
+    if result.returncode != 0:
+        raise HTTPException(status_code=422, detail={"unfingerprintable": result.stderr.decode(errors="replace")})
 
     computed = json.loads(result.stdout)
     return {"acoustic_fingerprint": computed["fingerprint"], "fingerprint_duration_s": float(computed["duration"])}
