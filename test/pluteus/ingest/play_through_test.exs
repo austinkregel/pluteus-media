@@ -213,24 +213,16 @@ defmodule Pluteus.Ingest.PlayThroughTest do
       assert is_nil(Repo.reload!(adopted).decoded_ms)
     end
 
-    test "a file that cannot be decoded at all is held back until a person clears it",
+    test "a file that cannot be decoded at all raises out of the job and is no finding",
          %{music: music} do
       adopted = adopted!(music, "#{@relative}.flac", media!(:flac, tags: tags(1)))
       path = Path.join(music, "#{@relative}.flac")
       File.write!(path, undecodable(adopted.size))
       File.touch!(path, adopted.mtime)
 
-      assert {:error, :items_crashed_see_findings} = perform_job(PlayRecordings, %{})
-
-      assert [%{stage: :play, kind: "crashed"} = finding] =
-               Ingest.findings_for_acquisition(adopted.id)
-
-      assert finding.detail["exception"] =~ "ffmpeg exited"
-
-      assert :ok = perform_job(PlayRecordings, %{})
-
-      {:ok, _} = Ingest.clear_finding(finding.id, Principals.system!().id)
-      assert {:error, :items_crashed_see_findings} = perform_job(PlayRecordings, %{})
+      error = assert_raise RuntimeError, fn -> perform_job(PlayRecordings, %{}) end
+      assert error.message =~ "ffmpeg exited"
+      assert Ingest.findings_for_acquisition(adopted.id) == []
     end
   end
 
