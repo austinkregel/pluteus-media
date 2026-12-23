@@ -1,13 +1,6 @@
 defmodule Pluteus.Repo.Migrations.CreateChangeFeed do
   use Ecto.Migration
 
-  # spec-07 §5.1. Each catalog table with the columns that identify a row, and
-  # the columns that hold a res identifier: the feed names every res a write
-  # touched, so a client knows what to fetch again.
-  #
-  # recycled_res and tombstones are here because recycling, restoring and
-  # purging change what a res answers, and a client reconciling from the feed
-  # must learn of it.
   @catalog %{
     "res" => {~w(id), ~w(id)},
     "nomens" => {~w(id), ~w(id res_id assigner_id derived_from_id)},
@@ -37,7 +30,6 @@ defmodule Pluteus.Repo.Migrations.CreateChangeFeed do
 
   @recorded_before Map.keys(@catalog) -- ~w(recycled_res tombstones)
 
-  # spec-07 §5.2. The consumption data a principal's own devices are told of.
   @consumption ~w(events resume_positions)
 
   def up do
@@ -119,9 +111,6 @@ defmodule Pluteus.Repo.Migrations.CreateChangeFeed do
 
   defp array(columns), do: "{" <> Enum.join(columns, ",") <> "}"
 
-  # A recorded write takes its res from the written row where that row still
-  # exists, and from its key where it does not. A deleted row's res outside its
-  # key are not recoverable.
   defp backfill(table, key, res) do
     populated = "jsonb_populate_record(NULL::#{table}, w.row_key)"
     match = Enum.map_join(key, " AND ", &"t.#{&1} = (#{populated}).#{&1}")
