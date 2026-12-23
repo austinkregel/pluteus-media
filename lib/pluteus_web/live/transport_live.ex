@@ -9,6 +9,7 @@ defmodule PluteusWeb.TransportLive do
   alias Pluteus.Playback
   alias Pluteus.Preferences
   alias Pluteus.Presentation
+  alias PluteusWeb.Browser
   alias PluteusWeb.NextMember
   alias PluteusWeb.Pictures
   alias PluteusWeb.Transport
@@ -165,11 +166,11 @@ defmodule PluteusWeb.TransportLive do
     {:noreply, cancel_offer(socket)}
   end
 
-  def handle_event("transport-refused", %{"why" => why}, socket) do
+  def handle_event("transport-refused", %{"cause" => cause, "why" => why}, socket) do
     {:noreply,
      socket
      |> assign(:playing?, false)
-     |> put_flash(:playback, "Not started · #{why}")}
+     |> put_flash(:playback, Browser.refused(cause, why))}
   end
 
   @impl Phoenix.LiveView
