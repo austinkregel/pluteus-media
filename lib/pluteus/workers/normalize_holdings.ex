@@ -7,7 +7,6 @@ defmodule Pluteus.Workers.NormalizeHoldings do
     unique: [states: :incomplete, period: :infinity]
 
   alias Pluteus.Catalog.DigitalItem
-  alias Pluteus.Ingest
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Repo
   alias Pluteus.Workers.GeneratePresentationAsset
@@ -20,9 +19,7 @@ defmodule Pluteus.Workers.NormalizeHoldings do
       GeneratePresentationAsset.queue_at_ingest(subject)
     end
 
-    if Ingest.crashed?(outcomes),
-      do: {:error, :items_crashed_see_findings},
-      else: :ok
+    :ok
   end
 
   defp subject_of(digital_item_id) do
