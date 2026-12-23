@@ -6,7 +6,6 @@ defmodule PluteusWeb.Members do
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Picture
   alias PluteusWeb.Surfaces.Medium
-  alias PluteusWeb.Words
 
   attr :members, :list, required: true
 
@@ -20,7 +19,6 @@ defmodule PluteusWeb.Members do
   def band(assigns) do
     assigns =
       assigns
-      |> assign(:held, Enum.count(assigns.members, & &1.held?))
       |> assign(:watched, Enum.count(assigns.members, & &1.watched?))
       |> assign(:seasons, seasons(assigns.members))
 
@@ -33,8 +31,6 @@ defmodule PluteusWeb.Members do
         <h2 id="entity-members-heading" class="text-title-md font-medium text-on-surface-strong">
           {String.capitalize(@word)}
         </h2>
-
-        <span class="text-body-sm text-on-surface-muted">{said(@held, @word)}</span>
 
         <span class="grow"></span>
 
@@ -79,7 +75,7 @@ defmodule PluteusWeb.Members do
     end)
   end
 
-  defp seasoned("none"), do: "In no season"
+  defp seasoned("none"), do: "No season"
   defp seasoned(season), do: "Season #{season}"
 
   defp rows(members) do
@@ -109,7 +105,7 @@ defmodule PluteusWeb.Members do
       <.ordinal number={span(@run)} />
       <.icon name="state-not-held-mini" class="shrink-0 text-on-surface-muted" />
       <span class="grow text-body-md text-on-surface-muted">
-        {Words.capitalized(Words.number(@count))} {@word} not held
+        {@count} {@word} not held
       </span>
     </div>
     """
@@ -238,10 +234,4 @@ defmodule PluteusWeb.Members do
 
   defp reached(%{resumed_ms: at, extent_ms: extent}),
     do: "#{Medium.clock(at)} of #{Medium.clock(extent)}"
-
-  defp said(0, _word), do: "none held, in arrangement order"
-  defp said(1, word), do: "1 #{singular(word)} held, in arrangement order"
-  defp said(held, word), do: "#{held} #{word} held, in arrangement order"
-
-  defp singular(word), do: String.trim_trailing(word, "s")
 end
