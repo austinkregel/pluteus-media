@@ -122,7 +122,7 @@ defmodule Pluteus.Listening.CorrectionsTest do
       assert %{"credits" => %{"state" => "held", "value" => [%{name: "U. K. Le Guin"}]}} =
                represented["own"]
 
-      assert ComposedName.for_one(work_res, @profile) == "An audiobook, with U. K. Le Guin."
+      assert ComposedName.for_one(work_res, @profile) == "Audiobook · U. K. Le Guin"
 
       taken_off = Representation.of(Repo.get!(Res, tags_author.id), @profile)
       refute work in field_value(taken_off["related"]["created"])
