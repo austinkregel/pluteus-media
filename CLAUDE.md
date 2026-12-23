@@ -58,6 +58,11 @@ will do to the person's things, read before they act ("Changing it moves every
 route." "Synapse stops until the files have moved."), and what changes an
 empty state ("The first one runs tonight at 04:00.").
 
+A fragment does not name again what its row, heading or page already names:
+"Empty" on an archive's finding, not "An archive is empty"; "Stops early" on a
+recording's row, not "Less sound than the file states"; "Kept apart" among a
+pair's choices, not "Both kept apart".
+
 Narration, never written:
 
 - "Nobody here is known by that name." Write the state: "No one named
@@ -73,18 +78,6 @@ Narration, never written:
   switch: "Off · audio in English".
 - "This browser holds no enrolment, so there is nowhere to record what it
   plays." Write "Not enrolled", with Enrol beside it.
-
-Text is written from inside its context, never by someone describing the
-thing from outside. The row, the heading or the page already names the thing,
-so the text does not name it again: no article, no subject, no "is".
-
-- "An archive is empty." Write "Empty".
-- "A recording is missing some of its sound." Write "Partial recording", or
-  "Stops early" on the recording's own row.
-- "Less sound than the file states." Write "Stops early".
-- "Both kept apart." Write "Kept apart".
-- "Two copies of one recording." Write "Kept as copies".
-- "A whole copy filed in its place." Write "Needs a whole copy".
 
 Also never written:
 
