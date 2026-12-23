@@ -1,10 +1,6 @@
 defmodule Pluteus.Repo.Migrations.NameStreamsByChannelCount do
   use Ecto.Migration
 
-  # spec-01 §8.5. A stream's channel count survives a re-encode; the name a
-  # codec gives its channel layout does not, since the same six channels are
-  # "5.1" to one codec, "5.1(side)" to another, and unnamed once written as PCM.
-
   def up do
     execute "DROP INDEX addresses_one_per_stream_index"
     drop constraint(:addresses, :track_columns_match_selector_type)
