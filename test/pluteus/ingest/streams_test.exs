@@ -45,6 +45,27 @@ defmodule Pluteus.Ingest.StreamsTest do
       assert Streams.tags(probe)["title"] == "Atlas"
     end
 
+    test "a Matroska title stated empty is no title" do
+      probe = %{
+        "format" => %{
+          "format_name" => "matroska,webm",
+          "tags" => %{"title" => "", "ENCODER" => "Lavf61.1.100"}
+        },
+        "streams" => [%{"codec_type" => "video"}]
+      }
+
+      assert Streams.tags(probe) == %{"encoder" => "Lavf61.1.100"}
+    end
+
+    test "a container's tag stated blank does not hide its stream's" do
+      probe = %{
+        "format" => %{"format_name" => "ogg", "tags" => %{"title" => "  "}},
+        "streams" => [%{"codec_type" => "audio", "tags" => %{"title" => "Everything"}}]
+      }
+
+      assert Streams.tags(probe) == %{"title" => "Everything"}
+    end
+
     test "a probe naming no format raises rather than reading no tags" do
       assert_raise FunctionClauseError, fn ->
         Streams.tags(%{"streams" => [%{"codec_type" => "audio", "tags" => %{"title" => "x"}}]})
