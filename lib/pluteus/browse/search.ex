@@ -13,6 +13,7 @@ defmodule Pluteus.Browse.Search do
   alias Pluteus.Catalog.Work
   alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Tombstone
+  alias Pluteus.Matching.Registry, as: MatchingRegistry
   alias Pluteus.Repo
   alias Pluteus.Surfaces.Registry, as: Surfaces
 
@@ -75,16 +76,19 @@ defmodule Pluteus.Browse.Search do
     from r in subquery(reaching(term, profile)), where: not is_nil(r.work_id), select: r.work_id
   end
 
-  @doc "The names each result was reached through, keyed by work."
+  @doc "The names each result was reached through, keyed by work, identifiers left out."
   @spec matched([Ecto.UUID.t()], String.t(), Profile.t()) :: %{Ecto.UUID.t() => [String.t()]}
   def matched([], _term, _profile), do: %{}
 
   def matched(work_ids, term, %Profile{} = profile) do
+    identifiers = MatchingRegistry.schemes()
+
     Repo.all(
       from r in subquery(reaching(term, profile)),
         join: n in Nomen,
         on: n.id == r.nomen_id,
         where: r.work_id in ^work_ids,
+        where: is_nil(n.scheme) or n.scheme not in ^identifiers,
         distinct: true,
         select: {r.work_id, n.nomen_string}
     )
