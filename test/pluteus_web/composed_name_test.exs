@@ -66,7 +66,7 @@ defmodule PluteusWeb.ComposedNameTest do
       body = conn |> get("/addresses/#{address.id}") |> json_response(200)
 
       assert body["name"] == %{"state" => "not_yet_examined"}
-      assert body["composed_name"] == "A region of Middlemarch."
+      assert body["composed_name"] == "Region of Middlemarch"
     end
 
     test "an annotation is named by what it is a note on", %{conn: conn, principal: principal} do
@@ -82,7 +82,7 @@ defmodule PluteusWeb.ComposedNameTest do
 
       body = conn |> get("/annotations/#{note.id}") |> json_response(200)
 
-      assert body["composed_name"] == "A note on Kind of Blue."
+      assert body["composed_name"] == "Note on Kind of Blue"
     end
 
     test "it never carries the identifier, which §7.4 forbids falling back to", %{conn: conn} do
@@ -104,7 +104,7 @@ defmodule PluteusWeb.ComposedNameTest do
       assert %{"state" => "held"} = named(conn, "places", place.id)["name"]
 
       body = conn |> get("/places/#{unnamed.id}") |> json_response(200)
-      assert body["composed_name"] == "A place."
+      assert body["composed_name"] == "Place"
     end
 
     test "every kind a res may take has a noun" do
@@ -121,6 +121,14 @@ defmodule PluteusWeb.ComposedNameTest do
 
         assert Enum.all?(forbidden, &(&1 not in words)),
                "#{kind}'s noun says #{ComposedName.noun(kind)}"
+      end
+    end
+
+    test "every noun is a label, with no article and no closing period" do
+      for kind <- Res.kinds(), noun = ComposedName.noun(kind) do
+        refute noun =~ ~r/^(a|an|the) /i, "#{kind}'s noun says #{noun}"
+        refute String.ends_with?(noun, "."), "#{kind}'s noun says #{noun}"
+        assert noun =~ ~r/^\p{Lu}/u, "#{kind}'s noun says #{noun}"
       end
     end
   end
@@ -184,7 +192,7 @@ defmodule PluteusWeb.ComposedNameTest do
 
       composed = ComposedName.for_one(Repo.get!(Res, work.id), %Profile{})
 
-      assert composed == "A holding, with Miles Davis."
+      assert composed == "Holding · Miles Davis"
     end
 
     test "an agent that resolves to nothing is left out rather than described" do
@@ -194,7 +202,7 @@ defmodule PluteusWeb.ComposedNameTest do
 
       composed = ComposedName.for_one(Repo.get!(Res, work.id), %Profile{})
 
-      assert composed == "A holding."
+      assert composed == "Holding"
     end
 
     test "a page of res is composed in a bounded number of queries" do
@@ -213,7 +221,7 @@ defmodule PluteusWeb.ComposedNameTest do
       assert map_size(composed) == 12
 
       for {_id, name} <- composed do
-        assert name == "A region of Middlemarch."
+        assert name == "Region of Middlemarch"
       end
     end
   end
