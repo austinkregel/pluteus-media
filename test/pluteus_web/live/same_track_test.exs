@@ -37,7 +37,7 @@ defmodule PluteusWeb.SameTrackTest do
       live |> element("#song-same") |> render_click()
 
       assert has_element?(live, "#song-same[aria-expanded=true]")
-      assert has_element?(live, "label[for=same-track-find]", "Which is the same as Iron Fist?")
+      assert has_element?(live, "label[for=same-track-find]", "Same as Iron Fist")
 
       live |> form("#same-track-form", %{"typed" => "Iron"}) |> render_change()
 
@@ -96,7 +96,7 @@ defmodule PluteusWeb.SameTrackTest do
       live = opened(conn, song)
       live |> element("#song-same") |> render_click()
 
-      assert has_element?(live, "#same-track-own", "Which of this recording's tracks?")
+      assert has_element?(live, "#same-track-own-heading", "Track")
 
       live |> form("#same-track-form", %{"typed" => "Iron"}) |> render_change()
 
