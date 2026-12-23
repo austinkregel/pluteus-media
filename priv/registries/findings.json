@@ -119,7 +119,6 @@
     {"keys": ["error"], "label": "Error"},
     {"keys": ["output"], "label": "Output", "as": "output"},
     {"keys": ["said"], "label": "Output", "as": "output"},
-    {"keys": ["reason"], "label": "Reason"},
     {"keys": ["refusal"], "label": "Reason"},
     {"keys": ["timed_out_after_ms"], "label": "Timed out after", "as": "milliseconds"},
     {"keys": ["larger_than"], "label": "Larger than", "as": "bytes"},
