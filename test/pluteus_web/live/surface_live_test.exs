@@ -208,6 +208,9 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(live, "#player-audio", "AAC")
       assert has_element?(live, ~s|#player-audio-2|, "English · Commentary")
       refute has_element?(live, "#player-audio", "flac")
+
+      assert has_element?(live, "#player-audio-1", "FLAC · Mono")
+      refute has_element?(live, "#player-audio", "mono")
     end
 
     test "A.9.3 each picker is a listbox of options, named by its heading, with one tab stop",
@@ -241,9 +244,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
-      {:ok, _live, html} = live(conn, ~p"/works/#{film}/play")
+      {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
-      assert html =~ "None held."
+      assert has_element?(live, "#player-subtitles p", "None")
+      refute has_element?(live, "#player-subtitles-options")
     end
 
     test "the picture is a video element pointed at the bytes",
@@ -496,6 +500,48 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       refute html =~ ~s|id="player-transport"|
       assert html =~ ~s|id="transport-live"|
+    end
+  end
+
+  describe "§12.1, §11.2. A scan is looked at beside its transcript" do
+    test "the scan and the text read from it are drawn as each is made, under a way back",
+         %{conn: conn, inbox: inbox} do
+      scan = a_scan(inbox)
+      borne = manifestation_of(scan)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{scan}/read")
+
+      assert has_element?(live, "#surface-back", "Back")
+      assert has_element?(live, "h1", "letter")
+      assert has_element?(live, ~s|#viewer-picture-absent[data-state="not_yet_examined"]|)
+      assert has_element?(live, "#scan-transcript-heading", "Transcript")
+      assert has_element?(live, "#scan-transcript-absence", "not yet examined")
+
+      :ok = perform_job(GeneratePresentationAsset, %{subject_id: borne, profile: "image-2048"})
+      picture = Presentation.get(borne, "image-2048")
+      on_exit(fn -> Storage.delete(picture.location) end)
+
+      path = "/manifestations/#{borne}/presentation/image-2048"
+      assert has_element?(live, ~s|img#viewer-image[src="#{path}"]|)
+
+      :ok =
+        perform_job(GeneratePresentationAsset, %{subject_id: borne, profile: Reading.profile()})
+
+      text = Presentation.get(borne, Reading.profile())
+      on_exit(fn -> Storage.delete(text.location) end)
+
+      assert has_element?(live, "#scan-transcript-text", "Dear")
+      refute has_element?(live, "#scan-transcript-absence")
+    end
+
+    test "§11.6 a scan with no file says so of its picture and of its text", %{conn: conn} do
+      scan = named("A letter", "scan")
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{scan}/read")
+
+      assert has_element?(live, "#viewer-absent", "No file")
+      assert has_element?(live, "#scan-transcript-absence", "not held")
+      refute has_element?(live, "#scan-transcript-text")
     end
   end
 
@@ -758,6 +804,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ "Dear Ada and Thomas"
       refute html =~ "Write when you can"
       assert html =~ "Page 1 of 2"
+      assert has_element?(live, ~s|label[for="reader-at"]|, "Position")
 
       live |> element(~s|#reader-position button[phx-value-to="1"]|) |> render_click()
 
@@ -1669,6 +1716,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert html =~ "Page 1 of 3"
       assert has_element?(live, "#page-position")
+      assert has_element?(live, ~s|label[for="page-at"]|, "Position")
     end
 
     test "turning the page moves the position", %{conn: conn, inbox: inbox} do
@@ -1726,6 +1774,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       {:ok, _live, html} = live(conn, ~p"/works/#{comic}/read")
 
       assert html =~ ~s|id="page-image"|
+      assert html =~ ~s|alt="Page 1"|
       assert html =~ "presentation/image-160/0 #{made.width}w"
       assert html =~ "aspect-ratio: #{Geometry.ratio(made.width, made.height)}"
       refute html =~ "aspect-ratio: 0.6471"
@@ -1830,17 +1879,46 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
 
-      said = "55 ch · about 62 characters"
+      assert has_element?(live, ~s|#preference-reading_measure[value="55"]|)
+
+      said = "About 62 characters"
       assert has_element?(live, ~s|#preference-reading_measure[aria-valuetext="#{said}"]|)
       assert has_element?(live, "#preference-reading_measure-said", said)
+      refute has_element?(live, "#preference-reading_measure-said", "55 ch")
 
       live |> element("#preference-reading_face-sans") |> render_click()
 
+      assert has_element?(live, "#preference-reading_measure-said", "About 71 characters")
+    end
+
+    test "a spacing of nothing is said as none, and any other in em",
+         %{conn: conn, inbox: inbox} do
+      book = a_book(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
+
+      assert has_element?(live, ~s|#preference-reading_letter_spacing[aria-valuetext="None"]|)
+      assert has_element?(live, "#preference-reading_letter_spacing-said", "None")
+
+      live |> element("#preference-reading_letter_spacing-more") |> render_click()
+
+      assert has_element?(live, "#preference-reading_letter_spacing-said", "0.01 em")
+    end
+
+    test "A.3.6 the theme's third choice is the interface's own, and is named for it",
+         %{conn: conn, inbox: inbox} do
+      book = a_book(inbox)
+
+      {:ok, live, _html} = live(conn, ~p"/works/#{book}/read")
+
       assert has_element?(
                live,
-               "#preference-reading_measure-said",
-               "55 ch · about 71 characters"
+               ~s|#preference-reading_theme-interface[aria-pressed="true"]|,
+               "Interface"
              )
+
+      refute has_element?(live, "#reading-preferences", "Follow")
+      refute has_element?(live, "#reader-text[data-reading-theme]")
     end
 
     test "§17.5 each quantity steps either way by the registry's step, to its bounds",
@@ -1907,6 +1985,16 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
   defp a_photograph(inbox) do
     drop!(inbox, "photos/#{unique_prefix()}/IMG_0001.png", media!(:png))
+
+    [id] = inbox |> acquire_settled!(@t0) |> acquired()
+    place_all!(inbox)
+    Normalize.normalize_due(fn _class -> nil end)
+
+    id |> Ingest.get_acquisition!() |> Map.fetch!(:digital_item_id) |> Catalog.work_of()
+  end
+
+  defp a_scan(inbox) do
+    drop!(inbox, "#{unique_prefix()}/scans/letters/letter.png", words_on_paper())
 
     [id] = inbox |> acquire_settled!(@t0) |> acquired()
     place_all!(inbox)
