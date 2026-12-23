@@ -20,15 +20,13 @@ defmodule PluteusWeb.Surfaces.Viewer do
   attr :place, :map, required: true, doc: "where the photograph was taken"
 
   def surface(assigns) do
-    assigns = assign(assigns, :reserved, reserved(assigns.borne, assigns.category))
-
     ~H"""
     <div class="flex w-full flex-1 flex-col">
       <Medium.band name={@name} category={@category} />
 
       <div class="flex flex-1 flex-col gap-4 lg:flex-row">
         <div class="flex min-w-0 flex-1 items-start p-4 sm:p-6">
-          <.picture name={@name} borne={@borne} viewed={@viewed} reserved={@reserved} />
+          <.picture name={@name} category={@category} borne={@borne} viewed={@viewed} />
         </div>
 
         <.beside facts={@facts} place={@place} />
@@ -37,12 +35,24 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
+  @doc "A picture at every width made, or its absence, in the box its shape reserves."
+  attr :name, :string, required: true
+  attr :category, :string, required: true
+  attr :borne, :any, required: true
+  attr :viewed, :map, required: true, doc: "the picture, its widths, or nil with no file"
+
+  def picture(assigns) do
+    assigns
+    |> assign(:reserved, reserved(assigns.borne, assigns.category))
+    |> drawn()
+  end
+
   attr :name, :string, required: true
   attr :borne, :any, required: true
   attr :viewed, :map, required: true
   attr :reserved, :any, required: true
 
-  defp picture(%{viewed: nil} = assigns) do
+  defp drawn(%{viewed: nil} = assigns) do
     ~H"""
     <div
       id="viewer-absent"
@@ -58,7 +68,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  defp picture(%{viewed: %{picture: %{state: {:held, _asset}}}} = assigns) do
+  defp drawn(%{viewed: %{picture: %{state: {:held, _asset}}}} = assigns) do
     ~H"""
     <div
       id="viewer-picture"
@@ -81,7 +91,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  defp picture(%{viewed: %{picture: %{state: {:absent, state}}, failure: failure}} = assigns) do
+  defp drawn(%{viewed: %{picture: %{state: {:absent, state}}, failure: failure}} = assigns) do
     assigns =
       assign(assigns, state: state, happened: failure && FindingWords.of(failure).happened)
 
