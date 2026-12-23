@@ -2,13 +2,6 @@ defmodule Pluteus.Repo.Migrations.AdoptFilesInALibraryRoot do
   use Ecto.Migration
 
   def up do
-    # spec-04 §4.7. An acquisition is of a file in the inbox, or of one in a library
-    # root, which names the root. A path relative to one root says nothing about the
-    # same path under another, or under the inbox, so a path is one file only within
-    # its root.
-    #
-    # §4.9 recognizes a file by its size and its modification time, the latter as the
-    # filesystem reports it in seconds.
     alter table(:acquisitions) do
       add :root, :string
       add :mtime, :bigint
@@ -27,8 +20,6 @@ defmodule Pluteus.Repo.Migrations.AdoptFilesInALibraryRoot do
              check: "root IS NULL OR state IN ('recorded', 'vanished') OR mtime IS NOT NULL"
            )
 
-    # §4.7. What each root last looked like for a file not yet adopted, as
-    # `inbox_sightings` is for the inbox, keyed within its root.
     create table(:library_sightings, primary_key: false) do
       add :root, :string, primary_key: true
       add :path, :text, primary_key: true
