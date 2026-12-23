@@ -127,7 +127,9 @@ defmodule Pluteus.Ingest.AffectsTest do
   end
 
   defp about(subject) do
-    Ingest.record_finding(Map.merge(%{kind: "crashed", permanent: false, detail: %{}}, subject))
+    Ingest.record_finding(
+      Map.merge(%{kind: "transient_failure_exhausted", permanent: false, detail: %{}}, subject)
+    )
   end
 
   defp tool_version do
