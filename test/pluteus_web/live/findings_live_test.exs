@@ -90,21 +90,25 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{reader} dd", "Syntax Error: Couldn't find trailer dictionary")
 
       for raw <- ["invalid_at", "command", "status", "output"] do
-        refute has_element?(live, "#findings dt", raw)
+        refute has_element?(live, "#findings dt", ~r/^\s*#{raw}\s*$/)
       end
     end
 
-    test "a cause recorded as an Elixir term is said in words", %{conn: conn} do
+    test "a tool's refusal is said in its own words, without the catalogue's identifiers",
+         %{conn: conn} do
       Ingest.record_finding(%{
         stage: :normalize,
         kind: "source_unprobeable",
         permanent: false,
-        detail: %{
-          "reason" => ~s|{:ffprobe, 1, "Invalid data found when processing input"}|,
-          "subject" => Ecto.UUID.generate(),
-          "profile" => "waveform-overview-1000",
-          "ordinal" => 0
-        },
+        detail:
+          Map.merge(
+            Ingest.FindingWords.cause({:ffprobe, 1, "Invalid data found when processing input"}),
+            %{
+              "subject" => Ecto.UUID.generate(),
+              "profile" => "waveform-overview-1000",
+              "ordinal" => 0
+            }
+          ),
         location: "a6/89/#{Ecto.UUID.generate()}"
       })
 
@@ -114,24 +118,32 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#{facts} dd", "ffprobe")
       assert has_element?(live, "#{facts} dt", "Exit status")
       assert has_element?(live, "#{facts} dd", "Invalid data found when processing input")
-      refute has_element?(live, facts, ":ffprobe")
       refute has_element?(live, facts, "waveform-overview-1000")
       refute has_element?(live, "#findings dt", "subject")
     end
 
     test "crashes say the step they came from and the exception each raised", %{conn: conn} do
-      for stage <- [:place, :analyse] do
-        Ingest.record_finding(%{
-          stage: stage,
-          kind: "crashed",
-          permanent: false,
-          location: "a6/89/#{Ecto.UUID.generate()}",
-          detail: %{
-            "exception" =>
-              "** (RuntimeError) the #{stage} tool fell over\n" <>
-                "    (pluteus 0.1.0) lib/pluteus/fell_over.ex:1: Pluteus.FellOver.run/0\n"
-          }
-        })
+      {:ok, tool} = Pluteus.Annotations.record_tool_version("fell-over", "1")
+
+      {:ok, %{manifestation: measured}} =
+        Pluteus.Catalog.create_work(%{nomen_string: "Measured", provenance: :automatic})
+
+      for {stage, by} <- [
+            place: %{location: "a6/89/#{Ecto.UUID.generate()}"},
+            analyse: %{input_id: measured.id, tool_version_id: tool.id}
+          ] do
+        Ingest.record_finding(
+          Map.merge(by, %{
+            stage: stage,
+            kind: "crashed",
+            permanent: false,
+            detail: %{
+              "exception" =>
+                "** (RuntimeError) the #{stage} tool fell over\n" <>
+                  "    (pluteus 0.1.0) lib/pluteus/fell_over.ex:1: Pluteus.FellOver.run/0\n"
+            }
+          })
+        )
       end
 
       {:ok, live, _html} = live(conn, ~p"/findings")
@@ -157,7 +169,7 @@ defmodule PluteusWeb.FindingsLiveTest do
     test "a detail the registry does not list is an error, not a silent omission" do
       finding = %Ingest.Finding{kind: "text_is_not_utf8", detail: %{"unheard_of" => 1}}
 
-      assert_raise ArgumentError, ~r/unheard_of/, fn -> Ingest.FindingWords.facts(finding) end
+      assert_raise ArgumentError, ~r/unheard_of/, fn -> PluteusWeb.FindingFacts.facts(finding) end
     end
 
     test "what a finding affects is a link to the holding it is about", %{conn: conn} do
@@ -186,7 +198,7 @@ defmodule PluteusWeb.FindingsLiveTest do
         stage: :acquire,
         kind: "library_file_unreadable",
         permanent: false,
-        detail: %{reason: ":eacces"},
+        detail: Ingest.FindingWords.cause(:eacces),
         location: "library:music:An Artist/An Album/01.flac"
       })
 
