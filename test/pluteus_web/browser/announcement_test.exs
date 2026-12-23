@@ -40,7 +40,7 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
       Browser.click(browser, "#clear-#{one.id}")
       Browser.await(browser, ~s|return window.__mutations.length > 0|)
 
-      assert said(browser) == "Cleared."
+      assert said(browser) == "Cleared"
 
       Browser.click(browser, "#records-normalize-#{@kind}-summary")
       Browser.await(browser, ~s|return document.querySelector("#clear-#{two.id}")|)
@@ -50,7 +50,7 @@ defmodule PluteusWeb.Browser.AnnouncementTest do
       Browser.click(browser, "#clear-#{two.id}")
       Browser.await(browser, ~s|return !document.querySelector("#clear-#{two.id}")|)
 
-      assert said(browser) == "Cleared."
+      assert said(browser) == "Cleared"
 
       assert mutations(browser) == [],
              "the region was touched although what it says did not change: " <>
