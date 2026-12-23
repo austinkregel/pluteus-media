@@ -2,9 +2,6 @@ defmodule Pluteus.Repo.Migrations.CreateWorkRelations do
   use Ecto.Migration
 
   def up do
-    # LRM-R18, whole-part between works. Applies where the component-to-whole
-    # relation is inherent to the works themselves — a movement of a concerto, a
-    # novel within a trilogy.
     create table(:work_parts, primary_key: false) do
       add :whole_id, references(:works, type: :uuid, on_delete: :nothing), null: false
       add :part_id, references(:works, type: :uuid, on_delete: :nothing), null: false
@@ -15,9 +12,6 @@ defmodule Pluteus.Repo.Migrations.CreateWorkRelations do
     create index(:work_parts, [:part_id])
     create constraint(:work_parts, :part_is_not_the_whole, check: "whole_id <> part_id")
 
-    # LRM-R25. Aggregation happens between expressions, never between works:
-    # §5.3 holds that an aggregating work carries only selection and arrangement
-    # criteria and does not contain what it aggregates.
     create table(:aggregations, primary_key: false) do
       add :aggregating_expression_id, references(:expressions, type: :uuid, on_delete: :nothing),
         null: false
@@ -38,9 +32,6 @@ defmodule Pluteus.Repo.Migrations.CreateWorkRelations do
              check: "aggregating_expression_id <> aggregated_expression_id"
            )
 
-    # §5.3's prohibition. Whether a work aggregates another is a fact about
-    # their expressions, so the check joins through them. It is enforced from
-    # both sides because either relation may be written first.
     execute """
     CREATE FUNCTION aggregation_is_not_whole_part(whole uuid, part uuid)
     RETURNS boolean AS $$
