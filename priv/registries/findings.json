@@ -67,6 +67,10 @@
     {"keys": ["unreadable"], "label": "Reason", "as": "term"},
     {"keys": ["stopped"], "label": "Reason", "as": "term"},
     {"keys": ["timed_out_after_ms"], "label": "Timed out after", "as": "milliseconds"},
+    {"keys": ["larger_than"], "label": "Larger than", "as": "bytes"},
+    {"keys": ["more_entries_than"], "label": "More entries than"},
+    {"keys": ["line"], "label": "Line"},
+    {"keys": ["names_outside"], "label": "External references"},
     {"keys": ["format"], "label": "Format", "as": "pronom"},
     {"keys": ["bytes"], "label": "Size", "as": "forensics"},
     {"keys": ["size"], "label": "Size", "as": "bytes"},
@@ -75,7 +79,6 @@
     {"keys": ["sound_ms", "sound_from"], "label": "Sound found", "as": "sound"},
     {"keys": ["media_class"], "label": "Media"},
     {"keys": ["class"], "label": "Media"},
-    {"keys": ["stored_copy"], "label": "Stored copy"},
     {"keys": ["characters"], "label": "Characters"},
     {"keys": ["streams"], "label": "Streams"},
     {"keys": ["entries"], "label": "Entries"},
@@ -459,6 +462,12 @@
       "attempted": "Reading music identifiers",
       "happened": "No identifiers",
       "remedy": "matched"
+    },
+    "stored_copy_missing": {
+      "title": "Stored copy missing",
+      "attempted": "Extracting the text",
+      "happened": "No text",
+      "remedy": "gone"
     },
     "subtitles_not_read": {
       "title": "Subtitles not read",
