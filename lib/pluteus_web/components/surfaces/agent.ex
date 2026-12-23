@@ -286,9 +286,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       ]}
     >
       <.icon name="state-not-yet-examined" />
-      <span class="text-center text-caption">
-        Picture: {Absence.words("not_yet_examined")}
-      </span>
+      <span class="text-center text-caption">Picture: {Absence.words("not_yet_examined")}</span>
     </div>
     """
   end
@@ -594,9 +592,8 @@ defmodule PluteusWeb.Surfaces.Agent do
           "border-[length:var(--sys-border-width-hairline)] border-border-strong"
         ]}
       >
-        <span class="grow text-body-md text-on-surface-muted">
-          {if @notes == [], do: "None"}
-        </span>
+        <span :if={@notes == []} class="grow text-body-md text-on-surface-muted">None</span>
+        <span :if={@notes != []} class="grow"></span>
         <.button
           type="button"
           id="agent-write"
