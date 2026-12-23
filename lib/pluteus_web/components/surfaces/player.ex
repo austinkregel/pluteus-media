@@ -575,22 +575,16 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp shown_said(%{shown: {:shown, :on}}, _preferences), do: nil
 
-  defp named(%{state: _cues} = track) do
-    Enum.join(
-      [
-        spoken(track)
-        | for(
-            classification <- Surfaces.classifications_of(track.disposition),
-            classification != Surfaces.unknown_classification(),
-            do: Surfaces.classification_name(classification)
-          )
-      ],
-      " · "
-    )
-  end
+  defp named(%{state: _cues} = track), do: Enum.join([spoken(track) | classified(track)], " · ")
 
   defp named(%{kind: "audio"} = track),
     do: Enum.join([spoken(track) | Surfaces.audio_kinds_of(track.disposition)], " · ")
+
+  defp classified(track) do
+    for classification <- Surfaces.classifications_of(track.disposition),
+        classification != Surfaces.unknown_classification(),
+        do: Surfaces.classification_name(classification)
+  end
 
   defp spoken(%{language: nil}), do: "Language not recorded"
   defp spoken(%{language: language}), do: Languages.name(language)
