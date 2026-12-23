@@ -2664,6 +2664,86 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       assert extents == [{0, 3_000}, {3_000, 6_000}]
     end
+
+    test "a cue sheet naming a file per track places each file as its own track",
+         %{inbox: inbox} do
+      placed =
+        ingest!(inbox, %{
+          "Got Your Six/01 Got Your Six.flac" => media!(:flac, tags: album("Got Your Six", 1)),
+          "Got Your Six/02 Jekyll and Hyde.flac" =>
+            media!(:flac, frequency: 500, tags: album("Got Your Six", 2)),
+          "Got Your Six/Got Your Six.cue" => """
+          TITLE "Got Your Six"
+          FILE "01 Got Your Six.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Got Your Six"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Jekyll and Hyde"
+              INDEX 00 00:01:00
+          FILE "02 Jekyll and Hyde.flac" WAVE
+              INDEX 01 00:00:00
+          """
+        })
+
+      [one, two] = Enum.filter(placed, &(&1.media_class == :audio))
+      [%{whole_id: medium}] = Catalog.wholes_of(manifestation_of(one))
+
+      assert [%{position: 1, part_id: first}, %{position: 2, part_id: second}] =
+               Catalog.parts_of(medium)
+
+      assert {first, second} == {manifestation_of(one), manifestation_of(two)}
+      assert Catalog.associated(first, "extent-of") == []
+    end
+
+    test "a cue track ending where it starts is a finding", %{inbox: inbox} do
+      drop!(inbox, "Kind of Blue/album.flac", media!(:flac, duration: 4))
+
+      drop!(inbox, "Kind of Blue/album.cue", """
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          INDEX 01 00:00:00
+      """)
+
+      ids = inbox |> acquire_settled!(@t0) |> acquired()
+      Place.place_due(inbox)
+
+      [album] =
+        ids |> Enum.map(&Ingest.get_acquisition!/1) |> Enum.filter(&(&1.media_class == :audio))
+
+      assert %Acquisition{state: :identified} = Ingest.get_acquisition!(album.id)
+
+      assert [
+               %{
+                 stage: :place,
+                 kind: "cue_track_without_length",
+                 detail: %{"track" => 1, "start_ms" => 0, "end_ms" => 0}
+               }
+             ] = Ingest.findings_for_acquisition(album.id)
+    end
+
+    test "a last cue track starting past the end of its file is a finding", %{inbox: inbox} do
+      drop!(inbox, "Kind of Blue/album.flac", media!(:flac, duration: 4))
+
+      drop!(inbox, "Kind of Blue/album.cue", """
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          INDEX 01 00:05:00
+      """)
+
+      ids = inbox |> acquire_settled!(@t0) |> acquired()
+      Place.place_due(inbox)
+
+      [album] =
+        ids |> Enum.map(&Ingest.get_acquisition!/1) |> Enum.filter(&(&1.media_class == :audio))
+
+      assert [%{kind: "cue_track_without_length", detail: %{"track" => 2, "start_ms" => 5_000}}] =
+               Ingest.findings_for_acquisition(album.id)
+    end
   end
 
   describe "names written in either Unicode form compare equal" do
