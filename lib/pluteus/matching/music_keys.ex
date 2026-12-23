@@ -5,6 +5,7 @@ defmodule Pluteus.Matching.MusicKeys do
   alias Pluteus.Id3
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Cue
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Place
   alias Pluteus.Matching.Registry
   alias Pluteus.Storage
@@ -73,7 +74,7 @@ defmodule Pluteus.Matching.MusicKeys do
   end
 
   defp id3_unreadable(unreadable),
-    do: {"tags_unreadable", %{"tag" => "id3v2", "unreadable" => inspect(unreadable)}}
+    do: {"tags_unreadable", Map.put(FindingWords.cause(unreadable), "tag", "id3v2")}
 
   defp formed(scheme, values) do
     syntax = Registry.syntax!(scheme)
