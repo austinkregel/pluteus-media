@@ -126,16 +126,17 @@ defmodule Pluteus.Ingest.DocumentTest do
       <ComicInfo><Title>&f;</Title></ComicInfo>
       """
 
-      assert {:error, {:unparseable, _complaint}} = Document.fields(document)
+      assert {:error, {:unparseable, _line, _complaint}} = Document.fields(document)
     end
 
-    test "an unclosed element is refused" do
-      assert {:error, {:unparseable, _complaint}} =
+    test "an unclosed element is refused at its line" do
+      assert {:error, {:unparseable, 1, _complaint}} =
                Document.fields(~s(<ComicInfo><Title>Issue One</ComicInfo>))
     end
 
     test "bytes that are not markup at all are refused" do
-      assert {:error, {:unparseable, _complaint}} = Document.fields(<<0xFF, 0xD8, 0xFF, 0xE0>>)
+      assert {:error, {:unparseable, _line, _complaint}} =
+               Document.fields(<<0xFF, 0xD8, 0xFF, 0xE0>>)
     end
   end
 end
