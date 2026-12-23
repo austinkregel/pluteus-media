@@ -52,8 +52,12 @@ defmodule PluteusWeb.SurfaceLive do
   alias PluteusWeb.Surfaces.Pages
   alias PluteusWeb.Surfaces.Player
   alias PluteusWeb.Surfaces.Reader
+  alias PluteusWeb.Surfaces.Scan
   alias PluteusWeb.Surfaces.Viewer
   alias PluteusWeb.TransportLive
+
+  @scanned "scan beside its transcript"
+  @looked_at ["viewer in a justified grid", @scanned]
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -438,7 +442,7 @@ defmodule PluteusWeb.SurfaceLive do
 
     {:ok, _decided} = Actor.as(principal, fn -> Dedup.decide(id, chosen, principal) end)
 
-    {:noreply, placed(socket, "Recorded.")}
+    {:noreply, placed(socket, "Recorded")}
   end
 
   def handle_event("reject-place", %{"place" => place_id}, socket) do
@@ -454,7 +458,7 @@ defmodule PluteusWeb.SurfaceLive do
     {:ok, _rejected} =
       Actor.as(principal, fn -> Dedup.reject_place(work.id, place_id, principal) end)
 
-    {:noreply, placed(socket, "Recorded.")}
+    {:noreply, placed(socket, "Recorded")}
   end
 
   def handle_event("reconsider-place", %{"candidate" => id}, socket) do
@@ -466,7 +470,7 @@ defmodule PluteusWeb.SurfaceLive do
 
     {:ok, _undone} = Actor.as(principal, fn -> Dedup.reconsider(id) end)
 
-    {:noreply, placed(socket, "Undone.")}
+    {:noreply, placed(socket, "Undone")}
   end
 
   @impl Phoenix.LiveView
@@ -480,6 +484,9 @@ defmodule PluteusWeb.SurfaceLive do
 
   def handle_info({:presentation, subject}, socket) do
     cond do
+      socket.assigns.surface == @scanned and subject == socket.assigns.borne ->
+        {:noreply, socket |> viewed() |> transcribed()}
+
       subject in pictured(socket.assigns) ->
         {:noreply, socket |> release_covered() |> viewed()}
 
@@ -636,6 +643,7 @@ defmodule PluteusWeb.SurfaceLive do
     )
     |> release_covered()
     |> viewed()
+    |> transcribed()
     |> measuring()
     |> assign_new(:correcting, fn -> nil end)
     |> assign_new(:recorded, fn -> nil end)
@@ -1114,23 +1122,23 @@ defmodule PluteusWeb.SurfaceLive do
 
   @viewed_profile "image-2048"
 
-  defp viewed(%{assigns: %{surface: "viewer in a justified grid", borne: borne}} = socket)
-       when is_binary(borne) do
+  defp viewed(%{assigns: %{surface: surface, borne: borne}} = socket)
+       when surface in @looked_at and is_binary(borne) do
     case Presentation.classification(borne) do
       nil -> assign(socket, :viewed, nil)
-      _placed -> assign(socket, :viewed, pictured_photograph(borne))
+      _placed -> assign(socket, :viewed, looked_at(borne))
     end
   end
 
   defp viewed(socket), do: assign(socket, :viewed, nil)
 
-  defp pictured_photograph(borne) do
+  defp looked_at(borne) do
     held = MapSet.new(Presentation.for_subject(borne), & &1.profile)
 
     picture =
       Pictures.of([{:picture, borne}], @viewed_profile)[:picture] ||
         raise(
-          "#{borne} is looked at as a photograph and its file is not one a picture " <>
+          "#{borne} is looked at as a picture and its file is not one a picture " <>
             "can be made from"
         )
 
@@ -1147,6 +1155,19 @@ defmodule PluteusWeb.SurfaceLive do
         raise("#{borne} is attempted, failed at #{@viewed_profile} and no finding says why")
 
   defp failure(_picture, _borne), do: nil
+
+  defp transcribed(%{assigns: %{surface: @scanned, borne: nil}} = socket),
+    do: assign(socket, :transcript, {:absent, "not_held"})
+
+  defp transcribed(%{assigns: %{surface: @scanned, borne: borne}} = socket) do
+    transcript = Reading.read(borne)
+
+    if match?({:absent, "not_yet_examined"}, transcript), do: :queued = Reading.ask(borne)
+
+    assign(socket, :transcript, transcript)
+  end
+
+  defp transcribed(socket), do: assign(socket, :transcript, nil)
 
   defp pictured(assigns) do
     for key <- [:release_cover, :viewed],
@@ -1309,6 +1330,7 @@ defmodule PluteusWeb.SurfaceLive do
           release={@release}
           release_cover={@release_cover}
           viewed={@viewed}
+          transcript={@transcript}
           measured={@measured}
           correcting={@correcting}
           recorded={@recorded}
@@ -1357,6 +1379,7 @@ defmodule PluteusWeb.SurfaceLive do
   attr :release, :any, required: true
   attr :release_cover, :any, required: true
   attr :viewed, :any, required: true
+  attr :transcript, :any, required: true
   attr :measured, :any, required: true
   attr :correcting, :any, required: true
   attr :recorded, :any, required: true
@@ -1450,8 +1473,17 @@ defmodule PluteusWeb.SurfaceLive do
     """
   end
 
-  defp presented(%{surface: "scan beside its transcript"} = assigns),
-    do: ~H|<.bare name={@name} />|
+  defp presented(%{surface: @scanned} = assigns) do
+    ~H"""
+    <Scan.surface
+      name={@name}
+      category={@category}
+      borne={@borne}
+      viewed={@viewed}
+      transcript={@transcript}
+    />
+    """
+  end
 
   defp presented(%{surface: "page reader"} = assigns) do
     ~H"""
@@ -1477,16 +1509,6 @@ defmodule PluteusWeb.SurfaceLive do
       facts={@facts}
       place={@place}
     />
-    """
-  end
-
-  attr :name, :string, required: true
-
-  defp bare(assigns) do
-    ~H"""
-    <div class="mx-auto max-w-measure px-4 py-10 sm:px-6">
-      <h1 dir="auto" class="text-title-lg font-medium text-on-surface-strong">{@name}</h1>
-    </div>
     """
   end
 end
