@@ -76,8 +76,10 @@ defmodule Pluteus.Ingest.SidecarTest do
       "A Film/A Film.nfo" => "<movie><title>A Film</title>"
     })
 
-    assert {:error, {"document_beside_unreadable", %{document: "A Film/A Film.nfo"}}} =
+    assert {:error, {"document_beside_unreadable", %{"document" => "A Film/A Film.nfo"} = said}} =
              Sidecar.evidence(inbox, "A Film/A Film.mkv")
+
+    assert %{"line" => 1, "error" => _parser_words} = said
   end
 
   test "a damaged document about another file is nothing to this one", %{inbox: inbox} do
