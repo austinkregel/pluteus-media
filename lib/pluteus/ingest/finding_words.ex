@@ -93,6 +93,20 @@ defmodule Pluteus.Ingest.FindingWords do
   def cause({:unparseable, line, reason}) when is_integer(line),
     do: %{"line" => line, "error" => said(reason)}
 
+  def cause({:malformed, part}) when is_atom(part), do: %{"malformed_part" => part!(part)}
+  def cause({:truncated, part}) when is_atom(part), do: %{"truncated_part" => part!(part)}
+
+  def cause({:unsupported_version, version}) when is_integer(version),
+    do: %{"unsupported_version" => version}
+
+  def cause({:unsupported, what}) when is_binary(what), do: %{"unsupported" => what}
+  def cause({:not_announced, header}) when is_binary(header), do: %{"not_announced" => header}
+
+  def cause({:failed_connect, [{:to_address, {host, port}}, {_family, _families, reason}]}),
+    do: Map.put(cause(reason), "host", "#{host}:#{port}")
+
+  def cause({:tls_alert, {_alert, description}}), do: %{"error" => said(description)}
+
   def cause(error) when is_atom(error) do
     case posix(error) do
       {:ok, message} -> %{"error" => message}
@@ -153,7 +167,7 @@ defmodule Pluteus.Ingest.FindingWords do
   defp said(value) when is_atom(value) do
     case posix(value) do
       {:ok, message} -> message
-      :error -> value |> Atom.to_string() |> String.replace("_", " ")
+      :error -> registry() |> Map.fetch!("refusals") |> Map.fetch!(Atom.to_string(value))
     end
   end
 
@@ -168,6 +182,12 @@ defmodule Pluteus.Ingest.FindingWords do
 
   defp said(value) when is_map(value),
     do: Enum.map_join(value, ", ", fn {key, held} -> "#{said(key)} #{said(held)}" end)
+
+  defp part!(part) do
+    named = Atom.to_string(part)
+    _name = registry() |> Map.fetch!("tag_parts") |> Map.fetch!(named)
+    named
+  end
 
   defp remedy!(name), do: registry() |> Map.fetch!("remedies") |> Map.fetch!(name)
 
