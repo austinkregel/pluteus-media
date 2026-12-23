@@ -7,6 +7,7 @@ defmodule PluteusWeb.EntityLiveTest do
   import Ecto.Query, only: [from: 2, subquery: 1]
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Annotations
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
   alias Pluteus.Catalog
@@ -515,6 +516,39 @@ defmodule PluteusWeb.EntityLiveTest do
       answered = as_a_person(conn, ~p"/assets/#{asset.id}")
 
       assert json_response(answered, 200)["kind"] == "asset"
+    end
+  end
+
+  describe "§8.4. A tool's measurements are one counted note" do
+    test "the vector is counted beside its tool and version, and no measure is named",
+         %{conn: conn} do
+      {:ok, %{manifestation: manifestation}} = Catalog.create_work("The Dig")
+
+      {:ok, derivation} =
+        Annotations.record_derivation(%{
+          tool: "pluteus-native",
+          version: "2",
+          input_id: manifestation.id,
+          parameters: %{},
+          derived_at: DateTime.utc_now()
+        })
+
+      {:ok, _measured} =
+        Annotations.annotate(%{
+          target_id: manifestation.id,
+          body_type: "measurements",
+          body: %{"mfcc_02" => -12.3, "chroma_c_sharp" => 0.08, "loudness_lufs" => -14.2},
+          derivation_id: derivation.id
+        })
+
+      body = conn |> as_a_person(~p"/manifestations/#{manifestation.id}") |> html_response(200)
+
+      assert body =~ "3 values"
+      assert body =~ "Measurements · pluteus-native 2"
+      assert body =~ "-14.2 LUFS"
+      refute body =~ "mfcc"
+      refute body =~ "Mfcc"
+      refute body =~ "Chroma"
     end
   end
 
