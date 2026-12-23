@@ -136,9 +136,6 @@ defmodule PluteusWeb.AccountLive do
           <h2 id="app-passwords-heading" class="text-title-sm font-medium text-on-surface-strong">
             App passwords
           </h2>
-          <p class="mt-1 text-body-sm text-on-surface-muted">
-            Each signs one music app in as you.
-          </p>
 
           <.connection
             :if={!@created}
@@ -156,7 +153,7 @@ defmodule PluteusWeb.AccountLive do
             ]}
           >
             <h3 class="text-body-md font-medium text-on-surface-strong">
-              Sign in to <bdi>{@created.device.label}</bdi>
+              <bdi>{@created.device.label}</bdi>
             </h3>
 
             <.connection
@@ -201,7 +198,7 @@ defmodule PluteusWeb.AccountLive do
               </span>
             </div>
             <p class="mt-2 mb-4 text-body-sm text-on-surface-muted">
-              Not shown again · also accepted as an API key, without the username
+              Not shown again · also an API key
             </p>
             <.button id="app-password-done" type="button" phx-click="close">Done</.button>
           </div>
@@ -262,7 +259,7 @@ defmodule PluteusWeb.AccountLive do
                 role="group"
                 aria-label={"Revoke #{PluteusWeb.Words.isolated(held.device.label)}"}
               >
-                <span class="text-body-sm text-on-surface-strong">Sign this app out?</span>
+                <span class="text-body-sm text-on-surface-strong">Signs the app out.</span>
                 <.button
                   id={"revoke-#{held.device_id}"}
                   type="button"
