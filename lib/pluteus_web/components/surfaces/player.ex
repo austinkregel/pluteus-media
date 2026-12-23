@@ -476,7 +476,7 @@ defmodule PluteusWeb.Surfaces.Player do
         {@heading}
       </h2>
 
-      <p :if={@options == []} class="mt-2 text-body-sm text-on-surface-muted">None held.</p>
+      <p :if={@options == []} class="mt-2 text-body-sm text-on-surface-muted">None</p>
 
       <ul
         :if={@options != []}
@@ -603,7 +603,7 @@ defmodule PluteusWeb.Surfaces.Player do
     [
       titled(track),
       Surfaces.audio_codec_name(track.codec),
-      track.channel_layout,
+      track.channel_layout && Surfaces.channel_layout_name(track.channel_layout),
       track.default? && "default"
     ]
     |> Enum.reject(&(&1 in [nil, false]))
@@ -650,11 +650,10 @@ defmodule PluteusWeb.Surfaces.Player do
   defp first_part({:ok, %{parts: [part | _rest]}}), do: part
 
   @doc "What a media element's own error code says, in words."
-  @spec refusal(integer() | nil) :: String.t()
+  @spec refusal(1..4 | nil) :: String.t()
   def refusal(1), do: "Stopped before it finished"
   def refusal(2), do: "Network error"
   def refusal(3), do: "Not decodable by this browser"
   def refusal(4), do: "Format not played by this browser"
-
-  def refusal(_undefined), do: "Stopped by this browser"
+  def refusal(nil), do: "Stopped by this browser"
 end
