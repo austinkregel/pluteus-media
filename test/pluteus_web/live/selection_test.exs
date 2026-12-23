@@ -193,7 +193,7 @@ defmodule PluteusWeb.SelectionTest do
 
       live |> element("#selection-maker") |> render_click()
       assert has_element?(live, "#selection-maker[aria-expanded=true]", "Name the hand")
-      assert has_element?(live, "#selection-maker-heading", "Whose hand are these 2 in?")
+      assert has_element?(live, "#selection-maker-heading", "Hand · 2 scans")
       assert has_element?(live, "#selection-maker-commit[disabled]", "Name the hand on 2")
 
       live |> element("#selection-maker-panel") |> render_change(%{"find" => "Eleanor Kregel"})
