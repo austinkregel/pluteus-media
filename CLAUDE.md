@@ -74,6 +74,18 @@ Narration, never written:
 - "This browser holds no enrolment, so there is nowhere to record what it
   plays." Write "Not enrolled", with Enrol beside it.
 
+Text is written from inside its context, never by someone describing the
+thing from outside. The row, the heading or the page already names the thing,
+so the text does not name it again: no article, no subject, no "is".
+
+- "An archive is empty." Write "Empty".
+- "A recording is missing some of its sound." Write "Partial recording", or
+  "Stops early" on the recording's own row.
+- "Less sound than the file states." Write "Stops early".
+- "Both kept apart." Write "Kept apart".
+- "Two copies of one recording." Write "Kept as copies".
+- "A whole copy filed in its place." Write "Needs a whole copy".
+
 Also never written:
 
 - Why the interface shows, hides, offers or refuses something, or what it does
