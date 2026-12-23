@@ -65,7 +65,6 @@ defmodule PluteusWeb.Surfaces.Listening do
           />
           <.cover
             cover={@cover}
-            name={@name}
             category={@category}
             reserved={@reserved}
             files={@reading.held_in.files}
@@ -127,11 +126,10 @@ defmodule PluteusWeb.Surfaces.Listening do
           type="button"
           id="listening-not-right"
           phx-click="correct"
-          aria-label="Not right? Correct the name, the credits, the publisher or the date"
           variant="subtle"
           class="shrink-0"
         >
-          Not right?
+          Correct
         </.button>
       </div>
 
@@ -317,7 +315,6 @@ defmodule PluteusWeb.Surfaces.Listening do
   end
 
   attr :cover, :any, required: true
-  attr :name, :string, required: true
   attr :category, :string, required: true
   attr :reserved, :any, required: true
   attr :files, :integer, required: true
@@ -347,7 +344,7 @@ defmodule PluteusWeb.Surfaces.Listening do
       <img
         id="listening-cover"
         src={@cover.at}
-        alt={"The cover of #{Words.isolated(@name)}, from the picture embedded in #{embedded_in(@files)}"}
+        alt="Cover"
         style={"aspect-ratio: #{@reserved}"}
         class={[
           "w-48 rounded-md object-cover",
@@ -355,7 +352,7 @@ defmodule PluteusWeb.Surfaces.Listening do
         ]}
       />
       <span id="listening-cover-from" class="text-caption text-on-surface-muted">
-        Cover from the file's own picture
+        {if @files == 1, do: "From the file", else: "From the files"}
       </span>
     </div>
     """
@@ -366,7 +363,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <img
       id="listening-cover"
       src={@cover.at}
-      alt={"The cover of #{Words.isolated(@name)}"}
+      alt="Cover"
       style={"aspect-ratio: #{@reserved}"}
       class={[
         "w-48 rounded-md object-cover [grid-area:medium]",
@@ -375,9 +372,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     />
     """
   end
-
-  defp embedded_in(1), do: "the file"
-  defp embedded_in(_several), do: "its files"
 
   attr :reading, :map, required: true
   attr :chapters, :list, required: true
@@ -411,17 +405,13 @@ defmodule PluteusWeb.Surfaces.Listening do
         </dd>
       </div>
       <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
-        <dt class="text-body-sm text-on-surface-muted">
-          {if @chapters == [], do: "Chapters", else: "Chapters from"}
-        </dt>
+        <dt class="text-body-sm text-on-surface-muted">Chapters</dt>
         <dd
           :if={@chapters != []}
           id="listening-chapters-from"
           class="text-body-md text-on-surface-strong"
         >
-          {if @reading.held_in.files == 1,
-            do: "The file's own chapter marks",
-            else: "The files' own chapter marks"}
+          {if @reading.held_in.files == 1, do: "From the file", else: "From the files"}
         </dd>
         <dd
           :if={@chapters == []}
