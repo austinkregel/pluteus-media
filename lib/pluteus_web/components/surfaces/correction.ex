@@ -63,12 +63,12 @@ defmodule PluteusWeb.Surfaces.Correction do
         id={"#{@id}-correcting-heading"}
         class="text-title-sm font-medium text-on-surface-strong"
       >
-        What this should say
+        Correction
       </h2>
 
       <div class="flex flex-col gap-1">
         <label for={"#{@id}-correct-name"} class="text-body-sm text-on-surface-muted">
-          The name this should have
+          Name
         </label>
         <input
           id={"#{@id}-correct-name"}
@@ -105,7 +105,7 @@ defmodule PluteusWeb.Surfaces.Correction do
 
         <div class="flex flex-col gap-1">
           <label for={"#{@id}-correct-issued"} class="text-body-sm text-on-surface-muted">
-            {issued_label(@kind)}
+            Date
           </label>
           <input
             id={"#{@id}-correct-issued"}
@@ -144,7 +144,7 @@ defmodule PluteusWeb.Surfaces.Correction do
           Leave it as it is
         </.button>
         <span class="text-body-sm text-on-surface-muted">
-          The {tags(@files)} stay as they are.
+          {Words.capitalized(tags_kept(@files))}
         </span>
       </div>
     </.form>
@@ -192,7 +192,7 @@ defmodule PluteusWeb.Surfaces.Correction do
             phx-click="draft-remove"
             phx-value-field={@key}
             phx-value-index={index}
-            aria-label={"Take #{Words.isolated(agent.name)} off #{in_words(@kind, @field)}"}
+            aria-label={"Remove “#{Words.isolated(agent.name)}”"}
             class={[
               "flex min-h-target-touch items-center gap-2 rounded-sm py-0 ps-4 pe-3",
               "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
@@ -230,7 +230,7 @@ defmodule PluteusWeb.Surfaces.Correction do
         :if={@offers != []}
         id={"#{@id}-offers-#{@key}"}
         data-offers
-        aria-label={"Who to add: #{String.downcase(@legend)}"}
+        aria-label="Matches"
         class={[
           "flex flex-col gap-0.5 rounded-lg bg-surface-overlay p-1",
           "border-[length:var(--sys-border-width-component)] border-border-strong",
@@ -359,17 +359,13 @@ defmodule PluteusWeb.Surfaces.Correction do
         nil
 
       Map.has_key?(draft.several, field) ->
-        "The #{tags(files)} state #{Words.number(length(draft.several[field]))}: " <>
-          Words.listed(draft.several[field])
+        "#{Words.capitalized(tags(files))}: #{Words.listed(draft.several[field])}"
 
       unstated?(field, draft, corrected) ->
-        unstated(field, files)
-
-      field in [:author, :narrator] ->
-        "As the #{tags(files)} state them"
+        "None in the #{tags(files)}"
 
       true ->
-        "As the #{tags(files)} state it"
+        "From the #{tags(files)}"
     end
   end
 
@@ -384,9 +380,6 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp now(:issued, draft), do: String.trim(draft.issued)
   defp now(field, draft) when field in @agents, do: draft.values[field]
 
-  defp unstated(:issued, files), do: "The #{tags(files)} state none"
-  defp unstated(field, files) when field in @agents, do: "The #{tags(files)} name nobody"
-
   defp changed(field, draft, corrected, files) when field in @agents do
     was = Enum.map(draft.was[field], & &1.name)
     now = Enum.map(draft.values[field], & &1.name)
@@ -395,7 +388,7 @@ defmodule PluteusWeb.Surfaces.Correction do
       (was -- now)
       |> Enum.map(&Words.isolated/1)
       |> in_list()
-      |> then(&(&1 && "#{&1} taken off")),
+      |> then(&(&1 && "#{&1} removed")),
       (now -- was) |> Enum.map(&Words.isolated/1) |> in_list() |> then(&(&1 && "#{&1} added"))
     ]
     |> Enum.reject(&is_nil/1)
@@ -410,7 +403,7 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp stated_count(field, draft, corrected, files) do
     if Map.has_key?(corrected, field),
       do: "",
-      else: " · the #{tags(files)} name #{in_figures(length(draft.was[field]))}"
+      else: " · #{in_figures(length(draft.was[field]))} in the #{tags(files)}"
   end
 
   defp put_back(:release, :name), do: "Put back the name it had"
@@ -425,16 +418,13 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp in_list([]), do: nil
   defp in_list(names), do: Words.listed(names)
 
-  defp in_figures(0), do: "nobody"
-  defp in_figures(count), do: Words.number(count)
+  defp in_figures(0), do: "none"
+  defp in_figures(count), do: Integer.to_string(count)
 
   defp legend(:reading, :author), do: "Written by"
   defp legend(:reading, :narrator), do: "Read by"
   defp legend(:reading, :issuer), do: "Published by"
   defp legend(:release, :issuer), do: "Label"
-
-  defp issued_label(:reading), do: "When it was published"
-  defp issued_label(:release), do: "When it was issued"
 
   defp issuer(:reading), do: "publisher"
   defp issuer(:release), do: "label"
@@ -473,13 +463,13 @@ defmodule PluteusWeb.Surfaces.Correction do
   defp counted(_kind, role, 1) when role in [:author, :narrator], do: "1 person"
   defp counted(_kind, role, count) when role in [:author, :narrator], do: "#{count} people"
 
-  defp adding(:reading, :author), do: "Add someone who wrote it"
-  defp adding(:reading, :narrator), do: "Add someone who read it"
-  defp adding(:reading, :issuer), do: "Add who published it"
-  defp adding(:release, :issuer), do: "Add the label it was issued on"
+  defp adding(:reading, :author), do: "Add author"
+  defp adding(:reading, :narrator), do: "Add narrator"
+  defp adding(:reading, :issuer), do: "Add publisher"
+  defp adding(:release, :issuer), do: "Add label"
 
   defp new(kind, :issuer, name),
-    do: "Add “#{Words.isolated(name)}” as a #{issuer(kind)} of its own"
+    do: "Add “#{Words.isolated(name)}” as a new #{issuer(kind)}"
 
   defp new(_kind, role, name) when role in [:author, :narrator],
     do: "Add “#{Words.isolated(name)}” as someone new"
@@ -508,12 +498,12 @@ defmodule PluteusWeb.Surfaces.Correction do
   @spec tags_kept(non_neg_integer()) :: String.t()
   def tags_kept(files), do: "#{tags(files)} unchanged"
 
-  defp in_words(_kind, :name), do: "the name"
-  defp in_words(_kind, :author), do: "who wrote it"
-  defp in_words(_kind, :narrator), do: "who read it"
-  defp in_words(:reading, :issuer), do: "who published it"
-  defp in_words(:release, :issuer), do: "the label"
-  defp in_words(_kind, :issued), do: "the date"
+  defp in_words(_kind, :name), do: "name"
+  defp in_words(_kind, :author), do: "author"
+  defp in_words(_kind, :narrator), do: "narrator"
+  defp in_words(:reading, :issuer), do: "publisher"
+  defp in_words(:release, :issuer), do: "label"
+  defp in_words(_kind, :issued), do: "date"
 
   @doc "Where what the line shows came from, household fields first."
   @spec stated(
@@ -524,8 +514,8 @@ defmodule PluteusWeb.Surfaces.Correction do
         ) :: String.t() | nil
   def stated(_kind, corrected, [], _files) when corrected == %{}, do: nil
 
-  def stated(kind, corrected, shown, files) when corrected == %{},
-    do: Words.capitalized(theirs(kind, shown, files))
+  def stated(_kind, corrected, _shown, files) when corrected == %{},
+    do: "From the #{tags(files)}"
 
   def stated(kind, corrected, shown, files) do
     {ours, theirs} =
@@ -534,20 +524,13 @@ defmodule PluteusWeb.Surfaces.Correction do
       |> Enum.filter(&(Map.has_key?(corrected, &1) or &1 in shown))
       |> Enum.split_with(&Map.has_key?(corrected, &1))
 
-    ours = "corrected#{when_corrected(corrected)}: #{fields_in_words(kind, ours)}"
+    ours = "Corrected#{when_corrected(corrected)}: #{fields_in_words(kind, ours)}"
 
     case theirs do
       [] -> ours
-      theirs -> "#{ours}; #{theirs(kind, theirs, files)}"
+      _theirs -> "#{ours} · others from the #{tags(files)}"
     end
-    |> Words.capitalized()
   end
-
-  defp theirs(kind, [_one] = fields, files),
-    do: "#{fields_in_words(kind, fields)} as the #{tags(files)} state it"
-
-  defp theirs(kind, fields, files),
-    do: "#{fields_in_words(kind, fields)} as the #{tags(files)} state them"
 
   defp when_corrected(corrected) do
     case corrected |> Map.values() |> Enum.map(&DateTime.to_date/1) |> Enum.uniq() do
