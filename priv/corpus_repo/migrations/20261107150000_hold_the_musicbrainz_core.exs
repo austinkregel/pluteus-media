@@ -1,19 +1,6 @@
 defmodule Pluteus.Corpus.Repo.Migrations.HoldTheMusicbrainzCore do
   use Ecto.Migration
 
-  # spec-05 §9.1: music is matched by the identifiers it carries, answered from
-  # MusicBrainz's core dump held locally. These are the publisher's own tables, column for
-  # column in the order schema 31's CreateTables.sql gives them, because the dump is each
-  # table's COPY output with no column list and is loaded the same way.
-  #
-  # The publisher's CHECK constraints are its own integrity rules and are not repeated:
-  # what is held is what the dump says, and a dump that broke them is the publisher's to
-  # answer for. Only what a lookup needs is constrained here, and it is indexed after each
-  # table is loaded, by the importer, since an index built row by row over the track table
-  # costs far more than one built once over the loaded rows.
-  #
-  # An import loads a staging schema shaped like this one and exchanges the two, so these
-  # tables are the snapshot in use and nothing else (§5.7).
   def up do
     execute "CREATE SCHEMA musicbrainz"
 
@@ -138,8 +125,6 @@ defmodule Pluteus.Corpus.Repo.Migrations.HoldTheMusicbrainzCore do
     )
     """
 
-    # An identifier merged into another stays answerable: the redirect names the row it
-    # now belongs to.
     for entity <- ~w(recording track release release_group work) do
       execute """
       CREATE TABLE musicbrainz.#{entity}_gid_redirect (
