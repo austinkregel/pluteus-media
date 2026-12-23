@@ -1,8 +1,6 @@
 defmodule Pluteus.Repo.Migrations.AdmitAPlaybackSpeed do
   use Ecto.Migration
 
-  # spec-10 §12.3's speed for spoken word, held per principal so every device and every
-  # book plays at it.
   @speed ~w(playback_speed)
 
   @keys ~w(
