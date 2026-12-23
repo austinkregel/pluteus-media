@@ -1,13 +1,6 @@
 defmodule Pluteus.Repo.Migrations.CreateExistenceConstraints do
   use Ecto.Migration
 
-  # §6.2: a work must be created with an expression, and an expression with a
-  # manifestation. Deleting the last child later does not invalidate the parent, so both
-  # triggers fire on INSERT only.
-  #
-  # The triggers are deferred to commit. Postgres has no deferrable CHECK, so these are
-  # constraint triggers.
-
   def up do
     execute """
     CREATE FUNCTION work_must_have_expression() RETURNS trigger AS $$
