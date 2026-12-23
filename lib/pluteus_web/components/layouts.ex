@@ -89,9 +89,11 @@ defmodule PluteusWeb.Layouts do
     ~H"""
     <div class="flex flex-col gap-4">
       <fieldset :for={{modifier, contexts} <- @modifiers} class="flex flex-wrap items-center gap-3">
-        <legend class="sr-only">{modifier}</legend>
-        <span class="w-20 shrink-0 text-body-sm text-on-surface-muted">{modifier}</span>
-        <div class="flex flex-wrap gap-2" role="group" aria-label={modifier}>
+        <legend class="sr-only">{String.capitalize(modifier)}</legend>
+        <span aria-hidden="true" class="w-20 shrink-0 text-body-sm text-on-surface-muted">
+          {String.capitalize(modifier)}
+        </span>
+        <div class="flex flex-wrap gap-2">
           <button
             :for={context <- contexts}
             type="button"
@@ -109,7 +111,7 @@ defmodule PluteusWeb.Layouts do
             aria-pressed={to_string(Map.get(@contexts, modifier) == context)}
           >
             <.icon name="hero-check-circle-micro" class="hidden shrink-0 group-aria-pressed:block" />
-            {context}
+            {String.capitalize(context)}
           </button>
         </div>
       </fieldset>
