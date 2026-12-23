@@ -188,6 +188,13 @@ defmodule Pluteus.RegistriesTest do
       assert_raise ArgumentError, fn -> Surfaces.image_subtitle?("not_a_codec") end
     end
 
+    test "a channel layout is named by its channel count, and one the registry omits raises" do
+      assert Surfaces.channel_layout_name("stereo") == "Stereo"
+      assert Surfaces.channel_layout_name("5.1(side)") == "5.1"
+      assert Surfaces.channel_layout_name("quad") == "4.0"
+      assert_raise KeyError, fn -> Surfaces.channel_layout_name("not_a_layout") end
+    end
+
     test "A.8.7 the seek pair moves back ten seconds and forward thirty" do
       assert Surfaces.seek_intervals() == %{back: 10_000, forward: 30_000}
     end
