@@ -87,6 +87,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       <span class="flex items-center gap-2 text-body-md text-on-surface-muted">
         <.icon name="hero-user-mini" />
         {kind_word(@page.kind)}
+        <span :if={@page.narrowed_by} id="agent-narrowed">· from {@page.narrowed_by}</span>
       </span>
 
       <h1 id="agent-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
@@ -121,9 +122,6 @@ defmodule PluteusWeb.Surfaces.Agent do
         >
           Rename
         </.button>
-        <span :if={@page.narrowed_by} id="agent-narrowed" class="text-body-sm text-on-surface-muted">
-          Narrowed to {String.downcase(kind_word(@page.kind))} by {@page.narrowed_by}
-        </span>
       </div>
 
       <.form
