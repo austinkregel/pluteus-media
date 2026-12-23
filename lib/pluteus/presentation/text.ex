@@ -28,8 +28,7 @@ defmodule Pluteus.Presentation.Text do
     end
   end
 
-  defp not_extractable(:missing, class),
-    do: {:error, "text_not_extractable", %{class: class, stored_copy: "missing"}}
+  defp not_extractable(:missing, class), do: {:error, "stored_copy_missing", %{class: class}}
 
   defp not_extractable(:none, class), do: {:error, "text_not_extractable", %{class: class}}
 
