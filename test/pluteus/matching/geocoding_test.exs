@@ -269,6 +269,7 @@ defmodule Pluteus.Matching.GeocodingTest do
                |> Enum.filter(&(&1.stage == :match))
 
       assert finding.kind == "position_unreadable"
+      assert finding.detail == %{"malformed_part" => "latitude"}
       assert Repo.all(from m in MatchRecord, where: m.res_id == ^work) == []
     end
   end
