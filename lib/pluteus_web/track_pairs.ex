@@ -53,13 +53,9 @@ defmodule PluteusWeb.TrackPairs do
   @spec found_said(String.t(), [map()], non_neg_integer()) :: String.t()
   def found_said("", _offers, _total), do: ""
   def found_said(found, [], 0), do: "No other track matches “#{Words.isolated(found)}”"
-  def found_said(_found, [_one], 1), do: "One track"
-
-  def found_said(_found, offers, total) when length(offers) == total,
-    do: "#{Words.capitalized(Words.number(total))} tracks"
-
-  def found_said(_found, offers, total),
-    do: "#{Words.capitalized(Words.number(length(offers)))} of #{Words.number(total)} tracks"
+  def found_said(_found, [_one], 1), do: "1 track"
+  def found_said(_found, offers, total) when length(offers) == total, do: "#{total} tracks"
+  def found_said(_found, offers, total), do: "#{length(offers)} of #{total} tracks"
 
   defp songs(typed, profile) do
     categories =
@@ -109,7 +105,7 @@ defmodule PluteusWeb.TrackPairs do
     end
   end
 
-  defp where(_song, nil), do: "A file on its own"
+  defp where(_song, nil), do: "Not on an album"
   defp where(%{track: nil}, album), do: "On #{Words.isolated(album.name)}"
   defp where(song, album), do: "On #{Words.isolated(album.name)}, track #{song.track}"
 
