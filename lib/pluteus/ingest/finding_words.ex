@@ -1,6 +1,7 @@
 defmodule Pluteus.Ingest.FindingWords do
   @moduledoc "What each kind of finding is said as."
 
+  alias Pluteus.Formats
   alias Pluteus.Ingest.Finding
   alias Pluteus.Registry
   alias PluteusWeb.Surfaces.Medium
@@ -329,8 +330,13 @@ defmodule Pluteus.Ingest.FindingWords do
   defp seconds(seconds) when rem(seconds, 60) == 0, do: "#{figures(div(seconds, 60))} min"
   defp seconds(seconds), do: "#{figures(seconds)} s"
 
-  defp pronom(id, %{"format" => name}) when is_binary(name), do: "#{name} (#{id})"
-  defp pronom(id, _no_name), do: id
+  defp pronom(id, bytes) do
+    cond do
+      id == Formats.unknown() -> "Unrecognized format"
+      is_map(bytes) and is_binary(bytes["format"]) -> "#{bytes["format"]} (#{id})"
+      true -> id
+    end
+  end
 
   defp forensics(%{"size" => 0}, _named), do: [{"Size", "Empty"}]
 
