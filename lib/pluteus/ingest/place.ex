@@ -259,7 +259,17 @@ defmodule Pluteus.Ingest.Place do
   defp place_released(acquisition) do
     case cue_sheet_for(acquisition) do
       nil -> place_track(acquisition)
-      cue -> place_cue_release(acquisition, cue)
+      cue -> place_from_sheet(acquisition, cue)
+    end
+  end
+
+  defp place_from_sheet(acquisition, cue) do
+    file_name = cue_file_name(acquisition)
+
+    case Enum.filter(cue.tracks, &(&1.file == file_name)) do
+      [_, _ | _] = held -> place_cue_release(acquisition, cue, held)
+      held when cue.files == [file_name] -> place_cue_release(acquisition, cue, held)
+      _one_track_of_several_files -> place_track(acquisition)
     end
   end
 
@@ -1458,10 +1468,10 @@ defmodule Pluteus.Ingest.Place do
 
   defp release_name(acquisition, tags), do: tags["album"] || title(acquisition)
 
-  @doc "The cue sheet beside a file that names it in its FILE line, or nil where none does."
+  @doc "The cue sheet beside a file that names it in a FILE line, or nil where none does."
   @spec cue_sheet_for(Acquisition.t()) :: Cue.t() | nil
   def cue_sheet_for(acquisition) do
-    file_name = acquisition.inbox_path |> Path.basename() |> String.normalize(:nfc)
+    file_name = cue_file_name(acquisition)
 
     from(a in Acquisition,
       where: a.inbox_directory == ^acquisition.inbox_directory,
@@ -1471,10 +1481,33 @@ defmodule Pluteus.Ingest.Place do
     |> in_root(acquisition.root)
     |> Repo.all()
     |> Enum.map(&Cue.parse(Storage.read(&1.location)))
-    |> Enum.find(&(&1.file == file_name))
+    |> Enum.find(&(file_name in &1.files))
   end
 
-  defp place_cue_release(acquisition, cue) do
+  defp cue_file_name(acquisition),
+    do: acquisition.inbox_path |> Path.basename() |> String.normalize(:nfc)
+
+  defp place_cue_release(acquisition, cue, held) do
+    duration_ms = Streams.duration_ms(acquisition.probe)
+
+    extents =
+      held
+      |> Enum.with_index()
+      |> Enum.map(fn {cue_track, index} ->
+        {cue_track, Enum.at(held, index + 1, %{start_ms: duration_ms}).start_ms}
+      end)
+
+    case Enum.find(extents, fn {cue_track, finish} -> finish <= cue_track.start_ms end) do
+      nil ->
+        place_cue_tracks(acquisition, cue, extents)
+
+      {cue_track, finish} ->
+        {:finding, "cue_track_without_length",
+         %{track: cue_track.number, start_ms: cue_track.start_ms, end_ms: finish}}
+    end
+  end
+
+  defp place_cue_tracks(acquisition, cue, extents) do
     tags = embedded_tags(acquisition)
     name = cue.title || release_name(acquisition, tags)
 
@@ -1482,12 +1515,8 @@ defmodule Pluteus.Ingest.Place do
       release_for(alone(acquisition), name, tags, separator(acquisition))
 
     medium = medium_for(release, 1, name)
-    duration_ms = Streams.duration_ms(acquisition.probe)
 
-    cue.tracks
-    |> Enum.with_index()
-    |> Enum.each(fn {cue_track, index} ->
-      finish = Enum.at(cue.tracks, index + 1, %{start_ms: duration_ms}).start_ms
+    Enum.each(extents, fn {cue_track, finish} ->
       place_cue_track(release, medium, cue_track, finish)
     end)
 
