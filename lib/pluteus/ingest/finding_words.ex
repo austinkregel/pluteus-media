@@ -87,6 +87,24 @@ defmodule Pluteus.Ingest.FindingWords do
   def cause({:too_long, limit}) when is_integer(limit), do: %{"larger_than" => limit}
   def cause({:too_many, ceiling}) when is_integer(ceiling), do: %{"more_entries_than" => ceiling}
 
+  def cause({:ffmpeg, status}) when is_integer(status),
+    do: %{"tool" => "ffmpeg", "status" => status}
+
+  def cause(:no_samples_decoded), do: %{"samples" => 0}
+
+  def cause(%{"detail" => %{} = said}),
+    do: %{"output" => said |> Map.values() |> Enum.map_join("\n", &said/1)}
+
+  def cause(%{"detail" => said}) when is_binary(said), do: %{"output" => said}
+
+  def cause({:unexpected, status, body}) when is_integer(status), do: cause({status, body})
+
+  def cause({status, %{"detail" => _said} = body}) when is_integer(status),
+    do: Map.put(cause(body), "http_status", status)
+
+  def cause({status, body}) when is_integer(status),
+    do: %{"http_status" => status, "output" => said(body)}
+
   def cause({:names_outside_itself, named}) when is_list(named),
     do: %{"names_outside" => named}
 
