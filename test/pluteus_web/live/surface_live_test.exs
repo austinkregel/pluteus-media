@@ -847,11 +847,16 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/works/#{notes}/read")
 
-      assert has_element?(live, "#reader-absence", "Text unreadable")
-
+      assert has_element?(live, "#reader-absence", "Text not UTF-8")
       assert has_element?(live, "#reader-absence-why", "No text")
+      assert has_element?(live, "#reader-absence-facts dt", "Invalid UTF-8 at byte")
+      assert has_element?(live, "#reader-absence-facts dd", "5 bytes")
 
-      assert has_element?(live, "#reader-absence-remedy", "Make again")
+      assert has_element?(
+               live,
+               ~s|a#reader-absence-remedy[href="/findings#group-normalize-text_is_not_utf8"]|,
+               "Make again"
+             )
     end
   end
 
@@ -1770,9 +1775,15 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element(~s|#page-position button[phx-value-to="1"]|) |> render_click()
       html = render(live)
 
-      assert has_element?(live, "#page-absent", "Page unreadable")
+      assert has_element?(live, "#page-absent-title", "Preview not made")
       assert has_element?(live, "#page-absent-why", "Image tool error")
-      assert has_element?(live, "#page-absent-remedy", "Make again")
+      assert has_element?(live, "#page-absent-facts dt", "Exit status")
+
+      assert has_element?(
+               live,
+               ~s|a#page-absent-remedy[href="/findings#group-normalize-derivative_not_generated"]|,
+               "Make again"
+             )
       assert html =~ "Page 2 of 2"
       assert Paging.ask(subject, 1) == :attempted_failed
     end
