@@ -50,7 +50,7 @@ defmodule PluteusWeb.Surfaces.Medium do
       >
         <.icon name="hero-information-circle-mini" />
         <span class="border-b-[length:var(--sys-border-width-hairline)] border-border-strong">
-          About this {String.downcase(Surfaces.category_icon(@category).one)}
+          About
         </span>
       </.link>
 
