@@ -2,8 +2,6 @@ defmodule Pluteus.Repo.Migrations.FollowWhereAPlayerIs do
   use Ecto.Migration
 
   def change do
-    # What a player last reported of its timeline (spec-07 §6.5). A player that says only
-    # what it plays reports no state, and then has no position or rate either.
     alter table(:now_playing) do
       add :state, :text
       add :position_ms, :bigint
