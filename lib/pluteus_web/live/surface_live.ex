@@ -378,12 +378,8 @@ defmodule PluteusWeb.SurfaceLive do
     {:noreply, assign(socket, :refusal, %{said: Player.refusal(code), detail: reported["said"]})}
   end
 
-  def handle_event("medium-not-started", %{"cause" => "NotAllowedError"}, socket) do
-    {:noreply, assign(socket, :waiting, "Autoplay blocked")}
-  end
-
-  def handle_event("medium-not-started", %{"why" => why}, socket) do
-    {:noreply, assign(socket, :waiting, "Not started · #{why}")}
+  def handle_event("medium-not-started", %{"cause" => cause, "why" => why}, socket) do
+    {:noreply, assign(socket, :waiting, PluteusWeb.Browser.refused(cause, why))}
   end
 
   def handle_event("medium-not-staged", %{"why" => why}, socket) do
