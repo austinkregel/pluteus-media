@@ -11,6 +11,7 @@ defmodule Pluteus.Ingest.Normalize do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Lifecycle
@@ -241,7 +242,7 @@ defmodule Pluteus.Ingest.Normalize do
   defp measure(location) do
     case Catalog.measure(location) do
       {:ok, measurement} -> {:ok, measurement}
-      {:error, reason} -> {:error, "master_unreadable", %{reason: inspect(reason)}}
+      {:error, reason} -> {:error, "master_unreadable", FindingWords.cause(reason)}
     end
   end
 
@@ -250,8 +251,8 @@ defmodule Pluteus.Ingest.Normalize do
       {:ok, probe} ->
         {:ok, probe}
 
-      {:error, {:ffprobe, status, said}} ->
-        {:error, "master_unprobeable", %{status: status, said: said}}
+      {:error, {:ffprobe, _status, _said} = refusal} ->
+        {:error, "master_unprobeable", FindingWords.cause(refusal)}
     end
   end
 
