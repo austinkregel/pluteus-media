@@ -8,6 +8,7 @@ defmodule Pluteus.Library.Adopt do
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Category
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Identify
   alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Library
@@ -346,7 +347,7 @@ defmodule Pluteus.Library.Adopt do
         stage: :acquire,
         kind: "library_file_unreadable",
         permanent: false,
-        detail: %{reason: inspect(reason)},
+        detail: FindingWords.cause(reason),
         location: location
       })
     end
