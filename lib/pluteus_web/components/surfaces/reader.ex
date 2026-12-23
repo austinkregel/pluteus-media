@@ -7,6 +7,7 @@ defmodule PluteusWeb.Surfaces.Reader do
   alias Pluteus.Ingest.FindingWords
   alias Pluteus.Reading
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.FindingFacts
   alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Surfaces.Reading, as: Settings
   alias PluteusWeb.Words
@@ -147,7 +148,7 @@ defmodule PluteusWeb.Surfaces.Reader do
     assigns =
       assign(assigns,
         said: FindingWords.of(why),
-        facts: FindingWords.facts(why),
+        facts: FindingFacts.facts(why),
         at: "#{~p"/findings"}#group-#{why.stage}-#{why.kind}"
       )
 
