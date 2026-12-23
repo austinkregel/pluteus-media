@@ -2,6 +2,7 @@ defmodule Pluteus.Workers.Corpora do
   @moduledoc "What the jobs keeping a corpus current share."
 
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.FindingWords
 
   @doc "The seconds to wait before the next attempt at a corpus."
   @spec backoff(pos_integer()) :: pos_integer()
@@ -15,7 +16,7 @@ defmodule Pluteus.Workers.Corpora do
       kind: "transient_failure_exhausted",
       permanent: false,
       corpus: corpus,
-      detail: %{"attempts" => last, "stopped" => inspect(stopped)}
+      detail: Map.put(FindingWords.cause(stopped), "attempts", last)
     })
 
     {:error, stopped}
