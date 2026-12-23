@@ -15,46 +15,46 @@ defmodule Pluteus.Representation.ComposedName do
   import Ecto.Query, only: [from: 2]
 
   @category_nouns %{
-    "album" => "a release",
-    "music_recording" => "a recording",
-    "audiobook" => "an audiobook",
-    "podcast_episode" => "a podcast episode",
-    "film" => "a film",
-    "television_episode" => "an episode",
-    "home_video" => "a home video",
-    "music_video" => "a music video",
-    "photograph" => "a photograph",
-    "scan" => "a scan",
-    "document" => "a document",
-    "ebook" => "an ebook",
-    "comic_issue" => "a comic issue",
-    "video_game" => "a game",
-    "cover_art" => "a cover",
-    "lyrics" => "a lyric file",
-    "subtitles" => "a subtitle track",
-    "cue_sheet" => "a cue sheet",
-    "playlist" => "a playlist",
-    "log" => "a log",
-    "description" => "a description",
-    "metadata" => "a metadata file"
+    "album" => "Release",
+    "music_recording" => "Recording",
+    "audiobook" => "Audiobook",
+    "podcast_episode" => "Podcast episode",
+    "film" => "Film",
+    "television_episode" => "Episode",
+    "home_video" => "Home video",
+    "music_video" => "Music video",
+    "photograph" => "Photograph",
+    "scan" => "Scan",
+    "document" => "Document",
+    "ebook" => "Ebook",
+    "comic_issue" => "Comic issue",
+    "video_game" => "Game",
+    "cover_art" => "Cover",
+    "lyrics" => "Lyric file",
+    "subtitles" => "Subtitle track",
+    "cue_sheet" => "Cue sheet",
+    "playlist" => "Playlist",
+    "log" => "Log",
+    "description" => "Description",
+    "metadata" => "Metadata file"
   }
 
   @kind_nouns %{
-    res: "a thing",
-    work: "a holding",
-    expression: "a holding",
-    manifestation: "a holding",
-    item: "a holding",
-    digital_item: "a holding",
-    asset: "a file",
-    person: "a person",
-    collective_agent: "a group",
-    artist: "an artist",
-    nomen: "a name",
-    place: "a place",
-    time_span: "a period of time",
-    address: "a region",
-    annotation: "a note"
+    res: "Thing",
+    work: "Holding",
+    expression: "Version",
+    manifestation: "Edition",
+    item: "Copy",
+    digital_item: "File",
+    asset: "Stored copy",
+    person: "Person",
+    collective_agent: "Group",
+    artist: "Artist",
+    nomen: "Name",
+    place: "Place",
+    time_span: "Period",
+    address: "Region",
+    annotation: "Note"
   }
 
   @doc "A composed name for each of the given res, keyed by identifier."
@@ -88,7 +88,7 @@ defmodule Pluteus.Representation.ComposedName do
   @spec noun(atom()) :: String.t()
   def noun(kind), do: Map.fetch!(@kind_nouns, kind)
 
-  @doc "The noun a category is said by, with its article, or nil."
+  @doc "The noun a category is said by, or nil."
   @spec category_noun(String.t() | nil) :: String.t() | nil
   def category_noun(category), do: Map.get(@category_nouns, category)
 
@@ -103,14 +103,12 @@ defmodule Pluteus.Representation.ComposedName do
     [preposition(kind), about]
     |> clause(head(res, category))
     |> with_agents(agent_ids, named)
-    |> sentence()
   end
 
   defp compose(%Res{} = res, category, agent_ids, _target_id, named) do
     res
     |> head(category)
     |> with_agents(agent_ids, named)
-    |> sentence()
   end
 
   defp head(%Res{kind: kind}, category), do: category_noun(category) || noun(kind)
@@ -133,7 +131,7 @@ defmodule Pluteus.Representation.ComposedName do
 
     case names do
       [] -> head
-      names -> "#{head}, with #{join(names)}"
+      names -> "#{head} · #{join(names)}"
     end
   end
 
@@ -145,9 +143,6 @@ defmodule Pluteus.Representation.ComposedName do
 
     "#{Enum.join(leading, ", ")} and #{last}"
   end
-
-  defp sentence(<<first::utf8, rest::binary>>),
-    do: String.upcase(<<first::utf8>>) <> rest <> "."
 
   defp works_of(res_list, targets) do
     regions = for %Res{kind: :address, id: id} <- res_list, do: Map.fetch!(targets, id)
