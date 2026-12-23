@@ -102,13 +102,10 @@ defmodule PluteusWeb.BrowseLiveTest do
     test "a principal with no person is said to be one, in the rail too", %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/everything")
 
-      assert live |> element("#identity-principal") |> render() =~
-               "Acting as a principal with no person"
-
-      assert has_element?(
-               live,
-               ~s|#identity-switch[aria-label="Acting as a principal with no person. Switch principal."]|
-             )
+      assert has_element?(live, "#identity-principal", "Acting as")
+      assert has_element?(live, "#identity-principal", "No person")
+      assert has_element?(live, "#top-bar-principal", "No person")
+      assert has_element?(live, ~s|#identity-switch[aria-label="Switch person"]|)
     end
   end
 
@@ -227,7 +224,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       for {id, at} <- [{first, 1}, {second, 2}] do
         assert has_element?(live, ~s|#tile-#{id}[aria-describedby="position-of-#{id}"]|)
-        assert has_element?(live, "#position-of-#{id}", "#{at} of 2 shown, of 2 holdings")
+        assert has_element?(live, "#position-of-#{id}", "#{at} of 2")
       end
     end
 
@@ -298,7 +295,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert has_element?(
                live,
-               ~s|button#narrowed-category-document[aria-label="Remove the facet Documents"]|,
+               ~s|button#narrowed-category-document[aria-label="Remove Documents"]|,
                "Documents"
              )
 
@@ -316,7 +313,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert has_element?(
                live,
-               ~s|#narrowed-person-#{artist}[aria-label="Remove the facet #{isolated("Miles Davis")}"]|
+               ~s|#narrowed-person-#{artist}[aria-label="Remove #{isolated("Miles Davis")}"]|
              )
 
       refute has_element?(live, "#narrowed-person-#{artist}", artist)
@@ -378,7 +375,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      assert has_element?(live, "#rows-none", "Nothing held matches all of these")
+      assert has_element?(live, "#rows-none", "No matches")
     end
 
     test "§5.3 a row whose kind nothing records says so where the kind would have gone",
@@ -413,7 +410,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
 
       assert has_element?(live, "#rows-standing", "1 with nobody credited")
-      assert has_element?(live, "#rows-standing", "in the order they were catalogued")
+      assert has_element?(live, "#rows-standing", "in catalogue order")
 
       {:ok, live, _html} = live(conn, ~p"/recently-added")
       assert has_element?(live, "#rows-standing", "most recently arrived first")
@@ -448,7 +445,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert first == "scan"
       assert has_element?(live, "#facet-decade-1940s", "1940s")
 
-      assert has_element?(live, "#facet-place", "No place recorded")
+      assert has_element?(live, "#facet-place", "None recorded")
     end
 
     test "pressing a toggle adds its value, and pressing it again takes it off",
@@ -495,19 +492,20 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "Nothing you have looked at"
+      assert html =~ "Not looked at"
     end
 
     test "it opens onto what the person asking has not looked at", %{conn: conn} do
       photo = holding("photograph")
 
       {:ok, live, _html} = live(conn, ~p"/everything")
-      assert has_element?(live, ~s|a[href="/everything?looked=no"]|, "Nothing you have looked at")
+      assert has_element?(live, ~s|a[href="/everything?looked=no"]|, "Not looked at")
 
       {:ok, live, _html} = live(conn, ~p"/everything?looked=no")
 
       assert has_element?(live, "#select-#{photo}")
-      assert has_element?(live, "#narrowed-looked-no", "Not looked at by you")
+      assert has_element?(live, "#narrowed-looked-no", "Not looked at")
+      refute has_element?(live, "#narrowed-looked-no", "by you")
     end
   end
 
@@ -568,26 +566,33 @@ defmodule PluteusWeb.BrowseLiveTest do
     test "each shut door states the absence its own figure measures", %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/everything")
 
-      assert has_element?(live, "#door-nothing-you-have-looked-at-why", "Everything looked at")
-      assert has_element?(live, "#door-unverified-why", "None overdue")
-      assert has_element?(live, "#door-no-date-recorded-why", "Every holding dated")
-      assert has_element?(live, "#door-needs-a-decision-why", "No pair waiting")
+      assert has_element?(
+               live,
+               ~s|button#door-not-looked-at[aria-describedby="door-not-looked-at-why"]|
+             )
+
+      assert has_element?(live, "#door-not-looked-at-why", "Everything looked at")
+
+      for door <- ~w(unverified no-date-recorded no-kind-recorded needs-a-decision) do
+        assert has_element?(live, "button#door-#{door}[disabled]", "0")
+        refute has_element?(live, "#door-#{door}-why")
+      end
     end
   end
 
   describe "§9.3, §17.3. An axis that cannot answer is named and says why" do
     test "each inert axis is named with its own reason", %{conn: conn} do
-      {:ok, _live, html} = live(conn, ~p"/everything")
+      {:ok, live, _html} = live(conn, ~p"/everything")
 
-      assert html =~ "No language recorded"
-      assert html =~ "Languages"
+      assert has_element?(live, "#inert-language-heading", "Languages")
+      assert has_element?(live, "#inert-language", "None recorded")
     end
 
     test "an axis that can answer opens a band of its own", %{conn: conn} do
       {:ok, _live, html} = live(conn, ~p"/everything")
 
-      assert html =~ "By when it was made"
-      assert html =~ "By who and where"
+      assert html =~ "By decade"
+      assert html =~ "By person and place"
     end
 
     test "where nothing records a place, the band says so of what is held", %{conn: conn} do
@@ -772,7 +777,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       {:ok, live, _html} =
         conn |> Plug.Conn.put_req_header("accept", "text/html") |> live(~p"/places")
 
-      assert has_element?(live, "#places-said", "3 places, where 2 of 3 holdings were made")
+      assert has_element?(live, "#places-said", "3 places · 2 of 3 holdings with a place")
 
       for place <- [grand_rapids, michigan, garden] do
         assert has_element?(live, ~s|#places-list-#{place}[href="/places?place=#{place}"]|)
@@ -785,7 +790,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert has_element?(
                live,
                "#places-map-caption",
-               "One of the two places of capture · one with no known position"
+               "1 of 2 places · 1 with no known position"
              )
 
       assert has_element?(live, "#places-none", "1 holding")
@@ -836,7 +841,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       refute has_element?(live, "#row-#{third}")
 
       assert has_element?(live, "#rows-further-said", "2 of 5 holdings shown")
-      assert has_element?(live, "#position-of-#{second}", "2 of 2 shown, of 5 holdings")
+      assert has_element?(live, "#position-of-#{second}", "2 of 2")
 
       assert has_element?(
                live,
@@ -852,7 +857,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       assert has_element?(live, "#row-#{fourth}")
       assert has_element?(live, "#row-#{fifth}")
-      assert has_element?(live, "#position-of-#{third}", "3 of 5 shown, of 5 holdings")
+      assert has_element?(live, "#position-of-#{third}", "3 of 5")
       refute has_element?(live, "#rows-further")
     end
 
@@ -880,7 +885,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=photograph&shown=2")
 
-      assert has_element?(live, "#position-of-#{second}", "2 of 2 shown, of 3 holdings")
+      assert has_element?(live, "#position-of-#{second}", "2 of 2")
 
       live |> element("#rows-further-next") |> render_click()
 
@@ -893,7 +898,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=document&shown=2")
 
-      assert has_element?(live, ~s|label[for="select-all"]|, "Select the 2 shown")
+      assert has_element?(live, ~s|label[for="select-all"]|, "Select all 2")
 
       live |> element("#rows-further-next") |> render_click()
 
