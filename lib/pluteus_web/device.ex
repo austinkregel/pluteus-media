@@ -6,14 +6,11 @@ defmodule PluteusWeb.Device do
   import Plug.Conn
 
   alias Pluteus.Principals
+  alias PluteusWeb.Browser
 
   @cookie "pluteus_device"
 
   @age 94_608_000
-
-  @greased ["Not.A/Brand", "Not;A=Brand", "Not)A;Brand", "Not=A?Brand", "Not A;Brand"]
-
-  @compatibility ["Safari/537.36", "Mobile"]
 
   @impl Plug
   def init(opts), do: opts
@@ -53,40 +50,12 @@ defmodule PluteusWeb.Device do
   end
 
   defp label(conn) do
-    "#{client(conn)} at #{address(conn)}"
-  end
+    user_agent = header(conn, "user-agent")
+    browser = Browser.name(header(conn, "sec-ch-ua"), user_agent)
 
-  defp client(conn) do
-    case {brand(conn), header(conn, "sec-ch-ua-platform")} do
-      {nil, _platform} -> stated(conn)
-      {brand, nil} -> brand
-      {brand, platform} -> "#{brand} on #{unquoted(platform)}"
-    end
-  end
-
-  defp brand(conn) do
-    with hint when is_binary(hint) <- header(conn, "sec-ch-ua") do
-      hint
-      |> String.split(",")
-      |> Enum.map(&(&1 |> String.split(";") |> hd() |> String.trim() |> unquoted()))
-      |> Enum.find(&(&1 not in @greased and &1 != ""))
-    end
-  end
-
-  defp stated(conn) do
-    case header(conn, "user-agent") do
-      nil ->
-        "A client naming itself nothing"
-
-      agent ->
-        agent
-        |> String.split()
-        |> Enum.reject(&(String.starts_with?(&1, "(") or &1 in @compatibility))
-        |> List.last()
-        |> case do
-          nil -> "A client naming itself nothing"
-          token -> token
-        end
+    case Browser.system(header(conn, "sec-ch-ua-platform"), user_agent) do
+      nil -> "#{browser} at #{address(conn)}"
+      system -> "#{browser} on #{system} at #{address(conn)}"
     end
   end
 
@@ -100,6 +69,4 @@ defmodule PluteusWeb.Device do
       [] -> nil
     end
   end
-
-  defp unquoted(value), do: String.trim(value, "\"")
 end
