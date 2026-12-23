@@ -605,7 +605,7 @@ defmodule PluteusWeb.SelectionBar do
       </div>
 
       <p :if={@dates != %{}} id="selection-date-already" class="text-body-sm text-on-surface-muted">
-        {dated_said(map_size(@dates), @count)}: {Words.listed(@dated)}. Setting one replaces these. The files' tags stay as they are.
+        {dated_said(map_size(@dates), @count)}: {Words.listed(@dated)}. Setting one replaces these. Files' tags unchanged
       </p>
 
       <p
