@@ -5,6 +5,7 @@ defmodule Pluteus.Ingest.Sidecar do
 
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Document
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Plexmatch
   alias Pluteus.Ingest.Registry
   alias Pluteus.Library
@@ -187,10 +188,8 @@ defmodule Pluteus.Ingest.Sidecar do
   defp named_as(fields, as),
     do: Map.new(fields, fn {name, value} -> {as[name] || name, value} end)
 
-  defp unreadable(document, refusal) do
-    {"document_beside_unreadable",
-     %{document: document, reason: refusal |> inspect() |> String.slice(0, 500)}}
-  end
+  defp unreadable(document, refusal),
+    do: {"document_beside_unreadable", Map.put(FindingWords.cause(refusal), "document", document)}
 
   defp alone?(lying_in, directory) do
     at = Path.join(base(lying_in), directory)
