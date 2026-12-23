@@ -144,19 +144,33 @@ defmodule PluteusWeb.Surfaces.Reader do
   end
 
   defp text(%{reading: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
-    assigns = assign(assigns, :said, FindingWords.of(why))
+    assigns =
+      assign(assigns,
+        said: FindingWords.of(why),
+        facts: FindingWords.facts(why),
+        at: "#{~p"/findings"}#group-#{why.stage}-#{why.kind}"
+      )
 
     ~H"""
     <div class="flex max-w-measure flex-1 flex-col items-start gap-2 px-4 py-8 sm:px-6">
-      <p id="reader-absence" class="text-body-md text-on-surface-strong">
-        Text unreadable
-      </p>
-      <p id="reader-absence-why" class="text-body-md text-on-surface-muted">
-        {@said.happened}
-      </p>
-      <p id="reader-absence-remedy" class="text-body-sm text-on-surface-muted">
+      <p id="reader-absence" class="text-body-md text-on-surface-strong">{@said.title}</p>
+      <p id="reader-absence-why" class="text-body-md text-on-surface-muted">{@said.happened}</p>
+      <dl :if={@facts != []} id="reader-absence-facts" class="flex flex-col gap-0.5">
+        <div :for={{label, value} <- @facts} class="flex gap-2">
+          <dt class="shrink-0 text-caption text-on-surface-muted">{label}</dt>
+          <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
+            {value}
+          </dd>
+        </div>
+      </dl>
+      <.link
+        :if={@said.remedy}
+        id="reader-absence-remedy"
+        navigate={@at}
+        class="text-body-sm text-on-surface-strong underline decoration-border-strong underline-offset-4"
+      >
         {@said.remedy}
-      </p>
+      </.link>
     </div>
     """
   end
@@ -280,7 +294,7 @@ defmodule PluteusWeb.Surfaces.Reader do
         "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "bg-surface-raised"
       ]}>
-        Visible to the household.
+        Visible to the household
       </p>
     </aside>
     """
