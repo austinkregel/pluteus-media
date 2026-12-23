@@ -99,7 +99,7 @@ defmodule PluteusWeb.FindingsEquationTest do
     {:ok, live, _html} = live(conn, ~p"/findings")
 
     assert has_element?(live, "#pair-#{pair}", "Joined by matching")
-    assert has_element?(live, "#pair-#{pair}", "Matching against the MusicBrainz copy")
+    assert has_element?(live, "#pair-#{pair}", "Matching against MusicBrainz")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Album")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Compilation")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "one recording now")
