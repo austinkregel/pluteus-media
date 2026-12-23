@@ -21,6 +21,7 @@ defmodule PluteusWeb.FindingsLive do
   alias Pluteus.Storage
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
+  alias PluteusWeb.FindingFacts
   alias PluteusWeb.Interface
   alias PluteusWeb.Members
   alias PluteusWeb.Pairs
@@ -1073,7 +1074,7 @@ defmodule PluteusWeb.FindingsLive do
   attr :holdings, :map, required: true
 
   defp finding(assigns) do
-    assigns = assign(assigns, :facts, FindingWords.facts(assigns.finding))
+    assigns = assign(assigns, :facts, FindingFacts.facts(assigns.finding))
 
     ~H"""
     <div class={[
