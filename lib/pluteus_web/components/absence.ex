@@ -13,28 +13,6 @@ defmodule PluteusWeb.Absence do
     "known_absent" => "known absent"
   }
 
-  @established [
-    {"held", "Held", "the value is known"},
-    {"not_held", "Not held", "the household does not have the thing"},
-    {"not_yet_examined", "Not yet examined", "no tool has looked"},
-    {"attempted_failed", "Attempted, failed", "a tool looked and could not"},
-    {"unknown", "Unknown", "a source was consulted and stated none"}
-  ]
-
-  @asserted [
-    {"sought_not_found", "Sought, not found", "a person looked; it may be findable later"},
-    {"known_unknowable", "Known unknowable", "it will not be recovered"},
-    {"known_absent", "Known absent", "the thing positively does not exist"}
-  ]
-
-  @doc "The states the catalogue establishes, with their names and meanings."
-  @spec established() :: [{String.t(), String.t(), String.t()}]
-  def established, do: @established
-
-  @doc "The states only a person asserts, with their names and meanings."
-  @spec asserted() :: [{String.t(), String.t(), String.t()}]
-  def asserted, do: @asserted
-
   @doc "The words a state is said in."
   @spec words(String.t()) :: String.t()
   def words(state), do: Map.fetch!(@words, state)
