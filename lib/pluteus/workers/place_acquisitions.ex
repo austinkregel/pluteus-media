@@ -11,8 +11,7 @@ defmodule Pluteus.Workers.PlaceAcquisitions do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    outcomes = Place.place_due(Ingest.inbox())
-
-    if Ingest.crashed?(outcomes), do: {:error, :items_crashed_see_findings}, else: :ok
+    Place.place_due(Ingest.inbox())
+    :ok
   end
 end
