@@ -10,7 +10,7 @@ defmodule Pluteus.Xml do
   @typedoc "Why a document could not be read."
   @type refusal ::
           {:names_outside_itself, [String.t()]}
-          | {:unparseable, String.t()}
+          | {:unparseable, non_neg_integer(), term()}
           | {:timed_out, pos_integer()}
 
   @doc "Folds a document's events into the caller's state."
@@ -41,8 +41,9 @@ defmodule Pluteus.Xml do
       {:ok, {[], theirs}, _trailing} ->
         {:ok, theirs}
 
-      refused ->
-        {:error, {:unparseable, refused |> inspect() |> String.slice(0, 500)}}
+      {tag, {_location, _entity, line}, reason, _end_tags, _state}
+      when is_atom(tag) and is_integer(line) ->
+        {:error, {:unparseable, line, reason}}
     end
   end
 
