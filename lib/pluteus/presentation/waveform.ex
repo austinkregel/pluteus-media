@@ -1,6 +1,7 @@
 defmodule Pluteus.Presentation.Waveform do
   @moduledoc "The shape of a recording, at a stated resolution."
 
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Storage
 
   @chunk_bytes 1_048_576
@@ -55,8 +56,8 @@ defmodule Pluteus.Presentation.Waveform do
   defp sample_count(decoded) do
     case File.stat(decoded) do
       {:ok, %{size: size}} when size >= 2 -> {:ok, div(size, 2)}
-      {:ok, %{size: size}} -> {:error, "waveform_has_no_samples", %{bytes: size}}
-      {:error, reason} -> {:error, "waveform_unreadable", %{reason: inspect(reason)}}
+      {:ok, %{size: size}} -> {:error, "waveform_has_no_samples", %{size: size}}
+      {:error, reason} -> {:error, "waveform_unreadable", FindingWords.cause(reason)}
     end
   end
 
