@@ -1,10 +1,6 @@
 defmodule Pluteus.Repo.Migrations.AdmitTheSelectionPreferences do
   use Ecto.Migration
 
-  # spec-01 §8.6's three independent settings. It forbids collapsing them into a single
-  # language preference, so they are three keys and not one, and none of them is the
-  # `language` key the resolution profile reads: §8.6 makes naming and selection orthogonal
-  # axes, and a household name in one language with personal audio in another is coherent.
   @selection ~w(audio_language subtitle_language subtitle_visibility)
 
   @keys ~w(
