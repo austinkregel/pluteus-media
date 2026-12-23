@@ -163,7 +163,7 @@ defmodule Pluteus.WorkersTest do
                Pluteus.Ingest.open_findings()
 
       assert location == asset.location
-      assert detail["reason"] == ":enoent"
+      assert detail == %{"error" => "no such file or directory"}
     end
   end
 
