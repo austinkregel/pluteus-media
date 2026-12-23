@@ -376,9 +376,9 @@ defmodule PluteusWeb.Transport do
     """
   end
 
-  defp queue_said(0), do: "The queue, empty"
-  defp queue_said(1), do: "The queue, 1 entry"
-  defp queue_said(count), do: "The queue, #{count} entries"
+  defp queue_said(0), do: "Queue, empty"
+  defp queue_said(1), do: "Queue, 1 entry"
+  defp queue_said(count), do: "Queue, #{count} entries"
 
   defp volume(assigns) do
     ~H"""
@@ -421,7 +421,7 @@ defmodule PluteusWeb.Transport do
       </span>
 
       <div class="relative flex grow items-center">
-        <label for="transport-position" class="sr-only">{position_named(@showing)}</label>
+        <label for="transport-position" class="sr-only">Position</label>
         <input
           type="range"
           id="transport-position"
@@ -449,11 +449,6 @@ defmodule PluteusWeb.Transport do
     </div>
     """
   end
-
-  defp position_named(%{category: nil}), do: "Position"
-
-  defp position_named(%{category: category}),
-    do: "Position in this #{Words.lowercased(Surfaces.category_icon(category).one)}"
 
   attr :showing, :map, required: true
   attr :moved, :integer, required: true
@@ -486,7 +481,7 @@ defmodule PluteusWeb.Transport do
     assigns = assign(assigns, :entries, appearances(assigns.showing.queue))
 
     ~H"""
-    <section id="transport-queue" aria-label="The queue" class="max-h-48 overflow-y-auto">
+    <section id="transport-queue" aria-label="Queue" class="max-h-48 overflow-y-auto">
       <ol class="flex flex-col">
         <li :for={{entry, index, appearance} <- @entries}>
           <button
@@ -562,7 +557,7 @@ defmodule PluteusWeb.Transport do
   defp spoken(%{position_ms: position_ms, chapters: chapters}, extent) do
     whole =
       case extent do
-        nil -> "#{Medium.in_words(position_ms)}, of a length not recorded"
+        nil -> "#{Medium.in_words(position_ms)}, length not recorded"
         extent -> "#{Medium.in_words(position_ms)} of #{Medium.in_words(extent)}"
       end
 
