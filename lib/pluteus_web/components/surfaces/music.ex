@@ -581,7 +581,7 @@ defmodule PluteusWeb.Surfaces.Music do
             · {Calendar.strftime(annotation.inserted_at, "%-d %B %Y")}
           </span>
         </p>
-        <p dir="auto" class="text-body-md text-on-surface-strong">{said(annotation.body)}</p>
+        <p dir="auto" class="text-body-md text-on-surface-strong">{noted(annotation)}</p>
       </article>
 
       <article
@@ -625,6 +625,14 @@ defmodule PluteusWeb.Surfaces.Music do
 
   defp initial(nil), do: "?"
   defp initial(name), do: name |> String.first() |> String.upcase()
+
+  defp noted(%{body_type: "measurements", body: body}),
+    do: "Measurements · #{counted(map_size(body))}"
+
+  defp noted(%{body: body}), do: said(body)
+
+  defp counted(1), do: "1 value"
+  defp counted(values), do: "#{values} values"
 
   defp said(body) when is_binary(body), do: body
   defp said(body) when is_number(body), do: to_string(body)
