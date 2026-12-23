@@ -102,6 +102,20 @@ defmodule PluteusWeb.BrowserDeviceTest do
       assert [%DeviceRow{label: "Chromium on Linux at 192.168.1.42"}] = Repo.all(DeviceRow)
     end
 
+    test "a hint's placeholder brands are passed over for the brand that is listed",
+         %{conn: conn} do
+      conn
+      |> Plug.Conn.put_req_header(
+        "sec-ch-ua",
+        ~s|"Not_A Brand";v="8", "Chromium";v="120", "Microsoft Edge";v="120"|
+      )
+      |> Plug.Conn.put_req_header("sec-ch-ua-platform", ~s|"Windows"|)
+      |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.46")
+      |> get(~p"/everything")
+
+      assert [%DeviceRow{label: "Edge on Windows at 192.168.1.46"}] = Repo.all(DeviceRow)
+    end
+
     test "a client sending none is named by the convention its agent follows", %{conn: conn} do
       agent = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
@@ -110,19 +124,25 @@ defmodule PluteusWeb.BrowserDeviceTest do
       |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.43")
       |> get(~p"/everything")
 
-      assert [%DeviceRow{label: "Firefox/140.0 at 192.168.1.43"}] = Repo.all(DeviceRow)
+      assert [%DeviceRow{label: "Firefox on Linux at 192.168.1.43"}] = Repo.all(DeviceRow)
     end
 
     test "a Chromium browser is named by its own token and not the Safari it carries",
          %{conn: conn} do
       for {agent, address, named} <- [
             {"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " <>
-               "Chrome/140.0.0.0 Safari/537.36", "192.168.1.50", "Chrome/140.0.0.0"},
+               "Chrome/140.0.0.0 Safari/537.36", "192.168.1.50", "Chrome on Linux"},
             {"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " <>
-               "Chrome/140.0.0.0 Mobile Safari/537.36", "192.168.1.51", "Chrome/140.0.0.0"},
+               "Chrome/140.0.0.0 Mobile Safari/537.36", "192.168.1.51", "Chrome on Android"},
             {"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " <>
                "(KHTML, like Gecko) Version/18.0 Safari/605.1.15", "192.168.1.52",
-             "Safari/605.1.15"}
+             "Safari on macOS"},
+            {"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " <>
+               "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+             "192.168.1.53", "Edge on Windows"},
+            {"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " <>
+               "Chrome/120.0.0.0 Mobile Safari/537.36 EdgA/120.0.0.0", "192.168.1.54",
+             "Edge on Android"}
           ] do
         conn
         |> Plug.Conn.put_req_header("user-agent", agent)
@@ -133,13 +153,22 @@ defmodule PluteusWeb.BrowserDeviceTest do
       end
     end
 
-    test "a client stating nothing usable is said to have stated nothing", %{conn: conn} do
+    test "a client stating nothing usable is an unknown browser", %{conn: conn} do
       conn
       |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.44")
       |> get(~p"/everything")
 
       assert [%DeviceRow{label: label}] = Repo.all(DeviceRow)
-      assert label == "A client naming itself nothing at 192.168.1.44"
+      assert label == "Unknown browser at 192.168.1.44"
+    end
+
+    test "an agent naming no listed browser is an unknown browser", %{conn: conn} do
+      conn
+      |> Plug.Conn.put_req_header("user-agent", "curl/8.5.0")
+      |> Plug.Conn.put_req_header("x-real-ip", "192.168.1.47")
+      |> get(~p"/everything")
+
+      assert [%DeviceRow{label: "Unknown browser at 192.168.1.47"}] = Repo.all(DeviceRow)
     end
 
     test "the address is the one the proxy observed, not the one the browser claimed",
