@@ -1,15 +1,6 @@
 defmodule Pluteus.Repo.Migrations.CountNormalizedMastersWhenAHoldingChanges do
   use Ecto.Migration
 
-  # spec-04 §7 allows one live normalized master per digital item, and the count
-  # was reached only when a role was granted or a master came back out of the
-  # bin. An asset changing which digital item holds it reaches the same count by
-  # a third route — spec-03 §8.3's *same holding* moves the assets of one holding
-  # under another — and two masters could meet under the survivor with nothing
-  # raised.
-  #
-  # The subject is read from the row the trigger fired on, so `assets` needs a
-  # branch of its own: the moved asset is the one to count around.
   def up do
     execute replace_function("NEW.id")
 
@@ -26,8 +17,6 @@ defmodule Pluteus.Repo.Migrations.CountNormalizedMastersWhenAHoldingChanges do
     execute replace_function(nil)
   end
 
-  # Passing nil restores the two-branch form, where anything that is not
-  # `asset_roles` is `recycled_res`.
   defp replace_function(assets_subject) do
     """
     CREATE OR REPLACE FUNCTION one_normalized_master() RETURNS trigger AS $$
