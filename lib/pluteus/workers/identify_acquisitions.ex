@@ -10,8 +10,7 @@ defmodule Pluteus.Workers.IdentifyAcquisitions do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    if Ingest.crashed?(Ingest.identify_due(Ingest.inbox())),
-      do: {:error, :items_crashed_see_findings},
-      else: :ok
+    Ingest.identify_due(Ingest.inbox())
+    :ok
   end
 end
