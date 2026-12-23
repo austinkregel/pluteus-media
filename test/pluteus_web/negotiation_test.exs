@@ -313,7 +313,7 @@ defmodule PluteusWeb.NegotiationTest do
         |> get("/manifestations/#{manifestation.id}", %{"page" => "4"})
         |> html_response(200)
 
-      assert html =~ "page 4"
+      assert html =~ "Page 4"
       assert html =~ "not placed · length never recorded"
     end
 
@@ -364,7 +364,7 @@ defmodule PluteusWeb.NegotiationTest do
       assert html =~ "1 other version"
       assert html =~ ~s(href="#entity-band-5")
 
-      assert html =~ "2 alike · first plays"
+      assert html =~ "Not chosen · 2 versions · no recorded difference"
       refute html =~ "nobody has chosen"
     end
 
