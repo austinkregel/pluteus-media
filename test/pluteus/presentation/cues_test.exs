@@ -304,20 +304,43 @@ defmodule Pluteus.Presentation.CuesTest do
     assert text =~ "00:00:01.000 --> 00:00:02.000 line:0\nStation"
   end
 
-  describe "what cannot be read is said" do
+  describe "what cannot be read is recorded as fields, with the line it is on" do
     test "a time that is not one" do
       assert Cues.webvtt(script([{"Default", "soon", "0:00:02.00", "Said"}])) ==
-               {:error, ~s("soon" where a time should be)}
+               {:error, %{"not_a_time" => "soon", "line" => 14}}
     end
 
     test "a line with fields missing" do
-      assert {:error, "a line with no text field"} =
-               Cues.webvtt(@styles <> "Dialogue: 0,0:00:01.00,0:00:02.00,Default")
+      assert Cues.webvtt(@styles <> "Dialogue: 0,0:00:01.00,0:00:02.00,Default") ==
+               {:error, %{"missing" => "text", "line" => 14}}
     end
 
     test "events with no format" do
-      assert {:error, "no Format line before: " <> _line} =
-               Cues.webvtt("[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Said")
+      assert Cues.webvtt("[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Said") ==
+               {:error, %{"missing" => "format", "line" => 2}}
+    end
+
+    test "a style with an alignment that is not one" do
+      styles = "[V4+ Styles]\nFormat: Name, Fontsize, Alignment, MarginL, MarginR\n"
+
+      assert Cues.webvtt(styles <> "Style: Default,50,12,10,10") ==
+               {:error, %{"alignment" => 12, "line" => 3}}
+    end
+
+    test "every field recorded is one the findings registry labels" do
+      listed = Enum.flat_map(Pluteus.Registry.read("findings")["detail"], & &1["keys"])
+
+      for script <- [
+            script([{"Default", "soon", "0:00:02.00", "Said"}]),
+            script([{"Default", "0:00:01.00", nil, "Said"}]),
+            @styles <> "Dialogue: 0,0:00:01.00,0:00:02.00,Default",
+            "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Said",
+            "[Script Info]\nPlayResX: -5",
+            "[Script Info]\nPlayResX: wide"
+          ] do
+        assert {:error, fields} = Cues.webvtt(script)
+        assert Map.keys(fields) -- listed == [], inspect(fields)
+      end
     end
   end
 end
