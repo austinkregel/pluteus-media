@@ -1,12 +1,6 @@
 defmodule Pluteus.Repo.Migrations.DecideTwoAgentsAreOne do
   use Ecto.Migration
 
-  # spec-03 §8.3's *same agent*: a pair of two records of agents decided to be one agent,
-  # every reference to the other moved to the one kept and the other recycled. Like every
-  # level of sameness it records what it moved, which is what reverses it.
-  #
-  # spec-05 §10: an agent a source identifies and an agent known only by the name the files
-  # gave it, carrying the same name, are raised as a pair, by a signal of their own.
   @signals ~w(digest perceptual external_identifier member matching)
   @decisions ~w(same_holding same_manifestation same_expression same_work distinct place_of_capture)
   @levels ~w(same_holding same_manifestation same_expression same_work)
