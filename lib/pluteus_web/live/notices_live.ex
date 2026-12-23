@@ -42,7 +42,7 @@ defmodule PluteusWeb.NoticesLive do
           <h2 class="text-title-sm font-medium text-on-surface-strong">
             {notice.name} {notice.version}
           </h2>
-          <p class="mt-1 text-body-sm text-on-surface-muted">{notice.what}</p>
+          <p :if={notice.what} class="mt-1 text-body-sm text-on-surface-muted">{notice.what}</p>
           <dl class="mt-3 flex flex-col gap-1 text-body-sm">
             <div class="flex gap-3">
               <dt class="w-20 shrink-0 text-on-surface-muted">Source</dt>
@@ -50,12 +50,6 @@ defmodule PluteusWeb.NoticesLive do
                 <a class="text-on-surface-strong underline" href={notice.source}>
                   {notice.source}
                 </a>
-              </dd>
-            </div>
-            <div class="flex gap-3">
-              <dt class="w-20 shrink-0 text-on-surface-muted">Vendored</dt>
-              <dd class="min-w-0 break-all font-mono text-data text-on-surface-strong">
-                {notice.vendored}
               </dd>
             </div>
           </dl>
