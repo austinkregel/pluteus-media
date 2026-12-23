@@ -9,7 +9,7 @@
   "browse_modes": {
     "modes": {
       "continue": {
-        "is": "the requesting principal's own resume list (§13.4)",
+        "is": "the requesting principal's own resume list",
         "default_facets": [
           "category"
         ],
@@ -47,7 +47,7 @@
         "bounding_facets": []
       },
       "sets": {
-        "is": "every res carrying ordered members (§8.3)",
+        "is": "every res carrying ordered members",
         "default_facets": [
           "category"
         ],
@@ -326,7 +326,7 @@
 
   "sameness": {
     "said": {
-      "same_work": "Both {expressions} stay, as two {expressions} of one {work}.",
+      "same_work": "Kept as two {expressions}.",
       "same_expression": "{other} becomes another copy of {kept}, as one {expression}.",
       "same_manifestation": "{other} is held as another copy of {kept}, as one {manifestation}.",
       "same_holding": "The bytes of {other} are kept beside those of {kept}, as one holding.",
@@ -369,27 +369,27 @@
 
   "makers": {
     "of_category": {
-      "scan": { "role": "author", "action": "Name the hand", "asked_one": "Whose hand is this in?", "asked_many": "Whose hand are these {count} in?", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
-      "document": { "role": "author", "action": "Name the hand", "asked_one": "Whose hand is this in?", "asked_many": "Whose hand are these {count} in?", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
-      "photograph": { "role": "author", "action": "Name who took it", "asked_one": "Who took this?", "asked_many": "Who took these {count}?", "commit": "Name who took {count}", "replaces": "Naming who took them replaces what was said of each." },
-      "ebook": { "role": "author", "action": "Name who wrote it", "asked_one": "Who wrote this?", "asked_many": "Who wrote these {count}?", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
-      "audiobook": { "role": "author", "action": "Name who wrote it", "asked_one": "Who wrote this?", "asked_many": "Who wrote these {count}?", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
-      "comic_issue": { "role": "author", "action": "Name who wrote it", "asked_one": "Who wrote this?", "asked_many": "Who wrote these {count}?", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
-      "music_recording": { "role": "artist", "action": "Name the artist", "asked_one": "Whose recording is this?", "asked_many": "Whose are these {count} recordings?", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
-      "album": { "role": "album_artist", "action": "Name the artist", "asked_one": "Whose release is this?", "asked_many": "Whose are these {count} releases?", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
-      "music_video": { "role": "artist", "action": "Name the artist", "asked_one": "Whose music video is this?", "asked_many": "Whose are these {count} music videos?", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
-      "podcast_episode": { "role": "artist", "action": "Name who made it", "asked_one": "Who made this episode?", "asked_many": "Who made these {count} episodes?", "commit": "Name who made {count}", "replaces": "Naming who made them replaces what was said of each." }
+      "scan": { "role": "author", "action": "Name the hand", "asked_one": "Hand", "asked_many": "Hand · {count} scans", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
+      "document": { "role": "author", "action": "Name the hand", "asked_one": "Hand", "asked_many": "Hand · {count} documents", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
+      "photograph": { "role": "author", "action": "Name who took it", "asked_one": "Taken by", "asked_many": "Taken by · {count} photographs", "commit": "Name who took {count}", "replaces": "Naming who took them replaces what was said of each." },
+      "ebook": { "role": "author", "action": "Name who wrote it", "asked_one": "Written by", "asked_many": "Written by · {count} ebooks", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "audiobook": { "role": "author", "action": "Name who wrote it", "asked_one": "Written by", "asked_many": "Written by · {count} audiobooks", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "comic_issue": { "role": "author", "action": "Name who wrote it", "asked_one": "Written by", "asked_many": "Written by · {count} issues", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "music_recording": { "role": "artist", "action": "Name the artist", "asked_one": "Artist", "asked_many": "Artist · {count} recordings", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "album": { "role": "album_artist", "action": "Name the artist", "asked_one": "Artist", "asked_many": "Artist · {count} releases", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "music_video": { "role": "artist", "action": "Name the artist", "asked_one": "Artist", "asked_many": "Artist · {count} music videos", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "podcast_episode": { "role": "artist", "action": "Name who made it", "asked_one": "Made by", "asked_many": "Made by · {count} episodes", "commit": "Name who made {count}", "replaces": "Naming who made them replaces what was said of each." }
     }
   },
 
   "recording_kinds": {
     "of_value": {
-      "studio": { "name": "Studio", "described": "A finished recording made for release, the form the performer issued the song in", "one": "a studio recording" },
-      "live": { "name": "Live", "described": "Performed before an audience and recorded as it was performed", "one": "a live recording" },
-      "demo": { "name": "Demo", "described": "A preliminary recording made ahead of the finished one", "one": "a demo" },
-      "remix": { "name": "Remix", "described": "A finished recording reworked by changing its mix", "one": "a remix" },
-      "alternate": { "name": "Alternate", "described": "The same performer giving the song another arrangement or delivery", "one": "an alternate take" },
-      "cover": { "name": "Cover", "described": "Another artist's performance of the song", "one": "a cover" }
+      "studio": { "name": "Studio", "described": "Finished, as issued for release", "one": "studio recording" },
+      "live": { "name": "Live", "described": "Recorded before an audience", "one": "live recording" },
+      "demo": { "name": "Demo", "described": "Preliminary, ahead of the finished recording", "one": "demo" },
+      "remix": { "name": "Remix", "described": "Finished recording, mix reworked", "one": "remix" },
+      "alternate": { "name": "Alternate", "described": "Same performer, another arrangement or delivery", "one": "alternate take" },
+      "cover": { "name": "Cover", "described": "Another artist's performance", "one": "cover" }
     },
     "unsaid": "Not said"
   },
