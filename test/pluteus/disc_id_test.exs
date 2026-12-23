@@ -155,4 +155,27 @@ defmodule Pluteus.DiscIdTest do
       assert DiscId.toc(Cue.parse(sheet).tracks, @samples) == {:error, :malformed}
     end
   end
+
+  describe "a cue sheet naming several files" do
+    test "names each, and starts each track in the file its INDEX 01 follows" do
+      cue =
+        Cue.parse("""
+        FILE "01 Got Your Six.flac" WAVE
+          TRACK 01 AUDIO
+            INDEX 01 00:00:00
+          TRACK 02 AUDIO
+            INDEX 00 03:07:50
+        FILE "02 Jekyll and Hyde.flac" WAVE
+            INDEX 01 00:00:00
+        """)
+
+      assert cue.file == "01 Got Your Six.flac"
+      assert cue.files == ["01 Got Your Six.flac", "02 Jekyll and Hyde.flac"]
+
+      assert [
+               %{number: 1, file: "01 Got Your Six.flac", start_ms: 0},
+               %{number: 2, file: "02 Jekyll and Hyde.flac", start_ms: 0}
+             ] = cue.tracks
+    end
+  end
 end
