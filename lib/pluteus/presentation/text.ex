@@ -53,11 +53,8 @@ defmodule Pluteus.Presentation.Text do
       {:ocr, path} ->
         ocr_words(path)
 
-      {:plain, _path} ->
-        {:error, "text_has_no_layout", %{reason: "plain text has no page"}}
-
-      {:publication, _held} ->
-        {:error, "text_has_no_layout", %{reason: "a reflowable publication has no page"}}
+      {flowing, _held} when flowing in [:plain, :publication] ->
+        {:error, "text_has_no_layout", %{}}
 
       unread ->
         not_extractable(unread, class)
@@ -72,7 +69,7 @@ defmodule Pluteus.Presentation.Text do
       {:pdf, path} -> pdf_positions(path)
       {:plain, path} -> plain_positions(path)
       {:publication, held} -> publication_positions(held)
-      {:ocr, _path} -> {:error, "text_has_no_pagination", %{reason: "a scan is one page"}}
+      {:ocr, _path} -> {:error, "text_has_no_pagination", %{}}
       unread -> not_extractable(unread, class)
     end
   end
