@@ -1,466 +1,466 @@
 {
   "remedies": {
-    "cleared": "Clear it to try again.",
-    "inbox": "Replace or remove the file where it was put.",
-    "identified": "Change the file, then clear it to try again.",
-    "made": "Clear it to make it again.",
-    "page": "Clear it to make that page again.",
-    "seen": "Clear it once seen.",
-    "measured": "Clear it to measure the recording again.",
-    "matched": "Clear it to match the holding again.",
-    "placed": "Clear it to add the file again.",
-    "standardized": "Clear it to standardize the holding again.",
-    "corpus": "Clear it to download the database again.",
-    "beside": "Put a document beside the file, or move it into a folder that says what it is.",
-    "library": "Make the file readable where it lies in the library's folders.",
-    "gone": "Put the file back, or file a new copy where it was.",
-    "whole_copy": "File a whole copy in its place in the library's folders.",
-    "corrected_copy": "File a corrected copy in its place in the library's folders.",
-    "numbered": "Number it from its file name, or clear it to leave it without a place."
+    "cleared": "Try again",
+    "inbox": "Replace or remove the file in the inbox",
+    "identified": "Change the file, then try again",
+    "made": "Make again",
+    "page": "Make the page again",
+    "seen": "Clear",
+    "measured": "Measure again",
+    "matched": "Match again",
+    "placed": "Add again",
+    "standardized": "Standardize again",
+    "corpus": "Download again",
+    "beside": "Needs a description beside it, or a folder named for its kind",
+    "library": "Needs to be readable where it lies",
+    "gone": "Needs the file back, or a new copy in its place",
+    "whole_copy": "Needs a whole copy",
+    "corrected_copy": "Needs a corrected copy",
+    "numbered": "Number from the file name, or clear to leave unplaced"
   },
   "of_kind": {
     "analysis_failed": {
       "title": "Measurement failed",
-      "attempted": "Measuring the sound of a recording",
-      "happened": "The measuring tool cannot measure this recording",
+      "attempted": "Measuring the sound",
+      "happened": "Refused by the measuring tool",
       "remedy": "measured"
     },
     "archive_holds_no_content": {
       "title": "Archive without content",
-      "attempted": "Working out what a file is",
-      "happened": "Only documents describing it, no pages or other content · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "Only descriptions, no pages · not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "archive_holds_too_much": {
       "title": "Archive too large",
-      "attempted": "Working out what a file is",
-      "happened": "More entries than any comic would hold · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "More entries than any comic · not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "archive_is_empty": {
       "title": "Empty archive",
-      "attempted": "Working out what a file is",
-      "happened": "Holds nothing at all · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "Not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "archive_unreadable": {
       "title": "Unreadable archive",
-      "attempted": "Opening an archive",
-      "happened": "The archive reader refused the file or timed out · not taken into the library, or that page's picture missing",
+      "attempted": "Opening the archive",
+      "happened": "Refused or timed out · not taken in, or page picture missing",
       "remedy": {"examine": "inbox", "identify": "identified", "normalize": "page"}
     },
     "bytes_not_removed": {
       "title": "Deleted file still stored",
-      "attempted": "Permanently deleting what was in the recycle bin",
-      "happened": "Removed from the library, but its file could not be deleted from disk · not tried again",
+      "attempted": "Emptying the recycle bin",
+      "happened": "Out of the library · file still on disk · not retried",
       "remedy": "seen"
     },
     "library_file_unreadable": {
       "title": "Unreadable library file",
-      "attempted": "Adding a file where it lies in the library's folders",
-      "happened": "The file is there, but reading it failed · not added",
+      "attempted": "Adding from the library folders",
+      "happened": "Read failed · not added",
       "remedy": "library"
     },
     "library_file_removed": {
       "title": "Missing library file",
-      "attempted": "Checking the library's folders for what has changed",
-      "happened": "The file this item was added from is gone from the library's folders · removed, or replaced by a different file · the item stays, with everything done with it",
+      "attempted": "Checking the library folders",
+      "happened": "Removed or replaced · item kept as it was",
       "remedy": "gone"
     },
     "bytes_without_a_record": {
       "title": "Orphaned file",
-      "attempted": "Checking storage for files nothing accounts for",
-      "happened": "A file in the library's storage where a held file would be, named by nothing in the library",
+      "attempted": "Checking storage",
+      "happened": "Named by nothing in the library",
       "remedy": "seen"
     },
     "category_undecided": {
       "title": "Unknown kind",
-      "attempted": "Working out what kind of thing a file is",
-      "happened": "Neither the file, a document beside it, its folder nor its format says what it is · left where it was put",
+      "attempted": "Identifying the kind",
+      "happened": "No kind in the file, a description beside it, its folder or its format · left in place",
       "remedy": "beside"
     },
     "companion_describes_several_releases": {
       "title": "Shared companion file",
-      "attempted": "Linking a companion file to its release",
-      "happened": "Its folder produced more than one release · kept, linked to none",
+      "attempted": "Linking to its release",
+      "happened": "Folder holds more than one release · kept, linked to none",
       "remedy": "seen"
     },
     "container_document_unreadable": {
       "title": "Unreadable description in archive",
-      "attempted": "Working out what a file is",
-      "happened": "The document inside the archive describing it could not be read · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "Not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "crashed": {
       "title": "Crashed",
       "attempted": "Working on one item",
-      "happened": "Stopped on an unexpected error · the rest of the pass carried on · this item held back",
+      "happened": "Unexpected error · rest of the pass carried on · item held back",
       "remedy": "cleared"
     },
     "document_beside_unreadable": {
       "title": "Unreadable description file",
-      "attempted": "Working out what kind of thing a file is",
-      "happened": "A document in the same folder describing the file could not be read · the file not added until the document can be read or is taken away",
+      "attempted": "Identifying the kind",
+      "happened": "Not added until the description reads or is removed",
       "remedy": "inbox"
     },
     "derivative_has_no_geometry": {
       "title": "Preview without size",
-      "attempted": "Making a picture of a file at a set size",
-      "happened": "What came out has no readable width or height · nothing kept",
+      "attempted": "Making a preview",
+      "happened": "No readable width or height · nothing kept",
       "remedy": "made"
     },
     "derivative_not_generated": {
       "title": "Preview not made",
-      "attempted": "Making a picture of a file at a set size",
-      "happened": "The image tool stopped with an error · no picture at this size",
+      "attempted": "Making a preview",
+      "happened": "Image tool error · no picture at this size",
       "remedy": "made"
     },
     "derivative_not_written": {
       "title": "Text or waveform not saved",
-      "attempted": "Saving the text or the waveform made from a file",
-      "happened": "Made, but could not be written to disk",
+      "attempted": "Saving text or waveform",
+      "happened": "Made · not written to disk",
       "remedy": "made"
     },
     "derivative_unprobeable": {
       "title": "Preview size unreadable",
-      "attempted": "Making a picture of a file at a set size",
-      "happened": "What came out could not be read for its size · nothing kept",
+      "attempted": "Making a preview",
+      "happened": "Nothing kept",
       "remedy": "made"
     },
     "derivative_unreadable": {
       "title": "Made but unreadable",
-      "attempted": "Making a picture, waveform or text from a file",
-      "happened": "Written, but could not be read back to check it · nothing kept",
+      "attempted": "Making a picture, waveform or text",
+      "happened": "Written · failed its read-back · nothing kept",
       "remedy": "made"
     },
     "digest_disagrees": {
       "title": "Checksum mismatch",
-      "attempted": "Downloading a new copy of a reference database",
-      "happened": "One downloaded file's checksum differs from its publisher's · this copy refused",
+      "attempted": "Downloading a reference database",
+      "happened": "One file differs from the publisher's checksum · copy refused",
       "remedy": "corpus"
     },
     "disc_not_whole_sectors": {
       "title": "Inexact CD rip",
-      "attempted": "Reading the identifiers a piece of music carries",
-      "happened": "Not a whole number of CD sectors long · not the disc's audio sample for sample · no disc identifier",
+      "attempted": "Reading music identifiers",
+      "happened": "Not a whole number of CD sectors · no disc identifier",
       "remedy": "matched"
     },
     "encoding_failed": {
       "title": "Standard copy failed",
-      "attempted": "Making a standard copy of a lossless file",
-      "happened": "The encoder stopped with an error · original kept as it was · unfinished copy deleted",
+      "attempted": "Making a standard copy",
+      "happened": "Encoder error · original kept · partial copy deleted",
       "remedy": "standardized"
     },
     "episode_not_in_source": {
       "title": "Episode not on IMDb",
-      "attempted": "Looking up which episode a video is",
-      "happened": "Held at a season and number IMDb's copy of the show does not have · often one file holding several episodes, or IMDb numbering the show differently",
+      "attempted": "Identifying the episode",
+      "happened": "Season and number not in IMDb's listing",
       "remedy": "matched"
     },
     "equated": {
       "title": "Joined as one",
-      "attempted": "Matching items against a reference database",
-      "happened": "Both carry the same identifier · joined into one, keeping the one recorded first",
+      "attempted": "Matching against a reference database",
+      "happened": "Same identifier · earlier record kept",
       "remedy": "seen"
     },
     "evidence_names_two_releases": {
       "title": "Two release identifiers",
-      "attempted": "Adding a track to its release",
-      "happened": "Its tags carry more than one release identifier · not added to the library",
+      "attempted": "Adding to its release",
+      "happened": "Not added",
       "remedy": "placed"
     },
     "format_unidentifiable": {
       "title": "Unknown format",
-      "attempted": "Working out what a file is",
-      "happened": "The format identifier could not read the file · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "Not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "holding_has_no_pages": {
       "title": "No pages",
-      "attempted": "Making a picture of one page",
-      "happened": "A page other than the first was asked for of a single picture or file",
+      "attempted": "Making a page picture",
+      "happened": "Page past the first, asked of a single picture or file",
       "remedy": "page"
     },
     "identifier_level_disagrees": {
       "title": "IMDb title not a series",
-      "attempted": "Linking a show to its IMDb entry",
-      "happened": "Matched to an IMDb title IMDb lists as something other than a series · identifier not written",
+      "attempted": "Linking to IMDb",
+      "happened": "Identifier not written",
       "remedy": "matched"
     },
     "identifier_malformed": {
       "title": "Malformed identifier",
-      "attempted": "Reading the identifiers a file carries",
-      "happened": "A value claiming to be an ISBN, a MusicBrainz identifier, an ISRC or an IMDb title is not in that identifier's form · not used",
+      "attempted": "Reading identifiers",
+      "happened": "ISBN, MusicBrainz, ISRC or IMDb value in the wrong form · not used",
       "remedy": "matched"
     },
     "identifiers_contradict": {
       "title": "Conflicting identifiers",
-      "attempted": "Reading the identifiers a file carries",
-      "happened": "Two different values for an identifier that allows one · neither written",
+      "attempted": "Reading identifiers",
+      "happened": "Two values where one is allowed · neither written",
       "remedy": "matched"
     },
     "inbox_file_left_before_it_moved": {
       "title": "Gone from inbox",
-      "attempted": "Taking a file from the inbox",
-      "happened": "Seen in the inbox, then gone before it reached storage · not in storage",
+      "attempted": "Taking in from the inbox",
+      "happened": "Not in storage",
       "remedy": "seen"
     },
     "key_frame_not_taken": {
       "title": "Still not taken",
-      "attempted": "Taking a still from a video to show before it plays",
-      "happened": "The video tool stopped with an error · no still",
+      "attempted": "Taking a still",
+      "happened": "Video tool error",
       "remedy": "made"
     },
     "master_unprobeable": {
       "title": "Standard copy not examined",
-      "attempted": "Making a standard copy of a lossless file",
-      "happened": "Made and matched the original, but could not be read to record what it holds · copy deleted · original kept as it was",
+      "attempted": "Making a standard copy",
+      "happened": "Matched the original · contents unreadable · copy deleted · original kept",
       "remedy": "standardized"
     },
     "master_unreadable": {
       "title": "Standard copy not measured",
-      "attempted": "Making a standard copy of a lossless file",
-      "happened": "Made and matched the original, but could not be read back to measure it · copy deleted · original kept as it was",
+      "attempted": "Making a standard copy",
+      "happened": "Matched the original · failed its read-back · copy deleted · original kept",
       "remedy": "standardized"
     },
     "measurement_undefined": {
       "title": "Measurement missing",
-      "attempted": "Measuring the sound of a recording",
-      "happened": "The tool gave nothing for one of its measurements · the others kept",
+      "attempted": "Measuring the sound",
+      "happened": "One measurement empty · others kept",
       "remedy": "measured"
     },
     "musicbrainz_artist_not_found": {
       "title": "Artist not on MusicBrainz",
-      "attempted": "Asking MusicBrainz whether an artist is a person or a group",
-      "happened": "MusicBrainz has no artist under the identifier a credit carries · the artist unchanged",
+      "attempted": "Asking MusicBrainz: person or group",
+      "happened": "No artist under the credited identifier · artist unchanged",
       "remedy": "cleared"
     },
     "normalization_lost_fidelity": {
       "title": "Standard copy not exact",
-      "attempted": "Making a standard copy of a lossless file",
-      "happened": "The copy does not decode to exactly what the original does · copy deleted · original kept as it was",
+      "attempted": "Making a standard copy",
+      "happened": "Decodes differently from the original · copy deleted · original kept",
       "remedy": "standardized"
     },
     "numbered_only_by_file_name": {
       "title": "Unplaced episode",
-      "attempted": "Putting an episode in its place in its series",
-      "happened": "A season and an episode in its file name, none in its tags or a document beside it · in its series without a place",
+      "attempted": "Placing in its series",
+      "happened": "Season and episode only in the file name · in the series without a place",
       "remedy": "numbered"
     },
     "orientation_not_applied": {
       "title": "Picture not turned",
-      "attempted": "Making a picture of a file at a set size",
-      "happened": "The image says it should be turned, and the picture made from it was not · picture thrown away",
+      "attempted": "Making a preview",
+      "happened": "Rotation not applied · picture discarded",
       "remedy": "made"
     },
     "package_unreadable": {
       "title": "Unreadable book description",
-      "attempted": "Reading the ISBN a book carries",
-      "happened": "The description inside the book, or the one a library manager wrote beside it, could not be read · no ISBN taken",
+      "attempted": "Reading the ISBN",
+      "happened": "Description inside or beside unreadable · no ISBN",
       "remedy": "matched"
     },
     "page_not_held": {
       "title": "Page past the end",
-      "attempted": "Making a picture of one page",
-      "happened": "The archive has fewer pages than the one asked for",
+      "attempted": "Making a page picture",
+      "happened": "Fewer pages in the archive",
       "remedy": "page"
     },
     "page_unreadable": {
       "title": "Unreadable page",
-      "attempted": "Making a picture of one page",
-      "happened": "That page could not be read out of the archive",
+      "attempted": "Making a page picture",
+      "happened": "Not readable from the archive",
       "remedy": "page"
     },
     "picture_not_copied": {
       "title": "Cover not copied out",
-      "attempted": "Showing the cover a file carries inside it",
-      "happened": "The cover picture inside the file could not be copied out",
+      "attempted": "Showing the embedded cover",
+      "happened": "Extraction failed",
       "remedy": "made"
     },
     "picture_not_held": {
       "title": "No embedded cover",
-      "attempted": "Showing the cover a file carries inside it",
-      "happened": "No cover picture inside the file, though one was expected",
+      "attempted": "Showing the embedded cover",
+      "happened": "Expected, not present",
       "remedy": "made"
     },
     "position_taken": {
       "title": "Place taken",
-      "attempted": "Adding an item at its place in a release or a series",
-      "happened": "Something already holds this track number on the disc, or this number in the series · not added to the library",
+      "attempted": "Adding at its place",
+      "happened": "Track or series number already held · not added",
       "remedy": "placed"
     },
     "position_unreadable": {
       "title": "Unreadable location",
-      "attempted": "Reading where a photograph was taken",
-      "happened": "The location written into the photograph could not be read",
+      "attempted": "Reading the location",
+      "happened": "Not read",
       "remedy": "matched"
     },
     "presentation_eviction_overdue": {
       "title": "Preview clean-up overdue",
-      "attempted": "Clearing out preview pictures and other display files nobody has used",
-      "happened": "Not finished within twice its usual period · stopped or broken",
+      "attempted": "Clearing unused preview files",
+      "happened": "Not finished within twice its period",
       "remedy": "seen"
     },
     "publication_entry_missing": {
       "title": "E-book part missing",
-      "attempted": "Extracting the text of a book",
-      "happened": "The book lists a part that is not inside it · text not extracted",
+      "attempted": "Extracting the text",
+      "happened": "Listed part absent · no text",
       "remedy": "made"
     },
     "publication_unreadable": {
       "title": "Unreadable e-book part",
-      "attempted": "Extracting the text of a book",
-      "happened": "One part of the book could not be read · text not extracted",
+      "attempted": "Extracting the text",
+      "happened": "No text",
       "remedy": "made"
     },
     "pyramid_not_built": {
       "title": "Zoom tiles not made",
-      "attempted": "Preparing a very large image to be viewed in tiles",
-      "happened": "The image tool stopped with an error · cannot be zoomed into",
+      "attempted": "Preparing zoom tiles",
+      "happened": "Image tool error · no zoom",
       "remedy": "made"
     },
     "recording_cut_short": {
       "title": "Partial recording",
-      "attempted": "Playing a recording through to its end",
-      "happened": "Less sound plays than the file states · stops early or skips · an unfinished download or damage",
+      "attempted": "Playing to the end",
+      "happened": "Stops early or skips",
       "remedy": "whole_copy"
     },
     "recording_partly_unwritten": {
       "title": "Partly unwritten recording",
-      "attempted": "Playing a recording through to its end",
-      "happened": "Long stretches of only zeros, as an unfinished download leaves · how much is missing unknown",
+      "attempted": "Playing to the end",
+      "happened": "Long stretches of zeros · amount missing unknown",
       "remedy": "whole_copy"
     },
     "recording_sound_misplaced": {
       "title": "Sound start misplaced",
-      "attempted": "Playing a recording through to its end",
-      "happened": "No sound missing · more empty space before the sound than the file can state · plays nothing or only part · a tag editor can leave a file like this",
+      "attempted": "Playing to the end",
+      "happened": "Sound whole · more silence before it than the file states · plays nothing or part",
       "remedy": "corrected_copy"
     },
     "response_refused": {
       "title": "Unreadable measurement",
-      "attempted": "Measuring the sound of a recording",
-      "happened": "The tool's answer is in an unreadable form · nothing it said kept",
+      "attempted": "Measuring the sound",
+      "happened": "Nothing kept",
       "remedy": "measured"
     },
     "schema_sequence_differs": {
       "title": "New MusicBrainz layout",
-      "attempted": "Importing a new copy of MusicBrainz",
-      "happened": "The download is in a different layout · refused",
+      "attempted": "Importing MusicBrainz",
+      "happened": "Copy refused",
       "remedy": "corpus"
     },
     "size_disagrees": {
       "title": "Size mismatch",
-      "attempted": "Downloading a new copy of a reference database",
-      "happened": "One downloaded file differs in size from the one announced · this copy refused",
+      "attempted": "Downloading a reference database",
+      "happened": "One file differs from the announced size · copy refused",
       "remedy": "corpus"
     },
     "source_unprobeable": {
       "title": "Unreadable source file",
-      "attempted": "Making a picture, a waveform or the subtitles of a file",
-      "happened": "The file could not be read for what it holds or how long it is · nothing made",
+      "attempted": "Making a picture, waveform or subtitles",
+      "happened": "Contents or length unreadable · nothing made",
       "remedy": "made"
     },
     "tags_unreadable": {
       "title": "Unreadable tags",
-      "attempted": "Reading the identifiers a piece of music carries",
-      "happened": "The ID3 tag at the file's start could not be read · no identifiers taken",
+      "attempted": "Reading music identifiers",
+      "happened": "ID3 tag · no identifiers",
       "remedy": "matched"
     },
     "subtitles_not_read": {
       "title": "Subtitles not read",
-      "attempted": "Reading the subtitles of a video",
-      "happened": "The video tool stopped with an error before reading this subtitle track · cannot be shown",
+      "attempted": "Reading subtitles",
+      "happened": "Video tool error · not shown",
       "remedy": "made"
     },
     "subtitles_not_understood": {
       "title": "Malformed subtitles",
-      "attempted": "Reading the subtitles of a video",
-      "happened": "A line of the subtitle track breaks its format · cannot be shown",
+      "attempted": "Reading subtitles",
+      "happened": "A line breaks the format · not shown",
       "remedy": "made"
     },
     "subtitles_not_utf8": {
       "title": "Unreadable subtitle encoding",
-      "attempted": "Reading the subtitles of a video",
-      "happened": "Not in a readable character encoding · cannot be shown",
+      "attempted": "Reading subtitles",
+      "happened": "Not shown",
       "remedy": "made"
     },
     "text_has_no_layout": {
       "title": "No fixed pages",
-      "attempted": "Finding where each word sits on a page",
-      "happened": "Plain text and e-books have no fixed pages",
+      "attempted": "Placing words on pages",
+      "happened": "Plain text or e-book",
       "remedy": "made"
     },
     "text_has_no_pagination": {
       "title": "Single-page scan",
-      "attempted": "Building an index of where each page of a text begins",
-      "happened": "A scan is a single page",
+      "attempted": "Indexing pages",
+      "happened": "Nothing to index",
       "remedy": "made"
     },
     "text_is_not_utf8": {
       "title": "Unreadable text encoding",
-      "attempted": "Extracting the text of a document",
-      "happened": "Not in a readable character encoding · text not taken out",
+      "attempted": "Extracting the text",
+      "happened": "No text",
       "remedy": "made"
     },
     "text_not_extractable": {
       "title": "No text reader",
-      "attempted": "Extracting the text of a document",
-      "happened": "No text reader handles this kind of file, or its stored copy could not be found · text not extracted",
+      "attempted": "Extracting the text",
+      "happened": "Unsupported kind, or stored copy missing · no text",
       "remedy": "made"
     },
     "text_not_found": {
       "title": "No text",
-      "attempted": "Extracting the text of a document",
-      "happened": "The file holds no text",
+      "attempted": "Extracting the text",
+      "happened": "None in the file",
       "remedy": "made"
     },
     "text_reader_failed": {
       "title": "Text reader failed",
-      "attempted": "Reading the text of a document or a scan",
-      "happened": "The text reader stopped with an error · text not extracted",
+      "attempted": "Reading the text",
+      "happened": "No text",
       "remedy": "made"
     },
     "transient_failure_exhausted": {
       "title": "Retries exhausted",
-      "attempted": "Measuring a recording, asking MusicBrainz about an artist, or downloading a reference database",
-      "happened": "Attempts ran out, each failing in a way that might have passed",
+      "attempted": "Measuring, asking MusicBrainz, or downloading a reference database",
+      "happened": "Every attempt failed",
       "remedy": "cleared"
     },
     "trickplay_not_tiled": {
       "title": "Scrub frames not made",
-      "attempted": "Making the small frames shown while moving through a video",
-      "happened": "The video tool stopped with an error · no frames while scrubbing",
+      "attempted": "Making scrub frames",
+      "happened": "Video tool error",
       "remedy": "made"
     },
     "unclassifiable": {
       "title": "Unsupported kind",
-      "attempted": "Working out what a file is",
-      "happened": "No sound, picture or subtitles and not a known document format, or an archive of things that cannot be shown, such as a program · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "No sound, picture, subtitles or known document · not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "undecodable": {
       "title": "Undecodable",
-      "attempted": "Working out what a file is",
-      "happened": "No sound or pictures could be read · cut short, damaged, or not what its name says · not taken into the library",
+      "attempted": "Identifying the file",
+      "happened": "No readable sound or pictures · cut short, damaged or misnamed · not taken in",
       "remedy": {"examine": "inbox", "identify": "identified"}
     },
     "waveform_has_no_samples": {
       "title": "No sound decoded",
-      "attempted": "Drawing the waveform of a recording",
-      "happened": "Decoding gave no sound to draw · no waveform",
+      "attempted": "Drawing the waveform",
+      "happened": "No waveform",
       "remedy": "made"
     },
     "waveform_not_decoded": {
       "title": "Waveform not drawn",
-      "attempted": "Drawing the waveform of a recording",
-      "happened": "The decoder stopped with an error · no waveform",
+      "attempted": "Drawing the waveform",
+      "happened": "Decoder error",
       "remedy": "made"
     },
     "waveform_unreadable": {
       "title": "Decoded sound unreadable",
-      "attempted": "Drawing the waveform of a recording",
-      "happened": "Decoded, but the result could not be read · no waveform",
+      "attempted": "Drawing the waveform",
+      "happened": "No waveform",
       "remedy": "made"
     }
   }
