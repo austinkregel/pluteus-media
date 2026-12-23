@@ -1,8 +1,6 @@
 defmodule Pluteus.Repo.Migrations.RecordTheVersionThatMadeAPresentationAsset do
   use Ecto.Migration
 
-  # The family each profile the registry names is made by, as
-  # `Pluteus.Presentation.Generate` reads it off the profile's declaration.
   @families [
     {"image-160", "image"},
     {"image-320", "image"},
@@ -22,18 +20,12 @@ defmodule Pluteus.Repo.Migrations.RecordTheVersionThatMadeAPresentationAsset do
   ]
 
   def up do
-    # [spec-10] §11.1. An artefact names the version of the tool that made it, so one made
-    # by an earlier version is stale in the way one drawn from an earlier source is, and is
-    # made again when next asked for.
     alter table(:presentation_assets) do
       add :tool_version_id, references(:tool_versions, type: :uuid, on_delete: :restrict)
     end
 
     create index(:presentation_assets, [:tool_version_id])
 
-    # Artefacts held before any version was recorded are recorded at the first version of
-    # their family. A row of a profile not listed here is left without one, and the column
-    # refusing an empty value below stops the migration on it.
     tools =
       @families
       |> Enum.map(fn {_profile, family} -> family end)
