@@ -84,6 +84,23 @@ defmodule Pluteus.Ingest.FindingWords do
   def cause({:timed_out, milliseconds}) when is_integer(milliseconds),
     do: %{"timed_out_after_ms" => milliseconds}
 
+  def cause({:too_long, limit}) when is_integer(limit), do: %{"larger_than" => limit}
+  def cause({:too_many, ceiling}) when is_integer(ceiling), do: %{"more_entries_than" => ceiling}
+
+  def cause({:names_outside_itself, named}) when is_list(named),
+    do: %{"names_outside" => named}
+
+  def cause({:fatal_error, {_location, _entity, line}, reason, _end_tags, _state})
+      when is_integer(line),
+      do: %{"line" => line, "error" => said(reason)}
+
+  def cause({:unparseable, said}) when is_binary(said) do
+    case literal(said) do
+      {:ok, decoded} when not is_binary(decoded) -> cause(decoded)
+      _undecoded -> %{"error" => said}
+    end
+  end
+
   def cause(error) when is_atom(error) do
     case posix(error) do
       {:ok, message} -> %{"error" => message}
@@ -121,11 +138,13 @@ defmodule Pluteus.Ingest.FindingWords do
   defp facts_of(entries, detail, read) do
     for entry <- entries,
         Map.get(entry, "shown", true),
-        present = Map.take(detail, Map.fetch!(entry, "keys")),
+        present = detail |> Map.take(Map.fetch!(entry, "keys")) |> Map.reject(&nil_value?/1),
         present != %{},
         said <- fact(Map.get(entry, "as"), Map.fetch!(entry, "label"), present, detail, read),
         do: said
   end
+
+  defp nil_value?({_key, value}), do: is_nil(value)
 
   defp fact(nil, label, present, _detail, _read), do: [{label, plain(only(present))}]
 
@@ -204,6 +223,9 @@ defmodule Pluteus.Ingest.FindingWords do
     do: {:ok, value}
 
   defp unquoted({:-, _meta, [number]}) when is_number(number), do: {:ok, -number}
+
+  defp unquoted({:sigil_c, _meta, [{:<<>>, _parts, [chars]}, []]}) when is_binary(chars),
+    do: {:ok, chars |> Macro.unescape_string() |> String.to_charlist()}
 
   defp unquoted({:{}, _meta, elements}) do
     with {:ok, list} <- all(elements), do: {:ok, List.to_tuple(list)}
@@ -314,7 +336,7 @@ defmodule Pluteus.Ingest.FindingWords do
   defp data_extent(%{"data_from" => from, "data_to" => to, "size" => size}),
     do: "After #{zeros(from)}, with #{zeros(size - to)} at the end"
 
-  defp zeros(1), do: "one zero byte"
+  defp zeros(1), do: "1 zero byte"
   defp zeros(count), do: "#{figures(count)} zero bytes"
 
   defp share(part, whole) do
