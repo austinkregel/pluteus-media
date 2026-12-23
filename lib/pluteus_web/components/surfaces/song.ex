@@ -7,7 +7,6 @@ defmodule PluteusWeb.Surfaces.Song do
 
   alias Pluteus.Catalog.WorkTypes
   alias Pluteus.Surfaces.Registry, as: Surfaces
-  alias PluteusWeb.Absence
   alias PluteusWeb.Deciding
   alias PluteusWeb.Finder
   alias PluteusWeb.Members
@@ -179,7 +178,7 @@ defmodule PluteusWeb.Surfaces.Song do
             id="same-track-own-heading"
             class="mb-1 text-body-md font-medium text-on-surface-strong"
           >
-            Which of this recording's tracks?
+            Track
           </h3>
           <.choice
             :for={own <- @same_track.own}
@@ -192,7 +191,7 @@ defmodule PluteusWeb.Surfaces.Song do
         </fieldset>
       </form>
 
-      <:question>Which is the same as <bdi>{@name}</bdi>?</:question>
+      <:question>Same as <bdi>{@name}</bdi></:question>
     </Finder.finder>
     """
   end
@@ -250,9 +249,7 @@ defmodule PluteusWeb.Surfaces.Song do
       >
         <.icon name="hero-question-mark-circle-mini" class="mt-0.5 shrink-0" />
         <span>
-          {Words.capitalized(Words.number(length(@page.selection.tied)))} {@icon.counted} can't be told apart · {where(
-            @page.playing
-          )} plays. Play that one from now on?
+          {length(@page.selection.tied)} {@icon.counted} alike · {where(@page.playing)} plays
         </span>
       </p>
       <div class="flex flex-wrap gap-2">
@@ -263,7 +260,7 @@ defmodule PluteusWeb.Surfaces.Song do
           variant="strong"
           class="grow"
         >
-          Yes
+          Always this one
         </.button>
         <.button
           type="button"
@@ -281,7 +278,7 @@ defmodule PluteusWeb.Surfaces.Song do
           variant="subtle"
           class="grow"
         >
-          I don't know
+          Not now
         </.button>
       </div>
     </section>
@@ -295,7 +292,7 @@ defmodule PluteusWeb.Surfaces.Song do
     <section id="song-versions" aria-labelledby="song-which" class="flex min-w-0 flex-col gap-2">
       <div class="flex flex-col gap-0.5">
         <h2 id="song-which" class="text-title-md font-medium text-on-surface-strong">
-          Which plays for you
+          Plays for you
         </h2>
         <p class="text-body-sm text-on-surface-muted">Yours alone</p>
       </div>
@@ -335,7 +332,7 @@ defmodule PluteusWeb.Surfaces.Song do
         class="inline-flex items-center gap-2 text-body-md text-on-surface-strong"
       >
         <.icon name="state-not-yet-examined-micro" class="shrink-0 text-on-surface-muted" />
-        {Words.capitalized(Absence.words("not_yet_examined"))}
+        Not said
       </span>
       <span :if={@playing.said} class="text-caption text-on-surface-muted">
         Said by <bdi>{@playing.said.by}</bdi> on {day(@playing.said.at)}
@@ -383,8 +380,6 @@ defmodule PluteusWeb.Surfaces.Song do
   attr :principal_name, :string, default: nil
 
   defp also(assigns) do
-    assigns = assign(assigns, :work, Surfaces.sameness(assigns.page.category).nouns.work)
-
     ~H"""
     <.row label="Also this song" id="song-also">
       <div :for={row <- @page.also} id={"song-also-#{row.candidate.id}"} class="flex flex-col gap-1">
@@ -397,7 +392,7 @@ defmodule PluteusWeb.Surfaces.Song do
           {row.name}
         </.link>
         <span class="text-caption text-on-surface-muted">
-          Another performance of this {@work}, said by <bdi>{row.said_by}</bdi> on {day(row.said_at)}
+          Said by <bdi>{row.said_by}</bdi> on {day(row.said_at)}
         </span>
         <.button
           type="button"
@@ -406,13 +401,11 @@ defmodule PluteusWeb.Surfaces.Song do
           phx-value-id={row.candidate.id}
           aria-expanded={to_string(Map.has_key?(@deciding, row.candidate.id))}
           aria-controls={"deciding-#{row.candidate.id}"}
-          aria-label={
-            "Not right? Change what #{Words.isolated(row.said_by)} said about #{Words.isolated(row.name)}"
-          }
+          aria-label={"Change “#{Words.isolated(row.name)}”"}
           variant="subtle"
           class="mt-1 self-stretch sm:self-start"
         >
-          Not right?
+          Change
         </.button>
 
         <Deciding.panel
@@ -459,7 +452,6 @@ defmodule PluteusWeb.Surfaces.Song do
           " · "
         )}
       </span>
-      <span class="text-caption text-on-surface-muted">Measured from the file itself</span>
     </.row>
     """
   end
@@ -542,8 +534,8 @@ defmodule PluteusWeb.Surfaces.Song do
     do: "the one on #{Words.isolated(album.name)}"
 
   defp performed_as(:automatic), do: "From the file's tags"
-  defp performed_as(:local), do: "As the household corrected it"
-  defp performed_as(:seeded), do: "From what the deployment was seeded with"
+  defp performed_as(:local), do: "Corrected by the household"
+  defp performed_as(:seeded), do: "Seeded"
   defp performed_as(nil), do: "No one credited"
 
   defp day(at), do: Calendar.strftime(at, "%-d %B %Y")
