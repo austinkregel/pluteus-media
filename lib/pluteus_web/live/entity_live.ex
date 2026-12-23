@@ -925,7 +925,7 @@ defmodule PluteusWeb.EntityLive do
           </p>
 
           <p :if={@action.by == :tied} class="mt-1 text-body-sm text-on-surface-muted">
-            Not chosen · {length(@action.tied)} can't be told apart
+            Not chosen · {length(@action.tied)} versions · no recorded difference
           </p>
         </section>
 
