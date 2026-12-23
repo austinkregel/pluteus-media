@@ -861,13 +861,9 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(live, "#reader-absence", "Text unreadable")
 
-      assert has_element?(
-               live,
-               "#reader-absence-why",
-               "Not in a readable character encoding"
-             )
+      assert has_element?(live, "#reader-absence-why", "No text")
 
-      assert has_element?(live, "#reader-absence-remedy", "Clear it to make it again.")
+      assert has_element?(live, "#reader-absence-remedy", "Make again")
     end
   end
 
@@ -1808,8 +1804,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
       html = render(live)
 
       assert has_element?(live, "#page-absent", "Page unreadable")
-      assert has_element?(live, "#page-absent-why", "The image tool stopped with an error")
-      assert has_element?(live, "#page-absent-remedy", "Clear it to make it again.")
+      assert has_element?(live, "#page-absent-why", "Image tool error")
+      assert has_element?(live, "#page-absent-remedy", "Make again")
       assert html =~ "Page 2 of 2"
       assert Paging.ask(subject, 1) == :attempted_failed
     end
