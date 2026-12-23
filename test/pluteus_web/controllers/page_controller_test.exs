@@ -6,7 +6,7 @@ defmodule PluteusWeb.PageControllerTest do
   test "GET /design renders the design language", %{conn: conn} do
     html = conn |> get(~p"/design") |> html_response(200)
 
-    assert html =~ "The design language"
+    assert html =~ "Design language"
   end
 
   test "GET /design shows every sys colour role", %{conn: conn} do
