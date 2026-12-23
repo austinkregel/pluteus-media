@@ -8,9 +8,6 @@ defmodule Pluteus.Repo.Migrations.CreateCredits do
   @prior_stages ~w(acquire identify place normalize analyse purge)
 
   def up do
-    # spec-04 §6.4. Who a work's release credits, as it says it: LRM's
-    # statement of responsibility. A credit names an agent only once the
-    # agent's kind is known.
     create table(:credits, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :work_id, references(:works, type: :uuid, on_delete: :nothing), null: false
@@ -59,9 +56,6 @@ defmodule Pluteus.Repo.Migrations.CreateCredits do
       FOR EACH ROW EXECUTE FUNCTION record_catalog_write('id', 'work_id');
     """
 
-    # What MusicBrainz said about each artist identifier a credit carries, and
-    # the agent created for it. Recorded by ingest, and unique, so one agent is
-    # created per identifier however many credits carry it.
     create table(:musicbrainz_artists, primary_key: false) do
       add :musicbrainz_id, :uuid, primary_key: true
       add :type, :string
