@@ -1,8 +1,6 @@
 defmodule Pluteus.Repo.Migrations.CreateAddressing do
   use Ecto.Migration
 
-  # §8.2 makes a reified address a res, so it takes a kind alongside the eleven
-  # LRM entities and the two extensions of §5.2 and §5.5.
   @kinds ~w(
     res
     work
@@ -21,8 +19,6 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
 
   @selector_types ~w(temporal spatial spatiotemporal text_position text_quote page)
 
-  # §8.5. Temporal, spatiotemporal, text_position and text_quote selectors apply at the
-  # content levels; spatial and page selectors apply at the carrier levels.
   @content ~w(expression manifestation item digital_item)
   @carrier ~w(manifestation item digital_item)
 
@@ -35,8 +31,6 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
     {"page", @carrier}
   ]
 
-  # Each selector type populates exactly one combination of column groups (§8.3). The
-  # check rejects every other combination.
   @groups [
     {:temporal, ~w(start_ms end_ms), ~w(temporal spatiotemporal)},
     {:spatial, ~w(x_percent y_percent width_percent height_percent), ~w(spatial spatiotemporal)},
@@ -47,8 +41,6 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
 
   @text_units ~w(character word)
 
-  # §8.4: normalized position is derived from the extent, not stored. An extent is held on
-  # the res whose coordinate space it measures, keyed by unit, so one res can carry several.
   @extent_units ~w(millisecond character word page)
 
   def change do
@@ -62,8 +54,6 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
       "ALTER TABLE res DROP CONSTRAINT kind_must_be_known"
     )
 
-    # The target of the composite foreign key below. `id` is already unique on
-    # its own; the pair is what a reference to (id, kind) can be declared against.
     create unique_index(:res, [:id, :kind])
 
     create table(:extents, primary_key: false) do
@@ -83,15 +73,10 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
     create table(:addresses, primary_key: false) do
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
-      # Copied from res. The composite foreign key added below ensures it matches the
-      # row it names.
       add :target_kind, :string, null: false
 
       add :selector_type, :string, null: false
 
-      # §8.4 permits timestamps and percentage coordinates and forbids byte
-      # offsets, frame numbers, and absolute pixel coordinates. There is no
-      # column here that could hold one.
       add :start_ms, :bigint
       add :end_ms, :bigint
 
@@ -150,8 +135,6 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
              check: "start_offset IS NULL OR (start_offset >= 0 AND end_offset >= start_offset)"
            )
 
-    # Percentages, not pixels. The bound applies to the far corner: x plus width and y plus
-    # height stay within 100.
     create constraint(:addresses, :spatial_region_lies_within_the_frame,
              check: """
              x_percent IS NULL OR (
@@ -167,7 +150,6 @@ defmodule Pluteus.Repo.Migrations.CreateAddressing do
              check: "page_number IS NULL OR page_number >= 1"
            )
 
-    # Prefix and suffix are held only with an exact quote.
     create constraint(:addresses, :quote_context_accompanies_a_quote,
              check: "quote_exact IS NOT NULL OR (quote_prefix IS NULL AND quote_suffix IS NULL)"
            )
