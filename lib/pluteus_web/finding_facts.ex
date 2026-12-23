@@ -90,9 +90,6 @@ defmodule PluteusWeb.FindingFacts do
     end
   end
 
-  defp fact("exception", label, present, _detail, _strides),
-    do: [{label, present |> only() |> banner()}]
-
   defp fact("milliseconds", label, present, _detail, _strides),
     do: [{label, "#{figures(div(only(present), 1000))} s"}]
 
@@ -156,14 +153,6 @@ defmodule PluteusWeb.FindingFacts do
 
   defp episode(0, episode), do: "Special #{episode}"
   defp episode(season, episode), do: "Season #{season}, episode #{episode}"
-
-  defp banner(exception) do
-    exception
-    |> String.replace_prefix("** ", "")
-    |> String.split(~r/\n {4}\(/, parts: 2)
-    |> hd()
-    |> String.trim()
-  end
 
   defp plain(value) when is_binary(value), do: value
   defp plain(value) when is_integer(value), do: figures(value)
