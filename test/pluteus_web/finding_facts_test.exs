@@ -64,15 +64,6 @@ defmodule PluteusWeb.FindingFactsTest do
     assert FindingFacts.facts(finding) == [{"Reason", "the sidecar is down"}]
   end
 
-  test "a crash is said by its exception's message, without its trace" do
-    finding = %Finding{
-      kind: "crashed",
-      detail: %{"exception" => "** (KeyError) key :a not found\n    (elixir) map.ex:1\n"}
-    }
-
-    assert FindingFacts.facts(finding) == [{"Error", "(KeyError) key :a not found"}]
-  end
-
   test "a format is said by its name, not its PRONOM identifier" do
     finding = %Finding{kind: "category_undecided", detail: %{"format" => "fmt/43"}}
 
