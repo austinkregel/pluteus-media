@@ -338,7 +338,8 @@ defmodule PluteusWeb.PlayerTest do
         "why" => "NotSupportedError: no supported source"
       })
 
-      assert has_element?(live, "#player-waiting", "NotSupportedError: no supported source")
+      assert has_element?(live, "#player-waiting", "Format not supported")
+      refute has_element?(live, "#player-waiting", "NotSupportedError")
     end
   end
 
