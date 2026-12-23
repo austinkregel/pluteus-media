@@ -15,6 +15,7 @@ defmodule Pluteus.Analysis do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Identify
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Probe
@@ -266,11 +267,12 @@ defmodule Pluteus.Analysis do
             record(name, version, input, master, measurements)
 
           {:refused, reason} ->
-            fail(name, version, input, "response_refused", true, reason, :refused)
+            detail = Map.new(reason, fn {key, value} -> {Atom.to_string(key), value} end)
+            fail(name, version, input, "response_refused", true, detail, :refused)
         end
 
       {:error, :permanent, reason} ->
-        fail(name, version, input, "analysis_failed", true, reason, :failed)
+        fail(name, version, input, "analysis_failed", true, FindingWords.cause(reason), :failed)
 
       {:error, :transient, reason} ->
         {:error, :transient, reason}
@@ -279,13 +281,15 @@ defmodule Pluteus.Analysis do
 
   @doc "Records that a transient failure was retried until the retries ran out."
   @spec exhausted(map(), input(), term()) :: :failed
-  def exhausted(%{name: name, version: version}, input, reason),
-    do: fail(name, version, input, "transient_failure_exhausted", false, reason, :failed)
+  def exhausted(%{name: name, version: version}, input, reason) do
+    detail = FindingWords.cause(reason)
+    fail(name, version, input, "transient_failure_exhausted", false, detail, :failed)
+  end
 
   @doc "Records that a tool raised on its last attempt at an input."
   @spec crashed(map(), input(), String.t()) :: :failed
   def crashed(%{name: name, version: version}, input, message),
-    do: fail(name, version, input, "crashed", false, message, :failed)
+    do: fail(name, version, input, "crashed", false, %{"exception" => message}, :failed)
 
   @doc "Checks that a tool response carries a known schema version and named measurements."
   @spec accept(map()) :: {:ok, map()} | {:refused, term()}
@@ -410,14 +414,14 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  defp fail(name, version, input, kind, permanent, reason, outcome) do
+  defp fail(name, version, input, kind, permanent, detail, outcome) do
     tool_version = Repo.get_by!(ToolVersion, tool: name, version: version)
 
     Ingest.record_finding(%{
       stage: :analyse,
       kind: kind,
       permanent: permanent,
-      detail: %{reason: inspect(reason)},
+      detail: detail,
       input_id: input.input_id,
       tool_version_id: tool_version.id
     })
