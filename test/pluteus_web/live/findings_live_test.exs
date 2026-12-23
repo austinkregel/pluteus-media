@@ -38,7 +38,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(
                live,
                "#group-normalize-text_is_not_utf8 h3",
-               "characters could not be read"
+               "Unreadable text encoding"
              )
     end
 
@@ -53,10 +53,10 @@ defmodule PluteusWeb.FindingsLiveTest do
         assert has_element?(live, "#{card} dt", term)
       end
 
-      assert has_element?(live, "#{card} dd", "Extracting the text of a document")
-      assert has_element?(live, "#{card} dd", "Not in a readable character encoding")
+      assert has_element?(live, "#{card} dd", "Extracting the text")
+      assert has_element?(live, "#{card} dd", "No text")
       assert has_element?(live, "#{card} dd", "in storage")
-      assert has_element?(live, "#{card} dd", "Clear it to make it again.")
+      assert has_element?(live, "#{card} dd", "Make again")
 
       refute has_element?(live, card, "text_is_not_utf8")
     end
