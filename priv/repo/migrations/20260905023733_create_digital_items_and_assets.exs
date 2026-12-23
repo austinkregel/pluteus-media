@@ -1,13 +1,9 @@
 defmodule Pluteus.Repo.Migrations.CreateDigitalItemsAndAssets do
   use Ecto.Migration
 
-  # §5.5's four role classes are normative; the values inside them are seed data
-  # (§17). Backup scope reads the class, not the value.
   @role_classes ~w(acquired normalized redundant derived)
 
   def change do
-    # §5.2. Item is entirely physical; a file or package of files carrying a
-    # manifestation's content is this instead.
     create table(:digital_items, primary_key: false) do
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
@@ -19,12 +15,6 @@ defmodule Pluteus.Repo.Migrations.CreateDigitalItemsAndAssets do
 
     create index(:digital_items, [:manifestation_id])
 
-    # §5.5. A digital item states what the household holds; an asset records one
-    # stored byte sequence realizing it somewhere. The column is scalar: an asset names
-    # one digital item.
-    #
-    # There is no constraint requiring a digital item to have any asset. Zero assets
-    # denotes a holding whose copies are all lost (§5.5).
     create table(:assets, primary_key: false) do
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
@@ -35,9 +25,6 @@ defmodule Pluteus.Repo.Migrations.CreateDigitalItemsAndAssets do
       add :role, :string, null: false
       add :location, :text, null: false
 
-      # §12.1's preservation ordering, for a digital item realized by several
-      # assets that are parts rather than alternatives — disc two of a rip.
-      # Arrangement is not held here.
       add :part_sequence, :integer
 
       timestamps(type: :utc_datetime_usec)
@@ -50,8 +37,6 @@ defmodule Pluteus.Repo.Migrations.CreateDigitalItemsAndAssets do
              check: "role_class IN (#{Enum.map_join(@role_classes, ", ", &"'#{&1}'")})"
            )
 
-    # §12.1's arrangement: which position an aggregated expression takes in the
-    # aggregate. Nullable: a single-member aggregate orders nothing.
     alter table(:aggregations) do
       add :arrangement, :integer
     end
