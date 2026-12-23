@@ -92,6 +92,8 @@ defmodule PluteusWeb.EntityLive do
 
   @units %{"lufs" => "LUFS", "dbfs" => "dBFS", "hz" => "Hz", "bpm" => "BPM", "ms" => "ms"}
 
+  @measurements "measurements"
+
   @doc "Every relation the page places, with its band and the label it is said by."
   @spec relations() :: %{String.t() => {1..7, String.t()}}
   def relations do
@@ -1180,34 +1182,29 @@ defmodule PluteusWeb.EntityLive do
   defp said(%DateTime{} = value), do: DateTime.to_iso8601(value)
   defp said(value) when is_atom(value), do: to_string(value)
   defp said(value) when is_list(value), do: Enum.map_join(value, ", ", &said/1)
-  defp said(%{} = value), do: Enum.map_join(value, " · ", fn {key, v} -> entry(key, v) end)
 
-  defp entry(key, value) do
-    {words, unit} = worded(key)
-
-    [words, said(value), unit]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(" ")
-  end
-
-  defp worded(key) do
-    parts = key |> to_string() |> String.split("_")
-
-    case @units[List.last(parts)] do
-      nil -> {Words.capitalized(Enum.join(parts, " ")), nil}
-      unit -> {Words.capitalized(Enum.join(Enum.drop(parts, -1), " ")), unit}
-    end
-  end
-
-  defp unit_of(key), do: elem(worded(key), 1)
+  defp unit_of(key), do: Map.fetch!(@units, key |> String.split("_") |> List.last())
 
   defp noted(%Annotation{body: %{"text" => text} = body}) when map_size(body) == 1, do: text
+
+  defp noted(%Annotation{body_type: @measurements, body: body}), do: counted(map_size(body))
 
   defp noted(%Annotation{body_type: type, body: body}) do
     if type == Annotation.absence(),
       do: "#{Map.fetch!(@fields, body["field"])} · #{Absence.words(body["assertion"])}",
-      else: said(body)
+      else: as_recorded(body)
   end
+
+  defp counted(1), do: "1 value"
+  defp counted(values), do: "#{values} values"
+
+  defp as_recorded(%{} = body),
+    do: Enum.map_join(body, "; ", fn {key, value} -> "#{key}: #{as_recorded(value)}" end)
+
+  defp as_recorded(value) when is_list(value), do: Enum.map_join(value, ", ", &as_recorded/1)
+  defp as_recorded(value), do: said(value)
+
+  defp body_type(%Annotation{body_type: @measurements}), do: "Measurements"
 
   defp body_type(%Annotation{body_type: type}),
     do: type |> String.replace("_", " ") |> Words.capitalized()
