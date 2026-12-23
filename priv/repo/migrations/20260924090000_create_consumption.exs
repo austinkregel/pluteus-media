@@ -1,13 +1,6 @@
 defmodule Pluteus.Repo.Migrations.CreateConsumption do
   use Ecto.Migration
 
-  # spec-07 §6.5, §6.6. Each principal's own consumption data, none of it
-  # catalog content: nothing here is recorded as a catalog write, and every row
-  # is keyed by the principal it belongs to (spec-06 §6.3).
-  #
-  # A res these rows name may later be recycled or purged. The reference stays,
-  # as an event's does (spec-01 §14.3), so a restore brings it back where it was.
-
   @notified ~w(stars ratings playlists play_queues now_playing)
 
   def change do
@@ -46,7 +39,6 @@ defmodule Pluteus.Repo.Migrations.CreateConsumption do
 
     create index(:playlists, [:principal_id])
 
-    # Ordered, and a song may appear more than once, so the key is the position.
     create table(:playlist_entries, primary_key: false) do
       add :playlist_id, references(:playlists, type: :uuid, on_delete: :delete_all),
         primary_key: true
@@ -59,8 +51,6 @@ defmodule Pluteus.Repo.Migrations.CreateConsumption do
              check: "position >= 0"
            )
 
-    # One queue per principal. The current entry is held by index, which is
-    # exact where a song appears twice; indexBasedQueue exposes it as such.
     create table(:play_queues, primary_key: false) do
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing),
         primary_key: true
@@ -91,8 +81,6 @@ defmodule Pluteus.Repo.Migrations.CreateConsumption do
              check: "position >= 0"
            )
 
-    # What a principal is playing now, per client, as scrobble without
-    # submission reports it. It is state, not history, and is not an event.
     create table(:now_playing, primary_key: false) do
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing),
         primary_key: true
@@ -104,7 +92,6 @@ defmodule Pluteus.Repo.Migrations.CreateConsumption do
       timestamps(type: :utc_datetime_usec)
     end
 
-    # A Subsonic bookmark is the principal's resume position, with its comment.
     alter table(:resume_positions) do
       add :comment, :text
     end
