@@ -1,18 +1,11 @@
 defmodule Pluteus.Repo.Migrations.SignAnAppInWithAnAppPassword do
   use Ecto.Migration
 
-  # spec-07 §3.2. An app password is held as a digest and sealed, so a credential holds
-  # both or neither, and a revoked one holds neither.
-  #
-  # A digest-only credential cannot be sealed, since the password itself is not held. It
-  # keeps its device and what was recorded on it, and holds no password.
   def up do
     alter table(:principals) do
       add :username, :text
     end
 
-    # Each principal is named by what precedes the `@` of the identity it first arrived
-    # under, numbered where two would be alike.
     execute """
     WITH first_identity AS (
       SELECT DISTINCT ON (principal_id) principal_id, subject
