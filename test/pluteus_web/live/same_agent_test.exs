@@ -47,7 +47,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "label[for=same-agent-find]",
-               "Which artist is the same as Coheed and Cambria?"
+               "Same artist as Coheed and Cambria"
              )
 
       live |> form("#same-agent-form", %{"typed" => "Coheed"}) |> render_change()
@@ -342,7 +342,11 @@ defmodule PluteusWeb.SameAgentTest do
                "One artist with #{isolated("Coheed and Cambria")}, joined on"
              )
 
-      assert has_element?(artist, "#decide-how-#{pair.id}", "Not right?")
+      assert has_element?(
+               artist,
+               ~s|#decide-how-#{pair.id}[aria-describedby="agent-decided-said-#{pair.id}"]|,
+               "Change"
+             )
     end
   end
 
