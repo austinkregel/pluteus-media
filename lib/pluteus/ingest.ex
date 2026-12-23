@@ -45,8 +45,8 @@ defmodule Pluteus.Ingest do
   def held_back(inbox), do: walk(inbox).held_back
 
   @doc "One pass of the identify stage: every stored acquisition not yet identified and with no uncleared finding."
-  @spec identify_due() :: [{Ecto.UUID.t(), :identified | :finding}]
-  def identify_due do
+  @spec identify_due(Path.t()) :: [{Ecto.UUID.t(), :identified | :finding}]
+  def identify_due(inbox) do
     blocked =
       from f in Finding,
         where: f.stage == :identify and is_nil(f.cleared_at),
@@ -58,7 +58,7 @@ defmodule Pluteus.Ingest do
       where: a.id not in subquery(blocked)
     )
     |> Repo.all()
-    |> Enum.map(&{&1.id, identify(&1)})
+    |> Enum.map(&{&1.id, identify(&1, inbox)})
   end
 
   @doc "Records a finding for each file under primary storage that no acquisition or asset accounts for."
@@ -497,16 +497,22 @@ defmodule Pluteus.Ingest do
 
   defp measure(acquisition), do: acquisition
 
-  defp identify(acquisition) do
-    isolated(:identify, %{acquisition_id: acquisition.id}, fn -> identify_now(acquisition) end)
+  defp identify(acquisition, inbox) do
+    isolated(:identify, %{acquisition_id: acquisition.id}, fn ->
+      identify_now(acquisition, inbox)
+    end)
   end
 
-  defp identify_now(acquisition) do
-    case Identify.identify(acquisition) do
-      {:ok, identified} ->
-        acquisition |> Acquisition.identified_changeset(identified) |> Repo.update!()
-        :identified
+  defp identify_now(acquisition, inbox) do
+    with {:ok, identified} <- Identify.identify(acquisition),
+         {:ok, decided} <- category_decided(identified, inbox, acquisition.inbox_path) do
+      acquisition
+      |> Acquisition.identified_changeset(Map.merge(identified, decided))
+      |> Repo.update!()
 
+      :ok = resolve_undecided(acquisition)
+      :identified
+    else
       {:error, {kind, detail}} ->
         record_finding(%{
           stage: :identify,
@@ -517,6 +523,21 @@ defmodule Pluteus.Ingest do
         })
 
         :finding
+    end
+  end
+
+  defp category_decided(identified, inbox, relative) do
+    case Category.decide(identified, inbox, relative) do
+      %{category: category} = decided when is_binary(category) ->
+        {:ok, decided}
+
+      %{category: nil} ->
+        {:error,
+         {"category_undecided",
+          %{format: identified.format, media_class: to_string(identified.media_class)}}}
+
+      {:error, {_kind, _detail}} = undecidable ->
+        undecidable
     end
   end
 
