@@ -146,12 +146,12 @@ defmodule PluteusWeb.EntityLiveTest do
       {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
       assert has_element?(live, "#agent-name", library.artist)
-      assert has_element?(live, "#agent-name-from", "Name as the files credit it")
+      assert has_element?(live, "#agent-name-from", "From the files")
 
       assert has_element?(live, ~s|#agent-releases a[href="/works/#{album}/play"]|)
 
       assert has_element?(live, "#agent-facts", "Releases")
-      assert live |> element("#agent-releases") |> render() =~ ~r|>\s*1, oldest first\s*<|
+      assert live |> element("#agent-releases") |> render() =~ ~r|>\s*Oldest first\s*<|
       assert match?([_one, _two | _more], tracks(library))
     end
 
@@ -268,7 +268,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       live |> element("#agent-releases-order") |> render_click()
 
-      assert live |> element("#agent-releases") |> render() =~ ~r|>\s*1, newest first\s*<|
+      assert live |> element("#agent-releases") |> render() =~ ~r|>\s*Newest first\s*<|
       assert has_element?(live, "#agent-releases-order", "Oldest first")
     end
 
@@ -278,12 +278,14 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
+      assert has_element?(live, "#agent-not-right:not([aria-label])", "Rename")
+
       live |> element("#agent-not-right") |> render_click()
       live |> form("#agent-naming", %{"name" => "The Miles Davis Sextet"}) |> render_submit()
 
       assert has_element?(live, "#agent-name", "The Miles Davis Sextet")
       assert has_element?(live, "#agent-named", "Named #{isolated("The Miles Davis Sextet")}.")
-      assert has_element?(live, "#agent-name-from", "The name the household gave")
+      assert has_element?(live, "#agent-name-from", "Named by the household")
       assert has_element?(live, "#agent-also", library.artist)
     end
 
@@ -293,7 +295,9 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
-      assert has_element?(live, "#agent-notes", "Not yet examined")
+      assert has_element?(live, "#agent-notes-heading", "History")
+      assert has_element?(live, "#agent-notes", "None")
+      assert has_element?(live, "#agent-write:not([aria-label])", "Write")
 
       live |> element("#agent-write") |> render_click()
 
@@ -304,8 +308,14 @@ defmodule PluteusWeb.EntityLiveTest do
       |> render_submit()
 
       assert has_element?(live, "#agent-notes article", "30th Street Studio")
-      assert has_element?(live, "#agent-notes article", "written by a person")
-      refute has_element?(live, "#agent-notes", "Not yet examined")
+
+      assert has_element?(
+               live,
+               "#agent-notes article",
+               Calendar.strftime(Date.utc_today(), "%-d %B %Y")
+             )
+
+      refute has_element?(live, "#agent-notes", "None")
     end
 
     test "§8.4 band 6 the holdings beside theirs are offered by year and by arrival, counting the others",
@@ -345,22 +355,12 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#agent-connection-year")
     end
 
-    test "an artist nothing has narrowed carries the groups door shut, saying why",
-         %{conn: conn, album: album} do
+    test "an artist nothing has narrowed carries no groups door", %{conn: conn, album: album} do
       artist = credited_on(conn, album)
 
       {:ok, live, _html} = live(interface(conn), ~p"/artists/#{artist}")
 
-      assert has_element?(live, "#agent-connection-groups", "Other groups held")
-
-      assert has_element?(
-               live,
-               "#agent-connection-groups",
-               "· not narrowed to a person or group"
-             )
-
-      assert has_element?(live, ~s|#agent-connection-groups[aria-disabled="true"]|)
-      refute has_element?(live, "#agent-connection-groups[href]")
+      refute has_element?(live, "#agent-connection-groups")
     end
 
     test "a holding is not an agent, and carries no agent's page", %{conn: conn, album: album} do
