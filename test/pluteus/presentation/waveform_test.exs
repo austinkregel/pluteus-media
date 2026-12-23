@@ -191,8 +191,10 @@ defmodule Pluteus.Presentation.WaveformTest do
     for asset <- Repo.all(from a in Asset, where: a.digital_item_id == ^track.digital_item_id),
         do: File.write!(Storage.path(asset.location), "not a recording")
 
-    assert {:error, "source_unprobeable", %{reason: _said}} =
+    assert {:error, "source_unprobeable", %{"tool" => "ffprobe", "status" => status}} =
              Generate.run(manifestation_of(track), "waveform-overview-1000")
+
+    assert status != 0
   end
 
   defp a_wave!(samples) do
