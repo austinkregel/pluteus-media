@@ -186,8 +186,8 @@ defmodule Pluteus.Browse.SearchTest do
 
       alike = searched(principal, name).alike
 
-      assert alike[book] == "an ebook"
-      assert alike[film] == "a film"
+      assert alike[book] == "ebook"
+      assert alike[film] == "film"
     end
 
     test "and say so where nothing recorded tells them apart", %{principal: principal} do
