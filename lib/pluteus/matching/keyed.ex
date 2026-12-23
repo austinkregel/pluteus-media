@@ -4,7 +4,6 @@ defmodule Pluteus.Matching.Keyed do
   import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Actor
-  alias Pluteus.Ingest
   alias Pluteus.Ingest.Finding
   alias Pluteus.Lifecycle
   alias Pluteus.Lifecycle.RecycledRes
@@ -108,12 +107,7 @@ defmodule Pluteus.Matching.Keyed do
         order_by: m.id,
         limit: ^limit
     )
-    |> Enum.map(fn record ->
-      {record.id,
-       Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn ->
-         apply_answer(record, conclude)
-       end)}
-    end)
+    |> Enum.map(&{&1.id, apply_answer(&1, conclude)})
   end
 
   defp apply_answer(record, conclude) do
