@@ -4,6 +4,7 @@ defmodule Pluteus.Ingest.Identify do
   alias Pluteus.Formats
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Container
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Storage
@@ -52,7 +53,7 @@ defmodule Pluteus.Ingest.Identify do
         if format == Formats.unknown(), do: {:ok, by_signature(path)}, else: {:ok, format}
 
       {:error, reason} ->
-        {:error, {"format_unidentifiable", %{reason: inspect(reason)}}}
+        {:error, {"format_unidentifiable", FindingWords.cause(reason)}}
     end
   end
 
@@ -198,20 +199,20 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
-  defp refused(format, {:too_many, ceiling}),
-    do: {"archive_holds_too_much", %{format: format, ceiling: ceiling}}
+  defp refused(format, {:too_many, _ceiling} = refusal),
+    do: {"archive_holds_too_much", of_format(refusal, format)}
 
-  defp refused(format, {:too_long, ceiling}),
-    do: {"archive_holds_too_much", %{format: format, ceiling: ceiling}}
+  defp refused(format, {:too_long, _limit} = refusal),
+    do: {"archive_holds_too_much", of_format(refusal, format)}
 
-  defp refused(format, {:timed_out, milliseconds}),
-    do: {"archive_unreadable", %{format: format, timed_out_after_ms: milliseconds}}
+  defp refused(format, {:timed_out, _milliseconds} = refusal),
+    do: {"archive_unreadable", of_format(refusal, format)}
 
-  defp refused(format, {:unreadable, status, output}),
-    do: {"archive_unreadable", %{format: format, status: status, output: output}}
+  defp refused(format, {:unreadable, _status, _output} = refusal),
+    do: {"archive_unreadable", of_format(refusal, format)}
 
-  defp refused(format, {:document_unreadable, entry, reason}),
-    do:
-      {"container_document_unreadable",
-       %{format: format, entry: entry, reason: inspect(reason) |> String.slice(0, 500)}}
+  defp refused(format, {:document_unreadable, _entry, _reason} = refusal),
+    do: {"container_document_unreadable", of_format(refusal, format)}
+
+  defp of_format(refusal, format), do: Map.put(FindingWords.cause(refusal), "format", format)
 end
