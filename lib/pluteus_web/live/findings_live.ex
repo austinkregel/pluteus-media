@@ -335,6 +335,8 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   defp grouped(findings, affects) do
+    facts = FindingFacts.facts_of_many(findings)
+
     findings
     |> Enum.group_by(&{&1.stage, &1.kind})
     |> Enum.map(fn {{stage, kind}, held} ->
@@ -346,12 +348,20 @@ defmodule PluteusWeb.FindingsLive do
         kind: kind,
         words: FindingWords.of(hd(held)),
         findings: held,
-        affects: held |> Enum.flat_map(&Map.fetch!(affects, &1.id)) |> Enum.uniq(),
+        entries: entries(held, affects),
         each: Map.new(held, &{&1.id, Map.fetch!(affects, &1.id)}),
+        facts: Map.take(facts, Enum.map(held, & &1.id)),
         count: length(held)
       }
     end)
     |> Enum.sort_by(& &1.count, :desc)
+  end
+
+  defp entries(held, affects) do
+    held
+    |> Enum.group_by(&Map.fetch!(affects, &1.id))
+    |> Enum.map(fn {affected, findings} -> %{affected: affected, findings: findings} end)
+    |> Enum.sort_by(&hd(&1.findings).recorded_at, {:desc, DateTime})
   end
 
   defp holdings(affected_lists, profile) do
@@ -620,10 +630,12 @@ defmodule PluteusWeb.FindingsLive do
   attr :holdings, :map, required: true
 
   defp group(assigns) do
+    affecting = Enum.reject(assigns.group.entries, &(&1.affected == []))
+
     assigns =
       assigns
-      |> assign(:shown, Enum.take(assigns.group.affects, @named))
-      |> assign(:rest, Enum.drop(assigns.group.affects, @named))
+      |> assign(:shown, Enum.take(affecting, @named))
+      |> assign(:rest, Enum.drop(affecting, @named))
 
     ~H"""
     <article
@@ -665,8 +677,8 @@ defmodule PluteusWeb.FindingsLive do
         <dt class="text-caption text-on-surface-muted">Affects</dt>
         <dd>
           <ul class="flex flex-col gap-1">
-            <li :for={affected <- @shown}>
-              <.affected affected={affected} holdings={@holdings} />
+            <li :for={entry <- @shown} class="flex flex-col gap-0.5">
+              <.affected :for={affected <- entry.affected} affected={affected} holdings={@holdings} />
             </li>
           </ul>
           <details :if={@rest != []} id={"group-#{@group.key}-rest"} class="mt-1">
@@ -674,8 +686,12 @@ defmodule PluteusWeb.FindingsLive do
               {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-1">
-              <li :for={affected <- @rest}>
-                <.affected affected={affected} holdings={@holdings} />
+              <li :for={entry <- @rest} class="flex flex-col gap-0.5">
+                <.affected
+                  :for={affected <- entry.affected}
+                  affected={affected}
+                  holdings={@holdings}
+                />
               </li>
             </ul>
           </details>
@@ -719,11 +735,20 @@ defmodule PluteusWeb.FindingsLive do
           Each finding
         </summary>
         <ul class="flex flex-col">
-          <li :for={finding <- @group.findings}>
+          <li
+            :for={entry <- @group.entries}
+            class={[
+              "flex flex-col gap-1 py-3",
+              "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
+            ]}
+          >
+            <span :for={affected <- entry.affected}>
+              <.affected affected={affected} holdings={@holdings} />
+            </span>
             <.finding
+              :for={finding <- entry.findings}
               finding={finding}
-              affects={Map.fetch!(@group.each, finding.id)}
-              holdings={@holdings}
+              facts={Map.fetch!(@group.facts, finding.id)}
             />
           </li>
         </ul>
@@ -942,6 +967,14 @@ defmodule PluteusWeb.FindingsLive do
         <bdi class="font-mono">{kept(@file.location)}</bdi>
         · checked {Calendar.strftime(@file.occurred_at, "%-d %B %Y")}
       </span>
+      <dl
+        :if={@file.reason}
+        id={"damaged-file-#{@file.asset_id}-reason"}
+        class="flex gap-2 text-caption"
+      >
+        <dt class="shrink-0 text-on-surface-muted">{FindingFacts.label!("error")}</dt>
+        <dd class="min-w-0 break-words text-on-surface-strong">{@file.reason}</dd>
+      </dl>
     </span>
     """
   end
@@ -960,11 +993,8 @@ defmodule PluteusWeb.FindingsLive do
   defp damage_title(:rewritten, _count), do: "Changed in the library's folders"
   defp damage_title(:unreadable, _count), do: "Could not be read"
 
-  defp damage_happened(:mismatched), do: "Bytes differ from those recorded on arrival"
-
-  defp damage_happened(:rewritten),
-    do: "Bytes differ from those recorded on arrival · size and modification time unchanged"
-
+  defp damage_happened(:mismatched), do: nil
+  defp damage_happened(:rewritten), do: "Size and modification time unchanged"
   defp damage_happened(:unreadable), do: nil
 
   defp damage_remedy(:mismatched), do: "Restore from backup"
@@ -1070,24 +1100,14 @@ defmodule PluteusWeb.FindingsLive do
   end
 
   attr :finding, :map, required: true
-  attr :affects, :list, required: true
-  attr :holdings, :map, required: true
+  attr :facts, :list, required: true
 
   defp finding(assigns) do
-    assigns = assign(assigns, :facts, FindingFacts.facts(assigns.finding))
-
     ~H"""
-    <div class={[
-      "flex flex-wrap items-start gap-3 py-3",
-      "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
-    ]}>
+    <div class="flex flex-wrap items-start gap-3">
       <span class="flex min-w-0 grow flex-col gap-1">
         <span class="font-mono text-caption text-on-surface-muted">
           {Calendar.strftime(@finding.recorded_at, "%-d %B %Y, %H:%M")}
-        </span>
-
-        <span :for={affected <- @affects}>
-          <.affected affected={affected} holdings={@holdings} />
         </span>
 
         <dl :if={@facts != []} data-facts class="flex flex-col gap-0.5">
