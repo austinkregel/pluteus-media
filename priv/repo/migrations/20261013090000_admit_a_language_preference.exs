@@ -1,11 +1,6 @@
 defmodule Pluteus.Repo.Migrations.AdmitALanguagePreference do
   use Ecto.Migration
 
-  # spec-01 §7.4's resolution profile is per principal and persists, and the language
-  # range it carries is the part of it a person chooses. The assigner is not held: §7.4
-  # takes it from the principal's own person. Neither is the calendar, which resolves
-  # among a time-span's nomens and so needs the nomen schemes [spec-10] §20 names and
-  # nothing has seeded.
   @keys ~w(
     theme contrast motion density text_size described_audio automatic_preview
     next_member_offer
