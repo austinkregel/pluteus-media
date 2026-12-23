@@ -35,10 +35,7 @@ defmodule Pluteus.Matching.Geocoding do
   def key_due(limit \\ 200) do
     limit
     |> due_holdings()
-    |> Enum.map(fn holding ->
-      {holding.asset_id,
-       Ingest.isolated(:match, %{acquisition_id: holding.asset_id}, fn -> key(holding) end)}
-    end)
+    |> Enum.map(&{&1.asset_id, key(&1)})
   end
 
   defp due_holdings(limit) do
@@ -129,12 +126,7 @@ defmodule Pluteus.Matching.Geocoding do
 
         limit
         |> keyed()
-        |> Enum.map(fn record ->
-          {record.id,
-           Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn ->
-             resolve(record, snapshot.stated_on)
-           end)}
-        end)
+        |> Enum.map(&{&1.id, resolve(&1, snapshot.stated_on)})
     end
   end
 
