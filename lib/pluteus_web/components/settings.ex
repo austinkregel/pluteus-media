@@ -212,6 +212,6 @@ defmodule PluteusWeb.Settings do
 
   defp quantity(value, "ch", face) when is_binary(face) do
     {measure, ""} = Float.parse(value)
-    "#{value} ch, about #{Faces.prose_characters(measure, face)} characters of prose"
+    "#{value} ch · about #{Faces.prose_characters(measure, face)} characters"
   end
 end
