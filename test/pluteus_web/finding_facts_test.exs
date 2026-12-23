@@ -63,6 +63,7 @@ defmodule PluteusWeb.FindingFactsTest do
 
     assert FindingFacts.facts(finding) == [{"Reason", "the sidecar is down"}]
   end
+
   test "a crash is said by its exception's message, without its trace" do
     finding = %Finding{
       kind: "crashed",
@@ -105,7 +106,11 @@ defmodule PluteusWeb.FindingFactsTest do
   end
 
   test "a media class is said by its name" do
-    for {class, said} <- [{"image", "Picture"}, {"audio", "Sound"}, {:companion, "Companion file"}] do
+    for {class, said} <- [
+          {"image", "Picture"},
+          {"audio", "Sound"},
+          {:companion, "Companion file"}
+        ] do
       finding = %Finding{kind: "text_not_extractable", detail: %{"class" => class}}
 
       assert FindingFacts.facts(finding) == [{"Media", said}]
@@ -129,14 +134,22 @@ defmodule PluteusWeb.FindingFactsTest do
 
   test "a tag part that could not be read is said by its name" do
     malformed = %Finding{kind: "position_unreadable", detail: %{"malformed_part" => "gps_status"}}
-    truncated = %Finding{kind: "position_unreadable", detail: %{"truncated_part" => "jpeg_segment"}}
+
+    truncated = %Finding{
+      kind: "position_unreadable",
+      detail: %{"truncated_part" => "jpeg_segment"}
+    }
 
     assert FindingFacts.facts(malformed) == [{"Malformed", "GPS status"}]
     assert FindingFacts.facts(truncated) == [{"Cut short", "JPEG segment"}]
   end
 
   test "a subtitle script that could not be read is said by its line and what it lacks" do
-    missing = %Finding{kind: "subtitles_not_understood", detail: %{"missing" => "time", "line" => 14}}
+    missing = %Finding{
+      kind: "subtitles_not_understood",
+      detail: %{"missing" => "time", "line" => 14}
+    }
+
     untimed = %Finding{kind: "subtitles_not_understood", detail: %{"not_a_time" => "soon"}}
 
     assert FindingFacts.facts(missing) == [{"Line", "14"}, {"Missing", "Time"}]
