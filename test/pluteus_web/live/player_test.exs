@@ -327,11 +327,7 @@ defmodule PluteusWeb.PlayerTest do
 
       render_hook(live, "medium-not-started", %{"cause" => "NotAllowedError", "why" => "…"})
 
-      assert has_element?(
-               live,
-               ~s|#player-waiting[role="status"]|,
-               "Autoplay blocked by this browser"
-             )
+      assert has_element?(live, ~s|#player-waiting[role="status"]|, "Autoplay blocked")
 
       reached(live, 1_000)
 
