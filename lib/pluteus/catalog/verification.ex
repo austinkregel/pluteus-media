@@ -17,6 +17,7 @@ defmodule Pluteus.Catalog.Verification do
 
     field :outcome, Ecto.Enum, values: @outcomes
     field :occurred_at, :utc_datetime_usec
+    field :reason, :string
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -28,9 +29,10 @@ defmodule Pluteus.Catalog.Verification do
 
   def changeset(verification, attrs) do
     verification
-    |> cast(attrs, [:id, :asset_id, :outcome, :occurred_at])
+    |> cast(attrs, [:id, :asset_id, :outcome, :occurred_at, :reason])
     |> validate_required([:asset_id, :outcome, :occurred_at])
     |> check_constraint(:outcome, name: :outcome_must_be_known)
+    |> check_constraint(:reason, name: :only_an_unreadable_check_has_a_reason)
     |> foreign_key_constraint(:asset_id)
   end
 end
