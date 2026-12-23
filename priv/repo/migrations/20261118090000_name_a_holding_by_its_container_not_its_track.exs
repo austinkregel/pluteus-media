@@ -1,20 +1,6 @@
 defmodule Pluteus.Repo.Migrations.NameAHoldingByItsContainerNotItsTrack do
   use Ecto.Migration
 
-  # spec-04 §5.1: a stream's tags describe the stream. A placed holding whose container
-  # states no title, in a format the ingest registry does not list as keeping its tags on
-  # the stream, carries automatic names composed from its first audio track's title — a
-  # label such as "JPBD@Japanese" or "French (France)" — on its digital item, its
-  # manifestation, the expressions embodied there and their works.
-  #
-  # Each such name takes, in place of the label, what placement names the holding by: the
-  # title a document read with the container states, or else the file's own name without
-  # its extension, in normal form C. What follows the label — a language, ", commentary" —
-  # is kept. A name a person gave is not automatic and is not touched.
-  #
-  # Catalog writes are attributed, and the trigger refuses one with no actor. These names
-  # are placement's, which acts as the System principal, so the rename is attributed to it.
-
   def up, do: name_by(:label, :file)
 
   def down, do: name_by(:file, :label)
@@ -46,9 +32,6 @@ defmodule Pluteus.Repo.Migrations.NameAHoldingByItsContainerNotItsTrack do
     """
   end
 
-  # Every placed holding in a format that keeps its tags in the container, whose
-  # container states no title: the first audio stream's title it was named by, and the
-  # name placement gives it.
   defp named do
     """
     SELECT a.digital_item_id,
@@ -75,7 +58,6 @@ defmodule Pluteus.Repo.Migrations.NameAHoldingByItsContainerNotItsTrack do
     """
   end
 
-  # Each res placement named from the holding's title.
   defp held do
     """
     SELECT n.label, n.file, r.res_id
