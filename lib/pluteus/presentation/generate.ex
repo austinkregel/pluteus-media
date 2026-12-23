@@ -7,6 +7,7 @@ defmodule Pluteus.Presentation.Generate do
   alias Pluteus.Catalog.Asset
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Container
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry, as: Formats
   alias Pluteus.Ingest.Streams
@@ -165,7 +166,7 @@ defmodule Pluteus.Presentation.Generate do
   defp probed(location) do
     case Probe.probe(location) do
       {:ok, probe} -> {:ok, probe}
-      {:error, reason} -> {:error, "source_unprobeable", %{reason: inspect(reason)}}
+      {:error, reason} -> {:error, "source_unprobeable", FindingWords.cause(reason)}
     end
   end
 
@@ -175,7 +176,7 @@ defmodule Pluteus.Presentation.Generate do
         taken(subject_id, source, Enum.at(content, ordinal), ordinal, length(content))
 
       {:error, refusal} ->
-        {:error, "archive_unreadable", %{refusal: inspect(refusal)}}
+        {:error, "archive_unreadable", FindingWords.cause(refusal)}
     end
   end
 
@@ -191,7 +192,7 @@ defmodule Pluteus.Presentation.Generate do
         {:ok, at, true}
 
       {:error, refusal} ->
-        {:error, "page_unreadable", %{entry: entry, refusal: inspect(refusal)}}
+        {:error, "page_unreadable", Map.put(FindingWords.cause(refusal), "entry", entry)}
     end
   end
 
@@ -475,7 +476,8 @@ defmodule Pluteus.Presentation.Generate do
       with {:error, what} <- Cues.webvtt(script),
            do: {:error, "subtitles_not_understood", %{reason: what}}
     else
-      {:error, "subtitles_not_utf8", %{}}
+      {:error, "subtitles_not_utf8",
+       %{size: byte_size(script), invalid_at: Text.invalid_at(script)}}
     end
   end
 
@@ -539,7 +541,7 @@ defmodule Pluteus.Presentation.Generate do
   defp measure(location) do
     case Catalog.measure(location) do
       {:ok, measured} -> {:ok, measured}
-      {:error, reason} -> {:error, "derivative_unreadable", %{reason: inspect(reason)}}
+      {:error, reason} -> {:error, "derivative_unreadable", FindingWords.cause(reason)}
     end
   end
 
@@ -552,7 +554,7 @@ defmodule Pluteus.Presentation.Generate do
         end
 
       {:error, reason} ->
-        {:error, "derivative_unprobeable", %{reason: inspect(reason)}}
+        {:error, "derivative_unprobeable", FindingWords.cause(reason)}
     end
   end
 
@@ -626,7 +628,7 @@ defmodule Pluteus.Presentation.Generate do
 
     case File.write(target, bytes) do
       :ok -> :ok
-      {:error, reason} -> {:error, "derivative_not_written", %{reason: inspect(reason)}}
+      {:error, reason} -> {:error, "derivative_not_written", FindingWords.cause(reason)}
     end
   end
 
