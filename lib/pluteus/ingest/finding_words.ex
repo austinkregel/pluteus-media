@@ -97,6 +97,14 @@ defmodule Pluteus.Ingest.FindingWords do
 
   def cause(%{"detail" => said}) when is_binary(said), do: %{"output" => said}
 
+  def cause({:status, status}) when is_integer(status), do: %{"http_status" => status}
+  def cause({:transport, reason}), do: cause(reason)
+
+  def cause({:short, [expected: expected, got: got]}),
+    do: %{"expected_bytes" => expected, "got_bytes" => got}
+
+  def cause({file, stopped}) when is_binary(file), do: Map.put(cause(stopped), "file", file)
+
   def cause({:unexpected, status, body}) when is_integer(status), do: cause({status, body})
 
   def cause({status, %{"detail" => _said} = body}) when is_integer(status),
