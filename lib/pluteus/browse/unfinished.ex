@@ -29,7 +29,7 @@ defmodule Pluteus.Browse.Unfinished do
       )
 
     [
-      %{bucket: "nothing_you_have_looked_at", count: nil, any?: figures.unexamined > 0},
+      %{bucket: "not_looked_at", count: nil, any?: figures.unexamined > 0},
       counted("unverified", figures.unverified),
       counted("no_date_recorded", figures.undated),
       counted("no_kind_recorded", figures.unkinded),
