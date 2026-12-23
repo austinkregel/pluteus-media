@@ -141,12 +141,12 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  defp made_by(viewer, viewer, _profile), do: "you"
+  defp made_by(viewer, viewer, _profile), do: "by you"
 
   defp made_by(principal, _viewer, profile) do
     case Interface.principal_name(principal, profile) do
-      nil -> "a principal with no person"
-      name -> Words.isolated(name)
+      nil -> "No person"
+      name -> "by #{Words.isolated(name)}"
     end
   end
 
@@ -510,7 +510,7 @@ defmodule PluteusWeb.BrowseLive do
         total={@surface.total}
       />
       <.unfinished doors={@surface.unfinished} />
-      <.inert_axes facets={@surface.facets} />
+      <.inert_axes facets={@surface.facets} heading="h2" />
     </div>
     """
   end
@@ -624,8 +624,8 @@ defmodule PluteusWeb.BrowseLive do
       <h1 class="text-title-lg font-medium text-on-surface-strong">{showing(@surface)}</h1>
       <p id="places-said" class="mt-1 text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{length(@values)}</span>
-        {places_said(length(@values))}, where {@made} of {@surface.catalogue}
-        {holdings(@surface.catalogue)} {were(@made)} made
+        {places_said(length(@values))} · {@made} of {@surface.catalogue}
+        {holdings(@surface.catalogue)} with a place
       </p>
     </header>
 
@@ -704,19 +704,14 @@ defmodule PluteusWeb.BrowseLive do
   defp places_said(1), do: "place"
   defp places_said(_many), do: "places"
 
-  defp drawn_said(%{placed: [_one], unplaced: []}), do: "The one place of capture"
+  defp drawn_said(%{placed: [_one], unplaced: []}), do: "1 place"
 
-  defp drawn_said(%{placed: placed, unplaced: []}),
-    do: "The #{Words.number(length(placed))} places of capture"
+  defp drawn_said(%{placed: placed, unplaced: []}), do: "#{length(placed)} places"
 
   defp drawn_said(%{placed: placed, unplaced: unplaced}) do
-    "#{Words.capitalized(Words.number(length(placed)))} of the " <>
-      "#{Words.number(length(placed) + length(unplaced))} places of capture · " <>
-      "#{Words.number(length(unplaced))} with no known position"
+    "#{length(placed)} of #{length(placed) + length(unplaced)} places · " <>
+      "#{length(unplaced)} with no known position"
   end
-
-  defp were(1), do: "was"
-  defp were(_many), do: "were"
 
   @least_span 24.0
 
@@ -764,7 +759,7 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <section aria-labelledby="decades-heading">
       <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
-        By when it was made
+        By decade
       </h2>
       <p class="mt-3 text-body-md text-on-surface-muted">
         No dates recorded
@@ -786,7 +781,7 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <section aria-labelledby="decades-heading">
       <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
-        By when it was made
+        By decade
       </h2>
       <ul class="mt-3 flex items-end gap-2 overflow-x-auto pb-1">
         <li :for={{value, count} <- @values} class="flex min-w-12 shrink-0 grow basis-0 flex-col">
@@ -922,7 +917,7 @@ defmodule PluteusWeb.BrowseLive do
         >
           <p id={"changed-#{change.id}-said"} class="min-w-0 grow text-body-sm">
             <span class="text-on-surface-strong">{change_said(change)}</span>
-            <span class="text-on-surface-muted">· by {change.by}, {change_day(change)}</span>
+            <span class="text-on-surface-muted">· {change.by}, {change_day(change)}</span>
           </p>
           <.button
             :if={change.standing == :undoable}
@@ -973,7 +968,7 @@ defmodule PluteusWeb.BrowseLive do
               class="size-6 accent-[color:var(--sys-color-border-strong)]"
             />
           </span>
-          {select_all(length(@surface.entries), @surface.total)}
+          Select all {length(@surface.entries)}
         </label>
 
         <div :if={gridded?(@surface)} class="pt-3">
@@ -1026,7 +1021,7 @@ defmodule PluteusWeb.BrowseLive do
 
   defp none_listed(query) do
     if Query.narrowed?(query),
-      do: "Nothing held matches all of these",
+      do: "No matches",
       else: none_in(query.mode)
   end
 
@@ -1036,9 +1031,9 @@ defmodule PluteusWeb.BrowseLive do
 
   @grouped [
     {"category", "Kind"},
-    {"decade", "When it was made"},
-    {"person", "Who it credits"},
-    {"place", "Where it was made"}
+    {"decade", "Decade"},
+    {"person", "Credited"},
+    {"place", "Place"}
   ]
 
   attr :surface, :map, required: true
@@ -1049,7 +1044,7 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <section class="mt-10" aria-labelledby="further-heading">
       <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
-        Narrow this further
+        Narrow
       </h2>
       <div class="flex flex-col gap-6">
         <div
@@ -1094,8 +1089,8 @@ defmodule PluteusWeb.BrowseLive do
           </p>
         </div>
       </div>
-      <div class="mt-6">
-        <.inert_axes facets={@surface.facets} />
+      <div class="mt-6 flex flex-col gap-6">
+        <.inert_axes facets={@surface.facets} heading="h3" />
       </div>
     </section>
     """
@@ -1129,10 +1124,10 @@ defmodule PluteusWeb.BrowseLive do
     end
   end
 
-  defp nothing_on("category"), do: "No kind recorded"
-  defp nothing_on("decade"), do: "No date recorded"
-  defp nothing_on("person"), do: "No one credited"
-  defp nothing_on("place"), do: "No place recorded"
+  defp nothing_on("category"), do: "None recorded"
+  defp nothing_on("decade"), do: "None recorded"
+  defp nothing_on("person"), do: "No one"
+  defp nothing_on("place"), do: "None recorded"
 
   defp toggle_face(true) do
     [
@@ -1164,7 +1159,7 @@ defmodule PluteusWeb.BrowseLive do
         tabindex="-1"
         class="text-title-lg font-medium text-on-surface-strong"
       >
-        Searched for “{@surface.query.term}”
+        “<bdi>{@surface.query.term}</bdi>”
       </h1>
       <p id="search-standing" class="mt-1 text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{@surface.total}</span> {searched_of(@surface)}
@@ -1206,7 +1201,7 @@ defmodule PluteusWeb.BrowseLive do
 
     <section :if={@surface.entries != []} class="mt-10" aria-labelledby="further-heading">
       <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
-        Narrow this further
+        Narrow
       </h2>
       <.kinds
         facet={@surface.facets["category"]}
@@ -1274,7 +1269,7 @@ defmodule PluteusWeb.BrowseLive do
 
   defp in_order("recently_added"), do: "most recently arrived first"
   defp in_order("continue"), do: "most recently left off first"
-  defp in_order(_by_identifier), do: "in the order they were catalogued"
+  defp in_order(_by_identifier), do: "in catalogue order"
 
   defp kind_named(value) do
     if value == Entries.none(),
@@ -1703,9 +1698,7 @@ defmodule PluteusWeb.BrowseLive do
     category != nil and Surfaces.plays?(category)
   end
 
-  defp position(at, surface) do
-    "#{at} of #{length(surface.entries)} shown, of #{surface.total} #{holdings(surface.total)}"
-  end
+  defp position(at, surface), do: "#{at} of #{length(surface.entries)}"
 
   attr :id, :string, required: true
   attr :surface, :map, required: true
@@ -1740,9 +1733,6 @@ defmodule PluteusWeb.BrowseLive do
     |> URI.append_query(URI.encode_query(%{"shown" => shown}))
     |> URI.to_string()
   end
-
-  defp select_all(shown, shown), do: "Select all #{shown}"
-  defp select_all(shown, _total), do: "Select the #{shown} shown"
 
   defp mark(nil), do: :unkinded
   defp mark(category), do: Surfaces.category_icon(category)
@@ -1820,7 +1810,7 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <section aria-labelledby="people-heading">
       <h2 id="people-heading" class="text-title-md font-medium text-on-surface-strong">
-        By who and where
+        By person and place
       </h2>
       <ul :if={@values != [] or @places_offered != []} class="mt-3 flex flex-wrap gap-2">
         <li :for={{value, count} <- @values}>
@@ -1894,7 +1884,7 @@ defmodule PluteusWeb.BrowseLive do
     """
   end
 
-  defp door_label("nothing_you_have_looked_at"), do: "Nothing you have looked at"
+  defp door_label("not_looked_at"), do: "Not looked at"
   defp door_label("unverified"), do: "Unverified"
   defp door_label("no_date_recorded"), do: "No date recorded"
   defp door_label("no_kind_recorded"), do: "No kind recorded"
@@ -1904,40 +1894,45 @@ defmodule PluteusWeb.BrowseLive do
   defp door_at("needs_a_decision"), do: ~p"/findings"
   defp door_at("no_date_recorded"), do: ~p"/everything?#{[decade: Entries.none()]}"
   defp door_at("no_kind_recorded"), do: ~p"/everything?#{[category: Entries.none()]}"
-  defp door_at("nothing_you_have_looked_at"), do: ~p"/everything?#{[looked: "no"]}"
+  defp door_at("not_looked_at"), do: ~p"/everything?#{[looked: "no"]}"
 
   defp glyph_of("unverified"), do: {"integrity-overdue-mini", "text-status-warning"}
   defp glyph_of("needs_a_decision"), do: {"hero-exclamation-triangle-mini", "text-status-error"}
   defp glyph_of("no_date_recorded"), do: {"hero-clock-mini", "text-on-surface-muted"}
   defp glyph_of("no_kind_recorded"), do: {"state-not-yet-examined-mini", "text-on-surface-muted"}
-  defp glyph_of("nothing_you_have_looked_at"), do: nil
+  defp glyph_of("not_looked_at"), do: nil
 
-  defp door_shut("nothing_you_have_looked_at"), do: "Everything looked at"
-  defp door_shut("unverified"), do: "None overdue"
-  defp door_shut("no_date_recorded"), do: "Every holding dated"
-  defp door_shut("no_kind_recorded"), do: "Every holding has a kind"
-  defp door_shut("needs_a_decision"), do: "No pair waiting"
+  defp door_shut("not_looked_at"), do: "Everything looked at"
+  defp door_shut("unverified"), do: nil
+  defp door_shut("no_date_recorded"), do: nil
+  defp door_shut("no_kind_recorded"), do: nil
+  defp door_shut("needs_a_decision"), do: nil
 
   attr :facets, :map, required: true
+  attr :heading, :string, required: true, values: ~w(h2 h3)
 
   defp inert_axes(assigns) do
     ~H"""
-    <section aria-labelledby="inert-heading">
-      <h2 id="inert-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
-        Other axes
+    <section
+      :for={{axis, {:inert, why}} <- elsewhere(@facets)}
+      id={"inert-#{axis}"}
+      aria-labelledby={"inert-#{axis}-heading"}
+    >
+      <h2
+        :if={@heading == "h2"}
+        id={"inert-#{axis}-heading"}
+        class="text-title-md font-medium text-on-surface-strong"
+      >
+        {axis_noun(axis)}
       </h2>
-      <ul class="flex flex-col gap-2">
-        <li :for={{axis, {:inert, why}} <- elsewhere(@facets)}>
-          <div class={[
-            "rounded-md px-4 py-3",
-            "border-[length:var(--sys-border-width-component)] border-border-subtle",
-            "bg-surface-raised"
-          ]}>
-            <p class="text-body-md text-on-surface-muted">{axis_noun(axis)}</p>
-            <p class="mt-1 text-body-sm text-on-surface-muted">{why}</p>
-          </div>
-        </li>
-      </ul>
+      <h3
+        :if={@heading == "h3"}
+        id={"inert-#{axis}-heading"}
+        class="text-body-md font-medium text-on-surface-strong"
+      >
+        {axis_noun(axis)}
+      </h3>
+      <p class="mt-2 text-body-sm text-on-surface-muted">{why}</p>
     </section>
     """
   end
@@ -1954,7 +1949,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :count, :any, default: nil
   attr :open, :boolean, default: true
   attr :glyph, :any, default: nil, doc: "the glyph and its ink, where the door has one"
-  attr :why, :string, required: true
+  attr :why, :string, default: nil, doc: "what a shut door without a count stands for"
 
   defp door(%{open: false} = assigns) do
     ~H"""
@@ -1962,14 +1957,14 @@ defmodule PluteusWeb.BrowseLive do
       type="button"
       disabled
       id={"door-#{slug(@label)}"}
-      aria-describedby={"door-#{slug(@label)}-why"}
+      aria-describedby={@why && "door-#{slug(@label)}-why"}
       class={[door_face(), "w-full text-start disabled:opacity-100"]}
     >
       <.door_glyph glyph={@glyph} />
       <span class="grow text-on-surface-muted">{@label}</span>
       <span :if={@count} class="font-mono text-caption text-on-surface-muted">{@count}</span>
     </button>
-    <p id={"door-#{slug(@label)}-why"} class="sr-only">{@why}</p>
+    <p :if={@why} id={"door-#{slug(@label)}-why"} class="sr-only">{@why}</p>
     """
   end
 
