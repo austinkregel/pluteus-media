@@ -1005,7 +1005,7 @@ const MediaSession = {
     const at = Sequence.before(parts, index + 1)
 
     medium.src = parts[index + 1].src
-    medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
+    medium.play().catch((cause) => this.pushEvent("transport-refused", {cause: cause.name, why: `${cause}`}))
 
     this.reportedAt = at
     this.reached = at
@@ -1025,7 +1025,7 @@ const MediaSession = {
         "loadedmetadata",
         () => {
           medium.currentTime = (from + offset) / 1000
-          if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
+          if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {cause: cause.name, why: `${cause}`}))
         },
         {once: true}
       )
@@ -1135,7 +1135,7 @@ const MediaSession = {
       else medium.addEventListener("loadedmetadata", seek, {once: true})
     }
 
-    if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {why: `${cause}`}))
+    if (playing) medium.play().catch((cause) => this.pushEvent("transport-refused", {cause: cause.name, why: `${cause}`}))
     else medium.pause()
   },
 
