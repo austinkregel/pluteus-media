@@ -56,7 +56,7 @@ defmodule PluteusWeb.Surfaces.Music do
           corrected={@corrected}
         />
         <.action release={@release} alternatives={@alternatives} />
-        <.cover release={@release} picture={@cover} name={@name} category={@category} />
+        <.cover release={@release} picture={@cover} category={@category} />
         <.facts release={@release} />
       </div>
 
@@ -126,11 +126,10 @@ defmodule PluteusWeb.Surfaces.Music do
           type="button"
           id="release-not-right"
           phx-click="correct"
-          aria-label="Not right? Correct the name, the label or the date"
           variant="subtle"
           class="shrink-0"
         >
-          Not right?
+          Correct
         </.button>
       </div>
 
@@ -263,7 +262,6 @@ defmodule PluteusWeb.Surfaces.Music do
 
   attr :release, :map, required: true
   attr :picture, :map, default: nil, doc: "the cover's picture, from `PluteusWeb.Pictures`"
-  attr :name, :string, required: true
   attr :category, :string, required: true
 
   defp cover(%{release: %{cover: nil}} = assigns) do
@@ -300,7 +298,7 @@ defmodule PluteusWeb.Surfaces.Music do
         id="release-cover-image"
         picture={@picture}
         loading="eager"
-        alt={"The cover of #{Words.isolated(@name)}"}
+        alt="Cover"
       >
         <.icon name={@mark.glyph} size={80} class="text-class-audio" />
       </Picture.picture>
@@ -476,19 +474,10 @@ defmodule PluteusWeb.Surfaces.Music do
   end
 
   defp described(release) do
-    media =
-      case length(release.media) do
-        1 -> "one medium"
-        count -> "#{count} media"
-      end
-
-    from =
-      case release.positions_from do
-        :cue_sheet -> "positions from the cue sheet"
-        :tags -> "positions from each file's tags"
-      end
-
-    "#{media}, #{from}"
+    case length(release.media) do
+      1 -> "1 disc"
+      count -> "#{count} discs"
+    end
   end
 
   attr :song, :map, required: true
@@ -568,7 +557,7 @@ defmodule PluteusWeb.Surfaces.Music do
     ~H"""
     <section
       id="release-notes"
-      aria-label="What has been said about this"
+      aria-label="Notes"
       class="flex flex-col gap-4 sm:flex-row"
     >
       <article
@@ -586,10 +575,10 @@ defmodule PluteusWeb.Surfaces.Music do
             {initial(by)}
           </span>
           <span dir="auto" class="text-on-surface-strong">
-            {by || "A principal with no person"}
+            {by || "No person"}
           </span>
           <span class="text-on-surface-muted">
-            · {Calendar.strftime(annotation.inserted_at, "%-d %B %Y")} · written by a person
+            · {Calendar.strftime(annotation.inserted_at, "%-d %B %Y")}
           </span>
         </p>
         <p dir="auto" class="text-body-md text-on-surface-strong">{said(annotation.body)}</p>
@@ -603,7 +592,7 @@ defmodule PluteusWeb.Surfaces.Music do
           "border-[length:var(--sys-border-width-hairline)] border-border-strong"
         ]}
       >
-        <h2 class="text-body-sm font-medium text-on-surface-muted">Computed, not asserted</h2>
+        <h2 class="text-body-sm font-medium text-on-surface-muted">Measured</h2>
         <p class="text-body-sm text-on-surface-strong">Of <bdi>{@measured_title}</bdi></p>
         <dl class="flex flex-col gap-1 text-body-sm">
           <div :if={@measured.tempo_bpm} class="flex justify-between gap-3">
