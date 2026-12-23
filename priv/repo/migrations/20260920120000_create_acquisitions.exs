@@ -7,9 +7,6 @@ defmodule Pluteus.Repo.Migrations.CreateAcquisitions do
   @stages ~w(acquire identify place normalize analyse)
 
   def change do
-    # spec-04 §4.2. The custody-layer record holding a file between arriving and being
-    # placed, and keeping what placement concluded. Its identifier is the placed asset's
-    # identifier, minted here rather than by the database.
     create table(:acquisitions, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :inbox_path, :text, null: false
@@ -17,8 +14,6 @@ defmodule Pluteus.Repo.Migrations.CreateAcquisitions do
       add :location, :text, null: false
       add :state, :string, null: false
 
-      # Set once the inbox no longer holds the file for this record: renamed out
-      # of it, removed after a verified copy, or found gone.
       add :inbox_released_at, :utc_datetime_usec
 
       add :size, :bigint
@@ -42,7 +37,6 @@ defmodule Pluteus.Repo.Migrations.CreateAcquisitions do
     create index(:acquisitions, [:inbox_directory])
     create index(:acquisitions, [:state])
 
-    # §4.3: at most one acquisition in progress holds an inbox path.
     create unique_index(:acquisitions, [:inbox_path],
              where: "inbox_released_at IS NULL",
              name: :acquisitions_one_in_progress_per_path_index
@@ -76,9 +70,6 @@ defmodule Pluteus.Repo.Migrations.CreateAcquisitions do
              check: "(media_class = 'companion') = (companion_kind IS NOT NULL)"
            )
 
-    # §4.1. What the inbox last looked like for each file not yet acquired. A
-    # file is settled once the same size and modification time have been seen
-    # for the settle interval.
     create table(:inbox_sightings, primary_key: false) do
       add :inbox_path, :text, primary_key: true
       add :size, :bigint, null: false
@@ -86,8 +77,6 @@ defmodule Pluteus.Repo.Migrations.CreateAcquisitions do
       add :seen_at, :utc_datetime_usec, null: false
     end
 
-    # spec-04 §9. What a stage could not do, recorded against what it was
-    # working on, for a person to see and clear.
     create table(:ingest_findings, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :stage, :string, null: false
@@ -126,7 +115,6 @@ defmodule Pluteus.Repo.Migrations.CreateAcquisitions do
              check: "(cleared_at IS NULL) = (cleared_by IS NULL)"
            )
 
-    # Stray bytes are recorded once while open.
     create unique_index(:ingest_findings, [:location],
              where: "location IS NOT NULL AND cleared_at IS NULL",
              name: :ingest_findings_one_open_per_location_index
