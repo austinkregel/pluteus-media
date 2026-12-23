@@ -371,7 +371,7 @@ defmodule Pluteus.AnalysisTest do
       assert Absence.state(evidence, "loudness", :not_yet_examined) == :attempted_failed
     end
 
-    test "a tool that raises on its last attempt is recorded, and the exception kept",
+    test "a tool that raises raises out of the job on every attempt, and is no finding",
          %{inbox: inbox} do
       ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
@@ -382,22 +382,13 @@ defmodule Pluteus.AnalysisTest do
         input_id: input.input_id
       }
 
-      assert_raise RuntimeError, "the tool fell over", fn ->
-        perform_job(AnalyseInput, args, attempt: 1)
+      for attempt <- [1, 4] do
+        assert_raise RuntimeError, "the tool fell over", fn ->
+          perform_job(AnalyseInput, args, attempt: attempt)
+        end
       end
 
       assert Ingest.open_findings() == []
-
-      assert_raise RuntimeError, "the tool fell over", fn ->
-        perform_job(AnalyseInput, args, attempt: 4)
-      end
-
-      assert [%{kind: "crashed", input_id: input_id, detail: %{"exception" => exception}}] =
-               Ingest.open_findings()
-
-      assert input_id == input.input_id
-      assert exception =~ "the tool fell over"
-      assert Analysis.due("raising-tool", "1") == []
     end
 
     test "a transient failure is retried, and its exhaustion recorded", %{inbox: inbox} do
