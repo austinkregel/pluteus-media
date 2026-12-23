@@ -582,7 +582,6 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp classified(track) do
     for classification <- Surfaces.classifications_of(track.disposition),
-        classification != Surfaces.unknown_classification(),
         do: Surfaces.classification_name(classification)
   end
 
