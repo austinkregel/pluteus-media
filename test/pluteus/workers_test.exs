@@ -48,18 +48,19 @@ defmodule Pluteus.WorkersTest do
 
       assert :ok = perform_job(VerifyAsset, %{asset_id: asset.id})
 
-      assert [%{outcome: :mismatched}] = Assets.verifications_of(asset.id)
+      assert [%{outcome: :mismatched, reason: nil}] = Assets.verifications_of(asset.id)
       assert Storage.read(asset.location) == "not the letter"
       assert asset.id in ids(Assets.unverified())
     end
 
-    test "missing bytes are recorded as unreadable" do
+    test "missing bytes are recorded as unreadable, with the file error that stopped the read" do
       asset = a_letter_on_disk()
       :ok = Storage.delete(asset.location)
 
       assert :ok = perform_job(VerifyAsset, %{asset_id: asset.id})
 
-      assert [%{outcome: :unreadable}] = Assets.verifications_of(asset.id)
+      assert [%{outcome: :unreadable, reason: "no such file or directory"}] =
+               Assets.verifications_of(asset.id)
     end
 
     test "an asset in the recycle bin is still checked", %{principal: principal} do
