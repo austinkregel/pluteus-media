@@ -34,7 +34,6 @@ defmodule Pluteus.Ingest.PlayThrough do
           | :unwritten
           | :unstated
           | {:not_played, :replaced | :gone | {:unreadable, File.posix()}}
-          | {:crashed, String.t()}
 
   @doc "One pass over the recordings not yet played through."
   @spec pass(keyword()) :: [{Ecto.UUID.t(), outcome()}]
@@ -64,7 +63,6 @@ defmodule Pluteus.Ingest.PlayThrough do
         from a in at_hand(mounted),
           where: a.media_class == :audio and is_nil(a.decoded_ms),
           where: a.state in [:stored, :identified, :placed],
-          where: a.id not in subquery(held_back()),
           order_by: a.id,
           select: {a.id, a.state}
       )
@@ -81,20 +79,12 @@ defmodule Pluteus.Ingest.PlayThrough do
           (a.root in ^mounted and is_nil(a.inbox_released_at) and is_nil(a.missing_since))
   end
 
-  defp held_back do
-    from f in Finding,
-      where: f.stage == :play and f.kind == "crashed" and is_nil(f.cleared_at),
-      select: f.acquisition_id
-  end
-
   defp play(acquisition) do
     with :as_recorded <- as_recorded(acquisition),
-         heard when is_map(heard) <-
-           Ingest.isolated(:play, %{acquisition_id: acquisition.id}, fn -> hear(acquisition) end),
+         heard = hear(acquisition),
          :as_recorded <- as_recorded(acquisition) do
       record(acquisition, heard)
     else
-      {:crashed, _message} = crashed -> crashed
       {:not_checked, why} -> {:not_played, why}
       {:unreadable, _error} = unreadable -> {:not_played, unreadable}
     end
