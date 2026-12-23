@@ -138,8 +138,8 @@ defmodule PluteusWeb.BrowserDeviceTest do
                "(KHTML, like Gecko) Version/18.0 Safari/605.1.15", "192.168.1.52",
              "Safari on macOS"},
             {"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " <>
-               "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
-             "192.168.1.53", "Edge on Windows"},
+               "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0", "192.168.1.53",
+             "Edge on Windows"},
             {"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " <>
                "Chrome/120.0.0.0 Mobile Safari/537.36 EdgA/120.0.0.0", "192.168.1.54",
              "Edge on Android"}
