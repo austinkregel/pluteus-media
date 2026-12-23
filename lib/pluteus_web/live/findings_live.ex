@@ -11,21 +11,19 @@ defmodule PluteusWeb.FindingsLive do
   alias Pluteus.Catalog.Resolution
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
-  alias Pluteus.Design.Glyphs
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Affects
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Place
+  alias Pluteus.Matching.Registry, as: Matching
   alias Pluteus.Repo
   alias Pluteus.Storage
-  alias PluteusWeb.Absence
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
   alias PluteusWeb.Interface
   alias PluteusWeb.Members
   alias PluteusWeb.Pairs
-  alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Words
 
   @numbered_by_name "numbered_only_by_file_name"
@@ -43,7 +41,6 @@ defmodule PluteusWeb.FindingsLive do
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:announcement, "")
-     |> assign(:states, vocabulary())
      |> assign(:deciding, %{})
      |> assign(:decided, nil)
      |> gathered()}
@@ -62,34 +59,11 @@ defmodule PluteusWeb.FindingsLive do
   @impl Phoenix.LiveView
   def handle_info({:checked, _asset}, socket), do: {:noreply, gathered(socket)}
 
-  defp vocabulary do
-    markers =
-      Map.new(Glyphs.markers(), fn {state, _contour, _field, _mark} ->
-        {String.replace(state, "-", "_"), "state-#{state}-mini"}
-      end)
-
-    marked = fn states ->
-      for {state, name, means} <- states, do: {state, name, marker(markers, state), means}
-    end
-
-    [
-      {"Established by the catalogue and the derivation record", marked.(Absence.established())},
-      {"Asserted by a person", marked.(Absence.asserted())}
-    ]
-  end
-
-  defp marker(_markers, "held"), do: nil
-  defp marker(markers, state), do: Map.fetch!(markers, state)
-
   @impl Phoenix.LiveView
   def handle_event("clear", %{"id" => id}, socket) do
-    case Ingest.clear_finding(id, socket.assigns.principal_id) do
-      {:ok, _finding} ->
-        {:noreply, socket |> gathered() |> assign(:announcement, "Cleared.")}
+    {:ok, _finding} = Ingest.clear_finding(id, socket.assigns.principal_id)
 
-      {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Not cleared: #{inspect(reason)}")}
-    end
+    {:noreply, socket |> gathered() |> assign(:announcement, "Cleared")}
   end
 
   def handle_event("clear-group", %{"key" => key}, socket) do
@@ -107,7 +81,7 @@ defmodule PluteusWeb.FindingsLive do
         end
       end)
 
-    said = "Cleared #{Words.number(group.count)}."
+    said = "Cleared #{group.count}"
 
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
@@ -162,7 +136,7 @@ defmodule PluteusWeb.FindingsLive do
     ids = socket.assigns.unverified.to_check
     :ok = Assets.check_now(ids)
 
-    said = "Checking #{Words.number(length(ids))} #{files(length(ids))}."
+    said = "Checking #{length(ids)} #{files(length(ids))}"
 
     {:noreply, socket |> gathered() |> assign(:announcement, said)}
   end
@@ -178,7 +152,7 @@ defmodule PluteusWeb.FindingsLive do
 
       ids ->
         :ok = Assets.check_now(ids)
-        said = "Checking #{Words.number(length(ids))} #{files(length(ids))} again."
+        said = "Checking #{length(ids)} #{files(length(ids))} again"
 
         {:noreply, socket |> gathered() |> assign(:announcement, said)}
     end
@@ -188,7 +162,7 @@ defmodule PluteusWeb.FindingsLive do
     %{finding: finding} = equation!(socket, id)
     {:ok, _cleared} = Ingest.clear_finding(finding.id, socket.assigns.principal_id)
 
-    {:noreply, socket |> gathered() |> assign(:announcement, "Cleared.")}
+    {:noreply, socket |> gathered() |> assign(:announcement, "Cleared")}
   end
 
   def handle_event("decide-how", %{"id" => id}, socket) do
@@ -471,8 +445,6 @@ defmodule PluteusWeb.FindingsLive do
             <.group group={group} holdings={@holdings} />
           </li>
         </ul>
-
-        <.vocabulary states={@states} />
       </div>
     </Chrome.shell>
     """
@@ -483,22 +455,18 @@ defmodule PluteusWeb.FindingsLive do
   defp outstanding(pairs, equations, findings, damaged, unverified) do
     [
       counted(length(pairs), "pair to decide", "pairs to decide"),
-      counted(length(equations), "thing matching did", "things matching did"),
+      counted(length(equations), "joined by matching", "joined by matching"),
       counted(length(findings), "finding", "findings"),
-      counted(damaged, "file a check found damaged", "files a check found damaged"),
-      counted(
-        unverified,
-        "file not checked within its interval",
-        "files not checked within their interval"
-      )
+      counted(damaged, "damaged file", "damaged files"),
+      counted(unverified, "file overdue for a check", "files overdue for a check")
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
 
   defp counted(0, _one, _many), do: nil
-  defp counted(1, one, _many), do: "One #{one}"
-  defp counted(count, _one, many), do: "#{Words.capitalized(Words.number(count))} #{many}"
+  defp counted(1, one, _many), do: "1 #{one}"
+  defp counted(count, _one, many), do: "#{count} #{many}"
 
   attr :card, :map, required: true
   attr :deciding, :map, default: nil
@@ -614,11 +582,11 @@ defmodule PluteusWeb.FindingsLive do
             phx-value-id={@card.id}
             aria-expanded={to_string(!!@deciding)}
             aria-controls={"deciding-#{@card.id}"}
-            aria-label={"Not right? Change what matching decided about #{Words.isolated(List.first(@card.halves).name)}"}
+            aria-label={"Change join of #{Words.isolated(List.first(@card.halves).name)}"}
             variant="subtle"
             class="grow lg:w-34 lg:grow-0"
           >
-            Not right?
+            Change
           </.button>
         </div>
       </div>
@@ -642,42 +610,6 @@ defmodule PluteusWeb.FindingsLive do
       <span class="text-caption text-on-surface-muted">{@label}</span>
       <span class="text-body-md text-on-surface-strong">{render_slot(@inner_block)}</span>
     </div>
-    """
-  end
-
-  attr :states, :list, required: true
-
-  defp vocabulary(assigns) do
-    ~H"""
-    <section id="findings-vocabulary" aria-labelledby="vocabulary-heading" class="mt-10">
-      <h2 id="vocabulary-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
-        The eight states a value can be in
-      </h2>
-
-      <div class="grid gap-6 sm:grid-cols-2">
-        <section
-          :for={{{heading, states}, at} <- Enum.with_index(@states)}
-          aria-labelledby={"vocabulary-group-#{at}"}
-        >
-          <h3
-            id={"vocabulary-group-#{at}"}
-            class="mb-2 text-body-md font-medium text-on-surface-strong"
-          >
-            {heading}
-          </h3>
-          <dl class="flex flex-col gap-2">
-            <div :for={{state, name, glyph, means} <- states} class="flex items-start gap-3 py-1">
-              <dt id={"vocabulary-#{state}"} class="flex w-44 shrink-0 items-center gap-2">
-                <.icon :if={glyph} name={glyph} class="shrink-0 text-on-surface-muted" />
-                <span :if={!glyph} aria-hidden="true" class="size-5 shrink-0"></span>
-                <span class="text-body-sm text-on-surface-strong">{name}</span>
-              </dt>
-              <dd class="text-body-sm text-on-surface-muted">{means}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-    </section>
     """
   end
 
@@ -716,8 +648,15 @@ defmodule PluteusWeb.FindingsLive do
       </header>
 
       <dl class="grid gap-3 sm:grid-cols-[10rem_1fr]">
-        <dt class="text-caption text-on-surface-muted">Attempted</dt>
-        <dd class="text-body-md text-on-surface-strong">{@group.words.attempted}</dd>
+        <dt class="text-caption text-on-surface-muted">Step</dt>
+        <dd id={"group-#{@group.key}-step"} class="text-body-md text-on-surface-strong">
+          {@group.words.step}
+        </dd>
+
+        <dt :if={@group.words.attempted} class="text-caption text-on-surface-muted">Attempted</dt>
+        <dd :if={@group.words.attempted} class="text-body-md text-on-surface-strong">
+          {@group.words.attempted}
+        </dd>
 
         <dt class="text-caption text-on-surface-muted">What happened</dt>
         <dd class="text-body-md text-on-surface-strong">{@group.words.happened}</dd>
@@ -731,7 +670,7 @@ defmodule PluteusWeb.FindingsLive do
           </ul>
           <details :if={@rest != []} id={"group-#{@group.key}-rest"} class="mt-1">
             <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
-              And {length(@rest)} more
+              {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-1">
               <li :for={affected <- @rest}>
@@ -741,8 +680,12 @@ defmodule PluteusWeb.FindingsLive do
           </details>
         </dd>
 
-        <dt class="text-caption text-on-surface-muted">What may be done</dt>
-        <dd class="text-body-md text-on-surface-strong">{@group.words.remedy}</dd>
+        <dt :if={@group.words.remedy} class="text-caption text-on-surface-muted">
+          What may be done
+        </dt>
+        <dd :if={@group.words.remedy} class="text-body-md text-on-surface-strong">
+          {@group.words.remedy}
+        </dd>
       </dl>
 
       <div class="flex flex-wrap gap-3">
@@ -801,13 +744,7 @@ defmodule PluteusWeb.FindingsLive do
       assigns
       |> assign(:shown, Enum.take(affects, @named))
       |> assign(:rest, Enum.drop(affects, @named))
-      |> assign(
-        :affects_said,
-        unverified_affects(
-          Enum.count(affects, &match?({:holding, _work}, &1)),
-          assigns.unverified.days
-        )
-      )
+      |> assign(:held, Enum.count(affects, &match?({:holding, _work}, &1)))
 
     ~H"""
     <article
@@ -835,13 +772,13 @@ defmodule PluteusWeb.FindingsLive do
 
         <dt class="text-caption text-on-surface-muted">What happened</dt>
         <dd id="unverified-happened" class="text-body-md text-on-surface-strong">
-          {unverified_happened(@unverified)}
+          {overdue_said(@unverified.days)}
         </dd>
 
         <dt class="text-caption text-on-surface-muted">Affects</dt>
         <dd>
-          <p :if={@affects_said} id="unverified-affects" class="text-body-md text-on-surface-strong">
-            {@affects_said}
+          <p :if={@held > 0} id="unverified-affects" class="text-body-md text-on-surface-strong">
+            {@held} {holdings_word(@held)}
           </p>
           <ul class="mt-1 flex flex-col gap-1">
             <li :for={affected <- @shown}>
@@ -850,7 +787,7 @@ defmodule PluteusWeb.FindingsLive do
           </ul>
           <details :if={@rest != []} id="unverified-rest" class="mt-1">
             <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
-              And {length(@rest)} more
+              {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-1">
               <li :for={affected <- @rest}>
@@ -858,11 +795,6 @@ defmodule PluteusWeb.FindingsLive do
               </li>
             </ul>
           </details>
-        </dd>
-
-        <dt class="text-caption text-on-surface-muted">What may be done</dt>
-        <dd class="text-body-md text-on-surface-strong">
-          Check every byte of each file against what was recorded when it arrived.
         </dd>
       </dl>
 
@@ -887,34 +819,16 @@ defmodule PluteusWeb.FindingsLive do
   defp files(1), do: "file"
   defp files(_many), do: "files"
 
-  defp unverified_happened(%{files: 1}), do: "One file past its interval"
-
-  defp unverified_happened(%{files: files}),
-    do: "#{Words.capitalized(Words.number(files))} files past their interval"
-
-  defp unverified_affects(held, days) do
-    case Enum.reject(
-           [held > 0 && "#{held} #{holdings_word(held)}", days && overdue_said(days)],
-           &(&1 in [nil, false])
-         ) do
-      [] -> nil
-      said -> said |> Enum.join(" · ") |> Words.capitalized()
-    end
-  end
-
   defp holdings_word(1), do: "holding"
   defp holdings_word(_many), do: "holdings"
 
-  defp overdue_said(0), do: "oldest due today"
-  defp overdue_said(1), do: "oldest overdue 1 day"
-  defp overdue_said(days), do: "oldest overdue #{days} days"
+  defp overdue_said(0), do: "Oldest due today"
+  defp overdue_said(1), do: "Oldest overdue 1 day"
+  defp overdue_said(days), do: "Oldest overdue #{days} days"
 
   defp checking_said(1, 1), do: "Checking"
-  defp checking_said(2, 2), do: "Checking both"
-  defp checking_said(files, files), do: "Checking all #{Words.number(files)}"
-
-  defp checking_said(checking, files),
-    do: "Checking #{Words.number(checking)} of #{Words.number(files)}"
+  defp checking_said(files, files), do: "Checking all #{files}"
+  defp checking_said(checking, files), do: "Checking #{checking} of #{files}"
 
   attr :damage, :map, required: true
   attr :holdings, :map, required: true
@@ -954,13 +868,17 @@ defmodule PluteusWeb.FindingsLive do
 
       <dl class="grid gap-3 sm:grid-cols-[10rem_1fr]">
         <dt class="text-caption text-on-surface-muted">Attempted</dt>
-        <dd class="text-body-md text-on-surface-strong">
-          Checking each file against what was recorded when it arrived
-        </dd>
+        <dd class="text-body-md text-on-surface-strong">Integrity check</dd>
 
-        <dt class="text-caption text-on-surface-muted">What happened</dt>
-        <dd id={"damaged-#{@key}-happened"} class="text-body-md text-on-surface-strong">
-          {damage_happened(@damage.kind, @count)}
+        <dt :if={damage_happened(@damage.kind)} class="text-caption text-on-surface-muted">
+          What happened
+        </dt>
+        <dd
+          :if={damage_happened(@damage.kind)}
+          id={"damaged-#{@key}-happened"}
+          class="text-body-md text-on-surface-strong"
+        >
+          {damage_happened(@damage.kind)}
         </dd>
 
         <dt class="text-caption text-on-surface-muted">Affects</dt>
@@ -972,7 +890,7 @@ defmodule PluteusWeb.FindingsLive do
           </ul>
           <details :if={@rest != []} id={"damaged-#{@key}-rest"} class="mt-1">
             <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
-              And {length(@rest)} more
+              {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-2">
               <li :for={file <- @rest}>
@@ -1016,18 +934,11 @@ defmodule PluteusWeb.FindingsLive do
   attr :holdings, :map, required: true
 
   defp damaged_file(assigns) do
-    assigns = assign(assigns, :kept, kept(assigns.file.location))
-
     ~H"""
     <span id={"damaged-file-#{@file.asset_id}"} class="flex flex-col gap-0.5">
       <.affected affected={@file.affected} holdings={@holdings} />
       <span class="text-body-sm text-on-surface-muted">
-        <%= case @kept do %>
-          <% {:in_library, root, path} -> %>
-            Kept at <bdi class="font-mono">{path}</bdi> in the library's {root} folder
-          <% {:owned, location} -> %>
-            Kept at <span class="font-mono">{location}</span>
-        <% end %>
+        <bdi class="font-mono">{kept(@file.location)}</bdi>
         · checked {Calendar.strftime(@file.occurred_at, "%-d %B %Y")}
       </span>
     </span>
@@ -1037,9 +948,9 @@ defmodule PluteusWeb.FindingsLive do
   defp kept(location) do
     if Storage.library?(location) do
       {root, path} = Storage.library_name_and_path!(location)
-      {:in_library, root, path}
+      "#{root}/#{path}"
     else
-      {:owned, location}
+      "storage/#{location}"
     end
   end
 
@@ -1048,50 +959,25 @@ defmodule PluteusWeb.FindingsLive do
   defp damage_title(:rewritten, _count), do: "Changed in the library's folders"
   defp damage_title(:unreadable, _count), do: "Could not be read"
 
-  defp damage_happened(:mismatched, 1),
-    do: "One file's bytes differ from what was recorded when it arrived"
+  defp damage_happened(:mismatched), do: "Bytes differ from those recorded on arrival"
 
-  defp damage_happened(:mismatched, count),
-    do:
-      "#{Words.capitalized(Words.number(count))} files' bytes differ from what was recorded " <>
-        "when they arrived"
+  defp damage_happened(:rewritten),
+    do: "Bytes differ from those recorded on arrival · size and modification time unchanged"
 
-  defp damage_happened(:rewritten, 1),
-    do:
-      "One file's bytes differ from what was recorded when it arrived · size and " <>
-        "modification time unchanged · rewritten by a program that kept its old time, " <>
-        "or damaged"
+  defp damage_happened(:unreadable), do: nil
 
-  defp damage_happened(:rewritten, count),
-    do:
-      "#{Words.capitalized(Words.number(count))} files' bytes differ from what was recorded " <>
-        "when they arrived · sizes and modification times unchanged · rewritten by a " <>
-        "program that kept their old times, or damaged"
-
-  defp damage_happened(:unreadable, 1),
-    do: "One file unreadable where it is kept"
-
-  defp damage_happened(:unreadable, count),
-    do: "#{Words.capitalized(Words.number(count))} files unreadable where they are kept"
-
-  defp damage_remedy(:mismatched),
-    do: "Put the backup copy of each back where it is kept, then check it again."
+  defp damage_remedy(:mismatched), do: "Restore from backup"
 
   defp damage_remedy(:rewritten),
-    do:
-      "Give a file a program rewrote on purpose a new modification time; otherwise put " <>
-        "the library's backup copy back where it is kept, then check it again."
+    do: "Give a deliberately rewritten file a new modification time, or restore it from backup"
 
-  defp damage_remedy(:unreadable),
-    do:
-      "Make the storage it is kept on reachable again, or put the backup copy back where it " <>
-        "is kept, then check it again."
+  defp damage_remedy(:unreadable), do: "Make its storage reachable, or restore it from backup"
 
   defp clear_all(1), do: "Clear"
-  defp clear_all(count), do: "Clear all #{Words.number(count)}"
+  defp clear_all(count), do: "Clear all #{count}"
 
   defp number_all(1), do: "Number it"
-  defp number_all(count), do: "Number all #{Words.number(count)} from their file names"
+  defp number_all(count), do: "Number all #{count} from their file names"
 
   defp numbered_shown(socket, 0, taken) do
     said = left_unnumbered(taken)
@@ -1103,20 +989,14 @@ defmodule PluteusWeb.FindingsLive do
     assign(socket, decided: %{said: said, at: nil, opened: nil}, announcement: said)
   end
 
-  defp numbered_said(1, 0), do: "One episode numbered from its file name"
-
-  defp numbered_said(numbered, 0),
-    do: "#{Words.capitalized(Words.number(numbered))} episodes numbered from their file names"
+  defp numbered_said(1, 0), do: "1 episode numbered"
+  defp numbered_said(numbered, 0), do: "#{numbered} episodes numbered"
 
   defp numbered_said(numbered, taken),
-    do: "#{numbered_said(numbered, 0)} · #{Words.lowercased(left_unnumbered(taken))}"
+    do: "#{numbered_said(numbered, 0)} · #{left_unnumbered(taken)}"
 
-  defp left_unnumbered(1), do: "One not numbered · its place taken by another episode"
-
-  defp left_unnumbered(count),
-    do:
-      "#{Words.capitalized(Words.number(count))} not numbered · their places taken by " <>
-        "other episodes"
+  defp left_unnumbered(1), do: "1 not numbered · place taken by another episode"
+  defp left_unnumbered(count), do: "#{count} not numbered · places taken by other episodes"
 
   defp episode_named(%{"season" => 0, "episode" => episode}), do: "special #{episode}"
 
@@ -1144,9 +1024,7 @@ defmodule PluteusWeb.FindingsLive do
     assigns = assign(assigns, :path, path)
 
     ~H"""
-    <span class="text-body-md text-on-surface-strong">
-      <bdi class="font-mono text-body-sm">{@path}</bdi>, in the inbox
-    </span>
+    <bdi class="font-mono text-body-sm text-on-surface-strong">inbox/{@path}</bdi>
     """
   end
 
@@ -1154,9 +1032,7 @@ defmodule PluteusWeb.FindingsLive do
     assigns = assign(assigns, root: root, path: path)
 
     ~H"""
-    <span class="text-body-md text-on-surface-strong">
-      <bdi class="font-mono text-body-sm">{@path}</bdi>, in the library's {@root} folder
-    </span>
+    <bdi class="font-mono text-body-sm text-on-surface-strong">{@root}/{@path}</bdi>
     """
   end
 
@@ -1164,17 +1040,15 @@ defmodule PluteusWeb.FindingsLive do
     assigns = assign(assigns, :location, location)
 
     ~H"""
-    <span class="text-body-md text-on-surface-strong">
-      The file at <span class="font-mono text-body-sm">{@location}</span> in storage
-    </span>
+    <bdi class="font-mono text-body-sm text-on-surface-strong">storage/{@location}</bdi>
     """
   end
 
-  defp affected(%{affected: {:corpus, name}} = assigns) do
-    assigns = assign(assigns, :name, name)
+  defp affected(%{affected: {:corpus, corpus}} = assigns) do
+    assigns = assign(assigns, :name, Matching.name!(corpus))
 
     ~H"""
-    <span class="text-body-md text-on-surface-strong">The {@name} reference database</span>
+    <span class="text-body-md text-on-surface-strong">{@name}</span>
     """
   end
 
@@ -1183,7 +1057,7 @@ defmodule PluteusWeb.FindingsLive do
 
     ~H"""
     <span class="text-body-md text-on-surface-strong">
-      The MusicBrainz artist <span class="font-mono text-body-sm">{@id}</span>
+      MusicBrainz artist <span class="font-mono text-body-sm">{@id}</span>
     </span>
     """
   end
@@ -1199,6 +1073,8 @@ defmodule PluteusWeb.FindingsLive do
   attr :holdings, :map, required: true
 
   defp finding(assigns) do
+    assigns = assign(assigns, :facts, FindingWords.facts(assigns.finding))
+
     ~H"""
     <div class={[
       "flex flex-wrap items-start gap-3 py-3",
@@ -1213,14 +1089,11 @@ defmodule PluteusWeb.FindingsLive do
           <.affected affected={affected} holdings={@holdings} />
         </span>
 
-        <.lengths :if={played_through?(@finding)} detail={@finding.detail} />
-        <.bytes_shown :if={examined_bytes(@finding)} bytes={examined_bytes(@finding)} />
-
-        <dl :if={detail_beside(@finding) != %{}} class="flex flex-col gap-0.5">
-          <div :for={{key, value} <- Enum.sort(detail_beside(@finding))} class="flex gap-2">
-            <dt class="shrink-0 text-caption text-on-surface-muted">{key}</dt>
+        <dl :if={@facts != []} data-facts class="flex flex-col gap-0.5">
+          <div :for={{label, value} <- @facts} class="flex gap-2">
+            <dt class="shrink-0 text-caption text-on-surface-muted">{label}</dt>
             <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
-              {said(value)}
+              {value}
             </dd>
           </div>
         </dl>
@@ -1250,119 +1123,4 @@ defmodule PluteusWeb.FindingsLive do
     </div>
     """
   end
-
-  @played_through ~w(recording_cut_short recording_partly_unwritten recording_sound_misplaced)
-
-  defp played_through?(%Finding{kind: kind}), do: kind in @played_through
-
-  defp examined_bytes(%Finding{kind: kind, detail: detail})
-       when kind == "undecodable" or kind in @played_through,
-       do: detail["bytes"]
-
-  defp examined_bytes(%Finding{}), do: nil
-
-  defp detail_beside(%Finding{kind: "undecodable", detail: detail}),
-    do: Map.delete(detail, "bytes")
-
-  defp detail_beside(%Finding{kind: kind}) when kind in @played_through, do: %{}
-
-  defp detail_beside(%Finding{kind: @numbered_by_name, detail: detail}),
-    do: %{"File name says" => Words.capitalized(episode_named(detail))}
-
-  defp detail_beside(%Finding{detail: detail}), do: detail
-
-  attr :detail, :map, required: true
-
-  defp lengths(assigns) do
-    ~H"""
-    <dl data-lengths class="flex flex-col gap-0.5">
-      <div :for={{term, value} <- length_facts(@detail)} class="flex gap-2">
-        <dt class="shrink-0 text-caption text-on-surface-muted">{term}</dt>
-        <dd class="min-w-0 whitespace-pre-line break-words text-caption text-on-surface-strong">
-          {value}
-        </dd>
-      </div>
-    </dl>
-    """
-  end
-
-  defp length_facts(%{"decoded_ms" => plays} = detail) do
-    states =
-      case detail["stated_ms"] do
-        nil -> "Not stated"
-        stated -> Medium.clock(stated)
-      end
-
-    said = if detail["said"], do: [{"ffmpeg said", detail["said"]}], else: []
-
-    [{"Length stated", states}, {"Length played", Medium.clock(plays)}] ++
-      sound_found(detail) ++ said
-  end
-
-  defp sound_found(%{"sound_from" => from, "sound_ms" => length}),
-    do: [{"Sound found", "#{Medium.clock(length)}, after the first #{Words.figures(from)} bytes"}]
-
-  defp sound_found(_where_the_file_says), do: []
-
-  attr :bytes, :map, required: true
-
-  defp bytes_shown(assigns) do
-    ~H"""
-    <dl data-bytes class="flex flex-col gap-0.5">
-      <div :for={{term, value} <- byte_facts(@bytes)} class="flex gap-2">
-        <dt class="shrink-0 text-caption text-on-surface-muted">{term}</dt>
-        <dd class="min-w-0 break-words text-caption text-on-surface-strong">{value}</dd>
-      </div>
-    </dl>
-    """
-  end
-
-  defp byte_facts(%{"size" => 0}), do: [{"Size", "Empty"}]
-
-  defp byte_facts(%{"size" => size, "empty" => empty} = bytes) do
-    empty_stretches =
-      if empty > 0,
-        do: [
-          {"Empty", "#{Words.figures(empty)} bytes (#{share(empty, size)}) in runs of zeros"}
-        ],
-        else: []
-
-    [
-      {"Contents", bytes["format"] || "Unrecognized format"},
-      {"Size", "#{Words.figures(size)} bytes"}
-    ] ++
-      empty_stretches ++
-      [{"Data", data_extent(bytes)}, {"First bytes", spaced(bytes["begins"])}]
-  end
-
-  defp data_extent(%{"data_from" => nil}), do: "None · every byte zero"
-
-  defp data_extent(%{"data_from" => 0, "data_to" => size, "size" => size}),
-    do: "From start to end"
-
-  defp data_extent(%{"data_from" => from, "data_to" => size, "size" => size}),
-    do: "After #{zeros(from)}, to the end"
-
-  defp data_extent(%{"data_from" => 0, "data_to" => to, "size" => size}),
-    do: "From the start, with #{zeros(size - to)} at the end"
-
-  defp data_extent(%{"data_from" => from, "data_to" => to, "size" => size}),
-    do: "After #{zeros(from)}, with #{zeros(size - to)} at the end"
-
-  defp zeros(1), do: "one zero byte"
-  defp zeros(count), do: "#{Words.figures(count)} zero bytes"
-
-  defp share(part, whole) do
-    case round(100 * part / whole) do
-      0 -> "under 1%"
-      100 when part < whole -> "over 99%"
-      percent -> "#{percent}%"
-    end
-  end
-
-  defp spaced(hex), do: String.replace(hex, ~r/..(?=.)/, "\\0 ")
-
-  defp said(value) when is_list(value), do: Enum.map_join(value, ", ", &said/1)
-  defp said(value) when is_binary(value), do: value
-  defp said(value), do: inspect(value)
 end
