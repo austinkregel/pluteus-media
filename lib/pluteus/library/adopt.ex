@@ -415,12 +415,6 @@ defmodule Pluteus.Library.Adopt do
   end
 
   defp examine(root, acquisition) do
-    Ingest.isolated(:acquire, %{acquisition_id: acquisition.id}, fn ->
-      examine_now(root, acquisition)
-    end)
-  end
-
-  defp examine_now(root, acquisition) do
     case read_bytes(acquisition) do
       {:ok, identified} ->
         case Category.decide(identified, root, acquisition.inbox_path) do
