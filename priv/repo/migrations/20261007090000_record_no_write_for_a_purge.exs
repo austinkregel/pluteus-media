@@ -1,12 +1,6 @@
 defmodule Pluteus.Repo.Migrations.RecordNoWriteForAPurge do
   use Ecto.Migration
 
-  # spec-01 §14.2 and [spec-07] §5.1: a purge produces no change notification. A client
-  # that missed the recycling entry is answered 410 on its next request.
-  #
-  # The setting is read after the acting principal is established, so a write with no
-  # principal is still refused. Only the function changes; the triggers keep their
-  # arguments.
   def up, do: execute(recording_function(suppressible: true))
 
   def down, do: execute(recording_function(suppressible: false))
