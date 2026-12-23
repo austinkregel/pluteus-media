@@ -6,13 +6,11 @@ defmodule Pluteus.Workers.ApplyMusic do
     max_attempts: 1,
     unique: [states: :incomplete, period: :infinity]
 
-  alias Pluteus.Ingest
   alias Pluteus.Matching.Music
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    outcomes = Music.apply_due()
-
-    if Ingest.crashed?(outcomes), do: {:error, :items_crashed_see_findings}, else: :ok
+    Music.apply_due()
+    :ok
   end
 end
