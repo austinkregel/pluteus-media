@@ -279,7 +279,8 @@ defmodule PluteusWeb.AgentPairs do
     do: "#{total} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
 
   def found_said(_found, offers, total, kind),
-    do: "#{length(offers)} of #{total} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
+    do:
+      "#{length(offers)} of #{total} #{kind |> Agent.kind_word() |> String.downcase() |> nouns()}"
 
   defp attempted(%Candidate{signal: :member, raised_by: principal}, _noun, proposers),
     do: Pairs.proposed(Map.fetch!(proposers, principal))
