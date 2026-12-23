@@ -403,7 +403,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                ~s|#player-audio-1[aria-selected="true"][tabindex="0"]|,
-               "the default track"
+               "default"
              )
 
       live |> element("#player-audio-2") |> render_click()
@@ -425,15 +425,11 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                ~s|#player-subtitles-3[aria-disabled="true"]|,
-               "image-based · cannot be searched or shown"
+               "embedded · image-based"
              )
 
-      assert has_element?(
-               live,
-               "#player-subtitles-4:not([aria-disabled])",
-               "French · Kind unknown"
-             )
-
+      assert has_element?(live, "#player-subtitles-4:not([aria-disabled])", "French")
+      refute has_element?(live, "#player-subtitles-4", "Kind unknown")
       refute has_element?(live, "#player-subtitles-4", "image-based")
     end
 
@@ -549,7 +545,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ ~s|id="viewer-place-#{michigan}"|
       assert html =~ "Taken in"
       assert html =~ said(["Michigan", "United States"])
-      assert html =~ "Matched from the photograph&#39;s own location"
+      assert html =~ "Matched automatically"
       assert html =~ ~s|id="viewer-wrong-place-#{michigan}"|
 
       assert html =~ "Possibly taken in " <> said(["Grand Rapids"])
@@ -571,14 +567,14 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert html =~ ~s|id="viewer-place-#{grand_rapids}"|
       assert html =~ said(["Grand Rapids", "Michigan", "United States"])
       assert html =~ "Confirmed by the household"
-      refute html =~ "Matched from the photograph&#39;s own location"
+      refute html =~ "Matched automatically"
       refute html =~ "Possibly taken in"
       assert Repo.get!(Candidate, candidate).decision == :place_of_capture
 
       html = live |> element("#viewer-undo-#{candidate}") |> render_click()
 
       assert html =~ ~s|id="viewer-place-#{michigan}"|
-      assert html =~ "Matched from the photograph&#39;s own location"
+      assert html =~ "Matched automatically"
       assert html =~ "Possibly taken in " <> said(["Grand Rapids"])
       assert Repo.get!(Candidate, candidate).decision == nil
     end
@@ -1034,11 +1030,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert credit_line(live) =~ "Read by Rob Inglis · #{isolated("Recorded Books")}"
 
-      assert has_element?(
-               live,
-               "#listening-stated",
-               "The name, who wrote it, who read it and who published it as the file's tags state them"
-             )
+      assert has_element?(live, "#listening-stated", "From the file's tags")
     end
 
     test "§12.3 while the reading plays its primary action pauses it", %{conn: conn, inbox: inbox} do
@@ -1125,7 +1117,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(live, "#listening-held-as", "kbps")
       assert has_element?(live, "#listening-held-in", "One ")
-      assert has_element?(live, "#listening-chapters-from", "The file's own chapter marks")
+      assert has_element?(live, "#listening-chapters-from", "From the file")
     end
 
     test "the picture its file carries is its cover, and is said to be",
@@ -1140,12 +1132,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
                ~s|img#listening-cover[src="/manifestations/#{borne}/presentation/image-640"]|
              )
 
-      assert has_element?(
-               live,
-               ~s|#listening-cover[alt="The cover of #{isolated("A Wizard of Earthsea")}, from the picture embedded in the file"]|
-             )
-
-      assert has_element?(live, "#listening-cover-from", "Cover from the file's own picture")
+      assert has_element?(live, ~s|#listening-cover[alt="Cover"]|)
+      assert has_element?(live, "#listening-cover-from", "From the file")
 
       made = Presentation.get(borne, "image-640")
       on_exit(fn -> Storage.delete(made.location) end)
@@ -1251,23 +1239,25 @@ defmodule PluteusWeb.SurfaceLiveTest do
          %{conn: conn, book: book} do
       {:ok, live, _html} = live(conn, ~p"/works/#{book}/play")
 
+      assert has_element?(live, "#listening-not-right:not([aria-label])", "Correct")
+
       live |> element("#listening-not-right") |> render_click()
 
       assert has_element?(live, ~s|#listening-correct-name[value="A Wizard of Earthsea"]|)
 
       assert has_element?(
                live,
-               ~s|button[aria-label="Take #{isolated("Ursula K. Le Guin")} off who wrote it"]|
+               ~s|#listening-correct-author button[aria-label="Remove “#{isolated("Ursula K. Le Guin")}”"]|
              )
 
       assert has_element?(
                live,
-               ~s|button[aria-label="Take #{isolated("Rob Inglis")} off who read it"]|
+               ~s|#listening-correct-narrator button[aria-label="Remove “#{isolated("Rob Inglis")}”"]|
              )
 
-      assert has_element?(live, "#listening-correct-author-from", "As the file's tags state them")
-      assert has_element?(live, "#listening-correct-issuer-from", "The file's tags name nobody")
-      assert has_element?(live, "#listening-correct-issued-from", "The file's tags state none")
+      assert has_element?(live, "#listening-correct-author-from", "From the file's tags")
+      assert has_element?(live, "#listening-correct-issuer-from", "None in the file's tags")
+      assert has_element?(live, "#listening-correct-issued-from", "None in the file's tags")
       refute has_element?(live, "#listening-not-right")
     end
 
@@ -1277,7 +1267,9 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#listening-not-right") |> render_click()
 
       live
-      |> element(~s|button[aria-label="Take #{isolated("Ursula K. Le Guin")} off who wrote it"]|)
+      |> element(
+        ~s|#listening-correct-author button[aria-label="Remove “#{isolated("Ursula K. Le Guin")}”"]|
+      )
       |> render_click()
 
       live
@@ -1287,7 +1279,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-correct-author-from",
-               "Not yet recorded · #{isolated("Ursula K. Le Guin")} taken off · the file's tags name one"
+               "Not yet recorded · #{isolated("Ursula K. Le Guin")} removed · 1 in the file's tags"
              )
 
       assert has_element?(
@@ -1310,14 +1302,10 @@ defmodule PluteusWeb.SurfaceLiveTest do
       assert has_element?(
                live,
                "#listening-stated",
-               "Corrected on #{corrected_today()}: who wrote it; the name and who read it as the file's tags state them"
+               "Corrected on #{corrected_today()}: author · others from the file's tags"
              )
 
-      assert has_element?(
-               live,
-               "#listening-recorded",
-               "Recorded: who wrote it · file's tags unchanged"
-             )
+      assert has_element?(live, "#listening-recorded", "Recorded: author · file's tags unchanged")
     end
 
     test "A.2.7 §17.7 someone already known is offered with how much they are credited on",
@@ -1371,13 +1359,8 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#listening-put-back-issued") |> render_click()
 
       refute credit_line(live) =~ "1968"
-      assert has_element?(live, "#listening-recorded", "Put back from the tags: the date")
-
-      assert has_element?(
-               live,
-               "#listening-stated",
-               "The name, who wrote it and who read it as the file's tags state them"
-             )
+      assert has_element?(live, "#listening-recorded", "Put back from the tags: date")
+      assert has_element?(live, "#listening-stated", "From the file's tags")
     end
 
     test "a date in no form a date takes is refused beside it, and nothing is recorded",
@@ -1461,7 +1444,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert live |> element("#release-track-#{so_what}") |> render() =~ ~r|>\s*1\s*<|
       assert live |> element("#release-track-#{freddie}") |> render() =~ ~r|>\s*2\s*<|
-      assert has_element?(live, "#release-tracks", "one medium, positions from each file's tags")
+      assert has_element?(live, "#release-tracks", "1 disc")
     end
 
     test "the cover held for it is its picture", %{conn: conn, release: release} do
@@ -1519,11 +1502,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(live, "#release-said", "Columbia")
 
-      assert has_element?(
-               live,
-               "#release-stated",
-               "The label and the date as the files' tags state them"
-             )
+      assert has_element?(live, "#release-stated", "From the files' tags")
 
       assert has_element?(live, "#release-facts", "Ripped from")
       assert has_element?(live, "#release-facts", "CD")
@@ -1591,11 +1570,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(live, "#release-name", "Kind of Blue (Legacy Edition)")
 
-      assert has_element?(
-               live,
-               "#release-recorded",
-               "Recorded: the name · files' tags unchanged"
-             )
+      assert has_element?(live, "#release-recorded", "Recorded: name · files' tags unchanged")
 
       assert has_element?(live, "#release-stated", "Corrected on ")
 
@@ -1631,7 +1606,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#release-put-back-issued") |> render_click()
 
       assert has_element?(live, "#release-said", "1959")
-      assert has_element?(live, "#release-recorded", "Put back from the tags: the date")
+      assert has_element?(live, "#release-recorded", "Put back from the tags: date")
     end
 
     test "the label is corrected by finding one known here or naming a new one",
@@ -1656,7 +1631,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> form("#release-correcting") |> render_submit()
 
       assert has_element?(live, "#release-said", isolated("Blue Note"))
-      assert has_element?(live, "#release-recorded", "Recorded: the label")
+      assert has_element?(live, "#release-recorded", "Recorded: label")
     end
 
     test "tracks stating different dates are said beneath the date, and none is chosen",
@@ -1679,7 +1654,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
       live |> element("#release-not-right") |> render_click()
 
       assert has_element?(live, ~s|#release-correct-issued[value=""]|)
-      assert has_element?(live, "#release-correct-issued-from", "The files' tags state two: ")
+      assert has_element?(live, "#release-correct-issued-from", "Files' tags: ")
     end
   end
 
