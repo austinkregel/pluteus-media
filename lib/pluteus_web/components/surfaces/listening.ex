@@ -426,10 +426,8 @@ defmodule PluteusWeb.Surfaces.Listening do
   end
 
   defp held_in(%{files: 0}), do: "No file"
-  defp held_in(%{files: 1, format: format}), do: "One #{format} file"
-
-  defp held_in(%{files: files}),
-    do: "#{Words.capitalized(Words.number(files))} files, played as one"
+  defp held_in(%{files: 1, format: format}), do: "1 file · #{format}"
+  defp held_in(%{files: files}), do: "#{files} files · played as one"
 
   attr :chapters, :list, required: true
   attr :at, :any, required: true
