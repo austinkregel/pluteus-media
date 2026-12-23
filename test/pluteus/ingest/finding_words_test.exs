@@ -124,7 +124,8 @@ defmodule Pluteus.Ingest.FindingWordsTest do
         {:unsupported_version, 5},
         {:unsupported, "compressed tag"},
         {:not_announced, "location"},
-        {:failed_connect, [{:to_address, {~c"musicbrainz.org", 443}}, {:inet, [:inet], :nxdomain}]}
+        {:failed_connect,
+         [{:to_address, {~c"musicbrainz.org", 443}}, {:inet, [:inet], :nxdomain}]}
       ]
 
       for cause <- causes do
@@ -134,7 +135,11 @@ defmodule Pluteus.Ingest.FindingWordsTest do
 
     test "a tag part that could not be read is recorded by the part the registry names" do
       assert FindingWords.cause({:malformed, :gps_status}) == %{"malformed_part" => "gps_status"}
-      assert FindingWords.cause({:truncated, :jpeg_segment}) == %{"truncated_part" => "jpeg_segment"}
+
+      assert FindingWords.cause({:truncated, :jpeg_segment}) == %{
+               "truncated_part" => "jpeg_segment"
+             }
+
       assert FindingWords.cause({:truncated, :frame}) == %{"truncated_part" => "frame"}
     end
 
