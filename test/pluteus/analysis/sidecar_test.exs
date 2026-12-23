@@ -11,6 +11,7 @@ defmodule Pluteus.Analysis.SidecarTest do
   alias Pluteus.Annotations
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.Principals
@@ -60,7 +61,7 @@ defmodule Pluteus.Analysis.SidecarTest do
   end
 
   test "a path outside its storage roots is refused as a permanent failure" do
-    assert {:error, :permanent, %{"detail" => %{"refused" => _}}} =
+    assert {:error, :permanent, {422, %{"detail" => %{"refused" => _}}}} =
              Sidecar.analyse(%{
                path: "/etc/passwd",
                stream_index: nil,
@@ -72,13 +73,51 @@ defmodule Pluteus.Analysis.SidecarTest do
   test "bytes that do not decode are a permanent failure" do
     location = StorageFixtures.stored!("noise.flac", undecodable(500))
 
-    assert {:error, :permanent, %{"detail" => %{"undecodable" => _}}} =
+    assert {:error, :permanent, {422, %{"detail" => %{"undecodable" => _}}}} =
              Sidecar.analyse(%{
                path: Storage.path(location),
                stream_index: nil,
                start_ms: nil,
                end_ms: nil
              })
+  end
+
+  test "silence is measured with no key" do
+    location = StorageFixtures.stored!("silence.flac", media!(:flac, frequency: 0, duration: 5))
+
+    assert {:ok, %{"measurements" => measured}} =
+             Sidecar.analyse(%{
+               path: Storage.path(location),
+               stream_index: nil,
+               start_ms: nil,
+               end_ms: nil
+             })
+
+    assert measured["cqt_chroma_a"] == 0.0
+    assert is_binary(measured["acoustic_fingerprint"])
+
+    for undefined <- ~w(key_pitch_class key_mode_major key_correlation) do
+      refute Map.has_key?(measured, undefined)
+    end
+  end
+
+  test "sound too short to fingerprint is a permanent failure in fpcalc's words" do
+    location = StorageFixtures.stored!("second.flac", media!(:flac, duration: 1))
+
+    assert {:error, :permanent, {422, body}} =
+             Sidecar.analyse(%{
+               path: Storage.path(location),
+               stream_index: nil,
+               start_ms: nil,
+               end_ms: nil
+             })
+
+    assert %{"detail" => %{"unfingerprintable" => "ERROR: Empty fingerprint\n"}} = body
+
+    assert FindingWords.cause({422, body}) == %{
+             "http_status" => 422,
+             "output" => "ERROR: Empty fingerprint\n"
+           }
   end
 
   describe "22. The native and sidecar tools' measurements of one input both stand" do
