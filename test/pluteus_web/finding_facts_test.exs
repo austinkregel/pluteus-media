@@ -58,12 +58,11 @@ defmodule PluteusWeb.FindingFactsTest do
     assert FindingFacts.facts(finding) == [{"Exit status", "1"}]
   end
 
-  test "a reason recorded as words is said as it was recorded" do
-    finding = %Finding{kind: "analysis_failed", detail: %{"reason" => "the sidecar is down"}}
+  test "a refusal recorded as words is said as it was recorded" do
+    finding = %Finding{kind: "analysis_failed", detail: %{"refusal" => "the sidecar is down"}}
 
     assert FindingFacts.facts(finding) == [{"Reason", "the sidecar is down"}]
   end
-
   test "a crash is said by its exception's message, without its trace" do
     finding = %Finding{
       kind: "crashed",
