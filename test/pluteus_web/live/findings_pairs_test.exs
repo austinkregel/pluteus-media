@@ -89,7 +89,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(
                live,
                "#level-#{pair.id}-same_work-said",
-               "Both recordings stay, as two recordings of one song. " <>
+               "Kept as two recordings. " <>
                  "From #{isolated(other_name)}, its own song goes to the recycle bin."
              )
 
