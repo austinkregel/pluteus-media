@@ -214,7 +214,7 @@ defmodule Pluteus.Browse.CountsTest do
       for axis <- Surfaces.facets() -- Entries.narrowable_axes() do
         assert {:inert, reason} = facets_for(query)[axis]
 
-        assert reason == "No #{axis} recorded"
+        assert reason == "None recorded"
         refute reason =~ "held"
       end
     end
