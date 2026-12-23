@@ -1,11 +1,6 @@
 defmodule Pluteus.Repo.Migrations.RecordDevicesWithConsumption do
   use Ecto.Migration
 
-  # spec-07 §3.3. What a client did is recorded against its device, by
-  # identifier; a device's label is how it is shown, and can change without
-  # rewriting history. The device is always the principal's own: each reference
-  # carries the principal with it, and the pair must name one device.
-
   def up do
     create unique_index(:devices, [:id, :principal_id])
 
