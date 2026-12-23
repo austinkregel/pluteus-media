@@ -6,13 +6,11 @@ defmodule Pluteus.Workers.KeyPositions do
     max_attempts: 1,
     unique: [states: :incomplete, period: :infinity]
 
-  alias Pluteus.Ingest
   alias Pluteus.Matching.Geocoding
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    outcomes = Geocoding.key_due()
-
-    if Ingest.crashed?(outcomes), do: {:error, :items_crashed_see_findings}, else: :ok
+    Geocoding.key_due()
+    :ok
   end
 end
