@@ -70,7 +70,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
        } do
     {:ok, live, _html} = live(conn, ~p"/findings")
 
-    assert has_element?(live, "#{@card} h3", "given only by its file name")
+    assert has_element?(live, "#{@card} h3", "Unplaced episode")
 
     assert has_element?(
              live,
@@ -141,7 +141,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
                "taken by another episode"
            )
 
-    assert has_element?(live, @card, "given only by its file name")
+    assert has_element?(live, @card, "Unplaced episode")
     assert has_element?(live, @card, "Season 3, episode 7")
   end
 
