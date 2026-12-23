@@ -58,8 +58,8 @@ defmodule PluteusWeb.SameAgentTest do
 
       refute has_element?(live, "#same-agent-offer-#{identified}")
 
-      assert has_element?(live, "#same-agent-found", "One artist")
-      assert has_element?(live, "#shell-announcement", "One artist")
+      assert has_element?(live, "#same-agent-found", "1 artist")
+      assert has_element?(live, "#shell-announcement", "1 artist")
       assert has_element?(live, "#same-agent-find[data-found=Coheed]")
     end
 
@@ -92,7 +92,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert [^first, _2, _3, _4, _5, _6, _7, _8] = offered
       refute render(live) =~ "Coast Records"
 
-      assert has_element?(live, "#same-agent-found", "Eight of ten artists")
+      assert has_element?(live, "#same-agent-found", "8 of 10 artists")
       refute has_element?(live, "#same-agent-found", "Type more")
     end
 
@@ -159,7 +159,7 @@ defmodule PluteusWeb.SameAgentTest do
          %{conn: conn, pair: pair, named: named} do
       {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
 
-      assert has_element?(live, "#pair-#{pair.id}", "Two artists may be one.")
+      assert has_element?(live, "#pair-#{pair.id}", "May be the same")
       refute has_element?(live, "#pair-#{pair.id}", "Nobody has decided")
 
       assert has_element?(
@@ -180,11 +180,7 @@ defmodule PluteusWeb.SameAgentTest do
 
       refute has_element?(live, "#moves-#{pair.id} li + li")
 
-      assert has_element?(
-               live,
-               "label[for=kept-#{pair.id}-#{named}]",
-               "As the files' tags name it"
-             )
+      assert has_element?(live, "label[for=kept-#{pair.id}-#{named}]", "From the files' tags")
 
       assert has_element?(live, "#decide-#{pair.id}", "Decide: the same artist")
     end
@@ -232,7 +228,7 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#refused-#{pair.id}",
-               "keep #{isolated("Coheed and Cambria")}'s record and the name it has"
+               "Needs #{isolated("Coheed and Cambria")}'s record and name kept"
              )
     end
   end
@@ -263,17 +259,8 @@ defmodule PluteusWeb.SameAgentTest do
 
       {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
 
-      assert has_element?(
-               live,
-               "label[for=kept-#{pair.id}-#{identified}]",
-               "As the household names it"
-             )
-
-      assert has_element?(
-               live,
-               "label[for=kept-#{pair.id}-#{named}]",
-               "As the files' tags name it"
-             )
+      assert has_element?(live, "label[for=kept-#{pair.id}-#{identified}]", "From the household")
+      assert has_element?(live, "label[for=kept-#{pair.id}-#{named}]", "From the files' tags")
     end
   end
 
@@ -296,8 +283,10 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                live,
                "#agent-decided-#{pair.id}",
-               "One artist with #{isolated("Coheed & Cambria")}, decided by"
+               "Joined with #{isolated("Coheed & Cambria")} ·"
              )
+
+      assert has_element?(live, "#agent-decided-#{pair.id}", "· No person")
 
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
@@ -335,8 +324,10 @@ defmodule PluteusWeb.SameAgentTest do
       assert has_element?(
                artist,
                "#agent-decided-#{pair.id}",
-               "One artist with #{isolated("Coheed and Cambria")}, joined on"
+               "Joined with #{isolated("Coheed and Cambria")} ·"
              )
+
+      assert has_element?(artist, "#agent-decided-#{pair.id}", "· same name")
 
       assert has_element?(
                artist,
