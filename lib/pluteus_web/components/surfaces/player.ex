@@ -568,7 +568,7 @@ defmodule PluteusWeb.Surfaces.Player do
     do: "Off · audio in #{Languages.name(audio)}"
 
   defp shown_said(%{in_use: %{state: :unread}}, _preferences),
-    do: "Reading from the file"
+    do: "Not yet read"
 
   defp shown_said(%{shown: {:shown, :foreign}, audio: audio}, _preferences),
     do: "On · audio in #{Languages.name(audio)}"
@@ -579,9 +579,10 @@ defmodule PluteusWeb.Surfaces.Player do
     Enum.join(
       [
         spoken(track)
-        | Enum.map(
-            Surfaces.classifications_of(track.disposition),
-            &Surfaces.classification_name/1
+        | for(
+            classification <- Surfaces.classifications_of(track.disposition),
+            classification != Surfaces.unknown_classification(),
+            do: Surfaces.classification_name(classification)
           )
       ],
       " · "
@@ -596,10 +597,10 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp described(%{state: state} = track) do
     [
-      track.title && Words.isolated(track.title),
-      track.file && Words.isolated(track.file),
+      titled(track),
+      if(track.file, do: Words.isolated(track.file), else: "embedded"),
       read(state),
-      track.default? && "the default track"
+      track.default? && "default"
     ]
     |> Enum.reject(&(&1 in [nil, false]))
     |> Enum.join(" · ")
@@ -607,13 +608,21 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp described(%{kind: "audio"} = track) do
     [
-      track.title && Words.isolated(track.title),
+      titled(track),
       Surfaces.audio_codec_name(track.codec),
       track.channel_layout,
-      track.default? && "the default track"
+      track.default? && "default"
     ]
     |> Enum.reject(&(&1 in [nil, false]))
     |> Enum.join(" · ")
+  end
+
+  defp titled(%{title: nil}), do: nil
+
+  defp titled(track) do
+    if String.downcase(String.trim(track.title)) == String.downcase(spoken(track)),
+      do: nil,
+      else: Words.isolated(track.title)
   end
 
   defp reserved({:ok, %{parts: [part | _rest]}}, category) do
@@ -626,9 +635,9 @@ defmodule PluteusWeb.Surfaces.Player do
 
   defp read({:held, 1}), do: "1 line"
   defp read({:held, cues}), do: "#{Words.figures(cues)} lines"
-  defp read(:unread), do: "being read from the file"
-  defp read(:failed), do: "could not be read from the file"
-  defp read(:pictures), do: "image-based · cannot be searched or shown"
+  defp read(:unread), do: "not yet read"
+  defp read(:failed), do: "unreadable"
+  defp read(:pictures), do: "image-based"
 
   defp extent({:error, _refusal}), do: nil
   defp extent({:ok, %{to_ms: to, from_ms: from}}) when is_integer(to), do: to - from
@@ -650,7 +659,7 @@ defmodule PluteusWeb.Surfaces.Player do
   @doc "What a media element's own error code says, in words."
   @spec refusal(integer() | nil) :: String.t()
   def refusal(1), do: "Stopped before it finished"
-  def refusal(2), do: "Bytes stopped arriving part way through"
+  def refusal(2), do: "Network error"
   def refusal(3), do: "Not decodable by this browser"
   def refusal(4), do: "Format not played by this browser"
 
