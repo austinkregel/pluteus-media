@@ -63,7 +63,7 @@ defmodule PluteusWeb.CoreComponents do
             "-my-3 -me-3 flex min-h-target-touch min-w-target-touch shrink-0 items-center",
             "justify-center rounded-md text-on-surface-muted hover:text-on-surface-strong"
           ]}
-          aria-label="close"
+          aria-label="Close"
         >
           <.icon name="hero-x-mark-mini" />
         </button>
