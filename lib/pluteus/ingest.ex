@@ -153,31 +153,6 @@ defmodule Pluteus.Ingest do
     |> Repo.update()
   end
 
-  @doc "Runs one item's work for a stage, recording an exception against the item as a finding."
-  @spec isolated(atom(), map(), (-> result)) :: result | {:crashed, String.t()}
-        when result: term()
-  def isolated(stage, subject, fun) do
-    fun.()
-  rescue
-    exception ->
-      message = Exception.format(:error, exception, __STACKTRACE__)
-
-      record_finding(
-        Map.merge(subject, %{
-          stage: stage,
-          kind: "crashed",
-          permanent: false,
-          detail: %{exception: message}
-        })
-      )
-
-      {:crashed, message}
-  end
-
-  @doc "Whether any outcome in a pass is a crash."
-  @spec crashed?(Enumerable.t()) :: boolean()
-  def crashed?(outcomes), do: Enum.any?(outcomes, &match?({_item, {:crashed, _}}, &1))
-
   @spec record_finding(map()) :: Finding.t()
   def record_finding(attrs) do
     attrs = Map.put_new(attrs, :recorded_at, DateTime.utc_now())
@@ -319,11 +294,7 @@ defmodule Pluteus.Ingest do
     {:ok, _event} =
       PlatformEvents.record("acquired", {:acquisition, acquisition.id}, Principals.system!().id)
 
-    {:acquired,
-     isolated(:acquire, %{acquisition_id: acquisition.id}, fn ->
-       examine(inbox, acquisition, source, stat)
-     end)
-     |> tag_crash(acquisition.id)}
+    {:acquired, examine(inbox, acquisition, source, stat)}
   end
 
   defp examine(inbox, acquisition, source, stat, take \\ &place_bytes/4) do
@@ -440,9 +411,6 @@ defmodule Pluteus.Ingest do
     :ok
   end
 
-  defp tag_crash({:crashed, message}, id), do: {id, {:crashed, message}}
-  defp tag_crash(outcome, _id), do: outcome
-
   defp place_bytes(acquisition, source, %File.Stat{links: links}, examined) when links > 1,
     do: copy_bytes(acquisition, source, examined)
 
@@ -498,12 +466,6 @@ defmodule Pluteus.Ingest do
   defp measure(acquisition), do: acquisition
 
   defp identify(acquisition, inbox) do
-    isolated(:identify, %{acquisition_id: acquisition.id}, fn ->
-      identify_now(acquisition, inbox)
-    end)
-  end
-
-  defp identify_now(acquisition, inbox) do
     with {:ok, identified} <- Identify.identify(acquisition),
          {:ok, decided} <- category_decided(identified, inbox, acquisition.inbox_path) do
       acquisition
@@ -557,10 +519,7 @@ defmodule Pluteus.Ingest do
   end
 
   defp recover(acquisition, inbox, now) do
-    {acquisition.id,
-     isolated(:acquire, %{acquisition_id: acquisition.id}, fn ->
-       recover_now(acquisition, inbox, now)
-     end)}
+    {acquisition.id, recover_now(acquisition, inbox, now)}
   end
 
   defp recover_now(acquisition, inbox, now) do
