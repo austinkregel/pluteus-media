@@ -290,11 +290,6 @@ defmodule Pluteus.Analysis do
     fail(name, version, input, "transient_failure_exhausted", false, detail, :failed)
   end
 
-  @doc "Records that a tool raised on its last attempt at an input."
-  @spec crashed(map(), input(), String.t()) :: :failed
-  def crashed(%{name: name, version: version}, input, message),
-    do: fail(name, version, input, "crashed", false, %{"exception" => message}, :failed)
-
   @doc "Checks that a tool response carries a known schema version and named measurements."
   @spec accept(map()) :: {:ok, map()} | {:refused, term()}
   def accept(%{"schema_version" => schema_version, "measurements" => measurements})
