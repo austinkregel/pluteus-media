@@ -1,8 +1,6 @@
 defmodule Pluteus.Repo.Migrations.NameAnArtistForEveryCredit do
   use Ecto.Migration
 
-  # spec-01 §3.1. An agent known by the name it performs or is credited under, whose
-  # subclass (person or collective agent) is not yet determined.
   @kinds ~w(res work expression manifestation item digital_item asset person collective_agent
             artist nomen place time_span address annotation)
   @prior_kinds @kinds -- ~w(artist)
@@ -13,8 +11,6 @@ defmodule Pluteus.Repo.Migrations.NameAnArtistForEveryCredit do
     drop constraint(:res, :kind_must_be_known)
     create constraint(:res, :kind_must_be_known, check: in_list("kind", @kinds))
 
-    # Narrowing an artist is the only change of kind permitted. The trigger refuses any
-    # other change, for writes from any path.
     execute """
     CREATE FUNCTION refuse_kind_change() RETURNS trigger AS $$
     BEGIN
@@ -43,15 +39,9 @@ defmodule Pluteus.Repo.Migrations.NameAnArtistForEveryCredit do
     drop constraint(:work_creators, :creator_is_an_agent)
     create constraint(:work_creators, :creator_is_an_agent, check: in_list("agent_kind", @agents))
 
-    # Narrowing an artist to a person or a collective agent changes its kind. The rows
-    # naming it repeat that kind under a composite key and follow the change.
     follow_kind(:credits, :agent_id, true)
     follow_kind(:work_creators, :agent_id, true)
 
-    # spec-04 §6.4. The key each artist was created under: its MusicBrainz
-    # artist identifier, or its name where it carries none. The key is unique, so two
-    # placements naming one artist create one artist. The reference is to res, which
-    # survives a purge as a tombstone.
     create table(:artist_keys, primary_key: false) do
       add :key, :text, primary_key: true
       add :artist_id, references(:res, type: :uuid, on_delete: :nothing)
