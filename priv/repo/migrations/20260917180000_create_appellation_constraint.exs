@@ -1,7 +1,6 @@
 defmodule Pluteus.Repo.Migrations.CreateAppellationConstraint do
   use Ecto.Migration
 
-  # §6.1: nomen and address kinds are exempt. Every other kind carries a nomen.
   @exempt ~w(nomen address)
 
   def up do
@@ -22,7 +21,6 @@ defmodule Pluteus.Repo.Migrations.CreateAppellationConstraint do
     $$ LANGUAGE plpgsql;
     """)
 
-    # §6.2: a creation-time obligation. The trigger fires on INSERT only.
     execute("""
     CREATE CONSTRAINT TRIGGER res_must_have_nomen
       AFTER INSERT ON res
