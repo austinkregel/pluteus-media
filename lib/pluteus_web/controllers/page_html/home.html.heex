@@ -2,7 +2,7 @@
 
 <div class="px-4 py-10 sm:px-6">
   <.header>
-    The design language
+    Design language
     <:actions>
       <.button variant="bare" href={~p"/notices"}>Notices</.button>
     </:actions>
@@ -25,7 +25,7 @@
       <.button variant="bare">Bare</.button>
       <.button variant="subtle">Subtle</.button>
       <.button variant="strong">Strong</.button>
-      <.button variant="solid" aria-label="play">
+      <.button variant="solid" aria-label="Play">
         <.icon name="hero-play-mini" />
       </.button>
       <.button variant="subtle" disabled>Disabled</.button>
@@ -42,7 +42,7 @@
         <p class="mb-3 text-body-sm text-on-surface-muted">surface.raised</p>
         <div class="rounded-lg border-[length:var(--sys-border-width-component)] border-border-strong bg-surface-overlay p-4">
           <p class="text-body-sm text-on-surface-muted">
-            surface.overlay, with border.strong
+            surface.overlay · border.strong
           </p>
         </div>
       </div>
@@ -70,7 +70,7 @@
 
   <section aria-labelledby="ramp" class="mb-12">
     <h2 id="ramp" class="mb-4 text-title-sm font-medium text-on-surface-strong">
-      The neutral ramp and the focus ring
+      Neutral ramp and focus ring
     </h2>
     <div class="flex overflow-hidden rounded-md">
       <div :for={{step, variable} <- @ramp} class="grow">
@@ -138,7 +138,7 @@
 
   <section aria-labelledby="glyphs" class="mb-12">
     <h2 id="glyphs" class="mb-4 text-title-sm font-medium text-on-surface-strong">
-      The drawn glyphs, at each size and enlarged
+      Drawn glyphs
     </h2>
 
     <div :for={{drawn, against} <- @glyphs} class="mb-6 rounded-md bg-surface-raised p-4">
@@ -175,7 +175,7 @@
 
   <section aria-labelledby="markers" class="mb-12">
     <h2 id="markers" class="mb-4 text-title-sm font-medium text-on-surface-strong">
-      The absence markers
+      Absence markers
     </h2>
 
     <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -200,17 +200,17 @@
       Form primitives
     </h2>
     <div class="rounded-md bg-surface-raised p-4">
-      <.input name="name" label="A field" value="A value" />
-      <.input name="empty" label="An empty field" value="" placeholder="No value" />
-      <.input name="broken" label="A field in error" value="Not a year" errors={["is invalid"]} />
+      <.input name="name" label="Field" value="Value" />
+      <.input name="empty" label="Empty field" value="" placeholder="No value" />
+      <.input name="broken" label="Field in error" value="Not a year" errors={["is invalid"]} />
       <.input
         name="pick"
         type="select"
-        label="A choice"
+        label="Choice"
         value="two"
         options={[{"One", "one"}, {"Two", "two"}]}
       />
-      <.input name="agree" type="checkbox" label="A checkbox" value={true} />
+      <.input name="agree" type="checkbox" label="Checkbox" value={true} />
     </div>
   </section>
 
