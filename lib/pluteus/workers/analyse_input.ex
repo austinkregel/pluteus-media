@@ -15,24 +15,12 @@ defmodule Pluteus.Workers.AnalyseInput do
     with {:ok, %{version: version} = description} <- Analysis.describe(tool),
          true <- version == args["version"],
          %{} = input <- Analysis.input(args["input_id"]) do
-      guard(attempt >= max_attempts, description, input, fn ->
-        run(tool, input, description, attempt, max_attempts)
-      end)
+      run(tool, input, description, attempt, max_attempts)
     else
       false -> {:cancel, :tool_version_changed}
       nil -> {:cancel, :input_no_longer_analysable}
       {:error, _kind, reason} -> {:error, reason}
     end
-  end
-
-  defp guard(false, _description, _input, fun), do: fun.()
-
-  defp guard(true, description, input, fun) do
-    fun.()
-  rescue
-    exception ->
-      Analysis.crashed(description, input, Exception.format(:error, exception, __STACKTRACE__))
-      reraise exception, __STACKTRACE__
   end
 
   defp run(tool, input, description, attempt, max_attempts) do
