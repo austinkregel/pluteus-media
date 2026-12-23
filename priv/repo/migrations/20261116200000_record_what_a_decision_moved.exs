@@ -1,16 +1,6 @@
 defmodule Pluteus.Repo.Migrations.RecordWhatADecisionMoved do
   use Ecto.Migration
 
-  # spec-03 §8.3: a decision at a level of sameness moves children under the survivor and
-  # recycles what it emptied, and is reversible. What it moved is recorded on the pair it
-  # decided, whoever decided it, so the one operation that reverses it reads one record.
-  #
-  # An equation matching performed recorded what it moved on the finding reporting it. That
-  # record moves to the pair, and the finding keeps the pair it names.
-  #
-  # A pair matching proposed at a level of sameness may be decided at any level of
-  # sameness: a member who says matching's "same recording" is wrong may know it is the
-  # same song. A proposed association is still decided only as proposed or as distinct.
   @levels ~w(same_holding same_manifestation same_expression same_work)
 
   def up do
