@@ -12,7 +12,7 @@ defmodule PluteusWeb.SurfaceController do
 
   def ask(conn, params) do
     render(conn, :ask,
-      page_title: "Which screen is this?",
+      page_title: "Screen distance",
       return_to: local(params["return_to"]),
       choices: for(distance <- Surface.contexts(), do: choice(distance))
     )
