@@ -267,6 +267,14 @@ defmodule PluteusWeb.BrowseLiveTest do
       assert html =~ "No narrowing by language"
     end
 
+    test "a looked-at choice the surface does not offer is refused by its name", %{conn: conn} do
+      holding("photograph")
+
+      {:ok, _live, html} = live(conn, ~p"/everything?looked=yes")
+
+      assert html =~ "Looked at: no choice called yes"
+    end
+
     test "a kind the registry does not name is refused, not answered", %{conn: conn} do
       holding("photograph")
 
@@ -380,12 +388,12 @@ defmodule PluteusWeb.BrowseLiveTest do
 
     test "§5.3 a row whose kind nothing records says so where the kind would have gone",
          %{conn: conn} do
-      dated(named("Blade Runner, commentary", nil), "1982")
+      commentary = dated(named("Blade Runner, commentary", nil), "1982")
 
-      {:ok, _live, html} = live(conn, ~p"/everything?decade=1980s")
+      {:ok, live, _html} = live(conn, ~p"/everything?decade=1980s")
 
-      assert html =~ "Blade Runner, commentary"
-      assert html =~ "not yet examined"
+      assert has_element?(live, "#row-#{commentary}", "Blade Runner, commentary")
+      assert has_element?(live, "#row-#{commentary}", "No kind recorded")
     end
 
     test "the heading says what is shown and when it was made", %{conn: conn} do
