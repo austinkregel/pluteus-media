@@ -139,8 +139,8 @@ defmodule PluteusWeb.SearchLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/search?#{[q: name]}")
 
-      assert has_element?(live, "#row-#{book}", "(an ebook)")
-      assert has_element?(live, "#row-#{film}", "(a film)")
+      assert has_element?(live, "#row-#{book}", "(ebook)")
+      assert has_element?(live, "#row-#{film}", "(film)")
     end
 
     test "and on a browse surface's rows", %{conn: conn} do
