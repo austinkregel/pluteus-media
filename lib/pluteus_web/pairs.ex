@@ -263,26 +263,27 @@ defmodule PluteusWeb.Pairs do
   defp shared_category(_halves), do: nil
 
   defp attempted(%Candidate{signal: :member, raised_by: principal}, proposers),
-    do: "Proposed by #{Map.fetch!(proposers, principal)}"
+    do: proposed(Map.fetch!(proposers, principal))
 
-  defp attempted(%Candidate{signal: :digest}, _proposers), do: "Comparing the bytes of every file"
-
-  defp attempted(%Candidate{signal: :external_identifier}, _proposers),
-    do: "Comparing the identifiers holdings carry"
-
-  defp attempted(%Candidate{signal: :perceptual}, _proposers),
-    do: "Comparing what pictures look like"
+  defp attempted(%Candidate{signal: :digest}, _proposers), do: "Byte comparison"
+  defp attempted(%Candidate{signal: :external_identifier}, _proposers), do: "Identifier comparison"
+  defp attempted(%Candidate{signal: :perceptual}, _proposers), do: "Picture comparison"
 
   defp attempted(%Candidate{signal: :matching, source: source}, _proposers),
-    do: "Matching against the #{Matching.name!(source)} copy"
+    do: "Matching against #{Matching.name!(source)}"
 
-  @doc "The person behind a principal who proposed or decided a pair."
-  @spec proposer(Ecto.UUID.t(), Profile.t()) :: String.t()
+  @doc "Who proposed a pair, said as the attempt that raised it."
+  @spec proposed(String.t() | nil) :: String.t()
+  def proposed(nil), do: "Proposed · No person"
+  def proposed(person), do: "Proposed by #{person}"
+
+  @doc "The person behind a principal who proposed or decided a pair, or nil where it has none."
+  @spec proposer(Ecto.UUID.t(), Profile.t()) :: String.t() | nil
   def proposer(principal_id, profile),
     do: [principal_id] |> proposers(profile) |> Map.fetch!(principal_id)
 
-  @doc "The people behind the principals who proposed pairs, keyed by principal."
-  @spec proposers([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t()}
+  @doc "The people behind the principals who proposed pairs, keyed by principal, nil where none."
+  @spec proposers([Ecto.UUID.t()], Profile.t()) :: %{Ecto.UUID.t() => String.t() | nil}
   def proposers([], _profile), do: %{}
 
   def proposers(principal_ids, profile) do
@@ -296,38 +297,31 @@ defmodule PluteusWeb.Pairs do
 
     Map.new(principal_ids, fn principal ->
       case Map.fetch!(people, principal) do
-        nil -> {principal, "a principal with no person"}
+        nil -> {principal, nil}
         person -> {principal, isolated(Map.fetch!(names, person).nomen_string)}
       end
     end)
   end
 
-  defp happened(%Candidate{decision: nil, signal: :digest}, [left, right], _words),
-    do: "#{left.label} and #{right.label} hold the same bytes."
+  defp happened(%Candidate{decision: nil, signal: :digest}, _halves, _words), do: "Same bytes"
 
-  defp happened(%Candidate{decision: nil, signal: :external_identifier}, [left, right], _words),
-    do: "#{left.label} and #{right.label} carry one identifier."
+  defp happened(%Candidate{decision: nil, signal: :external_identifier}, _halves, _words),
+    do: "Same identifier"
 
-  defp happened(%Candidate{decision: nil}, [left, right], _words),
-    do: "#{left.label} and #{right.label} may be the same."
+  defp happened(%Candidate{decision: nil}, _halves, _words), do: "May be the same"
 
-  defp happened(%Candidate{decision: level, signal: :matching}, [left, right], words)
+  defp happened(%Candidate{decision: level, signal: :matching}, _halves, words)
        when level in @levels do
     noun = Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))
 
-    "#{left.label} and #{right.label} carry one #{noun}'s identifier · one #{noun} now · " <>
-      "what that emptied is in the recycle bin"
+    "Same #{noun} identifier · one #{noun} now"
   end
 
-  defp happened(%Candidate{decision: level}, [left, right], words) when level in @levels do
-    noun = Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))
+  defp happened(%Candidate{decision: level}, _halves, words) when level in @levels,
+    do: "One #{Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))} now"
 
-    "#{left.label} and #{right.label} were decided to be one #{noun}. What that emptied is " <>
-      "in the recycle bin."
-  end
-
-  defp happened(%Candidate{decision: :distinct, signal: :matching}, [left, right], _words),
-    do: "Matching joined #{left.label} and #{right.label} · since decided not the same"
+  defp happened(%Candidate{decision: :distinct, signal: :matching}, _halves, _words),
+    do: "Decided not the same"
 
   defp described(level, plan, kept, other, words) do
     said = Surfaces.sameness_said()
