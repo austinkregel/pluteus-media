@@ -2,10 +2,6 @@ defmodule Pluteus.Repo.Migrations.PositionAnIssueWithinItsSerial do
   use Ecto.Migration
 
   def up do
-    # LRM-R21, inspiration. spec-01 §5.4 makes this the relation between a serial work and
-    # its issues, and spec-04 §6.9 criterion 39 reaches it for a comic series and a
-    # podcast. It is not whole-part: a series does not contain its episodes, and §5.4
-    # forbids saying that it does.
     create table(:work_inspirations, primary_key: false) do
       add :inspiration_id, references(:works, type: :uuid, on_delete: :nothing), null: false
       add :inspired_id, references(:works, type: :uuid, on_delete: :nothing), null: false
@@ -27,10 +23,6 @@ defmodule Pluteus.Repo.Migrations.PositionAnIssueWithinItsSerial do
         record_catalog_write('{inspiration_id,inspired_id}', '{inspiration_id,inspired_id}');
     """
 
-    # §5.4's prohibition, enforced the way §5.3's already is between whole-part and
-    # aggregation: from both sides, because either relation may be written first. A pair
-    # standing in inspiration is a pair whose structure lives at manifestation level, so a
-    # whole-part relation between them is the confusion §5.4 exists to refuse.
     execute """
     CREATE FUNCTION reject_inspiring_whole_part() RETURNS trigger AS $$
     BEGIN
@@ -77,12 +69,6 @@ defmodule Pluteus.Repo.Migrations.PositionAnIssueWithinItsSerial do
       FOR EACH ROW EXECUTE FUNCTION reject_whole_part_inspiration();
     """
 
-    # The key each serial was grouped by, recorded by ingest outside the catalog. The key is
-    # unique, so two issues of one series arriving at once serialize on it and find one
-    # series. The references are to res, which survives a purge as a tombstone.
-    #
-    # §5.4: a serial work has one expression and one manifestation. The work carries the
-    # inspiration; the manifestation carries the issues.
     create table(:serial_keys, primary_key: false) do
       add :key, :text, primary_key: true
       add :serial_work_id, references(:res, type: :uuid, on_delete: :nothing)
