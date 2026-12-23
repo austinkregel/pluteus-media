@@ -10,7 +10,6 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
   @agent_kinds ~w(person collective_agent)
 
   def change do
-    # spec-02 §3.1 makes an annotation a res.
     execute(
       "ALTER TABLE res DROP CONSTRAINT kind_must_be_known",
       "ALTER TABLE res ADD CONSTRAINT kind_must_be_known CHECK (#{in_list("kind", @kinds_without)})"
@@ -21,15 +20,8 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
       "ALTER TABLE res DROP CONSTRAINT kind_must_be_known"
     )
 
-    # spec-01 §6.1's third exemption. Derived annotations outnumber every other
-    # row class by orders of magnitude, and a name for one would restate its
-    # tool and body type.
     execute(appellation(~w(nomen address annotation)), appellation(~w(nomen address)))
 
-    # spec-02 §4.2. A version is whatever distinguishes two builds, so version
-    # strings carry no order of their own; `sequence` records the order the
-    # system first saw each one, which is what "newer" and "before version X"
-    # mean.
     create table(:tool_versions, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :tool, :string, null: false
@@ -42,9 +34,6 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
     create unique_index(:tool_versions, [:tool, :version])
     create unique_index(:tool_versions, [:sequence])
 
-    # spec-02 §4.1. A derivation names a tool, never an agent; the agent who ran
-    # it is optional and accountable where provenance is disputed. `input` is the
-    # res the tool ran over, which scopes supersession to one input.
     create table(:derivations, primary_key: false) do
       add :id, :uuid, primary_key: true
 
@@ -73,9 +62,6 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
     create index(:derivations, [:input_id])
     agent_constraints(:derivations)
 
-    # spec-02 §3.3. An address a derivation produced — a segment boundary, a
-    # detected scene — carries the derivation, so that nothing authored can be
-    # anchored to it.
     alter table(:addresses) do
       add :derivation_id, references(:derivations, type: :uuid, on_delete: :nothing)
     end
@@ -85,7 +71,6 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
     create table(:annotations, primary_key: false) do
       add :id, references(:res, type: :uuid, on_delete: :nothing), primary_key: true
 
-      # An address for a region, or any res for the whole of it (spec-02 §3.1).
       add :target_id, references(:res, type: :uuid, on_delete: :nothing), null: false
 
       add :body_type, :string, null: false
@@ -113,12 +98,10 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
     create index(:annotations, [:principal_id])
     create index(:annotations, [:body_type])
 
-    # spec-02 §3.2: authored or derived, exactly one.
     create constraint(:annotations, :provenance_is_a_principal_or_a_derivation,
              check: "(principal_id IS NULL) <> (derivation_id IS NULL)"
            )
 
-    # spec-02 §3.4: an agent is someone on whose behalf a principal asserted.
     create constraint(:annotations, :agent_acts_through_a_principal,
              check: "agent_id IS NULL OR principal_id IS NOT NULL"
            )
@@ -151,8 +134,6 @@ defmodule Pluteus.Repo.Migrations.CreateAnnotations do
       "DROP TRIGGER authored_annotation_targets_the_resource ON annotations"
     )
 
-    # The same rule from the other side: an address an authored annotation is
-    # anchored to cannot be turned into a derived one afterwards.
     execute(
       """
       CREATE FUNCTION authored_anchor_stays_authored() RETURNS trigger AS $$
