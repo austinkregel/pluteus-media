@@ -1784,6 +1784,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
                ~s|a#page-absent-remedy[href="/findings#group-normalize-derivative_not_generated"]|,
                "Make again"
              )
+
       assert html =~ "Page 2 of 2"
       assert Paging.ask(subject, 1) == :attempted_failed
     end
