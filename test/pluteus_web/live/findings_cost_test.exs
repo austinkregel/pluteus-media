@@ -51,8 +51,8 @@ defmodule PluteusWeb.FindingsCostTest do
     for said <- [
           "Proposed by #{isolated("Member 1")}",
           "#{isolated("Take 1")} and #{isolated("Take 1, live")} may be the same.",
-          "#{isolated("A recording, with Performer 1.")} and " <>
-            "#{isolated("A recording, with Performer 1.")} may be the same.",
+          "#{isolated("Recording · Performer 1")} and " <>
+            "#{isolated("Recording · Performer 1")} may be the same.",
           "#{isolated("First release 1")}, track 1 and " <>
             "#{isolated("Second release 1")}, track 1 may be the same.",
           "#{isolated("Sung 1")} and #{isolated("Sung 1, live")} were decided to be one song.",
