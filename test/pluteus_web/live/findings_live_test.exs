@@ -122,48 +122,30 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#findings dt", "subject")
     end
 
-    test "crashes say the step they came from and the exception each raised", %{conn: conn} do
-      {:ok, tool} = Pluteus.Annotations.record_tool_version("fell-over", "1")
-
-      {:ok, %{manifestation: measured}} =
-        Pluteus.Catalog.create_work(%{nomen_string: "Measured", provenance: :automatic})
-
-      for {stage, by} <- [
-            place: %{location: "a6/89/#{Ecto.UUID.generate()}"},
-            analyse: %{input_id: measured.id, tool_version_id: tool.id}
+    test "one kind found at two steps is a group for each, each saying its step",
+         %{conn: conn} do
+      for {stage, location} <- [
+            examine: "library:music:An Artist/An Album/01.cbz",
+            normalize: "a6/89/#{Ecto.UUID.generate()}"
           ] do
-        Ingest.record_finding(
-          Map.merge(by, %{
-            stage: stage,
-            kind: "crashed",
-            permanent: false,
-            detail: %{
-              "exception" =>
-                "** (RuntimeError) the #{stage} tool fell over\n" <>
-                  "    (pluteus 0.1.0) lib/pluteus/fell_over.ex:1: Pluteus.FellOver.run/0\n"
-            }
-          })
-        )
+        Ingest.record_finding(%{
+          stage: stage,
+          kind: "archive_unreadable",
+          permanent: false,
+          detail: %{},
+          location: location
+        })
       end
 
       {:ok, live, _html} = live(conn, ~p"/findings")
 
-      assert has_element?(live, "#group-place-crashed-step", "Placing")
-      assert has_element?(live, "#group-analyse-crashed-step", "Measuring")
+      assert has_element?(live, "#group-examine-archive_unreadable-step", "Examining")
 
       assert has_element?(
                live,
-               "#group-place-crashed [data-facts] dd",
-               "(RuntimeError) the place tool fell over"
+               "#group-normalize-archive_unreadable-step",
+               "Making copies and previews"
              )
-
-      assert has_element?(
-               live,
-               "#group-analyse-crashed [data-facts] dd",
-               "(RuntimeError) the analyse tool fell over"
-             )
-
-      refute has_element?(live, "#findings [data-facts]", "lib/pluteus/fell_over.ex")
     end
 
     test "a detail the registry does not list is an error, not a silent omission" do
