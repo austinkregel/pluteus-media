@@ -392,11 +392,11 @@ defmodule Pluteus.AnalysisTest do
         perform_job(AnalyseInput, args, attempt: 4)
       end
 
-      assert [%{kind: "crashed", input_id: input_id, detail: %{"reason" => reason}}] =
+      assert [%{kind: "crashed", input_id: input_id, detail: %{"exception" => exception}}] =
                Ingest.open_findings()
 
       assert input_id == input.input_id
-      assert reason =~ "the tool fell over"
+      assert exception =~ "the tool fell over"
       assert Analysis.due("raising-tool", "1") == []
     end
 
