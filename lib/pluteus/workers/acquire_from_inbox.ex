@@ -10,12 +10,7 @@ defmodule Pluteus.Workers.AcquireFromInbox do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    report = Ingest.acquire(Ingest.inbox())
-
-    acquired = for {_path, {:acquired, outcome}} <- report.files, do: outcome
-
-    if Ingest.crashed?(report.recovered ++ acquired),
-      do: {:error, :items_crashed_see_findings},
-      else: :ok
+    Ingest.acquire(Ingest.inbox())
+    :ok
   end
 end
