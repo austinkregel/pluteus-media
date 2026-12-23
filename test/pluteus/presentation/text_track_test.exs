@@ -122,7 +122,7 @@ defmodule Pluteus.Presentation.TextTrackTest do
     broken = String.replace(@ass, ",2,10,10,10,1", ",12,10,10,10,1")
     film = film!(inbox, [{"eng", nil, broken}, {"fre", nil, @srt}])
 
-    assert {:error, "subtitles_not_understood", %{reason: "alignment 12"}} =
+    assert {:error, "subtitles_not_understood", %{"alignment" => 12, "line" => _line}} =
              Generate.run(film, @profile, 0)
 
     assert %{held: held, failed: failed} = Presentation.ordinals(film, @profile)
