@@ -33,7 +33,7 @@ defmodule Pluteus.Ingest.PlayThrough do
           | :misplaced
           | :unwritten
           | :unstated
-          | {:not_played, atom()}
+          | {:not_played, :replaced | :gone | {:unreadable, File.posix()}}
           | {:crashed, String.t()}
 
   @doc "One pass over the recordings not yet played through."
@@ -96,7 +96,7 @@ defmodule Pluteus.Ingest.PlayThrough do
     else
       {:crashed, _message} = crashed -> crashed
       {:not_checked, why} -> {:not_played, why}
-      :unreadable -> {:not_played, :unreadable}
+      {:unreadable, _error} = unreadable -> {:not_played, unreadable}
     end
   end
 
