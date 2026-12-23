@@ -73,7 +73,7 @@ defmodule Pluteus.AnalysisTools do
          }}
 
     @impl true
-    def analyse(_request), do: {:error, :permanent, :undecodable_bytes}
+    def analyse(_request), do: {:error, :permanent, :no_samples_decoded}
   end
 
   defmodule Raising do
