@@ -1,9 +1,6 @@
 defmodule Pluteus.Repo.Migrations.RecordPurgeFindings do
   use Ecto.Migration
 
-  # spec-01 §14.3. A purge commits the catalog before removing bytes, so bytes
-  # it could not remove outlive their record. They are a finding against their
-  # location, which outlives the job that failed to remove them.
   @stages ~w(acquire identify place normalize analyse purge)
   @prior_stages ~w(acquire identify place normalize analyse)
 
