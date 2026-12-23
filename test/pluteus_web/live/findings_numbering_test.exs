@@ -75,7 +75,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert has_element?(
              live,
              "#number-group-place-numbered_only_by_file_name",
-             "Number all three"
+             "Number all 3 from their file names"
            )
 
     assert has_element?(live, "#number-#{offer(first).id}", "Number it")
@@ -137,8 +137,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert has_element?(
              live,
              "#findings-decided",
-             "Two episodes numbered from their file names · one not numbered · its place " <>
-               "taken by another episode"
+             "2 episodes numbered · 1 not numbered · place taken by another episode"
            )
 
     assert has_element?(live, @card, "Unplaced episode")
