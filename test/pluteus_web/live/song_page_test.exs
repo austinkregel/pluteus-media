@@ -70,11 +70,16 @@ defmodule PluteusWeb.SongPageTest do
   end
 
   describe "§8.1. Two recordings nothing tells apart are asked about once" do
-    test "the question says which plays and why, and Yes records this person's answer",
+    test "the tie says which plays, and Always this one records this person's answer",
          %{conn: conn, work: work} do
       live = opened(conn, work)
 
-      assert has_element?(live, "#song-tie", "2 recordings alike · the file on its own plays")
+      assert has_element?(
+               live,
+               "#song-tie",
+               "2 recordings · no recorded difference · the file on its own plays"
+             )
+
       assert has_element?(live, "#song-tie-yes", "Always this one")
 
       live |> element("#song-tie-yes") |> render_click()
