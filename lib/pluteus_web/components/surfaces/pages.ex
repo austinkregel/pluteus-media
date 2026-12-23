@@ -112,7 +112,12 @@ defmodule PluteusWeb.Surfaces.Pages do
   end
 
   defp page(%{shown: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
-    assigns = assign(assigns, :said, FindingWords.of(why))
+    assigns =
+      assign(assigns,
+        said: FindingWords.of(why),
+        facts: FindingWords.facts(why),
+        at: "#{~p"/findings"}#group-#{why.stage}-#{why.kind}"
+      )
 
     ~H"""
     <div
@@ -124,13 +129,24 @@ defmodule PluteusWeb.Surfaces.Pages do
         "bg-surface-raised text-center"
       ]}
     >
-      <p class="text-body-md text-on-surface-strong">
-        Page unreadable
-      </p>
+      <p id="page-absent-title" class="text-body-md text-on-surface-strong">{@said.title}</p>
       <p id="page-absent-why" class="text-body-md text-on-surface-muted">{@said.happened}</p>
-      <p id="page-absent-remedy" class="text-body-sm text-on-surface-muted">
+      <dl :if={@facts != []} id="page-absent-facts" class="flex flex-col gap-0.5 text-start">
+        <div :for={{label, value} <- @facts} class="flex gap-2">
+          <dt class="shrink-0 text-caption text-on-surface-muted">{label}</dt>
+          <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
+            {value}
+          </dd>
+        </div>
+      </dl>
+      <.link
+        :if={@said.remedy}
+        id="page-absent-remedy"
+        navigate={@at}
+        class="text-body-sm text-on-surface-strong underline decoration-border-strong underline-offset-4"
+      >
         {@said.remedy}
-      </p>
+      </.link>
     </div>
     """
   end
