@@ -473,8 +473,8 @@ defmodule Pluteus.Presentation.Generate do
 
   defp cues(script) do
     if String.valid?(script) do
-      with {:error, what} <- Cues.webvtt(script),
-           do: {:error, "subtitles_not_understood", %{reason: what}}
+      with {:error, unread} <- Cues.webvtt(script),
+           do: {:error, "subtitles_not_understood", unread}
     else
       {:error, "subtitles_not_utf8",
        %{size: byte_size(script), invalid_at: Text.invalid_at(script)}}
