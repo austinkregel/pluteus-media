@@ -7,7 +7,7 @@ defmodule Pluteus.Ingest.Streams do
 
   @unstable_dispositions ["default"]
 
-  @doc "A file's embedded tags, with keys lowercased and in Unicode normal form C."
+  @doc "A file's embedded tags that state a value, with keys lowercased and in Unicode normal form C."
   @spec tags(map() | nil) :: map()
   def tags(nil), do: %{}
 
@@ -15,11 +15,14 @@ defmodule Pluteus.Ingest.Streams do
     format_name
     |> Registry.tags_on_stream?()
     |> stream_tags(probe)
-    |> Map.merge(format["tags"] || %{})
+    |> valued()
+    |> Map.merge(valued(format["tags"] || %{}))
     |> Map.new(fn {key, value} ->
       {key |> String.downcase() |> String.normalize(:nfc), String.normalize(value, :nfc)}
     end)
   end
+
+  defp valued(tags), do: Map.reject(tags, fn {_key, value} -> String.trim(value) == "" end)
 
   defp stream_tags(false, _probe), do: %{}
 
