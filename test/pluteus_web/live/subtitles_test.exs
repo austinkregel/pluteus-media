@@ -44,8 +44,8 @@ defmodule PluteusWeb.SubtitlesTest do
       args: %{"subject_id" => film.res, "profile" => "text-track"}
     )
 
-    assert has_element?(live, "#player-subtitles-2", "being read from the file")
-    assert has_element?(live, "#player-shown-said", "Reading from the file")
+    assert has_element?(live, "#player-subtitles-2", "embedded · not yet read")
+    assert has_element?(live, "#player-shown-said", "Not yet read")
     refute has_element?(live, "track")
 
     read!(film.res)
@@ -82,7 +82,7 @@ defmodule PluteusWeb.SubtitlesTest do
 
     {:ok, live, _html} = live(context.conn, ~p"/works/#{film.work}/play")
 
-    assert has_element?(live, ~s|#player-subtitles-2[aria-selected="true"]|, "the default track")
+    assert has_element?(live, ~s|#player-subtitles-2[aria-selected="true"]|, "default")
 
     live |> element("#player-subtitles-3") |> render_click()
 
