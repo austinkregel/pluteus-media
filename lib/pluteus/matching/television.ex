@@ -52,10 +52,7 @@ defmodule Pluteus.Matching.Television do
       for holding <- due, is_nil(holding.root) or Map.has_key?(roots, holding.root) do
         lying_in = if holding.root, do: Map.fetch!(roots, holding.root), else: Ingest.inbox()
 
-        {holding.asset_id,
-         Ingest.isolated(:match, %{acquisition_id: holding.asset_id}, fn ->
-           key(holding, lying_in)
-         end)}
+        {holding.asset_id, key(holding, lying_in)}
       end
 
     Enum.each(unmounted, &Library.ensure_mounted!/1)
@@ -171,12 +168,7 @@ defmodule Pluteus.Matching.Television do
             order_by: m.id,
             limit: ^limit
         )
-        |> Enum.map(fn record ->
-          {record.id,
-           Ingest.isolated(:match, %{acquisition_id: record.asset_id}, fn ->
-             resolve(record, snapshot.stated_on)
-           end)}
-        end)
+        |> Enum.map(&{&1.id, resolve(&1, snapshot.stated_on)})
     end
   end
 
