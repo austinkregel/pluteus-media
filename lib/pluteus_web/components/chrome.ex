@@ -142,7 +142,7 @@ defmodule PluteusWeb.Chrome do
     ~H"""
     <nav
       id="rail"
-      aria-label="Modes and the current query"
+      aria-label="Modes and search"
       class={[
         "hidden md:flex shrink-0 flex-col overflow-y-auto",
         if(@collapsed, do: "w-16", else: "w-60"),
@@ -237,7 +237,7 @@ defmodule PluteusWeb.Chrome do
         type="button"
         id="narrowed-term"
         phx-click="remove-term"
-        aria-label={"Remove the search for #{PluteusWeb.Words.isolated(@query.term)}"}
+        aria-label={"Remove “#{PluteusWeb.Words.isolated(@query.term)}”"}
         class={applied_chip()}
       >
         <.icon name="hero-magnifying-glass-micro" />
@@ -252,7 +252,7 @@ defmodule PluteusWeb.Chrome do
         phx-click="remove-facet"
         phx-value-axis={axis}
         phx-value-choice={value}
-        aria-label={"Remove the facet #{said_label(axis, value, @labels)}"}
+        aria-label={"Remove #{said_label(axis, value, @labels)}"}
         class={applied_chip()}
       >
         <.chip_glyph axis={axis} value={value} />
@@ -313,7 +313,7 @@ defmodule PluteusWeb.Chrome do
   def absent("place"), do: "No place recorded"
 
   defp label(axis, @none, _labels), do: absent(axis)
-  defp label("looked", "no", _labels), do: "Not looked at by you"
+  defp label("looked", "no", _labels), do: "Not looked at"
 
   defp label("category", value, _labels), do: Surfaces.category_icon(value).name
 
@@ -341,11 +341,14 @@ defmodule PluteusWeb.Chrome do
 
   def identity(%{collapsed: true} = assigns) do
     ~H"""
+    <span id="identity-principal" class="sr-only">
+      Acting as <bdi>{who(@principal_name)}</bdi>
+    </span>
     <button
       type="button"
       disabled
       id="identity-switch"
-      aria-label={"Acting as #{said_who(@principal_name)}. Switch principal."}
+      aria-label="Switch person"
       aria-describedby="identity-switch-why"
       class={[
         "min-h-target-touch min-w-target-touch flex items-center justify-center rounded-md",
@@ -353,12 +356,12 @@ defmodule PluteusWeb.Chrome do
         "disabled:opacity-100"
       ]}
     >
-      <span :if={@principal_name} class="truncate" id="identity-principal" dir="auto">
+      <span :if={@principal_name} class="truncate" dir="auto">
         {@principal_name}
       </span>
       <.icon :if={!@principal_name} name="hero-user-mini" />
       <p id="identity-switch-why" class="sr-only">
-        Needs a sign-in as another identity at the identity provider
+        Needs a sign-in as someone else
       </p>
     </button>
     """
@@ -370,18 +373,15 @@ defmodule PluteusWeb.Chrome do
       "flex items-center gap-3 pt-4",
       "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
-      <span
-        id="identity-principal"
-        class="min-w-0 grow break-words text-body-md text-on-surface-strong"
-      >
-        Acting as <bdi :if={@principal_name}>{@principal_name}</bdi>{if !@principal_name,
-          do: who(nil)}
+      <span id="identity-principal" class="flex min-w-0 grow flex-col">
+        <span class="text-body-sm text-on-surface-muted">Acting as</span>
+        <bdi class="break-words text-body-md text-on-surface-strong">{who(@principal_name)}</bdi>
       </span>
       <button
         type="button"
         disabled
         id="identity-switch"
-        aria-label={"Acting as #{said_who(@principal_name)}. Switch principal."}
+        aria-label="Switch person"
         aria-describedby="identity-switch-why"
         class={[
           "shrink-0 min-h-target-touch min-w-target-touch flex items-center justify-center",
@@ -391,17 +391,14 @@ defmodule PluteusWeb.Chrome do
         <.icon name="hero-chevron-up-down-mini" />
       </button>
       <p id="identity-switch-why" class="sr-only">
-        Needs a sign-in as another identity at the identity provider
+        Needs a sign-in as someone else
       </p>
     </div>
     """
   end
 
-  defp who(nil), do: "a principal with no person"
+  defp who(nil), do: "No person"
   defp who(principal_name), do: principal_name
-
-  defp said_who(nil), do: who(nil)
-  defp said_who(principal_name), do: PluteusWeb.Words.isolated(principal_name)
 
   attr :collapsed, :boolean, default: false
   attr :query, :any, default: nil
