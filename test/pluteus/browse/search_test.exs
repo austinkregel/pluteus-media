@@ -27,7 +27,7 @@ defmodule Pluteus.Browse.SearchTest do
       surface = searched(principal, "pride and")
 
       assert novel in surface.entries
-      assert Search.matched_through(surface.matched[novel], surface.names[novel]) == nil
+      assert Search.matched_through(surface.matched[novel], [surface.names[novel]]) == nil
     end
 
     test "a holding is reached by any of its names, not only the one it is shown by",
@@ -76,8 +76,20 @@ defmodule Pluteus.Browse.SearchTest do
 
       assert surface.names[release] == "Kind of Blue"
 
-      assert Search.matched_through(surface.matched[release], surface.names[release]) ==
+      assert Search.matched_through(surface.matched[release], [surface.names[release]]) ==
                "Freddie Freeloader"
+    end
+
+    test "a release reached through who it credits, named on its row, says nothing more",
+         %{principal: principal} do
+      library = MusicFixtures.library!()
+      release = Catalog.work_of(library.albums["01 So What.flac"])
+
+      surface = searched(principal, library.artist)
+      shown = [surface.names[release] | surface.credited[release]]
+
+      assert library.artist in surface.credited[release]
+      assert Search.matched_through(surface.matched[release], shown) == nil
     end
 
     test "an identifier a result was reached through is never the name it matched",
