@@ -245,7 +245,7 @@ defmodule Pluteus.Presentation.TextTest do
 
   describe "a reader is chosen from what the bytes are" do
     test "a publication with no readable text is a failure, not an empty transcript" do
-      assert {:error, "text_not_extractable", _detail} =
+      assert {:error, "stored_copy_missing", %{class: :audio}} =
                Text.extracted("nowhere/at/all", :audio)
     end
 
