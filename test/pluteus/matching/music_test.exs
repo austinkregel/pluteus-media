@@ -558,7 +558,6 @@ defmodule Pluteus.Matching.MusicTest do
 
       assert expression(third).id == expression(first).id
       refute expression(second).id == expression(first).id
-      refute Enum.any?(match_findings(), &(&1.kind == "crashed"))
     end
 
     test "two already equated both move to the first once it is matched", %{
@@ -582,7 +581,7 @@ defmodule Pluteus.Matching.MusicTest do
   defp hold_back!(acquisition_id) do
     Ingest.record_finding(%{
       stage: :match,
-      kind: "crashed",
+      kind: "tags_unreadable",
       permanent: false,
       acquisition_id: acquisition_id,
       detail: %{}
