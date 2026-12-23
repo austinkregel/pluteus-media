@@ -11,7 +11,6 @@ defmodule PluteusWeb.Surfaces.Agent do
   alias PluteusWeb.Finder
   alias PluteusWeb.Members
   alias PluteusWeb.Picture
-  alias PluteusWeb.Words
 
   attr :name, :string, required: true
   attr :page, :map, required: true
@@ -65,9 +64,9 @@ defmodule PluteusWeb.Surfaces.Agent do
 
       <.holdings :for={group <- @page.groups} group={group} pictures={@pictures} order={@order} />
 
-      <.connections connections={@page.connections} kind={@page.kind} />
+      <.connections connections={@page.connections} />
 
-      <.notes notes={@page.notes} kind={@page.kind} writing={@writing} />
+      <.notes notes={@page.notes} writing={@writing} />
     </div>
     """
   end
@@ -110,20 +109,17 @@ defmodule PluteusWeb.Surfaces.Agent do
 
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span id="agent-name-from" class="text-body-sm text-on-surface-muted">
-          {if @page.names.local?,
-            do: "The name the household gave",
-            else: "Name as the files credit it"}
+          {if @page.names.local?, do: "Named by the household", else: "From the files"}
         </span>
         <.button
           :if={!@naming}
           type="button"
           id="agent-not-right"
           phx-click="name-it"
-          aria-label={"Not right? Give #{Words.isolated(@name)} the name it should have"}
           variant="subtle"
           class="shrink-0"
         >
-          Not right?
+          Rename
         </.button>
         <span :if={@page.narrowed_by} id="agent-narrowed" class="text-body-sm text-on-surface-muted">
           Narrowed to {String.downcase(kind_word(@page.kind))} by {@page.narrowed_by}
@@ -139,7 +135,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         class="flex flex-wrap items-end gap-3"
       >
         <label class="flex min-w-0 grow flex-col gap-1 text-body-sm text-on-surface-muted">
-          The name this should have
+          Name
           <input
             type="text"
             name="name"
@@ -169,7 +165,9 @@ defmodule PluteusWeb.Surfaces.Agent do
         class="flex flex-col gap-2"
       >
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span class="text-body-sm text-on-surface-muted">{card.said}</span>
+          <span id={"agent-decided-said-#{card.id}"} class="text-body-sm text-on-surface-muted">
+            {card.said}
+          </span>
           <.button
             type="button"
             id={"decide-how-#{card.id}"}
@@ -177,13 +175,11 @@ defmodule PluteusWeb.Surfaces.Agent do
             phx-value-id={card.id}
             aria-expanded={to_string(Map.has_key?(@deciding, card.id))}
             aria-controls={"deciding-#{card.id}"}
-            aria-label={
-              "Not right? Change whether #{Words.isolated(@name)} is one with the other #{card.words.noun}"
-            }
+            aria-describedby={"agent-decided-said-#{card.id}"}
             variant="subtle"
             class="shrink-0"
           >
-            Not right?
+            Change
           </.button>
         </div>
 
@@ -274,7 +270,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       looking="Searching…"
       offered="Matches"
     >
-      <:question>Which {@noun} is the same as <bdi>{@name}</bdi>?</:question>
+      <:question>Same {@noun} as <bdi>{@name}</bdi></:question>
     </Finder.finder>
     """
   end
@@ -290,7 +286,9 @@ defmodule PluteusWeb.Surfaces.Agent do
       ]}
     >
       <.icon name="state-not-yet-examined" />
-      <span class="text-center text-caption">No photograph yet examined</span>
+      <span class="text-center text-caption">
+        Picture: {Absence.words("not_yet_examined")}
+      </span>
     </div>
     """
   end
@@ -332,7 +330,7 @@ defmodule PluteusWeb.Surfaces.Agent do
               :if={@facts.unmeasured > 0}
               class="block text-body-sm font-normal text-on-surface-muted"
             >
-              and {@facts.unmeasured} not yet measured
+              {@facts.unmeasured} not yet measured
             </span>
           </dd>
           <dd :if={@facts.running_ms == 0} id="agent-running" class="text-body-md">
@@ -414,7 +412,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           {String.capitalize(@group.counted)}
         </h2>
         <span class="text-body-sm text-on-surface-muted">
-          {length(@group.holdings)}, {if @order == :oldest, do: "oldest first", else: "newest first"}
+          {if @order == :oldest, do: "Oldest first", else: "Newest first"}
         </span>
         <span class="grow"></span>
         <.button type="button" id={"#{@id}-order"} phx-click="agent-order" variant="subtle">
@@ -507,12 +505,11 @@ defmodule PluteusWeb.Surfaces.Agent do
   end
 
   attr :connections, :list, required: true
-  attr :kind, :atom, required: true
 
   defp connections(assigns) do
     ~H"""
     <section
-      :if={@connections != [] or @kind == :artist}
+      :if={@connections != []}
       id="agent-connections"
       aria-labelledby="agent-connections-heading"
       class="flex flex-col gap-4"
@@ -543,19 +540,6 @@ defmodule PluteusWeb.Surfaces.Agent do
             · {connection.others} {plural(connection.others, "other")}
           </span>
         </.link>
-        <span
-          :if={@kind == :artist}
-          id="agent-connection-groups"
-          aria-disabled="true"
-          class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-sm px-4",
-            "border-[length:var(--sys-border-width-component)] border-dashed border-border-component",
-            "text-body-sm text-on-surface-muted"
-          ]}
-        >
-          <span>Other groups held</span>
-          <span>· not narrowed to a person or group</span>
-        </span>
       </div>
     </section>
     """
@@ -570,16 +554,19 @@ defmodule PluteusWeb.Surfaces.Agent do
     do: Calendar.strftime(Date.from_iso8601!(day), "%-d %B %Y")
 
   attr :notes, :list, required: true
-  attr :kind, :atom, required: true
   attr :writing, :boolean, required: true
 
   defp notes(assigns) do
-    assigns =
-      assign(assigns, :subject, "A history of this #{String.downcase(kind_word(assigns.kind))}")
-
     ~H"""
     <section id="agent-notes" aria-labelledby="agent-notes-heading" class="flex flex-col gap-3">
-      <h2 id="agent-notes-heading" class="sr-only">What has been written about this</h2>
+      <div class={[
+        "flex items-center gap-3 pb-3",
+        "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}>
+        <h2 id="agent-notes-heading" class="text-title-md font-medium text-on-surface-strong">
+          History
+        </h2>
+      </div>
 
       <article
         :for={note <- @notes}
@@ -591,9 +578,9 @@ defmodule PluteusWeb.Surfaces.Agent do
       >
         <p class="text-body-sm text-on-surface-muted">
           <span dir="auto" class="text-on-surface-strong">
-            {note.by || "A principal with no person"}
+            {note.by || "No person"}
           </span>
-          · {Calendar.strftime(note.at, "%-d %B %Y")} · written by a person
+          · {Calendar.strftime(note.at, "%-d %B %Y")}
         </p>
         <p dir="auto" class="whitespace-pre-line text-body-md text-on-surface-strong">
           {said(note.body)}
@@ -607,22 +594,17 @@ defmodule PluteusWeb.Surfaces.Agent do
           "border-[length:var(--sys-border-width-hairline)] border-border-strong"
         ]}
       >
-        <.icon :if={@notes == []} name="state-not-yet-examined" class="text-on-surface-muted" />
-        <div class="flex grow flex-col gap-1">
-          <span class="text-title-sm font-medium text-on-surface-strong">{@subject}</span>
-          <span :if={@notes == []} class="text-body-md text-on-surface-muted">
-            {Absence.words("not_yet_examined") |> String.capitalize()}
-          </span>
-        </div>
+        <span class="grow text-body-md text-on-surface-muted">
+          {if @notes == [], do: "None"}
+        </span>
         <.button
           type="button"
           id="agent-write"
           phx-click="write-it"
-          aria-label={"Write one — #{String.downcase(@subject)}"}
           variant="strong"
           class="shrink-0"
         >
-          Write one
+          Write
         </.button>
       </div>
 
@@ -634,20 +616,18 @@ defmodule PluteusWeb.Surfaces.Agent do
         phx-submit="write"
         class="flex flex-col gap-3"
       >
-        <label class="flex flex-col gap-1 text-body-sm text-on-surface-muted">
-          {@subject}
-          <textarea
-            name="text"
-            rows="5"
-            required
-            phx-mounted={JS.focus()}
-            dir="auto"
-            class={[
-              "rounded-md bg-fill-subtle px-3 py-2 text-body-md text-on-surface-strong",
-              "border-[length:var(--sys-border-width-component)] border-border-strong"
-            ]}
-          ></textarea>
-        </label>
+        <textarea
+          name="text"
+          rows="5"
+          required
+          aria-labelledby="agent-notes-heading"
+          phx-mounted={JS.focus()}
+          dir="auto"
+          class={[
+            "rounded-md bg-fill-subtle px-3 py-2 text-body-md text-on-surface-strong",
+            "border-[length:var(--sys-border-width-component)] border-border-strong"
+          ]}
+        ></textarea>
         <div class="flex flex-wrap gap-3">
           <.button type="submit" id="agent-save-writing" variant="strong">
             Keep it
