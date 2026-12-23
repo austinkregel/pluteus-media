@@ -3,6 +3,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
 
   use PluteusWeb, :html
 
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Presentation.Geometry
   alias PluteusWeb.Absence
   alias PluteusWeb.Surfaces.Medium
@@ -80,21 +81,25 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  defp picture(%{viewed: %{picture: %{state: {:absent, state}}}} = assigns) do
-    assigns = assign(assigns, :state, state)
+  defp picture(%{viewed: %{picture: %{state: {:absent, state}}, failure: failure}} = assigns) do
+    assigns =
+      assign(assigns, state: state, happened: failure && FindingWords.of(failure).happened)
 
     ~H"""
     <div
       id="viewer-picture-absent"
       data-state={@state}
       class={[
-        "flex w-full items-center justify-center gap-2 rounded-md p-10",
+        "flex w-full flex-col items-center justify-center gap-2 rounded-md p-10",
         "border-[length:var(--sys-border-width-component)] border-border-strong",
         "bg-surface-raised text-body-md text-on-surface-muted"
       ]}
       style={@reserved && "aspect-ratio: #{@reserved}"}
     >
-      <.icon name={Absence.glyph(@state)} /> Picture: {Absence.words(@state)}
+      <span class="flex items-center gap-2">
+        <.icon name={Absence.glyph(@state)} /> Picture: {Absence.words(@state)}
+      </span>
+      <span :if={@happened} id="viewer-picture-why">{@happened}</span>
     </div>
     """
   end
@@ -224,7 +229,7 @@ defmodule PluteusWeb.Surfaces.Viewer do
     """
   end
 
-  defp who_said(:automatic), do: "Matched from the photograph's own location"
+  defp who_said(:automatic), do: "Matched automatically"
   defp who_said(:local), do: "Confirmed by the household"
 
   defp reserved(nil, category), do: Geometry.reserve(nil, category)
