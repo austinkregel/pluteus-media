@@ -145,33 +145,11 @@ defmodule PluteusWeb.Surfaces.Reader do
   end
 
   defp text(%{reading: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
-    assigns =
-      assign(assigns,
-        said: FindingWords.of(why),
-        facts: FindingFacts.facts(why),
-        at: "#{~p"/findings"}#group-#{why.stage}-#{why.kind}"
-      )
+    assigns = assign(assigns, :why, why)
 
     ~H"""
     <div class="flex max-w-measure flex-1 flex-col items-start gap-2 px-4 py-8 sm:px-6">
-      <p id="reader-absence" class="text-body-md text-on-surface-strong">{@said.title}</p>
-      <p id="reader-absence-why" class="text-body-md text-on-surface-muted">{@said.happened}</p>
-      <dl :if={@facts != []} id="reader-absence-facts" class="flex flex-col gap-0.5">
-        <div :for={{label, value} <- @facts} class="flex gap-2">
-          <dt class="shrink-0 text-caption text-on-surface-muted">{label}</dt>
-          <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
-            {value}
-          </dd>
-        </div>
-      </dl>
-      <.link
-        :if={@said.remedy}
-        id="reader-absence-remedy"
-        navigate={@at}
-        class="text-body-sm text-on-surface-strong underline decoration-border-strong underline-offset-4"
-      >
-        {@said.remedy}
-      </.link>
+      <.failure id="reader-absence" why={@why} />
     </div>
     """
   end
@@ -191,6 +169,40 @@ defmodule PluteusWeb.Surfaces.Reader do
         {page(@reading, @division)}
       </article>
     </div>
+    """
+  end
+
+  @doc "The finding a text was not read under: its title, what happened, its facts and its remedy."
+  attr :id, :string, required: true
+  attr :why, Finding, required: true
+
+  def failure(assigns) do
+    assigns =
+      assign(assigns,
+        said: FindingWords.of(assigns.why),
+        facts: FindingFacts.facts(assigns.why),
+        at: "#{~p"/findings"}#group-#{assigns.why.stage}-#{assigns.why.kind}"
+      )
+
+    ~H"""
+    <p id={@id} class="text-body-md text-on-surface-strong">{@said.title}</p>
+    <p id={"#{@id}-why"} class="text-body-md text-on-surface-muted">{@said.happened}</p>
+    <dl :if={@facts != []} id={"#{@id}-facts"} class="flex flex-col gap-0.5">
+      <div :for={{label, value} <- @facts} class="flex gap-2">
+        <dt class="shrink-0 text-caption text-on-surface-muted">{label}</dt>
+        <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
+          {value}
+        </dd>
+      </div>
+    </dl>
+    <.link
+      :if={@said.remedy}
+      id={"#{@id}-remedy"}
+      navigate={@at}
+      class="text-body-sm text-on-surface-strong underline decoration-border-strong underline-offset-4"
+    >
+      {@said.remedy}
+    </.link>
     """
   end
 
@@ -227,7 +239,7 @@ defmodule PluteusWeb.Surfaces.Reader do
           <span>Previous page</span>
         </.button>
 
-        <label for="reader-at" class="sr-only">Position in the publication</label>
+        <label for="reader-at" class="sr-only">Position</label>
         <input
           type="range"
           id="reader-at"
