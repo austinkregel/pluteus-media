@@ -135,14 +135,6 @@ defmodule PluteusWeb.Surfaces.Song do
           />
           <.performer page={@page} />
           <.held_as :if={@page.held_as} held_as={@page.held_as} />
-
-          <p class={[
-            "mt-2 flex items-center gap-3 rounded-md bg-fill-subtle p-4 text-body-sm text-on-surface-muted",
-            "border-[length:var(--sys-border-width-component)] border-border-component"
-          ]}>
-            <.icon name="hero-information-circle-mini" class="shrink-0" />
-            Kind and sameness · visible to everyone in the household
-          </p>
         </div>
       </div>
     </div>
@@ -292,12 +284,9 @@ defmodule PluteusWeb.Surfaces.Song do
   defp versions(assigns) do
     ~H"""
     <section id="song-versions" aria-labelledby="song-which" class="flex min-w-0 flex-col gap-2">
-      <div class="flex flex-col gap-0.5">
-        <h2 id="song-which" class="text-title-md font-medium text-on-surface-strong">
-          Plays for you
-        </h2>
-        <p class="text-body-sm text-on-surface-muted">Yours alone</p>
-      </div>
+      <h2 id="song-which" class="text-title-md font-medium text-on-surface-strong">
+        Plays for you
+      </h2>
 
       <form id="song-choosing" phx-change="song-choose">
         <fieldset aria-labelledby="song-which" class="flex min-w-0 flex-col gap-1">
