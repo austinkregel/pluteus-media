@@ -132,16 +132,19 @@ defmodule PluteusWeb.EntityLive do
     unit = selector && unit(selector)
     extent = extent(res, unit)
     members = members(res, socket.assigns.principal_id, profile)
+    action = action(res, socket.assigns.principal_id, profile)
+    category = category(res)
 
     {:noreply,
      socket
      |> assign(:res, res)
      |> assign(:representation, representation)
      |> assign(:annotations, annotations(res, profile))
-     |> assign(:action, action(res, socket.assigns.principal_id, profile))
+     |> assign(:action, action)
+     |> assign(:why, why(action, members, members_word(res), category))
      |> assign(:surface_at, surface_at(res))
      |> assign(:noun, ComposedName.noun(res.kind))
-     |> assign(:category, category(res))
+     |> assign(:category, category)
      |> assign(:addresses, addresses(representation, profile))
      |> assign(:medium, medium(res))
      |> assign(:agent_page, agent_page(res, socket.assigns.principal_id, profile))
@@ -893,7 +896,7 @@ defmodule PluteusWeb.EntityLive do
               id="entity-primary-action"
               type="button"
               disabled
-              aria-describedby="entity-action-why"
+              aria-describedby={@why && "entity-action-why"}
               variant="strong"
             >
               {verb(@category)}
@@ -910,11 +913,11 @@ defmodule PluteusWeb.EntityLive do
           </div>
 
           <p
-            :if={!@surface_at and !@carry_on}
+            :if={!@surface_at and !@carry_on and @why}
             id="entity-action-why"
             class="mt-2 text-body-sm text-on-surface-muted"
           >
-            {why(@action, @members_word, @category)}
+            {@why}
           </p>
 
           <p
@@ -1223,10 +1226,12 @@ defmodule PluteusWeb.EntityLive do
   defp attribution(nil), do: "No person"
   defp attribution(nomen), do: "by #{Words.isolated(nomen.nomen_string)}"
 
-  defp why(_action, word, _category) when is_binary(word), do: "No #{word} held"
-  defp why(%{digital_item: nil}, nil, _category), do: "No file"
-  defp why(%{}, nil, nil), do: "No kind recorded"
-  defp why(%{}, nil, _category), do: "No player"
+  defp why(nil, _members, _word, _category), do: nil
+  defp why(_action, [_counted | _rest], word, _category) when is_binary(word), do: nil
+  defp why(_action, [], word, _category) when is_binary(word), do: "No #{word} held"
+  defp why(%{digital_item: nil}, _members, nil, _category), do: "No file"
+  defp why(%{}, _members, nil, nil), do: "No kind recorded"
+  defp why(%{}, _members, nil, _category), do: "No player"
 
   defp verb(nil), do: "Open"
   defp verb(category), do: if(Surfaces.plays?(category), do: "Play", else: "Open")
