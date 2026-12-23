@@ -1,16 +1,10 @@
 defmodule Pluteus.Repo.Migrations.CreateAuthorization do
   use Ecto.Migration
 
-  # spec-06 §6.1. The permissions each role carries are normative, so a role
-  # arrives with a release and the set is closed here.
   @roles ~w(system administrator member guest)
 
   @agent_kinds ~w(person collective_agent)
 
-  # Every table holding catalog content, with the columns that identify a row
-  # in the write record. Principals, events, integrity records and the job
-  # queue are not catalog writes and carry their own attribution where they
-  # need one.
   @catalog %{
     "res" => ~w(id),
     "nomens" => ~w(id),
@@ -34,20 +28,15 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
   def change do
     create constraint(:principals, :role_must_be_known, check: in_list("role", @roles))
 
-    # The deployment acting on itself is one principal, not several.
     create unique_index(:principals, [:role],
              where: "role = 'system'",
              name: :principals_one_system_index
            )
 
-    # Removal from the trust boundary. The principal stays, so its events and
-    # the catalog writes it made stay attributable.
     alter table(:principals) do
       add :retired_at, :utc_datetime_usec
     end
 
-    # spec-06 §6.1: the System principal is never reached through §3's
-    # authentication path, which is what having no identity mapping means.
     execute(
       """
       CREATE FUNCTION system_has_no_identity() RETURNS trigger AS $$
@@ -72,9 +61,6 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
       "DROP TRIGGER system_has_no_identity ON principal_identities"
     )
 
-    # spec-06 §5. The household as trust boundary: one row, no name. Its one
-    # link is to the collective agent the household is in the catalog, whose
-    # nomens are the household's name.
     create table(:trust_boundary, primary_key: false) do
       add :singleton, :boolean, primary_key: true
       add :collective_agent_kind, :string
@@ -104,8 +90,6 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
              check: "collective_agent_kind IS NULL OR collective_agent_kind = 'collective_agent'"
            )
 
-    # spec-06 §4. A device is bound to whoever authenticated it and is never an
-    # identity of its own.
     create table(:devices, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing), null: false
@@ -123,8 +107,6 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
              check: "(revoked_at IS NULL) = (revoked_by IS NULL)"
            )
 
-    # spec-06 §6.1: what a guest may read. One res per grant; whether grants
-    # also come per collection or bounded in time is spec-06's open question.
     create table(:guest_grants, primary_key: false) do
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing),
         primary_key: true
@@ -136,8 +118,6 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
       timestamps(type: :utc_datetime_usec)
     end
 
-    # spec-06 §6.6. Who did what to whom and when, and whether it worked. The table
-    # has no column that could carry what anyone consumed.
     create table(:audit_records, primary_key: false) do
       add :id, :uuid, primary_key: true
       add :actor_id, references(:principals, type: :uuid, on_delete: :nothing), null: false
@@ -161,7 +141,6 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
              check: "(outcome = 'failed') = (reason IS NOT NULL)"
            )
 
-    # LRM-R5, WORK was created by AGENT, many to many.
     create table(:work_creators, primary_key: false) do
       add :work_id, references(:works, type: :uuid, on_delete: :nothing), null: false
       add :agent_kind, :string, null: false
@@ -187,8 +166,6 @@ defmodule Pluteus.Repo.Migrations.CreateAuthorization do
              check: in_list("agent_kind", @agent_kinds)
            )
 
-    # spec-06 §6.2: every catalog write records the acting principal. The actor is set for
-    # the transaction as `pluteus.actor`. A write with no actor, or by a guest, is refused.
     create table(:catalog_writes) do
       add :principal_id, references(:principals, type: :uuid, on_delete: :nothing), null: false
       add :table_name, :string, null: false
