@@ -108,7 +108,6 @@
     "text": "Text frame"
   },
   "detail": [
-    {"keys": ["exception"], "label": "Error", "as": "exception"},
     {"keys": ["command"], "label": "Tool"},
     {"keys": ["tool"], "label": "Tool"},
     {"keys": ["status"], "label": "Exit status"},
@@ -254,11 +253,6 @@
       "title": "Unreadable description in archive",
       "happened": "Not taken in",
       "remedy": {"examine": "replaced", "identify": "identified"}
-    },
-    "crashed": {
-      "title": "Crashed",
-      "happened": "Item held back",
-      "remedy": "cleared"
     },
     "cue_track_without_length": {
       "title": "Track without length",
