@@ -77,6 +77,21 @@ defmodule Pluteus.Ingest.PlacementTest do
       assert ["IMG_0001.png"] = names(asset.id)
     end
 
+    test "a video whose container states an empty title is named for its file", %{inbox: inbox} do
+      drop!(inbox, "home video/birthday.mkv", media!(:ffv1))
+      [id] = inbox |> acquire_settled!(@t0) |> acquired()
+
+      identified = Ingest.get_acquisition!(id)
+      probe = put_in(identified.probe, ["format", "tags"], %{"title" => "", "ENCODER" => "x"})
+      identified |> Ecto.Changeset.change(probe: probe) |> Repo.update!()
+
+      place_all!(inbox)
+      placed = Ingest.get_acquisition!(id)
+
+      assert %Acquisition{state: :placed} = placed
+      assert names(work_of(placed)) == ["birthday"]
+    end
+
     test "the asset is verified at the interval configured for its broad class",
          %{inbox: inbox} do
       [photo] = ingest!(inbox, %{"photos/holiday/IMG_0001.png" => media!(:png)})
