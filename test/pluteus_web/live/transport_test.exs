@@ -252,7 +252,7 @@ defmodule PluteusWeb.TransportTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
 
-      live |> element(~s|button[aria-label^="Remove the facet"]|) |> render_click()
+      live |> element("button#narrowed-category-album") |> render_click()
       assert_patch(live, "/everything")
     end
 
@@ -321,7 +321,7 @@ defmodule PluteusWeb.TransportTest do
       {:ok, live, _html} = live(conn, ~p"/everything?category=album")
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
-      assert has_element?(player(live), ~s|label[for="transport-position"]|, "Position in this ")
+      assert has_element?(player(live), ~s|label[for="transport-position"]|, "Position")
     end
 
     test "spec-01 §8.4 a holding carried by its own file states its recorded length", %{
@@ -438,14 +438,14 @@ defmodule PluteusWeb.TransportTest do
 
       assert has_element?(
                player(live),
-               ~s|#transport-queue-toggle[aria-label="The queue, 2 entries"]|
+               ~s|#transport-queue-toggle[aria-label="Queue, 2 entries"]|
              )
 
       live |> element(~s|button[phx-value-res="#{recording}"]|) |> render_click()
 
       assert has_element?(
                player(live),
-               ~s|#transport-queue-toggle[aria-label="The queue, 1 entry"]|
+               ~s|#transport-queue-toggle[aria-label="Queue, 1 entry"]|
              )
     end
 
