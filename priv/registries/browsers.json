@@ -1,0 +1,47 @@
+{
+  "client_hint_brands": [
+    {"brand": "Microsoft Edge", "name": "Edge"},
+    {"brand": "Opera", "name": "Opera"},
+    {"brand": "Google Chrome", "name": "Chrome"},
+    {"brand": "Chromium", "name": "Chromium"}
+  ],
+
+  "user_agent_browsers": [
+    {"token": "Edg/", "name": "Edge"},
+    {"token": "EdgA/", "name": "Edge"},
+    {"token": "EdgiOS/", "name": "Edge"},
+    {"token": "OPR/", "name": "Opera"},
+    {"token": "Firefox/", "name": "Firefox"},
+    {"token": "FxiOS/", "name": "Firefox"},
+    {"token": "Chromium/", "name": "Chromium"},
+    {"token": "CriOS/", "name": "Chrome"},
+    {"token": "Chrome/", "name": "Chrome"},
+    {"token": "Safari/", "name": "Safari"}
+  ],
+
+  "client_hint_platforms": {
+    "Android": "Android",
+    "Chrome OS": "ChromeOS",
+    "Chromium OS": "ChromeOS",
+    "iOS": "iOS",
+    "Linux": "Linux",
+    "macOS": "macOS",
+    "Windows": "Windows"
+  },
+
+  "user_agent_systems": [
+    {"token": "Android", "name": "Android"},
+    {"token": "CrOS", "name": "ChromeOS"},
+    {"token": "iPhone", "name": "iOS"},
+    {"token": "iPad", "name": "iPadOS"},
+    {"token": "Windows", "name": "Windows"},
+    {"token": "Macintosh", "name": "macOS"},
+    {"token": "Linux", "name": "Linux"}
+  ],
+
+  "play_refusals": {
+    "NotAllowedError": "Autoplay blocked",
+    "NotSupportedError": "Format not supported",
+    "AbortError": "Interrupted"
+  }
+}
