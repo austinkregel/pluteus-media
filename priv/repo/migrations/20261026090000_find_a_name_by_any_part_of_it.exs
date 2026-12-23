@@ -1,10 +1,6 @@
 defmodule Pluteus.Repo.Migrations.FindANameByAnyPartOfIt do
   use Ecto.Migration
 
-  # [spec-10] §9.5's search matches a term anywhere in any nomen, which a b-tree cannot
-  # answer: a pattern opening with a wildcard has no prefix to descend by, so every search
-  # would read every name the catalogue holds. A trigram index answers containment, and
-  # case-insensitively, which is the match the search makes.
   def up do
     execute "CREATE EXTENSION IF NOT EXISTS pg_trgm"
 
