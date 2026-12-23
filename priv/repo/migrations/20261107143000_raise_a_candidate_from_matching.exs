@@ -1,14 +1,6 @@
 defmodule Pluteus.Repo.Migrations.RaiseACandidateFromMatching do
   use Ecto.Migration
 
-  # spec-05 §8.5: everything resting on a resemblance is raised as a candidate through
-  # spec-03 §8.3's mechanism — a pair, a proposed decision, the source, the evidence, and
-  # the source's own score where it gave one — and a candidate matching raised and one a
-  # member proposed appear in one place.
-  #
-  # A candidate from matching proposes what deciding it would write, names its source,
-  # and points at the match record holding the evidence. Accepting a place of capture is
-  # deciding the pair as the proposal says; rejecting it is deciding it distinct.
   @signals ~w(digest perceptual external_identifier member)
   @decisions ~w(same_holding same_manifestation same_expression same_work distinct)
 
@@ -32,8 +24,6 @@ defmodule Pluteus.Repo.Migrations.RaiseACandidateFromMatching do
                  "(proposed IS NOT NULL AND source IS NOT NULL AND match_record_id IS NOT NULL)"
            )
 
-    # A proposal is decided as proposed or as distinct, and nothing else; a pair nothing
-    # proposed is decided at a level of sameness.
     create constraint(:duplicate_candidates, :a_proposal_is_decided_as_proposed,
              check:
                "decision IS NULL " <>
