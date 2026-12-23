@@ -9,16 +9,16 @@ defmodule Pluteus.Presentation.Cues do
 
   @unstyled %{italic: false, underline: false, align: 2, size: 18.0, left: 0.0, right: 0.0}
 
-  @doc "The script as a WebVTT file and the number of cues in it, or what could not be read."
+  @doc "The script as a WebVTT file and the number of cues in it, or the fields of what could not be read."
   @spec webvtt(String.t()) ::
-          {:ok, %{text: String.t(), cues: non_neg_integer()}} | {:error, String.t()}
+          {:ok, %{text: String.t(), cues: non_neg_integer()}} | {:error, %{String.t() => term()}}
   def webvtt(script) do
     read = read(script)
 
     cues =
       read.events
       |> Enum.reverse()
-      |> Enum.map(&cue(&1, read))
+      |> Enum.map(fn {number, event} -> at_line(number, fn -> cue(event, read) end) end)
       |> Enum.reject(&(&1.lines == [] or &1.to <= &1.from))
       |> lettered(read.picture)
       |> Enum.sort_by(& &1.from)
@@ -36,30 +36,44 @@ defmodule Pluteus.Presentation.Cues do
     script
     |> String.trim_leading("﻿")
     |> String.split(["\r\n", "\n", "\r"])
+    |> Enum.with_index(1)
     |> Enum.reduce(
       %{section: nil, format: [], width: nil, height: nil, styles: %{}, events: []},
-      &line/2
+      fn {line, number}, read -> at_line(number, fn -> line(line, number, read) end) end
     )
     |> then(&Map.put(&1, :picture, picture(&1.width, &1.height)))
   end
 
-  defp line("[" <> _ = heading, read),
+  defp at_line(number, read) do
+    read.()
+  catch
+    {:unreadable, what} -> unreadable(Map.put(what, "line", number))
+  end
+
+  defp line("[" <> _ = heading, _number, read),
     do: %{read | section: heading |> String.trim() |> String.downcase(), format: []}
 
-  defp line(line, read) do
+  defp line(line, number, read) do
     case String.split(line, ":", parts: 2) do
-      [key, value] -> entry(read.section, String.trim(key), String.trim_leading(value), read)
-      _no_key -> read
+      [key, value] ->
+        entry(read.section, String.trim(key), String.trim_leading(value), number, read)
+
+      _no_key ->
+        read
     end
   end
 
-  defp entry("[script info]", "PlayResX", value, read), do: %{read | width: extent(value)}
-  defp entry("[script info]", "PlayResY", value, read), do: %{read | height: extent(value)}
+  defp entry("[script info]", "PlayResX", value, _number, read),
+    do: %{read | width: extent(value)}
 
-  defp entry(_section, "Format", value, read),
+  defp entry("[script info]", "PlayResY", value, _number, read),
+    do: %{read | height: extent(value)}
+
+  defp entry(_section, "Format", value, _number, read),
     do: %{read | format: value |> String.split(",") |> Enum.map(&String.trim/1)}
 
-  defp entry(section, "Style", value, read) when section in ["[v4 styles]", "[v4+ styles]"] do
+  defp entry(section, "Style", value, _number, read)
+       when section in ["[v4 styles]", "[v4+ styles]"] do
     fields = fields(read.format, value)
 
     style = %{
@@ -74,29 +88,29 @@ defmodule Pluteus.Presentation.Cues do
     put_in(read.styles[unstarred(fields["Name"])], style)
   end
 
-  defp entry("[events]", "Dialogue", value, read),
-    do: %{read | events: [fields(read.format, value) | read.events]}
+  defp entry("[events]", "Dialogue", value, number, read),
+    do: %{read | events: [{number, fields(read.format, value)} | read.events]}
 
-  defp entry(_section, _key, _value, read), do: read
+  defp entry(_section, _key, _value, _number, read), do: read
 
-  defp fields([], value), do: unreadable("no Format line before: #{value}")
+  defp fields([], _value), do: unreadable(%{"missing" => "format"})
 
   defp fields(format, value),
     do: format |> Enum.zip(String.split(value, ",", parts: length(format))) |> Map.new()
 
-  defp unstarred(nil), do: unreadable("a line with no style name")
+  defp unstarred(nil), do: unreadable(%{"missing" => "style"})
   defp unstarred(name), do: name |> String.trim() |> String.trim_leading("*")
 
   defp set?(value), do: value != nil and String.trim(value) not in ["0", ""]
 
   defp alignment("[v4 styles]", legacy), do: numpad(legacy)
   defp alignment("[v4+ styles]", align) when align in 1..9, do: align
-  defp alignment(_section, align), do: unreadable("alignment #{align}")
+  defp alignment(_section, align), do: unreadable(%{"alignment" => align})
 
   defp numpad(legacy) when legacy in 1..3, do: legacy
   defp numpad(legacy) when legacy in 5..7, do: legacy + 2
   defp numpad(legacy) when legacy in 9..11, do: legacy - 5
-  defp numpad(legacy), do: unreadable("alignment #{legacy}")
+  defp numpad(legacy), do: unreadable(%{"alignment" => legacy})
 
   defp picture(nil, nil), do: @picture
   defp picture(width, nil), do: {width, width * 3 / 4}
@@ -107,29 +121,29 @@ defmodule Pluteus.Presentation.Cues do
     case whole(value) do
       0 -> nil
       extent when extent > 0 -> extent
-      extent -> unreadable("a picture #{extent} across")
+      extent -> unreadable(%{"picture_size" => extent})
     end
   end
 
   defp whole(value), do: value |> number() |> trunc()
 
-  defp number(nil), do: unreadable("a line with a number missing")
+  defp number(nil), do: unreadable(%{"missing" => "number"})
 
   defp number(value) do
     case value |> String.trim() |> Float.parse() do
       {number, _rest} -> number
-      :error -> unreadable("#{inspect(value)} where a number should be")
+      :error -> unreadable(%{"not_a_number" => value})
     end
   end
 
-  @spec unreadable(String.t()) :: no_return()
+  @spec unreadable(%{String.t() => term()}) :: no_return()
   defp unreadable(what), do: throw({:unreadable, what})
 
   defp cue(event, read) do
     style = styled(read.styles, event["Style"])
 
     said =
-      said(event["Text"] || unreadable("a line with no text field"), %{
+      said(event["Text"] || unreadable(%{"missing" => "text"}), %{
         style: style,
         styles: read.styles,
         italic: style.italic,
@@ -188,14 +202,16 @@ defmodule Pluteus.Presentation.Cues do
     if own == 0, do: style, else: own
   end
 
+  defp clocked(nil), do: unreadable(%{"missing" => "time"})
+
   defp clocked(time) do
-    case Regex.run(~r/^\s*(\d+):(\d+):(\d+(?:\.\d+)?)\s*$/, time || "", capture: :all_but_first) do
+    case Regex.run(~r/^\s*(\d+):(\d+):(\d+(?:\.\d+)?)\s*$/, time, capture: :all_but_first) do
       [hours, minutes, seconds] ->
         (String.to_integer(hours) * 3_600 + String.to_integer(minutes) * 60) * 1_000 +
           round(number(seconds) * 1_000)
 
       nil ->
-        unreadable("#{inspect(time)} where a time should be")
+        unreadable(%{"not_a_time" => time})
     end
   end
 
