@@ -26,8 +26,12 @@ defmodule PluteusWeb.NoticesLiveTest do
 
       for notice <- PluteusWeb.Notices.all() do
         assert html =~ notice.name
-        assert html =~ notice.vendored
+        assert html =~ notice.source
       end
+
+      refute html =~ "priv/"
+      refute html =~ "assets/vendor"
+      assert html =~ "No licence stated"
     end
   end
 
