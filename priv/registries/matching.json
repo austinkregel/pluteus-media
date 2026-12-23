@@ -82,9 +82,9 @@
         "musicbrainz_track",
         "isrc"
       ],
-      "terms": "The core data is CC0. The cover art, edit, editor, derived and statistics dumps, and the replication packets, are CC BY-NC-SA 3.0 and are not held.",
+      "terms": "Core data CC0 · cover art, edit, editor, derived and statistics dumps and replication packets CC BY-NC-SA 3.0, not held",
       "attribution": {
-        "what": "Which recording, track, release, release group and work a piece of music is, and which release a ripped disc is, read from the household's own copy.",
+        "what": "Recordings, tracks, releases, release groups, works and disc IDs",
         "link": "https://musicbrainz.org/",
         "licence": "CC0 1.0 Universal",
         "licence_link": "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -143,7 +143,7 @@
     },
     "wikidata": {
       "answers": ["wikidata"],
-      "terms": "Structured data CC0.",
+      "terms": "Structured data CC0",
       "acquisition": "fetched",
       "extract": true,
       "advances": true
@@ -151,9 +151,9 @@
     "open_library": {
       "name": "Open Library",
       "answers": ["openlibrary_work", "openlibrary_edition", "isbn"],
-      "terms": "The Internet Archive asserts no new rights over the data; some contributions may carry rights of their own.",
+      "terms": "No new rights asserted by the Internet Archive · some contributions carry rights of their own",
       "attribution": {
-        "what": "Which edition and which work a book is, from the ISBN it carries, read from the household's own copy.",
+        "what": "Editions and works, by ISBN",
         "link": "https://openlibrary.org/",
         "licence": "No new rights asserted by the Internet Archive",
         "licence_link": "https://openlibrary.org/developers/licensing"
@@ -181,9 +181,9 @@
     "geonames": {
       "name": "GeoNames",
       "answers": ["geonames"],
-      "terms": "CC BY 4.0, which obliges attribution.",
+      "terms": "CC BY 4.0 · attribution required",
       "attribution": {
-        "what": "Where a photograph was taken: the places, divisions and countries a position is answered with, read from the household's own copy.",
+        "what": "Places, divisions and countries",
         "link": "https://www.geonames.org/",
         "licence": "Creative Commons Attribution 4.0 International",
         "licence_link": "https://creativecommons.org/licenses/by/4.0/"
@@ -208,9 +208,9 @@
     "imdb": {
       "name": "IMDb",
       "answers": ["imdb_title"],
-      "terms": "Personal and non-commercial use only, and the source acknowledged with the statement the publisher gives.",
+      "terms": "Personal and non-commercial use only · source acknowledged with the publisher's statement",
       "attribution": {
-        "what": "Which series and which episode a holding is, from the identifier its match file states, read from the household's own copy.",
+        "what": "Series and episodes",
         "link": "https://www.imdb.com/",
         "licence": "Personal and non-commercial use",
         "licence_link": "https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX",
@@ -233,19 +233,19 @@
     },
     "grand_comics_database": {
       "answers": ["gcd_series", "gcd_issue"],
-      "terms": "CC BY-SA 4.0, which obliges attribution and binds anything redistributed to the same licence.",
+      "terms": "CC BY-SA 4.0 · attribution required · redistribution under the same licence",
       "acquisition": "dropped",
       "advances": true
     },
     "no_intro": {
       "answers": ["no_intro_entry"],
-      "terms": "Per project.",
+      "terms": "Per project",
       "acquisition": "dropped",
       "advances": true
     },
     "redump": {
       "answers": ["redump_entry"],
-      "terms": "Per project.",
+      "terms": "Per project",
       "acquisition": "dropped",
       "advances": true
     }
