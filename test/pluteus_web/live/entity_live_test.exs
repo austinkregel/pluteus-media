@@ -85,7 +85,7 @@ defmodule PluteusWeb.EntityLiveTest do
   end
 
   describe "§8.4 band 2. The primary action is said by what the holding is" do
-    test "a release's page offers Play, leading to where it plays", %{conn: conn, album: album} do
+    test "a release's page offers Play, leading to its player", %{conn: conn, album: album} do
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{album}")
 
       assert has_element?(live, ~s|#entity-primary-action[href="/works/#{album}/play"]|, "Play")
