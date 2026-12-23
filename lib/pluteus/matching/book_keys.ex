@@ -7,6 +7,7 @@ defmodule Pluteus.Matching.BookKeys do
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Place
   alias Pluteus.Isbn
   alias Pluteus.Matching.Registry
@@ -73,7 +74,7 @@ defmodule Pluteus.Matching.BookKeys do
     bytes = Storage.leading(location, @package_ceiling + 1)
 
     if byte_size(bytes) > @package_ceiling do
-      {:error, unreadable({:too_long, name, @package_ceiling})}
+      {:error, {"package_unreadable", %{"entry" => name, "larger_than" => @package_ceiling}}}
     else
       case Publication.package_identifiers(bytes, name) do
         {:ok, identifiers} -> {:ok, identifiers}
@@ -83,7 +84,7 @@ defmodule Pluteus.Matching.BookKeys do
     end
   end
 
-  defp unreadable(refusal), do: {"package_unreadable", %{"unreadable" => inspect(refusal)}}
+  defp unreadable(refusal), do: {"package_unreadable", FindingWords.cause(refusal)}
 
   defp claims?(%{value: value, scheme: scheme, types: types}, keys) do
     named?(scheme, keys.schemes) or
