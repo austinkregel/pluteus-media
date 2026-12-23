@@ -345,6 +345,7 @@ defmodule Pluteus.Presentation.Text do
   end
 
   defp run(command, args) do
+    System.find_executable(command) || raise "#{command} is not on the PATH"
     said = Path.join(System.tmp_dir!(), "#{command}-#{System.unique_integer([:positive])}.said")
     env = [{"OMP_THREAD_LIMIT", "2"}, {"SAID", said}]
 
