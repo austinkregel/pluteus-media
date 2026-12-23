@@ -1,8 +1,6 @@
 defmodule Pluteus.Repo.Migrations.HoldHowSongsSound do
   use Ecto.Migration
 
-  # spec-09 §10.2. An index holds one tool's measures at one version, so its key is that
-  # version, and a vector belongs to one index.
   def change do
     execute "CREATE EXTENSION IF NOT EXISTS vector", "DROP EXTENSION vector"
 
@@ -13,8 +11,6 @@ defmodule Pluteus.Repo.Migrations.HoldHowSongsSound do
       add :spread, {:array, :float}, null: false
       add :songs, :integer, null: false
 
-      # What the index was built from: which measures, of how many songs, and when the
-      # latest of them was taken.
       add :layout, {:array, :map}, null: false
       add :measured, :integer, null: false
       add :latest_at, :utc_datetime_usec, null: false
