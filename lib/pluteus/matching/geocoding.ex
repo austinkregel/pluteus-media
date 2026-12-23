@@ -17,6 +17,7 @@ defmodule Pluteus.Matching.Geocoding do
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Matching.Keyed
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.PlaceKey
@@ -92,7 +93,7 @@ defmodule Pluteus.Matching.Geocoding do
           kind: "position_unreadable",
           permanent: true,
           acquisition_id: holding.asset_id,
-          detail: %{"unreadable" => inspect(unreadable)}
+          detail: FindingWords.cause(unreadable)
         })
 
         :unreadable
