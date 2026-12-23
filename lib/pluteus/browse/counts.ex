@@ -36,5 +36,5 @@ defmodule Pluteus.Browse.Counts do
     end)
   end
 
-  defp inert("language"), do: "No language recorded"
+  defp inert("language"), do: "None recorded"
 end
