@@ -55,13 +55,30 @@ defmodule PluteusWeb.TransportTest do
       live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
 
       render_hook(element(player(live), "#transport"), "transport-refused", %{
+        "cause" => "NotAllowedError",
         "why" => "NotAllowedError: play() can only be initiated by a user gesture"
+      })
+
+      assert has_element?(player(live), ~s|[role="alert"]|, "Autoplay blocked")
+      refute render(player(live)) =~ "NotAllowedError"
+    end
+
+    test "a refusal the browser names in no listed way is said as the browser said it",
+         %{conn: conn} do
+      %{release: release} = a_release(conn)
+
+      {:ok, live, _html} = live(conn, ~p"/everything?category=album")
+      live |> element(~s|button[phx-value-res="#{release}"]|) |> render_click()
+
+      render_hook(element(player(live), "#transport"), "transport-refused", %{
+        "cause" => "SecurityError",
+        "why" => "SecurityError: The operation is insecure."
       })
 
       assert has_element?(
                player(live),
                ~s|[role="alert"]|,
-               "Not started · NotAllowedError"
+               "Not started · SecurityError: The operation is insecure."
              )
     end
 
