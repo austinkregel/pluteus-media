@@ -20,9 +20,11 @@ defmodule Pluteus.Surfaces.RecordingKindsTest do
       end
 
       assert one == String.downcase(one), "#{value} is said as #{one} mid-sentence"
+      refute one =~ ~r/^(a|an|the) /, "#{value} is said as #{one}, with an article"
+      refute String.ends_with?(described, "."), "#{value} is described as #{described}"
     end
 
-    assert Surfaces.recording_kind("demo").one == "a demo"
+    assert Surfaces.recording_kind("demo").one == "demo"
     assert Surfaces.unsaid_kind() == "Not said"
   end
 
