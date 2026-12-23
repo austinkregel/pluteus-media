@@ -42,10 +42,10 @@ defmodule PluteusWeb.SameTrackTest do
       live |> form("#same-track-form", %{"typed" => "Iron"}) |> render_change()
 
       assert has_element?(live, "#same-track-offer-#{other_track}", "Iron Fist (live)")
-      assert has_element?(live, "#same-track-offer-#{other_track}-said", "A file on its own")
+      assert has_element?(live, "#same-track-offer-#{other_track}-said", "Not on an album")
       refute has_element?(live, "#same-track-offer-#{track}")
-      assert has_element?(live, "#same-track-found", "One track")
-      assert has_element?(live, "#shell-announcement", "One track")
+      assert has_element?(live, "#same-track-found", "1 track")
+      assert has_element?(live, "#shell-announcement", "1 track")
     end
 
     test "choosing one raises the pair between the two tracks and opens it on Findings",
