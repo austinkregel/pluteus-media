@@ -1,10 +1,6 @@
 defmodule Pluteus.Corpus.Repo.Migrations.HoldTheGeonamesCountries do
   use Ecto.Migration
 
-  # The publisher's countryInfo, column for column. It is the one place GeoNames names
-  # every country a place's country code can stand for, with that country's geonameid:
-  # the gazetteer's own country rows miss territories such as American Samoa and Aruba,
-  # which countryInfo lists.
   def change do
     create table(:countries, prefix: "geonames", primary_key: false) do
       add :iso, :text, primary_key: true
