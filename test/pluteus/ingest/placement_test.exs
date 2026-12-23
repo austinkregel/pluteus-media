@@ -215,6 +215,63 @@ defmodule Pluteus.Ingest.PlacementTest do
 
       refute is_nil(cleared)
     end
+
+    test "a stored acquisition taken from the inbox is identified with a category and placed",
+         %{inbox: inbox} do
+      drop!(inbox, "chopin/prelude.mp3", media!(:mp3, tags: album("Preludes", 7)))
+      [id] = inbox |> acquire_settled!(@t0) |> acquired()
+
+      {1, _} =
+        Repo.update_all(from(a in Acquisition, where: a.id == ^id),
+          set: [state: :stored, category: nil]
+        )
+
+      assert [{^id, :identified}] = Ingest.identify_due(inbox)
+
+      assert %Acquisition{state: :identified, category: "music_recording"} =
+               Ingest.get_acquisition!(id)
+
+      place_all!(inbox)
+      assert %Acquisition{state: :placed} = Ingest.get_acquisition!(id)
+    end
+
+    test "a stored acquisition nothing states anything about is a finding of the identify stage",
+         %{inbox: inbox} do
+      drop!(inbox, "home video/birthday.mkv", media!(:ffv1))
+      [id] = inbox |> acquire_settled!(@t0) |> acquired()
+
+      {1, _} =
+        Repo.update_all(from(a in Acquisition, where: a.id == ^id),
+          set: [
+            state: :stored,
+            category: nil,
+            inbox_path: "a day out/clip.mkv",
+            inbox_directory: "a day out"
+          ]
+        )
+
+      assert [{^id, :finding}] = Ingest.identify_due(inbox)
+
+      stored = Ingest.get_acquisition!(id)
+      assert %Acquisition{state: :stored, category: nil} = stored
+
+      assert [%{stage: :identify, kind: "category_undecided", permanent: true, detail: detail}] =
+               Ingest.findings_for_acquisition(id)
+
+      assert detail == %{"format" => stored.format, "media_class" => "video"}
+      assert Ingest.identify_due(inbox) == []
+    end
+
+    test "the database refuses an identified acquisition without a category", %{inbox: inbox} do
+      drop!(inbox, "KoB/01.flac", media!(:flac, tags: album("Kind of Blue", 1)))
+      [id] = inbox |> acquire_settled!(@t0) |> acquired()
+
+      assert %Acquisition{state: :identified} = Ingest.get_acquisition!(id)
+
+      assert_raise Postgrex.Error, ~r/identified_with_a_category/, fn ->
+        Repo.update_all(from(a in Acquisition, where: a.id == ^id), set: [category: nil])
+      end
+    end
   end
 
   describe "the category from the file's own tags outranks the class default (§6.3)" do
