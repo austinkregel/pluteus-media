@@ -8,6 +8,7 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Actor
   alias Pluteus.Agents.Page, as: AgentPage
   alias Pluteus.Annotations
+  alias Pluteus.Annotations.Annotation
   alias Pluteus.Annotations.Derivation
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Address
@@ -21,6 +22,7 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Catalog.WorkTypes
   alias Pluteus.Dedup
   alias Pluteus.Ingest.Place
+  alias Pluteus.Languages
   alias Pluteus.Lifecycle
   alias Pluteus.Music.SongPage
   alias Pluteus.Playback
@@ -30,6 +32,8 @@ defmodule PluteusWeb.EntityLive do
   alias Pluteus.Repo
   alias Pluteus.Representation
   alias Pluteus.Representation.ComposedName
+  alias Pluteus.Representation.Field
+  alias Pluteus.Representation.Registry, as: Fields
   alias Pluteus.Serials
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias PluteusWeb.Absence
@@ -53,7 +57,7 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Words
 
   @structure %{
-    "work" => "A version of",
+    "work" => "Version of",
     "expressions" => "Versions",
     "manifestations" => "Editions",
     "manifestation" => "Edition",
@@ -75,6 +79,18 @@ defmodule PluteusWeb.EntityLive do
     "names" => "Names",
     "place_of_capture" => "Taken in"
   }
+
+  @fields %{
+    "creators" => "Created by",
+    "credits" => "Credits",
+    "time_span" => "Date",
+    "digital_items" => "Files held",
+    "assets" => "Stored copies",
+    "language" => "Language",
+    "loudness" => "Loudness"
+  }
+
+  @units %{"lufs" => "LUFS", "dbfs" => "dBFS", "hz" => "Hz", "bpm" => "BPM", "ms" => "ms"}
 
   @doc "Every relation the page places, with its band and the label it is said by."
   @spec relations() :: %{String.t() => {1..7, String.t()}}
@@ -288,8 +304,8 @@ defmodule PluteusWeb.EntityLive do
 
     said =
       if value,
-        do: "Recorded: #{Surfaces.recording_kind(value).one}.",
-        else: "Recorded: not said."
+        do: "Kind of recording: #{Surfaces.recording_kind(value).name}",
+        else: "Kind of recording: #{Surfaces.unsaid_kind()}"
 
     {:noreply, socket |> song_shown() |> assign(kinds_open: false, announcement: said)}
   end
@@ -860,7 +876,7 @@ defmodule PluteusWeb.EntityLive do
               navigate={surface_path(@res.id, @surface_at)}
               variant="strong"
             >
-              {verb(@noun)}
+              {verb(@category)}
             </.button>
 
             <.button
@@ -880,7 +896,7 @@ defmodule PluteusWeb.EntityLive do
               aria-describedby="entity-action-why"
               variant="strong"
             >
-              {verb(@noun)}
+              {verb(@category)}
             </.button>
 
             <a
@@ -898,7 +914,7 @@ defmodule PluteusWeb.EntityLive do
             id="entity-action-why"
             class="mt-2 text-body-sm text-on-surface-muted"
           >
-            {why(@action)}
+            {why(@action, @members_word, @category)}
           </p>
 
           <p
@@ -909,7 +925,7 @@ defmodule PluteusWeb.EntityLive do
           </p>
 
           <p :if={@action.by == :tied} class="mt-1 text-body-sm text-on-surface-muted">
-            {length(@action.tied)} alike · first plays
+            Not chosen · {length(@action.tied)} can't be told apart
           </p>
         </section>
 
@@ -919,7 +935,7 @@ defmodule PluteusWeb.EntityLive do
           aria-labelledby="entity-medium-heading"
           class="mb-10"
         >
-          <h2 id="entity-medium-heading" class="sr-only">The thing itself</h2>
+          <h2 id="entity-medium-heading" class="sr-only">{medium_heading(@medium)}</h2>
 
           <div :if={@medium.picture != []} class="relative">
             <img
@@ -951,7 +967,7 @@ defmodule PluteusWeb.EntityLive do
             data-to={@mark[:span] && @mark[:span].to}
             height="96"
             class="mt-4 w-full rounded-md bg-surface-raised text-on-surface-strong"
-            aria-label="Loudness over its length"
+            aria-label="Waveform"
           >
           </canvas>
         </section>
@@ -986,11 +1002,14 @@ defmodule PluteusWeb.EntityLive do
             Facts
           </h2>
           <dl class="divide-y divide-border-subtle">
-            <div :for={{name, field} <- facts(@representation)} class="flex gap-4 py-2">
-              <dt class="w-48 shrink-0 text-body-sm text-on-surface-muted">{name}</dt>
+            <div
+              :for={{label, name, field, unit} <- facts(@representation)}
+              class="flex gap-4 py-2"
+            >
+              <dt class="w-48 shrink-0 text-body-sm text-on-surface-muted">{label}</dt>
               <dd class="text-body-sm text-on-surface-strong">
                 <.credits :if={name == "credits"} field={field} addresses={@addresses} />
-                <.value :if={name != "credits"} field={field} />
+                <.value :if={name != "credits"} field={field} unit={unit} />
               </dd>
             </div>
           </dl>
@@ -1022,14 +1041,14 @@ defmodule PluteusWeb.EntityLive do
             id="entity-annotations-heading"
             class="mb-2 text-title-md font-medium text-on-surface-strong"
           >
-            What has been said about this
+            Notes
           </h2>
 
           <ul class="divide-y divide-border-subtle">
             <li :for={%{annotation: annotation, by: by} <- @annotations.authored} class="py-3">
-              <p dir="auto" class="text-body-sm text-on-surface-strong">{said(annotation.body)}</p>
+              <p dir="auto" class="text-body-sm text-on-surface-strong">{noted(annotation)}</p>
               <p class="text-caption text-on-surface-muted">
-                {annotation.body_type} · {attribution(by)}
+                {body_type(annotation)} · {attribution(by)}
               </p>
             </li>
 
@@ -1037,9 +1056,9 @@ defmodule PluteusWeb.EntityLive do
               :for={%{annotation: annotation, tool: tool, version: version} <- @annotations.derived}
               class="py-3"
             >
-              <p class="text-body-sm text-on-surface-strong">{said(annotation.body)}</p>
+              <p class="text-body-sm text-on-surface-strong">{noted(annotation)}</p>
               <p class="text-caption text-on-surface-muted">
-                {annotation.body_type} · {tool} {version}
+                {body_type(annotation)} · {tool} {version}
               </p>
             </li>
           </ul>
@@ -1115,12 +1134,16 @@ defmodule PluteusWeb.EntityLive do
   end
 
   attr :field, :map, required: true
+  attr :unit, :string, default: nil
 
   defp value(assigns) do
     ~H"""
-    <Absence.field field={@field}>{said(@field["value"])}</Absence.field>
+    <Absence.field field={@field}>{measured(@field["value"], @unit)}</Absence.field>
     """
   end
+
+  defp measured(value, nil), do: said(value)
+  defp measured(value, unit), do: "#{said(value)} #{unit}"
 
   attr :field, :map, required: true
   attr :addresses, :map, required: true
@@ -1154,7 +1177,41 @@ defmodule PluteusWeb.EntityLive do
   defp said(%DateTime{} = value), do: DateTime.to_iso8601(value)
   defp said(value) when is_atom(value), do: to_string(value)
   defp said(value) when is_list(value), do: Enum.map_join(value, ", ", &said/1)
-  defp said(%{} = value), do: Enum.map_join(value, ", ", fn {k, v} -> "#{k}: #{said(v)}" end)
+  defp said(%{} = value), do: Enum.map_join(value, " · ", fn {key, v} -> entry(key, v) end)
+
+  defp entry(key, value) do
+    {words, unit} = worded(key)
+
+    [words, said(value), unit]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" ")
+  end
+
+  defp worded(key) do
+    parts = key |> to_string() |> String.split("_")
+
+    case @units[List.last(parts)] do
+      nil -> {Words.capitalized(Enum.join(parts, " ")), nil}
+      unit -> {Words.capitalized(Enum.join(Enum.drop(parts, -1), " ")), unit}
+    end
+  end
+
+  defp unit_of(key), do: elem(worded(key), 1)
+
+  defp noted(%Annotation{body: %{"text" => text} = body}) when map_size(body) == 1, do: text
+
+  defp noted(%Annotation{body_type: type, body: body}) do
+    if type == Annotation.absence(),
+      do: "#{Map.fetch!(@fields, body["field"])} · #{Absence.words(body["assertion"])}",
+      else: said(body)
+  end
+
+  defp body_type(%Annotation{body_type: type}),
+    do: type |> String.replace("_", " ") |> Words.capitalized()
+
+  defp medium_heading(%{picture: []}), do: "Waveform"
+  defp medium_heading(%{waveform: nil}), do: "Picture"
+  defp medium_heading(%{}), do: "Picture and waveform"
 
   defp name(representation) do
     case representation["name"] do
@@ -1163,15 +1220,16 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
-  defp attribution(nil), do: "by a principal with no person"
+  defp attribution(nil), do: "No person"
   defp attribution(nomen), do: "by #{Words.isolated(nomen.nomen_string)}"
 
-  defp why(%{digital_item: nil}), do: "No file"
+  defp why(_action, word, _category) when is_binary(word), do: "No #{word} held"
+  defp why(%{digital_item: nil}, nil, _category), do: "No file"
+  defp why(%{}, nil, nil), do: "No kind recorded"
+  defp why(%{}, nil, _category), do: "No player"
 
-  defp why(%{}), do: "No kind recorded"
-
-  defp verb(noun) when noun in ~w(recording album film episode), do: "Play"
-  defp verb(_noun), do: "Open"
+  defp verb(nil), do: "Open"
+  defp verb(category), do: if(Surfaces.plays?(category), do: "Play", else: "Open")
 
   defp plural(word, 1), do: word
   defp plural(word, _many), do: word <> "s"
@@ -1191,19 +1249,28 @@ defmodule PluteusWeb.EntityLive do
   def said_region(%{"type" => "temporal"} = address), do: span(address)
 
   def said_region(%{"type" => "spatiotemporal"} = address),
-    do: "#{span(address)}, in part of the picture"
+    do: "#{span(address)} · part of the picture"
 
-  def said_region(%{"type" => "spatial"}), do: "part of the picture"
-  def said_region(%{"type" => "page"} = address), do: "page #{address["page_number"]}"
+  def said_region(%{"type" => "spatial"}), do: "Part of the picture"
+  def said_region(%{"type" => "page"} = address), do: "Page #{address["page_number"]}"
 
-  def said_region(%{"type" => "text_position"} = address),
-    do: "#{address["text_unit"]}s #{address["start_offset"]} to #{address["end_offset"]}"
+  def said_region(%{"type" => "text_position"} = address) do
+    unit = Words.capitalized("#{address["text_unit"]}s")
+
+    "#{unit} #{address["start_offset"]} to #{address["end_offset"]}"
+  end
 
   def said_region(%{"type" => "text_quote"} = address),
-    do: "the passage beginning “#{Words.isolated(address["quote_exact"])}”"
+    do: "Passage “#{Words.isolated(address["quote_exact"])}”"
 
-  def said_region(%{"type" => "track"} = address),
-    do: "the #{address["stream_language"]} #{address["stream_kind"]} track"
+  def said_region(%{"type" => "track"} = address) do
+    track = "#{Words.capitalized(to_string(address["stream_kind"]))} track"
+
+    case address["stream_language"] do
+      nil -> track
+      language -> "#{track} · #{Languages.name(language)}"
+    end
+  end
 
   defp span(address) do
     case address["end_ms"] do
@@ -1220,8 +1287,23 @@ defmodule PluteusWeb.EntityLive do
     "#{minutes}:#{String.pad_leading(rest, 4, "0")}"
   end
 
-  defp facts(representation) do
-    representation |> Map.fetch!("own") |> Enum.sort_by(&elem(&1, 0))
+  defp facts(%{"kind" => :address, "own" => own}) do
+    held = for {key, %{"state" => "held", "value" => value}} <- own, into: %{}, do: {key, value}
+    region = Map.put(held, "type", to_string(Map.fetch!(held, "selector_type")))
+    source = Words.capitalized(Map.fetch!(held, "provenance"))
+
+    [
+      {"Region", "region", Field.held(said_region(region)), nil},
+      {"Source", "provenance", Field.held(source), nil}
+    ]
+  end
+
+  defp facts(%{"kind" => kind, "own" => own}) do
+    units = Map.new(Fields.derived_fields(kind), &{&1["name"], unit_of(&1["derived"]["key"])})
+
+    own
+    |> Enum.map(fn {name, field} -> {Map.fetch!(@fields, name), name, field, units[name]} end)
+    |> Enum.sort_by(&elem(&1, 0))
   end
 
   defp in_band(representation, band) do
