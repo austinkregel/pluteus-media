@@ -17,6 +17,7 @@ defmodule Pluteus.Surfaces.MakersTest do
     for category <- Surfaces.maker_categories(),
         {key, word} <- Map.delete(Surfaces.maker(category), :role) |> Map.to_list() do
       refute String.contains?(word, "_"), "#{category}'s #{key} says #{word}"
+      refute String.ends_with?(word, "?"), "#{category}'s #{key} asks #{word}"
 
       for placeholder <- Regex.scan(~r/\{[a-z]+\}/, word) |> List.flatten() do
         assert placeholder == "{count}", "#{category}'s #{key} names #{placeholder}"
@@ -28,7 +29,8 @@ defmodule Pluteus.Surfaces.MakersTest do
     assert %{
              role: :author,
              action: "Name the hand",
-             asked_many: "Whose hand are these {count} in?"
+             asked_one: "Hand",
+             asked_many: "Hand · {count} scans"
            } =
              Surfaces.maker("scan")
 
