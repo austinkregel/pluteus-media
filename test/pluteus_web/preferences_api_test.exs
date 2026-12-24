@@ -10,7 +10,7 @@ defmodule PluteusWeb.PreferencesApiTest do
 
   describe "spec-07 §4.1. The principal's own preferences" do
     test "every key is answered, defaulted where nothing is set", %{conn: conn} do
-      body = conn |> through_proxy(@ada) |> get("/preferences") |> json_response(200)
+      body = conn |> signed_in_as(@ada) |> get("/preferences") |> json_response(200)
 
       assert body["preferences"] == Registry.defaults()
 
@@ -23,7 +23,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     test "a set is written and answered back whole", %{conn: conn} do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{"preferences" => %{"motion" => "reduced", "theme" => "light"}})
         |> json_response(200)
 
@@ -37,7 +37,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     } do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{
           "preferences" => %{"caption_ground" => "none", "browse_people" => "hidden"}
         })
@@ -50,7 +50,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     test "A.3.6's reading properties are settable over the wire", %{conn: conn} do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{
           "preferences" => %{
             "reading_face" => "sans",
@@ -70,7 +70,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     test "a reading measure outside its range is refused and names the range", %{conn: conn} do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{"preferences" => %{"reading_measure" => "300"}})
         |> json_response(422)
 
@@ -85,11 +85,11 @@ defmodule PluteusWeb.PreferencesApiTest do
       conn: conn
     } do
       conn
-      |> through_proxy(@ada)
+      |> signed_in_as(@ada)
       |> put("/preferences", %{"preferences" => %{"motion" => "reduced"}})
       |> json_response(200)
 
-      body = build_conn() |> through_proxy(@grace) |> get("/preferences") |> json_response(200)
+      body = build_conn() |> signed_in_as(@grace) |> get("/preferences") |> json_response(200)
 
       assert body["preferences"]["motion"] == Registry.default("motion")
     end
@@ -112,7 +112,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     test "an unknown key is 400 and names itself", %{conn: conn} do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{"preferences" => %{"favourite_colour" => "blue"}})
         |> json_response(400)
 
@@ -123,7 +123,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     test "a value outside its domain is 422 and names the domain", %{conn: conn} do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{"preferences" => %{"motion" => "sideways"}})
         |> json_response(422)
 
@@ -134,11 +134,11 @@ defmodule PluteusWeb.PreferencesApiTest do
 
     test "one bad value leaves the rest of the set unwritten", %{conn: conn} do
       conn
-      |> through_proxy(@ada)
+      |> signed_in_as(@ada)
       |> put("/preferences", %{"preferences" => %{"theme" => "light", "motion" => "sideways"}})
       |> json_response(422)
 
-      body = build_conn() |> through_proxy(@ada) |> get("/preferences") |> json_response(200)
+      body = build_conn() |> signed_in_as(@ada) |> get("/preferences") |> json_response(200)
 
       assert body["preferences"]["theme"] == Registry.default("theme")
     end
@@ -146,7 +146,7 @@ defmodule PluteusWeb.PreferencesApiTest do
     test "a body naming nothing to set is 400", %{conn: conn} do
       body =
         conn
-        |> through_proxy(@ada)
+        |> signed_in_as(@ada)
         |> put("/preferences", %{"preferences" => %{}})
         |> json_response(400)
 
