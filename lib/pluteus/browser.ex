@@ -9,22 +9,22 @@ defmodule Pluteus.Browser do
   @typedoc "A running browser and the session open on it."
   @type t :: %{session: String.t(), driver: port()}
 
-  @doc "Starts a browser and opens `path` on `origin` as a principal on a declared surface."
+  @doc "Starts a browser and opens a URL under a session cookie, on a declared surface."
   @spec open(String.t(), keyword()) :: t()
   def open(url, options \\ []) do
     width = Keyword.get(options, :width, 1280)
     height = Keyword.get(options, :height, 900)
-    subject = Keyword.get(options, :subject)
+    session = Keyword.get(options, :session)
     surface = Keyword.get(options, :surface, "near")
 
     browser = start(width, height)
     viewport(browser, width, height)
     %URI{} = uri = URI.parse(url)
 
-    go(browser, "#{uri.scheme}://#{uri.host}#{port_of(uri)}/surface")
+    go(browser, "#{uri.scheme}://#{uri.host}#{port_of(uri)}/auth/signed-out")
 
     if surface, do: cookie(browser, "pluteus_surface", surface)
-    if subject, do: cookie(browser, "pluteus_dev_subject", subject)
+    if session, do: cookie(browser, PluteusWeb.Session.cookie(), session)
 
     go(browser, url)
     drawn!(browser, width, height)
