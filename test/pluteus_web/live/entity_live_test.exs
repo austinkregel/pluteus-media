@@ -35,7 +35,7 @@ defmodule PluteusWeb.EntityLiveTest do
     library = MusicFixtures.library!()
 
     %{
-      conn: conn |> through_proxy(a_subject()) |> on_a_surface(),
+      conn: conn |> signed_in_as(a_subject()) |> on_a_surface(),
       library: library,
       inbox: inbox!(),
       album: work_of(library.albums["01 So What.flac"])
