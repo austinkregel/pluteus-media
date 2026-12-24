@@ -194,7 +194,7 @@ defmodule PluteusWeb.Surfaces.Correction do
             phx-value-index={index}
             aria-label={"Remove “#{Words.isolated(agent.name)}”"}
             class={[
-              "flex min-h-target-touch items-center gap-2 rounded-sm py-0 ps-4 pe-3",
+              "flex min-h-control-height items-center gap-2 rounded-sm py-0 ps-4 pe-3",
               "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)]",
               "border-border-component hover:border-border-component-strong"
@@ -247,7 +247,7 @@ defmodule PluteusWeb.Surfaces.Correction do
             phx-value-id={offer.id}
             phx-value-name={!offer.id && offer.name}
             class={[
-              "flex min-h-target-touch w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1",
+              "flex min-h-control-height w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1",
               "text-start hover:bg-fill-subtle-strong"
             ]}
           >
@@ -327,7 +327,7 @@ defmodule PluteusWeb.Surfaces.Correction do
 
   defp field_class(field, draft) do
     [
-      "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+      "min-h-control-height rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
       "placeholder:text-on-surface-muted border-[length:var(--sys-border-width-component)]",
       if(Map.has_key?(draft.refused, field),
         do: "border-status-error",
