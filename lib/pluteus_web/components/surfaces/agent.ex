@@ -57,7 +57,12 @@ defmodule PluteusWeb.Surfaces.Agent do
           decided={@decided}
           principal_name={@principal_name}
         />
-        <.action page={@page} name={@name} same_agent={@same_agent} />
+        <.action
+          page={@page}
+          name={@name}
+          same_agent={@same_agent}
+          editing={@naming or @writing}
+        />
         <.photograph />
         <.facts page={@page} />
       </div>
@@ -205,6 +210,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   attr :page, :map, required: true
   attr :name, :string, required: true
   attr :same_agent, :map, default: nil
+  attr :editing, :boolean, required: true, doc: "whether a naming or writing form is open"
 
   defp action(assigns) do
     assigns =
@@ -215,18 +221,15 @@ defmodule PluteusWeb.Surfaces.Agent do
     ~H"""
     <div class="flex min-w-0 flex-col gap-3 [grid-area:action]">
       <div class="flex flex-wrap items-center gap-3">
-        <button
+        <.button
           :if={@plays?}
           type="button"
           id="agent-play"
           phx-click="agent-play"
-          class={[
-            "inline-flex min-h-control-height items-center gap-2 rounded-md px-6",
-            "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
-          ]}
+          variant={if @editing, do: "strong", else: "primary"}
         >
           <.icon name="hero-play-mini" /> Play
-        </button>
+        </.button>
         <.button
           :if={@plays?}
           type="button"
@@ -355,7 +358,7 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   defp integrity(%{holdings: []} = assigns) do
     ~H"""
-    <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm text-on-status-success forced-color-adjust-none">
+    <span class={PluteusWeb.Standing.quiet()}>
       <.icon name="hero-shield-check-micro" /> All verified
     </span>
     """
@@ -369,17 +372,14 @@ defmodule PluteusWeb.Surfaces.Agent do
     <span class="flex flex-wrap gap-2">
       <span
         :if={length(@holdings) > @damaged}
-        class={[
-          "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm text-on-surface-strong",
-          "border-[length:var(--sys-border-width-hairline)] border-border-strong"
-        ]}
+        class={[PluteusWeb.Standing.wash(:warning), "py-1"]}
       >
         <.icon name="integrity-overdue-micro" /> {length(@holdings) - @damaged} unverified
       </span>
       <.link
         :if={@damaged > 0}
         navigate={~p"/findings"}
-        class="inline-flex min-h-control-height items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
+        class={[PluteusWeb.Standing.wash(:error), "min-h-control-height"]}
       >
         <.icon name="hero-exclamation-circle-micro" /> {@damaged} damaged
       </.link>
@@ -482,10 +482,7 @@ defmodule PluteusWeb.Surfaces.Agent do
 
   defp standing_badge(%{standing: %{state: :unverified}} = assigns) do
     ~H"""
-    <span class={[
-      "absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-base px-2 text-caption text-on-surface-strong",
-      "border-[length:var(--sys-border-width-hairline)] border-border-strong"
-    ]}>
+    <span class={["absolute start-2 top-2", PluteusWeb.Standing.wash(:warning)]}>
       <.icon name="integrity-overdue-micro" /> Unverified
     </span>
     """
@@ -494,7 +491,7 @@ defmodule PluteusWeb.Surfaces.Agent do
   defp standing_badge(%{standing: %{state: state}} = assigns)
        when state in [:mismatched, :unreadable] do
     ~H"""
-    <span class="absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-status-error px-2 text-caption text-on-status-error forced-color-adjust-none">
+    <span class={["absolute start-2 top-2", PluteusWeb.Standing.wash(:error)]}>
       <.icon name="hero-exclamation-circle-micro" /> Damaged
     </span>
     """
