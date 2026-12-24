@@ -9,7 +9,7 @@ defmodule PluteusWeb.BrowserDeviceTest do
   alias PluteusWeb.Device
 
   setup %{conn: conn} do
-    %{conn: conn |> through_proxy(a_subject()) |> on_a_surface()}
+    %{conn: conn |> signed_in_as(a_subject()) |> on_a_surface()}
   end
 
   describe "spec-06 §4.1. A browser profile is a device the principal holds a credential on" do
@@ -43,7 +43,7 @@ defmodule PluteusWeb.BrowserDeviceTest do
       remembered = first.resp_cookies[Device.cookie()].value
 
       Phoenix.ConnTest.build_conn()
-      |> through_proxy(a_subject("bob"))
+      |> signed_in_as(a_subject("bob"))
       |> on_a_surface()
       |> Plug.Test.put_req_cookie(Device.cookie(), remembered)
       |> get(~p"/everything")
@@ -223,7 +223,7 @@ defmodule PluteusWeb.BrowserDeviceTest do
 
   describe "spec-01 §11.4 A device is enrolled only where a surface renders" do
     test "a device that has declared no surface is sent away before it is enrolled" do
-      asked = get(through_proxy(Phoenix.ConnTest.build_conn(), a_subject()), ~p"/everything")
+      asked = get(signed_in_as(Phoenix.ConnTest.build_conn(), a_subject()), ~p"/everything")
 
       assert redirected_to(asked) =~ "/surface"
       assert Repo.all(DeviceRow) == []
