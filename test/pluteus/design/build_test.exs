@@ -58,8 +58,15 @@ defmodule Pluteus.Design.BuildTest do
             class <- ~w(audio image package software text video),
             do: {"class.#{class}", "on.class"}
           ) ++
-          for status <- ~w(error info success warning),
-              do: {"status.#{status}", "on.status.#{status}"}
+          for(
+            status <- ~w(error info success warning),
+            do: {"status.#{status}", "on.status.#{status}"}
+          ) ++
+          for(
+            status <- ~w(error info success warning),
+            do: {"wash.#{status}", "on.wash.#{status}"}
+          ) ++
+          [{"accent.solid", "on.accent.solid"}, {"accent.soft", "on.accent.soft"}]
 
       for {ground, ink} <- drawn ++ solids do
         bound = MapSet.new([forced["sys.color.#{ground}"], forced["sys.color.#{ink}"]])
@@ -201,7 +208,8 @@ defmodule Pluteus.Design.BuildTest do
       for {modifier, context, query} <- [
             {"theme", "light", "(prefers-color-scheme: light)"},
             {"contrast", "more", "(prefers-contrast: more)"},
-            {"motion", "reduced", "(prefers-reduced-motion: reduce)"}
+            {"motion", "reduced", "(prefers-reduced-motion: reduce)"},
+            {"density", "compact", "(pointer: fine) and (not (any-pointer: coarse))"}
           ] do
         assert css =~ "@media #{query} {\n  :root:not([data-#{modifier}]) {",
                "#{modifier}/#{context} is unreachable without a script"
@@ -211,9 +219,15 @@ defmodule Pluteus.Design.BuildTest do
                "#{modifier}'s query and its attribute scope carry different values"
       end
 
-      for modifier <- ~w(density distance) do
-        refute css =~ "[data-#{modifier}])", "#{modifier} has no media feature to read"
-      end
+      refute css =~ "[data-distance])", "distance has no media feature to read"
+    end
+
+    test "A.4.2 compact density follows a fine pointer only while no coarse pointer is present",
+         %{css: css} do
+      assert css =~
+               "@media (pointer: fine) and (not (any-pointer: coarse)) {\n  :root:not([data-density]) {"
+
+      refute css =~ "(pointer: fine) {"
     end
 
     test "A.4.1 density rebinds the spacing base, which is what moves the whole scale",
