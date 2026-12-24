@@ -17,7 +17,7 @@ defmodule PluteusWeb.AbsenceTest do
     viewer = a_subject()
     {:ok, _} = Principals.bind_identity(principal.id, issuer(), viewer)
 
-    %{conn: through_proxy(conn, viewer), principal: principal}
+    %{conn: signed_in_as(conn, viewer), principal: principal}
   end
 
   describe "22. Every field carries a value and a state, and none is carried by its omission" do
