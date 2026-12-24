@@ -3,6 +3,10 @@ defmodule PluteusWeb.PageControllerTest do
 
   alias Pluteus.Design.Tokens
 
+  setup %{conn: conn} do
+    %{conn: signed_in_as(conn, a_subject())}
+  end
+
   test "GET /design renders the design language", %{conn: conn} do
     html = conn |> get(~p"/design") |> html_response(200)
 
