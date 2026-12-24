@@ -76,6 +76,7 @@ defmodule PluteusWeb.SurfaceLive do
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
      |> assign(:library, Chrome.library())
+     |> assign(:continuing, Chrome.continuing(socket.assigns.principal_id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
@@ -372,10 +373,6 @@ defmodule PluteusWeb.SurfaceLive do
     end
   end
 
-  def handle_event("rail-toggle", _params, socket) do
-    {:noreply, assign(socket, :rail_collapsed, not socket.assigns.rail_collapsed)}
-  end
-
   def handle_event("medium-refused", %{"code" => code} = reported, socket) do
     {:noreply, assign(socket, :refusal, %{said: Player.refusal(code), detail: reported["said"]})}
   end
@@ -652,7 +649,6 @@ defmodule PluteusWeb.SurfaceLive do
     |> release_corrected()
     |> assign(:facts, facts(surface, work, socket.assigns.profile))
     |> assign(:place, place(surface, work.id, socket.assigns))
-    |> assign_new(:rail_collapsed, fn -> narrow?(surface) end)
   end
 
   defp watched(%{assigns: %{surface: "player"}} = socket) do
@@ -1287,13 +1283,14 @@ defmodule PluteusWeb.SurfaceLive do
     <Chrome.shell
       identity={@identity}
       library={@library}
+      continuing={@continuing}
       contexts={@contexts}
       findings={@findings}
       announcement={@announcement}
       socket={@socket}
       transport={@transport}
       carries_medium={@surface == "player"}
-      rail_collapsed={@rail_collapsed}
+      narrow={narrow?(@surface)}
     >
       <div id="presented" class="flex h-full min-h-0 w-full flex-col">
         <Layouts.flash_group flash={@flash} />
