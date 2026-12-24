@@ -1941,17 +1941,23 @@ defmodule PluteusWeb.SurfaceLiveTest do
   end
 
   describe "A surface that takes the width gives it back when asked" do
-    test "the rail opens collapsed on a player and reopens on a press",
+    test "a player starts the rail collapsed and carries both of its toggles",
          %{conn: conn, inbox: inbox} do
       film = a_film(inbox)
 
       {:ok, live, _html} = live(conn, ~p"/works/#{film}/play")
 
-      assert has_element?(live, ~s|button[phx-click="rail-toggle"][aria-expanded="false"]|)
+      assert has_element?(live, "#shell[data-rail-narrow]")
 
-      live |> element(~s|button[phx-click="rail-toggle"]|) |> render_click()
+      assert has_element?(
+               live,
+               ~s|#rail-expand[data-rail-toggle="collapsed"][aria-expanded="false"]|
+             )
 
-      assert has_element?(live, ~s|button[phx-click="rail-toggle"][aria-expanded="true"]|)
+      assert has_element?(
+               live,
+               ~s|#rail-collapse[data-rail-toggle="expanded"][aria-expanded="true"]|
+             )
     end
 
     test "a surface holding its own medium carries no queue player",
