@@ -114,7 +114,7 @@ defmodule PluteusWeb.AccountLive do
         <.header>Account</.header>
 
         <section aria-labelledby="username-heading" class="mb-8 rounded-md bg-surface-raised p-4">
-          <h2 id="username-heading" class="text-title-sm font-medium text-on-surface-strong">
+          <h2 id="username-heading" class="text-body-md font-semibold text-on-surface-strong">
             Username
           </h2>
           <p class="mt-1 mb-4 text-body-sm text-on-surface-muted">
@@ -136,7 +136,7 @@ defmodule PluteusWeb.AccountLive do
         </section>
 
         <section aria-labelledby="app-passwords-heading" class="rounded-md bg-surface-raised p-4">
-          <h2 id="app-passwords-heading" class="text-title-sm font-medium text-on-surface-strong">
+          <h2 id="app-passwords-heading" class="text-body-md font-semibold text-on-surface-strong">
             App passwords
           </h2>
 
