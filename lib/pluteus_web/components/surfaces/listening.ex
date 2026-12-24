@@ -104,7 +104,7 @@ defmodule PluteusWeb.Surfaces.Listening do
         {@mark.one}{counted(@chapters)}
       </span>
 
-      <h1 id="listening-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+      <h1 id="listening-name" dir="auto" class="text-title-lg font-semibold text-on-surface-strong">
         {@name}
       </h1>
 
@@ -439,7 +439,7 @@ defmodule PluteusWeb.Surfaces.Listening do
       <h2
         id="listening-chapters-heading"
         class={[
-          "mb-2 pb-2 text-title-md font-medium text-on-surface-strong",
+          "mb-2 pb-2 text-body-md font-semibold text-on-surface-strong",
           "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
         ]}
       >
