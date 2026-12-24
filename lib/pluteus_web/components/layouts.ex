@@ -47,7 +47,7 @@ defmodule PluteusWeb.Layouts do
       {"theme", ~w(system dark light)},
       {"contrast", ~w(system normal more)},
       {"motion", ~w(system full reduced)},
-      {"density", ~w(comfortable compact)},
+      {"density", ~w(system comfortable compact)},
       {"distance", ~w(near far)}
     ]
   end
