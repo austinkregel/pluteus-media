@@ -185,10 +185,5 @@ defmodule PluteusWeb.ContinueLiveTest do
     end
   end
 
-  defp principal(subject) do
-    Principals.principal_for(
-      Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
-      subject
-    )
-  end
+  defp principal(subject), do: Principals.principal_for(issuer(), subject)
 end
