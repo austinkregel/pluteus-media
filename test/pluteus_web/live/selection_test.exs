@@ -54,12 +54,38 @@ defmodule PluteusWeb.SelectionTest do
   defp opened(conn) do
     :ok = Pluteus.Actor.set("")
     {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+    selecting(live)
+  end
+
+  defp selecting(live) do
+    live |> element("#select-toggle") |> render_click()
     live
   end
 
   defp select(live, %{work: work}), do: live |> element("#select-#{work}") |> render_click()
 
   describe "§15.2. A selection is made from the rows, and the bar says what it holds" do
+    test "rows carry no boxes until Select is pressed, and pressing it again clears what was chosen",
+         %{conn: conn, letters: [one | _]} do
+      :ok = Pluteus.Actor.set("")
+      {:ok, live, _html} = live(conn, ~p"/everything?category=scan")
+
+      assert has_element?(live, ~s|#select-toggle[aria-pressed="false"]|, "Select")
+      refute has_element?(live, "#select-#{one.work}")
+      refute has_element?(live, "#select-all")
+
+      selecting(live)
+
+      assert has_element?(live, ~s|#select-toggle[aria-pressed="true"]|)
+      select(live, one)
+      assert has_element?(live, "#selection-count", "1 selected")
+
+      selecting(live)
+
+      refute has_element?(live, "#selection")
+      refute has_element?(live, "#select-#{one.work}")
+    end
+
     test "no bar until something is selected, then the count and Clear", %{
       conn: conn,
       letters: [one, two, _three]
@@ -110,6 +136,7 @@ defmodule PluteusWeb.SelectionTest do
     } do
       :ok = Pluteus.Actor.set("")
       {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+      selecting(live)
 
       assert has_element?(live, "#tile-#{pier.work}")
       assert has_element?(live, "label[for=select-#{pier.work}]", "Select The pier")
@@ -131,6 +158,7 @@ defmodule PluteusWeb.SelectionTest do
     } do
       :ok = Pluteus.Actor.set("")
       {:ok, live, _html} = live(conn, ~p"/everything?category=photograph")
+      selecting(live)
 
       live |> element("#select-all") |> render_click()
       live |> element("#selection-date") |> render_click()
@@ -274,6 +302,7 @@ defmodule PluteusWeb.SelectionTest do
 
       :ok = Pluteus.Actor.set("")
       {:ok, live, _html} = live(conn, ~p"/everything?category=scan,document")
+      selecting(live)
       live |> element("#select-#{one.work}") |> render_click()
       live |> element("#select-#{film.id}") |> render_click()
 
@@ -407,6 +436,7 @@ defmodule PluteusWeb.SelectionTest do
 
       :ok = Pluteus.Actor.set("")
       {:ok, narrowed, _html} = live(conn, ~p"/everything?category=scan&year=1943")
+      selecting(narrowed)
       select(narrowed, one)
       select(narrowed, two)
       narrowed |> element("#selection-date") |> render_click()
