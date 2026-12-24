@@ -142,7 +142,7 @@ defmodule PluteusWeb.Transport do
         <label
           :for={speed <- @speeds}
           class={[
-            "inline-flex min-h-target-touch cursor-pointer items-center gap-1 rounded-md px-2",
+            "inline-flex min-h-control-height cursor-pointer items-center gap-1 rounded-md px-2",
             "text-body-sm hover:bg-fill-subtle-strong",
             if(speed == @speed, do: "text-on-surface-strong", else: "text-on-surface-muted")
           ]}
@@ -392,7 +392,7 @@ defmodule PluteusWeb.Transport do
         step="5"
         value="100"
         aria-valuetext="100 per cent"
-        class="min-h-target-touch w-16 sm:w-32 accent-fill-solid"
+        class="min-h-control-height w-16 sm:w-32 accent-fill-solid"
       />
       <span
         id="transport-volume-level"
@@ -431,7 +431,7 @@ defmodule PluteusWeb.Transport do
           value={@showing.position_ms}
           disabled={@disabled?}
           aria-valuetext={spoken(@showing, @extent)}
-          class="min-h-target-touch w-full accent-fill-solid"
+          class="min-h-control-height w-full accent-fill-solid"
         />
 
         <span
@@ -491,7 +491,7 @@ defmodule PluteusWeb.Transport do
             phx-value-index={index}
             aria-current={index == @showing.index && "true"}
             class={[
-              "min-h-target-touch flex w-full items-center gap-3 px-2 text-start",
+              "min-h-control-height flex w-full items-center gap-3 px-2 text-start",
               "hover:bg-fill-subtle-strong",
               index == @showing.index && "bg-fill-subtle"
             ]}
@@ -579,7 +579,7 @@ defmodule PluteusWeb.Transport do
 
   defp control do
     [
-      "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
+      "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
       "rounded-md text-on-surface-strong hover:bg-fill-subtle-strong",
       "disabled:text-on-surface-muted disabled:hover:bg-transparent"
     ]
