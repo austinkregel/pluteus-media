@@ -46,3 +46,5 @@ npm-debug.log
 
 # The inbox files are dropped into for acquisition in development.
 /inbox/
+
+/trakt-export-*/
