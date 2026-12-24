@@ -35,15 +35,27 @@ defmodule PluteusWeb.Interface do
   @doc "The name the chrome states the principal by, as text, or nil."
   @spec principal_name(Ecto.UUID.t(), Profile.t()) :: String.t() | nil
   def principal_name(principal_id, %Profile{} = profile) do
-    case Repo.get!(Principal, principal_id) do
-      %Principal{person_id: nil} ->
-        nil
+    Principal |> Repo.get!(principal_id) |> person_name(profile)
+  end
 
-      %Principal{person_id: person} ->
-        case Resolution.resolve_many([person], profile) do
-          %{^person => nomen} -> nomen.nomen_string
-          %{} -> nil
-        end
+  @doc "Who the chrome says is signed in: their person's name, their username and their role."
+  @spec identity(Ecto.UUID.t(), Profile.t()) :: %{
+          name: String.t() | nil,
+          username: String.t() | nil,
+          role: String.t()
+        }
+  def identity(principal_id, %Profile{} = profile) do
+    principal = Repo.get!(Principal, principal_id)
+
+    %{name: person_name(principal, profile), username: principal.username, role: principal.role}
+  end
+
+  defp person_name(%Principal{person_id: nil}, _profile), do: nil
+
+  defp person_name(%Principal{person_id: person}, profile) do
+    case Resolution.resolve_many([person], profile) do
+      %{^person => nomen} -> nomen.nomen_string
+      %{} -> nil
     end
   end
 
