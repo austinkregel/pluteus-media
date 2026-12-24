@@ -22,6 +22,7 @@ defmodule PluteusWeb.AccountLive do
      |> assign(:principal_name, Interface.principal_name(principal.id, profile))
      |> assign(:identity, Interface.identity(principal.id, profile))
      |> assign(:library, Chrome.library())
+     |> assign(:continuing, Chrome.continuing(principal.id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:findings, Chrome.outstanding())
@@ -102,6 +103,7 @@ defmodule PluteusWeb.AccountLive do
     <Chrome.shell
       identity={@identity}
       library={@library}
+      continuing={@continuing}
       contexts={@contexts}
       findings={@findings}
       socket={@socket}
@@ -133,6 +135,20 @@ defmodule PluteusWeb.AccountLive do
             />
             <.button id="username-save" type="submit">Save</.button>
           </.form>
+        </section>
+
+        <section
+          id="presentation"
+          aria-labelledby="presentation-heading"
+          class="mb-8 scroll-mt-6 rounded-md bg-surface-raised p-4"
+        >
+          <h2
+            id="presentation-heading"
+            class="mb-4 text-body-md font-semibold text-on-surface-strong"
+          >
+            Presentation
+          </h2>
+          <Layouts.context_controls contexts={@contexts} at="account" />
         </section>
 
         <section aria-labelledby="app-passwords-heading" class="rounded-md bg-surface-raised p-4">
