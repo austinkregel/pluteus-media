@@ -105,7 +105,7 @@ defmodule PluteusWeb.Settings do
           value={@value}
           phx-debounce="200"
           aria-valuetext={@said}
-          class="min-h-control-height min-w-0 grow accent-fill-solid"
+          class="min-h-target-touch min-w-0 grow accent-fill-solid"
         />
         <.step key={@key} label={@label} to={@more} direction="more" />
       </form>
