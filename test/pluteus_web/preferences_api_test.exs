@@ -155,7 +155,7 @@ defmodule PluteusWeb.PreferencesApiTest do
   end
 
   describe "spec-07 §3.4. Not reachable by an app password" do
-    test "the resource is behind forward authentication", %{conn: conn} do
+    test "the resource is behind sign-in", %{conn: conn} do
       assert conn |> get("/preferences") |> json_response(401)
     end
   end
