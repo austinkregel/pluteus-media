@@ -10,7 +10,7 @@ defmodule PluteusWeb.AccountLiveTest do
     subject = a_subject()
 
     %{
-      conn: conn |> through_proxy(subject) |> on_a_surface(),
+      conn: conn |> signed_in_as(subject) |> on_a_surface(),
       ada: Principals.admit(issuer(), subject)
     }
   end
@@ -31,7 +31,6 @@ defmodule PluteusWeb.AccountLiveTest do
 
       signed_in =
         build_conn()
-        |> via_proxy()
         |> get("/rest/ping", %{"u" => ada.username, "p" => password, "f" => "json"})
         |> json_response(200)
 
