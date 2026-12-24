@@ -26,7 +26,8 @@ what that model cannot hold and adds nothing the native API cannot reach.
 
 - The native API: resources, representations, paging, writes, bytes, errors
 - Change notification over a WebSocket, and reconciliation after a gap
-- App passwords: how a client that cannot perform forward authentication proves
+- The session a browser holds once a person has signed in
+- App passwords: how a client that cannot sign in through a browser proves
   which principal it acts for
 - The OpenSubsonic surface: which endpoints and extensions, and how the catalog
   maps onto them
@@ -50,17 +51,37 @@ BCP 14 key words per spec-01 §2.
 
 ## 3. Identity on the wire
 
-### 3.1 The native API
+### 3.1 The session
 
-The native API, and its WebSocket, admit a request only through forward
-authentication (spec-06 §3.2), as every other route does. An app password
-(§3.2) is not accepted there.
+The native API, its WebSocket and every page admit a request only from a signed-in
+session. An app password (§3.2) is not accepted there. The pages a person signs in
+and out on, and the surfaces §3.4 admits an app password on, are the only routes
+answered without one.
+
+A session starts when a browser returns from the provider with an identity that
+holds (spec-06 §3.2). It is a cookie, encrypted, kept from scripts, not sent with
+another site's writes, and sent over HTTPS alone outside development. It carries
+the `(iss, sub)` pair, when the person signed in, and the ID token that ends the
+session at the provider.
+
+- The principal MUST be read again on every request, so that retiring one refuses
+  its next request.
+- A session MUST end a configured time after its sign-in, whatever is done under
+  it.
+- Signing out MUST end the browser's session, disconnect the sockets opened under
+  it, and send the browser to end its session at the provider.
+- A request that writes MUST carry a token the session's own pages were given.
+- A socket MUST carry the same token to be read as the session's, and a page
+  whose session has become another principal's MUST NOT join.
+
+A request without a session is answered 401, or sent to sign in and back where it
+asked for a page.
 
 ### 3.2 App passwords
 
 A music client on a phone cannot follow a browser through the identity
 provider's sign-in. It signs in with an app password: a credential a principal
-makes for one device while signed in through the proxy, and which the device
+makes for one device while signed in, and which the device
 proves it holds on every request.
 
 An app password is not the password a person signs in to the identity provider
@@ -85,8 +106,8 @@ password is that device's, and nothing it does is attributed to anyone else.
   principal's, which spec-06 §6.6 audits. Revoking one MUST erase both stored
   forms.
 - A revoked app password, or one whose principal is retired, MUST be refused.
-- It is accepted only on the surfaces §3.4 names. It is never accepted where
-  forward authentication is expected, in a header or otherwise.
+- It is accepted only on the surfaces §3.4 names. It is never accepted where a
+  session is expected, in a header or otherwise.
 - It MAY be presented in an `X-API-Key` header rather than in the query string,
   and SHOULD be where a client can: §8 notes that query strings reach access
   logs, and a header does not.
@@ -101,10 +122,8 @@ The encryption key is the deployment's configuration. A deployment MUST NOT star
 without one, and one that has lost its key cannot open the app passwords it
 holds: each has to be made again.
 
-The paths an app password is accepted on (§3.4) are exempt from forward
-authentication at the proxy, since it is their authentication; the proxy MUST
-still assert that the request came through it (spec-06 §3.2), and a request
-without that assertion MUST be refused before any credential is read.
+On the paths §3.4 accepts it on, an app password is the whole of a request's
+authentication, and a session there is not read.
 
 ### 3.3 Attribution
 
@@ -120,7 +139,7 @@ Three surfaces, and an app password is accepted on two of them:
 
 | Surface | Authentication |
 | --- | --- |
-| the native API and its socket (§4, §5) | forward authentication only |
+| the native API and its socket (§4, §5) | a session (§3.1) |
 | the OpenSubsonic surface (§6) | an app password |
 | the projected surface spec-10 §18 serves | an app password |
 
@@ -465,8 +484,7 @@ value this deployment never reads.
 in**, and a credential sent with it is not read. [OPENSUBSONIC] requires it, and
 it is how a client learns which ways of signing in there are. It says what the
 deployment implements and nothing about what it holds or for whom. It is the
-only endpoint so answered, and the request MUST still have come through the
-proxy.
+only endpoint so answered.
 
 **A client that is a page in a browser, at another address, MUST be able to read
 the answers.** Every response on this surface allows every origin, and an
@@ -667,14 +685,14 @@ missing. The native API (§4.5) is where the difference is told.
 
 ## 7. Conformance
 
-1. The native API and its socket refuse a request that did not come through
-   forward authentication, and refuse an app password.
+1. Every route but §3.1's exceptions refuses a request without a session, and
+   refuses an app password. The socket refuses the same.
 2. An app password is shown once, stored encrypted and at most as a digest
    besides, opens only for the credential it was sealed for, is bound to one
    device of one principal, and is refused once revoked or once its principal is
    retired.
-3. The OpenSubsonic surface refuses a request that did not come through the
-   proxy before reading its credential.
+3. A session ends when its time is up, when its person signs out and when its
+   principal is retired, and a write under one is refused without its token.
 4. An app password signs in as an API key, as a password, as a salted token and
    in a header. A username and app password that do not belong together are
    refused with error 40 and an unknown API key with 44, revoked and retired ones
@@ -748,16 +766,19 @@ missing. The native API (§4.5) is where the difference is told.
 
 ## 8. Security considerations
 
-The OpenSubsonic surface is exempt from forward authentication, and so is the one
-path where a credential the deployment issued is the whole of a request's
-authentication. The proxy's assertion (spec-06 §3.2) still stands in front of
-it, which confines the surface to clients that can reach the proxy; an app
-password alone reaches nothing.
+An app password alone reaches the OpenSubsonic surface from anywhere the
+deployment is reached. What bounds it is that it is generated with §3.2's entropy,
+that it reaches no other surface, and that its principal revokes it.
+
+A session lives in the browser and nowhere else, so a copy of its cookie signs in
+until its time is up or its principal is retired; signing out ends the browser's
+and not the copy. A page already open stays connected past that time, until it
+next loads or reconnects.
 
 An app password travels in the query string, where the Subsonic protocol puts it.
 Query strings reach access logs. A deployment SHOULD keep `apiKey`, `p`, `t` and
-`s` out of the logs of the proxy and of the application, and an app password found
-in a log is revoked, not trusted.
+`s` out of the logs of any proxy in front of it and of the application, and an
+app password found in a log is revoked, not trusted.
 
 A salted token is not a secret kept from whoever reads it: the salt is the
 client's and the server remembers none, so a token seen once signs in again until
