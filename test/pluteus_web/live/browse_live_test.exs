@@ -131,8 +131,84 @@ defmodule PluteusWeb.BrowseLiveTest do
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, ~s|#identity-rail a#rail-account[href="/account"]|)
+
+      assert has_element?(
+               live,
+               ~s|#identity-rail a#rail-presentation[href="/account#presentation"]|
+             )
+
       assert has_element?(live, ~s|#identity-rail a#rail-notices[href="/notices"]|)
-      assert has_element?(live, "#identity-rail #contexts-rail #rail-context-theme-dark")
+
+      assert has_element?(
+               live,
+               ~s|#identity-rail #rail-theme[role="group"] #rail-theme-dark[data-modifier="theme"][data-context="dark"]|
+             )
+
+      assert has_element?(live, ~s|#rail-theme-light[data-context="light"]|)
+    end
+  end
+
+  describe "The rail as the board draws it" do
+    test "Home and Continue lead, Continue counting what is left off, with no row for what arrived",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, ~s|#mode-everything[aria-current="page"]|, "Home")
+      assert has_element?(live, "#mode-continue", "Continue")
+      refute has_element?(live, "#mode-continue-count")
+      refute has_element?(live, "#mode-recently_added")
+    end
+
+    test "Recently added marks Home as the current place", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/recently-added")
+
+      assert has_element?(live, ~s|#mode-everything[aria-current="page"]|)
+    end
+
+    test "each kind carries its outline glyph in its class's colour", %{conn: conn} do
+      holding("film")
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#kind-rail-film svg path[d^='M4 5h16v14H4z']")
+    end
+
+    test "Findings says how many are to decide, or that nothing is", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#rail-findings-count", "Nothing to decide")
+    end
+
+    test "the rail's mark stands three books on a shelf", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#rail svg rect.fill-accent-solid[x='3'][y='5'][height='13']")
+      assert has_element?(live, "#rail svg rect.fill-accent-deep[x='8'][y='7.5']")
+
+      assert has_element?(
+               live,
+               "#rail svg rect.fill-on-accent-soft[transform='rotate(-14 15.35 11.9)']"
+             )
+    end
+
+    test "a surface other than a player leaves the rail open until a person chooses",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      refute has_element?(live, "#shell[data-rail-narrow]")
+      assert has_element?(live, ~s|#rail-collapse[aria-label="Hide names"]|)
+      assert has_element?(live, ~s|#rail-expand[aria-label="Show names"]|)
+    end
+  end
+
+  describe "Home lists what arrived most recently" do
+    test "the newest arrivals lead Home, with every arrival one press away", %{conn: conn} do
+      holding("film")
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#recent h2", "Recently added")
+      assert has_element?(live, ~s|#recent-all[href="/recently-added"]|, "All 1")
     end
   end
 
@@ -160,7 +236,8 @@ defmodule PluteusWeb.BrowseLiveTest do
       for _each <- 1..3, do: holding("photograph")
       holding("document")
 
-      {:ok, _live, html} = live(conn, ~p"/everything")
+      {:ok, live, _html} = live(conn, ~p"/everything")
+      html = live |> element("section[aria-labelledby=kinds-heading]") |> render()
 
       {photographs, _length} = :binary.match(html, "/everything?category=photograph")
       {documents, _length} = :binary.match(html, "/everything?category=document")
@@ -538,7 +615,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?looked=no")
 
-      assert has_element?(live, "#select-#{photo}")
+      assert has_element?(live, "#tile-#{photo}")
       assert has_element?(live, "#narrowed-looked-no", "Not looked at")
       refute has_element?(live, "#narrowed-looked-no", "by you")
     end
@@ -571,7 +648,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?decade=none")
 
-      assert has_element?(live, "#select-#{undated}")
+      assert has_element?(live, "#tile-#{undated}")
       refute has_element?(live, "a", "a document")
       assert has_element?(live, "#narrowed-decade-none", "Undated")
     end
@@ -652,7 +729,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/everything?#{[place: michigan]}")
 
-      assert has_element?(live, "#select-#{photo}")
+      assert has_element?(live, "#tile-#{photo}")
       refute has_element?(live, "a", "a document")
       assert has_element?(live, "#narrowed-place-#{michigan}", "Michigan")
     end
@@ -727,13 +804,37 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§9.2. Every mode the chrome names is a link to its surface" do
-    test "every mode the chrome names has a surface, and is a link to it", %{conn: conn} do
+    test "every mode has a surface, a link in the tab bar, and a link from the rail or from Home",
+         %{conn: conn} do
+      holding("film")
+
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       for {slug, _noun, _glyph, at} <- Chrome.modes() do
         assert at, "#{slug} has no surface"
-        assert has_element?(live, ~s|a#mode-#{slug}[href="#{at}"]|)
+        assert has_element?(live, ~s|a#tab-#{slug}[href="#{at}"]|)
+
+        assert has_element?(live, ~s|a#mode-#{slug}[href="#{at}"]|) or
+                 has_element?(live, ~s|#recent a#recent-all[href="#{at}"]|),
+               "#{slug} is reached from neither the rail nor Home"
       end
+    end
+
+    test "the rail lists the kinds held grouped by class, not by how many are held", %{conn: conn} do
+      for _album <- 1..3, do: holding("album")
+      for _photograph <- 1..2, do: holding("photograph")
+      holding("film")
+
+      assert Chrome.library() == [{"film", 1}, {"album", 3}, {"photograph", 2}]
+
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      rail = live |> element("#rail-library") |> render()
+
+      [film, album, photograph] =
+        for kind <- ~w(film album photograph), do: :binary.match(rail, "kind-rail-#{kind}")
+
+      assert film < album and album < photograph
     end
 
     test "every mode the chrome names is one the registry holds" do
@@ -932,6 +1033,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       for n <- 1..3, do: named("Letter #{n}", "document")
 
       {:ok, live, _html} = live(conn, ~p"/everything?category=document&shown=2")
+      live |> element("#select-toggle") |> render_click()
 
       assert has_element?(live, ~s|label[for="select-all"]|, "Select all 2")
 
