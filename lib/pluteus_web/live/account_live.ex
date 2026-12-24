@@ -113,7 +113,14 @@ defmodule PluteusWeb.AccountLive do
       <div id="account" class="mx-auto max-w-measure px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
 
-        <.header>Account</.header>
+        <.header>
+          Account
+          <:actions>
+            <.form for={%{}} id="sign-out-form" action={~p"/auth/sign-out"} method="post">
+              <.button id="sign-out" type="submit">Sign out</.button>
+            </.form>
+          </:actions>
+        </.header>
 
         <section aria-labelledby="username-heading" class="mb-8 rounded-md bg-surface-raised p-4">
           <h2 id="username-heading" class="text-body-md font-semibold text-on-surface-strong">
