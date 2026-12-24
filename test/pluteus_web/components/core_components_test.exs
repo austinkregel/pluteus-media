@@ -10,11 +10,11 @@ defmodule PluteusWeb.CoreComponentsTest do
 
   describe "A.9.5. A variant set is enumerated and an unmapped one raises" do
     test "every button variant renders, and an unmapped one raises" do
-      for variant <- ~w(bare subtle strong solid) do
+      for variant <- ~w(bare subtle strong solid primary) do
         assert button(variant) =~ "<button"
       end
 
-      assert_raise KeyError, fn -> button("primary") end
+      assert_raise KeyError, fn -> button("accent") end
     end
 
     test "a labelled control is built from the subtle rung and not the solid one" do
@@ -23,9 +23,14 @@ defmodule PluteusWeb.CoreComponentsTest do
       assert button("solid") =~ "bg-fill-solid"
     end
 
-    test "a control reaches A.4.2's touch floor by name" do
-      assert button("subtle") =~ "min-h-target-touch"
+    test "A.1.6 a control takes the density's control height by name" do
+      assert button("subtle") =~ "min-h-control-height"
       refute button("subtle") =~ "min-h-target-pointer"
+    end
+
+    test "the primary action is the accent solid with its own ink" do
+      assert button("primary") =~ "bg-accent-solid"
+      assert button("primary") =~ "text-on-accent-solid"
     end
   end
 
