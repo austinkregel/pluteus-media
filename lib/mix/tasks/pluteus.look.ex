@@ -5,7 +5,14 @@ defmodule Mix.Tasks.Pluteus.Look do
 
   use Mix.Task
 
+  import Ecto.Query, only: [from: 2]
+
   alias Pluteus.Browser
+  alias Pluteus.Oidc
+  alias Pluteus.Principals.Identity
+  alias Pluteus.Principals.Principal
+  alias Pluteus.Repo
+  alias PluteusWeb.Session
 
   @requirements ["app.config"]
 
@@ -32,8 +39,9 @@ defmodule Mix.Tasks.Pluteus.Look do
 
     Application.ensure_all_started(:inets)
     Application.ensure_all_started(:ssl)
+    {:ok, _started} = Application.ensure_all_started(:plug)
 
-    origin = Keyword.get(options, :url, "http://proxy")
+    origin = Keyword.get(options, :url, "http://app:4000")
     width = Keyword.get(options, :at, 1280)
     height = Keyword.get(options, :tall, 900)
     into = Keyword.get(options, :out, "tmp/looks")
@@ -42,7 +50,7 @@ defmodule Mix.Tasks.Pluteus.Look do
       Browser.open(origin <> path,
         width: width,
         height: height,
-        subject: options[:as],
+        session: if(options[:as], do: session(options[:as])),
         surface: if(options[:far], do: "far", else: "near")
       )
 
@@ -53,6 +61,28 @@ defmodule Mix.Tasks.Pluteus.Look do
     after
       Browser.close(browser)
     end
+  end
+
+  defp session(username) do
+    {:ok, identity, _apps} =
+      Ecto.Migrator.with_repo(Repo, fn repo ->
+        repo.one(
+          from i in Identity,
+            join: p in Principal,
+            on: p.id == i.principal_id,
+            where: i.issuer == ^Oidc.config().issuer,
+            where: fragment("lower(?) = lower(?)", p.username, ^username)
+        )
+      end)
+
+    unless identity, do: Mix.raise("nobody named #{username} has signed in")
+
+    Session.minted(%{
+      issuer: identity.issuer,
+      subject: identity.subject,
+      email: nil,
+      id_token: nil
+    })
   end
 
   defp write(browser, into, name) do
