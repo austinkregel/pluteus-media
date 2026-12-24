@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+here=$(dirname "$0")
+
+"$here/pluteus" eval Pluteus.Release.prepare
+exec "$here/pluteus" start
