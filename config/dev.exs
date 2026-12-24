@@ -31,7 +31,7 @@ config :pluteus, Pluteus.Corpus, directory: "/corpora"
 
 config :pluteus, PluteusWeb.Endpoint,
   http: [ip: {0, 0, 0, 0}],
-  url: [host: "localhost", port: 4101],
+  url: [host: "localhost", port: 4100],
   check_origin: false,
   code_reloader: true,
   debug_errors: true,
@@ -54,10 +54,6 @@ config :pluteus, PluteusWeb.Endpoint,
 config :pluteus, Pluteus.Storage, root: Path.expand("../storage", __DIR__)
 
 config :pluteus, Pluteus.Ingest, inbox: Path.expand("../inbox", __DIR__)
-
-config :pluteus, PluteusWeb.ForwardAuth,
-  issuer: "http://localhost",
-  secret: "development-proxy-secret"
 
 config :pluteus, Pluteus.Principals.AppPassword,
   key: Base.decode64!("d1s3iR3lZ10xe2o34ZXVbRcMzUx46xhs5Or37knb2gE=")
