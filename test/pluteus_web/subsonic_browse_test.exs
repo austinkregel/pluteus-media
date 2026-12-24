@@ -23,12 +23,12 @@ defmodule PluteusWeb.SubsonicBrowseTest do
 
     %{"app_password" => key} =
       conn
-      |> through_proxy(@subject)
+      |> signed_in_as(@subject)
       |> post("/devices", %{"label" => "phone"})
       |> json_response(201)
 
     %{
-      conn: via_proxy(conn),
+      conn: conn,
       key: key,
       library: library,
       album: library.albums["01 So What.flac"],
