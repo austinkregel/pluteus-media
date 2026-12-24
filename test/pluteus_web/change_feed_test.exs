@@ -6,7 +6,7 @@ defmodule PluteusWeb.ChangeFeedTest do
   import Ecto.Query, only: [from: 2]
   import Phoenix.ChannelTest
   import Phoenix.ConnTest, only: [build_conn: 0, get: 3, json_response: 2]
-  import PluteusWeb.ConnCase, only: [through_proxy: 2, issuer: 0]
+  import PluteusWeb.ConnCase, only: [signed_in_as: 2, issuer: 0]
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Phoenix.Socket.Message
@@ -41,7 +41,7 @@ defmodule PluteusWeb.ChangeFeedTest do
 
     on_exit(fn -> remove(principal.id) end)
 
-    %{conn: through_proxy(build_conn(), subject), subject: subject, principal: principal}
+    %{conn: signed_in_as(build_conn(), subject), subject: subject, principal: principal}
   end
 
   describe "spec-07 §5.1 criterion 11. The feed never releases a write before every lower-numbered one ends" do
