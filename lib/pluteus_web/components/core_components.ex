@@ -82,7 +82,7 @@ defmodule PluteusWeb.CoreComponents do
     variants = %{
       "bare" => ["text-on-surface-strong hover:bg-fill-subtle"],
       "primary" => [
-        "bg-accent-solid text-on-accent-solid font-semibold hover:brightness-110",
+        "bg-accent-solid text-on-accent-solid font-medium hover:brightness-110",
         edge(),
         "border-accent-solid"
       ],
