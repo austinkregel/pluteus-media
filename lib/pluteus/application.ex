@@ -25,7 +25,13 @@ defmodule Pluteus.Application do
     ]
 
     opts = [strategy: :one_for_one, name: Pluteus.Supervisor]
-    Supervisor.start_link(children, opts)
+    Supervisor.start_link(children ++ sign_in(), opts)
+  end
+
+  defp sign_in do
+    if Phoenix.Endpoint.server?(:pluteus, PluteusWeb.Endpoint),
+      do: Pluteus.Oidc.children(&PluteusWeb.Endpoint.url/0),
+      else: []
   end
 
   defp onboarding do
