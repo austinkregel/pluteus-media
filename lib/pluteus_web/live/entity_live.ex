@@ -50,7 +50,6 @@ defmodule PluteusWeb.EntityLive do
   alias PluteusWeb.Pictures
   alias PluteusWeb.Surfaces.Agent
   alias PluteusWeb.Surfaces.Listening
-  alias PluteusWeb.Surfaces.Medium
   alias PluteusWeb.Surfaces.Song
   alias PluteusWeb.TrackPairs
   alias PluteusWeb.TransportLive
@@ -117,6 +116,7 @@ defmodule PluteusWeb.EntityLive do
      |> assign(:principal_name, Interface.principal_name(principal_id, profile))
      |> assign(:identity, Interface.identity(principal_id, profile))
      |> assign(:library, Chrome.library())
+     |> assign(:continuing, Chrome.continuing(principal_id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
      |> assign(:transport, Interface.transport(session))
@@ -138,6 +138,7 @@ defmodule PluteusWeb.EntityLive do
     members = members(res, socket.assigns.principal_id, profile)
     action = action(res, socket.assigns.principal_id, profile)
     category = category(res)
+    carry_on = carry_on(members)
 
     {:noreply,
      socket
@@ -161,7 +162,9 @@ defmodule PluteusWeb.EntityLive do
      |> assign(order: :oldest, naming: false, named: nil, writing: false)
      |> assign(:members, members)
      |> assign(:members_word, members_word(res))
-     |> assign(:carry_on, carry_on(members))
+     |> assign(:member_word, member_word(res))
+     |> assign(:carry_on, carry_on)
+     |> assign(:season, season(members, carry_on))
      |> assign(:address, address)
      |> assign(:placed?, is_nil(unit) or not is_nil(extent))
      |> assign(:mark, mark(address, extent))
@@ -451,6 +454,16 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
+  def handle_event("season", %{"season" => season}, socket) do
+    seasons = for {key, _in_it} <- Members.seasons(socket.assigns.members), do: key
+
+    unless season in seasons do
+      raise ArgumentError, "#{inspect(season)} is not a season this page lists"
+    end
+
+    {:noreply, assign(socket, :season, season)}
+  end
+
   def handle_event("agent-play", _params, socket), do: play_all(socket, :in_order)
   def handle_event("agent-shuffle", _params, socket), do: play_all(socket, :shuffled)
 
@@ -590,22 +603,73 @@ defmodule PluteusWeb.EntityLive do
     end
   end
 
+  defp member_word(res) do
+    case category(res) do
+      nil -> nil
+      category -> Surfaces.category_icon(category).member
+    end
+  end
+
   defp category(%Res{kind: :work} = res), do: Catalog.category_of(res.id, Place.category_scheme())
   defp category(_another_kind), do: nil
 
-  defp held_of(members, word),
-    do: "#{Enum.count(members, & &1.held?)} of #{length(members)} #{word} held"
+  defp held_of(members, one, word) do
+    case {Enum.count(members, & &1.held?), length(members)} do
+      {1, 1} -> "1 #{one}, held"
+      {all, all} -> "#{all} #{word}, all held"
+      {held, all} -> "#{held} of #{all} #{word} held"
+    end
+  end
+
+  defp seasons_of(members) do
+    case members |> Enum.map(& &1.season) |> Enum.filter(&is_integer/1) |> Enum.uniq() do
+      [] -> nil
+      [_one] -> "1 season"
+      seasons -> "#{length(seasons)} seasons"
+    end
+  end
+
+  defp watched_of(members) do
+    held = Enum.filter(members, & &1.held?)
+
+    %{watched: Enum.count(held, & &1.watched?), of: length(held), word: finished_word(held)}
+  end
+
+  defp finished_word([]), do: nil
+
+  defp finished_word([first | _rest]),
+    do: first.category |> Members.finished() |> String.downcase()
+
+  defp said_of(members, one, word) do
+    [seasons_of(members), held_of(members, one, word), lasted_of_held(members)]
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp lasted_of_held(members) do
+    {total, measured, _all} = Members.lasting(members)
+    Members.lasted({total, measured, Enum.count(members, & &1.held?)})
+  end
 
   defp carry_on([]), do: nil
 
   defp carry_on(members) do
     held = Enum.filter(members, & &1.held?)
 
-    Enum.find(held, &(&1.resumed_ms != nil)) || List.first(held)
+    Enum.find(held, & &1.resumed_ms) || after_the_last_watched(held) || List.first(held)
   end
 
-  defp carried(%{resumed_ms: nil, name: name}), do: "Start with #{Words.isolated(name)}"
-  defp carried(%{name: name}), do: "Carry on with #{Words.isolated(name)}"
+  defp after_the_last_watched(held) do
+    held |> Enum.reverse() |> Enum.take_while(&(not &1.watched?)) |> List.last()
+  end
+
+  defp season([], _carry_on), do: nil
+  defp season(members, nil), do: members |> Members.seasons() |> hd() |> elem(0)
+  defp season(members, member), do: Members.season_of(member, members)
+
+  defp carried(%{resumed_ms: nil} = member, one),
+    do: "#{verb(member.category)} #{Members.placed(member, one)}"
+
+  defp carried(member, one), do: "Resume #{Members.placed(member, one)}"
 
   defp selected!(kind, params) do
     case DeepLink.read(kind, params) do
@@ -809,6 +873,7 @@ defmodule PluteusWeb.EntityLive do
     <Chrome.shell
       identity={@identity}
       library={@library}
+      continuing={@continuing}
       contexts={@contexts}
       findings={@findings}
       announcement={@announcement}
@@ -850,98 +915,164 @@ defmodule PluteusWeb.EntityLive do
       <div
         :if={!@agent_page and !@song_page}
         id="entity"
-        class="mx-auto max-w-measure px-4 py-10 sm:px-6"
+        class="mx-auto flex w-full max-w-[70rem] flex-col gap-8 px-4 py-8 sm:px-8"
       >
         <Layouts.flash_group flash={@flash} />
 
-        <header class="mb-10">
-          <p :if={!@category} class="text-body-sm text-on-surface-muted">{@noun}</p>
-          <p
-            :if={@category}
-            id="entity-kind"
-            class="flex flex-wrap items-center gap-x-1 text-body-sm text-on-surface-muted"
+        <header class="flex flex-wrap items-end gap-x-8 gap-y-4">
+          <span
+            :if={@category && @medium.picture == []}
+            id="entity-poster"
+            aria-hidden="true"
+            class={[
+              "flex w-28 shrink-0 items-center justify-center rounded-md bg-surface-raised sm:w-40",
+              "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+              poster_shape(@category)
+            ]}
           >
-            <Medium.kind category={@category} />
-            <span :if={@members != []}>· {held_of(@members, @members_word)}</span>
-          </p>
-          <h1 id="entity-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
-            {name(@representation)}
-          </h1>
-        </header>
+            <.icon
+              name={Surfaces.category_icon(@category).glyph}
+              size={80}
+              class={PluteusWeb.Picture.hue(Surfaces.category_icon(@category).class)}
+            />
+          </span>
 
-        <section
-          :if={@action}
-          id="entity-action"
-          aria-labelledby="entity-action-heading"
-          class="mb-10"
-        >
-          <h2 id="entity-action-heading" class="sr-only">Actions</h2>
-
-          <div class="flex flex-wrap items-center gap-3">
-            <.button
-              :if={@surface_at}
-              id="entity-primary-action"
-              navigate={surface_path(@res.id, @surface_at)}
-              variant="strong"
+          <div class="flex min-w-0 grow basis-[26rem] flex-col gap-1.5">
+            <p :if={!@category} class="text-body-sm text-on-surface-muted">{@noun}</p>
+            <.link
+              :if={@category}
+              id="entity-kind"
+              navigate={Chrome.kind_address(@category)}
+              class="inline-flex min-h-control-height items-center gap-2 self-start text-body-sm text-on-surface-muted hover:text-on-surface-strong"
             >
-              {verb(@category)}
-            </.button>
+              <.icon
+                name={Surfaces.category_icon(@category).glyph}
+                class={PluteusWeb.Picture.hue(Surfaces.category_icon(@category).class)}
+              />
+              {Surfaces.category_icon(@category).name}
+            </.link>
 
-            <.button
-              :if={!@surface_at and @carry_on}
-              id="entity-primary-action"
-              navigate={Members.path(@carry_on)}
-              variant="strong"
+            <h1
+              id="entity-name"
+              dir="auto"
+              class="break-words text-title-lg font-semibold text-on-surface-strong"
             >
-              {carried(@carry_on)}
-            </.button>
+              {name(@representation)}
+            </h1>
 
-            <.button
-              :if={!@surface_at and !@carry_on}
-              id="entity-primary-action"
-              type="button"
-              disabled
-              aria-describedby={@why && "entity-action-why"}
-              variant="strong"
+            <p
+              :if={@members != []}
+              id="entity-said"
+              class="text-body-sm text-on-surface-muted"
             >
-              {verb(@category)}
-            </.button>
+              {Enum.join(said_of(@members, @member_word, @members_word), " · ")}
+            </p>
 
-            <a
-              :if={@action.alternatives > 0}
-              id="entity-alternatives"
-              href="#entity-band-5"
-              class="underline text-body-sm"
+            <div
+              :if={@members != [] and watched_of(@members).watched > 0}
+              id="entity-watched"
+              class="mt-1 flex max-w-[22rem] items-center gap-3"
             >
-              {@action.alternatives} other {plural("version", @action.alternatives)}
-            </a>
+              <span
+                aria-hidden="true"
+                class="h-1 grow overflow-hidden rounded-full bg-fill-subtle-strong"
+              >
+                <span
+                  class="block h-1 rounded-full bg-on-surface-strong"
+                  style={"width: #{Float.round(watched_of(@members).watched / watched_of(@members).of * 100, 1)}%"}
+                >
+                </span>
+              </span>
+              <span class="shrink-0 text-caption tabular-nums text-on-surface-muted">
+                {watched_of(@members).watched} of {watched_of(@members).of} {watched_of(@members).word}
+              </span>
+            </div>
+
+            <section
+              :if={@action}
+              id="entity-action"
+              aria-labelledby="entity-action-heading"
+              class="mt-3 flex flex-col gap-1"
+            >
+              <h2 id="entity-action-heading" class="sr-only">Actions</h2>
+
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <.button
+                  :if={@surface_at}
+                  id="entity-primary-action"
+                  navigate={surface_path(@res.id, @surface_at)}
+                  variant="primary"
+                >
+                  <.icon :if={Surfaces.plays?(@category)} name="hero-play-mini" />
+                  {verb(@category)}
+                </.button>
+
+                <.button
+                  :if={!@surface_at and @carry_on}
+                  id="entity-primary-action"
+                  navigate={Members.path(@carry_on)}
+                  variant="primary"
+                >
+                  <.icon :if={Surfaces.plays?(@carry_on.category)} name="hero-play-mini" />
+                  {carried(@carry_on, @member_word)}
+                </.button>
+
+                <span
+                  :if={(!@surface_at and @carry_on) && @carry_on.resumed_ms}
+                  id="entity-reached"
+                  class="text-body-sm tabular-nums text-on-surface-muted"
+                >
+                  {Members.reached(@carry_on)}
+                </span>
+
+                <.button
+                  :if={!@surface_at and !@carry_on}
+                  id="entity-primary-action"
+                  type="button"
+                  disabled
+                  aria-describedby={@why && "entity-action-why"}
+                  variant="strong"
+                >
+                  {verb(@category)}
+                </.button>
+
+                <a
+                  :if={@action.alternatives > 0}
+                  id="entity-alternatives"
+                  href="#entity-band-5"
+                  class="inline-flex min-h-control-height items-center underline text-body-sm"
+                >
+                  {@action.alternatives} other {plural("version", @action.alternatives)}
+                </a>
+              </div>
+
+              <p
+                :if={!@surface_at and !@carry_on and @why}
+                id="entity-action-why"
+                class="text-body-sm text-on-surface-muted"
+              >
+                {@why}
+              </p>
+
+              <p
+                :if={@action.by == :nearest and @action.alternatives > 0}
+                class="text-body-sm text-on-surface-muted"
+              >
+                Not chosen
+              </p>
+
+              <p :if={@action.by == :tied} class="text-body-sm text-on-surface-muted">
+                Not chosen · {length(@action.tied)} versions · no recorded difference
+              </p>
+            </section>
           </div>
-
-          <p
-            :if={!@surface_at and !@carry_on and @why}
-            id="entity-action-why"
-            class="mt-2 text-body-sm text-on-surface-muted"
-          >
-            {@why}
-          </p>
-
-          <p
-            :if={@action.by == :nearest and @action.alternatives > 0}
-            class="mt-1 text-body-sm text-on-surface-muted"
-          >
-            Not chosen
-          </p>
-
-          <p :if={@action.by == :tied} class="mt-1 text-body-sm text-on-surface-muted">
-            Not chosen · {length(@action.tied)} versions · no recorded difference
-          </p>
-        </section>
+        </header>
 
         <section
           :if={@medium.picture != [] or @medium.waveform}
           id="entity-medium"
           aria-labelledby="entity-medium-heading"
-          class="mb-10"
+          class="w-full max-w-[42rem]"
         >
           <h2 id="entity-medium-heading" class="sr-only">{medium_heading(@medium)}</h2>
 
@@ -960,7 +1091,7 @@ defmodule PluteusWeb.EntityLive do
               :if={@mark[:box]}
               id="entity-region-outline"
               aria-hidden="true"
-              class="absolute rounded-sm border-[length:var(--sys-border-width-component)] border-border-strong outline outline-offset-[-3px] outline-[color:var(--sys-color-surface-base)]"
+              class="absolute rounded-sm border-[length:var(--sys-border-width-component)] border-border-strong outline outline-offset-[calc(var(--sys-border-width-component)*-2)] outline-[color:var(--sys-color-surface-base)]"
               style={outline(@mark[:box])}
             >
             </div>
@@ -984,11 +1115,11 @@ defmodule PluteusWeb.EntityLive do
           :if={@address}
           id="entity-region"
           aria-labelledby="entity-region-heading"
-          class="mb-10 rounded-md border-[length:var(--sys-border-width-component)] border-border-strong bg-surface-raised p-4"
+          class="w-full max-w-[42rem] rounded-md border-[length:var(--sys-border-width-component)] border-border-strong bg-surface-raised p-4"
         >
           <h2
             id="entity-region-heading"
-            class="mb-1 text-title-md font-medium text-on-surface-strong"
+            class="mb-1 text-body-md font-semibold text-on-surface-strong"
           >
             Linked region
           </h2>
@@ -999,23 +1130,24 @@ defmodule PluteusWeb.EntityLive do
           <.link
             id="entity-whole"
             navigate={@whole}
-            class="mt-3 inline-block underline text-body-sm"
+            class="mt-3 inline-flex min-h-control-height items-center underline text-body-sm"
           >
             See the whole
           </.link>
         </section>
 
-        <section :if={facts(@representation) != []} aria-labelledby="entity-facts" class="mb-10">
-          <h2 id="entity-facts" class="mb-2 text-title-md font-medium text-on-surface-strong">
-            Facts
+        <section
+          :if={facts(@representation) != []}
+          aria-labelledby="entity-facts"
+          class="flex flex-col gap-3"
+        >
+          <h2 id="entity-facts" class="text-body-md font-semibold text-on-surface-strong">
+            Details
           </h2>
-          <dl class="divide-y divide-border-subtle">
-            <div
-              :for={{label, name, field, unit} <- facts(@representation)}
-              class="flex gap-4 py-2"
-            >
-              <dt class="w-48 shrink-0 text-body-sm text-on-surface-muted">{label}</dt>
-              <dd class="text-body-sm text-on-surface-strong">
+          <dl class={card()}>
+            <div :for={{label, name, field, unit} <- facts(@representation)} class={card_row()}>
+              <dt class={card_label()}>{label}</dt>
+              <dd class="min-w-0 max-w-measure text-body-sm text-on-surface-strong">
                 <.credits :if={name == "credits"} field={field} addresses={@addresses} />
                 <.value :if={name != "credits"} field={field} unit={unit} />
               </dd>
@@ -1028,7 +1160,8 @@ defmodule PluteusWeb.EntityLive do
           members={@members}
           pictures={@member_pictures}
           word={@members_word}
-          principal_name={@principal_name}
+          one={@member_word}
+          season={@season}
         />
 
         <.band
@@ -1043,18 +1176,23 @@ defmodule PluteusWeb.EntityLive do
           :if={@annotations.authored != [] or @annotations.derived != []}
           id="entity-annotations"
           aria-labelledby="entity-annotations-heading"
-          class="mb-10"
+          class="flex flex-col gap-3"
         >
           <h2
             id="entity-annotations-heading"
-            class="mb-2 text-title-md font-medium text-on-surface-strong"
+            class="text-body-md font-semibold text-on-surface-strong"
           >
             Notes
           </h2>
 
-          <ul class="divide-y divide-border-subtle">
-            <li :for={%{annotation: annotation, by: by} <- @annotations.authored} class="py-3">
-              <p dir="auto" class="text-body-sm text-on-surface-strong">{noted(annotation)}</p>
+          <ul class={card()}>
+            <li
+              :for={%{annotation: annotation, by: by} <- @annotations.authored}
+              class="px-4 py-3"
+            >
+              <p dir="auto" class="max-w-measure text-body-sm text-on-surface-strong">
+                {noted(annotation)}
+              </p>
               <p class="text-caption text-on-surface-muted">
                 {body_type(annotation)} · {attribution(by)}
               </p>
@@ -1062,9 +1200,9 @@ defmodule PluteusWeb.EntityLive do
 
             <li
               :for={%{annotation: annotation, tool: tool, version: version} <- @annotations.derived}
-              class="py-3"
+              class="px-4 py-3"
             >
-              <p class="text-body-sm text-on-surface-strong">{noted(annotation)}</p>
+              <p class="max-w-measure text-body-sm text-on-surface-strong">{noted(annotation)}</p>
               <p class="text-caption text-on-surface-muted">
                 {body_type(annotation)} · {tool} {version}
               </p>
@@ -1083,12 +1221,12 @@ defmodule PluteusWeb.EntityLive do
 
   defp band(assigns) do
     ~H"""
-    <section :if={@rows != []} aria-labelledby={@id} class="mb-10">
-      <h2 id={@id} class="mb-2 text-title-md font-medium text-on-surface-strong">{@heading}</h2>
-      <dl class="divide-y divide-border-subtle">
-        <div :for={{label, field} <- @rows} class="flex gap-4 py-2">
-          <dt class="w-48 shrink-0 text-body-sm text-on-surface-muted">{label}</dt>
-          <dd class="text-body-sm text-on-surface-strong">
+    <section :if={@rows != []} aria-labelledby={@id} class="flex flex-col gap-3">
+      <h2 id={@id} class="text-body-md font-semibold text-on-surface-strong">{@heading}</h2>
+      <dl class={card()}>
+        <div :for={{label, field} <- @rows} class={card_row()}>
+          <dt class={card_label()}>{label}</dt>
+          <dd class="min-w-0 max-w-measure text-body-sm text-on-surface-strong">
             <.links
               :if={field["state"] == "held"}
               ids={List.wrap(field["value"])}
@@ -1233,8 +1371,25 @@ defmodule PluteusWeb.EntityLive do
   defp why(%{}, _members, nil, nil), do: "No kind recorded"
   defp why(%{}, _members, nil, _category), do: "No player"
 
-  defp verb(nil), do: "Open"
-  defp verb(category), do: if(Surfaces.plays?(category), do: "Play", else: "Open")
+  defp card do
+    [
+      "divide-y divide-border-subtle rounded-md bg-surface-raised",
+      "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
+    ]
+  end
+
+  defp card_row, do: "flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5"
+
+  defp card_label, do: "w-40 shrink-0 text-body-sm text-on-surface-muted"
+
+  defp poster_shape(category) do
+    case Surfaces.category_icon(category).class do
+      "audio" -> "aspect-square"
+      upright when upright in ~w(video image text package software) -> "aspect-[2/3]"
+    end
+  end
+
+  defp verb(category), do: Members.verb(category)
 
   defp plural(word, 1), do: word
   defp plural(word, _many), do: word <> "s"
