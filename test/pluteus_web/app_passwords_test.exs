@@ -107,7 +107,7 @@ defmodule PluteusWeb.AppPasswordsTest do
   end
 
   describe "spec-07 §3.1 1. The native API refuses an app password" do
-    test "one with no forward-authenticated identity reaches nothing", context do
+    test "one without a session reaches nothing", context do
       %{conn: conn, password: password} = context
 
       assert conn |> get("/devices", %{"apiKey" => password}) |> response(401)
@@ -125,12 +125,15 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "spec-07 §3.2 3. The surface refuses a request that did not come through the proxy" do
-    test "an app password without the proxy's assertion is not read", context do
-      response =
-        context.conn |> get("/rest/ping", %{"apiKey" => context.password}) |> response(401)
+  describe "spec-07 §3.2 On the OpenSubsonic surface an app password is the whole of the authentication" do
+    test "a session beside it is not read", %{conn: conn} = context do
+      other = signed_in_as(conn, a_subject("grace"))
 
-      assert response =~ "did not come through the authenticating proxy"
+      assert named(other, %{"apiKey" => context.password}) == context.ada.username
+    end
+
+    test "a session in its place signs nobody in", %{conn: conn, subject: subject} do
+      assert %{"code" => 10} = conn |> signed_in_as(subject) |> failure(%{})
     end
   end
 
@@ -362,9 +365,7 @@ defmodule PluteusWeb.AppPasswordsTest do
       end
     end
 
-    test "only through the proxy, and no other endpoint without signing in", %{conn: conn} do
-      assert conn |> get("/rest/getOpenSubsonicExtensions") |> response(401)
-
+    test "no other endpoint is answered without signing in", %{conn: conn} do
       surfaces = Enum.flat_map(SubsonicController.surfaces(), & &1.endpoints())
 
       for endpoint <-
@@ -374,15 +375,13 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "spec-06 17. An app password identifies its principal only on the exempt surface, only through the proxy, and not once its device is revoked" do
-    test "all three conditions together, so no one of them carries the rule alone", context do
+  describe "spec-06 17. An app password identifies its principal only on the exempt surface, and not once its device is revoked" do
+    test "both conditions together, so neither carries the rule alone", context do
       %{conn: conn, password: password, device_id: id, ada: ada} = context
 
       assert named(conn, %{"apiKey" => password}) == ada.username
 
       assert get(conn, "/works", %{"apiKey" => password}).status == 401
-
-      assert conn |> get("/rest/ping", %{"apiKey" => password}) |> Map.fetch!(:status) == 401
 
       conn |> signed_in_as(context.subject) |> delete("/devices/#{id}") |> json_response(200)
 
