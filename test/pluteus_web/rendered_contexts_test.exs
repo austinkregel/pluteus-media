@@ -18,7 +18,7 @@ defmodule PluteusWeb.RenderedContextsTest do
   end
 
   defp rendered(conn, viewer),
-    do: conn |> through_proxy(viewer) |> get("/design") |> html_response(200)
+    do: conn |> signed_in_as(viewer) |> get("/design") |> html_response(200)
 
   describe "Annex A.1.6. Which modifiers the store answers for" do
     test "the stored set is the registry's and the controls', never a list of its own" do
@@ -119,7 +119,7 @@ defmodule PluteusWeb.RenderedContextsTest do
 
     test "what the wire stored is what the page renders", %{conn: conn, viewer: viewer} do
       build_conn()
-      |> through_proxy(viewer)
+      |> signed_in_as(viewer)
       |> put("/preferences", %{"preferences" => %{"contrast" => "more"}})
       |> json_response(200)
 
