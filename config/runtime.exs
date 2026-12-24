@@ -30,6 +30,66 @@ with env when env != :test <- config_env(),
   config :pluteus, Pluteus.Library, roots: library_roots
 end
 
+if config_env() != :test do
+  stated = fn name ->
+    case System.get_env(name) do
+      "" -> nil
+      value -> value
+    end
+  end
+
+  oidc_issuer =
+    stated.("OIDC_ISSUER") ||
+      raise """
+      environment variable OIDC_ISSUER is missing.
+      It is the OpenID Connect provider's issuer, such as https://auth.example.com.
+      """
+
+  oidc_client =
+    case {stated.("OIDC_CLIENT_ID"), stated.("OIDC_CLIENT_SECRET"),
+          stated.("OIDC_INITIAL_ACCESS_TOKEN")} do
+      {nil, nil, token} ->
+        {:registered, token}
+
+      {id, secret, nil} when is_binary(id) and is_binary(secret) ->
+        {:given, id, secret}
+
+      {id, secret, nil} when is_nil(id) or is_nil(secret) ->
+        raise "OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are set together, and one is missing."
+
+      {_id, _secret, _token} ->
+        raise """
+        OIDC_INITIAL_ACCESS_TOKEN is set beside OIDC_CLIENT_ID or OIDC_CLIENT_SECRET.
+        A client is either given or registered by this deployment, not both.
+        """
+    end
+
+  oidc_client_key =
+    case {oidc_client, Base.decode64(stated.("OIDC_CLIENT_KEY") || "")} do
+      {{:given, _id, _secret}, _unused} ->
+        nil
+
+      {{:registered, _token}, {:ok, <<key::binary-size(32)>>}} ->
+        key
+
+      {{:registered, _token}, _other} ->
+        raise """
+        environment variable OIDC_CLIENT_KEY is missing, or is not 32 bytes in base64.
+        It encrypts the client this deployment registers with the provider.
+        You can generate one by calling: openssl rand -base64 32
+        """
+    end
+
+  config :pluteus, Pluteus.Oidc,
+    issuer: oidc_issuer,
+    client: oidc_client,
+    key: oidc_client_key
+
+  if hours = stated.("OIDC_SESSION_HOURS") do
+    config :pluteus, Pluteus.Oidc, session_seconds: String.to_integer(hours) * 3_600
+  end
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||
@@ -89,7 +149,13 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  host =
+    System.get_env("PHX_HOST") ||
+      raise """
+      environment variable PHX_HOST is missing.
+      It is the host this deployment is reached at, which the provider returns a
+      browser to after sign-in.
+      """
 
   config :pluteus, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
@@ -135,26 +201,6 @@ if config_env() == :prod do
     end
 
   config :pluteus, Pluteus.Principals.AppPassword, key: app_password_key
-
-  forward_auth_issuer =
-    System.get_env("FORWARD_AUTH_ISSUER") ||
-      raise """
-      environment variable FORWARD_AUTH_ISSUER is missing.
-      It is the identity provider's canonical URL, the issuer half of every
-      (issuer, subject) identity.
-      """
-
-  forward_auth_secret =
-    System.get_env("FORWARD_AUTH_PROXY_SECRET") ||
-      raise """
-      environment variable FORWARD_AUTH_PROXY_SECRET is missing.
-      The reverse proxy injects it on every request it forwards; without it no
-      request can be told apart from one that bypassed the proxy.
-      """
-
-  config :pluteus, PluteusWeb.ForwardAuth,
-    issuer: forward_auth_issuer,
-    secret: forward_auth_secret
 
   config :pluteus, announce_onboarding: true
 
