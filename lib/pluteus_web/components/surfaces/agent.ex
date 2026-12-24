@@ -142,7 +142,7 @@ defmodule PluteusWeb.Surfaces.Agent do
             phx-mounted={JS.focus()}
             dir="auto"
             class={[
-              "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+              "min-h-control-height rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
               "border-[length:var(--sys-border-width-component)] border-border-strong"
             ]}
           />
@@ -221,7 +221,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           id="agent-play"
           phx-click="agent-play"
           class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
+            "inline-flex min-h-control-height items-center gap-2 rounded-md px-6",
             "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
           ]}
         >
@@ -379,7 +379,7 @@ defmodule PluteusWeb.Surfaces.Agent do
       <.link
         :if={@damaged > 0}
         navigate={~p"/findings"}
-        class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
+        class="inline-flex min-h-control-height items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
       >
         <.icon name="hero-exclamation-circle-micro" /> {@damaged} damaged
       </.link>
@@ -524,7 +524,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           id={"agent-connection-#{connection.axis}"}
           navigate={Chrome.address(connection.query)}
           class={[
-            "inline-flex min-h-target-touch items-center gap-2 rounded-sm px-4",
+            "inline-flex min-h-control-height items-center gap-2 rounded-sm px-4",
             "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)]",
             "border-border-component hover:border-border-component-strong"
