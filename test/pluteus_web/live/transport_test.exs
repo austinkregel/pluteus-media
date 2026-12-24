@@ -18,7 +18,7 @@ defmodule PluteusWeb.TransportTest do
   setup %{conn: conn} do
     subject = a_subject()
 
-    %{conn: conn |> through_proxy(subject) |> on_a_surface(), subject: subject}
+    %{conn: conn |> signed_in_as(subject) |> on_a_surface(), subject: subject}
   end
 
   describe "A.9.3, §5.3. The bar names itself and says what it is playing" do
