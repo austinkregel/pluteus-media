@@ -15,7 +15,8 @@
         const systems = {
           theme: ["(prefers-color-scheme: light)", "light", "dark"],
           contrast: ["(prefers-contrast: more)", "more", "normal"],
-          motion: ["(prefers-reduced-motion: reduce)", "reduced", "full"]
+          motion: ["(prefers-reduced-motion: reduce)", "reduced", "full"],
+          density: ["(pointer: fine) and (not (any-pointer: coarse))", "compact", "comfortable"]
         };
 
         const defaults = {
