@@ -26,7 +26,7 @@ defmodule PluteusWeb.SameAgentTest do
     %{
       conn:
         conn
-        |> through_proxy(a_subject())
+        |> signed_in_as(a_subject())
         |> on_a_surface()
         |> Plug.Conn.put_req_header("accept", "text/html"),
       identified: identified,
