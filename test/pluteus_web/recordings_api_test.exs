@@ -9,7 +9,7 @@ defmodule PluteusWeb.RecordingsApiTest do
   alias Pluteus.Repo
 
   setup %{conn: conn} do
-    %{conn: through_proxy(conn, a_subject())}
+    %{conn: signed_in_as(conn, a_subject())}
   end
 
   describe "spec-07 §4.3. An attributes write revises what it names" do
