@@ -53,7 +53,7 @@ defmodule PluteusWeb.Surfaces.Song do
           id="song-play"
           phx-click="song-play"
           class={[
-            "inline-flex min-h-target-touch items-center justify-center gap-2 rounded-md px-6",
+            "inline-flex min-h-control-height items-center justify-center gap-2 rounded-md px-6",
             "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
           ]}
         >
@@ -377,7 +377,7 @@ defmodule PluteusWeb.Surfaces.Song do
           id={"song-also-link-#{row.expression_id}"}
           navigate={"/expressions/#{row.expression_id}"}
           dir="auto"
-          class="inline-flex min-h-target-touch items-center self-start text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
+          class="inline-flex min-h-control-height items-center self-start text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
         >
           {row.name}
         </.link>
@@ -419,7 +419,7 @@ defmodule PluteusWeb.Surfaces.Song do
         id={"song-performer-#{artist.id}"}
         navigate={"/#{Native.paths()[artist.kind]}/#{artist.id}"}
         dir="auto"
-        class="inline-flex min-h-target-touch items-center self-start text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
+        class="inline-flex min-h-control-height items-center self-start text-body-md text-on-surface-strong underline decoration-border-strong underline-offset-4"
       >
         {artist.name}
       </.link>
