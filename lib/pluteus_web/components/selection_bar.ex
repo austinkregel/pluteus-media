@@ -534,7 +534,12 @@ defmodule PluteusWeb.SelectionBar do
       </p>
 
       <div class="flex flex-wrap items-center gap-3">
-        <.button type="submit" id="selection-maker-commit" variant="primary" disabled={is_nil(@chosen)}>
+        <.button
+          type="submit"
+          id="selection-maker-commit"
+          variant="primary"
+          disabled={is_nil(@chosen)}
+        >
           {committed(@words, @count)}
         </.button>
         <.button type="button" phx-click="cancel" phx-target={@myself} variant="bare">Cancel</.button>
