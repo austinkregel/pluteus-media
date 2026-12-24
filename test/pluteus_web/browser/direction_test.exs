@@ -118,12 +118,13 @@ defmodule PluteusWeb.Browser.DirectionTest do
       measured = fn ->
         Browser.evaluate(browser, """
         const rail = getComputedStyle(document.querySelector("#rail"));
-        const current = getComputedStyle(document.querySelector("[aria-current=page][id^=mode-]"));
+        const item = document.querySelector("#rail [aria-current=page]");
+        const mark = getComputedStyle(item, "::before");
         const box = (selector) => document.querySelector(selector).getBoundingClientRect();
 
         return {
           rail: [parseFloat(rail.borderLeftWidth), parseFloat(rail.borderRightWidth)],
-          current: [parseFloat(current.borderLeftWidth), parseFloat(current.borderRightWidth)],
+          current: [parseFloat(mark.left), parseFloat(mark.right)],
           rail_left: box("#rail").left,
           surface_left: box("#surface").left,
           elapsed: box("#transport-elapsed").left,
@@ -140,9 +141,9 @@ defmodule PluteusWeb.Browser.DirectionTest do
       assert none == 0 and edge > 0
       assert rtl["rail"] == [edge, 0]
 
-      [mark, none] = ltr["current"]
-      assert none == 0 and mark > 0
-      assert rtl["current"] == [0, mark]
+      [start, far] = ltr["current"]
+      assert start == 0 and far > 0
+      assert rtl["current"] == [far, 0]
 
       assert ltr["rail_left"] < ltr["surface_left"]
       assert rtl["rail_left"] > rtl["surface_left"], "the rail stayed on the left"
