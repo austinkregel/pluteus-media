@@ -75,12 +75,17 @@ defmodule PluteusWeb.CoreComponents do
   @doc "Renders a button, or a link styled as one."
   attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
   attr :class, :any, default: nil
-  attr :variant, :string, default: "subtle", values: ~w(bare subtle strong solid)
+  attr :variant, :string, default: "subtle", values: ~w(bare subtle strong solid primary)
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
     variants = %{
       "bare" => ["text-on-surface-strong hover:bg-fill-subtle"],
+      "primary" => [
+        "bg-accent-solid text-on-accent-solid font-semibold hover:brightness-110",
+        edge(),
+        "border-accent-solid"
+      ],
       "subtle" => [
         "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
         edge(),
