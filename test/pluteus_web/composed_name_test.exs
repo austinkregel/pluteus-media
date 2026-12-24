@@ -19,7 +19,7 @@ defmodule PluteusWeb.ComposedNameTest do
     viewer = a_subject()
     {:ok, _} = Principals.bind_identity(principal.id, issuer(), viewer)
 
-    %{conn: through_proxy(conn, viewer), principal: principal}
+    %{conn: signed_in_as(conn, viewer), principal: principal}
   end
 
   describe "spec-01 §7.4 a name resolves per principal at the render boundary" do
