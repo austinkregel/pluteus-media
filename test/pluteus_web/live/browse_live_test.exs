@@ -99,13 +99,40 @@ defmodule PluteusWeb.BrowseLiveTest do
   end
 
   describe "§14.1. Every surface states which principal it is acting as" do
-    test "a principal with no person is said to be one, in the rail too", %{conn: conn} do
+    test "a principal with no person and no username says so, with its role, in the rail and the top bar" do
+      subject = a_subject()
+      {:ok, principal} = Principals.create_principal(%{role: "member"})
+      {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
+
+      conn = build_conn() |> through_proxy(subject) |> on_a_surface()
       {:ok, live, _html} = live(conn, ~p"/everything")
 
-      assert has_element?(live, "#identity-principal", "Acting as")
-      assert has_element?(live, "#identity-principal", "No person")
-      assert has_element?(live, "#top-bar-principal", "No person")
-      assert has_element?(live, ~s|#identity-switch[aria-label="Switch person"]|)
+      assert has_element?(live, "#identity-rail-name", "No name")
+      assert has_element?(live, "#identity-rail-summary", "Member")
+      assert has_element?(live, ~s|#identity-top-bar-summary[aria-label="No name, Member"]|)
+    end
+
+    test "a principal with a username and no person is named by the username" do
+      subject = a_subject()
+
+      {:ok, principal} =
+        Principals.create_principal(%{role: "administrator", username: "ada"})
+
+      {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
+
+      conn = build_conn() |> through_proxy(subject) |> on_a_surface()
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, "#identity-rail-name", "ada")
+      assert has_element?(live, "#identity-rail-summary", "Administrator")
+    end
+
+    test "the identity opens on the account, the notices and the presentation", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/everything")
+
+      assert has_element?(live, ~s|#identity-rail a#rail-account[href="/account"]|)
+      assert has_element?(live, ~s|#identity-rail a#rail-notices[href="/notices"]|)
+      assert has_element?(live, "#identity-rail #contexts-rail #rail-context-theme-dark")
     end
   end
 
@@ -974,7 +1001,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       conn = build_conn() |> through_proxy(subject) |> on_a_surface()
       {:ok, live, _html} = live(conn, ~p"/everything")
 
-      assert has_element?(live, "#identity-principal", "Ada Lovelace")
+      assert has_element?(live, "#identity-rail-name", "Ada Lovelace")
     end
   end
 
