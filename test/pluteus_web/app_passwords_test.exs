@@ -20,7 +20,7 @@ defmodule PluteusWeb.AppPasswordsTest do
 
     created =
       conn
-      |> through_proxy(subject)
+      |> signed_in_as(subject)
       |> post("/devices", %{"label" => "Symfonium on phone"})
       |> json_response(201)
 
@@ -38,7 +38,7 @@ defmodule PluteusWeb.AppPasswordsTest do
 
       assert password =~ ~r/^([0-9a-hjkmnp-tv-z]{4}-){4}[0-9a-hjkmnp-tv-z]{4}$/
 
-      listed = conn |> through_proxy(context.subject) |> get("/devices") |> json_response(200)
+      listed = conn |> signed_in_as(context.subject) |> get("/devices") |> json_response(200)
       assert [%{"id" => ^id, "holds_app_password" => true} = entry] = listed["devices"]
       refute Map.has_key?(entry, "app_password")
       refute Jason.encode!(listed) =~ password
@@ -76,7 +76,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     test "revoking forgets it, and it signs in no way at all", context do
       %{conn: conn, password: password, device_id: id, ada: ada} = context
 
-      conn |> through_proxy(context.subject) |> delete("/devices/#{id}") |> json_response(200)
+      conn |> signed_in_as(context.subject) |> delete("/devices/#{id}") |> json_response(200)
 
       assert %DeviceCredential{password_digest: nil, password_sealed: nil} =
                Principals.credential_on(ada.id, id)
@@ -98,7 +98,7 @@ defmodule PluteusWeb.AppPasswordsTest do
 
     test "another principal cannot revoke the credential", context do
       assert context.conn
-             |> through_proxy(a_subject("grace"))
+             |> signed_in_as(a_subject("grace"))
              |> delete("/devices/#{context.device_id}")
              |> json_response(404)
 
@@ -110,17 +110,15 @@ defmodule PluteusWeb.AppPasswordsTest do
     test "one with no forward-authenticated identity reaches nothing", context do
       %{conn: conn, password: password} = context
 
-      assert conn |> via_proxy() |> get("/devices", %{"apiKey" => password}) |> response(401)
+      assert conn |> get("/devices", %{"apiKey" => password}) |> response(401)
 
       assert conn
-             |> via_proxy()
              |> get("/devices", %{"u" => context.ada.username, "p" => password})
              |> response(401)
     end
 
     test "in a header or not", %{conn: conn, password: password} do
       assert conn
-             |> via_proxy()
              |> put_req_header("x-api-key", password)
              |> get("/works")
              |> response(401)
@@ -244,7 +242,6 @@ defmodule PluteusWeb.AppPasswordsTest do
     test "which signs in, and a password beside it is ignored", context do
       body =
         context.conn
-        |> via_proxy()
         |> put_req_header("x-api-key", context.password)
         |> get("/rest/tokenInfo", %{"u" => "ada", "p" => "whatever", "f" => "json"})
         |> json_response(200)
@@ -255,7 +252,6 @@ defmodule PluteusWeb.AppPasswordsTest do
 
     test "one that is none is error 44", %{conn: conn} do
       assert conn
-             |> via_proxy()
              |> put_req_header("x-api-key", "not-an-app-password")
              |> get("/rest/ping", %{"f" => "json"})
              |> json_response(200)
@@ -264,7 +260,6 @@ defmodule PluteusWeb.AppPasswordsTest do
 
     test "two in the header are conflicting mechanisms", %{conn: conn, password: password} do
       assert conn
-             |> via_proxy()
              |> put_req_header("x-api-key", password)
              |> Plug.Conn.prepend_req_headers([{"x-api-key", password}])
              |> get("/rest/ping", %{"f" => "json"})
@@ -276,7 +271,7 @@ defmodule PluteusWeb.AppPasswordsTest do
   describe "an app that is a page at another address may read the answers" do
     test "whether the request succeeds or is refused", %{conn: conn, password: password} do
       for credential <- [%{"apiKey" => password}, %{"apiKey" => "nothing"}] do
-        answered = conn |> via_proxy() |> get("/rest/ping", credential)
+        answered = get(conn, "/rest/ping", credential)
 
         assert get_resp_header(answered, "access-control-allow-origin") == ["*"]
         assert get_resp_header(answered, "access-control-allow-credentials") == []
@@ -298,7 +293,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
 
     test "and nothing beyond that surface allows it", %{conn: conn, subject: subject} do
-      answered = conn |> through_proxy(subject) |> get("/devices")
+      answered = conn |> signed_in_as(subject) |> get("/devices")
 
       assert response(answered, 200)
       assert get_resp_header(answered, "access-control-allow-origin") == []
@@ -307,7 +302,7 @@ defmodule PluteusWeb.AppPasswordsTest do
 
   describe "spec-07 §6.1 14. Every response carries the OpenSubsonic fields, in XML or JSON" do
     test "XML by default", %{conn: conn, password: password} do
-      body = conn |> via_proxy() |> get("/rest/ping", %{"apiKey" => password}) |> response(200)
+      body = conn |> get("/rest/ping", %{"apiKey" => password}) |> response(200)
 
       assert body =~ ~s(<?xml version="1.0" encoding="UTF-8"?>)
       assert body =~ ~s(<subsonic-response openSubsonic="true" serverVersion=)
@@ -322,7 +317,7 @@ defmodule PluteusWeb.AppPasswordsTest do
             fn c -> get(c, "/rest/ping.view", %{"apiKey" => password, "f" => "json"}) end,
             fn c -> post(c, "/rest/ping", %{"apiKey" => password, "f" => "json"}) end
           ] do
-        body = conn |> via_proxy() |> request.() |> json_response(200)
+        body = request.(conn) |> json_response(200)
 
         assert %{
                  "status" => "ok",
@@ -389,7 +384,7 @@ defmodule PluteusWeb.AppPasswordsTest do
 
       assert conn |> get("/rest/ping", %{"apiKey" => password}) |> Map.fetch!(:status) == 401
 
-      conn |> through_proxy(context.subject) |> delete("/devices/#{id}") |> json_response(200)
+      conn |> signed_in_as(context.subject) |> delete("/devices/#{id}") |> json_response(200)
 
       assert error_code(conn, %{"apiKey" => password}) == 44
       assert Principals.principal_for(issuer(), context.subject).id == ada.id
@@ -426,7 +421,7 @@ defmodule PluteusWeb.AppPasswordsTest do
       %{conn: conn, device_id: device_id, grace: grace} = context
 
       conn
-      |> through_proxy(context.subject)
+      |> signed_in_as(context.subject)
       |> delete("/devices/#{device_id}")
       |> response(200)
 
@@ -438,7 +433,7 @@ defmodule PluteusWeb.AppPasswordsTest do
       %{conn: conn, device_id: device_id} = context
 
       for subject <- [context.subject, hd(Principals.identities_of(context.grace.id)).subject] do
-        listed = conn |> through_proxy(subject) |> get("/devices") |> json_response(200)
+        listed = conn |> signed_in_as(subject) |> get("/devices") |> json_response(200)
 
         assert [%{"id" => ^device_id, "holds_app_password" => true}] = listed["devices"]
       end
@@ -571,17 +566,13 @@ defmodule PluteusWeb.AppPasswordsTest do
 
   defp subsonic(conn, endpoint, params, credential) do
     conn
-    |> via_proxy()
     |> get("/rest/#{endpoint}", params |> Map.merge(credential) |> Map.put("f", "json"))
     |> json_response(200)
     |> Map.fetch!("subsonic-response")
   end
 
   defp refusal(conn, endpoint, password) do
-    response =
-      conn
-      |> via_proxy()
-      |> get("/rest/#{endpoint}", %{"apiKey" => password, "f" => "json"})
+    response = get(conn, "/rest/#{endpoint}", %{"apiKey" => password, "f" => "json"})
 
     case get_resp_header(response, "content-type") do
       ["application/json" <> _rest] ->
