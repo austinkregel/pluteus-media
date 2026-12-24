@@ -27,8 +27,8 @@ File.rm_rf!(Pluteus.Corpus.directory())
 
 {:ok, _listener} =
   Bandit.start_link(
-    plug: Pluteus.Proxy,
+    plug: PluteusWeb.Endpoint,
     scheme: :http,
     ip: {127, 0, 0, 1},
-    port: Pluteus.Proxy.port()
+    port: Application.fetch_env!(:pluteus, PluteusWeb.Endpoint)[:http][:port]
   )
