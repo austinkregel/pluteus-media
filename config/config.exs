@@ -92,9 +92,9 @@ config :pluteus, Pluteus.Analysis.Sidecar, url: "http://sidecar:8000", timeout_m
 
 config :pluteus, Pluteus.Ingest.MusicBrainz, contact: nil
 
-config :pluteus, PluteusWeb.ForwardAuth,
-  subject_header: "x-authentik-email",
-  secret_header: "x-pluteus-proxy-secret"
+config :pluteus, Pluteus.Oidc, session_seconds: 24 * 3_600
+
+config :pluteus, secure_cookies: false
 
 config :pluteus, PluteusWeb.Endpoint,
   url: [host: "localhost"],
@@ -129,7 +129,7 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
-config :phoenix, :filter_parameters, ["password", "apiKey", "p", "t", "s"]
+config :phoenix, :filter_parameters, ["password", "apiKey", "code", "p", "t", "s"]
 
 config :phoenix, :json_library, Jason
 
