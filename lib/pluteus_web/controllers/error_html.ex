@@ -16,7 +16,7 @@ defmodule PluteusWeb.ErrorHTML do
       </head>
       <body class="bg-surface-base text-on-surface-strong">
         <main class="mx-auto max-w-measure px-4 py-10 sm:px-6">
-          <h1 class="text-title-md font-medium text-on-surface-strong">{@state}</h1>
+          <h1 class="text-title-sm font-semibold text-on-surface-strong">{@state}</h1>
         </main>
       </body>
     </html>
