@@ -15,7 +15,9 @@ defmodule Pluteus.Design.TiersTest do
     end
 
     test "no template or component names a primitive's variable" do
-      variables = ~w(--color-grey- --color-hue- --color-ink- --color-signal- var(--base-)
+      variables =
+        ~w(--color-grey- --color-hue- --color-ink- --color-signal- --color-orchid- --color-tint-
+           var(--base-)
 
       for {file, line, class} <- findings(variables) do
         flunk("#{file}:#{line} reaches #{class} directly; A.1.4 admits only sys")
