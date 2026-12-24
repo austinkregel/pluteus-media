@@ -11,17 +11,18 @@ defmodule PluteusWeb.BrowserCase do
   alias Pluteus.Ingest.Place
   alias Pluteus.IngestFixtures
   alias Pluteus.Principals
-  alias Pluteus.Proxy
   alias Pluteus.Repo
+  alias PluteusWeb.ConnCase
 
   using do
     quote do
       import PluteusWeb.BrowserCase
 
       alias Pluteus.Browser
-      alias Pluteus.Proxy
     end
   end
+
+  @subject "browser@household.test"
 
   setup tags do
     if tags[:async] do
@@ -31,22 +32,26 @@ defmodule PluteusWeb.BrowserCase do
 
     actor = Pluteus.DataCase.setup_sandbox(tags)
 
-    principal =
-      Principals.admit(
-        Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
-        Proxy.default_subject()
-      )
+    principal = Principals.admit(ConnCase.issuer(), @subject)
 
     actor |> Map.new() |> Map.put(:principal, principal)
   end
 
-  @doc "A browser open on a path, as the proxy's principal on a declared surface."
+  @doc "Where a browser reaches the interface."
+  @spec url(String.t()) :: String.t()
+  def url(path) do
+    port = Application.fetch_env!(:pluteus, PluteusWeb.Endpoint)[:http][:port]
+
+    "http://127.0.0.1:#{port}#{path}"
+  end
+
+  @doc "A browser open on a path, signed in on a declared surface."
   @spec open!(String.t(), keyword()) :: Pluteus.Browser.t()
   def open!(path, options \\ []) do
     browser =
       Pluteus.Browser.open(
-        Proxy.url(path),
-        Keyword.merge([surface: "near", subject: Proxy.default_subject()], options)
+        url(path),
+        Keyword.merge([surface: "near", session: ConnCase.session(@subject)], options)
       )
 
     on_exit(fn -> Pluteus.Browser.close(browser) end)
