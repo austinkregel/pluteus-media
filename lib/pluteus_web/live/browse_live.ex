@@ -581,7 +581,7 @@ defmodule PluteusWeb.BrowseLive do
         <.link
           id={"people-list-#{id}"}
           navigate={at(@surface.agents[id], id)}
-          class="flex min-h-target-touch items-center gap-3 py-3 hover:bg-fill-subtle-strong"
+          class="flex min-h-control-height items-center gap-3 py-3 hover:bg-fill-subtle-strong"
         >
           <.icon name="hero-user-mini" class="shrink-0 text-on-surface-muted" />
           <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
@@ -673,7 +673,7 @@ defmodule PluteusWeb.BrowseLive do
         <.link
           id={"places-list-#{id}"}
           patch={~p"/places?#{%{place: id}}"}
-          class="flex min-h-target-touch items-center gap-3 py-3 hover:bg-fill-subtle-strong"
+          class="flex min-h-control-height items-center gap-3 py-3 hover:bg-fill-subtle-strong"
         >
           <.icon name="hero-map-pin-mini" class="shrink-0 text-on-surface-muted" />
           <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
@@ -911,7 +911,7 @@ defmodule PluteusWeb.BrowseLive do
           :for={change <- @changed}
           id={"changed-#{change.id}"}
           class={[
-            "flex min-h-target-touch flex-wrap items-center gap-x-3 gap-y-1 py-1",
+            "flex min-h-control-height flex-wrap items-center gap-x-3 gap-y-1 py-1",
             "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
           ]}
         >
@@ -957,7 +957,7 @@ defmodule PluteusWeb.BrowseLive do
       <div>
         <label
           for="select-all"
-          class="flex min-h-target-touch cursor-pointer items-center gap-2 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle ps-[var(--sys-border-width-component)] text-body-sm text-on-surface-muted"
+          class="flex min-h-control-height cursor-pointer items-center gap-2 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle ps-[var(--sys-border-width-component)] text-body-sm text-on-surface-muted"
         >
           <span class="flex size-12 shrink-0 items-center justify-center">
             <input
@@ -1131,7 +1131,7 @@ defmodule PluteusWeb.BrowseLive do
 
   defp toggle_face(true) do
     [
-      "min-h-target-touch flex items-center gap-2 rounded-sm px-4 text-body-sm",
+      "min-h-control-height flex items-center gap-2 rounded-sm px-4 text-body-sm",
       "bg-fill-subtle-strong text-on-surface-strong",
       "border-[length:var(--sys-border-width-component)] border-border-strong"
     ]
@@ -1405,7 +1405,7 @@ defmodule PluteusWeb.BrowseLive do
 
   defp chip do
     [
-      "min-h-target-touch flex items-center gap-2 rounded-sm px-4 text-body-sm",
+      "min-h-control-height flex items-center gap-2 rounded-sm px-4 text-body-sm",
       "bg-fill-subtle hover:bg-fill-subtle-strong",
       "border-[length:var(--sys-border-width-component)]",
       "border-border-component hover:border-border-component-strong"
@@ -1674,7 +1674,7 @@ defmodule PluteusWeb.BrowseLive do
         phx-value-res={@res}
         aria-label={"Play #{Words.isolated(@name)}"}
         class={[
-          "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
+          "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
           "rounded-md text-on-surface-strong hover:bg-fill-subtle-strong"
         ]}
       >
@@ -1689,7 +1689,7 @@ defmodule PluteusWeb.BrowseLive do
         phx-value-res={@res}
         aria-label={"Dismiss #{Words.isolated(@name)}"}
         class={[
-          "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
+          "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
           "rounded-md text-on-surface-muted hover:bg-fill-subtle-strong"
         ]}
       >
@@ -1998,7 +1998,7 @@ defmodule PluteusWeb.BrowseLive do
 
   defp door_face do
     [
-      "min-h-target-touch flex items-center gap-3 rounded-md px-4 text-body-sm",
+      "min-h-control-height flex items-center gap-3 rounded-md px-4 text-body-sm",
       "bg-fill-subtle hover:bg-fill-subtle-strong",
       "border-[length:var(--sys-border-width-component)]",
       "border-border-component hover:border-border-component-strong"
