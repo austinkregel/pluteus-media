@@ -85,12 +85,12 @@ defmodule PluteusWeb.Icon do
   end
 
   defp dimension(name, large) when large in [80, 96] do
-    if dimension(name, nil) != "size-6" do
+    if dimension(name, nil) != "size-[1.5rem]" do
       raise ArgumentError,
             "#{name} is a small grid and does not reach #{large}px (A.8.2): " <>
               "the television takes the 24 outline, which is the name without a suffix"
     end
 
-    if large == 80, do: "size-20", else: "size-24"
+    if large == 80, do: "size-[5rem]", else: "size-[6rem]"
   end
 end
