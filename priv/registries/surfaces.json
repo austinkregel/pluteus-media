@@ -303,24 +303,25 @@
   },
 
   "category_icons": {
+    "shelved": ["film", "television_episode", "television_series", "home_video", "music_video", "album", "music_recording", "audiobook", "podcast", "podcast_episode", "ebook", "document", "photograph", "scan", "comic_issue", "comic_series", "video_game"],
     "of_category": {
-      "music_recording": { "glyph": "music-recording", "class": "audio", "name": "Recordings", "one": "Recording", "counted": "recordings" },
-      "album": { "glyph": "music-recording", "class": "audio", "name": "Music", "one": "Release", "members": "tracks", "counted": "releases" },
-      "audiobook": { "glyph": "audiobook", "class": "audio", "name": "Audiobooks", "one": "Audiobook", "counted": "audiobooks" },
-      "podcast_episode": { "glyph": "hero-microphone", "class": "audio", "name": "Episodes", "one": "Episode", "counted": "episodes" },
-      "podcast": { "glyph": "hero-rectangle-stack", "class": "audio", "name": "Podcasts", "one": "Podcast", "members": "episodes", "counted": "podcasts" },
-      "film": { "glyph": "hero-film", "class": "video", "name": "Films", "one": "Film", "counted": "films" },
-      "television_episode": { "glyph": "hero-tv", "class": "video", "name": "Television", "one": "Episode", "counted": "episodes" },
-      "television_series": { "glyph": "hero-rectangle-stack", "class": "video", "name": "Series", "one": "Series", "members": "episodes", "counted": "series" },
-      "home_video": { "glyph": "hero-video-camera", "class": "video", "name": "Home video", "one": "Home video", "counted": "home videos" },
-      "music_video": { "glyph": "music-video", "class": "video", "name": "Music videos", "one": "Music video", "counted": "music videos" },
-      "photograph": { "glyph": "hero-photo", "class": "image", "name": "Photographs", "one": "Photograph", "counted": "photographs" },
-      "scan": { "glyph": "scan", "class": "image", "name": "Scans", "one": "Scan", "counted": "scans" },
-      "document": { "glyph": "hero-document-text", "class": "text", "name": "Documents", "one": "Document", "counted": "documents" },
-      "ebook": { "glyph": "hero-book-open", "class": "text", "name": "Ebooks", "one": "Ebook", "counted": "ebooks" },
-      "comic_issue": { "glyph": "comic-issue", "class": "package", "name": "Comics", "one": "Comic", "counted": "issues" },
-      "comic_series": { "glyph": "hero-rectangle-stack", "class": "package", "name": "Comic series", "one": "Comic series", "members": "issues", "counted": "comic series" },
-      "video_game": { "glyph": "video-game", "class": "software", "name": "Games", "one": "Game", "counted": "games" }
+      "music_recording": { "glyph": "music-recording", "outline": "recording", "class": "audio", "name": "Recordings", "one": "Recording", "counted": "recordings" },
+      "album": { "glyph": "music-recording", "outline": "music", "class": "audio", "name": "Music", "one": "Release", "member": "track", "members": "tracks", "counted": "releases" },
+      "audiobook": { "glyph": "audiobook", "outline": "audiobook", "class": "audio", "name": "Audiobooks", "one": "Audiobook", "counted": "audiobooks" },
+      "podcast_episode": { "glyph": "hero-microphone", "outline": "podcast-episode", "class": "audio", "name": "Episodes", "one": "Episode", "counted": "episodes" },
+      "podcast": { "glyph": "hero-rectangle-stack", "outline": "podcast", "class": "audio", "name": "Podcasts", "one": "Podcast", "member": "episode", "members": "episodes", "counted": "podcasts" },
+      "film": { "glyph": "hero-film", "outline": "film", "class": "video", "name": "Films", "one": "Film", "counted": "films" },
+      "television_episode": { "glyph": "hero-tv", "outline": "television", "class": "video", "name": "Television", "one": "Episode", "counted": "episodes" },
+      "television_series": { "glyph": "hero-rectangle-stack", "outline": "series", "class": "video", "name": "Series", "one": "Series", "member": "episode", "members": "episodes", "counted": "series" },
+      "home_video": { "glyph": "hero-video-camera", "outline": "home-video", "class": "video", "name": "Home video", "one": "Home video", "counted": "home videos" },
+      "music_video": { "glyph": "music-video", "outline": "music-video", "class": "video", "name": "Music videos", "one": "Music video", "counted": "music videos" },
+      "photograph": { "glyph": "hero-photo", "outline": "photograph", "class": "image", "name": "Photographs", "one": "Photograph", "counted": "photographs" },
+      "scan": { "glyph": "scan", "outline": "scan", "class": "image", "name": "Scans", "one": "Scan", "counted": "scans" },
+      "document": { "glyph": "hero-document-text", "outline": "document", "class": "text", "name": "Documents", "one": "Document", "counted": "documents" },
+      "ebook": { "glyph": "hero-book-open", "outline": "ebook", "class": "text", "name": "Ebooks", "one": "Ebook", "counted": "ebooks" },
+      "comic_issue": { "glyph": "comic-issue", "outline": "comic", "class": "package", "name": "Comics", "one": "Comic", "counted": "issues" },
+      "comic_series": { "glyph": "hero-rectangle-stack", "outline": "comic-series", "class": "package", "name": "Comic series", "one": "Comic series", "member": "issue", "members": "issues", "counted": "comic series" },
+      "video_game": { "glyph": "video-game", "outline": "game", "class": "software", "name": "Games", "one": "Game", "counted": "games" }
     }
   },
 
