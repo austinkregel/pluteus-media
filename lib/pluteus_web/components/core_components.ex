@@ -304,7 +304,7 @@ defmodule PluteusWeb.CoreComponents do
     ~H"""
     <header class={[@actions != [] && "flex items-start justify-between gap-6", "pb-4"]}>
       <div>
-        <h1 class="text-title-md font-medium text-on-surface-strong">
+        <h1 class="text-title-sm font-semibold text-on-surface-strong">
           {render_slot(@inner_block)}
         </h1>
         <p :if={@subtitle != []} class="text-body-sm text-on-surface-muted">
