@@ -37,8 +37,8 @@ defmodule Pluteus.Onboarding do
     case prepare() do
       {:ok, secret} ->
         Logger.warning(
-          "No Administrator exists. POST this one-time secret to /onboarding while " <>
-            "signed in through the proxy to become the first Administrator: #{secret}"
+          "No Administrator exists. Whoever signs in and gives this one-time secret at " <>
+            "/onboarding becomes the first: #{secret}"
         )
 
       {:error, :already_onboarded} ->
