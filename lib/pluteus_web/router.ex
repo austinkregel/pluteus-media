@@ -9,16 +9,32 @@ defmodule PluteusWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
 
-    plug PluteusWeb.Identify
+    plug PluteusWeb.Authenticate
     plug PluteusWeb.Contexts
     plug PluteusWeb.Surface
+  end
+
+  pipeline :signed_out do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {PluteusWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers
+    plug PluteusWeb.Contexts
+    plug PluteusWeb.Surface
+  end
+
+  pipeline :administrators do
+    plug PluteusWeb.Administrators
   end
 
   pipeline :api do
     plug :accepts, ["json", "html"]
     plug PluteusWeb.Negotiate
     plug :fetch_session
-    plug PluteusWeb.ForwardAuth
+    plug PluteusWeb.Authenticate
+    plug :protect_from_forgery
     plug PluteusWeb.Surface
   end
 
@@ -29,7 +45,7 @@ defmodule PluteusWeb.Router do
     plug :put_root_layout, html: {PluteusWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
-    plug PluteusWeb.ForwardAuth
+    plug PluteusWeb.Authenticate
     plug PluteusWeb.Contexts
     plug PluteusWeb.Surface
     plug PluteusWeb.Declared
@@ -41,7 +57,7 @@ defmodule PluteusWeb.Router do
     plug :accepts, ["json", "html"]
     plug PluteusWeb.Negotiate
     plug :fetch_session
-    plug PluteusWeb.ForwardAuth
+    plug PluteusWeb.Authenticate
     plug PluteusWeb.Surface
     plug PluteusWeb.Representation
 
@@ -59,23 +75,25 @@ defmodule PluteusWeb.Router do
     plug PluteusWeb.Subsonic.Authenticate
   end
 
-  pipeline :onboarding do
-    plug :accepts, ["json"]
-    plug PluteusWeb.ForwardAuth, require_principal: false
+  scope "/auth", PluteusWeb do
+    pipe_through :signed_out
+
+    get "/sign-in", SignInController, :new
+    get "/callback", SignInController, :callback
+    post "/sign-out", SignInController, :delete
+    get "/signed-out", SignInController, :signed_out
   end
 
   scope "/", PluteusWeb do
     pipe_through :browser
 
+    get "/", PageController, :index
     get "/design", PageController, :home
 
     get "/surface", SurfaceController, :ask
     post "/surface", SurfaceController, :declare
-  end
 
-  scope "/", PluteusWeb do
-    pipe_through :onboarding
-
+    get "/onboarding", OnboardingController, :new
     post "/onboarding", OnboardingController, :create
   end
 
@@ -184,7 +202,7 @@ defmodule PluteusWeb.Router do
     import Phoenix.LiveDashboard.Router
 
     scope "/dev" do
-      pipe_through :browser
+      pipe_through [:browser, :administrators]
 
       live_dashboard "/dashboard", metrics: PluteusWeb.Telemetry
     end
