@@ -3,19 +3,14 @@ defmodule PluteusWeb.Endpoint do
 
   alias Pluteus.Design.Faces
 
-  @session_options [
-    store: :cookie,
-    key: "_pluteus_key",
-    signing_salt: "+frTnZP5",
-    same_site: "Lax"
-  ]
+  @session_options PluteusWeb.Session.options()
 
   socket "/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [:x_headers, session: @session_options]],
-    longpoll: [connect_info: [:x_headers, session: @session_options]]
+    websocket: [connect_info: [session: @session_options]],
+    longpoll: [connect_info: [session: @session_options]]
 
   socket "/socket", PluteusWeb.ClientSocket,
-    websocket: [connect_info: [:x_headers]],
+    websocket: [connect_info: [session: @session_options]],
     longpoll: false
 
   plug Plug.Static,
