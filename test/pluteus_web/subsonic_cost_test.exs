@@ -30,11 +30,11 @@ defmodule PluteusWeb.SubsonicCostTest do
 
     %{"app_password" => key} =
       conn
-      |> through_proxy("ada@example.test")
+      |> signed_in_as("ada@example.test")
       |> post("/devices", %{"label" => "phone"})
       |> json_response(201)
 
-    context = %{conn: via_proxy(conn), key: key, artist_id: library.artist_id}
+    context = %{conn: conn, key: key, artist_id: library.artist_id}
 
     call(context, "ping", %{})
     context
