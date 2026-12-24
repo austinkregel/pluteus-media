@@ -310,6 +310,59 @@ defmodule Pluteus.Design.TokensTest do
     end
   end
 
+  describe "A.2.6. The accent and the status washes carry their words" do
+    test "a label on the accent solid reads under both instruments, in both themes" do
+      for theme <- @themes do
+        assert Colour.contrast_ratio(
+                 in_theme("sys.color.on.accent.solid", theme),
+                 in_theme("sys.color.accent.solid", theme)
+               ) >= 4.5
+      end
+
+      assert Colour.lc(
+               resolved_hex("sys.color.on.accent.solid"),
+               resolved_hex("sys.color.accent.solid")
+             ) >= 60
+    end
+
+    test "the accent solid has a perceivable edge on every surface, in both themes" do
+      for theme <- @themes, surface <- ~w(base subtle raised) do
+        assert Colour.contrast_ratio(
+                 in_theme("sys.color.accent.solid", theme),
+                 in_theme("sys.color.surface.#{surface}", theme)
+               ) >= 3.0,
+               "accent.solid has no edge on #{theme} surface.#{surface}"
+      end
+    end
+
+    test "text on the soft accent and on every wash clears body text" do
+      pairs =
+        [{"sys.color.on.accent.soft", "sys.color.accent.soft"}] ++
+          for status <- @statuses, do: {"sys.color.on.wash.#{status}", "sys.color.wash.#{status}"}
+
+      for {ink, ground} <- pairs do
+        for theme <- @themes do
+          assert Colour.contrast_ratio(in_theme(ink, theme), in_theme(ground, theme)) >= 4.5,
+                 "#{ink} on #{ground} fails WCAG 2 §1.4.3 under #{theme}"
+        end
+
+        assert Colour.lc(resolved_hex(ink), resolved_hex(ground)) >= 75,
+               "#{ink} on #{ground} fails A.2.4's body floor"
+      end
+    end
+
+    test "the accent's hue is clear of every class hue" do
+      [_l, _c, accent] = Tokens.resolve!("base.orchid.solid")["components"]
+
+      for class <- @classes do
+        [_l, _c, hue] = Tokens.resolve!("base.hue.#{class}")["components"]
+        apart = abs(accent - hue)
+
+        assert min(apart, 360 - apart) >= 45, "the accent sits #{apart}° from #{class}"
+      end
+    end
+  end
+
   describe "A.11 and A.2.2. The emphasis ladder sits on the steps whose job it is" do
     test "every fill and border rung is the ramp step A.2.2 names for that role" do
       assert primitive("sys.color.surface.subtle") == "base.grey.02"
