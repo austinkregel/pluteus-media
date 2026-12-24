@@ -534,16 +534,9 @@ defmodule PluteusWeb.EntityLiveTest do
   describe "§8.1 A series' action carries on from where the person is" do
     setup %{conn: conn} do
       subject = a_subject()
-      conn = conn |> through_proxy(subject) |> on_a_surface()
-      _signed_in = get(conn, ~p"/everything")
+      conn = conn |> signed_in_as(subject) |> on_a_surface()
 
-      principal =
-        Principals.principal_for(
-          Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
-          subject
-        )
-
-      %{conn: conn, principal: principal}
+      %{conn: conn, principal: Principals.principal_for(issuer(), subject)}
     end
 
     test "an episode left part way through is resumed, by its place and how far in",
