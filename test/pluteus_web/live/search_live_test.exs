@@ -7,7 +7,7 @@ defmodule PluteusWeb.SearchLiveTest do
   alias Pluteus.Ingest.Place
 
   setup %{conn: conn} do
-    %{conn: conn |> through_proxy(a_subject()) |> on_a_surface()}
+    %{conn: conn |> signed_in_as(a_subject()) |> on_a_surface()}
   end
 
   describe "52. Search is a page of its own, reached with the facet set intact" do
