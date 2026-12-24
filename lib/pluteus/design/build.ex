@@ -27,6 +27,7 @@ defmodule Pluteus.Design.Build do
   @forced %{
     "sys.color.accent.solid" => "AccentColor",
     "sys.color.accent.soft" => "SelectedItem",
+    "sys.color.accent.deep" => "AccentColor",
     "sys.color.on.accent.solid" => "AccentColorText",
     "sys.color.on.accent.soft" => "SelectedItemText",
     "sys.color.wash.error" => "Canvas",
