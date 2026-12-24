@@ -34,7 +34,7 @@ defmodule PluteusWeb.PlatformEventsTest do
 
       for subject <- [ada_subject, bo_subject] do
         body =
-          conn |> through_proxy(subject) |> get("/platform-events") |> json_response(200)
+          conn |> signed_in_as(subject) |> get("/platform-events") |> json_response(200)
 
         events = body["platform_events"]
 
@@ -49,7 +49,7 @@ defmodule PluteusWeb.PlatformEventsTest do
       {:ok, _} = PlatformEvents.record("verified", {:res, work.id}, Principals.system!().id)
 
       answer = fn subject ->
-        conn |> through_proxy(subject) |> get("/platform-events") |> json_response(200)
+        conn |> signed_in_as(subject) |> get("/platform-events") |> json_response(200)
       end
 
       assert answer.(context.ada_subject) == answer.(context.bo_subject)
@@ -58,12 +58,11 @@ defmodule PluteusWeb.PlatformEventsTest do
     test "an app password does not reach it", %{conn: conn, ada_subject: ada_subject} do
       %{"app_password" => password} =
         conn
-        |> through_proxy(ada_subject)
+        |> signed_in_as(ada_subject)
         |> post("/devices", %{"label" => "a television"})
         |> json_response(201)
 
       assert conn
-             |> via_proxy()
              |> get("/platform-events", %{"apiKey" => password})
              |> response(401)
     end
@@ -76,7 +75,7 @@ defmodule PluteusWeb.PlatformEventsTest do
       {:ok, _} = Events.record(ada.id, work.id, "played")
 
       for subject <- [ada_subject, bo_subject] do
-        body = conn |> through_proxy(subject) |> get("/platform-events") |> json_response(200)
+        body = conn |> signed_in_as(subject) |> get("/platform-events") |> json_response(200)
         assert body["platform_events"] == []
       end
     end
@@ -96,11 +95,11 @@ defmodule PluteusWeb.PlatformEventsTest do
       {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
 
       conn
-      |> through_proxy(ada_subject)
+      |> signed_in_as(ada_subject)
       |> post("/works/#{work.id}/categories", %{"scheme" => "genre", "value" => "Jazz"})
       |> json_response(201)
 
-      body = conn |> through_proxy(bo_subject) |> get("/platform-events") |> json_response(200)
+      body = conn |> signed_in_as(bo_subject) |> get("/platform-events") |> json_response(200)
 
       assert [%{"type" => "corrected", "subject" => subject, "recorded_by" => by}] =
                body["platform_events"]
@@ -178,7 +177,7 @@ defmodule PluteusWeb.PlatformEventsTest do
 
       {:ok, _} = Events.record(ada.id, manifestation.id, "played")
 
-      body = conn |> through_proxy(bo_subject) |> get("/platform-events") |> json_response(200)
+      body = conn |> signed_in_as(bo_subject) |> get("/platform-events") |> json_response(200)
 
       assert [placed] = body["platform_events"]
       assert placed["subject"] == %{"kind" => "res", "id" => manifestation.id}
@@ -186,7 +185,7 @@ defmodule PluteusWeb.PlatformEventsTest do
       assert placed["recorded_by"] == Principals.system!().id
       assert Map.keys(placed) == ~w(id occurred_at recorded_by subject type)
 
-      assert conn |> through_proxy(ada_subject) |> get("/platform-events") |> json_response(200) ==
+      assert conn |> signed_in_as(ada_subject) |> get("/platform-events") |> json_response(200) ==
                body
     end
   end
