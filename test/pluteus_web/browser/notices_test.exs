@@ -12,7 +12,11 @@ defmodule PluteusWeb.Browser.NoticesTest do
          %{release: release} do
       browser = playing!(release)
 
-      plays_on!(browser, fn -> Browser.click(browser, "#rail-notices") end)
+      plays_on!(browser, fn ->
+        Browser.click(browser, "#identity-rail-summary")
+        Browser.await_element(browser, "#rail-notices")
+        Browser.click(browser, "#rail-notices")
+      end)
     end
 
     test "from the top bar's menu at 390px, the same", %{release: release} do
@@ -26,7 +30,7 @@ defmodule PluteusWeb.Browser.NoticesTest do
       """)
 
       plays_on!(browser, fn ->
-        Browser.click(browser, "#contexts-top-bar-summary")
+        Browser.click(browser, "#identity-top-bar-summary")
         Browser.await_element(browser, "#top-bar-notices")
         Browser.click(browser, "#top-bar-notices")
       end)
