@@ -360,6 +360,18 @@ defmodule PluteusWeb.Surfaces.Medium do
     end
   end
 
+  @doc "A long length in hours and minutes."
+  @spec running(non_neg_integer()) :: String.t()
+  def running(milliseconds) do
+    minutes = div(milliseconds + 30_000, 60_000)
+
+    case {div(minutes, 60), rem(minutes, 60)} do
+      {0, minutes} -> "#{minutes} min"
+      {hours, 0} -> "#{hours} h"
+      {hours, minutes} -> "#{hours} h #{minutes} min"
+    end
+  end
+
   defp plural(1, unit), do: unit
   defp plural(_many, unit), do: unit <> "s"
 
