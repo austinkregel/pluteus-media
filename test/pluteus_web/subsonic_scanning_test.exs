@@ -14,11 +14,11 @@ defmodule PluteusWeb.SubsonicScanningTest do
 
     %{"app_password" => key} =
       conn
-      |> through_proxy("ada@example.test")
+      |> signed_in_as("ada@example.test")
       |> post("/devices", %{"label" => "phone"})
       |> json_response(201)
 
-    %{conn: via_proxy(conn), key: key}
+    %{conn: conn, key: key}
   end
 
   test "spec-07 §6.3 the status is what is held, and whether a pass is under way", context do
