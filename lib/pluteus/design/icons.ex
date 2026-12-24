@@ -17,9 +17,9 @@ defmodule Pluteus.Design.Icons do
   @spec bands() :: %{String.t() => {String.t(), String.t()}}
   def bands do
     %{
-      "-micro" => {"16/solid", "size-4"},
-      "-mini" => {"20/solid", "size-5"},
-      "" => {"24/outline", "size-6"}
+      "-micro" => {"16/solid", "size-[1rem]"},
+      "-mini" => {"20/solid", "size-[1.25rem]"},
+      "" => {"24/outline", "size-[1.5rem]"}
     }
   end
 
