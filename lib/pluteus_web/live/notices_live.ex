@@ -17,6 +17,7 @@ defmodule PluteusWeb.NoticesLive do
      |> assign(:page_title, "Third-party notices")
      |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
      |> assign(:library, Chrome.library())
+     |> assign(:continuing, Chrome.continuing(socket.assigns.principal_id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:findings, Chrome.outstanding())
@@ -30,10 +31,12 @@ defmodule PluteusWeb.NoticesLive do
     <Chrome.shell
       identity={@identity}
       library={@library}
+      continuing={@continuing}
       contexts={@contexts}
       findings={@findings}
       socket={@socket}
       transport={@transport}
+      page="notices"
     >
       <div id="notices" class="mx-auto max-w-measure px-4 py-10 sm:px-6">
         <Layouts.flash_group flash={@flash} />
