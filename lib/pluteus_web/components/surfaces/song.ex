@@ -39,7 +39,7 @@ defmodule PluteusWeb.Surfaces.Song do
             {Words.capitalized(@words.nouns.work)} · {counted(@page.versions, @icon)}
           </span>
         </p>
-        <h1 id="song-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+        <h1 id="song-name" dir="auto" class="text-title-lg font-semibold text-on-surface-strong">
           {@page.name}
         </h1>
         <p id="song-byline" class="text-body-md text-on-surface-muted">
@@ -284,7 +284,7 @@ defmodule PluteusWeb.Surfaces.Song do
   defp versions(assigns) do
     ~H"""
     <section id="song-versions" aria-labelledby="song-which" class="flex min-w-0 flex-col gap-2">
-      <h2 id="song-which" class="text-title-md font-medium text-on-surface-strong">
+      <h2 id="song-which" class="text-body-md font-semibold text-on-surface-strong">
         Plays for you
       </h2>
 
