@@ -2,9 +2,13 @@ defmodule PluteusWeb.Chrome do
   @moduledoc "The chrome every rendered surface sits inside."
   use PluteusWeb, :html
 
+  import PluteusWeb.Outline
+
   alias Pluteus.Assets
+  alias Pluteus.Browse.Continue
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
+  alias Pluteus.Catalog.Profile
   alias Pluteus.Dedup
   alias Pluteus.Ingest
   alias Pluteus.Surfaces.Registry, as: Surfaces
@@ -21,8 +25,17 @@ defmodule PluteusWeb.Chrome do
     {"everything", "Everything", "hero-squares-2x2-mini", "/everything"}
   ]
 
-  @top ~w(everything continue recently_added)
+  @top ~w(everything continue)
   @browse_by ~w(people places time sets)
+
+  @outlined %{
+    "everything" => "home",
+    "continue" => "continue",
+    "people" => "people",
+    "places" => "places",
+    "time" => "years",
+    "sets" => "collections"
+  }
 
   @doc "The modes, each with its noun, glyph and address."
   @spec modes() :: [{String.t(), String.t(), String.t(), String.t()}]
@@ -49,17 +62,29 @@ defmodule PluteusWeb.Chrome do
   def rail_noun("everything"), do: "Home"
   def rail_noun(slug), do: slug |> mode!() |> elem(1)
 
-  @doc "The kinds held, each with how many, most held first."
+  @doc "The kinds held, each with how many, in the order a shelf lists them."
   @spec library() :: [{String.t(), pos_integer()}]
   def library do
     {:ok, everything} = Query.parse("everything", %{})
 
-    ["category"]
-    |> Entries.distributions(everything)
-    |> Map.get("category", %{})
-    |> Enum.reject(fn {value, _count} -> value == @none end)
-    |> Enum.sort_by(fn {value, count} -> {-count, value} end)
+    held =
+      ["category"]
+      |> Entries.distributions(everything)
+      |> Map.get("category", %{})
+      |> Map.delete(@none)
+
+    case Map.keys(held) -- Surfaces.shelved() do
+      [] -> :ok
+      unshelved -> raise ArgumentError, "#{inspect(unshelved)} are held and not shelved"
+    end
+
+    for category <- Surfaces.shelved(), count = held[category], do: {category, count}
   end
+
+  @doc "How many things a principal has left off partway."
+  @spec continuing(Ecto.UUID.t(), Profile.t()) :: non_neg_integer()
+  def continuing(principal_id, %Profile{} = profile),
+    do: principal_id |> Continue.entries(profile) |> length()
 
   @doc "Wraps a surface in the chrome."
   attr :identity, :map,
@@ -67,6 +92,7 @@ defmodule PluteusWeb.Chrome do
     doc: "who is signed in, from `PluteusWeb.Interface.identity/2`"
 
   attr :library, :list, required: true, doc: "the kinds held, from `library/0`"
+  attr :continuing, :integer, required: true, doc: "how many are left off, from `continuing/2`"
   attr :contexts, :map, required: true, doc: "the intent each stored modifier carries"
   attr :findings, :integer, required: true, doc: "how many findings are uncleared"
   attr :mode, :string, default: nil, doc: "the current mode, where a surface is one"
@@ -84,17 +110,22 @@ defmodule PluteusWeb.Chrome do
     default: false,
     doc: "whether the surface holds a medium of its own"
 
-  attr :page, :string, default: nil, doc: "the page this surface is, other than a mode"
-
-  attr :rail_collapsed, :boolean,
+  attr :narrow, :boolean,
     default: false,
-    doc: "whether the rail is collapsed to its glyphs"
+    doc: "whether the rail starts collapsed here until a person chooses"
+
+  attr :page, :string, default: nil, doc: "the page this surface is, other than a mode"
 
   slot :inner_block, required: true
 
   def shell(assigns) do
     ~H"""
-    <div id="shell" phx-hook="Focus" class="h-dvh overflow-hidden bg-surface-subtle flex flex-col">
+    <div
+      id="shell"
+      phx-hook="Focus"
+      data-rail-narrow={@narrow}
+      class="h-dvh overflow-hidden bg-surface-subtle flex flex-col"
+    >
       <div
         id="shell-announcement"
         role="status"
@@ -108,13 +139,12 @@ defmodule PluteusWeb.Chrome do
         <.rail
           identity={@identity}
           library={@library}
+          continuing={@continuing}
           mode={@mode}
           query={@query}
           labels={@labels}
           contexts={@contexts}
           findings={@findings}
-          collapsed={@rail_collapsed}
-          collapsible={@carries_medium}
           page={@page}
         />
 
@@ -148,20 +178,12 @@ defmodule PluteusWeb.Chrome do
 
   attr :identity, :map, required: true
   attr :library, :list, required: true
+  attr :continuing, :integer, required: true
   attr :mode, :string, default: nil
   attr :query, :any, default: nil
   attr :labels, :map, default: %{}
   attr :contexts, :map, required: true
   attr :findings, :integer, required: true
-
-  attr :collapsed, :boolean,
-    default: false,
-    doc: "whether the surface takes the width"
-
-  attr :collapsible, :boolean,
-    default: false,
-    doc: "whether this surface offers the choice at all"
-
   attr :page, :string, default: nil
 
   defp rail(assigns) do
@@ -175,112 +197,109 @@ defmodule PluteusWeb.Chrome do
     ~H"""
     <nav
       id="rail"
-      aria-label="Library"
+      aria-label="Pluteus"
       class={[
-        "hidden md:flex shrink-0 flex-col overflow-y-auto",
-        if(@collapsed, do: "w-16", else: "w-60"),
-        "border-e-[length:var(--sys-border-width-hairline)] border-border-subtle",
-        "bg-surface-base"
+        "relative hidden md:flex shrink-0 flex-col w-[15rem] py-[0.75rem]",
+        "rail-collapsed:w-[4rem] rail-collapsed:items-center rail-collapsed:py-[0.5rem]",
+        "border-e-[length:var(--sys-border-width-hairline)] border-surface-overlay",
+        "forced-colors:border-border-subtle bg-surface-base"
       ]}
     >
-      <div class={[
-        "flex h-14 shrink-0 items-center gap-2",
-        if(@collapsed, do: "justify-center px-2", else: "ps-4 pe-2")
-      ]}>
-        <.link
-          id="rail-home"
-          navigate={~p"/everything"}
-          aria-label={@collapsed && "Pluteus"}
-          class="flex min-w-0 grow items-center gap-2 rounded-md"
-        >
+      <div class="flex shrink-0 items-center gap-[0.625rem] px-[0.75rem] rail-collapsed:hidden">
+        <div class="flex h-[2.75rem] grow items-center gap-[0.625rem] ps-[0.5rem] pe-[0.25rem]">
           <.mark />
-          <span :if={!@collapsed} class="text-body-md font-semibold text-on-surface-strong">
+          <.link
+            id="rail-home"
+            navigate={~p"/everything"}
+            class="flex grow items-center self-stretch text-body-md leading-[1.5rem] font-semibold text-on-surface-strong"
+          >
             Pluteus
-          </span>
-        </.link>
-
-        <button
-          :if={@collapsible}
-          type="button"
-          id="rail-toggle"
-          phx-click="rail-toggle"
-          aria-expanded={to_string(!@collapsed)}
-          aria-controls="rail"
-          aria-label={if @collapsed, do: "Show names", else: "Hide names"}
-          class={[
-            "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
-            "rounded-md text-on-surface-muted hover:bg-fill-subtle"
-          ]}
-        >
-          <.icon name={if @collapsed, do: "hero-chevron-right-mini", else: "hero-chevron-left-mini"} />
-        </button>
+          </.link>
+          <button
+            type="button"
+            id="rail-collapse"
+            data-rail-toggle="expanded"
+            aria-expanded="true"
+            aria-controls="rail"
+            aria-label="Hide names"
+            class={[
+              "flex size-[2rem] shrink-0 items-center justify-center rounded-md",
+              "text-on-surface-muted hover:bg-fill-subtle hover:text-on-surface-strong"
+            ]}
+          >
+            <.outline name="sidebar" size="18" />
+          </button>
+        </div>
       </div>
 
-      <.search collapsed={@collapsed} query={@query} />
+      <button
+        type="button"
+        id="rail-expand"
+        data-rail-toggle="collapsed"
+        aria-expanded="false"
+        aria-controls="rail"
+        aria-label="Show names"
+        class={[
+          "hidden rail-collapsed:flex size-[3rem] shrink-0 items-center justify-center rounded-md",
+          "text-on-surface-muted hover:bg-fill-subtle hover:text-on-surface-strong"
+        ]}
+      >
+        <.outline name="sidebar" />
+      </button>
 
-      <div class={["flex flex-col gap-0.5", if(@collapsed, do: "items-center px-2", else: "px-3")]}>
-        <.mode
-          :for={{slug, _noun, glyph, at} <- @top}
-          slug={slug}
-          noun={rail_noun(slug)}
-          glyph={glyph}
-          at={at}
-          current={home?(slug, @mode, @query, @kind)}
-          collapsed={@collapsed}
-        />
+      <div
+        id="rail-scroll"
+        class={[
+          "flex min-h-0 grow flex-col gap-[0.125rem] overflow-y-auto px-[0.75rem] pb-[0.75rem]",
+          "rail-collapsed:items-center rail-collapsed:gap-[0.25rem] rail-collapsed:px-[0.5rem]",
+          "rail-collapsed:pt-[0.25rem]"
+        ]}
+      >
+        <.search query={@query} />
+
+        <ul class="flex flex-col gap-[0.125rem] rail-collapsed:gap-[0.25rem]">
+          <li :for={{slug, _noun, _glyph, at} <- @top}>
+            <.mode
+              slug={slug}
+              noun={rail_noun(slug)}
+              at={at}
+              current={home?(slug, @mode, @query, @kind)}
+              count={if slug == "continue" and @continuing > 0, do: @continuing}
+            />
+          </li>
+        </ul>
+
+        <.group id="rail-library" label="Library">
+          <li :for={{category, count} <- @library}>
+            <.kind category={category} count={count} current={@kind == category} />
+          </li>
+          <li
+            :if={@library == []}
+            id="rail-library-none"
+            class="ps-[0.75rem] text-body-sm leading-[1.25rem] text-on-surface-muted rail-collapsed:sr-only"
+          >
+            Nothing held
+          </li>
+        </.group>
+
+        <.group id="rail-browse" label="Browse by">
+          <li :for={{slug, noun, _glyph, at} <- @browse_by}>
+            <.mode slug={slug} noun={noun} at={at} current={@mode == slug} />
+          </li>
+        </.group>
+
+        <.narrowed_by query={@query} labels={@labels} />
       </div>
-
-      <.group id="rail-library" label="Library" collapsed={@collapsed}>
-        <.kind
-          :for={{category, count} <- @library}
-          category={category}
-          count={count}
-          current={@kind == category}
-          collapsed={@collapsed}
-        />
-        <p
-          :if={@library == [] and !@collapsed}
-          id="rail-library-none"
-          class="px-3 text-body-sm text-on-surface-muted"
-        >
-          Nothing held
-        </p>
-      </.group>
-
-      <.group id="rail-browse" label="Browse by" collapsed={@collapsed}>
-        <.mode
-          :for={{slug, noun, glyph, at} <- @browse_by}
-          slug={slug}
-          noun={noun}
-          glyph={glyph}
-          at={at}
-          current={@mode == slug}
-          collapsed={@collapsed}
-        />
-      </.group>
-
-      <.narrowed_by :if={!@collapsed} query={@query} labels={@labels} />
-
-      <div class="grow"></div>
 
       <div class={[
-        "flex flex-col gap-1 py-3",
-        "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
-        if(@collapsed, do: "items-center px-2", else: "px-3")
+        "mx-[0.75rem] flex flex-col gap-[0.125rem] pt-[0.5rem]",
+        "border-t-[length:var(--sys-border-width-hairline)] border-surface-overlay",
+        "forced-colors:border-border-subtle",
+        "rail-collapsed:mx-[0.5rem] rail-collapsed:items-center rail-collapsed:gap-[0.25rem]",
+        "rail-collapsed:border-t-0 rail-collapsed:pt-0"
       ]}>
-        <.findings_link
-          id="rail-findings"
-          findings={@findings}
-          collapsed={@collapsed}
-          current={@page == "findings"}
-        />
-        <.identity
-          identity={@identity}
-          contexts={@contexts}
-          page={@page}
-          at="rail"
-          collapsed={@collapsed}
-        />
+        <.findings_link findings={@findings} current={@page == "findings"} />
+        <.identity identity={@identity} contexts={@contexts} page={@page} at="rail" />
       </div>
     </nav>
     """
@@ -288,19 +307,19 @@ defmodule PluteusWeb.Chrome do
 
   defp mark(assigns) do
     ~H"""
-    <svg viewBox="0 0 20 20" aria-hidden="true" class="size-5 shrink-0 text-accent-solid">
-      <rect x="3" y="4" width="3.5" height="12" rx="0.75" fill="currentColor" />
-      <rect x="8" y="2.5" width="3.5" height="13.5" rx="0.75" fill="currentColor" opacity="0.7" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-[1.5rem] shrink-0">
+      <rect x="3" y="5" width="3.5" height="13" rx="1" class="fill-accent-solid" />
+      <rect x="8" y="7.5" width="3.5" height="10.5" rx="1" class="fill-accent-deep" />
       <rect
-        x="13"
-        y="5.5"
+        x="13.6"
+        y="5.6"
         width="3.5"
-        height="10.5"
-        rx="0.75"
-        fill="currentColor"
-        transform="rotate(14 16.5 16)"
+        height="12.6"
+        rx="1"
+        transform="rotate(-14 15.35 11.9)"
+        class="fill-on-accent-soft"
       />
-      <rect x="2" y="16.5" width="16" height="1.5" rx="0.75" class="fill-border-strong" />
+      <rect x="2" y="19" width="20" height="2" rx="1" class="fill-border-strong" />
     </svg>
     """
   end
@@ -314,6 +333,7 @@ defmodule PluteusWeb.Chrome do
 
   defp kind_shown(_query), do: nil
 
+  defp home?("everything", "recently_added", _query, _kind), do: true
   defp home?("everything", "everything", nil, nil), do: true
   defp home?("everything", "everything", query, nil), do: not Query.narrowed?(query)
   defp home?("everything", _mode, _query, _kind), do: false
@@ -321,26 +341,23 @@ defmodule PluteusWeb.Chrome do
 
   attr :id, :string, required: true
   attr :label, :string, required: true
-  attr :collapsed, :boolean, default: false
   slot :inner_block, required: true
 
   defp group(assigns) do
     ~H"""
-    <section
-      id={@id}
-      aria-labelledby={"#{@id}-label"}
-      class={["flex flex-col gap-0.5 pt-5", if(@collapsed, do: "items-center px-2", else: "px-3")]}
-    >
+    <section id={@id} aria-labelledby={"#{@id}-label"} class="flex flex-col">
       <h2
         id={"#{@id}-label"}
         class={[
-          "px-3 pb-1 text-caption font-semibold uppercase tracking-[0.06em] text-on-surface-muted",
-          @collapsed && "sr-only"
+          "px-[0.75rem] pt-[1rem] pb-[0.25rem] text-[0.6875rem] leading-[1rem] font-semibold",
+          "uppercase tracking-[0.06em] text-on-surface-muted rail-collapsed:sr-only"
         ]}
       >
         {@label}
       </h2>
-      {render_slot(@inner_block)}
+      <ul class="flex flex-col gap-[0.125rem] rail-collapsed:gap-[0.25rem]">
+        {render_slot(@inner_block)}
+      </ul>
     </section>
     """
   end
@@ -348,7 +365,6 @@ defmodule PluteusWeb.Chrome do
   attr :category, :string, required: true
   attr :count, :integer, required: true
   attr :current, :boolean, required: true
-  attr :collapsed, :boolean, default: false
 
   defp kind(assigns) do
     assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.category))
@@ -356,35 +372,39 @@ defmodule PluteusWeb.Chrome do
     ~H"""
     <.link
       id={"kind-rail-#{@category}"}
-      navigate={address(Query.narrow(%Query{mode: "everything"}, "category", @category))}
+      navigate={kind_address(@category)}
       aria-current={@current && "page"}
-      title={@collapsed && "#{@mark.name} · #{@count}"}
-      class={row_face(@current, @collapsed)}
+      class={row_face(@current)}
     >
-      <.icon name={micro(@mark.glyph)} class={["shrink-0", PluteusWeb.Picture.hue(@mark.class)]} />
-      <span class={["min-w-0 grow truncate", @collapsed && "sr-only"]}>{@mark.name}</span>
-      <span class={["tabular-nums text-caption text-on-surface-muted", @collapsed && "sr-only"]}>
-        {@count}
-      </span>
+      <.outline name={@mark.outline} class={PluteusWeb.Picture.hue(@mark.class)} />
+      <span class="min-w-0 grow truncate rail-collapsed:sr-only">{@mark.name}</span>
+      <span class={count_face()}>{@count}</span>
     </.link>
     """
   end
 
-  defp row_face(current, collapsed) do
+  defp row_face(current) do
     [
-      "relative min-h-control-height flex items-center rounded-md",
-      "text-body-sm font-medium",
-      if(collapsed, do: "w-full justify-center", else: "gap-3 px-3"),
+      "flex h-[2.25rem] items-center gap-[0.75rem] ps-[0.75rem] pe-[0.625rem]",
+      "rounded-md text-body-sm leading-[1.25rem]",
+      "rail-collapsed:size-[3rem] rail-collapsed:justify-center rail-collapsed:gap-0",
+      "rail-collapsed:p-0",
       if(current,
-        do: [
-          "bg-accent-soft text-on-accent-soft",
-          "before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full",
-          "before:bg-accent-solid"
-        ],
+        do: current_face(),
         else: "text-on-surface-muted hover:bg-fill-subtle hover:text-on-surface-strong"
       )
     ]
   end
+
+  defp current_face do
+    [
+      "bg-accent-solid/14 text-on-accent-soft",
+      "forced-colors:forced-color-adjust-none forced-colors:bg-accent-soft"
+    ]
+  end
+
+  defp count_face,
+    do: "text-caption leading-[1rem] tabular-nums text-on-surface-muted rail-collapsed:sr-only"
 
   attr :query, :any, default: nil
   attr :labels, :map, default: %{}
@@ -398,11 +418,14 @@ defmodule PluteusWeb.Chrome do
     <section
       :if={@narrowings != [] or @query.term}
       aria-labelledby="narrowed-heading"
-      class="flex flex-col gap-1.5 px-3 pt-5"
+      class="flex flex-col gap-[0.375rem] rail-collapsed:hidden"
     >
       <h2
         id="narrowed-heading"
-        class="px-3 pb-1 text-caption font-semibold uppercase tracking-[0.06em] text-on-surface-muted"
+        class={[
+          "px-[0.75rem] pt-[1rem] pb-[0.25rem] text-[0.6875rem] leading-[1rem] font-semibold",
+          "uppercase tracking-[0.06em] text-on-surface-muted"
+        ]}
       >
         Narrowed by
       </h2>
@@ -415,9 +438,9 @@ defmodule PluteusWeb.Chrome do
         aria-label={"Remove “#{PluteusWeb.Words.isolated(@query.term)}”"}
         class={applied_chip()}
       >
-        <.icon name="hero-magnifying-glass-micro" />
+        <.outline name="search" size="16" class="text-on-surface-muted" />
         <span class="grow truncate text-start">“<bdi>{@query.term}</bdi>”</span>
-        <.icon name="hero-x-mark-micro" />
+        <.outline name="remove" size="16" class="text-on-surface-muted" />
       </button>
 
       <button
@@ -434,7 +457,7 @@ defmodule PluteusWeb.Chrome do
         <span class="grow text-start" dir={identified?(axis, value) && "auto"}>
           {label(axis, value, @labels)}
         </span>
-        <.icon name="hero-x-mark-micro" />
+        <.outline name="remove" size="16" class="text-on-surface-muted" />
       </button>
     </section>
     """
@@ -442,9 +465,10 @@ defmodule PluteusWeb.Chrome do
 
   defp applied_chip do
     [
-      "min-h-control-height flex items-center gap-2 rounded-full ps-3 pe-2",
-      "border-[length:var(--sys-border-width-component)] border-border-strong",
-      "bg-surface-overlay text-body-sm text-on-surface-strong"
+      "flex min-h-[2.25rem] items-center gap-[0.5rem] rounded-full",
+      "ps-[0.75rem] pe-[0.5rem] py-[0.25rem]",
+      "border-[length:var(--sys-border-width-component)] border-border-component-strong",
+      "bg-surface-subtle text-body-sm leading-[1.25rem] text-on-surface-strong"
     ]
   end
 
@@ -455,13 +479,11 @@ defmodule PluteusWeb.Chrome do
     assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.value))
 
     ~H"""
-    <.icon name={micro(@mark.glyph)} class={["shrink-0", PluteusWeb.Picture.hue(@mark.class)]} />
+    <.outline name={@mark.outline} size="16" class={PluteusWeb.Picture.hue(@mark.class)} />
     """
   end
 
   defp chip_glyph(assigns), do: ~H""
-
-  defp micro(glyph), do: glyph <> "-micro"
 
   @doc "The address a query is shown at."
   @spec address(Query.t()) :: String.t()
@@ -472,6 +494,11 @@ defmodule PluteusWeb.Chrome do
   end
 
   def address(%Query{} = query), do: searched_at(query)
+
+  @doc "The address of everything held of one kind."
+  @spec kind_address(String.t()) :: String.t()
+  def kind_address(category),
+    do: address(Query.narrow(%Query{mode: "everything"}, "category", category))
 
   @doc "The search surface's address for a query."
   @spec searched_at(Query.t() | nil) :: String.t()
@@ -515,99 +542,150 @@ defmodule PluteusWeb.Chrome do
   attr :contexts, :map, required: true
   attr :page, :string, default: nil
   attr :at, :string, required: true, values: ~w(rail top-bar)
-  attr :collapsed, :boolean, default: false
 
   defp identity(assigns) do
     ~H"""
-    <details id={"identity-#{@at}"} class="relative">
+    <details
+      id={"identity-#{@at}"}
+      data-overlay
+      class={["group/identity", @at == "top-bar" && "relative"]}
+    >
       <summary
         id={"identity-#{@at}-summary"}
-        aria-label={(@collapsed or @at == "top-bar") && "#{shown_as(@identity)}, #{role(@identity.role)}"}
+        aria-label={"#{shown_as(@identity)}, #{role(@identity.role)}"}
         class={[
-          "flex min-h-control-height cursor-pointer items-center rounded-md",
-          "list-none [&::-webkit-details-marker]:hidden hover:bg-fill-subtle",
-          if(@collapsed or @at == "top-bar",
-            do: "min-w-control-height justify-center",
-            else: "gap-3 px-2 py-1.5"
-          )
+          "flex cursor-pointer items-center rounded-md list-none [&::-webkit-details-marker]:hidden",
+          "text-on-surface-strong hover:bg-fill-subtle group-open/identity:bg-on-surface-strong/6",
+          summary_face(@at)
         ]}
       >
         <.avatar identity={@identity} />
-        <span :if={!@collapsed and @at == "rail"} class="flex min-w-0 grow flex-col">
-          <bdi
-            id={"identity-#{@at}-name"}
-            class="break-words text-body-sm font-medium text-on-surface-strong"
-          >
+        <span :if={@at == "rail"} class="flex min-w-0 grow flex-col rail-collapsed:hidden">
+          <bdi id="identity-rail-name" class="truncate text-body-sm leading-[1.25rem]">
             {shown_as(@identity)}
           </bdi>
-          <span class="truncate text-caption text-on-surface-muted">{role(@identity.role)}</span>
+          <span class="truncate text-caption leading-[1rem] text-on-surface-muted">
+            {role(@identity.role)}
+          </span>
         </span>
-        <.icon
-          :if={!@collapsed and @at == "rail"}
-          name="hero-chevron-up-down-mini"
-          class="shrink-0 text-on-surface-muted"
+        <.outline
+          :if={@at == "rail"}
+          name="up-down"
+          size="16"
+          class="text-on-surface-muted rail-collapsed:hidden"
         />
       </summary>
 
       <div class={[
-        "absolute z-20 w-[min(20rem,calc(100vw-1rem))] rounded-lg p-2",
-        "border-[length:var(--sys-border-width-component)] border-border-strong",
-        "bg-surface-overlay",
-        panel_place(@at, @collapsed)
+        "absolute z-20 flex flex-col gap-px p-[0.25rem] overflow-y-auto rounded-lg",
+        "max-h-[calc(100dvh-6rem)]",
+        "border-[length:var(--sys-border-width-hairline)] border-border-component",
+        "bg-surface-overlay shadow-[0_1.5rem_3rem_-0.75rem_rgba(0,0,0,0.55)]",
+        panel_place(@at)
       ]}>
-        <div class="flex items-center gap-3 px-2 pt-1 pb-3">
-          <.avatar identity={@identity} />
-          <span class="flex min-w-0 grow flex-col">
-            <bdi
-              id={"identity-#{@at}-held"}
-              class="break-words text-body-sm font-semibold text-on-surface-strong"
-            >
-              {shown_as(@identity)}
-            </bdi>
-            <span class="truncate text-caption text-on-surface-muted">
-              {held_as(@identity)}
-            </span>
+        <div class="flex flex-col px-[0.75rem] pt-[0.5rem] pb-[0.625rem]">
+          <bdi
+            id={"identity-#{@at}-held"}
+            class="break-words text-body-sm leading-[1.25rem] text-on-surface-strong"
+          >
+            {shown_as(@identity)}
+          </bdi>
+          <span class="text-caption leading-[1rem] text-on-surface-muted">
+            {held_as(@identity)}
           </span>
         </div>
 
-        <div class="flex flex-col border-t-[length:var(--sys-border-width-hairline)] border-border-subtle pt-1">
-          <.menu_link
-            id={"#{@at}-account"}
-            to={~p"/account"}
-            glyph="hero-user-circle-mini"
-            noun="Account"
-            current={@page == "account"}
-          />
-          <.menu_link
-            id={"#{@at}-notices"}
-            to={~p"/notices"}
-            glyph="hero-information-circle-mini"
-            noun="Notices"
-            current={@page == "notices"}
-          />
+        <div class="my-[0.125rem] h-px bg-border-component"></div>
 
-          <details id={"contexts-#{@at}"}>
-            <summary
-              id={"contexts-#{@at}-summary"}
-              class={[menu_face(false), "cursor-pointer list-none [&::-webkit-details-marker]:hidden"]}
-            >
-              <.icon name="hero-bars-3-mini" class="shrink-0" />
-              <span class="grow">Presentation</span>
-              <.icon name="hero-chevron-up-down-mini" class="shrink-0 text-on-surface-muted" />
-            </summary>
-            <div class="px-2 pt-2 pb-1">
-              <Layouts.context_controls contexts={@contexts} at={@at} />
-            </div>
-          </details>
+        <.menu_link
+          id={"#{@at}-account"}
+          at={@at}
+          to={~p"/account"}
+          glyph="account"
+          noun="Account"
+          current={@page == "account"}
+        />
+        <.menu_link
+          id={"#{@at}-presentation"}
+          at={@at}
+          to={~p"/account#presentation"}
+          glyph="presentation"
+          noun="Presentation"
+        />
+        <.menu_link
+          id={"#{@at}-notices"}
+          at={@at}
+          to={~p"/notices"}
+          glyph="notices"
+          noun="Notices"
+          current={@page == "notices"}
+        />
+
+        <div class="my-[0.125rem] h-px bg-border-component"></div>
+
+        <div
+          id={"#{@at}-theme"}
+          role="group"
+          aria-label="Theme"
+          class="m-[0.25rem] flex gap-[0.125rem] rounded-md bg-surface-subtle p-[0.125rem]"
+        >
+          <.theme at={@at} context="dark" noun="Dark" contexts={@contexts} />
+          <.theme at={@at} context="light" noun="Light" contexts={@contexts} />
         </div>
       </div>
     </details>
     """
   end
 
-  defp panel_place("rail", false), do: "bottom-full start-0 mb-2"
-  defp panel_place("rail", true), do: "bottom-0 start-full ms-2"
-  defp panel_place("top-bar", _collapsed), do: "top-full end-0 mt-1"
+  defp summary_face("rail") do
+    [
+      "h-[3.25rem] gap-[0.75rem] px-[0.5rem]",
+      "rail-collapsed:size-[3rem] rail-collapsed:justify-center rail-collapsed:gap-0 rail-collapsed:p-0"
+    ]
+  end
+
+  defp summary_face("top-bar"), do: "size-[3rem] justify-center"
+
+  defp panel_place("rail") do
+    [
+      "start-[0.75rem] end-[0.75rem] bottom-[4.25rem]",
+      "rail-collapsed:start-full rail-collapsed:end-auto rail-collapsed:bottom-[0.5rem]",
+      "rail-collapsed:ms-[0.5rem] rail-collapsed:w-[15rem]"
+    ]
+  end
+
+  defp panel_place("top-bar"), do: "top-full end-0 mt-[0.25rem] w-[min(15rem,calc(100vw-1rem))]"
+
+  attr :at, :string, required: true
+  attr :context, :string, required: true
+  attr :noun, :string, required: true
+  attr :contexts, :map, required: true
+
+  defp theme(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id={"#{@at}-theme-#{@context}"}
+      data-modifier="theme"
+      data-context={@context}
+      aria-pressed={to_string(Map.get(@contexts, "theme") == @context)}
+      class={[
+        "flex flex-1 items-center justify-center gap-[0.375rem]",
+        if(@at == "rail", do: "h-[1.875rem]", else: "min-h-target-touch"),
+        "rounded-[0.375rem] text-caption leading-[1rem] text-on-surface-muted",
+        "border-[length:var(--sys-border-width-component)] border-transparent",
+        "hover:text-on-surface-strong",
+        "aria-pressed:bg-border-subtle aria-pressed:border-border-strong",
+        "aria-pressed:text-on-surface-strong",
+        "forced-colors:forced-color-adjust-none forced-colors:aria-pressed:bg-accent-soft",
+        "forced-colors:aria-pressed:text-on-accent-soft"
+      ]}
+    >
+      <.outline name={@context} size="14" />
+      {@noun}
+    </button>
+    """
+  end
 
   attr :identity, :map, required: true
 
@@ -616,13 +694,14 @@ defmodule PluteusWeb.Chrome do
     <span
       aria-hidden="true"
       class={[
-        "flex size-8 shrink-0 items-center justify-center rounded-full",
-        "bg-accent-soft text-body-sm font-semibold text-on-accent-soft"
+        "flex size-[2rem] shrink-0 items-center justify-center rounded-full",
+        "bg-accent-solid/16 text-data leading-[1rem] font-semibold text-on-accent-soft",
+        "forced-colors:forced-color-adjust-none forced-colors:bg-accent-soft"
       ]}
     >
       <%= case initial(@identity) do %>
         <% nil -> %>
-          <.icon name="hero-user-mini" />
+          <.outline name="account" size="16" />
         <% letter -> %>
           {letter}
       <% end %>
@@ -648,6 +727,7 @@ defmodule PluteusWeb.Chrome do
   defp role("system"), do: "System"
 
   attr :id, :string, required: true
+  attr :at, :string, required: true, values: ~w(rail top-bar)
   attr :to, :string, required: true
   attr :glyph, :string, required: true
   attr :noun, :string, required: true
@@ -655,75 +735,70 @@ defmodule PluteusWeb.Chrome do
 
   defp menu_link(assigns) do
     ~H"""
-    <.link id={@id} navigate={@to} aria-current={@current && "page"} class={menu_face(@current)}>
-      <.icon name={@glyph} class="shrink-0" />
-      <span class="grow">{@noun}</span>
+    <.link
+      id={@id}
+      navigate={@to}
+      aria-current={@current && "page"}
+      class={[
+        "flex items-center gap-[0.75rem] rounded-sm px-[0.75rem]",
+        if(@at == "rail", do: "h-[2rem]", else: "min-h-target-touch"),
+        "text-data leading-[1.25rem]",
+        if(@current,
+          do: current_face(),
+          else: "text-on-surface-strong hover:bg-fill-subtle-strong"
+        )
+      ]}
+    >
+      <.outline name={@glyph} size="16" class={!@current && "text-on-surface-muted"} />
+      {@noun}
     </.link>
     """
   end
 
-  defp menu_face(current) do
-    [
-      "min-h-target-touch flex items-center gap-3 rounded-md px-2 text-body-sm font-medium",
-      if(current,
-        do: [
-          "relative bg-accent-soft text-on-accent-soft",
-          "before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full",
-          "before:bg-accent-solid"
-        ],
-        else: "text-on-surface-strong hover:bg-fill-subtle-strong"
-      )
-    ]
-  end
-
-  attr :collapsed, :boolean, default: false
   attr :query, :any, default: nil
-
-  defp search(%{collapsed: true} = assigns) do
-    ~H"""
-    <div class="flex justify-center px-2 pb-3">
-      <.link
-        id="rail-search"
-        navigate={searched_at(@query && Query.search(@query, nil))}
-        aria-label="Search"
-        class={[
-          "min-h-control-height min-w-control-height flex items-center justify-center rounded-md",
-          "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
-          "border-[length:var(--sys-border-width-component)]",
-          "border-border-component hover:border-border-component-strong"
-        ]}
-      >
-        <.icon name="hero-magnifying-glass-mini" />
-      </.link>
-    </div>
-    """
-  end
 
   defp search(assigns) do
     ~H"""
-    <form id="rail-search-form" role="search" phx-submit="search" class="px-3 pb-3">
+    <form
+      id="rail-search-form"
+      role="search"
+      phx-submit="search"
+      class="relative mt-[0.25rem] mb-[0.625rem] rail-collapsed:hidden"
+    >
       <label for="rail-search" class="sr-only">Search</label>
-      <div class="relative">
-        <span class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-muted">
-          <.icon name="hero-magnifying-glass-mini" />
-        </span>
-        <input
-          id="rail-search"
-          type="search"
-          name="q"
-          value={@query && @query.term}
-          placeholder="Search"
-          dir="auto"
-          class={[
-            "w-full min-h-control-height rounded-md ps-10 pe-3 text-body-sm",
-            "border-[length:var(--sys-border-width-component)] border-border-component",
-            "focus:border-border-strong",
-            "bg-fill-subtle text-on-surface-strong placeholder:text-on-surface-muted"
-          ]}
-        />
-      </div>
+      <.outline
+        name="search"
+        size="16"
+        class="pointer-events-none absolute start-[0.6875rem] top-1/2 -translate-y-1/2 text-on-surface-muted"
+      />
+      <input
+        id="rail-search"
+        type="search"
+        name="q"
+        value={@query && @query.term}
+        placeholder="Search"
+        dir="auto"
+        class={[
+          "block w-full h-[2.25rem] rounded-md ps-[2.125rem] pe-[0.75rem]",
+          "text-body-sm border-[length:var(--sys-border-width-component)]",
+          "border-border-component-strong focus:border-border-strong",
+          "bg-surface-subtle text-on-surface-strong placeholder:text-on-surface-muted"
+        ]}
+      />
       <input :for={{name, value} <- carried(@query)} type="hidden" name={name} value={value} />
     </form>
+
+    <.link
+      id="rail-search-collapsed"
+      navigate={searched_at(@query && Query.search(@query, nil))}
+      aria-label="Search"
+      class={[
+        "hidden rail-collapsed:flex size-[3rem] items-center justify-center rounded-md",
+        "text-on-surface-muted hover:bg-fill-subtle hover:text-on-surface-strong"
+      ]}
+    >
+      <.outline name="search" />
+    </.link>
     """
   end
 
@@ -732,30 +807,29 @@ defmodule PluteusWeb.Chrome do
 
   attr :slug, :string, required: true
   attr :noun, :string, required: true
-  attr :glyph, :string, required: true
   attr :at, :string, required: true
   attr :current, :boolean, required: true
-  attr :collapsed, :boolean, default: false
-
-  defp mode(%{current: true} = assigns) do
-    ~H"""
-    <.link id={"mode-#{@slug}"} patch={@at} aria-current="page" class={row_face(true, @collapsed)}>
-      <.icon name={@glyph} class="shrink-0" />
-      <span class={["grow", @collapsed && "sr-only"]}>{@noun}</span>
-    </.link>
-    """
-  end
+  attr :count, :integer, default: nil
 
   defp mode(assigns) do
+    assigns = assign(assigns, :glyph, Map.fetch!(@outlined, assigns.slug))
+
     ~H"""
     <.link
+      :if={@current}
       id={"mode-#{@slug}"}
-      navigate={@at}
-      class={row_face(false, @collapsed)}
-      title={@collapsed && @noun}
+      patch={@at}
+      aria-current="page"
+      class={row_face(true)}
     >
-      <.icon name={@glyph} class="shrink-0" />
-      <span class={["grow", @collapsed && "sr-only"]}>{@noun}</span>
+      <.outline name={@glyph} />
+      <span class="grow rail-collapsed:sr-only">{@noun}</span>
+      <span :if={@count} id={"mode-#{@slug}-count"} class={count_face()}>{@count}</span>
+    </.link>
+    <.link :if={!@current} id={"mode-#{@slug}"} navigate={@at} class={row_face(false)}>
+      <.outline name={@glyph} />
+      <span class="grow rail-collapsed:sr-only">{@noun}</span>
+      <span :if={@count} id={"mode-#{@slug}-count"} class={count_face()}>{@count}</span>
     </.link>
     """
   end
@@ -765,47 +839,62 @@ defmodule PluteusWeb.Chrome do
   def outstanding,
     do: Ingest.open_finding_count() + Dedup.undecided_count() + length(Assets.findings())
 
-  attr :id, :string, required: true
   attr :findings, :integer, required: true
-  attr :collapsed, :boolean, default: false
   attr :current, :boolean, default: false
 
   defp findings_link(assigns) do
     ~H"""
     <.link
-      id={@id}
+      id="rail-findings"
       navigate={~p"/findings"}
       aria-current={@current && "page"}
-      title={@collapsed && "Findings · #{@findings}"}
-      class={["relative", row_face(@current, @collapsed)]}
+      class={["relative", row_face(@current)]}
     >
-      <.icon name="hero-exclamation-triangle-mini" class="shrink-0" />
-      <span class={["grow", @collapsed && "sr-only"]}>Findings</span>
-      <.count id={"#{@id}-count"} findings={@findings} collapsed={@collapsed} />
+      <.outline name="findings" />
+      <span class="grow rail-collapsed:sr-only">Findings</span>
+      <.deciding id="rail-findings-count" findings={@findings} />
+      <span
+        :if={@findings > 0}
+        aria-hidden="true"
+        class={[
+          "absolute end-[0.625rem] top-[0.625rem] hidden size-[0.375rem] rounded-full",
+          "bg-status-warning forced-color-adjust-none rail-collapsed:block"
+        ]}
+      >
+      </span>
     </.link>
     """
   end
 
   attr :id, :string, required: true
   attr :findings, :integer, required: true
-  attr :collapsed, :boolean, default: false
 
-  defp count(%{findings: 0, collapsed: true} = assigns), do: ~H""
-
-  defp count(%{findings: 0} = assigns) do
+  defp deciding(%{findings: 0} = assigns) do
     ~H"""
-    <span id={@id} class="tabular-nums text-caption text-on-surface-muted">0</span>
+    <span
+      id={@id}
+      class="whitespace-nowrap text-caption leading-[1rem] text-on-surface-muted rail-collapsed:sr-only"
+    >
+      Nothing to decide
+    </span>
     """
   end
 
-  defp count(assigns) do
+  defp deciding(assigns) do
     ~H"""
-    <span id={@id} class={[
-      "rounded-full px-2 tabular-nums text-caption font-semibold",
-      "bg-wash-warning text-on-wash-warning",
-      @collapsed && "absolute end-0.5 top-0.5"
-    ]}>
-      {@findings}
+    <span
+      id={@id}
+      class={[
+        "inline-flex items-center gap-[0.375rem] whitespace-nowrap text-caption leading-[1rem]",
+        "text-on-wash-warning rail-collapsed:sr-only"
+      ]}
+    >
+      <span
+        aria-hidden="true"
+        class="size-[0.375rem] rounded-full bg-status-warning forced-color-adjust-none"
+      >
+      </span>
+      {@findings} to decide
     </span>
     """
   end
@@ -819,37 +908,54 @@ defmodule PluteusWeb.Chrome do
   defp top_bar(assigns) do
     ~H"""
     <div class={[
-      "md:hidden flex items-center gap-1 ps-4 pe-2",
+      "md:hidden flex items-center gap-[0.25rem] ps-[1rem] pe-[0.5rem]",
       "min-h-target-touch",
-      "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
-      "bg-surface-base"
+      "border-b-[length:var(--sys-border-width-hairline)] border-surface-overlay",
+      "forced-colors:border-border-subtle bg-surface-base"
     ]}>
-      <.link id="top-bar-home" navigate={~p"/everything"} class="flex grow items-center gap-2">
+      <.link
+        id="top-bar-home"
+        navigate={~p"/everything"}
+        class="flex min-h-target-touch grow items-center gap-[0.625rem]"
+      >
         <.mark />
-        <span class="text-body-md font-semibold text-on-surface-strong">Pluteus</span>
+        <span class="text-body-md leading-[1.5rem] font-semibold text-on-surface-strong">
+          Pluteus
+        </span>
       </.link>
       <.link
         id="top-bar-search"
         navigate={searched_at(@query && Query.search(@query, nil))}
         aria-label="Search"
-        class="min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center rounded-md text-on-surface-strong"
+        class="flex size-[3rem] shrink-0 items-center justify-center rounded-md text-on-surface-muted"
       >
-        <.icon name="hero-magnifying-glass-mini" />
+        <.outline name="search" />
       </.link>
       <.link
         id="top-bar-findings"
         navigate={~p"/findings"}
         aria-current={@page == "findings" && "page"}
-        aria-label={"Findings · #{@findings}"}
-        class="relative min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center rounded-md text-on-surface-strong"
+        aria-label={findings_said(@findings)}
+        class="relative flex size-[3rem] shrink-0 items-center justify-center rounded-md text-on-surface-muted"
       >
-        <.icon name="hero-exclamation-triangle-mini" />
-        <.count id="top-bar-findings-count" findings={@findings} collapsed />
+        <.outline name="findings" />
+        <span
+          :if={@findings > 0}
+          aria-hidden="true"
+          class={[
+            "absolute end-[0.75rem] top-[0.75rem] size-[0.375rem] rounded-full",
+            "bg-status-warning forced-color-adjust-none"
+          ]}
+        >
+        </span>
       </.link>
       <.identity identity={@identity} contexts={@contexts} page={@page} at="top-bar" />
     </div>
     """
   end
+
+  defp findings_said(0), do: "Findings · Nothing to decide"
+  defp findings_said(findings), do: "Findings · #{findings} to decide"
 
   attr :mode, :string, default: nil
 
@@ -879,7 +985,7 @@ defmodule PluteusWeb.Chrome do
         current={@mode == slug}
       />
 
-      <details id="tab-more" class="group grow basis-0">
+      <details id="tab-more" data-overlay class="group grow basis-0">
         <summary
           id="tab-more-summary"
           class={[tab_face(@in_more?), "w-full list-none [&::-webkit-details-marker]:hidden"]}
@@ -897,7 +1003,7 @@ defmodule PluteusWeb.Chrome do
               id={"tab-#{slug}"}
               navigate={at}
               aria-current={@mode == slug && "page"}
-              class={menu_face(@mode == slug)}
+              class={more_face(@mode == slug)}
             >
               <.icon name={glyph} class="shrink-0" />
               <span>{rail_noun(slug)}</span>
@@ -907,6 +1013,16 @@ defmodule PluteusWeb.Chrome do
       </details>
     </nav>
     """
+  end
+
+  defp more_face(current) do
+    [
+      "min-h-target-touch flex items-center gap-3 rounded-md px-2 text-body-sm font-medium",
+      if(current,
+        do: current_face(),
+        else: "text-on-surface-strong hover:bg-fill-subtle-strong"
+      )
+    ]
   end
 
   attr :slug, :string, required: true
@@ -940,7 +1056,7 @@ defmodule PluteusWeb.Chrome do
       if(current,
         do: [
           "text-on-surface-strong [&>svg]:text-accent-solid",
-          "before:absolute before:top-0 before:inset-x-4 before:h-[3px] before:rounded-full",
+          "before:absolute before:top-0 before:inset-x-4 before:h-1 before:rounded-full",
           "before:bg-accent-solid"
         ],
         else: "text-on-surface-muted"
