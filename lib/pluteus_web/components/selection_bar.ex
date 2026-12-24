@@ -444,7 +444,7 @@ defmodule PluteusWeb.SelectionBar do
         phx-target={@myself}
         aria-label={"Remove #{Words.isolated(@chosen.name)}"}
         class={[
-          "flex min-h-target-touch items-center gap-2 self-start rounded-sm py-0 ps-4 pe-3",
+          "flex min-h-control-height items-center gap-2 self-start rounded-sm py-0 ps-4 pe-3",
           "bg-fill-subtle hover:bg-fill-subtle-strong text-body-sm text-on-surface-strong",
           "border-[length:var(--sys-border-width-component)]",
           "border-border-component hover:border-border-component-strong"
@@ -477,7 +477,7 @@ defmodule PluteusWeb.SelectionBar do
           phx-debounce="200"
           dir="auto"
           class={[
-            "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+            "min-h-control-height rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)] border-border-strong"
           ]}
         />
@@ -505,7 +505,7 @@ defmodule PluteusWeb.SelectionBar do
               phx-target={@myself}
               phx-value-id={offer.id || ""}
               phx-value-name={offer.name}
-              class="flex min-h-target-touch w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1 text-start hover:bg-fill-subtle-strong"
+              class="flex min-h-control-height w-full flex-col justify-center gap-0.5 rounded-sm px-3 py-1 text-start hover:bg-fill-subtle-strong"
             >
               <span dir="auto" class="text-body-md text-on-surface-strong">
                 {if offer.id,
@@ -594,7 +594,7 @@ defmodule PluteusWeb.SelectionBar do
             )
           }
           class={[
-            "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+            "min-h-control-height rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)]",
             if(@refused, do: "border-status-error", else: "border-border-strong")
           ]}
@@ -675,7 +675,7 @@ defmodule PluteusWeb.SelectionBar do
               autocomplete="off"
               dir="auto"
               class={[
-                "min-h-target-touch rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
+                "min-h-control-height rounded-md bg-fill-subtle px-3 text-body-md text-on-surface-strong",
                 "border-[length:var(--sys-border-width-component)] border-border-strong"
               ]}
             />
