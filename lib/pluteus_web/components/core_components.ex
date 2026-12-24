@@ -10,7 +10,7 @@ defmodule PluteusWeb.CoreComponents do
 
   defp edge, do: "border-[length:var(--sys-border-width-component)]"
 
-  defp target, do: "min-h-target-touch"
+  defp target, do: "min-h-control-height"
 
   @doc "Renders a notice."
   attr :id, :string, doc: "the id of the notice container"
@@ -60,7 +60,7 @@ defmodule PluteusWeb.CoreComponents do
           type="button"
           id={"#{@id}-close"}
           class={[
-            "-my-3 -me-3 flex min-h-target-touch min-w-target-touch shrink-0 items-center",
+            "-my-3 -me-3 flex min-h-control-height min-w-control-height shrink-0 items-center",
             "justify-center rounded-md text-on-surface-muted hover:text-on-surface-strong"
           ]}
           aria-label="Close"
