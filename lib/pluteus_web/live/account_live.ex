@@ -20,6 +20,8 @@ defmodule PluteusWeb.AccountLive do
      socket
      |> assign(:page_title, "Account")
      |> assign(:principal_name, Interface.principal_name(principal.id, profile))
+     |> assign(:identity, Interface.identity(principal.id, profile))
+     |> assign(:library, Chrome.library())
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:findings, Chrome.outstanding())
@@ -98,7 +100,8 @@ defmodule PluteusWeb.AccountLive do
   def render(assigns) do
     ~H"""
     <Chrome.shell
-      principal_name={@principal_name}
+      identity={@identity}
+      library={@library}
       contexts={@contexts}
       findings={@findings}
       socket={@socket}
