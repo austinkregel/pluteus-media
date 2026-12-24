@@ -65,7 +65,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.right_id}")
       assert html =~ "1 pair to decide"
       refute html =~ ~r/nobody has decided/i
-      assert has_element?(live, "#rail-findings", "1 finding")
+      assert has_element?(live, "#rail-findings-count", "1")
     end
 
     test "Decide how opens the levels in the pair's own words, with nothing chosen",
@@ -142,7 +142,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       {:ok, live, _html} = live(conn, ~p"/findings")
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
-      assert has_element?(live, "#identity-principal", "Ada Lovelace")
+      assert has_element?(live, "#identity-rail-name", "Ada Lovelace")
 
       assert has_element?(
                live,
@@ -184,7 +184,7 @@ defmodule PluteusWeb.FindingsPairsTest do
                "Open the song"
              )
 
-      assert has_element?(live, "#rail-findings", "0 findings")
+      assert has_element?(live, "#rail-findings-count", "0")
     end
 
     test "Not the same decides them distinct, and they are asked about no more",
