@@ -14,7 +14,7 @@ defmodule PluteusWeb.ConformanceTest do
     {:ok, %{work: work, expression: expression}} = Catalog.create_work("The Dig")
 
     %{
-      conn: through_proxy(conn, viewer),
+      conn: signed_in_as(conn, viewer),
       viewer: viewer,
       principal: principal,
       work: work,
@@ -22,7 +22,7 @@ defmodule PluteusWeb.ConformanceTest do
     }
   end
 
-  defp viewer(subject), do: through_proxy(build_conn(), subject)
+  defp viewer(subject), do: signed_in_as(build_conn(), subject)
 
   describe "spec-01 §15.27 A recycled entity returns 410 with no-store and a type distinct from purged" do
     test "a live entity is served", %{conn: conn, work: work} do
