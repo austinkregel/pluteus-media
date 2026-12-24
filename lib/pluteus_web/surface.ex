@@ -6,6 +6,7 @@ defmodule PluteusWeb.Surface do
   import Plug.Conn
 
   alias PluteusWeb.Layouts
+  alias PluteusWeb.ReturnTo
 
   @cookie "pluteus_surface"
 
@@ -28,13 +29,8 @@ defmodule PluteusWeb.Surface do
   @doc "Redirects a device with no declared surface to the declaration page, with its path."
   @spec ask(Plug.Conn.t()) :: Plug.Conn.t()
   def ask(conn) do
-    Phoenix.Controller.redirect(conn, to: "/surface?return_to=" <> going_to(conn))
+    Phoenix.Controller.redirect(conn, to: ReturnTo.carried(conn, "/surface"))
   end
-
-  defp going_to(%{request_path: path, query_string: ""}), do: URI.encode_www_form(path)
-
-  defp going_to(%{request_path: path, query_string: query}),
-    do: URI.encode_www_form(path <> "?" <> query)
 
   @doc "Records a device's declaration."
   @spec declare(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
