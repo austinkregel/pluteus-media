@@ -41,7 +41,7 @@ defmodule PluteusWeb.NoticesLive do
         <.header>Third-party notices</.header>
 
         <article :for={notice <- @notices} class="mb-8 rounded-md bg-surface-raised p-4">
-          <h2 class="text-title-sm font-medium text-on-surface-strong">
+          <h2 class="text-body-md font-semibold text-on-surface-strong">
             {notice.name} {notice.version}
           </h2>
           <p :if={notice.what} class="mt-1 text-body-sm text-on-surface-muted">{notice.what}</p>
@@ -66,7 +66,7 @@ defmodule PluteusWeb.NoticesLive do
             id={"notices-corpus-#{corpus.key}"}
             class="mb-8 rounded-md bg-surface-raised p-4"
           >
-            <h2 class="text-title-sm font-medium text-on-surface-strong">{corpus.name}</h2>
+            <h2 class="text-body-md font-semibold text-on-surface-strong">{corpus.name}</h2>
             <p class="mt-1 text-body-sm text-on-surface-muted">{corpus.what}</p>
             <p
               :if={corpus.statement}
