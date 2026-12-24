@@ -48,17 +48,9 @@ defmodule PluteusWeb.Surfaces.Song do
       </header>
 
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-        <button
-          type="button"
-          id="song-play"
-          phx-click="song-play"
-          class={[
-            "inline-flex min-h-control-height items-center justify-center gap-2 rounded-md px-6",
-            "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
-          ]}
-        >
+        <.button type="button" id="song-play" phx-click="song-play" variant="primary">
           <.icon name="hero-play-mini" /> Play
-        </button>
+        </.button>
 
         <div class="flex gap-2 sm:contents">
           <.button
