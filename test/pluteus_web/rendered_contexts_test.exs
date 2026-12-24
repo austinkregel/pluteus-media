@@ -129,7 +129,7 @@ defmodule PluteusWeb.RenderedContextsTest do
 
   describe "The script prefers what the server said" do
     test "spec-10 §14.5 a rendered intent outranks this browser's own key", %{conn: conn} do
-      html = conn |> get("/design") |> html_response(200)
+      html = rendered(conn, a_subject())
 
       {intent_at, _length} = :binary.match(html, "intents[modifier] ||")
       {storage_at, _length} = :binary.match(html, "localStorage.getItem(key(modifier))")
@@ -138,14 +138,14 @@ defmodule PluteusWeb.RenderedContextsTest do
     end
 
     test "a stored modifier does not read this browser's key at all", %{conn: conn} do
-      html = conn |> get("/design") |> html_response(200)
+      html = rendered(conn, a_subject())
 
       assert html =~ "(stored.has(modifier) ? null : localStorage.getItem(key(modifier)))"
     end
 
     test "spec-10 §14.5 this browser's key is touched only for a modifier the store does not hold",
          %{conn: conn} do
-      html = conn |> get("/design") |> html_response(200)
+      html = rendered(conn, a_subject())
 
       {branch_at, _length} = :binary.match(html, "if (stored.has(modifier)) {")
       {persist_at, _length} = :binary.match(html, "persist(modifier, context, previous);")
