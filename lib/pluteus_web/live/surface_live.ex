@@ -74,6 +74,8 @@ defmodule PluteusWeb.SurfaceLive do
      |> assign(:profile, profile)
      |> assign(:sounding, nil)
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
+     |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
+     |> assign(:library, Chrome.library())
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
@@ -1283,7 +1285,8 @@ defmodule PluteusWeb.SurfaceLive do
   def render(assigns) do
     ~H"""
     <Chrome.shell
-      principal_name={@principal_name}
+      identity={@identity}
+      library={@library}
       contexts={@contexts}
       findings={@findings}
       announcement={@announcement}
