@@ -19,7 +19,7 @@ defmodule PluteusWeb.SubtitlesTest do
   setup %{conn: conn} do
     _system = Principals.system!()
     subject = a_subject()
-    conn = conn |> through_proxy(subject) |> on_a_surface()
+    conn = conn |> signed_in_as(subject) |> on_a_surface()
     _enrolled = get(conn, ~p"/everything")
 
     %{
