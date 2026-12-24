@@ -83,21 +83,31 @@ defmodule Pluteus.Surfaces.Registry do
   @doc "How a category is identified on a surface."
   @spec category_icon(String.t()) :: %{
           glyph: String.t(),
+          outline: String.t(),
           class: String.t(),
           name: String.t(),
           one: String.t(),
+          member: String.t() | nil,
           members: String.t() | nil,
           counted: String.t()
         }
   def category_icon(category) do
-    %{"glyph" => glyph, "class" => class, "name" => name, "one" => one, "counted" => counted} =
-      drawn = fetch("category_icons") |> Map.fetch!("of_category") |> Map.fetch!(category)
+    %{
+      "glyph" => glyph,
+      "outline" => outline,
+      "class" => class,
+      "name" => name,
+      "one" => one,
+      "counted" => counted
+    } = drawn = fetch("category_icons") |> Map.fetch!("of_category") |> Map.fetch!(category)
 
     %{
       glyph: glyph,
+      outline: outline,
       class: class,
       name: name,
       one: one,
+      member: drawn["member"],
       members: drawn["members"],
       counted: counted
     }
@@ -198,6 +208,10 @@ defmodule Pluteus.Surfaces.Registry do
   @spec sameness_categories() :: [String.t()]
   def sameness_categories,
     do: fetch("sameness") |> Map.fetch!("of_category") |> Map.keys() |> Enum.sort()
+
+  @doc "Every drawn category, in the order a shelf lists them: moving images, sound, text, pictures, then the rest."
+  @spec shelved() :: [String.t()]
+  def shelved, do: fetch("category_icons") |> Map.fetch!("shelved")
 
   @doc "Every category something draws."
   @spec drawn_categories() :: [String.t()]
