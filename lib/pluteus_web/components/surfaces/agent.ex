@@ -90,7 +90,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         <span :if={@page.narrowed_by} id="agent-narrowed">· from {@page.narrowed_by}</span>
       </span>
 
-      <h1 id="agent-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+      <h1 id="agent-name" dir="auto" class="text-title-lg font-semibold text-on-surface-strong">
         {@name}
       </h1>
 
@@ -147,7 +147,7 @@ defmodule PluteusWeb.Surfaces.Agent do
             ]}
           />
         </label>
-        <.button type="submit" id="agent-name-it" variant="strong">
+        <.button type="submit" id="agent-name-it" variant="primary">
           Name it
         </.button>
         <.button type="button" id="agent-keep-name" phx-click="leave-name" variant="bare">
@@ -404,7 +404,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         "flex flex-wrap items-center gap-3 pb-3",
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
-        <h2 id={"#{@id}-heading"} class="text-title-md font-medium text-on-surface-strong">
+        <h2 id={"#{@id}-heading"} class="text-body-md font-semibold text-on-surface-strong">
           {String.capitalize(@group.counted)}
         </h2>
         <span class="text-body-sm text-on-surface-muted">
@@ -514,7 +514,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         "flex items-center gap-3 pb-3",
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
-        <h2 id="agent-connections-heading" class="text-title-md font-medium text-on-surface-strong">
+        <h2 id="agent-connections-heading" class="text-body-md font-semibold text-on-surface-strong">
           Connections
         </h2>
       </div>
@@ -559,7 +559,7 @@ defmodule PluteusWeb.Surfaces.Agent do
         "flex items-center gap-3 pb-3",
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
-        <h2 id="agent-notes-heading" class="text-title-md font-medium text-on-surface-strong">
+        <h2 id="agent-notes-heading" class="text-body-md font-semibold text-on-surface-strong">
           History
         </h2>
       </div>
@@ -624,7 +624,7 @@ defmodule PluteusWeb.Surfaces.Agent do
           ]}
         ></textarea>
         <div class="flex flex-wrap gap-3">
-          <.button type="submit" id="agent-save-writing" variant="strong">
+          <.button type="submit" id="agent-save-writing" variant="primary">
             Keep it
           </.button>
           <.button type="button" id="agent-leave-writing" phx-click="leave-writing" variant="bare">
