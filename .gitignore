@@ -41,6 +41,8 @@ npm-debug.log
 /assets/node_modules/
 
 
+/.env
+
 # Primary storage for asset bytes in development.
 /storage/
 
