@@ -538,7 +538,7 @@ defmodule PluteusWeb.FindingsLive do
               id={"pair-#{@card.id}-half-#{half.id}"}
               navigate={half.at}
               class={[
-                "min-h-target-touch self-start text-body-md text-on-surface-strong underline",
+                "min-h-control-height self-start text-body-md text-on-surface-strong underline",
                 "decoration-border-strong decoration-[length:var(--sys-border-width-component)]",
                 "underline-offset-4"
               ]}
@@ -682,7 +682,7 @@ defmodule PluteusWeb.FindingsLive do
             </li>
           </ul>
           <details :if={@rest != []} id={"group-#{@group.key}-rest"} class="mt-1">
-            <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
+            <summary class="min-h-control-height flex cursor-pointer items-center text-body-sm text-on-surface-strong">
               {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-1">
@@ -730,7 +730,7 @@ defmodule PluteusWeb.FindingsLive do
       <details id={"records-#{@group.key}"}>
         <summary
           id={"records-#{@group.key}-summary"}
-          class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong"
+          class="min-h-control-height flex cursor-pointer items-center text-body-sm text-on-surface-strong"
         >
           Each finding
         </summary>
@@ -812,7 +812,7 @@ defmodule PluteusWeb.FindingsLive do
             </li>
           </ul>
           <details :if={@rest != []} id="unverified-rest" class="mt-1">
-            <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
+            <summary class="min-h-control-height flex cursor-pointer items-center text-body-sm text-on-surface-strong">
               {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-1">
@@ -915,7 +915,7 @@ defmodule PluteusWeb.FindingsLive do
             </li>
           </ul>
           <details :if={@rest != []} id={"damaged-#{@key}-rest"} class="mt-1">
-            <summary class="min-h-target-touch flex cursor-pointer items-center text-body-sm text-on-surface-strong">
+            <summary class="min-h-control-height flex cursor-pointer items-center text-body-sm text-on-surface-strong">
               {length(@rest)} more
             </summary>
             <ul class="flex flex-col gap-2">
