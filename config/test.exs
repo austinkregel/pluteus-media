@@ -80,9 +80,10 @@ config :pluteus, Pluteus.Library,
 
 config :pluteus, Oban, testing: :manual
 
-config :pluteus, PluteusWeb.ForwardAuth,
+config :pluteus, Pluteus.Oidc,
   issuer: "https://auth.test",
-  secret: "test-proxy-secret"
+  client: {:given, "pluteus", "test-client-secret"},
+  key: nil
 
 config :pluteus, announce_onboarding: false
 
