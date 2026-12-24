@@ -19,7 +19,7 @@ dependency. Everything else builds on it.
 | [03 — Assets, Storage and Preservation](docs/spec-03-assets-storage-and-preservation.md) | Normalization, checksum scheduling, format risk, backup scope, dedupe. | Draft |
 | [04 — Ingest and Normalization](docs/spec-04-ingest-and-normalization.md) | Acquisition from an inbox, identification, placement per media class, normalization, analysis by native and sidecar tools. Idempotency and resumability. | Draft |
 | [05 — Metadata Acquisition and Matching](docs/spec-05-metadata-acquisition-and-matching.md) | Where a scheme's identifier sits in WEMI, and what a match at one level licenses. The holding, a local corpus, a provider. Equality acts; resemblance raises a candidate. 40 conformance criteria; §16 says where the six things it rests on are specified. | Draft |
-| [06 — Principals, Auth and Authorization](docs/spec-06-principals-auth-and-authorization.md) | Principals and roles, identity from a forward-authenticating proxy, household boundary, per-principal scoping, audit. | Draft |
+| [06 — Principals, Auth and Authorization](docs/spec-06-principals-auth-and-authorization.md) | Principals and roles, identity from an OpenID Connect provider, household boundary, per-principal scoping, audit. | Draft |
 | [07 — Wire Protocol](docs/spec-07-wire-protocol.md) | Native API, change notification, app passwords, and an OpenSubsonic surface for existing music clients. | Draft |
 | [08 — Playback and Transcode Negotiation](docs/spec-08-playback-and-transcode-negotiation.md) | The session, the delivery and the rendition. Declared capability, the path decision, track selection and subtitles, seeking, capacity allocated per principal. 47 conformance criteria; §19 says where the thirteen things it rests on are specified. | Draft |
 | [09 — Search, Ranking and Recommendation](docs/spec-09-search-ranking-and-recommendation.md) | The four operations — search, ranking, similarity, recommendation — and which one reads a principal. The terms gate: what a derived body may be computed from, refused at computation rather than filtered afterwards. Regions as the unit of comparison, component sets over a principal's preferences and over an agent, set generation and sequencing, faces, and what may leave the household. 64 conformance criteria; §19 says where the thirteen things it rests on are specified. | Draft |
@@ -77,6 +77,31 @@ storage mounted read-only and no database credentials.
 
 Everything runs in containers; [CLAUDE.md](CLAUDE.md) states the working
 constraints and the commands.
+
+### Signing in
+
+People sign in through an OpenID Connect provider. The app does not start until it
+is that provider's client, in one of two ways:
+
+| Setting | |
+|---|---|
+| `OIDC_ISSUER` | the provider, `https://aut.hair` in development |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | a client made for this deployment, or |
+| `OIDC_INITIAL_ACCESS_TOKEN` | a token the app registers its own client with, read only while it holds none |
+| `OIDC_CLIENT_KEY` | 32 bytes in base64, encrypting a client the app registered; set outside development |
+| `OIDC_SESSION_HOURS` | how long a sign-in lasts, 24 unless set |
+
+In development they go in `.env`, which is not committed. The provider returns a
+browser to `<address>/auth/callback` after signing in and
+`<address>/auth/signed-out` after signing out; a client made by hand allows both.
+Development is reached at `http://localhost:4100` and no other address.
+
+    docker compose run --rm app mix pluteus.oidc.show        # the registered client
+    docker compose run --rm app mix pluteus.oidc.register    # register another
+    docker compose run --rm app mix pluteus.oidc.deregister  # delete it
+
+The first Administrator is whoever signs in and gives `/onboarding` the one-time
+secret the app logs at start.
 
 ### Demo corpus
 
