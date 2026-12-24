@@ -154,28 +154,29 @@ defmodule PluteusWeb.Browser.ReflowTest do
       end
     end
 
-    test "§14.1 the top bar gives the principal's name the width its controls leave" do
+    test "§14.1 the top bar's identity opens on the principal's name in full, inside the edge" do
       browser = open!("/everything", width: 320, height: 640)
 
-      %{"width" => width} = Browser.box(browser, "#top-bar-principal")
-      %{"x" => x, "width" => column} = Browser.box(browser, "#top-bar-identity")
+      Browser.click(browser, "#identity-top-bar-summary")
+
+      %{"x" => x, "width" => width} = Browser.box(browser, "#identity-top-bar-held")
 
       assert width >= 100, "the principal's name has #{width}px at 320"
-      assert x >= 0 and x + column <= 320
-      assert_whole(browser, "#top-bar-principal")
+      assert x >= 0 and x + width <= 320
+      assert_whole(browser, "#identity-top-bar-held")
       assert_nothing_cut_off(browser)
     end
 
     test "§14.1 the rail states who the page acts as in full" do
       browser = open!("/everything", width: 1440, height: 900)
 
-      assert_whole(browser, "#identity-principal")
+      assert_whole(browser, "#identity-rail-name")
     end
 
     test "and the top bar's menu opens inside the edge, with the way to the notices in it" do
       browser = open!("/everything", width: 320, height: 640)
 
-      Browser.click(browser, "#contexts-top-bar-summary")
+      Browser.click(browser, "#identity-top-bar-summary")
 
       %{"x" => x, "width" => width, "height" => height} = Browser.box(browser, "#top-bar-notices")
 
