@@ -15,31 +15,21 @@ defmodule PluteusWeb.ClientSocketTest do
   @endpoint PluteusWeb.Endpoint
   @subject "ada@example.test"
 
-  describe "1. The socket refuses what did not come through forward authentication" do
-    test "no proxy secret, a wrong one, or no identity is refused" do
-      config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
-      secret_header = Keyword.fetch!(config, :secret_header)
-      subject_header = Keyword.fetch!(config, :subject_header)
+  describe "1. The socket refuses what carries no signed-in session" do
+    test "no session, an empty one, or one that has run out is refused" do
+      Principals.admit(issuer(), @subject)
 
-      for headers <- [
-            [{subject_header, @subject}],
-            [{secret_header, "not-the-secret"}, {subject_header, @subject}],
-            [{secret_header, Keyword.fetch!(config, :secret)}]
-          ] do
+      for session <- [nil, %{}, held(@subject, 0), held("nobody", now())] do
         assert {:error, "unauthenticated"} =
-                 connect(ClientSocket, %{}, connect_info: %{x_headers: headers})
+                 connect(ClientSocket, %{}, connect_info: %{session: session})
       end
     end
 
     test "an app password is not a credential for it", %{actor: actor} do
       %{password: password} = PrincipalFixtures.an_app_password(actor.id, "Phone")
-      config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
-      secret = {Keyword.fetch!(config, :secret_header), Keyword.fetch!(config, :secret)}
 
       assert {:error, "unauthenticated"} =
-               connect(ClientSocket, %{"apiKey" => password},
-                 connect_info: %{x_headers: [secret]}
-               )
+               connect(ClientSocket, %{"apiKey" => password}, connect_info: %{session: nil})
     end
 
     test "a retired principal is refused" do
@@ -50,6 +40,12 @@ defmodule PluteusWeb.ClientSocketTest do
       {:ok, _} = Administration.retire_principal(admin, principal.id)
 
       assert {:error, "retired"} = connect_as(@subject)
+    end
+
+    test "it is disconnected with the session it was opened under" do
+      {:ok, socket} = connect_as(@subject)
+
+      assert socket.id == "sessions:one"
     end
   end
 
@@ -68,15 +64,17 @@ defmodule PluteusWeb.ClientSocketTest do
   end
 
   defp connect_as(subject) do
-    config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
+    Principals.admit(issuer(), subject)
 
-    connect(ClientSocket, %{},
-      connect_info: %{
-        x_headers: [
-          {Keyword.fetch!(config, :secret_header), Keyword.fetch!(config, :secret)},
-          {Keyword.fetch!(config, :subject_header), subject}
-        ]
-      }
-    )
+    connect(ClientSocket, %{}, connect_info: %{session: held(subject, now())})
   end
+
+  defp held(subject, at) do
+    %{
+      "signed_in" => %{"issuer" => issuer(), "subject" => subject, "id_token" => "", "at" => at},
+      "live_socket_id" => "sessions:one"
+    }
+  end
+
+  defp now, do: System.os_time(:second)
 end
