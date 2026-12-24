@@ -41,6 +41,7 @@ defmodule PluteusWeb.FindingsLive do
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
      |> assign(:library, Chrome.library())
+     |> assign(:continuing, Chrome.continuing(socket.assigns.principal_id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:announcement, "")
@@ -388,6 +389,7 @@ defmodule PluteusWeb.FindingsLive do
     <Chrome.shell
       identity={@identity}
       library={@library}
+      continuing={@continuing}
       contexts={@contexts}
       findings={@outstanding}
       announcement={@announcement}
@@ -509,10 +511,7 @@ defmodule PluteusWeb.FindingsLive do
               <span
                 :if={!@equation?}
                 id={"pair-#{@card.id}-badge"}
-                class={[
-                  "inline-flex h-6 items-center whitespace-nowrap rounded-full px-3 text-body-sm",
-                  "bg-status-warning text-on-status-warning forced-color-adjust-none"
-                ]}
+                class={[PluteusWeb.Standing.wash(:warning), "h-6"]}
               >
                 Needs a decision
               </span>
