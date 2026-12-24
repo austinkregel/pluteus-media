@@ -108,7 +108,10 @@
         const persist = (modifier, context, previous) =>
           fetch("/preferences", {
             method: "PUT",
-            headers: {"content-type": "application/json"},
+            headers: {
+              "content-type": "application/json",
+              "x-csrf-token": document.querySelector("meta[name='csrf-token']").content
+            },
             body: JSON.stringify({preferences: {[modifier]: context}})
           }).then((response) => {
             if (response.ok) return;
