@@ -10,4 +10,6 @@ config :pluteus, PluteusWeb.Endpoint,
     ]
   ]
 
+config :pluteus, secure_cookies: true
+
 config :logger, level: :info
