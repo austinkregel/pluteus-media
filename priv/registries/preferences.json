@@ -13,8 +13,8 @@
       "default": "system"
     },
     "density": {
-      "domain": { "kind": "one_of", "values": ["comfortable", "compact"] },
-      "default": "comfortable"
+      "domain": { "kind": "one_of", "values": ["system", "comfortable", "compact"] },
+      "default": "system"
     },
     "text_size": {
       "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 200, "step": 10 },
