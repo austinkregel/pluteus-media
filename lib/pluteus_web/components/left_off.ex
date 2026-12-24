@@ -22,11 +22,34 @@ defmodule PluteusWeb.LeftOff do
     >
       {which(@entry, @holding)}
     </span>
-    <span id={"#{@id}-reached"} class="break-words text-body-sm text-on-surface-muted">
-      {reached(@entry, @device_id)}
+    <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <span
+        :if={fraction(@entry)}
+        id={"#{@id}-bar"}
+        aria-hidden="true"
+        class="h-1 w-40 shrink-0 overflow-hidden rounded-full bg-fill-subtle-strong"
+      >
+        <span
+          class="block h-1 rounded-full bg-on-surface-strong"
+          style={"width: #{Float.round(fraction(@entry) * 100, 1)}%"}
+        >
+        </span>
+      </span>
+      <span
+        id={"#{@id}-reached"}
+        class="min-w-0 break-words text-body-sm tabular-nums text-on-surface-muted"
+      >
+        {reached(@entry, @device_id)}
+      </span>
     </span>
     """
   end
+
+  defp fraction(%{position: position, extent: extent})
+       when is_integer(position) and is_integer(extent) and extent > 0,
+       do: position / extent
+
+  defp fraction(_entry), do: nil
 
   defp which(%{place: place, name: name}, holding) do
     [place && placed(place, noun(holding)), name && Words.isolated(name)]
@@ -42,8 +65,8 @@ defmodule PluteusWeb.LeftOff do
 
   defp noun(category) do
     case Surfaces.category_icon(category) do
-      %{members: nil} -> "part"
-      %{members: members} -> String.trim_trailing(members, "s")
+      %{member: nil} -> "part"
+      %{member: member} -> member
     end
   end
 
