@@ -70,7 +70,7 @@ defmodule PluteusWeb.Surfaces.Reader do
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
         <Medium.kind category={@category} />
-        <h1 dir="auto" class="text-title-sm font-medium text-on-surface-strong">{@name}</h1>
+        <h1 dir="auto" class="text-title-sm font-semibold text-on-surface-strong">{@name}</h1>
         <span :if={@credited != [] or @stated} class="text-body-sm text-on-surface-muted">
           {said(@credited, @stated)}
         </span>
@@ -82,7 +82,7 @@ defmodule PluteusWeb.Surfaces.Reader do
         "flex shrink-0 flex-col gap-1 px-4 py-4 lg:mt-auto",
         "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
-        <h2 class="pb-1 text-title-md font-medium text-on-surface-strong">Held as</h2>
+        <h2 class="pb-1 text-body-md font-semibold text-on-surface-strong">Held as</h2>
 
         <.link
           :for={copy <- @held_as}
@@ -111,7 +111,7 @@ defmodule PluteusWeb.Surfaces.Reader do
   defp divisions(assigns) do
     ~H"""
     <section class="flex min-h-0 flex-col gap-1 px-4 py-4">
-      <h2 class="pb-1 text-title-md font-medium text-on-surface-strong">Contents</h2>
+      <h2 class="pb-1 text-body-md font-semibold text-on-surface-strong">Contents</h2>
 
       <div class="flex max-h-64 flex-col gap-1 overflow-y-auto lg:max-h-full">
         <button
@@ -286,7 +286,7 @@ defmodule PluteusWeb.Surfaces.Reader do
       ]}
     >
       <div class="flex flex-wrap items-baseline gap-2">
-        <h2 class="text-title-md font-medium text-on-surface-strong">Marked passages</h2>
+        <h2 class="text-body-md font-semibold text-on-surface-strong">Marked passages</h2>
         <span class="text-body-sm text-on-surface-muted">{length(@marks)}</span>
       </div>
 
