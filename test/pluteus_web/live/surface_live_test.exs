@@ -39,7 +39,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
   setup %{conn: conn} do
     _system = Principals.system!()
 
-    %{conn: conn |> through_proxy(a_subject()) |> on_a_surface(), inbox: inbox!()}
+    %{conn: conn |> signed_in_as(a_subject()) |> on_a_surface(), inbox: inbox!()}
   end
 
   describe "§12.1, §10.1. A category is presented beneath the address its res has" do
@@ -1854,7 +1854,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert render(live) =~ "font-family: var(--font-sans);"
 
-      another = build_conn() |> through_proxy(a_subject("marie")) |> on_a_surface()
+      another = build_conn() |> signed_in_as(a_subject("marie")) |> on_a_surface()
 
       {:ok, _live, theirs} = live(another, ~p"/works/#{book}/read")
 
