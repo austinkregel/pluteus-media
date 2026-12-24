@@ -5,6 +5,9 @@ defmodule PluteusWeb.PageController do
   alias Pluteus.Design.Glyphs
   alias Pluteus.Design.Tokens
 
+  @doc "Sends the deployment's bare address to Home."
+  def index(conn, _params), do: redirect(conn, to: ~p"/everything")
+
   @doc "Every colour role, type step, glyph and component of the design language."
   def home(conn, _params) do
     render(conn, :home,
