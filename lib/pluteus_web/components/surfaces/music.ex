@@ -191,7 +191,7 @@ defmodule PluteusWeb.Surfaces.Music do
         phx-click="play-entry"
         phx-value-index={first_index(@release)}
         class={[
-          "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
+          "inline-flex min-h-control-height items-center gap-2 rounded-md px-6",
           "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
         ]}
       >
@@ -491,7 +491,7 @@ defmodule PluteusWeb.Surfaces.Music do
     ~H"""
     <div
       id={"release-track-#{@song.id}"}
-      class="flex min-h-target-touch items-center gap-3 rounded-sm px-3"
+      class="flex min-h-control-height items-center gap-3 rounded-sm px-3"
     >
       <span class="w-8 shrink-0 font-mono text-caption text-on-surface-muted">{@song.track}</span>
       <span class="flex min-w-0 grow flex-col">
@@ -511,7 +511,7 @@ defmodule PluteusWeb.Surfaces.Music do
       phx-value-index={@index}
       aria-current={@playing && "true"}
       class={[
-        "flex min-h-target-touch w-full items-center gap-3 rounded-sm pe-3 text-start",
+        "flex min-h-control-height w-full items-center gap-3 rounded-sm pe-3 text-start",
         "hover:bg-fill-subtle-strong",
         if(@playing,
           do: [
@@ -668,7 +668,7 @@ defmodule PluteusWeb.Surfaces.Music do
   defp entry(%{entry: %{playable: {:error, _refusal}}} = assigns) do
     ~H"""
     <div class={[
-      "flex min-h-target-touch items-center gap-3 px-2",
+      "flex min-h-control-height items-center gap-3 px-2",
       "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
     ]}>
       <span class="w-6 shrink-0 font-mono text-caption text-on-surface-muted">{@index + 1}</span>
@@ -690,7 +690,7 @@ defmodule PluteusWeb.Surfaces.Music do
       phx-value-index={@index}
       aria-current={@playing && "true"}
       class={[
-        "flex min-h-target-touch w-full items-center gap-3 px-2 text-start",
+        "flex min-h-control-height w-full items-center gap-3 px-2 text-start",
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
         "hover:bg-fill-subtle-strong",
         @playing && "bg-fill-subtle"
