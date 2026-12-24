@@ -392,7 +392,7 @@ defmodule PluteusWeb.Transport do
         step="5"
         value="100"
         aria-valuetext="100 per cent"
-        class="min-h-control-height w-16 sm:w-32 accent-fill-solid"
+        class="min-h-target-touch w-16 sm:w-32 accent-fill-solid"
       />
       <span
         id="transport-volume-level"
@@ -431,7 +431,7 @@ defmodule PluteusWeb.Transport do
           value={@showing.position_ms}
           disabled={@disabled?}
           aria-valuetext={spoken(@showing, @extent)}
-          class="min-h-control-height w-full accent-fill-solid"
+          class="min-h-target-touch w-full accent-fill-solid"
         />
 
         <span
