@@ -617,9 +617,8 @@ changes.
 
 ### 14.2 Provenance
 
-spec-06 §3.2 requires the implementation establish that a request came through
-the authenticating proxy before reading an identity, and requires the same of a
-key-bearing surface before a key is read. Every endpoint this document adds is
+spec-07 §3.1 admits a request from a signed-in session, and §3.4 from an app
+password on the surfaces it names. Every endpoint this document adds is
 covered by the mechanism in force for every other route and MUST NOT take a
 weaker one.
 
@@ -639,9 +638,9 @@ No URI a delivery emits may disclose an asset location (spec-03 §10).
 
 A rendition endpoint accepts its credential in a header, which spec-07 §3.2
 prefers because query strings reach access logs. Where a protocol places the
-credential in the query string, the deployment keeps it out of the logs of the
-proxy and of the application, and a credential found in a log is revoked rather
-than trusted (spec-07 §8).
+credential in the query string, the deployment keeps it out of the logs of any
+proxy in front of it and of the application, and a credential found in a log is
+revoked rather than trusted (spec-07 §8).
 
 ### 14.5 Requests not handled
 
@@ -780,8 +779,8 @@ following.
 
 **On the wire**
 
-43. A rendition endpoint refuses a request carrying no proxy assertion before
-    any credential is read.
+43. A rendition endpoint refuses a request carrying neither a session nor an app
+    password its surface admits.
 44. Spec-08 issues no credential spec-07 §3.4 does not admit, and the streaming
     grant is checked on every request.
 45. An emitted absolute URI is built from the configured external origin and
@@ -813,8 +812,8 @@ provider query on the playback path. spec-05 §14 records why: a query issued
 because someone opened something converts a catalog surface into a channel
 disclosing consumption.
 
-**A rendition URL is not a secret.** It is reached on a surface behind the
-authenticating proxy, with a credential whose damage is bounded by its recorded
+**A rendition URL is not a secret.** It is reached on a surface that asks who is
+asking, with a credential whose damage is bounded by its recorded
 grant and by revocation rather than by secrecy (spec-06 §8). §14.3 keeps an
 asset location out of it.
 
@@ -823,10 +822,10 @@ delivery is one request; a segmented one is a playlist and every segment, each
 carrying the credential into an access log. §14.4 is what bounds it.
 
 **Reach does not widen the boundary.** Playback from outside the household
-network is served on the surfaces spec-07 §3.4 already names, behind the proxy
-spec-06 §3.2 already requires. Who may stream is the identity provider's
-decision (spec-06 §6.1), and an admitted identity becomes a Member on its first
-request.
+network is served on the surfaces spec-07 §3.4 already names, with the
+authentication it already requires. Who may stream is the identity provider's
+decision (spec-06 §6.1), and an admitted identity becomes a Member when it first
+signs in.
 
 ---
 
@@ -863,7 +862,7 @@ and `category presentation` are read by this document and are not restated here.
 | a text track's classification (§8.1) | spec-10 §17.4 |
 | what a surface renders for each failure (§15) | spec-10 §17.1 |
 | the surfaces a credential is admitted on (§14.1) | spec-07 §3.4 |
-| that a request came through the proxy (§14.2) | spec-06 §3.2 |
+| who a request is from (§14.2) | spec-07 §3.1 |
 | a stream addressed so that it survives a re-encode (§7.2) | spec-01 §8.5, spec-04 §6.5 |
 | the extent of a track of a release held in one file (§13.1) | spec-04 §6.4 |
 | the chapters a part-realized holding is navigated by (§13.2) | spec-04 §6.9 |
