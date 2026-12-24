@@ -20,7 +20,7 @@ defmodule PluteusWeb.SubsonicListsTest do
 
     %{"app_password" => key, "device" => %{"id" => phone}} =
       conn
-      |> through_proxy(@subject)
+      |> signed_in_as(@subject)
       |> post("/devices", %{"label" => "phone"})
       |> json_response(201)
 
@@ -28,7 +28,7 @@ defmodule PluteusWeb.SubsonicListsTest do
     tv = PrincipalFixtures.a_device(other.id, "tv")
 
     %{
-      conn: via_proxy(conn),
+      conn: conn,
       key: key,
       phone: phone,
       tv: tv.id,
