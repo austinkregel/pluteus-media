@@ -82,6 +82,9 @@ defmodule PluteusWeb.Browser.CollectionTest do
         images.every((i) => i.complete && i.naturalWidth > 0);
       """)
 
+      Browser.click(browser, "#select-toggle")
+      Browser.await_element(browser, "#select-#{chosen}")
+
       before = Browser.evaluate(browser, @measured)
       Browser.click(browser, "#select-#{chosen}")
       Browser.await_element(browser, "#selection-count")
