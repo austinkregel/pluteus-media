@@ -110,21 +110,24 @@ defmodule PluteusWeb.Browser.DirectionTest do
       %{release: a_release!()}
     end
 
-    test "in a right-to-left document the rail's edge and the current mode's mark change " <>
+    test "in a right-to-left document the rail's edge and the current row's glyph change " <>
            "sides, and the clocks stay either side of the slider as time runs",
          %{release: release} do
       browser = playing!(release)
+
+      Browser.evaluate(browser, "document.documentElement.dataset.rail = 'expanded'")
 
       measured = fn ->
         Browser.evaluate(browser, """
         const rail = getComputedStyle(document.querySelector("#rail"));
         const item = document.querySelector("#rail [aria-current=page]");
-        const mark = getComputedStyle(item, "::before");
+        const glyph = item.querySelector("svg").getBoundingClientRect();
+        const noun = item.querySelector("span").getBoundingClientRect();
         const box = (selector) => document.querySelector(selector).getBoundingClientRect();
 
         return {
           rail: [parseFloat(rail.borderLeftWidth), parseFloat(rail.borderRightWidth)],
-          current: [parseFloat(mark.left), parseFloat(mark.right)],
+          glyph_first: glyph.left < noun.left,
           rail_left: box("#rail").left,
           surface_left: box("#surface").left,
           elapsed: box("#transport-elapsed").left,
@@ -141,9 +144,8 @@ defmodule PluteusWeb.Browser.DirectionTest do
       assert none == 0 and edge > 0
       assert rtl["rail"] == [edge, 0]
 
-      [start, far] = ltr["current"]
-      assert start == 0 and far > 0
-      assert rtl["current"] == [far, 0]
+      assert ltr["glyph_first"]
+      refute rtl["glyph_first"], "the current row's glyph stayed on the left"
 
       assert ltr["rail_left"] < ltr["surface_left"]
       assert rtl["rail_left"] > rtl["surface_left"], "the rail stayed on the left"
