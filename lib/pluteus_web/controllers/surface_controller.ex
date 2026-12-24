@@ -3,6 +3,7 @@ defmodule PluteusWeb.SurfaceController do
 
   use PluteusWeb, :controller
 
+  alias PluteusWeb.ReturnTo
   alias PluteusWeb.Surface
 
   @said %{
@@ -13,7 +14,7 @@ defmodule PluteusWeb.SurfaceController do
   def ask(conn, params) do
     render(conn, :ask,
       page_title: "Screen distance",
-      return_to: local(params["return_to"]),
+      return_to: ReturnTo.local(params["return_to"]),
       choices: for(distance <- Surface.contexts(), do: choice(distance))
     )
   end
@@ -21,7 +22,7 @@ defmodule PluteusWeb.SurfaceController do
   def declare(conn, %{"distance" => distance} = params) do
     conn
     |> Surface.declare(distance)
-    |> redirect(to: local(params["return_to"]))
+    |> redirect(to: ReturnTo.local(params["return_to"]))
   end
 
   defp choice(distance) do
@@ -29,7 +30,4 @@ defmodule PluteusWeb.SurfaceController do
 
     {distance, said, how}
   end
-
-  defp local("/" <> rest), do: "/" <> String.replace_prefix(rest, "/", "")
-  defp local(_elsewhere_or_absent), do: "/"
 end
