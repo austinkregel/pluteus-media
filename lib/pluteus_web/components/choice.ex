@@ -27,7 +27,7 @@ defmodule PluteusWeb.Choice do
       <label
         for={@id}
         class={[
-          "flex min-h-target-touch items-start gap-2 py-2",
+          "flex min-h-control-height items-start gap-2 py-2",
           @said && "min-h-14",
           if(@disabled, do: "cursor-not-allowed", else: "cursor-pointer")
         ]}
