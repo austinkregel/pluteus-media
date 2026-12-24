@@ -43,7 +43,7 @@ defmodule PluteusWeb.NextMember do
     >
       <p class="min-w-0 grow text-body-sm text-on-surface-strong" phx-no-format>Next: <bdi>{@name}</bdi>{counted(@seconds)}<span :if={@missing > 0} id={"#{@id}-missing"} class="block text-on-surface-muted">{passed_over(@missing)}</span></p>
 
-      <.button type="button" id={"#{@id}-take"} phx-click={@take} variant="strong" class="shrink-0">
+      <.button type="button" id={"#{@id}-take"} phx-click={@take} variant="primary" class="shrink-0">
         Play it now
       </.button>
 
