@@ -158,7 +158,7 @@ defmodule PluteusWeb.Surfaces.Medium do
             value={@at}
             disabled
             aria-valuetext={spoken(@at, @extent)}
-            class="min-h-control-height w-full accent-fill-solid"
+            class="min-h-target-touch w-full accent-fill-solid"
           />
 
           <span
@@ -262,7 +262,7 @@ defmodule PluteusWeb.Surfaces.Medium do
           value="100"
           disabled
           aria-valuetext="100 per cent"
-          class="min-h-control-height w-24 accent-fill-solid"
+          class="min-h-target-touch w-24 accent-fill-solid"
         />
 
         <span class="grow"></span>
