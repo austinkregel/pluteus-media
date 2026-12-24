@@ -14,7 +14,7 @@ defmodule PluteusWeb.Contexts do
   def init(opts), do: opts
 
   @impl Plug
-  def call(conn, _opts), do: assign(conn, :contexts, held_by(conn.assigns.principal))
+  def call(conn, _opts), do: assign(conn, :contexts, held_by(conn.assigns[:principal]))
 
   @doc "The intent a principal holds for each stored modifier."
   @spec held_by(Principal.t() | nil) :: %{String.t() => String.t()}
