@@ -54,7 +54,7 @@ defmodule PluteusWeb.Finder do
           phx-mounted={JS.focus()}
           dir="auto"
           class={[
-            "min-h-target-touch w-full rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
+            "min-h-control-height w-full rounded-md bg-fill-subtle px-4 text-body-md text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)] border-border-strong"
           ]}
         />
@@ -97,7 +97,7 @@ defmodule PluteusWeb.Finder do
                 else: "#{@id}-offer-#{offer.id}-said"
             }
             class={[
-              "flex min-h-target-touch w-full min-w-0 flex-col gap-0.5 rounded-md px-3 py-2 text-start",
+              "flex min-h-control-height w-full min-w-0 flex-col gap-0.5 rounded-md px-3 py-2 text-start",
               "hover:bg-fill-subtle-strong disabled:pointer-events-none"
             ]}
           >
