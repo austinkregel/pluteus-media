@@ -354,10 +354,5 @@ defmodule PluteusWeb.PlayerTest do
 
   defp tick(live), do: send(live.pid, {:offer_tick, standing(live)})
 
-  defp principal(subject) do
-    Principals.principal_for(
-      Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
-      subject
-    )
-  end
+  defp principal(subject), do: Principals.principal_for(issuer(), subject)
 end
