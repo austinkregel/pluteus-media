@@ -20,7 +20,7 @@ defmodule PluteusWeb.NativeApiTest do
   @subject "ada@example.test"
 
   setup %{conn: conn} do
-    %{conn: through_proxy(conn, @subject)}
+    %{conn: signed_in_as(conn, @subject)}
   end
 
   describe "6. A representation names related res by identifier and embeds none" do
