@@ -22,11 +22,11 @@ defmodule PluteusWeb.SubsonicConformanceTest do
 
     %{"app_password" => key} =
       conn
-      |> through_proxy("ada@example.test")
+      |> signed_in_as("ada@example.test")
       |> post("/devices", %{"label" => "Symfonium"})
       |> json_response(201)
 
-    %{conn: via_proxy(conn), key: key, library: library}
+    %{conn: conn, key: key, library: library}
   end
 
   describe "the handshake a client makes before anything else" do
