@@ -385,7 +385,8 @@ defmodule PluteusWeb.NegotiationTest do
     } do
       {:ok, %{res: person}} = Catalog.create_named_res(:person, "Ada Lovelace")
       {:ok, principal} = Principals.create_principal(%{role: "member", person_id: person.id})
-      {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), @subject)
+      author = a_subject()
+      {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), author)
 
       {:ok, _annotation} =
         Annotations.annotate(%{
@@ -397,6 +398,7 @@ defmodule PluteusWeb.NegotiationTest do
 
       html =
         conn
+        |> signed_in_as(author)
         |> put_req_header("accept", "text/html")
         |> get("/works/#{work.id}")
         |> html_response(200)
