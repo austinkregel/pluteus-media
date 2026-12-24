@@ -28,7 +28,7 @@ defmodule PluteusWeb.BrowseLiveTest do
   alias PluteusWeb.Chrome
 
   setup %{conn: conn} do
-    %{conn: conn |> through_proxy(a_subject()) |> on_a_surface()}
+    %{conn: conn |> signed_in_as(a_subject()) |> on_a_surface()}
   end
 
   describe "§12.3. Reaching a holding does not tear down what is playing" do
@@ -104,7 +104,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       {:ok, principal} = Principals.create_principal(%{role: "member"})
       {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
 
-      conn = build_conn() |> through_proxy(subject) |> on_a_surface()
+      conn = build_conn() |> signed_in_as(subject) |> on_a_surface()
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, "#identity-rail-name", "No name")
@@ -120,7 +120,7 @@ defmodule PluteusWeb.BrowseLiveTest do
 
       {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
 
-      conn = build_conn() |> through_proxy(subject) |> on_a_surface()
+      conn = build_conn() |> signed_in_as(subject) |> on_a_surface()
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, "#identity-rail-name", "ada")
@@ -1086,7 +1086,7 @@ defmodule PluteusWeb.BrowseLiveTest do
     end
 
     test "a device that has declared no surface is asked before anything renders" do
-      asked = get(through_proxy(build_conn(), a_subject()), ~p"/everything")
+      asked = get(signed_in_as(build_conn(), a_subject()), ~p"/everything")
 
       assert redirected_to(asked) =~ "/surface"
       assert redirected_to(asked) =~ "everything"
@@ -1100,7 +1100,7 @@ defmodule PluteusWeb.BrowseLiveTest do
       {:ok, principal} = Principals.create_principal(%{role: "member", person_id: person.id})
       {:ok, _bound} = Principals.bind_identity(principal.id, issuer(), subject)
 
-      conn = build_conn() |> through_proxy(subject) |> on_a_surface()
+      conn = build_conn() |> signed_in_as(subject) |> on_a_surface()
       {:ok, live, _html} = live(conn, ~p"/everything")
 
       assert has_element?(live, "#identity-rail-name", "Ada Lovelace")
