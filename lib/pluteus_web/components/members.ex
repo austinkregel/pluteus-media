@@ -88,7 +88,7 @@ defmodule PluteusWeb.Members do
     <div
       id={"member-run-#{hd(@run).manifestation_id}"}
       class={[
-        "flex min-h-target-touch items-center gap-4 rounded-md px-3 py-2",
+        "flex min-h-control-height items-center gap-4 rounded-md px-3 py-2",
         "border-[length:var(--sys-border-width-component)] border-dashed border-border-strong",
         "bg-surface-raised"
       ]}
@@ -117,7 +117,7 @@ defmodule PluteusWeb.Members do
     <div
       id={"member-#{@member.manifestation_id}"}
       class={[
-        "flex min-h-target-touch items-center gap-4 rounded-md px-3 py-2",
+        "flex min-h-control-height items-center gap-4 rounded-md px-3 py-2",
         "border-[length:var(--sys-border-width-component)] border-dashed border-border-strong",
         "bg-surface-raised"
       ]}
@@ -148,7 +148,7 @@ defmodule PluteusWeb.Members do
       id={"member-#{@member.manifestation_id}"}
       navigate={path(@member)}
       class={[
-        "flex min-h-target-touch items-center gap-4 rounded-md px-3 py-2",
+        "flex min-h-control-height items-center gap-4 rounded-md px-3 py-2",
         "hover:bg-fill-subtle-strong",
         @member.resumed_ms && "bg-fill-subtle"
       ]}
