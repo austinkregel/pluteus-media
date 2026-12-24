@@ -94,7 +94,7 @@ defmodule PluteusWeb.Surfaces.Reading do
       ]}
     >
       <summary class={[
-        "min-h-target-touch flex cursor-pointer items-center gap-3 px-4 sm:px-6",
+        "min-h-control-height flex cursor-pointer items-center gap-3 px-4 sm:px-6",
         "text-body-md text-on-surface-muted hover:bg-fill-subtle-strong",
         "list-none [&::-webkit-details-marker]:hidden"
       ]}>
