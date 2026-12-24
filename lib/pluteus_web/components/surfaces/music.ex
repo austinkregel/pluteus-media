@@ -55,7 +55,7 @@ defmodule PluteusWeb.Surfaces.Music do
           recorded={@recorded}
           corrected={@corrected}
         />
-        <.action release={@release} alternatives={@alternatives} />
+        <.action release={@release} alternatives={@alternatives} correcting={!!@correcting} />
         <.cover release={@release} picture={@cover} category={@category} />
         <.facts release={@release} />
       </div>
@@ -180,23 +180,21 @@ defmodule PluteusWeb.Surfaces.Music do
 
   attr :release, :map, required: true
   attr :alternatives, :map, required: true
+  attr :correcting, :boolean, required: true
 
   defp action(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-3 [grid-area:action]">
-      <button
+      <.button
         :if={first_index(@release)}
         type="button"
         id="release-play"
         phx-click="play-entry"
         phx-value-index={first_index(@release)}
-        class={[
-          "inline-flex min-h-control-height items-center gap-2 rounded-md px-6",
-          "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
-        ]}
+        variant={if @correcting, do: "strong", else: "primary"}
       >
         <.icon name="hero-play-mini" /> Play
-      </button>
+      </.button>
 
       <.button
         :if={first_index(@release)}
