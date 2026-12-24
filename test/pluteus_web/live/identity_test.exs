@@ -6,6 +6,7 @@ defmodule PluteusWeb.Live.IdentityTest do
   @moduletag capture_log: true
 
   alias Pluteus.Catalog
+  alias Pluteus.Principals
 
   @subject "ada@example.test"
   @other "grace@example.test"
@@ -13,7 +14,7 @@ defmodule PluteusWeb.Live.IdentityTest do
   setup %{conn: conn} do
     {:ok, %{work: work}} = Catalog.create_work("Kind of Blue")
 
-    %{conn: conn |> through_proxy(@subject) |> on_a_surface(), work: work}
+    %{conn: conn |> signed_in_as(@subject) |> on_a_surface(), work: work}
   end
 
   describe "A rendered entity page can be joined" do
@@ -26,7 +27,7 @@ defmodule PluteusWeb.Live.IdentityTest do
   end
 
   describe "spec-10 §14.3. One page, one principal" do
-    test "the connected mount establishes the principal from the socket", %{
+    test "the connected mount establishes the principal from the session", %{
       conn: conn,
       work: work
     } do
@@ -35,30 +36,42 @@ defmodule PluteusWeb.Live.IdentityTest do
       assert html =~ "Kind of Blue"
     end
 
-    test "a socket naming another principal is refused", %{conn: conn, work: work} do
-      message =
-        conn |> asking() |> on_a_socket_as(@other) |> get("/works/#{work.id}") |> refused()
+    test "a session that has become another principal's is refused", %{conn: conn, work: work} do
+      Principals.admit(issuer(), @other)
 
-      assert message =~ "the socket is"
+      message =
+        conn
+        |> asking()
+        |> on_a_socket_with(held(@other))
+        |> get("/works/#{work.id}")
+        |> refused()
+
+      assert message =~ "the session is"
       assert message =~ "and the page is"
     end
 
-    test "a socket carrying no principal is refused", %{conn: conn, work: work} do
+    test "a socket carrying no session is refused", %{conn: conn, work: work} do
+      conn = conn |> asking() |> on_a_socket_with(%{}) |> get("/works/#{work.id}")
+
+      assert refused(conn) =~ "the session carries no principal"
+    end
+
+    test "a session that has run out is refused", %{conn: conn, work: work} do
       conn =
         conn
         |> asking()
-        |> Plug.Conn.put_private(:live_view_connect_info, Phoenix.ConnTest.build_conn())
+        |> on_a_socket_with(held(@subject, 0))
         |> get("/works/#{work.id}")
 
-      assert refused(conn) =~ "the socket carries no principal"
-    end
-
-    test "the dead render stands on the session alone", %{conn: conn, work: work} do
-      assert conn |> asking() |> get("/works/#{work.id}") |> html_response(200) =~ "Kind of Blue"
+      assert refused(conn) =~ "the session carries no principal"
     end
   end
 
   defp asking(conn), do: put_req_header(conn, "accept", "text/html")
+
+  defp held(subject, at \\ System.os_time(:second)) do
+    %{"signed_in" => %{"issuer" => issuer(), "subject" => subject, "id_token" => "", "at" => at}}
+  end
 
   defp refused(conn) do
     {{%RuntimeError{message: message}, _stacktrace}, _call} = catch_exit(live(conn))
