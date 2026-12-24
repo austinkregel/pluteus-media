@@ -21,13 +21,13 @@ defmodule PluteusWeb.NegotiationTest do
     {:ok, %{work: work, expression: expression}} = Catalog.create_work("Kind of Blue")
 
     %{
-      conn: conn |> through_proxy(@subject) |> on_a_surface(),
+      conn: conn |> signed_in_as(@subject) |> on_a_surface(),
       work: work,
       expression: expression
     }
   end
 
-  defp asking(conn), do: conn |> through_proxy(@subject) |> put_req_header("accept", "text/html")
+  defp asking(conn), do: conn |> signed_in_as(@subject) |> put_req_header("accept", "text/html")
 
   defp sample(type) do
     values = %{
@@ -81,7 +81,7 @@ defmodule PluteusWeb.NegotiationTest do
 
       wildcard =
         build_conn()
-        |> through_proxy(@subject)
+        |> signed_in_as(@subject)
         |> on_a_surface()
         |> put_req_header("accept", "*/*")
         |> get("/works/#{work.id}")
@@ -130,7 +130,7 @@ defmodule PluteusWeb.NegotiationTest do
         conn |> get("/works/#{work.id}") |> json_response(200)
 
       assert build_conn()
-             |> through_proxy(@subject)
+             |> signed_in_as(@subject)
              |> put_req_header("accept", "text/html")
              |> get("/nomens/#{nomen["id"]}")
              |> json_response(200)
@@ -148,7 +148,7 @@ defmodule PluteusWeb.NegotiationTest do
       for accept <- ["text/html", "application/json"] do
         conn =
           build_conn()
-          |> through_proxy(@subject)
+          |> signed_in_as(@subject)
           |> put_req_header("accept", accept)
           |> get("/works/#{Ecto.UUID.generate()}")
 
@@ -184,7 +184,7 @@ defmodule PluteusWeb.NegotiationTest do
 
     test "the representation is served whether or not a surface is declared", %{work: work} do
       assert build_conn()
-             |> through_proxy(@subject)
+             |> signed_in_as(@subject)
              |> get("/works/#{work.id}")
              |> json_response(200)
     end
