@@ -19,7 +19,7 @@ defmodule PluteusWeb.ErrorHTMLTest do
   describe "A missing entity is answered in the form the request asked for" do
     setup %{conn: conn} do
       %{
-        conn: conn |> through_proxy(a_subject()) |> on_a_surface(),
+        conn: conn |> signed_in_as(a_subject()) |> on_a_surface(),
         missing: [
           "/works/#{Ecto.UUID.generate()}",
           "/artists/#{Ecto.UUID.generate()}",
