@@ -274,16 +274,14 @@ defmodule PluteusWeb.ChangeFeedTest do
   end
 
   defp connect_as(subject) do
-    config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
+    held = %{
+      "issuer" => issuer(),
+      "subject" => subject,
+      "id_token" => "",
+      "at" => System.os_time(:second)
+    }
 
-    connect(ClientSocket, %{},
-      connect_info: %{
-        x_headers: [
-          {Keyword.fetch!(config, :secret_header), Keyword.fetch!(config, :secret)},
-          {Keyword.fetch!(config, :subject_header), subject}
-        ]
-      }
-    )
+    connect(ClientSocket, %{}, connect_info: %{session: %{"signed_in" => held}})
   end
 
   defp remove(principal_id) do
