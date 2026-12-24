@@ -519,7 +519,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, "#damaged-file-#{changed.asset} bdi", "storage/#{location}")
       assert has_element?(live, "#damaged-mismatched-remedy", "Restore from backup")
 
-      assert has_element?(live, "#rail-findings", "1 finding")
+      assert has_element?(live, "#rail-findings-count", "1")
       refute has_element?(live, "#unverified")
     end
 
