@@ -6,7 +6,7 @@ defmodule PluteusWeb.NoticesLiveTest do
   alias Pluteus.Corpus
 
   setup %{conn: conn} do
-    %{conn: conn |> through_proxy(a_subject()) |> on_a_surface()}
+    %{conn: conn |> signed_in_as(a_subject()) |> on_a_surface()}
   end
 
   describe "A.8.1. The notice every vendored thing states" do
