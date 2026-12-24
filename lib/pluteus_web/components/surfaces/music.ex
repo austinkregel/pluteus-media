@@ -95,7 +95,7 @@ defmodule PluteusWeb.Surfaces.Music do
         {@mark.one} · {@tracks} {if @tracks == 1, do: "track", else: "tracks"}
       </span>
 
-      <h1 id="release-name" dir="auto" class="text-title-lg font-medium text-on-surface-strong">
+      <h1 id="release-name" dir="auto" class="text-title-lg font-semibold text-on-surface-strong">
         {@name}
       </h1>
 
@@ -442,7 +442,7 @@ defmodule PluteusWeb.Surfaces.Music do
     ~H"""
     <section id="release-tracks" aria-labelledby="release-tracks-heading" class="flex flex-col">
       <div class="mb-2 flex flex-wrap items-baseline gap-3 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle pb-2">
-        <h2 id="release-tracks-heading" class="text-title-md font-medium text-on-surface-strong">
+        <h2 id="release-tracks-heading" class="text-body-md font-semibold text-on-surface-strong">
           Tracks
         </h2>
         <span class="text-body-sm text-on-surface-muted">{described(@release)}</span>
