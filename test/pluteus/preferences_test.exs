@@ -209,7 +209,7 @@ defmodule Pluteus.PreferencesTest do
       {:ok, _set} = Preferences.set(actor.id, "density", "compact")
       :ok = Preferences.forget(actor.id, "density")
 
-      assert Preferences.held(actor.id, "density") == "comfortable"
+      assert Preferences.held(actor.id, "density") == "system"
       assert Repo.aggregate(Preferences.Preference, :count) == 0
     end
   end
