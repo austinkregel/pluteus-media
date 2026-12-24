@@ -576,7 +576,9 @@ defmodule Pluteus.Ingest do
     :vanished
   end
 
-  defp laid_out(root) do
+  @doc "Every location under a storage root laid out as an identifier's bytes."
+  @spec laid_out(Path.t()) :: [String.t()]
+  def laid_out(root) do
     case File.ls(root) do
       {:ok, _} ->
         root
