@@ -23,20 +23,33 @@ LRM settles most of the commercial cases. The household cases it does not.
 | --- | --- | --- |
 | Work | the composition | composer / songwriter |
 | Expression | one recorded performance or mix | performing artist |
-| Manifestation | the release it appeared on | label |
-| Digital item | the ripped FLAC | — |
+| Manifestation | the track as released, a part of a medium (LRM-R26) | label |
+| Manifestation | the medium, a disc or side, a part of the release (LRM-R26) | label |
+| Manifestation | the release the track appeared on | label |
+| Digital item | the ripped FLAC for one track | — |
 | Asset | stored bytes, `acquired` + `normalized` roles | — |
 
+A digital item carries one manifestation, and a release embodies every track's
+recording, so a file carrying the release manifestation would not say which
+track it holds. Each track is therefore a manifestation of its own, embodying
+its recording and forming a part of a medium, which forms a part of the
+release. Order is the position at each level: a track's within its medium and a
+medium's within the release.
+
 MusicBrainz is already WEMI-shaped, so external identifiers land cleanly:
-work MBID → work, recording MBID → expression, release MBID → manifestation.
-Recording this mapping is what makes spec-05's matching tractable.
+work MBID → work, recording MBID → expression, track MBID → track
+manifestation, release MBID → release manifestation. Recording this mapping is
+what makes spec-05's matching tractable.
 
-**An album is an aggregate**, not a whole-part structure. Per spec-01 §5.3 the
-aggregating work holds only selection and arrangement; aggregation happens at
-expression level via LRM-R25. Track order is arrangement on that relation
-(§12.1), never on an asset.
+**An album is an aggregate** at work and expression level, not a whole-part
+structure: per spec-01 §5.3 the aggregating work holds only selection and
+arrangement, and aggregation happens at expression level via LRM-R25. The
+release, as a manifestation, does have parts — media and tracks, through
+LRM-R26 — and track order is the positions on those (spec-01 §12.1), never on
+an asset and never repeated on the aggregation.
 
-Covers and remixes follow §6.4: a cover is a new work via LRM-R22; a nightcore
+Covers and remixes follow §6.4: a cover is another performance of the song, so
+another expression of its work, credited to the artist performing it; a nightcore
 or sped-up edit is a new expression via LRM-R24.
 
 ## A.2 Film
@@ -95,6 +108,30 @@ A thumbnail or preview the system generated is a derived asset (§5.5) and MUST
 NOT become an expression or manifestation. The test is authorship, not
 pixel difference — and getting it wrong in the permissive direction produces one
 manifestation per generated artifact, which is what §5.5 forbids.
+
+### A photograph of an artwork
+
+A second boundary, which LRM settles for neither side. A photograph of a
+painting can be read two ways:
+
+| Reading | Structure | Consequence |
+| --- | --- | --- |
+| a reproduction | the painting is the work; the photograph is a manifestation of it, alongside any other shot | asking for the painter's work finds it; the photographer is credited on nothing, and two shots of one painting are the same thing however differently made |
+| a photographic work | the photograph is a work of its own, related to the painting by LRM-R22 | the photographer is credited; asking for the painter's work does not find it without travelling the relation |
+
+Both are correct for some holdings, and the difference is intent rather than
+content. A documentation shot of a canvas is a reproduction. A composed
+photograph that happens to contain a painting is a work.
+
+**Placement therefore defaults to the photographic work**, because the bytes say
+*photograph* and nothing says *reproduction*, and a member changes it. The
+change is a decision at work level in spec-03 §8.3's vocabulary, which already
+carries *same work*; no mechanism is added for it.
+
+The default is the recoverable direction. Reading a reproduction as a work
+leaves a photograph credited to its photographer and one relation short, which a
+member repairs. Reading a work as a reproduction files somebody's photograph
+under another artist's name and loses the photographer entirely.
 
 ## A.5 Scanned letter
 
@@ -178,28 +215,50 @@ orthogonal to the others, rather than a category value. Provenance cuts across
 every value in every list above: a photograph may be commercial or household,
 and so may a moving image.
 
-### The representative expression attribute registry is partly pre-answered
+### The representative expression attributes, and what they are not
 
-spec-01 §6.5's OPEN asks which attributes are significant per category of work.
-LRM-E2-A2 supplies a starter set directly, which the registry SHOULD adopt
-rather than re-derive:
+spec-01 §6.5 carries the registry. LRM-E2-A2 supplies five of its rows directly;
+four are authored here, because LRM has no analogue for them, and one LRM row
+carries an authored attribute beside its own:
 
-| Work type | Representative expression attributes LRM names |
-| --- | --- |
-| Textual | language, intended audience |
-| Musical | key, medium of performance |
-| Cartographic | cartographic scale, projection |
-| Moving image | aspect ratio, colourization |
-| Art | medium of execution |
+| Work type | Significant attributes | Source |
+| --- | --- | --- |
+| Textual | language, intended audience | LRM-E2-A2 |
+| Musical | key, medium of performance; performance | LRM-E2-A2; performance authored |
+| Cartographic | cartographic scale, projection | LRM-E2-A2 |
+| Moving image | aspect ratio, colourization | LRM-E2-A2 |
+| Art | medium of execution | LRM-E2-A2 |
+| Still image | capture device, orientation, colour or monochrome | authored |
+| Personal record | the correspondents, the date of writing | authored |
+| Graphic narrative | language, colourization | authored |
+| Software | platform, revision | authored |
 
-Three of the five cover this system's holdings directly. Two gaps remain, and
-they are the household cases again:
+Musical's authored attribute is performance — studio, live, demo, remix, alternate
+or cover — because the recordings a household holds of one song differ in exactly
+that, and LRM's key and medium of performance can agree across all of them. spec-01 §6.5 defines its values.
 
-- **Still image.** LRM's "art works" row gives *medium of execution*, which
-  suits a painting and says nothing useful about a photograph. Candidates:
-  capture device, orientation, colour versus monochrome.
-- **Personal record.** No LRM analogue, because libraries do not catalogue a
-  relative's letters. Candidates: the correspondents, the date of writing.
+LRM's *art works* row gives medium of execution, which suits a painting and says
+nothing useful about a photograph — hence a still image row of its own. Personal
+record has no LRM analogue because libraries do not catalogue a relative's
+letters.
+
+Graphic narrative and software are the same case one step further out: LRM's rows
+reach neither a comic nor a game. A comic's competing expressions differ as
+translations and as colourised reprints, so graphic narrative borrows both of its
+attributes rather than inventing either — language from textual, colourization
+from moving image — and what orders two expressions of a comic is what orders two
+of a film. Software's two are its own, because no LRM row describes a program: a
+game's expressions differ as a port to another platform and as a revision
+correcting defects.
+
+**The two registries are easy to confuse and answer different questions.** These
+attributes exist to order competing expressions of one work. What a photograph
+depicts, whether it is a portrait or a landscape, whether its subject is a
+person or an animal, whether it reproduces another work — none of that belongs
+here. It is categorization, and §A.9's first heading is the point: several
+independent schemes may run on one entity at once, so a household wanting
+subject, composition and provenance as three orthogonal axes may have all three
+without touching this table.
 
 LRM §5.6 grounds the automatic promotion §A.4 and §A.7 rely on: it applies "in
 the vast majority of cases where new works are realized through a single

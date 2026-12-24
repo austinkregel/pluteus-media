@@ -1,0 +1,35 @@
+defmodule Pluteus.Catalog.Work do
+  @moduledoc "The intellectual or artistic content of a distinct creation."
+
+  use Ecto.Schema
+
+  import Ecto.Changeset
+
+  alias Pluteus.Catalog.Attributes
+
+  @primary_key {:id, UUIDv7, autogenerate: false}
+  @foreign_key_type UUIDv7
+  schema "works" do
+    field :representative_attributes, :map, default: %{}
+    field :attributes_said, :map, default: %{}
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+
+  def changeset(work, attrs) do
+    work
+    |> cast(attrs, [:id])
+    |> validate_required([:id])
+    |> foreign_key_constraint(:id)
+  end
+
+  @doc "The attributes this work is taken to have inherently."
+  @spec attributes_changeset(t(), map(), [String.t()]) :: Ecto.Changeset.t()
+  def attributes_changeset(work, attrs, permitted) do
+    work
+    |> cast(attrs, [:representative_attributes, :attributes_said])
+    |> Attributes.only(:representative_attributes, permitted)
+  end
+end

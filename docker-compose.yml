@@ -1,0 +1,165 @@
+services:
+  # Every service the app depends on restarts with the host. Docker's restart policy does
+  # not consult depends_on; only `docker compose up` does.
+  #
+  # None of the databases publishes a port. They are reached only on the compose network.
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Holds the job queue. Nothing here is backed up or published: the queue is operational
+  # state that the schedule rebuilds (spec-04 §3).
+  jobs-db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - jobsdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Holds the corpora of spec-05 §5.5: published data kept as a local copy, which lookups
+  # read. Not published and not backed up: every corpus is the publisher's, refetched after
+  # loss (spec-05 §5.7).
+  corpus-db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - corpusdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    # The node refuses to start when a volume holding the household's bytes is not mounted.
+    # Docker backs off between restarts, up to a minute.
+    restart: unless-stopped
+    # No search domain. Docker copies the host's, and there it turns a bare `db` into
+    # db.kregel.host, another machine's Postgres, whenever this project's db is not running.
+    # Without one, a missing service's name does not resolve.
+    dns_search: .
+    depends_on:
+      db:
+        condition: service_healthy
+      jobs-db:
+        condition: service_healthy
+      corpus-db:
+        condition: service_healthy
+      sidecar:
+        condition: service_healthy
+    # Host port 4100: 4000 is held by homelab-iab. The container serves on 4000 internally.
+    ports:
+      - "4100:4000"
+    # Chromium's renderer keeps its shared buffers in /dev/shm. Docker gives a container
+    # 64MB of it, which a page can exhaust; the tab then dies without reporting a limit.
+    shm_size: 1gb
+    volumes:
+      - .:/app
+      # deps and _build are named volumes. Artifacts compiled against the host's OTP and
+      # library paths are not valid inside the image, and sharing one directory between the
+      # two corrupts both.
+      - deps:/app/deps
+      - build:/app/_build
+      # The demo corpus, read-only. Acquisition moves files out of the inbox (spec-04
+      # §4.3); files are copied from here into it.
+      - pluteus-catalog-demo:/demo:ro
+      # A named volume. Holds a corpus's downloaded files until they are imported, and the
+      # files a person drops for a publisher that gives them only to a person (spec-05 §5.7).
+      - corpora:/corpora
+      # The household's library (spec-04 §4.7): the NAS shares Plex, Sonarr and Radarr
+      # keep, catalogued where they lie and never written to, so mounted read-only.
+      # `rslave`: a share that drops and comes back is seen again without the container
+      # restarting. Until it is back, the empty mount point carries no sentinel and is not
+      # read.
+      - &music {type: bind, source: /media/Music, target: /library/music, read_only: true, bind: {propagation: rslave}}
+      - &shows {type: bind, source: /media/Shows, target: /library/shows, read_only: true, bind: {propagation: rslave}}
+      - &movies {type: bind, source: /media/Movies, target: /library/movies, read_only: true, bind: {propagation: rslave}}
+      - &books {type: bind, source: /media/Books, target: /library/books, read_only: true, bind: {propagation: rslave}}
+    # A share is a root only once it is listed here, and is read only while its
+    # `.pluteus/mount-check` is present. Every listed root is walked every ten minutes.
+    environment:
+      LIBRARY_ROOTS: "music:/library/music:180"
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://aut.hair}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_INITIAL_ACCESS_TOKEN: ${OIDC_INITIAL_ACCESS_TOKEN:-}
+      OIDC_CLIENT_KEY: ${OIDC_CLIENT_KEY:-9nXf8exksK/ihZUyCFJPTyMzUB5n1L9kp4lk+/3SdKc=}
+      OIDC_SESSION_HOURS: ${OIDC_SESSION_HOURS:-}
+    stdin_open: true
+    tty: true
+    networks:
+      - default
+      - analysis
+
+  # spec-04 §8.3 and §11. The analysing sidecar holds no database credentials
+  # and sits on an internal network shared only with the app, so it reaches
+  # neither the database nor anything outside. It reads storage through
+  # read-only mounts at the paths the app uses, and its own filesystem is
+  # read-only apart from a tmpfs for scratch.
+  sidecar:
+    build:
+      context: ./sidecar
+    restart: unless-stopped
+    environment:
+      ALLOWED_ROOTS: /app/storage:/app/tmp/storage:/library/music:/library/shows:/library/movies:/library/books
+    volumes:
+      - ./storage:/app/storage:ro
+      - ./tmp/storage:/app/tmp/storage:ro
+      # The library's shares, at the paths the app names them by, since the sidecar is given
+      # library files by those paths.
+      - *music
+      - *shows
+      - *movies
+      - *books
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - analysis
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/describe')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  default:
+  # Internal: nothing on it routes beyond the containers attached, so the
+  # sidecar reaches the app and nothing else, not the host's network.
+  analysis:
+    internal: true
+
+volumes:
+  pgdata:
+  jobsdata:
+  corpusdata:
+  corpora:
+  deps:
+  build:
+  homelab-media-linuxserver-plex-music:
+    external: true
+  pluteus-catalog-demo:
+    external: true

@@ -2,7 +2,7 @@
 
 **Specification 02**
 **Status:** Draft
-**Version:** 0.1
+**Version:** 0.2
 **Depends on:** spec-01 (Catalog Data Model)
 **Obsoletes:** nothing
 
@@ -166,6 +166,7 @@ A derivation MUST record:
 | `tool` | Which deriving component — a named extractor, model, or analyser |
 | `version` | Its numerical identity, per §4.2 |
 | `parameters` | The settings materially affecting output |
+| `input` | The res the tool ran over |
 | `derived_at` | [RFC3339] UTC |
 
 ### 4.2 One mechanism, not two
@@ -187,6 +188,19 @@ own build, not a semantic version chosen by hand.
 
 The obligation this discharges: *re-derive everything produced before version X*
 must be a query, not archaeology.
+
+Because a version distinguishes builds rather than ranking them, version strings
+carry no order. Versions of one tool are ordered by when the system first
+records each, and that order is what "newer" (§5.2) and "before version X" mean.
+
+**A derivation produced elsewhere is ordered by its source's snapshot, not by
+when this system first recorded it.** A body imported from a corpus ([spec-05]
+§8.6) was computed before it arrived, often years before, and ordering it by
+arrival would make a frozen 2022 corpus newer than a run performed here last
+week — and so supersede a fresh result with a stale one under §5.2's first row.
+The snapshot is the source's own statement of when its data was current, and an
+imported derivation that carries none is not ordered against local runs at all:
+it stands alongside them and supersedes nothing.
 
 ### 4.3 Determinism is not assumed
 
@@ -214,6 +228,10 @@ not comparable across versions of one tool, and are in general not calibrated.
 | Same tool, same version | The later replaces the earlier; this is a re-run |
 | Different tools | Neither supersedes. Both stand. |
 | Derived vs. authored | Never. See §5.3. |
+
+A derivation is compared only with derivations of the same tool over the same
+input (§4.1). Re-segmenting one recording supersedes that recording's earlier
+segmentation and nothing else.
 
 Where two tools both produce a body of the same kind — two OCR engines over one
 scan — both annotations persist and selection among them is a query concern,
@@ -277,6 +295,30 @@ Semantic groupings of measurements — for weighting, for display, for
 per-application emphasis — are seed data (spec-01 §7.5), not code and not part
 of this specification. Adding a group is a seed change.
 
+### 6.5 A body whose subject is a field
+
+An annotation ordinarily says something about a res or a region of one (§3.1).
+One kind says something about **a named field of its target that holds no
+value**: that a photographer was sought and not found, that a date will not be
+recovered, that a letter positively has no second page.
+
+Such a body carries the field it is about, drawn from a registry of field names
+(spec-01 §7.5), alongside what it asserts. Without the field name the assertion
+has no subject — "not found" about a photograph says nothing — and attaching it
+to a region would be wrong, because the absence is not located anywhere in the
+thing.
+
+These are authored annotations in §3.2's sense and nothing else may write them.
+A tool that looked and failed has produced a finding ([spec-04] §9), which is a
+record of what the deployment attempted; only a person can assert that something
+was sought, is unknowable, or is absent. [spec-10] §5.2 is normative for the
+states this distinction produces at the render boundary, and §5.3 for the rule
+that none of them may be inferred from silence.
+
+A field the registry does not name cannot carry one of these assertions. That is
+deliberate: the vocabulary is what stops the mechanism from becoming a free-text
+store of claims about arbitrary keys.
+
 ---
 
 ## 7. Raw and normalized values
@@ -300,8 +342,8 @@ storage layer cannot represent them.
 
 ### 8.1 When a target is purged
 
-spec-01 §14.1 left the fate of annotations whose target has been purged open.
-The two classes diverge:
+spec-01 §14.2 defers the fate of annotations whose target has been purged to
+this section. The two classes diverge:
 
 **Derived annotations MUST be purged with their target.** They are regenerable
 from a resource that no longer exists, which makes them neither regenerable nor
@@ -310,7 +352,8 @@ meaningful.
 **Authored annotations MUST be retained.** They are not regenerable, spec-01
 §13.7 requires them to be backed up, and the assertion a person made retains
 value independent of whether the household still holds the thing it was about.
-An authored annotation whose target is purged is an orphan by design.
+An authored annotation whose target is purged is an orphan by design, and the
+address it is anchored to is retained with it (spec-01 §14.3).
 
 Implementations MUST be able to present an orphaned authored annotation —
 including what it targeted, by identifier — and MUST NOT treat the dangling
@@ -342,22 +385,26 @@ Superseding does not purge. See §5.2.
 9. Purging a target purges its derived annotations and retains its authored ones.
 10. An orphaned authored annotation renders, names its purged target, and does
     not raise an integrity error.
+11. A derivation imported from a source is ordered by that source's snapshot; a
+    corpus frozen before a local run does not supersede it, and one carrying no
+    snapshot supersedes nothing.
+12. A body whose subject is a named field carries a field name from the
+    registry, is refused for a field the registry does not name, and is refused
+    unless it is authored.
 
 ---
 
 ## 10. Security considerations
 
-Authored annotations are personal in the sense of spec-01 §11.2: a face tag or a
-highlight reveals what a principal was doing and what they think. Implementations
-SHOULD treat authored annotation visibility as a household-scoping question and
-resolve it deliberately, noting that spec-01 §7.3 already makes household naming
-shared by construction while §11.2 makes consumption events private. Annotations
-sit between those two rules and are not settled by either.
+Authored annotations are household-visible, as names are under spec-01 §7.3:
+what one principal asserts about a photograph or a passage, the household sees.
+They are not scoped to their author the way consumption events are under
+spec-01 §11.2.
 
-**OPEN:** whether authored annotations are household-visible like nomens or
-principal-scoped like events. The face-tag case argues for shared; the reading
-highlight argues for private. It may depend on body type, which would make it a
-property of the body type registry rather than a single rule.
+Authored annotations are personal all the same — a face tag or a highlight
+reveals what a principal was doing and what they think — and this makes them,
+after naming, the second case in which a personal contribution is visible to
+the household by default.
 
 ---
 
@@ -370,6 +417,12 @@ property of the body type registry rather than a single rule.
 
 ### 11.2 Informative
 
+- **[spec-04]** *Ingest and Normalization*, this system. §9's findings are what
+  a tool produces where §6.5 requires a person.
+- **[spec-05]** *Metadata Acquisition and Matching*, this system. §8.6 imports
+  the derivations §4.2 orders by their source's snapshot.
+- **[spec-10]** *Presentation*, this system. §5.2's states are what §6.5's
+  bodies establish at the render boundary.
 - **[W3C-ANNO]** W3C, *Web Annotation Data Model*. Its body-and-target shape is
   the direct ancestor of §3.1. Its `motivation` vocabulary is a candidate for the
   body type registry; its identity and provenance model is not adopted.

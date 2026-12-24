@@ -1,0 +1,348 @@
+defmodule PluteusWeb.Surfaces.Reader do
+  @moduledoc "The reader: the surface a document and an ebook are read on."
+
+  use PluteusWeb, :html
+
+  alias Pluteus.Ingest.Finding
+  alias Pluteus.Ingest.FindingWords
+  alias Pluteus.Reading
+  alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.FindingFacts
+  alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Surfaces.Reading, as: Settings
+  alias PluteusWeb.Words
+
+  attr :work, :map, required: true
+  attr :name, :string, required: true
+  attr :category, :string, required: true
+  attr :credited, :list, required: true
+  attr :stated, :any, required: true
+  attr :reading, :any, required: true
+  attr :division, :integer, required: true
+  attr :held_as, :list, required: true
+  attr :marks, :list, required: true
+  attr :preferences, :map, required: true
+
+  def surface(assigns) do
+    ~H"""
+    <div class="flex min-h-0 w-full flex-1 flex-col lg:flex-row">
+      <.aside
+        work={@work}
+        name={@name}
+        category={@category}
+        credited={@credited}
+        stated={@stated}
+        reading={@reading}
+        division={@division}
+        held_as={@held_as}
+      />
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <Settings.preferences held={@preferences} />
+        <.text reading={@reading} division={@division} preferences={@preferences} />
+        <.position reading={@reading} division={@division} />
+      </div>
+
+      <.marked :if={@marks != []} marks={@marks} />
+    </div>
+    """
+  end
+
+  attr :work, :map, required: true
+  attr :name, :string, required: true
+  attr :category, :string, required: true
+  attr :credited, :list, required: true
+  attr :stated, :any, required: true
+  attr :reading, :any, required: true
+  attr :division, :integer, required: true
+  attr :held_as, :list, required: true
+
+  defp aside(assigns) do
+    ~H"""
+    <aside class={[
+      "flex shrink-0 flex-col lg:w-64 lg:min-h-0",
+      "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
+      "lg:border-b-0 lg:border-e-[length:var(--sys-border-width-hairline)]",
+      "bg-surface-raised"
+    ]}>
+      <section class={[
+        "flex shrink-0 flex-col gap-2 px-4 py-4",
+        "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}>
+        <Medium.kind category={@category} />
+        <h1 dir="auto" class="text-title-sm font-semibold text-on-surface-strong">{@name}</h1>
+        <span :if={@credited != [] or @stated} class="text-body-sm text-on-surface-muted">
+          {said(@credited, @stated)}
+        </span>
+      </section>
+
+      <.divisions :if={pages(@reading) > 1} reading={@reading} division={@division} />
+
+      <section class={[
+        "flex shrink-0 flex-col gap-1 px-4 py-4 lg:mt-auto",
+        "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}>
+        <h2 class="pb-1 text-body-md font-semibold text-on-surface-strong">Held as</h2>
+
+        <.link
+          :for={copy <- @held_as}
+          id={"held-#{copy.id}"}
+          patch={~p"/works/#{@work.id}/read?#{[held: copy.id]}"}
+          aria-current={copy.reading? && "true"}
+          class={entry(copy.reading?)}
+        >
+          <span class="grow truncate">{copy.format}</span>
+          <span :if={copy.reading?} class="shrink-0 text-caption">reading</span>
+        </.link>
+      </section>
+    </aside>
+    """
+  end
+
+  defp said(credited, nil), do: Enum.map_join(credited, ", ", &Words.isolated/1)
+  defp said([], stated), do: stated
+
+  defp said(credited, stated),
+    do: "#{Enum.map_join(credited, ", ", &Words.isolated/1)} · #{stated}"
+
+  attr :reading, :any, required: true
+  attr :division, :integer, required: true
+
+  defp divisions(assigns) do
+    ~H"""
+    <section class="flex min-h-0 flex-col gap-1 px-4 py-4">
+      <h2 class="pb-1 text-body-md font-semibold text-on-surface-strong">Contents</h2>
+
+      <div class="flex max-h-64 flex-col gap-1 overflow-y-auto lg:max-h-full">
+        <button
+          :for={{_text, at} <- Enum.with_index(pages_of(@reading))}
+          type="button"
+          id={"division-#{at}"}
+          phx-click="page"
+          phx-value-to={at}
+          aria-current={at == @division && "true"}
+          class={entry(at == @division)}
+        >
+          Page {at + 1}
+        </button>
+      </div>
+    </section>
+    """
+  end
+
+  attr :reading, :any, required: true
+  attr :division, :integer, required: true
+  attr :preferences, :map, required: true
+
+  defp text(%{reading: {:absent, _state}} = assigns) do
+    ~H"""
+    <div class="flex flex-1 items-start px-4 py-8 sm:px-6">
+      <p id="reader-absence" class="text-body-md text-on-surface-muted">
+        {missing(@reading)}
+      </p>
+    </div>
+    """
+  end
+
+  defp text(%{reading: {:absent, "attempted_failed", %Finding{} = why}} = assigns) do
+    assigns = assign(assigns, :why, why)
+
+    ~H"""
+    <div class="flex max-w-measure flex-1 flex-col items-start gap-2 px-4 py-8 sm:px-6">
+      <.failure id="reader-absence" why={@why} />
+    </div>
+    """
+  end
+
+  defp text(assigns) do
+    ~H"""
+    <div
+      id="reader-text"
+      data-reading-theme={Settings.theme(@preferences)}
+      class="flex-1 overflow-y-auto bg-surface-base px-4 py-8 sm:px-6"
+    >
+      <article
+        id="reader-page"
+        class="mx-auto whitespace-pre-wrap text-on-surface-strong"
+        style={Settings.prose_style(@preferences, page(@reading, @division), lines(@reading))}
+      >
+        {page(@reading, @division)}
+      </article>
+    </div>
+    """
+  end
+
+  @doc "The finding a text was not read under: its title, what happened, its facts and its remedy."
+  attr :id, :string, required: true
+  attr :why, Finding, required: true
+
+  def failure(assigns) do
+    assigns =
+      assign(assigns,
+        said: FindingWords.of(assigns.why),
+        facts: FindingFacts.facts(assigns.why),
+        at: "#{~p"/findings"}#group-#{assigns.why.stage}-#{assigns.why.kind}"
+      )
+
+    ~H"""
+    <p id={@id} class="text-body-md text-on-surface-strong">{@said.title}</p>
+    <p id={"#{@id}-why"} class="text-body-md text-on-surface-muted">{@said.happened}</p>
+    <dl :if={@facts != []} id={"#{@id}-facts"} class="flex flex-col gap-0.5">
+      <div :for={{label, value} <- @facts} class="flex gap-2">
+        <dt class="shrink-0 text-caption text-on-surface-muted">{label}</dt>
+        <dd class="min-w-0 whitespace-pre-wrap break-words text-caption text-on-surface-strong">
+          {value}
+        </dd>
+      </div>
+    </dl>
+    <.link
+      :if={@said.remedy}
+      id={"#{@id}-remedy"}
+      navigate={@at}
+      class="text-body-sm text-on-surface-strong underline decoration-border-strong underline-offset-4"
+    >
+      {@said.remedy}
+    </.link>
+    """
+  end
+
+  attr :reading, :any, required: true
+  attr :division, :integer, required: true
+
+  defp position(assigns) do
+    assigns =
+      assigns
+      |> assign(:pages, pages(assigns.reading))
+      |> assign(:steps, Surfaces.seek_granularity("page"))
+
+    ~H"""
+    <div
+      :if={@pages > 1}
+      id="reader-position"
+      class={[
+        "flex shrink-0 flex-col gap-2 px-4 py-3 sm:px-6",
+        "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "bg-surface-raised"
+      ]}
+    >
+      <div class="flex items-center gap-4">
+        <.button
+          type="button"
+          id="reader-previous"
+          phx-click="page"
+          phx-value-to={@division - @steps["small"]}
+          disabled={@division == 0}
+          variant="subtle"
+          class="shrink-0"
+        >
+          <.icon name="hero-chevron-left-mini" />
+          <span>Previous page</span>
+        </.button>
+
+        <label for="reader-at" class="sr-only">Position</label>
+        <input
+          type="range"
+          id="reader-at"
+          name="to"
+          min="0"
+          max={@pages - 1}
+          step={@steps["small"]}
+          value={@division}
+          phx-change="page-to"
+          phx-debounce="120"
+          aria-valuetext={spoken(@reading, @division)}
+          class="min-h-target-touch grow accent-fill-solid"
+        />
+
+        <.button
+          type="button"
+          id="reader-next"
+          phx-click="page"
+          phx-value-to={@division + @steps["small"]}
+          disabled={@division == @pages - 1}
+          variant="subtle"
+          class="shrink-0"
+        >
+          <span>Next page</span>
+          <.icon name="hero-chevron-right-mini" />
+        </.button>
+      </div>
+
+      <span class="text-caption text-on-surface-muted">{spoken(@reading, @division)}</span>
+    </div>
+    """
+  end
+
+  attr :marks, :list, required: true
+
+  defp marked(assigns) do
+    ~H"""
+    <aside
+      id="reader-marks"
+      class={[
+        "flex shrink-0 flex-col gap-4 px-4 py-4 lg:w-80 lg:overflow-y-auto",
+        "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "lg:border-t-0 lg:border-s-[length:var(--sys-border-width-hairline)]"
+      ]}
+    >
+      <div class="flex flex-wrap items-baseline gap-2">
+        <h2 class="text-body-md font-semibold text-on-surface-strong">Marked passages</h2>
+        <span class="text-body-sm text-on-surface-muted">{length(@marks)}</span>
+      </div>
+
+      <article
+        :for={mark <- @marks}
+        class={[
+          "flex flex-col gap-2 rounded-md px-4 py-3",
+          "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+          "bg-surface-raised"
+        ]}
+      >
+        <p class="text-body-sm text-on-surface-strong">{mark.passage}</p>
+        <span class="text-caption text-on-surface-muted">{marked_by(mark)}</span>
+      </article>
+
+      <p class={[
+        "mt-auto rounded-md px-4 py-3 text-caption text-on-surface-muted",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "bg-surface-raised"
+      ]}>
+        Visible to the household
+      </p>
+    </aside>
+    """
+  end
+
+  defp marked_by(%{by: nil, marked_at: at}), do: "Marked #{said_date(at)}"
+
+  defp marked_by(%{by: name, marked_at: at}),
+    do: "#{Words.isolated(name)} · #{said_date(at)}"
+
+  defp said_date(%DateTime{} = at), do: Calendar.strftime(at, "%-d %B %Y")
+
+  defp missing({:absent, "not_held"}), do: "No text"
+  defp missing({:absent, "not_yet_examined"}), do: "No text yet"
+
+  defp pages({:read, reading}), do: length(reading.divisions)
+  defp pages({:absent, _state}), do: 0
+  defp pages({:absent, _state, _why}), do: 0
+
+  defp pages_of({:read, reading}), do: reading.divisions
+
+  defp page({:read, reading}, division), do: Enum.at(reading.divisions, division)
+
+  defp lines({:read, reading}), do: reading.lines
+
+  defp spoken({:read, reading}, division) do
+    "Page #{division + 1} of #{length(reading.divisions)} · " <>
+      "#{Reading.share(reading, division)}% in"
+  end
+
+  defp entry(current?) do
+    [
+      "min-h-control-height flex shrink-0 items-center gap-3 rounded-md px-3",
+      "text-start text-body-md hover:bg-fill-subtle-strong",
+      (current? && "bg-fill-subtle text-on-surface-strong") || "text-on-surface-muted"
+    ]
+  end
+end

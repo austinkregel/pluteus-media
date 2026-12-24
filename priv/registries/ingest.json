@@ -1,0 +1,850 @@
+{
+  "inbox_ignore": {
+    "names": [
+      ".DS_Store",
+      "Thumbs.db",
+      "ehthumbs.db",
+      "desktop.ini",
+      ".localized",
+      ".directory"
+    ],
+    "prefixes": [
+      "._",
+      ".~lock.",
+      ".syncthing."
+    ],
+    "suffixes": [
+      ".part",
+      ".crdownload",
+      ".download",
+      ".partial",
+      ".opdownload",
+      ".!qB",
+      ".tmp"
+    ],
+    "directories": [
+      ".pluteus",
+      "@eaDir",
+      ".Trashes",
+      ".Spotlight-V100",
+      ".fseventsd",
+      "$RECYCLE.BIN",
+      "#recycle",
+      ".stfolder"
+    ]
+  },
+  "companions": [
+    {
+      "kind": "cover_art",
+      "base_names": [
+        "cover",
+        "folder",
+        "front",
+        "albumart",
+        "albumartsmall",
+        "album",
+        "poster",
+        "banner",
+        "fanart",
+        "background",
+        "thumb",
+        "disc",
+        "discart",
+        "cdart",
+        "logo",
+        "clearlogo",
+        "clearart",
+        "keyart",
+        "characterart",
+        "landscape",
+        "series",
+        "default"
+      ],
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif",
+        "bmp"
+      ]
+    },
+    {
+      "kind": "cover_art",
+      "extensions": [
+        "metathumb"
+      ]
+    },
+    {
+      "kind": "lyrics",
+      "extensions": [
+        "lrc",
+        "elrc",
+        "ttml"
+      ]
+    },
+    {
+      "kind": "subtitles",
+      "extensions": [
+        "srt",
+        "vtt",
+        "ass",
+        "ssa",
+        "sub",
+        "idx",
+        "sup"
+      ]
+    },
+    {
+      "kind": "cue_sheet",
+      "extensions": [
+        "cue"
+      ]
+    },
+    {
+      "kind": "playlist",
+      "extensions": [
+        "m3u",
+        "m3u8",
+        "pls"
+      ]
+    },
+    {
+      "kind": "log",
+      "extensions": [
+        "log",
+        "accurip"
+      ]
+    },
+    {
+      "kind": "metadata",
+      "extensions": [
+        "xml",
+        "nfo"
+      ],
+      "roots": [
+        "details",
+        "movie",
+        "movieset",
+        "tvshow",
+        "season",
+        "episodedetails",
+        "musicvideo",
+        "artist",
+        "album",
+        "song",
+        "comicinfo",
+        "metroninfo",
+        "gamelist"
+      ]
+    },
+    {
+      "kind": "metadata",
+      "extensions": [
+        "xmp"
+      ],
+      "names": [
+        ".plexmatch",
+        "metadata.opf"
+      ]
+    },
+    {
+      "kind": "metadata",
+      "suffixes": [
+        ".info.json"
+      ]
+    },
+    {
+      "kind": "metadata",
+      "extensions": [
+        "pp3",
+        "dop",
+        "aae"
+      ]
+    },
+    {
+      "kind": "description",
+      "extensions": [
+        "nfo"
+      ]
+    }
+  ],
+  "codecs": {
+    "flac": "lossless",
+    "alac": "lossless",
+    "ape": "lossless",
+    "tta": "lossless",
+    "mlp": "lossless",
+    "truehd": "lossless",
+    "shorten": "lossless",
+    "mp3": "lossy",
+    "mp2": "lossy",
+    "aac": "lossy",
+    "vorbis": "lossy",
+    "opus": "lossy",
+    "ac3": "lossy",
+    "eac3": "lossy",
+    "wmav1": "lossy",
+    "wmav2": "lossy",
+    "amr_nb": "lossy",
+    "amr_wb": "lossy",
+    "dts": {
+      "parameter": "profile",
+      "cases": {
+        "DTS-HD MA": "lossless",
+        "DTS-HD MA + DTS:X": "lossless",
+        "DTS-HD MA + DTS:X IMAX": "lossless",
+        "DTS": "lossy",
+        "DTS-ES": "lossy",
+        "DTS 96/24": "lossy",
+        "DTS-HD HRA": "lossy",
+        "DTS Express": "lossy"
+      }
+    },
+    "wavpack": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "ffv1": "lossless",
+    "huffyuv": "lossless",
+    "ffvhuff": "lossless",
+    "utvideo": "lossless",
+    "rawvideo": "lossless",
+    "qtrle": "lossless",
+    "png": "lossless",
+    "apng": "lossless",
+    "gif": "lossless",
+    "bmp": "lossless",
+    "tiff": "lossless",
+    "mjpeg": "lossy",
+    "mpeg1video": "lossy",
+    "mpeg2video": "lossy",
+    "mpeg4": "lossy",
+    "msmpeg4v3": "lossy",
+    "vp8": "lossy",
+    "prores": "lossy",
+    "dnxhd": "lossy",
+    "theora": "lossy",
+    "wmv3": "lossy",
+    "vc1": "lossy",
+    "h264": {
+      "parameter": "profile",
+      "cases": {
+        "High 4:4:4 Predictive": "unknown",
+        "High 4:4:4 Intra": "unknown"
+      },
+      "otherwise": "lossy"
+    },
+    "hevc": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "vp9": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "av1": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "webp": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "jpegxl": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "jpeg2000": {
+      "parameter": "profile",
+      "cases": {}
+    },
+    "subrip": "lossless",
+    "ass": "lossless",
+    "ssa": "lossless",
+    "webvtt": "lossless",
+    "mov_text": "lossless",
+    "text": "lossless",
+    "hdmv_pgs_subtitle": "lossless",
+    "dvd_subtitle": "lossless",
+    "dvb_subtitle": "lossless"
+  },
+  "codec_prefixes": {
+    "pcm_": "lossless"
+  },
+  "image_containers": [
+    "png_pipe",
+    "jpeg_pipe",
+    "bmp_pipe",
+    "tiff_pipe",
+    "webp_pipe",
+    "gif",
+    "gif_pipe",
+    "jpegxl_pipe",
+    "j2k_pipe",
+    "image2"
+  ],
+  "archive_formats": {
+    "x-fmt/263": {
+      "class": "package",
+      "essence": "not_applicable"
+    },
+    "fmt/613": {
+      "class": "package",
+      "essence": "not_applicable"
+    }
+  },
+  "container_documents": {
+    "extensions": [
+      "xml"
+    ],
+    "roots": [
+      "comicinfo",
+      "metroninfo"
+    ],
+    "byte_ceiling": 1048576
+  },
+  "published_dtds": {
+    "system_identifiers": [
+      "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd",
+      "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd",
+      "http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd",
+      "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd",
+      "http://www.w3.org/TR/xhtml-basic/xhtml-basic11.dtd"
+    ]
+  },
+  "sidecar_documents": {
+    "of_root": {
+      "episodedetails": { "describes": "holding", "category": "television_episode" },
+      "details": {
+        "describes": "holding",
+        "category": "television_episode",
+        "when": ["series_name", "season_number", "episode_number"]
+      },
+      "movie": { "describes": "holding", "category": "film" },
+      "song": { "describes": "holding", "category": "music_recording" },
+      "comicinfo": { "describes": "holding", "category": "comic_issue" },
+      "metroninfo": { "describes": "holding", "category": "comic_issue" },
+      "tvshow": {
+        "describes": "whole",
+        "fields_as": { "title": "showtitle", "year": "showyear", "premiered": "showpremiered" }
+      },
+      "album": { "describes": "whole", "fields_as": { "title": "album" } },
+      "artist": { "describes": "whole" }
+    },
+    "names_members": {
+      ".plexmatch": {
+        "category": "television_episode",
+        "fields_as": {
+          "title": "showtitle",
+          "year": "showyear",
+          "tvdbid": "tvdbid",
+          "imdbid": "imdbid"
+        }
+      }
+    },
+    "byte_ceiling": 1048576
+  },
+
+  "renderable_entries": {
+    "extensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp",
+      "gif",
+      "bmp",
+      "avif",
+      "jxl",
+      "pdf",
+      "txt"
+    ]
+  },
+  "streamless_formats": {
+    "ines": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "megadrive": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "n64": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "unif": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "gba": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "gameboy": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "iso9660": {
+      "class": "software",
+      "essence": "not_applicable"
+    },
+    "x-fmt/111": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/14": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/15": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/16": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/17": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/18": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/19": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/20": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/276": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/95": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/354": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/476": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/477": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/478": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/479": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/480": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/481": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/483": {
+      "class": "text",
+      "essence": "not_applicable",
+      "category": "ebook"
+    },
+    "fmt/1069": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/101": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/1218": {
+      "class": "text",
+      "essence": "not_applicable"
+    },
+    "fmt/1454": {
+      "class": "text",
+      "essence": "not_applicable"
+    }
+  },
+  "categories": {
+    "companion": {
+      "cover_art": "cover_art",
+      "lyrics": "lyrics",
+      "subtitles": "subtitles",
+      "cue_sheet": "cue_sheet",
+      "playlist": "playlist",
+      "log": "log",
+      "description": "description",
+      "metadata": "metadata"
+    },
+    "audio": "music_recording",
+    "video": "home_video",
+    "image": "photograph",
+    "text": "document",
+    "package": "comic_issue",
+    "software": "video_game",
+    "release": "album"
+  },
+  "tag_separators": {
+    "of_format": {
+      "mov,mp4,m4a,3gp,3g2,mj2": ",",
+      "mp3": ";",
+      "flac": ";"
+    }
+  },
+  "stream_tags": {
+    "of_format": [
+      "ogg"
+    ]
+  },
+  "credit_evidence": {
+    "of_category": {
+      "audiobook": {
+        "work": {
+          "author": [
+            "album_artist",
+            "albumartist",
+            "album artist",
+            "artist"
+          ]
+        },
+        "expression": {
+          "narrator": [
+            "narratedby",
+            "narrator",
+            "composer"
+          ]
+        }
+      },
+      "podcast_episode": {
+        "work": {
+          "artist": [
+            "artists",
+            "artist"
+          ]
+        }
+      },
+      "music_video": {
+        "work": {
+          "artist": [
+            "artists",
+            "artist",
+            "album_artist"
+          ]
+        }
+      }
+    }
+  },
+  "audiobooks": {
+    "titled_by": [
+      "album"
+    ],
+    "sequenced_by": [
+      "track",
+      "tracknumber",
+      "part"
+    ]
+  },
+  "dates": {
+    "issued_by": [
+      "date",
+      "premiered",
+      "aired",
+      "firstaired",
+      "releasedate",
+      "year"
+    ]
+  },
+  "issuers": {
+    "named_by": ["label", "publisher", "organization"]
+  },
+  "carriers": {
+    "scheme": "carrier",
+    "stated_by": ["media"]
+  },
+  "serials": {
+    "of_category": {
+      "comic_issue": {
+        "category": "comic_series",
+        "named_by": [
+          "series"
+        ],
+        "numbered_by": [
+          "number",
+          "issue"
+        ]
+      },
+      "podcast_episode": {
+        "category": "podcast",
+        "named_by": [
+          "album",
+          "show"
+        ],
+        "numbered_by": [
+          "track",
+          "episode"
+        ]
+      },
+      "television_episode": {
+        "category": "television_series",
+        "named_by": [
+          "show",
+          "showtitle",
+          "series_name",
+          "album"
+        ],
+        "numbered_by": [
+          "episode_id",
+          "episode",
+          "episode_number",
+          "track"
+        ],
+        "seasoned_by": [
+          "season",
+          "season_number"
+        ],
+        "episodes_per_season": 1000
+      }
+    }
+  },
+
+  "path_evidence": {
+    "of_segment": {
+      "tv": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "television": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "shows": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "anime": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "bad anime": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "cartoons": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "adult cartoons": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "live action": {
+        "category": "television_episode",
+        "classes": ["video"],
+        "serial_named_by_segment": 1
+      },
+      "movies": {
+        "category": "film",
+        "classes": ["video"]
+      },
+      "films": {
+        "category": "film",
+        "classes": ["video"]
+      },
+      "home video": {
+        "category": "home_video",
+        "classes": ["video"]
+      },
+      "home videos": {
+        "category": "home_video",
+        "classes": ["video"]
+      },
+      "music videos": {
+        "category": "music_video",
+        "classes": ["video"]
+      },
+      "photos": {
+        "category": "photograph",
+        "classes": ["image"]
+      },
+      "pictures": {
+        "category": "photograph",
+        "classes": ["image"]
+      },
+      "images": {
+        "category": "photograph",
+        "classes": ["image"]
+      },
+      "scans": {
+        "category": "scan",
+        "classes": ["image"]
+      },
+      "music": {
+        "category": "music_recording",
+        "classes": ["audio"]
+      },
+      "audiobooks": {
+        "category": "audiobook",
+        "classes": ["audio"]
+      },
+      "podcasts": {
+        "category": "podcast_episode",
+        "classes": ["audio"]
+      },
+      "books": {
+        "category": "ebook",
+        "classes": ["text"]
+      },
+      "ebooks": {
+        "category": "ebook",
+        "classes": ["text"]
+      }
+    }
+  },
+  "media_types": {
+    "fmt/279": "audio/flac",
+    "fmt/134": "audio/mpeg",
+    "fmt/141": "audio/wav",
+    "fmt/704": "audio/wav",
+    "fmt/2094": "audio/mp4",
+    "fmt/946": "audio/ogg",
+    "fmt/199": "video/mp4",
+    "fmt/569": "video/x-matroska",
+    "fmt/11": "image/png",
+    "fmt/43": "image/jpeg",
+    "fmt/44": "image/jpeg",
+    "x-fmt/391": "image/jpeg",
+    "fmt/18": "application/pdf",
+    "fmt/19": "application/pdf",
+    "fmt/20": "application/pdf",
+    "fmt/276": "application/pdf",
+    "fmt/483": "application/epub+zip",
+    "x-fmt/111": "text/plain",
+    "fmt/1069": "application/x-cue",
+    "fmt/101": "application/xml",
+    "fmt/203": "audio/ogg",
+    "fmt/12": "image/png",
+    "fmt/41": "image/jpeg",
+    "fmt/42": "image/jpeg",
+    "x-fmt/263": "application/zip",
+    "fmt/645": "image/jpeg",
+    "fmt/1218": "application/x-subrip",
+    "fmt/1454": "text/vtt"
+  },
+  "format_names": {
+    "of_media_type": {
+      "audio/flac": "FLAC",
+      "audio/mpeg": "MP3",
+      "audio/wav": "WAV",
+      "audio/mp4": "M4A",
+      "audio/ogg": "Ogg",
+      "video/mp4": "MP4",
+      "video/x-matroska": "Matroska",
+      "image/png": "PNG",
+      "image/jpeg": "JPEG",
+      "application/pdf": "PDF",
+      "application/epub+zip": "EPUB",
+      "application/zip": "ZIP",
+      "text/plain": "Plain text",
+      "application/x-cue": "Cue sheet",
+      "application/xml": "XML",
+      "application/x-subrip": "SubRip",
+      "text/vtt": "WebVTT",
+      "application/octet-stream": "Format unknown"
+    }
+  },
+
+  "standard_formats": {
+    "audio": {
+      "codec": "flac",
+      "muxer": "flac",
+      "extension": "flac",
+      "format": "fmt/279"
+    }
+  },
+  "category_evidence": [
+    {
+      "tag": "genre",
+      "classes": ["audio"],
+      "values": {
+        "audiobook": "audiobook",
+        "podcast": "podcast_episode"
+      }
+    },
+    {
+      "tag": "album",
+      "classes": ["audio"],
+      "present": "music_recording"
+    },
+    {
+      "tag": "track",
+      "classes": ["audio"],
+      "present": "music_recording"
+    }
+  ],
+
+  "class_evidence": {
+    "of_class": {
+      "software": "video_game",
+      "package": "comic_issue",
+      "text": "document"
+    }
+  },
+  "byte_signatures": [
+    {
+      "format": "ines",
+      "offset": 0,
+      "hex": "4e45531a"
+    },
+    {
+      "format": "megadrive",
+      "offset": 256,
+      "hex": "5345474120"
+    },
+    {
+      "format": "n64",
+      "offset": 0,
+      "hex": "80371240"
+    },
+    {
+      "format": "iso9660",
+      "offset": 32769,
+      "hex": "4344303031"
+    },
+    {
+      "format": "unif",
+      "offset": 0,
+      "hex": "554e4946"
+    },
+    {
+      "format": "gba",
+      "offset": 4,
+      "hex": "24ffae51699aa221"
+    },
+    {
+      "format": "gameboy",
+      "offset": 260,
+      "hex": "ceed6666cc0d000b"
+    }
+  ]
+}

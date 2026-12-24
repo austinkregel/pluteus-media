@@ -1,0 +1,37 @@
+{
+  "absence_fields": [
+    {
+      "name": "creators",
+      "kinds": ["work"]
+    },
+    {
+      "name": "credits",
+      "kinds": ["work"]
+    },
+    {
+      "name": "time_span",
+      "kinds": ["work", "expression", "manifestation"]
+    },
+    {
+      "name": "digital_items",
+      "kinds": ["manifestation"]
+    },
+    {
+      "name": "assets",
+      "kinds": ["digital_item"]
+    },
+    {
+      "name": "language",
+      "kinds": ["nomen"]
+    },
+    {
+      "name": "loudness",
+      "kinds": ["manifestation"],
+      "derived": {
+        "tool": "pluteus-native",
+        "body_type": "measurements",
+        "key": "loudness_lufs"
+      }
+    }
+  ]
+}

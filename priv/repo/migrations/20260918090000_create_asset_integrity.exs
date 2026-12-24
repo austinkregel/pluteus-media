@@ -1,0 +1,80 @@
+defmodule Pluteus.Repo.Migrations.CreateAssetIntegrity do
+  use Ecto.Migration
+
+  @role_classes ~w(acquired normalized redundant derived)
+  @essences ~w(lossy lossless)
+  @outcomes ~w(verified mismatched unreadable)
+
+  def change do
+    create table(:asset_roles, primary_key: false) do
+      add :asset_id, references(:assets, type: :uuid, on_delete: :delete_all),
+        primary_key: true,
+        null: false
+
+      add :role, :string, primary_key: true, null: false
+      add :role_class, :string, null: false
+
+      timestamps(type: :utc_datetime_usec)
+    end
+
+    create index(:asset_roles, [:role_class])
+
+    create constraint(:asset_roles, :role_class_must_be_known,
+             check: in_list("role_class", @role_classes)
+           )
+
+    execute(
+      "DROP INDEX assets_role_class_index",
+      "CREATE INDEX assets_role_class_index ON assets (role_class)"
+    )
+
+    execute(
+      "ALTER TABLE assets DROP CONSTRAINT role_class_must_be_known",
+      "ALTER TABLE assets ADD CONSTRAINT role_class_must_be_known" <>
+        " CHECK (#{in_list("role_class", @role_classes)})"
+    )
+
+    alter table(:assets) do
+      remove :role_class, :string
+      remove :role, :string
+
+      add :size, :bigint, null: false
+      add :digest, :text, null: false
+      add :digest_algorithm, :string, null: false
+
+      add :format, :string, null: false
+
+      add :essence, :string, null: false
+
+      add :verified_at, :utc_datetime_usec
+      add :verification_interval_seconds, :bigint, null: false
+    end
+
+    create index(:assets, [:verified_at])
+    create constraint(:assets, :essence_must_be_known, check: in_list("essence", @essences))
+    create constraint(:assets, :size_is_not_negative, check: "size >= 0")
+
+    create constraint(:assets, :verification_interval_is_positive,
+             check: "verification_interval_seconds > 0"
+           )
+
+    create table(:verifications, primary_key: false) do
+      add :id, :uuid, primary_key: true
+      add :asset_id, references(:assets, type: :uuid, on_delete: :nothing), null: false
+      add :outcome, :string, null: false
+      add :occurred_at, :utc_datetime_usec, null: false
+
+      timestamps(type: :utc_datetime_usec)
+    end
+
+    create index(:verifications, [:asset_id, :occurred_at])
+
+    create constraint(:verifications, :outcome_must_be_known,
+             check: in_list("outcome", @outcomes)
+           )
+  end
+
+  defp in_list(column, values) do
+    "#{column} IN (#{Enum.map_join(values, ", ", &"'#{&1}'")})"
+  end
+end

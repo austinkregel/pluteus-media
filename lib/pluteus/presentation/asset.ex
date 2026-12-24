@@ -1,0 +1,88 @@
+defmodule Pluteus.Presentation.Asset do
+  @moduledoc "A derived artefact a surface asks for by profile name."
+
+  use Ecto.Schema
+
+  import Ecto.Changeset
+
+  alias Pluteus.Catalog.Asset, as: SourceAsset
+  alias Pluteus.Catalog.Res
+  alias Pluteus.Presentation.Registry
+
+  @primary_key false
+  @foreign_key_type UUIDv7
+  schema "presentation_assets" do
+    belongs_to :subject, Res, define_field: false
+    belongs_to :source_asset, SourceAsset, define_field: false
+
+    field :subject_id, UUIDv7, primary_key: true
+    field :profile, :string, primary_key: true
+    field :ordinal, :integer, primary_key: true, default: 0
+
+    field :location, :string
+    field :media_type, :string
+    field :size, :integer
+    field :digest, :string
+    field :digest_algorithm, :string
+
+    field :width, :integer
+    field :height, :integer
+    field :descriptor, :map, default: %{}
+
+    field :source_asset_id, UUIDv7
+    field :source_digest, :string
+    field :tool_version_id, UUIDv7
+
+    field :generated_at, :utc_datetime_usec
+    field :last_served_at, :utc_datetime_usec
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+
+  @required ~w(
+    subject_id profile location media_type size digest digest_algorithm
+    source_asset_id source_digest tool_version_id generated_at last_served_at
+  )a
+
+  @optional ~w(ordinal width height descriptor)a
+
+  @doc "The fields every artefact requires."
+  @spec required() :: [atom()]
+  def required, do: @required
+
+  def changeset(asset, attrs) do
+    asset
+    |> cast(attrs, @required ++ @optional)
+    |> validate_required(@required)
+    |> validate_profile()
+    |> validate_number(:size, greater_than_or_equal_to: 0)
+    |> validate_number(:ordinal, greater_than_or_equal_to: 0)
+    |> validate_geometry()
+    |> check_constraint(:size, name: :size_is_not_negative)
+    |> check_constraint(:ordinal, name: :ordinal_is_not_negative)
+    |> check_constraint(:width, name: :geometry_is_whole)
+    |> check_constraint(:width, name: :dimensions_are_positive)
+    |> unique_constraint(:location)
+    |> foreign_key_constraint(:subject_id)
+    |> foreign_key_constraint(:source_asset_id)
+    |> foreign_key_constraint(:tool_version_id)
+  end
+
+  defp validate_profile(changeset) do
+    validate_change(changeset, :profile, fn :profile, profile ->
+      if profile in Registry.profile_names(),
+        do: [],
+        else: [profile: "#{profile} is not a profile §20's registry names"]
+    end)
+  end
+
+  defp validate_geometry(changeset) do
+    case {get_field(changeset, :width), get_field(changeset, :height)} do
+      {nil, nil} -> changeset
+      {width, height} when is_integer(width) and is_integer(height) -> changeset
+      _half -> add_error(changeset, :width, "a geometry states both dimensions or neither")
+    end
+  end
+end

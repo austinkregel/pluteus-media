@@ -1,0 +1,659 @@
+defmodule PluteusWeb.Surfaces.Player do
+  @moduledoc "The player: the surface a film, an episode or a video is presented on."
+
+  use PluteusWeb, :html
+
+  alias Pluteus.Ingest.Registry
+  alias Pluteus.Languages
+  alias Pluteus.Playback
+  alias Pluteus.Playback.Subtitles
+  alias Pluteus.Presentation.Geometry
+  alias Pluteus.Presentation.Registry, as: Profiles
+  alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.Native
+  alias PluteusWeb.NextMember
+  alias PluteusWeb.Settings
+  alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Words
+
+  attr :work, :map, required: true
+  attr :name, :string, required: true
+  attr :category, :string, required: true
+  attr :playable, :any, required: true
+  attr :carries, :map, required: true, doc: "what the medium carries, from `Playback.medium/1`"
+  attr :chosen, :map, required: true
+
+  attr :subtitles, :map,
+    required: true,
+    doc: "the subtitle `tracks`, the one `in_use`, and whether it is `shown` and why"
+
+  attr :preferences, :map, required: true
+  attr :refusal, :any, default: nil
+  attr :trickplay, :any, default: nil
+  attr :made, :list, default: []
+  attr :alternatives, :map, default: nil
+  attr :poster, :string, default: nil
+
+  attr :res, :string,
+    default: nil,
+    doc: "the manifestation being played, which a position is reported against"
+
+  attr :kept?, :boolean,
+    required: true,
+    doc: "whether this browser is a device a position can be kept for"
+
+  attr :stopped, :map, default: nil, doc: "where this person stopped, from `Events.Stopped`"
+  attr :starting?, :boolean, default: false, doc: "whether a person asked for it to play"
+  attr :waiting, :string, default: nil, doc: "why the browser did not start playing"
+  attr :offering, :map, default: nil, doc: "the next member being offered, or nil"
+  attr :offer_seconds, :integer, default: nil
+
+  def surface(assigns) do
+    assigns =
+      assigns
+      |> assign(:reserved, reserved(assigns.playable, assigns.category))
+      |> assign(:extent, extent(assigns.playable))
+
+    assigns = assign(assigns, :said, said(assigns.made, assigns.extent))
+
+    ~H"""
+    <div class="flex w-full flex-1 flex-col">
+      <Medium.band
+        name={@name}
+        category={@category}
+        said={@said}
+        alternatives={@alternatives}
+        about={~p"/works/#{@work.id}"}
+      />
+
+      <div class="flex flex-1 flex-col lg:flex-row">
+        <div class="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
+          <div
+            id="player-stage"
+            class={[
+              "flex min-w-0 flex-col gap-3",
+              "[&:fullscreen]:justify-center [&:fullscreen]:bg-surface-base"
+            ]}
+          >
+            <.picture
+              playable={@playable}
+              reserved={@reserved}
+              name={@name}
+              poster={@poster}
+              subtitles={@subtitles}
+              preferences={@preferences}
+            />
+
+            <div class={[
+              "flex flex-col gap-3",
+              "in-[:fullscreen]:absolute in-[:fullscreen]:inset-x-0 in-[:fullscreen]:bottom-0",
+              "in-[:fullscreen]:p-4"
+            ]}>
+              <NextMember.offer
+                :if={@offering}
+                id="player-offer"
+                name={@offering.name}
+                seconds={@offer_seconds}
+                missing={@offering.missing}
+                take="offer-take"
+                cancel="offer-cancel"
+              />
+
+              <Medium.controls
+                :for={res <- if(match?({:ok, _ready}, @playable), do: [@res], else: [])}
+                :key={res}
+                medium="player-medium"
+                res={res}
+                parts={elem(@playable, 1).parts}
+                from={elem(@playable, 1).from_ms}
+                to={elem(@playable, 1).to_ms}
+                at={if @stopped, do: @stopped.position, else: 0}
+                starting?={@starting?}
+                extent={@extent}
+                marks={Medium.marks(@carries.chapters, @extent)}
+                trickplay={@trickplay}
+                subtitles={toggled(@subtitles)}
+              />
+            </div>
+          </div>
+
+          <p
+            :if={@waiting}
+            id="player-waiting"
+            role="status"
+            class="text-body-sm text-on-surface-strong"
+          >
+            {@waiting}
+          </p>
+
+          <.resuming
+            :if={@stopped && match?({:ok, _ready}, @playable)}
+            res={@res}
+            stopped={@stopped}
+            extent={@extent}
+          />
+
+          <p
+            :if={!@kept? && match?({:ok, _ready}, @playable)}
+            id="player-unkept"
+            class="text-body-sm text-on-surface-muted"
+          >
+            Not enrolled · position not kept
+          </p>
+
+          <.delivery :if={match?({:ok, _ready}, @playable)} playable={@playable} />
+          <.stopped :if={@refusal} refusal={@refusal} />
+        </div>
+
+        <.beside
+          carries={@carries}
+          chosen={@chosen}
+          subtitles={@subtitles}
+          preferences={@preferences}
+        />
+      </div>
+    </div>
+    """
+  end
+
+  attr :res, :string, required: true
+  attr :stopped, :map, required: true
+  attr :extent, :any, required: true
+
+  defp resuming(assigns) do
+    ~H"""
+    <div id="player-resume" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <p
+        id="player-resume-said"
+        class="text-body-sm text-on-surface-muted"
+        phx-no-format
+      >Stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.position)}</span>, {Calendar.strftime(@stopped.at, "%-d %B %Y")} {on(@stopped.on)}<span :if={@extent}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@extent - @stopped.position, 0))}</span> left</span><span :if={@stopped.was_at}> · this browser reached <span class="font-mono text-on-surface-strong">{Medium.clock(@stopped.was_at)}</span></span></p>
+
+      <.button
+        :if={@stopped.was_at}
+        type="button"
+        id="player-further"
+        phx-click={sent_to(@res, @stopped.was_at)}
+        aria-label={"Go to #{Medium.in_words(@stopped.was_at)}"}
+        variant="subtle"
+      >
+        Go there
+      </.button>
+
+      <.button
+        type="button"
+        id="player-from-start"
+        phx-click={sent_to(@res, 0)}
+        variant="subtle"
+      >
+        From the beginning
+      </.button>
+    </div>
+    """
+  end
+
+  defp sent_to(res, position),
+    do: JS.dispatch("player:go", to: "#player-transport-#{res}", detail: %{to: position})
+
+  defp on(:this), do: "on this browser"
+  defp on(label), do: "on #{label}"
+
+  attr :playable, :any, required: true
+  attr :reserved, :any, required: true
+  attr :name, :string, required: true
+  attr :poster, :string, default: nil
+  attr :subtitles, :map, required: true
+  attr :preferences, :map, required: true
+
+  defp picture(%{playable: {:error, _refusal}} = assigns) do
+    ~H"""
+    <div
+      id="player-refusal"
+      class={[
+        "flex items-center justify-center rounded-md p-10",
+        "border-[length:var(--sys-border-width-component)] border-border-strong",
+        "bg-surface-raised"
+      ]}
+      style={box(@reserved)}
+    >
+      <p class="max-w-measure text-body-md text-on-surface-muted">
+        {Playback.why(elem(@playable, 1))}
+      </p>
+    </div>
+    """
+  end
+
+  defp picture(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :track,
+        if(match?(%{state: {:held, _cues}}, assigns.subtitles.in_use),
+          do: assigns.subtitles.in_use
+        )
+      )
+
+    ~H"""
+    <div
+      id="player-picture"
+      class={[
+        "relative w-full overflow-hidden rounded-md",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "bg-surface-base",
+        "in-[:fullscreen]:aspect-auto! in-[:fullscreen]:h-full in-[:fullscreen]:border-0"
+      ]}
+      style={box(@reserved)}
+    >
+      <video
+        id="player-medium"
+        preload="metadata"
+        aria-label={@name}
+        poster={@poster}
+        class="size-full"
+      >
+        <track
+          :if={@track}
+          id={cue_track(@track)}
+          kind="subtitles"
+          src={cues_at(@track)}
+          srclang={if @track.language, do: Languages.canonical(@track.language), else: "und"}
+          label={named(@track)}
+        />
+      </video>
+
+      <div
+        id="player-captions-shown"
+        phx-hook="Captions"
+        data-medium="player-medium"
+        data-source={first_source(@playable)}
+        data-track={@track && cue_track(@track)}
+        data-shown={to_string(match?({:shown, _why}, @subtitles.shown))}
+        data-ink={ink(@preferences)}
+        data-reading-theme="dark"
+        class="pointer-events-none absolute inset-0"
+        style={"--caption-size: calc(max(0.875rem, 5cqh) * #{@preferences["caption_size"]} / 100)"}
+      >
+        <div
+          id="player-captions-cues"
+          phx-update="ignore"
+          class={[
+            "absolute overflow-hidden text-center leading-tight whitespace-pre-line",
+            "text-on-surface-strong [container-type:size]"
+          ]}
+        >
+          <div data-cues="top" class="absolute inset-x-[4%] top-[4%] flex flex-col items-center">
+          </div>
+          <div
+            data-cues="bottom"
+            class="absolute inset-x-[4%] flex flex-col-reverse items-center"
+          >
+          </div>
+          <div data-cues="placed"></div>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  defp cue_track(track), do: "player-cues-#{track.key}"
+
+  defp cues_at(track) do
+    profile = Map.fetch!(Profiles.text_track(), "name")
+
+    "/#{Native.paths()[:manifestation]}/#{track.subject}/presentation/#{profile}/#{track.ordinal}"
+  end
+
+  defp first_source(playable), do: ~p"/assets/#{first_part(playable).asset_id}/content"
+
+  defp ink(preferences) do
+    ground = preferences["caption_ground"]
+
+    Enum.join(
+      [
+        "inline-block max-w-full px-[0.4em] py-[0.1em] [font-size:var(--caption-size)]",
+        "[unicode-bidi:plaintext] [overflow-wrap:anywhere]",
+        face(preferences["caption_face"]),
+        ground(ground),
+        if(ground == "solid", do: "", else: edge(preferences["caption_edge"]))
+      ],
+      " "
+    )
+  end
+
+  defp face("sans"), do: "font-sans"
+  defp face("serif"), do: "font-serif"
+  defp face("mono"), do: "font-mono"
+
+  defp ground("solid"), do: "bg-surface-base"
+  defp ground("translucent"), do: "bg-surface-base/75"
+  defp ground("none"), do: ""
+
+  defp edge("none"), do: ""
+
+  defp edge("outline"),
+    do:
+      "[paint-order:stroke_fill] [-webkit-text-stroke:0.14em_var(--sys-color-surface-base)] " <>
+        "[stroke-linejoin:round]"
+
+  defp edge("shadow"),
+    do:
+      "[text-shadow:0_0.05em_0.15em_var(--sys-color-surface-base),0_0_0.3em_var(--sys-color-surface-base)]"
+
+  defp toggled(%{in_use: nil}), do: "none"
+  defp toggled(%{shown: {shown, _why}}), do: Atom.to_string(shown)
+
+  attr :playable, :any, required: true
+
+  defp delivery(assigns) do
+    served = Registry.name_of_media_type(first_part(assigns.playable).media_type)
+
+    assigns = assign(assigns, :served, served)
+
+    ~H"""
+    <p id="player-delivery" class="text-caption text-on-surface-muted">
+      Served as held · {@served}
+    </p>
+    """
+  end
+
+  attr :refusal, :map, required: true
+
+  defp stopped(assigns) do
+    ~H"""
+    <div
+      id="player-stopped"
+      role="alert"
+      class={[
+        "flex flex-col gap-1 rounded-md px-4 py-3",
+        "border-[length:var(--sys-border-width-component)] border-border-strong",
+        "bg-surface-raised"
+      ]}
+    >
+      <p class="text-body-md text-on-surface-strong">{@refusal.said}</p>
+      <p :if={@refusal.detail != ""} class="font-mono text-caption text-on-surface-muted">
+        {@refusal.detail}
+      </p>
+    </div>
+    """
+  end
+
+  attr :carries, :map, required: true
+  attr :chosen, :map, required: true
+  attr :subtitles, :map, required: true
+  attr :preferences, :map, required: true
+
+  defp beside(assigns) do
+    assigns =
+      assign(assigns,
+        captions: Settings.keys(:captions),
+        said: shown_said(assigns.subtitles, assigns.preferences)
+      )
+
+    ~H"""
+    <aside
+      id="player-tracks"
+      aria-label="Audio and subtitles"
+      class={[
+        "flex w-full shrink-0 flex-col gap-6 rounded-md p-4 lg:w-88",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "bg-surface-raised"
+      ]}
+    >
+      <section id="player-shown" aria-labelledby="player-shown-heading">
+        <h2
+          id="player-shown-heading"
+          class="mb-2 text-caption uppercase tracking-wide text-on-surface-muted"
+        >
+          Subtitle preferences
+        </h2>
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-2">
+            <Settings.control
+              key="subtitle_visibility"
+              value={@preferences["subtitle_visibility"]}
+              prefix="subtitle_"
+            />
+            <p :if={@said} id="player-shown-said" class="text-body-sm text-on-surface-muted">
+              {@said}
+            </p>
+          </div>
+          <Settings.control
+            key="subtitle_language"
+            value={@preferences["subtitle_language"]}
+            prefix="subtitle_"
+          />
+        </div>
+      </section>
+
+      <.choice
+        id="player-subtitles"
+        kind="subtitle"
+        heading="Subtitles"
+        options={Enum.map(@subtitles.tracks, &option/1)}
+        chosen={@subtitles.in_use && @subtitles.in_use.key}
+      />
+
+      <.choice
+        id="player-audio"
+        kind="audio"
+        heading="Audio"
+        options={Enum.map(@carries.audio, &option/1)}
+        chosen={@chosen.audio || default(@carries.audio)}
+      />
+
+      <section id="player-captions" aria-labelledby="player-captions-heading">
+        <h2
+          id="player-captions-heading"
+          class="mb-2 text-caption uppercase tracking-wide text-on-surface-muted"
+        >
+          Caption appearance
+        </h2>
+        <div class="flex flex-col gap-4">
+          <Settings.control
+            :for={key <- @captions}
+            key={key}
+            value={@preferences[key]}
+            prefix="caption_"
+          />
+        </div>
+      </section>
+    </aside>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :kind, :string, required: true
+  attr :heading, :string, required: true
+  attr :options, :list, required: true
+  attr :chosen, :any, required: true
+
+  defp choice(assigns) do
+    assigns = assign(assigns, :stop, assigns.chosen || first_key(assigns.options))
+
+    ~H"""
+    <section id={@id}>
+      <h2 id={"#{@id}-heading"} class="text-caption uppercase tracking-wide text-on-surface-muted">
+        {@heading}
+      </h2>
+
+      <p :if={@options == []} class="mt-2 text-body-sm text-on-surface-muted">None</p>
+
+      <ul
+        :if={@options != []}
+        id={"#{@id}-options"}
+        role="listbox"
+        aria-labelledby={"#{@id}-heading"}
+        phx-hook="Listbox"
+        class="mt-2 flex flex-col gap-1"
+      >
+        <li
+          :for={option <- @options}
+          id={"#{@id}-#{option.key}"}
+          role="option"
+          aria-selected={to_string(option.key == @chosen)}
+          aria-disabled={option.unusable? && "true"}
+          tabindex={if option.key == @stop, do: "0", else: "-1"}
+          phx-click={!option.unusable? && "choose-track"}
+          phx-value-kind={@kind}
+          phx-value-key={option.key}
+          class={[
+            "flex min-h-target-touch w-full cursor-default items-center gap-2 rounded-md px-3 py-1",
+            !option.unusable? && "hover:bg-fill-subtle-strong",
+            option.key == @chosen && "bg-fill-subtle"
+          ]}
+        >
+          <span class="flex min-w-0 grow flex-col">
+            <span class={[
+              "text-body-sm",
+              if(option.unusable?, do: "text-on-surface-muted", else: "text-on-surface-strong")
+            ]}>
+              {option.named}
+            </span>
+            <span class="text-caption wrap-anywhere text-on-surface-muted">{option.described}</span>
+          </span>
+          <.icon
+            :if={option.key == @chosen}
+            name="hero-check-circle-mini"
+            class="shrink-0 text-on-surface-strong"
+          />
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
+  defp first_key([]), do: nil
+  defp first_key([option | _rest]), do: option.key
+
+  defp option(%{state: _cues} = track) do
+    %{
+      key: track.key,
+      named: named(track),
+      described: described(track),
+      unusable?: not Subtitles.showable?(track)
+    }
+  end
+
+  defp option(%{kind: "audio"} = track) do
+    %{
+      key: Integer.to_string(track.index),
+      named: named(track),
+      described: described(track),
+      unusable?: false
+    }
+  end
+
+  defp default(tracks) do
+    case Enum.find(tracks, & &1.default?) do
+      nil -> nil
+      track -> Integer.to_string(track.index)
+    end
+  end
+
+  defp shown_said(%{shown: {:hidden, :off}}, _preferences), do: nil
+  defp shown_said(%{shown: {:hidden, :nothing}, tracks: []}, _preferences), do: nil
+
+  defp shown_said(%{shown: {:hidden, :nothing}} = subtitles, preferences) do
+    language = preferences["subtitle_language"]
+
+    if Enum.any?(subtitles.tracks, &Subtitles.showable?/1),
+      do: "None in #{Languages.name(language)}",
+      else: "None showable"
+  end
+
+  defp shown_said(%{shown: {:hidden, :unknown}}, _preferences),
+    do: "Off · audio language unknown"
+
+  defp shown_said(%{shown: {:hidden, :familiar}, audio: audio}, _preferences),
+    do: "Off · audio in #{Languages.name(audio)}"
+
+  defp shown_said(%{in_use: %{state: :unread}}, _preferences),
+    do: "Not yet read"
+
+  defp shown_said(%{shown: {:shown, :foreign}, audio: audio}, _preferences),
+    do: "On · audio in #{Languages.name(audio)}"
+
+  defp shown_said(%{shown: {:shown, :on}}, _preferences), do: nil
+
+  defp named(%{state: _cues} = track), do: Enum.join([spoken(track) | classified(track)], " · ")
+
+  defp named(%{kind: "audio"} = track),
+    do: Enum.join([spoken(track) | Surfaces.audio_kinds_of(track.disposition)], " · ")
+
+  defp classified(track) do
+    for classification <- Surfaces.classifications_of(track.disposition),
+        do: Surfaces.classification_name(classification)
+  end
+
+  defp spoken(%{language: nil}), do: "Language not recorded"
+  defp spoken(%{language: language}), do: Languages.name(language)
+
+  defp described(%{state: state} = track) do
+    [
+      titled(track),
+      if(track.file, do: Words.isolated(track.file), else: "embedded"),
+      read(state),
+      track.default? && "default"
+    ]
+    |> Enum.reject(&(&1 in [nil, false]))
+    |> Enum.join(" · ")
+  end
+
+  defp described(%{kind: "audio"} = track) do
+    [
+      titled(track),
+      Surfaces.audio_codec_name(track.codec),
+      track.channel_layout && Surfaces.channel_layout_name(track.channel_layout),
+      track.default? && "default"
+    ]
+    |> Enum.reject(&(&1 in [nil, false]))
+    |> Enum.join(" · ")
+  end
+
+  defp titled(%{title: nil}), do: nil
+
+  defp titled(track) do
+    if String.downcase(String.trim(track.title)) == String.downcase(spoken(track)),
+      do: nil,
+      else: Words.isolated(track.title)
+  end
+
+  defp reserved({:ok, %{parts: [part | _rest]}}, category) do
+    Geometry.reserve(Geometry.for_res([part.asset_id])[part.asset_id], category)
+  end
+
+  defp reserved({:error, _refusal}, category) do
+    Geometry.reserve(nil, category)
+  end
+
+  defp read({:held, 1}), do: "1 line"
+  defp read({:held, cues}), do: "#{Words.figures(cues)} lines"
+  defp read(:unread), do: "not yet read"
+  defp read(:failed), do: "unreadable"
+  defp read(:pictures), do: "image-based"
+
+  defp extent({:error, _refusal}), do: nil
+  defp extent({:ok, %{to_ms: to, from_ms: from}}) when is_integer(to), do: to - from
+
+  defp extent({:ok, %{parts: parts}}) do
+    durations = Enum.map(parts, & &1.duration_ms)
+
+    if Enum.any?(durations, &is_nil/1), do: nil, else: Enum.sum(durations)
+  end
+
+  defp said(made, nil), do: made
+  defp said(made, extent), do: made ++ [Medium.clock(extent)]
+
+  defp box(nil), do: nil
+  defp box(ratio), do: "aspect-ratio: #{ratio}"
+
+  defp first_part({:ok, %{parts: [part | _rest]}}), do: part
+
+  @doc "What a media element's own error code says, in words."
+  @spec refusal(1..4 | nil) :: String.t()
+  def refusal(1), do: "Stopped before it finished"
+  def refusal(2), do: "Network error"
+  def refusal(3), do: "Not decodable by this browser"
+  def refusal(4), do: "Format not played by this browser"
+  def refusal(nil), do: "Stopped by this browser"
+end

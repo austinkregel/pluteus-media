@@ -1,0 +1,623 @@
+{
+  "stages": {
+    "acquire": "Taking in",
+    "examine": "Examining",
+    "identify": "Identifying",
+    "place": "Placing",
+    "play": "Playing through",
+    "normalize": "Making copies and previews",
+    "analyse": "Measuring",
+    "purge": "Emptying the recycle bin",
+    "credit": "Crediting",
+    "corpus": "Downloading reference databases",
+    "match": "Matching"
+  },
+  "remedies": {
+    "cleared": "Try again",
+    "replaced": "Replace or remove the file",
+    "identified": "Change the file, then try again",
+    "made": "Make again",
+    "page": "Make the page again",
+    "measured": "Measure again",
+    "matched": "Match again",
+    "placed": "Add again",
+    "standardized": "Standardize again",
+    "corpus": "Download again",
+    "beside": "Needs a description beside it, or a folder named for its kind",
+    "library": "Needs to be readable where it lies",
+    "gone": "Needs the file back, or a new copy in its place",
+    "whole_copy": "Needs a whole copy",
+    "corrected_copy": "Needs a corrected copy"
+  },
+  "schemes": {
+    "musicbrainz_work": "MusicBrainz work",
+    "musicbrainz_release_group": "MusicBrainz release group",
+    "musicbrainz_recording": "MusicBrainz recording",
+    "musicbrainz_release": "MusicBrainz release",
+    "musicbrainz_disc": "MusicBrainz disc ID",
+    "musicbrainz_track": "MusicBrainz track",
+    "musicbrainz_artist": "MusicBrainz artist",
+    "isrc": "ISRC",
+    "iswc": "ISWC",
+    "discogs_master": "Discogs master",
+    "discogs_release": "Discogs release",
+    "discogs_artist": "Discogs artist",
+    "wikidata": "Wikidata",
+    "openlibrary_work": "Open Library work",
+    "openlibrary_edition": "Open Library edition",
+    "isbn": "ISBN",
+    "geonames": "GeoNames",
+    "imdb_title": "IMDb title",
+    "imdb_name": "IMDb name",
+    "gcd_series": "GCD series",
+    "gcd_issue": "GCD issue",
+    "no_intro_entry": "No-Intro entry",
+    "redump_entry": "Redump entry"
+  },
+  "media_classes": {
+    "companion": "Companion file",
+    "audio": "Sound",
+    "video": "Video",
+    "image": "Picture",
+    "text": "Text",
+    "package": "Page archive",
+    "software": "Software"
+  },
+  "imdb_title_types": {
+    "tvSeries": "TV series",
+    "tvMiniSeries": "TV mini-series",
+    "tvEpisode": "TV episode",
+    "tvPilot": "TV pilot",
+    "tvMovie": "TV film",
+    "tvSpecial": "TV special",
+    "tvShort": "TV short",
+    "movie": "Film",
+    "short": "Short film",
+    "video": "Video",
+    "videoGame": "Video game"
+  },
+  "script_parts": {
+    "format": "Format line",
+    "style": "Style name",
+    "number": "Number",
+    "text": "Text",
+    "time": "Time"
+  },
+  "refusals": {
+    "timeout": "Timed out",
+    "socket_closed_remotely": "Closed by the server",
+    "nxdomain": "Host not found"
+  },
+  "tag_parts": {
+    "orientation": "Orientation",
+    "gps_status": "GPS status",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "positioning_error": "GPS positioning error",
+    "tiff_header": "TIFF header",
+    "app1": "EXIF segment",
+    "jpeg_segment": "JPEG segment",
+    "ifd0": "Image directory",
+    "gps_ifd": "GPS directory",
+    "tag": "Tag",
+    "tag_size": "Tag size",
+    "extended_header": "Extended header",
+    "frame": "Frame",
+    "frame_id": "Frame name",
+    "frame_size": "Frame size",
+    "text": "Text frame"
+  },
+  "detail": [
+    {"keys": ["command"], "label": "Tool"},
+    {"keys": ["tool"], "label": "Tool"},
+    {"keys": ["status"], "label": "Exit status"},
+    {"keys": ["http_status"], "label": "HTTP status"},
+    {"keys": ["unknown_schema_version"], "label": "Unknown schema version"},
+    {"keys": ["not_a_named_value"], "label": "Not a number or text"},
+    {"keys": ["malformed"], "label": "Response fields"},
+    {"keys": ["error"], "label": "Error"},
+    {"keys": ["output"], "label": "Output", "as": "output"},
+    {"keys": ["said"], "label": "Output", "as": "output"},
+    {"keys": ["refusal"], "label": "Reason"},
+    {"keys": ["timed_out_after_ms"], "label": "Timed out after", "as": "milliseconds"},
+    {"keys": ["start_ms"], "label": "Starts at", "as": "milliseconds"},
+    {"keys": ["end_ms"], "label": "Ends at", "as": "milliseconds"},
+    {"keys": ["larger_than"], "label": "Larger than", "as": "bytes"},
+    {"keys": ["expected_bytes"], "label": "Expected", "as": "bytes"},
+    {"keys": ["got_bytes"], "label": "Received", "as": "bytes"},
+    {"keys": ["more_entries_than"], "label": "More entries than"},
+    {"keys": ["line"], "label": "Line"},
+    {"keys": ["missing"], "label": "Missing", "as": "script_part"},
+    {"keys": ["not_a_number"], "label": "Not a number"},
+    {"keys": ["not_a_time"], "label": "Not a time"},
+    {"keys": ["alignment"], "label": "Alignment"},
+    {"keys": ["picture_size"], "label": "Picture size"},
+    {"keys": ["malformed_part"], "label": "Malformed", "as": "tag_part"},
+    {"keys": ["truncated_part"], "label": "Cut short", "as": "tag_part"},
+    {"keys": ["unsupported_version"], "label": "Unsupported version"},
+    {"keys": ["unsupported"], "label": "Unsupported"},
+    {"keys": ["not_announced"], "label": "Missing header"},
+    {"keys": ["host"], "label": "Host"},
+    {"keys": ["names_outside"], "label": "External references"},
+    {"keys": ["format"], "label": "Format", "as": "pronom"},
+    {"keys": ["bytes"], "label": "Size", "as": "forensics"},
+    {"keys": ["size"], "label": "Size", "as": "bytes"},
+    {"keys": ["invalid_at"], "label": "Invalid UTF-8 at byte"},
+    {"keys": ["stated_ms", "decoded_ms"], "label": "Plays", "as": "plays"},
+    {"keys": ["sound_ms", "sound_from"], "label": "Sound found", "as": "sound"},
+    {"keys": ["media_class"], "label": "Media", "as": "media_class"},
+    {"keys": ["class"], "label": "Media", "as": "media_class"},
+    {"keys": ["characters"], "label": "Characters"},
+    {"keys": ["streams"], "label": "Streams"},
+    {"keys": ["entries"], "label": "Entries"},
+    {"keys": ["documents"], "label": "Descriptions"},
+    {"keys": ["document"], "label": "Description"},
+    {"keys": ["entry"], "label": "Entry"},
+    {"keys": ["ceiling"], "label": "Limit"},
+    {"keys": ["page"], "label": "Page", "as": "page"},
+    {"keys": ["pages"], "label": "Pages"},
+    {"keys": ["orientation"], "label": "EXIF orientation"},
+    {"keys": ["stored"], "label": "Stored size"},
+    {"keys": ["derivative"], "label": "Preview size"},
+    {"keys": ["frames"], "label": "Frames"},
+    {"keys": ["original"], "label": "Original"},
+    {"keys": ["copy"], "label": "Copy"},
+    {"keys": ["field"], "label": "Measurement"},
+    {"keys": ["scheme"], "label": "Identifier", "as": "scheme"},
+    {"keys": ["value"], "label": "Value"},
+    {"keys": ["values"], "label": "Values"},
+    {"keys": ["type"], "label": "IMDb type", "as": "imdb_title_type"},
+    {"keys": ["identifiers"], "label": "Identifiers"},
+    {"keys": ["series"], "label": "Series"},
+    {"keys": ["season", "episode"], "label": "Episode", "as": "episode"},
+    {"keys": ["position"], "label": "Place", "as": "place"},
+    {"keys": ["disc"], "label": "Disc"},
+    {"keys": ["track"], "label": "Track"},
+    {"keys": ["samples"], "label": "Samples"},
+    {"keys": ["remainder"], "label": "Remainder"},
+    {"keys": ["tag"], "label": "Tag"},
+    {"keys": ["file"], "label": "File"},
+    {"keys": ["algorithm"], "label": "Algorithm"},
+    {"keys": ["stated"], "label": "Stated"},
+    {"keys": ["announced"], "label": "Announced"},
+    {"keys": ["fetched"], "label": "Fetched"},
+    {"keys": ["held_for"], "label": "Expected"},
+    {"keys": ["stated_on"], "label": "Snapshot", "as": "date"},
+    {"keys": ["attempts"], "label": "Attempts"},
+    {"keys": ["window_seconds"], "label": "Overdue after", "as": "seconds"},
+    {"keys": ["subject", "profile", "ordinal", "location", "removed"], "shown": false},
+    {"keys": ["candidate", "left", "right", "decision", "identifier", "match_record"], "shown": false},
+    {"keys": ["serial_manifestation_id", "releases", "release_key", "root", "path"], "shown": false},
+    {"keys": ["level", "type_level"], "shown": false}
+  ],
+  "of_kind": {
+    "analysis_failed": {
+      "title": "Measurement failed",
+      "happened": "Refused by the measuring tool",
+      "remedy": "measured"
+    },
+    "archive_holds_no_content": {
+      "title": "Archive without content",
+      "happened": "Only descriptions, no pages · not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "archive_holds_too_much": {
+      "title": "Archive too large",
+      "happened": "Not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "archive_is_empty": {
+      "title": "Empty archive",
+      "happened": "Not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "archive_unreadable": {
+      "title": "Unreadable archive",
+      "attempted": "Opening the archive",
+      "happened": {"examine": "Not taken in", "identify": "Not taken in", "normalize": "No page picture"},
+      "remedy": {"examine": "replaced", "identify": "identified", "normalize": "page"}
+    },
+    "bytes_not_removed": {
+      "title": "Deleted file still stored",
+      "happened": "Record purged"
+    },
+    "library_file_unreadable": {
+      "title": "Unreadable library file",
+      "attempted": "Adding from the library folders",
+      "happened": "Not added",
+      "remedy": "library"
+    },
+    "library_file_removed": {
+      "title": "Missing library file",
+      "attempted": "Checking the library folders",
+      "happened": "Item kept as it was",
+      "remedy": "gone"
+    },
+    "bytes_without_a_record": {
+      "title": "Orphaned file",
+      "attempted": "Checking storage",
+      "happened": "Left in storage"
+    },
+    "category_undecided": {
+      "title": "Unknown kind",
+      "attempted": "Identifying the kind",
+      "happened": "Left in place",
+      "remedy": "beside"
+    },
+    "companion_describes_several_releases": {
+      "title": "Shared companion file",
+      "attempted": "Linking to its release",
+      "happened": "Folder holds more than one release · kept, linked to none"
+    },
+    "container_document_unreadable": {
+      "title": "Unreadable description in archive",
+      "happened": "Not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "cue_track_without_length": {
+      "title": "Track without length",
+      "attempted": "Adding the tracks of its cue sheet",
+      "happened": "Not added",
+      "remedy": "corrected_copy"
+    },
+    "document_beside_unreadable": {
+      "title": "Unreadable description file",
+      "attempted": "Identifying the kind",
+      "happened": "Not added",
+      "remedy": "replaced"
+    },
+    "derivative_has_no_geometry": {
+      "title": "Preview without size",
+      "attempted": "Making a preview",
+      "happened": "Nothing kept",
+      "remedy": "made"
+    },
+    "derivative_not_generated": {
+      "title": "Preview not made",
+      "attempted": "Making a preview",
+      "happened": "Image tool error",
+      "remedy": "made"
+    },
+    "derivative_not_written": {
+      "title": "Text or waveform not saved",
+      "happened": "Write refused",
+      "remedy": "made"
+    },
+    "derivative_unprobeable": {
+      "title": "Preview size unreadable",
+      "attempted": "Making a preview",
+      "happened": "Nothing kept",
+      "remedy": "made"
+    },
+    "derivative_unreadable": {
+      "title": "Made but unreadable",
+      "attempted": "Making a picture, waveform or text",
+      "happened": "Nothing kept",
+      "remedy": "made"
+    },
+    "digest_disagrees": {
+      "title": "Checksum mismatch",
+      "happened": "Copy refused",
+      "remedy": "corpus"
+    },
+    "disc_not_whole_sectors": {
+      "title": "Inexact CD rip",
+      "attempted": "Reading music identifiers",
+      "happened": "No disc identifier",
+      "remedy": "matched"
+    },
+    "encoding_failed": {
+      "title": "Standard copy failed",
+      "attempted": "Making a standard copy",
+      "happened": "Encoder error · original kept · partial copy deleted",
+      "remedy": "standardized"
+    },
+    "episode_not_in_source": {
+      "title": "Episode not on IMDb",
+      "attempted": "Identifying the episode",
+      "happened": "Not linked",
+      "remedy": "matched"
+    },
+    "equated": {
+      "title": "Joined as one",
+      "attempted": "Matching against a reference database",
+      "happened": "Same identifier · earlier record kept"
+    },
+    "evidence_names_two_releases": {
+      "title": "Two release identifiers",
+      "attempted": "Adding to its release",
+      "happened": "Not added",
+      "remedy": "placed"
+    },
+    "format_unidentifiable": {
+      "title": "Unknown format",
+      "happened": "Not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "holding_has_no_pages": {
+      "title": "No pages",
+      "attempted": "Making a page picture",
+      "happened": "One page only",
+      "remedy": "page"
+    },
+    "identifier_level_disagrees": {
+      "title": "IMDb title not a series",
+      "attempted": "Linking to IMDb",
+      "happened": "Identifier not written",
+      "remedy": "matched"
+    },
+    "identifier_malformed": {
+      "title": "Malformed identifier",
+      "attempted": "Reading identifiers",
+      "happened": "Not used",
+      "remedy": "matched"
+    },
+    "identifiers_contradict": {
+      "title": "Conflicting identifiers",
+      "attempted": "Reading identifiers",
+      "happened": "Neither written",
+      "remedy": "matched"
+    },
+    "inbox_file_left_before_it_moved": {
+      "title": "Gone from inbox",
+      "attempted": "Taking in from the inbox",
+      "happened": "Not in storage"
+    },
+    "key_frame_not_taken": {
+      "title": "Still not taken",
+      "attempted": "Taking a still",
+      "happened": "Video tool error",
+      "remedy": "made"
+    },
+    "master_unprobeable": {
+      "title": "Standard copy not examined",
+      "attempted": "Making a standard copy",
+      "happened": "Copy deleted · original kept",
+      "remedy": "standardized"
+    },
+    "master_unreadable": {
+      "title": "Standard copy not measured",
+      "attempted": "Making a standard copy",
+      "happened": "Copy deleted · original kept",
+      "remedy": "standardized"
+    },
+    "measurement_undefined": {
+      "title": "Measurement missing",
+      "happened": "Others kept",
+      "remedy": "measured"
+    },
+    "musicbrainz_artist_not_found": {
+      "title": "Artist not on MusicBrainz",
+      "attempted": "Asking MusicBrainz: person or group",
+      "happened": "Artist unchanged",
+      "remedy": "cleared"
+    },
+    "normalization_lost_fidelity": {
+      "title": "Standard copy not exact",
+      "attempted": "Making a standard copy",
+      "happened": "Copy deleted · original kept",
+      "remedy": "standardized"
+    },
+    "numbered_only_by_file_name": {
+      "title": "Unplaced episode",
+      "attempted": "Placing in its series",
+      "happened": "Season and episode only in the file name"
+    },
+    "orientation_not_applied": {
+      "title": "Picture not turned",
+      "attempted": "Making a preview",
+      "happened": "Picture discarded",
+      "remedy": "made"
+    },
+    "package_unreadable": {
+      "title": "Unreadable book description",
+      "attempted": "Reading the ISBN",
+      "happened": "No ISBN",
+      "remedy": "matched"
+    },
+    "page_not_held": {
+      "title": "Page past the end",
+      "attempted": "Making a page picture",
+      "happened": "No page picture",
+      "remedy": "page"
+    },
+    "page_unreadable": {
+      "title": "Unreadable page",
+      "attempted": "Making a page picture",
+      "happened": "No page picture",
+      "remedy": "page"
+    },
+    "picture_not_copied": {
+      "title": "Cover not copied out",
+      "attempted": "Showing the embedded cover",
+      "happened": "Video tool error",
+      "remedy": "made"
+    },
+    "picture_not_held": {
+      "title": "No embedded cover",
+      "attempted": "Showing the embedded cover",
+      "happened": "Nothing shown",
+      "remedy": "made"
+    },
+    "position_taken": {
+      "title": "Place taken",
+      "attempted": "Adding at its place",
+      "happened": "Not added",
+      "remedy": "placed"
+    },
+    "position_unreadable": {
+      "title": "Unreadable photo location",
+      "attempted": "Reading the location",
+      "happened": "No place",
+      "remedy": "matched"
+    },
+    "presentation_eviction_overdue": {
+      "title": "Preview clean-up overdue",
+      "attempted": "Clearing unused preview files",
+      "happened": "No pass finished in time"
+    },
+    "publication_entry_missing": {
+      "title": "E-book part missing",
+      "attempted": "Extracting the text",
+      "happened": "No text",
+      "remedy": "made"
+    },
+    "publication_unreadable": {
+      "title": "Unreadable e-book part",
+      "attempted": "Extracting the text",
+      "happened": "No text",
+      "remedy": "made"
+    },
+    "pyramid_not_built": {
+      "title": "Zoom tiles not made",
+      "attempted": "Preparing zoom tiles",
+      "happened": "Image tool error · no zoom",
+      "remedy": "made"
+    },
+    "recording_cut_short": {
+      "title": "Partial recording",
+      "attempted": "Playing to the end",
+      "happened": "Stops early",
+      "remedy": "whole_copy"
+    },
+    "recording_partly_unwritten": {
+      "title": "Partly unwritten recording",
+      "attempted": "Playing to the end",
+      "happened": "Amount missing unknown",
+      "remedy": "whole_copy"
+    },
+    "recording_sound_misplaced": {
+      "title": "Sound start misplaced",
+      "attempted": "Playing to the end",
+      "happened": "Sound whole · plays nothing or part",
+      "remedy": "corrected_copy"
+    },
+    "response_refused": {
+      "title": "Unreadable measurement",
+      "happened": "Nothing kept",
+      "remedy": "measured"
+    },
+    "schema_sequence_differs": {
+      "title": "New MusicBrainz layout",
+      "attempted": "Importing MusicBrainz",
+      "happened": "Copy refused",
+      "remedy": "corpus"
+    },
+    "size_disagrees": {
+      "title": "Size mismatch",
+      "happened": "Copy refused",
+      "remedy": "corpus"
+    },
+    "source_unprobeable": {
+      "title": "Unreadable source file",
+      "attempted": "Making a picture, waveform or subtitles",
+      "happened": "Nothing made",
+      "remedy": "made"
+    },
+    "tags_unreadable": {
+      "title": "Unreadable tags",
+      "attempted": "Reading music identifiers",
+      "happened": "No identifiers",
+      "remedy": "matched"
+    },
+    "stored_copy_missing": {
+      "title": "Stored copy missing",
+      "attempted": "Extracting the text",
+      "happened": "No text",
+      "remedy": "gone"
+    },
+    "subtitles_not_read": {
+      "title": "Subtitles not read",
+      "attempted": "Reading subtitles",
+      "happened": "Video tool error",
+      "remedy": "made"
+    },
+    "subtitles_not_understood": {
+      "title": "Malformed subtitles",
+      "attempted": "Reading subtitles",
+      "happened": "Not shown",
+      "remedy": "made"
+    },
+    "subtitles_not_utf8": {
+      "title": "Subtitles not UTF-8",
+      "attempted": "Reading subtitles",
+      "happened": "Not shown",
+      "remedy": "made"
+    },
+    "text_has_no_layout": {
+      "title": "No fixed pages",
+      "attempted": "Placing words on pages",
+      "happened": "Plain text or e-book",
+      "remedy": "made"
+    },
+    "text_has_no_pagination": {
+      "title": "Single-page scan",
+      "attempted": "Indexing pages",
+      "happened": "Nothing to index",
+      "remedy": "made"
+    },
+    "text_is_not_utf8": {
+      "title": "Text not UTF-8",
+      "attempted": "Extracting the text",
+      "happened": "No text",
+      "remedy": "made"
+    },
+    "text_not_extractable": {
+      "title": "No text reader",
+      "attempted": "Extracting the text",
+      "happened": "No text",
+      "remedy": "made"
+    },
+    "text_not_found": {
+      "title": "No text",
+      "attempted": "Extracting the text",
+      "happened": "0 characters read",
+      "remedy": "made"
+    },
+    "text_reader_failed": {
+      "title": "Text reader failed",
+      "attempted": "Reading the text",
+      "happened": "No text",
+      "remedy": "made"
+    },
+    "transient_failure_exhausted": {
+      "title": "Retries exhausted",
+      "happened": "Left as it was",
+      "remedy": "cleared"
+    },
+    "trickplay_not_tiled": {
+      "title": "Scrub frames not made",
+      "attempted": "Making scrub frames",
+      "happened": "Video tool error",
+      "remedy": "made"
+    },
+    "unclassifiable": {
+      "title": "Unsupported kind",
+      "happened": "No sound, picture, subtitles or known document · not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "undecodable": {
+      "title": "Undecodable",
+      "happened": "No readable sound or pictures · not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "waveform_has_no_samples": {
+      "title": "No sound decoded",
+      "attempted": "Drawing the waveform",
+      "happened": "No waveform",
+      "remedy": "made"
+    },
+    "waveform_not_decoded": {
+      "title": "Waveform not drawn",
+      "attempted": "Drawing the waveform",
+      "happened": "Decoder error",
+      "remedy": "made"
+    },
+    "waveform_unreadable": {
+      "title": "Decoded sound unreadable",
+      "attempted": "Drawing the waveform",
+      "happened": "No waveform",
+      "remedy": "made"
+    }
+  }
+}

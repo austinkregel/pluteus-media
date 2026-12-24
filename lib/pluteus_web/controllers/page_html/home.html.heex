@@ -1,0 +1,240 @@
+<Layouts.flash_group flash={@flash} />
+
+<div class="px-4 py-10 sm:px-6">
+  <.header>
+    Design language
+    <:actions>
+      <.button variant="bare" href={~p"/notices"}>Notices</.button>
+    </:actions>
+  </.header>
+
+  <section aria-labelledby="contexts" class="mb-12">
+    <h2 id="contexts" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Contexts
+    </h2>
+    <div class="rounded-md bg-surface-raised p-4">
+      <Layouts.context_controls contexts={@contexts} />
+    </div>
+  </section>
+
+  <section aria-labelledby="controls" class="mb-12">
+    <h2 id="controls" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Controls
+    </h2>
+    <div class="flex flex-wrap items-center gap-3">
+      <.button variant="bare">Bare</.button>
+      <.button variant="subtle">Subtle</.button>
+      <.button variant="strong">Strong</.button>
+      <.button variant="solid" aria-label="Play">
+        <.icon name="hero-play-mini" />
+      </.button>
+      <.button variant="subtle" disabled>Disabled</.button>
+    </div>
+  </section>
+
+  <section aria-labelledby="elevation" class="mb-12">
+    <h2 id="elevation" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Elevation
+    </h2>
+    <div class="rounded-md bg-surface-base p-4">
+      <p class="mb-3 text-body-sm text-on-surface-muted">surface.base</p>
+      <div class="rounded-md bg-surface-raised p-4">
+        <p class="mb-3 text-body-sm text-on-surface-muted">surface.raised</p>
+        <div class="rounded-lg border-[length:var(--sys-border-width-component)] border-border-strong bg-surface-overlay p-4">
+          <p class="text-body-sm text-on-surface-muted">
+            surface.overlay · border.strong
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="roles" class="mb-12">
+    <h2 id="roles" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Colour roles
+    </h2>
+
+    <div :for={{group, roles} <- @roles} class="mb-6">
+      <h3 class="mb-2 text-body-sm font-medium text-on-surface-muted">{group}</h3>
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div
+          :for={{name, variable} <- roles}
+          class="overflow-hidden rounded-md border-[length:var(--sys-border-width-component)] border-border-subtle"
+        >
+          <div class="h-12" style={"background-color: var(#{variable})"}></div>
+          <p class="bg-surface-raised px-2 py-1 text-caption text-on-surface-muted">{name}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ramp" class="mb-12">
+    <h2 id="ramp" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Neutral ramp and focus ring
+    </h2>
+    <div class="flex overflow-hidden rounded-md">
+      <div :for={{step, variable} <- @ramp} class="grow">
+        <div class="h-16" style={"background-color: var(#{variable})"}></div>
+        <p class="bg-surface-raised py-1 text-center text-caption text-on-surface-muted">
+          {step}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="type" class="mb-12">
+    <h2 id="type" class="mb-4 text-title-sm font-medium text-on-surface-strong">Type</h2>
+    <dl class="divide-y divide-border-subtle">
+      <div :for={{name, variable, size} <- @scale} class="flex items-baseline gap-4 py-3">
+        <dt class="w-32 shrink-0 text-body-sm text-on-surface-muted">{name}</dt>
+        <dd class="w-16 shrink-0 text-caption text-on-surface-muted">{size}</dd>
+        <dd
+          class="truncate text-on-surface-strong"
+          style={"font-size: var(#{variable}); line-height: var(#{String.replace(variable, "--sys-type-", "--sys-leading-")})"}
+        >
+          Peace of mind
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="status" class="mb-12">
+    <h2 id="status" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Status and class
+    </h2>
+    <div class="mb-4 flex flex-wrap gap-2">
+      <span
+        :for={
+          {status, pair} <- [
+            {"error", "bg-status-error text-on-status-error forced-color-adjust-none"},
+            {"warning", "bg-status-warning text-on-status-warning forced-color-adjust-none"},
+            {"success", "bg-status-success text-on-status-success forced-color-adjust-none"},
+            {"info", "bg-status-info text-on-status-info forced-color-adjust-none"}
+          ]
+        }
+        class={["rounded-full px-3 py-1 text-body-sm", pair]}
+      >
+        {status}
+      </span>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <span
+        :for={
+          {class, ground} <- [
+            {"video", "bg-class-video forced-color-adjust-none"},
+            {"audio", "bg-class-audio forced-color-adjust-none"},
+            {"text", "bg-class-text forced-color-adjust-none"},
+            {"image", "bg-class-image forced-color-adjust-none"},
+            {"software", "bg-class-software forced-color-adjust-none"},
+            {"package", "bg-class-package forced-color-adjust-none"}
+          ]
+        }
+        class={["rounded-full px-3 py-1 text-body-sm text-on-class", ground]}
+      >
+        {class}
+      </span>
+    </div>
+  </section>
+
+  <section aria-labelledby="glyphs" class="mb-12">
+    <h2 id="glyphs" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Drawn glyphs
+    </h2>
+
+    <div :for={{drawn, against} <- @glyphs} class="mb-6 rounded-md bg-surface-raised p-4">
+      <h3 class="mb-3 text-body-md font-medium text-on-surface-strong">{drawn}</h3>
+
+      <div class="flex flex-wrap items-end gap-6">
+        <div :for={{suffix, label} <- [{"-micro", "16"}, {"-mini", "20"}, {"", "24"}]}>
+          <div class="flex items-end gap-3">
+            <.icon name={drawn <> suffix} />
+            <span class="text-on-surface-strong [&>svg]:size-12">
+              <.icon name={drawn <> suffix} />
+            </span>
+          </div>
+          <p class="mt-1 text-caption text-on-surface-muted">{label}</p>
+        </div>
+      </div>
+
+      <div :if={against} class="mt-4 border-t border-border-subtle pt-3">
+        <p class="mb-2 text-caption text-on-surface-muted">against {against}</p>
+        <div class="flex flex-wrap items-end gap-6">
+          <div :for={{suffix, label} <- [{"-micro", "16"}, {"-mini", "20"}, {"", "24"}]}>
+            <div class="flex items-end gap-3">
+              <.icon name={against <> suffix} />
+              <span class="text-on-surface-strong [&>svg]:size-12">
+                <.icon name={against <> suffix} />
+              </span>
+            </div>
+            <p class="mt-1 text-caption text-on-surface-muted">{label}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="markers" class="mb-12">
+    <h2 id="markers" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Absence markers
+    </h2>
+
+    <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div
+        :for={{state, glyph, contour, field, mark} <- @markers}
+        class="rounded-md bg-surface-raised p-3 text-center"
+      >
+        <div class="flex items-end justify-center gap-3">
+          <.icon name={glyph} />
+          <span class="text-on-surface-strong [&>svg]:size-12">
+            <.icon name={glyph} />
+          </span>
+        </div>
+        <p class="mt-2 text-caption text-on-surface-strong">{state}</p>
+        <p class="text-caption text-on-surface-muted">{contour}, {field}, {mark}</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="form" class="mb-12">
+    <h2 id="form" class="mb-4 text-title-sm font-medium text-on-surface-strong">
+      Form primitives
+    </h2>
+    <div class="rounded-md bg-surface-raised p-4">
+      <.input name="name" label="Field" value="Value" />
+      <.input name="empty" label="Empty field" value="" placeholder="No value" />
+      <.input name="broken" label="Field in error" value="Not a year" errors={["is invalid"]} />
+      <.input
+        name="pick"
+        type="select"
+        label="Choice"
+        value="two"
+        options={[{"One", "one"}, {"Two", "two"}]}
+      />
+      <.input name="agree" type="checkbox" label="Checkbox" value={true} />
+    </div>
+  </section>
+
+  <section aria-labelledby="data" class="mb-12">
+    <h2 id="data" class="mb-1 text-title-sm font-medium text-on-surface-strong">
+      Lists and tables
+    </h2>
+    <div class="mb-6 rounded-md bg-surface-raised p-4">
+      <.list>
+        <:item title="Name">Kind of Blue</:item>
+        <:item title="Released">1959</:item>
+        <:item title="Language">
+          <span class="text-on-surface-muted">not yet examined</span>
+        </:item>
+      </.list>
+    </div>
+    <div class="rounded-md bg-surface-raised p-4">
+      <.table
+        id="demo"
+        rows={[%{step: "09", job: "solid background"}, %{step: "12", job: "high-contrast text"}]}
+      >
+        <:col :let={row} label="Step">{row.step}</:col>
+        <:col :let={row} label="Job">{row.job}</:col>
+      </.table>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,12 @@
+<main class="mx-auto max-w-measure px-4 py-16 sm:px-6">
+  <.header>
+    Not signed in
+    <:subtitle>{@provider}</:subtitle>
+  </.header>
+
+  <p id="sign-in-reason" class="mb-6 break-words text-body-md text-on-surface-strong">
+    {@reason}
+  </p>
+
+  <.button id="sign-in" href={~p"/auth/sign-in"} variant="primary">Sign in</.button>
+</main>

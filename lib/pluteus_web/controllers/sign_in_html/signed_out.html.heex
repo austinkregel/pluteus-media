@@ -1,0 +1,9 @@
+<main class="mx-auto max-w-measure px-4 py-16 sm:px-6">
+  <.header>Signed out</.header>
+
+  <p :if={@still_at} id="still-signed-in" class="mb-6 text-body-md text-on-surface-strong">
+    Still signed in at {@still_at}
+  </p>
+
+  <.button id="sign-in" href={~p"/auth/sign-in"} variant="primary">Sign in</.button>
+</main>

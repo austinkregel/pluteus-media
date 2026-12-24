@@ -1,0 +1,50 @@
+FROM hexpm/elixir:1.19.5-erlang-28.3.3-debian-bookworm-20260824-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential git inotify-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG SIEGFRIED_VERSION=1.11.8
+ARG SIEGFRIED_SHA256=667a61c80a9e0249b54c463c63d6a87b2c1da75f3e0dc126e648f15663d43ae9
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && curl -fsSL -o /tmp/siegfried.deb \
+       "https://github.com/richardlehane/siegfried/releases/download/v${SIEGFRIED_VERSION}/siegfried_${SIEGFRIED_VERSION}-1_amd64.deb" \
+    && echo "${SIEGFRIED_SHA256}  /tmp/siegfried.deb" | sha256sum -c - \
+    && apt-get install -y --no-install-recommends /tmp/siegfried.deb \
+    && rm /tmp/siegfried.deb \
+    && apt-get purge -y curl \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       poppler-utils tesseract-ocr tesseract-ocr-eng libvips-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libarchive-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends lbzip2 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonttools python3-brotli \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       chromium chromium-driver fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mix local.hex --force && mix local.rebar --force
+
+WORKDIR /app
+
+CMD ["mix", "phx.server"]

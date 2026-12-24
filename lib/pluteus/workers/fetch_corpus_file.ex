@@ -1,0 +1,69 @@
+defmodule Pluteus.Workers.FetchCorpusFile do
+  @moduledoc "Fetches one file of a corpus snapshot, for no longer than one job may run."
+
+  use Oban.Worker,
+    queue: :corpora,
+    max_attempts: 5,
+    unique: [keys: [:snapshot_id, :file], states: :incomplete, period: :infinity]
+
+  alias Pluteus.Corpus.Acquire
+  alias Pluteus.Corpus.Repo, as: CorpusRepo
+  alias Pluteus.Corpus.Snapshot
+  alias Pluteus.Workers.Corpora
+  alias Pluteus.Workers.ImportCorpus
+
+  @budget_ms 20 * 60 * 1000
+
+  @doc "The job fetching `file` of `snapshot`, carrying what its publisher announced for it."
+  @spec new_for(Snapshot.t(), String.t(), Acquire.said()) :: Oban.Job.changeset()
+  def new_for(%Snapshot{} = snapshot, file, said) do
+    new(%{
+      corpus: snapshot.corpus,
+      snapshot_id: snapshot.id,
+      file: file,
+      url: said.url,
+      length: said.length,
+      last_modified: DateTime.to_iso8601(said.last_modified),
+      digests: said.digests
+    })
+  end
+
+  @impl Oban.Worker
+  def perform(%Oban.Job{args: args} = job) do
+    snapshot = CorpusRepo.get!(Snapshot, args["snapshot_id"])
+    {:ok, last_modified, 0} = DateTime.from_iso8601(args["last_modified"])
+
+    said = %{
+      url: Map.fetch!(args, "url"),
+      length: Map.fetch!(args, "length"),
+      last_modified: last_modified,
+      digests: Map.fetch!(args, "digests")
+    }
+
+    deadline = System.monotonic_time(:millisecond) + @budget_ms
+
+    case Acquire.fetch_file(snapshot, args["file"], said, until: deadline) do
+      {:fetched, _snapshot} ->
+        :ok
+
+      {:verified, verified} ->
+        {:ok, _job} = verified |> ImportCorpus.new_for() |> Oban.insert()
+        :ok
+
+      :paused ->
+        {:snooze, 1}
+
+      {:refused, _snapshot} ->
+        :ok
+
+      {:not_fetching, _snapshot} ->
+        :ok
+
+      {:error, stopped} ->
+        Corpora.stopped(job, args["corpus"], {args["file"], stopped})
+    end
+  end
+
+  @impl Oban.Worker
+  def backoff(%Oban.Job{attempt: attempt}), do: Corpora.backoff(attempt)
+end

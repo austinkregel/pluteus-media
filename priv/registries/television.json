@@ -1,0 +1,20 @@
+{
+  "projected_endpoints": {
+    "groups": [
+      "system_description",
+      "authentication",
+      "own_record",
+      "library_and_item_browsing",
+      "images",
+      "playback_negotiation",
+      "byte_serving",
+      "playback_state_write_back"
+    ]
+  },
+
+  "credential_policy": {
+    "credentials_per_device": "several",
+    "credential_kind": "client_key",
+    "enrolment": "oidc_device_authorization_grant"
+  }
+}

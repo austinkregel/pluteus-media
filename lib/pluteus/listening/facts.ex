@@ -1,0 +1,229 @@
+defmodule Pluteus.Listening.Facts do
+  @moduledoc "What a reading's own surface says about it beyond its chapters."
+
+  import Ecto.Query, only: [from: 2, subquery: 1]
+
+  alias Pluteus.Annotations
+  alias Pluteus.Assets
+  alias Pluteus.Browse.Entries
+  alias Pluteus.Catalog
+  alias Pluteus.Catalog.Asset
+  alias Pluteus.Catalog.AssetRole
+  alias Pluteus.Catalog.Credit
+  alias Pluteus.Catalog.DigitalItem
+  alias Pluteus.Catalog.Expression
+  alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Refinements
+  alias Pluteus.Catalog.Res
+  alias Pluteus.Catalog.Resolution
+  alias Pluteus.Events.Stopped
+  alias Pluteus.Ingest.Registry, as: IngestRegistry
+  alias Pluteus.Lifecycle.RecycledRes
+  alias Pluteus.Lifecycle.Tombstone
+  alias Pluteus.Repo
+  alias Pluteus.Representation.Absence
+  alias Pluteus.Surfaces.Registry, as: Surfaces
+
+  @typedoc "One agent a credit names, with what an address to its page needs."
+  @type agent :: %{id: Ecto.UUID.t(), kind: atom(), name: String.t()}
+
+  @typedoc "Where the principal stopped: position, the device it came from, and when."
+  @type stopped :: %{position_ms: non_neg_integer(), on: :this | String.t(), at: DateTime.t()}
+
+  @doc "Everything the reading's surface says of work_id, carried by borne, for one principal."
+  @spec of(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t() | nil, Profile.t()) :: %{
+          credits: [%{role: atom(), agents: [agent()]}],
+          issuers: [%{id: Ecto.UUID.t(), name: String.t()}],
+          issued: String.t() | nil,
+          standing: map() | nil,
+          stopped: stopped() | nil,
+          held_as: [String.t()],
+          held_in: %{files: non_neg_integer(), format: String.t() | nil},
+          absent: %{credits: atom(), issued: atom()}
+        }
+  def of(work_id, borne, principal_id, device_id, %Profile{} = profile) do
+    acquired = acquired(borne)
+
+    %{
+      credits: credits(work_id, profile),
+      issuers: issuers(borne, profile),
+      issued: issued(work_id),
+      standing: acquired |> Enum.map(& &1.id) |> Assets.standing(),
+      stopped: stopped(principal_id, borne, device_id),
+      held_as: held_as(acquired),
+      held_in: held_in(acquired),
+      absent: absent(work_id, borne)
+    }
+  end
+
+  defp absent(work_id, borne) do
+    evidence = Absence.for_res([work_id, borne])
+    for_work = Map.fetch!(evidence, work_id)
+
+    %{
+      credits: Absence.state(for_work, "credits", :unknown),
+      issued:
+        Absence.state(
+          Map.fetch!(evidence, borne),
+          "time_span",
+          Absence.state(for_work, "time_span", :unknown)
+        )
+    }
+  end
+
+  @doc "Whether the reading's author and its reader are the same people."
+  @spec read_by_its_authors?([%{role: atom(), agents: [agent()]}]) :: boolean()
+  def read_by_its_authors?(credits) do
+    by_role = Map.new(credits, &{&1.role, MapSet.new(&1.agents, fn agent -> agent.id end)})
+
+    case by_role do
+      %{author: authors, narrator: narrators} -> MapSet.equal?(authors, narrators)
+      _other -> false
+    end
+  end
+
+  defp credits(work_id, profile) do
+    in_force =
+      Repo.all(
+        from c in Credit.in_force(),
+          left_join: x in Expression,
+          on: x.id == c.expression_id,
+          where: c.work_id == ^work_id or x.work_id == ^work_id,
+          where: not is_nil(c.agent_id),
+          order_by: [asc: c.role, asc: c.position, asc: c.id]
+      )
+
+    ids = in_force |> Enum.map(& &1.agent_id) |> Enum.uniq()
+    kinds = Map.new(Repo.all(from r in Res, where: r.id in ^ids, select: {r.id, r.kind}))
+    credits = for credit <- in_force, do: {credit.role, credit.agent_id, kinds[credit.agent_id]}
+
+    names = Resolution.resolve_many(ids, profile)
+
+    for role <- credits |> Enum.map(&elem(&1, 0)) |> Enum.uniq() do
+      agents =
+        for {^role, id, kind} <- credits, uniq: true do
+          %{id: id, kind: kind, name: Map.fetch!(names, id).nomen_string}
+        end
+
+      %{role: role, agents: agents}
+    end
+  end
+
+  defp issuers(borne, profile) do
+    agents = Catalog.in_force(borne, Refinements.name!("issued-by"))
+    names = Resolution.resolve_many(agents, profile)
+
+    for agent <- agents, names[agent], do: %{id: agent, name: names[agent].nomen_string}
+  end
+
+  defp issued(work_id) do
+    stated =
+      Repo.one(
+        from d in subquery(Entries.dates()), where: d.res_id == ^work_id, select: min(d.value)
+      )
+
+    case stated do
+      nil ->
+        nil
+
+      <<year::binary-size(4), _rest::binary>> = date ->
+        if year =~ ~r/\A\d{4}\z/, do: year, else: date
+
+      date ->
+        date
+    end
+  end
+
+  defp stopped(principal_id, borne, device_id) do
+    case Stopped.of(principal_id, borne, device_id) do
+      nil ->
+        nil
+
+      %{unit: :millisecond, position: position} = stopped ->
+        %{position_ms: position, on: stopped.on, at: stopped.at}
+    end
+  end
+
+  defp acquired(borne) do
+    Repo.all(
+      from a in Asset,
+        join: d in DigitalItem,
+        on: d.id == a.digital_item_id,
+        join: r in AssetRole,
+        on: r.asset_id == a.id and r.role_class == :acquired,
+        where: d.manifestation_id == ^borne,
+        where: a.id not in subquery(from x in RecycledRes, select: x.res_id),
+        where: a.id not in subquery(from t in Tombstone, select: t.res_id),
+        order_by: [asc_nulls_first: a.part_sequence, asc: a.id],
+        select: %{id: a.id, format: a.format}
+    )
+  end
+
+  defp held_as([]), do: []
+
+  defp held_as(acquired) do
+    probes = acquired |> Enum.map(& &1.id) |> Annotations.current_bodies("probe")
+
+    acquired
+    |> Enum.map(&probes[&1.id])
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&encoded/1)
+    |> Enum.group_by(fn {codec, _rate, sampled} -> {codec, sampled} end, &elem(&1, 1))
+    |> Enum.sort()
+    |> Enum.map(fn {{codec, sampled}, rates} ->
+      [Enum.join(Enum.reject([codec, kbps(rates)], &is_nil/1), " "), sampled]
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join(", ")
+    end)
+  end
+
+  defp kbps(rates) do
+    case Enum.reject(rates, &is_nil/1) do
+      [] -> nil
+      rates -> range(Enum.min(rates), Enum.max(rates))
+    end
+  end
+
+  defp range(same, same), do: "#{same} kbps"
+  defp range(low, high), do: "#{low}–#{high} kbps"
+
+  defp encoded(probe) do
+    stream =
+      Enum.find(Map.get(probe, "streams", []), &(&1["codec_type"] == "audio")) ||
+        raise ArgumentError, "a reading's bytes were read and carry no audio stream"
+
+    sampled =
+      [
+        stream["sample_rate"] && "#{kilohertz(stream["sample_rate"])} kHz",
+        stream["channel_layout"] && Surfaces.channel_layout_name(stream["channel_layout"])
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(" ")
+
+    {Surfaces.audio_codec_name(stream["codec_name"]),
+     kilobits(get_in(probe, ["format", "bit_rate"])), sampled}
+  end
+
+  defp kilobits(nil), do: nil
+
+  defp kilobits(stated) do
+    case Integer.parse(stated) do
+      {bits, _rest} -> div(bits, 1000)
+      :error -> nil
+    end
+  end
+
+  defp kilohertz(rate) do
+    hertz = String.to_integer(rate)
+
+    if rem(hertz, 1000) == 0,
+      do: Integer.to_string(div(hertz, 1000)),
+      else: :erlang.float_to_binary(hertz / 1000, decimals: 2) |> String.trim_trailing("0")
+  end
+
+  defp held_in(acquired) do
+    formats = acquired |> Enum.map(&IngestRegistry.format_name(&1.format)) |> Enum.uniq()
+
+    %{files: length(acquired), format: if(match?([_one], formats), do: hd(formats))}
+  end
+end

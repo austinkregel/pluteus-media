@@ -1,0 +1,32 @@
+@import "tailwindcss" source(none);
+@source "../css";
+@source "../js";
+@source "../../lib/pluteus_web";
+@source "../../lib/pluteus/design";
+
+@import "./tokens.css";
+
+@custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
+@custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);
+@custom-variant phx-change-loading (.phx-change-loading&, .phx-change-loading &);
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant rail-collapsed (&:where(:root[data-rail=collapsed] *, :root:not([data-rail=expanded]) [data-rail-narrow] *));
+
+[data-phx-session], [data-phx-teleported-src] { display: contents }
+
+html {
+  background-color: var(--sys-color-surface-base);
+  color: var(--sys-color-on-surface-strong);
+  font-family: var(--font-sans);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+:focus-visible {
+  outline: var(--sys-border-focus-width) solid var(--sys-color-focus-ring);
+  outline-offset: var(--spacing-025);
+}

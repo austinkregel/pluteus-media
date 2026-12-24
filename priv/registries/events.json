@@ -1,0 +1,39 @@
+{
+  "consumption": [
+    {
+      "name": "started"
+    },
+    {
+      "name": "progressed"
+    },
+    {
+      "name": "completed"
+    },
+    {
+      "name": "played"
+    },
+    {
+      "name": "read"
+    }
+  ],
+  "platform": [
+    {
+      "name": "acquired"
+    },
+    {
+      "name": "placed"
+    },
+    {
+      "name": "normalized"
+    },
+    {
+      "name": "verified"
+    },
+    {
+      "name": "matched"
+    },
+    {
+      "name": "corrected"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+defmodule Pluteus.Design.Faces do
+  @moduledoc "The self-hosted faces, their kept codepoints and axes, and where their files live."
+
+  @doc "Where the vendored faces live."
+  @spec root() :: Path.t()
+  def root, do: Application.app_dir(:pluteus, "priv/fonts")
+
+  @doc "Each face: its family, pinned upstream, kept axes, role and subset."
+  @spec all() :: [map()]
+  def all do
+    [
+      %{
+        id: "roboto-flex",
+        family: "Roboto Flex",
+        role: "sans",
+        repository: "googlefonts/roboto-flex",
+        version: "3.200",
+        source:
+          "fonts/RobotoFlex[GRAD,XOPQ,XTRA,YOPQ,YTAS,YTDE,YTFI,YTLC,YTUC,opsz,slnt,wdth,wght].ttf",
+        licence: "OFL.txt",
+        licence_name: "SIL Open Font License 1.1",
+        keep: ~w(wght opsz),
+        subset: latin()
+      },
+      %{
+        id: "source-serif-4",
+        family: "Source Serif 4",
+        role: "serif",
+        repository: "adobe-fonts/source-serif",
+        version: "4.005R",
+        source: "VAR/SourceSerif4Variable-Roman.ttf",
+        licence: "LICENSE.md",
+        licence_name: "SIL Open Font License 1.1",
+        keep: ~w(wght opsz),
+        subset: latin()
+      }
+    ]
+  end
+
+  @doc "The vendored file a face is served from, relative to root/0."
+  @spec file(map()) :: String.t()
+  def file(%{id: id}), do: "#{id}.woff2"
+
+  @doc "Every face's file name."
+  @spec files() :: [String.t()]
+  def files, do: Enum.map(all(), &file/1)
+
+  @doc "The path a stylesheet fetches a face from."
+  @spec served(map()) :: String.t()
+  def served(face), do: "/fonts/#{file(face)}"
+
+  @doc "The codepoints kept, as pyftsubset takes them."
+  @spec latin() :: String.t()
+  def latin do
+    Enum.join(
+      [
+        "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC",
+        "U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193",
+        "U+2212,U+2215,U+FEFF,U+FFFD",
+        "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF",
+        "U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0",
+        "U+2113,U+2C60-2C7F,U+A720-A7FF"
+      ],
+      ","
+    )
+  end
+
+  @doc "What the vendor task recorded for each face, read from the vendored file."
+  @spec manifest() :: map()
+  def manifest do
+    root() |> Path.join("SOURCES.json") |> File.read!() |> Jason.decode!()
+  end
+
+  @doc "About how many characters of prose a measure of ch holds in a face."
+  @spec prose_characters(number(), String.t()) :: pos_integer()
+  def prose_characters(measure, "mono"), do: round(measure)
+
+  def prose_characters(measure, role) when role in ["sans", "serif"] do
+    %{"zero" => zero, "sample_advance" => advance, "sample_characters" => characters} =
+      manifest()
+      |> Map.fetch!("faces")
+      |> Enum.find(&(&1["role"] == role))
+      |> Map.fetch!("advances")
+
+    round(measure * zero / (advance / characters))
+  end
+
+  @doc "The vendored licence file for a face, relative to root/0."
+  @spec licence_file(map()) :: String.t()
+  def licence_file(%{id: id, licence: licence}), do: "#{id}-#{Path.basename(licence)}"
+
+  @doc "The path a face's vendored licence is read from."
+  @spec licence_path(map()) :: Path.t()
+  def licence_path(face), do: Path.join(root(), licence_file(face))
+
+  @doc "The upstream a face is vendored from."
+  @spec repository_url(map()) :: String.t()
+  def repository_url(%{repository: repository}), do: "https://github.com/#{repository}"
+
+  @doc "What a role's face is for, in the words a notice states it in."
+  @spec role_name(map()) :: String.t()
+  def role_name(%{role: "sans"}), do: "interface face"
+  def role_name(%{role: "serif"}), do: "reading face"
+end

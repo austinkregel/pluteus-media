@@ -2,7 +2,7 @@
 
 **Specification 03**
 **Status:** Draft
-**Version:** 0.1
+**Version:** 0.5
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived Data)
 **Obsoletes:** nothing
 
@@ -62,13 +62,19 @@ A copy is an asset. There is no separate copy entity.
 | `digital_item` | The holding it realizes (exactly one) |
 | `roles` | One or more seed values, within the four classes (spec-01 §5.5) |
 | `location` | Where the bytes are, as a storage-layer reference |
+| name | A nomen (spec-01 §7), which spec-01 §6.1 requires of every asset. For an acquired asset it is the name the bytes arrived under — evidence of provenance that a location in primary storage does not preserve, since acquisition and normalization file the bytes anew |
 | `size` | Octets |
 | `digest` | Cryptographic content digest, per §5.1 |
 | `digest_algorithm` | The algorithm producing `digest`, per §5.1 |
 | `format` | Identified format, per §6 |
+| `essence` | Lossy, lossless, unknown, or not applicable, per [spec-04] §5.2. Only lossless is ever re-encoded |
 | `part_sequence` | Nullable; only for multi-part digital items (spec-01 §12.1) |
 | `verified_at` | Last successful verification, nullable |
 | `verification_interval` | How often this asset must be verified |
+
+`size`, `digest`, `digest_algorithm` and `format` are read from the bytes when the
+asset is recorded and MUST NOT be accepted from the caller. A digest supplied
+alongside the bytes is a claim about them; the record is of what was read.
 
 ### 3.3 Original and normalized-copy coupling
 
@@ -82,8 +88,17 @@ This coupling runs one way only. Deleting a normalized copy MUST NOT delete the
 acquired original, and MUST be permitted — a normalized copy is regenerable from
 the original by definition.
 
+Where a digital item is realized by parts (spec-01 §5.5), coupling is per part:
+an acquired part supports only the normalized copy of the same part.
+
 Where normalization was the identity, one asset carries both roles (spec-01 §5.5)
 and there is nothing to couple: the two rules describe the same row.
+
+An acquired original in a library root ([spec-04] §4.7) is coupled to its
+normalized copy in primary storage the same way. When the tool maintaining the
+root removes or replaces the original, the normalized copy is recycled with the
+original's asset, and a replacement is normalized afresh from its own bytes
+([spec-04] §4.9).
 
 ---
 
@@ -135,6 +150,10 @@ reconstructing it changes nothing.
 The rule therefore reduces to: *verify reversibility if and only if you are
 about to rely on it.*
 
+An acquired original in a library root is never discarded. It is not the
+deployment's to delete ([spec-04] §4.7), so the discard does not apply to it,
+and a recompression of it stays a normalized copy in primary storage.
+
 ### 4.4 Format selection
 
 spec-01 §13.6 makes transcoding on-demand and forbids pre-generation, which puts
@@ -184,12 +203,35 @@ know, which is the state that silently becomes data loss.
 
 An asset that has never been verified MUST be reported as unverified.
 
+Each library root carries a verification interval of its own ([spec-04] §4.7),
+which its assets take in place of the interval for their broad class. Verifying
+a root reads every byte in it over a network share, and the household sets how
+often that is worth doing separately from the storage the deployment owns.
+
+An asset adopted in a library root has been verified once already when it is
+placed. Adoption reads every byte of the file where it lies to take the digest
+the asset records ([spec-04] §4.8), and placement takes that digest only while
+the file still has the size and modification time it had when it was read. That
+read is the asset's first verification, recorded as one with the time adoption
+recorded the file, and its interval runs from then. Reading the file again at
+once would find only what adoption has just found, at the cost of reading the
+whole root a second time.
+
 ### 5.4 What detection does not do
 
 Detection does not repair. On a digest mismatch the implementation MUST record
 the finding and surface it; it MUST NOT overwrite, re-derive, or silently
 replace the asset. Recovery is a decision made against the backup copy
-(spec-01 §13.5) with a person in the loop.
+(spec-01 §13.5) with a person in the loop. For an asset in a library root it is
+made against whatever backs up the root (§7).
+
+In a library root, a file whose digest changed while its size and modification
+time did not is a mismatch: the bytes changed without anything writing the file,
+which is what corruption looks like. A file whose size or modification time
+changed was replaced by whatever maintains the root, and [spec-04] §4.9 acquires
+it anew rather than reporting damage. A tool that rewrites a file and then
+restores its modification time is indistinguishable from corruption, and the
+finding says the file may have been rewritten.
 
 Parity recovery sets remain OPTIONAL and secondary, per spec-01 §13.4. An N%
 recovery set recovers up to N% damage and covers neither whole-file loss, nor
@@ -215,12 +257,22 @@ corrupt one. Format risk is a separate concern from bit-level integrity and MUST
 be tracked separately.
 
 Every asset MUST carry an identified format, determined by inspecting the bytes
-rather than by trusting a filename extension.
+rather than by trusting a filename extension. A match on the extension alone is
+not an identification: such a file, and one no signature recognizes, is recorded
+as `UNKNOWN`, which keeps it visible in a report of holdings by format rather
+than filed under a format its bytes were never shown to have.
 
 Identification SHOULD resolve to a registry entry rather than a local string, so
 that risk assessments published against the registry apply. [PRONOM] is the
 established registry; DROID and Siegfried are the identification tools against
 it.
+
+Where PRONOM holds no byte signature for a format the household keeps, a
+deployment signature supplies one and the identifier is that signature's name
+([spec-04] §5.1). The rule above is unchanged by it: the bytes are still what
+decides, and a format PRONOM answers for still takes its PUID. What such an entry
+forgoes is the published risk assessment, so a format identified this way carries
+no decoder-support horizon and a report of holdings by format says so.
 
 Implementations SHOULD be able to report holdings by format, so that "what do we
 hold in formats losing decoder support" is answerable.
@@ -254,6 +306,13 @@ The catalog belongs in the first list and is easy to omit, because it is not a
 media file. It is also the only thing that makes the media files intelligible:
 restoring bytes without the catalog restores a directory of unnamed files.
 
+**Acquired originals in a library root** ([spec-04] §4.7) are backed up by
+whatever keeps the root — the household's NAS and its own backup — and not by the
+deployment, whose backup MUST NOT copy them. The catalog's records of them,
+including each asset's root and path, are part of the catalog and are backed up
+with it. A normalized master made from such an original is in primary storage
+and is backed up as any master is.
+
 ---
 
 ## 8. Deduplication
@@ -285,16 +344,99 @@ household may have deliberate reasons for both.
 ### 8.3 Resolution is a decision, not a rule
 
 Deduplication MUST produce candidate pairs for a person to resolve. It MUST NOT
-merge, delete, or re-point references automatically.
+merge, delete, or re-point references automatically, with one exception: an agent
+a source identifies and an agent known only by the name the files gave it,
+carrying exactly the same name, are one agent, and detection decides the pair
+*same agent* itself ([spec-05] §10). That decision is changed as any other is.
+
+A candidate is raised by one of §8.2's signals, by matching ([spec-05] §8.5), or
+by a member, who MAY propose a pair no signal found — two scans of one letter
+differ in every byte.
+
+A decision names the level at which the two are one:
+
+| Decision | Means | Resolution |
+| --- | --- | --- |
+| *same holding* | one digital item | move the assets under one digital item |
+| *same manifestation* | one manifestation | move the digital items and items under one manifestation |
+| *same expression* | one expression | move the manifestations under one expression |
+| *same work* | one work | move the expressions under one work |
+| *same agent* | one agent | move every reference to the other agent onto the one kept |
+| *distinct* | not the same | recorded, and not asked again |
+
+A candidate matching raises from a resemblance MAY instead propose an association
+between the two ([spec-05] §8.5) — that a photograph was taken in a place, where
+the evidence supports only somewhere coarser. Such a candidate carries the decision
+it proposes and is decided as proposed or as *distinct*, and as nothing else:
+
+| Decision | Means | Resolution |
+| --- | --- | --- |
+| *place of capture* | the work was made in the place | the association is written as the household's own, and the automatic place of capture it refines is withdrawn |
+
+Accepting one moves nothing and recycles nothing. It records what the household
+now asserts, which no later automatic answer overturns ([spec-05] §8.7).
+
+The vocabulary names a level because the decision is only ever about one. Two
+scans of a letter are the same expression and remain two manifestations; two
+pressings of a record are the same expression and two releases; two files of one
+encode are the same holding. Collapsing these into a single "duplicate" decision
+would force an implementation to guess which level a person meant, and a wrong
+guess destroys a relation rather than a value.
+
+Whichever level is chosen, the resolution moves children under the surviving res
+and recycles whichever of the emptied res are left holding nothing. It MUST NOT
+purge, and it MUST NOT delete an asset; assets are deleted only by the rules in
+§3.3. Because the emptied res are recycled, spec-01 §14.1's window makes the
+decision reversible for thirty days.
+
+The person deciding names which half of the pair survives, and the one thing the
+two become carries its name. Matching, deciding a pair it equated ([spec-05]
+§8.4), keeps the half whose identifier was minted first.
+
+A decision records what it moved, and changing it reverses exactly that — what it
+recycled is restored at its original identifiers and what it moved returns —
+before the new decision is carried out. A pair already decided is not decided a
+second time any other way. A pair matching proposed at a level of sameness MAY be
+decided at any level of sameness, or *distinct*: a person who knows matching's
+"same recording" is wrong may know the two are the same song.
+
+Children are every res one level below, so a manifestation's are its digital
+items and its items alike. Moving one kind and not the other would leave the res
+that was decided away still holding something, and therefore still live — two
+rows surviving a decision that says they are one.
+
+A pair of two agents (spec-01 §3.1) is decided *same agent* or *distinct* and at
+no other level, and a pair of an agent and a holding is not a pair. An agent has
+no children; what it holds is the references naming it, and *same agent* moves
+every one of them onto the agent kept: the credits, the works it is a creator
+of, the keys placement finds it by (spec-04 §6.4) — so a file carrying either
+agent's key arrives under the one kept — the associations it is either side of,
+what is written about it, and the stars and ratings given to it. Where a
+reference would become one the kept agent already has, the kept agent's stands
+and the other's is recorded and removed. The other agent's names are copied onto
+the one kept, so a name the files gave it still finds the agent, and the kept
+agent is shown by the name it was shown by. The other agent, holding nothing, is
+recycled, and the decision is reversed as every other is.
+
+*same agent* is refused, before anything moves, for two agents each carrying an
+identifier in a scheme the matching registry gives an agent once whose values
+differ, since that source names them as two; for a person and a collective
+agent; for keeping an agent known only as an artist over one known to be a
+person or a collective agent, since a kind is narrowed and never widened; and
+for recycling an agent that is a principal's person, a matching source
+([spec-05] §3.1), or the household.
 
 This follows spec-01 §7.5's pattern, where an automatic match and a human
 correction are separate rows and the correction wins by preference rather than by
 overwriting. A resolved duplicate decision MUST NOT be overturned by a later
 automatic detection run.
 
-Where the household confirms two digital items are the same holding, the
-resolution is a catalog operation — merging holdings under one manifestation —
-and not the deletion of an asset. Assets are deleted only by the rules in §3.3.
+Where the household decides two holdings are manifestations of one expression —
+a second scan of a letter already catalogued — the resolution moves the second's
+manifestation under the first's expression, and recycles whichever of the work
+and expression the second was placed under are left holding nothing. That is the
+*same expression* row above, worked through; every other row behaves the same way
+at its own level.
 
 ### 8.4 Across media types
 
@@ -329,8 +471,31 @@ than building one per media type.
 10. Derived assets and derived annotations are excluded from backup; the catalog
     is included.
 11. Two byte-identical assets of one digital item are not reported as duplicates.
-12. Deduplication produces candidates and never merges automatically; a resolved
-    decision survives a subsequent detection run.
+12. Deduplication produces candidates and never merges automatically, save the
+    two agents of one name [spec-05] §10 makes one; a resolved decision survives
+    a subsequent detection run.
+13. A decision names one of *same holding*, *same manifestation*, *same
+    expression*, *same work*, *same agent* or *distinct*, and resolving it moves children under
+    the surviving res, recycles only what is left holding nothing, purges
+    nothing, and deletes no asset.
+14. A pair decided *distinct* is not raised again, by a detection run or by
+    matching.
+15. A pair of agents decided *same agent* leaves no reference naming the other
+    agent, keeps a file carrying either agent's key arriving under the one kept,
+    and is reversed exactly; each of its refusals is refused before anything
+    moves.
+16. An acquired original in a library root is never deleted, discarded or
+    rewritten by the deployment; its normalized copy is recycled when the tool
+    maintaining the root removes or replaces it.
+17. An asset in a library root is verified on its root's interval.
+18. In a library root, a file whose digest changed while its size and
+    modification time did not is recorded as a mismatch; one whose size or
+    modification time changed is not.
+19. The deployment's backup excludes acquired originals in a library root and
+    includes the catalog's records of them.
+20. An asset adopted in a library root is placed with a verification recorded at
+    the time adoption read it, and is not reported unverified until its root's
+    interval has passed from then.
 
 ---
 
@@ -345,6 +510,12 @@ That control is only real if the backup is not writable by the same credentials
 that reach primary storage; an application that can silently rewrite its own
 backups has a copy, not a backup.
 
+A library root is writable by the tools that maintain it and MUST NOT be
+writable by the deployment's credentials, for a related reason: what the
+household keeps outside the deployment is not the deployment's to damage, and a
+defect in the deployment that could write there would reach the library every
+other tool the household runs depends on.
+
 ---
 
 ## 11. References
@@ -357,6 +528,12 @@ backups has a copy, not a backup.
 
 ### 11.2 Informative
 
+- **[spec-04]** *Ingest and Normalization*, this system. §5.2 decides the
+  `essence` value §3.2 requires an asset to record, from the codec and format
+  registry spec-01 §17 holds; §7 is when normalization runs over the bytes §4
+  governs.
+- **[spec-05]** *Metadata Acquisition and Matching*, this system. §8.4 equates
+  res through §8.3's vocabulary and raises §8.5's candidates into it.
 - **[PRONOM]** The National Archives (UK) format registry.
 - **[JPEG-XL]** ISO/IEC 18181.
 - **[PREMIS]** Library of Congress, *PREMIS Data Dictionary for Preservation

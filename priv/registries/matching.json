@@ -1,0 +1,257 @@
+{
+  "levels": {
+    "known": [
+      "work",
+      "aggregating_work",
+      "serial_work",
+      "expression",
+      "release_manifestation",
+      "medium_manifestation",
+      "track_manifestation",
+      "manifestation",
+      "agent",
+      "place",
+      "any"
+    ]
+  },
+
+  "schemes": {
+    "musicbrainz_work": { "level": "work", "several": false, "syntax": "uuid" },
+    "musicbrainz_release_group": { "level": "aggregating_work", "several": false, "syntax": "uuid" },
+    "musicbrainz_recording": { "level": "expression", "several": false, "syntax": "uuid" },
+    "musicbrainz_release": { "level": "release_manifestation", "several": false, "syntax": "uuid" },
+    "musicbrainz_disc": {
+      "level": "medium_manifestation",
+      "several": false,
+      "syntax": "discid"
+    },
+    "musicbrainz_track": { "level": "track_manifestation", "several": false, "syntax": "uuid" },
+    "musicbrainz_artist": { "level": "agent", "several": false, "syntax": "uuid", "issued_by": "MusicBrainz" },
+    "isrc": {
+      "level": "expression",
+      "several": true,
+      "syntax": "isrc"
+    },
+    "iswc": { "level": "work", "several": false, "check": "mod10" },
+    "discogs_master": { "level": "aggregating_work", "several": false },
+    "discogs_release": { "level": "release_manifestation", "several": false },
+    "discogs_artist": { "level": "agent", "several": false, "issued_by": "Discogs" },
+    "wikidata": { "level": "any", "several": false },
+    "openlibrary_work": { "level": "work", "several": false },
+    "openlibrary_edition": { "level": "manifestation", "several": false },
+    "isbn": {
+      "level": "manifestation",
+      "several": false,
+      "check": "isbn"
+    },
+    "geonames": { "level": "place", "several": false },
+    "imdb_title": {
+      "level": "work",
+      "several": false,
+      "syntax": "tconst",
+      "levels_by_title_type": {
+        "tvSeries": "serial_work",
+        "tvMiniSeries": "serial_work",
+        "tvEpisode": "work",
+        "tvPilot": "work",
+        "tvMovie": "work",
+        "tvSpecial": "work",
+        "tvShort": "work",
+        "movie": "work",
+        "short": "work",
+        "video": "work",
+        "videoGame": "work"
+      }
+    },
+    "imdb_name": { "level": "agent", "several": false, "issued_by": "IMDb" },
+    "gcd_series": { "level": "serial_work", "several": false },
+    "gcd_issue": { "level": "manifestation", "several": false },
+    "no_intro_entry": { "level": "manifestation", "several": false },
+    "redump_entry": { "level": "manifestation", "several": false }
+  },
+
+  "corpora": {
+    "musicbrainz": {
+      "name": "MusicBrainz",
+      "answers": [
+        "musicbrainz_work",
+        "musicbrainz_release_group",
+        "musicbrainz_recording",
+        "musicbrainz_release",
+        "musicbrainz_disc",
+        "musicbrainz_track",
+        "isrc"
+      ],
+      "terms": "Core data CC0 · cover art, edit, editor, derived and statistics dumps and replication packets CC BY-NC-SA 3.0, not held",
+      "attribution": {
+        "what": "Recordings, tracks, releases, release groups, works and disc IDs",
+        "link": "https://musicbrainz.org/",
+        "licence": "CC0 1.0 Universal",
+        "licence_link": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "acquisition": "fetched",
+      "advances": true,
+      "fetch": {
+        "from": "https://data.metabrainz.org/pub/musicbrainz/data/fullexport/",
+        "files": ["mbdump.tar.bz2"],
+        "pointer": "LATEST",
+        "verified_by": "sha256",
+        "checksums": "SHA256SUMS",
+        "stated_by": "pointer",
+        "every_months": 1
+      },
+      "keys": {
+        "tags": {
+          "musicbrainz_recording": ["musicbrainz_trackid", "musicbrainz track id"],
+          "musicbrainz_track": ["musicbrainz_releasetrackid", "musicbrainz release track id"],
+          "musicbrainz_release": ["musicbrainz_albumid", "musicbrainz album id"],
+          "musicbrainz_release_group": ["musicbrainz_releasegroupid", "musicbrainz release group id"],
+          "musicbrainz_work": ["musicbrainz_workid", "musicbrainz work id"],
+          "musicbrainz_disc": ["musicbrainz_discid", "musicbrainz disc id"],
+          "isrc": ["isrc", "tsrc"]
+        },
+        "id3": {
+          "ufid_owner": "http://musicbrainz.org",
+          "ufid_scheme": "musicbrainz_recording",
+          "text": { "TSRC": "isrc" }
+        },
+        "disc": {
+          "sample_rate": 44100,
+          "channels": 2,
+          "codecs": ["flac", "alac", "wavpack", "ape", "tta", "pcm_s16le", "pcm_s16be"]
+        }
+      },
+      "dump": {
+        "schema_sequence": 31,
+        "tables": [
+          "recording",
+          "recording_gid_redirect",
+          "track",
+          "track_gid_redirect",
+          "medium",
+          "medium_cdtoc",
+          "cdtoc",
+          "release",
+          "release_gid_redirect",
+          "release_group",
+          "release_group_gid_redirect",
+          "work",
+          "work_gid_redirect",
+          "isrc"
+        ]
+      }
+    },
+    "wikidata": {
+      "answers": ["wikidata"],
+      "terms": "Structured data CC0",
+      "acquisition": "fetched",
+      "extract": true,
+      "advances": true
+    },
+    "open_library": {
+      "name": "Open Library",
+      "answers": ["openlibrary_work", "openlibrary_edition", "isbn"],
+      "terms": "No new rights asserted by the Internet Archive · some contributions carry rights of their own",
+      "attribution": {
+        "what": "Editions and works, by ISBN",
+        "link": "https://openlibrary.org/",
+        "licence": "No new rights asserted by the Internet Archive",
+        "licence_link": "https://openlibrary.org/developers/licensing"
+      },
+      "acquisition": "fetched",
+      "advances": true,
+      "fetch": {
+        "from": "https://archive.org/download/",
+        "files": ["ol_dump_editions_{stated_on}.txt.gz", "ol_dump_redirects_{stated_on}.txt.gz"],
+        "verified_by": "files_xml",
+        "checksums": "ol_dump_{stated_on}_files.xml",
+        "stated_by": "redirect",
+        "redirect": "https://openlibrary.org/data/ol_dump_editions_latest.txt.gz",
+        "every_months": 1
+      },
+      "keys": {
+        "formats": ["fmt/483"],
+        "companions": ["metadata.opf"],
+        "schemes": ["isbn"],
+        "identifier_types": { "onix:codelist5": ["15"] },
+        "prefixes": ["urn:isbn:", "isbn:"],
+        "bare_prefixes": ["978", "979"]
+      }
+    },
+    "geonames": {
+      "name": "GeoNames",
+      "answers": ["geonames"],
+      "terms": "CC BY 4.0 · attribution required",
+      "attribution": {
+        "what": "Places, divisions and countries",
+        "link": "https://www.geonames.org/",
+        "licence": "Creative Commons Attribution 4.0 International",
+        "licence_link": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "acquisition": "fetched",
+      "advances": true,
+      "fetch": {
+        "from": "https://download.geonames.org/export/dump/",
+        "files": ["allCountries.zip", "admin1CodesASCII.txt", "admin2Codes.txt", "countryInfo.txt"],
+        "verified_by": "size",
+        "stated_by": "last_modified",
+        "every_months": 1
+      },
+      "reverse_geocoding": {
+        "answering_codes": ["PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLA5", "PPLC", "PPLG", "PPLF", "PPLL", "PPLR", "PPLS", "STLMT"],
+        "locality_accuracy_metres": 100,
+        "locality_within_metres": 5000,
+        "agreeing_places": 5,
+        "nearby_within_metres": 50000
+      }
+    },
+    "imdb": {
+      "name": "IMDb",
+      "answers": ["imdb_title"],
+      "terms": "Personal and non-commercial use only · source acknowledged with the publisher's statement",
+      "attribution": {
+        "what": "Series and episodes",
+        "link": "https://www.imdb.com/",
+        "licence": "Personal and non-commercial use",
+        "licence_link": "https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX",
+        "statement": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
+      },
+      "acquisition": "fetched",
+      "advances": true,
+      "fetch": {
+        "from": "https://datasets.imdbws.com/",
+        "files": ["title.basics.tsv.gz", "title.episode.tsv.gz"],
+        "verified_by": "etag",
+        "part_size": 8388608,
+        "stated_by": "header",
+        "header": "x-amz-meta-run-date",
+        "every_months": 1
+      },
+      "keys": {
+        "match_file_series": "imdbid"
+      }
+    },
+    "grand_comics_database": {
+      "answers": ["gcd_series", "gcd_issue"],
+      "terms": "CC BY-SA 4.0 · attribution required · redistribution under the same licence",
+      "acquisition": "dropped",
+      "advances": true
+    },
+    "no_intro": {
+      "answers": ["no_intro_entry"],
+      "terms": "Per project",
+      "acquisition": "dropped",
+      "advances": true
+    },
+    "redump": {
+      "answers": ["redump_entry"],
+      "terms": "Per project",
+      "acquisition": "dropped",
+      "advances": true
+    }
+  },
+
+  "rank_order": {
+    "order": ["member", "companion", "embedded_tags", "corpus", "provider"]
+  }
+}

@@ -1,0 +1,17 @@
+<main class="mx-auto max-w-measure px-4 py-16 sm:px-6">
+  <.header>First Administrator</.header>
+
+  <.form for={%{}} id="onboarding-form" action={~p"/onboarding"} method="post">
+    <.input
+      type="password"
+      id="secret"
+      name="secret"
+      value=""
+      label="One-time secret from the console"
+      errors={@errors}
+      autocomplete="off"
+      required
+    />
+    <.button id="onboarding-claim" type="submit" variant="primary">Become Administrator</.button>
+  </.form>
+</main>

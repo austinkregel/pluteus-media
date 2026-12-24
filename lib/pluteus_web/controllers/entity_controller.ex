@@ -1,0 +1,146 @@
+defmodule PluteusWeb.EntityController do
+  @moduledoc "Serves a res kind's collection and each res, answering for its lifecycle state."
+
+  use PluteusWeb, :controller
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Pluteus.Catalog.DeepLink
+  alias Pluteus.Catalog.Res
+  alias Pluteus.Lifecycle
+  alias Pluteus.Lifecycle.RecycledRes
+  alias Pluteus.Lifecycle.Tombstone
+  alias Pluteus.Repo
+  alias Pluteus.Representation
+  alias PluteusWeb.Native
+  alias PluteusWeb.Problem
+
+  def index(conn, _params) do
+    kind = conn.assigns.kind
+
+    case Native.page(conn) do
+      {:ok, limit, after_id} ->
+        res = live_page(kind, limit + 1, after_id)
+        {shown, more} = Enum.split(res, limit)
+        profile = Native.profile(conn)
+
+        json(conn, %{
+          "items" => Representation.of_many(shown, profile),
+          "after" => if(more == [], do: nil, else: List.last(shown).id)
+        })
+
+      {:error, detail} ->
+        Native.invalid(conn, detail)
+    end
+  end
+
+  defp live_page(kind, limit, after_id) do
+    query =
+      from r in Res,
+        where: r.kind == ^kind,
+        where: r.id not in subquery(from b in RecycledRes, select: b.res_id),
+        where: r.id not in subquery(from t in Tombstone, select: t.res_id),
+        order_by: r.id,
+        limit: ^limit
+
+    query = if after_id, do: from(r in query, where: r.id > ^after_id), else: query
+    Repo.all(query)
+  end
+
+  def show(conn, %{"id" => id}) do
+    kind = conn.assigns.kind
+
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         {:ok, selector} <- selector(kind, conn.query_params) do
+      respond(conn, kind, Lifecycle.state(uuid), selector)
+    else
+      :error ->
+        Native.not_found(conn)
+
+      {:invalid, reason} ->
+        Native.invalid(conn, "the deep link's selector is refused: #{inspect(reason)}")
+    end
+  end
+
+  defp selector(kind, params) do
+    case DeepLink.read(kind, params) do
+      :none -> {:ok, nil}
+      {:ok, selector} -> {:ok, selector}
+      {:error, reason} -> {:invalid, reason}
+    end
+  end
+
+  def delete(conn, %{"id" => id}) do
+    kind = conn.assigns.kind
+
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         {:live, %Res{kind: ^kind}} <- Lifecycle.state(uuid) do
+      Native.write(
+        conn,
+        fn -> Lifecycle.recycle(uuid, conn.assigns.principal.id) end,
+        fn conn, recycling ->
+          json(conn, %{
+            "recycling" => recycling.id,
+            "restorable_until" => recycling.purge_after,
+            "contents" => Lifecycle.contents(recycling.id)
+          })
+        end
+      )
+    else
+      :error -> Native.not_found(conn)
+      state -> respond(conn, kind, state)
+    end
+  end
+
+  defp respond(conn, kind, state), do: respond(conn, kind, state, nil)
+
+  defp respond(conn, kind, {:live, %{kind: kind} = res}, nil) do
+    if interface?(conn, kind),
+      do: conn,
+      else: json(conn, Representation.of(res, Native.profile(conn)))
+  end
+
+  defp respond(conn, kind, {:live, %{kind: kind} = res}, selector) do
+    address = address(kind, res, selector)
+
+    if interface?(conn, kind),
+      do: conn,
+      else: json(conn, Map.put(Representation.of(res, Native.profile(conn)), "address", address))
+  end
+
+  defp respond(conn, kind, {:recycled, %{kind: kind}, recycling}, _selector) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> Problem.send(410, %{
+      type: Problem.type("recycled"),
+      title: "Recycled",
+      detail: "In the recycle bin and restorable until the window closes.",
+      restorable_until: DateTime.to_iso8601(recycling.purge_after)
+    })
+  end
+
+  defp respond(conn, kind, {:purged, %{kind: kind}, tombstone}, _selector) do
+    conn
+    |> delete_resp_header("cache-control")
+    |> Problem.send(410, %{
+      type: Problem.type("purged"),
+      title: "Purged",
+      detail: "Permanently removed. The identifier will not be reused.",
+      purged_at: DateTime.to_iso8601(tombstone.purged_at)
+    })
+  end
+
+  defp respond(conn, _kind, _state, _selector), do: Native.not_found(conn)
+
+  defp interface?(conn, kind), do: conn.assigns.interface? and Native.negotiates?(kind)
+
+  defp address(kind, res, selector) do
+    fields =
+      Map.new(Map.delete(selector, :selector_type), fn {key, value} -> {to_string(key), value} end)
+
+    Map.merge(fields, %{
+      "type" => to_string(selector.selector_type),
+      "link" => "/#{Native.paths()[kind]}/#{res.id}?#{DeepLink.query(selector)}"
+    })
+  end
+end

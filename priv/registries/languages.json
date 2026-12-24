@@ -1,0 +1,3427 @@
+{
+  "source": "https://www.loc.gov/standards/iso639-2/ISO-639-2_utf-8.txt",
+  "languages": [
+    {
+      "tag": "aa",
+      "codes": [
+        "aar"
+      ],
+      "name": "Afar"
+    },
+    {
+      "tag": "ab",
+      "codes": [
+        "abk"
+      ],
+      "name": "Abkhazian"
+    },
+    {
+      "tag": "ace",
+      "codes": [
+        "ace"
+      ],
+      "name": "Achinese"
+    },
+    {
+      "tag": "ach",
+      "codes": [
+        "ach"
+      ],
+      "name": "Acoli"
+    },
+    {
+      "tag": "ada",
+      "codes": [
+        "ada"
+      ],
+      "name": "Adangme"
+    },
+    {
+      "tag": "ady",
+      "codes": [
+        "ady"
+      ],
+      "name": "Adyghe"
+    },
+    {
+      "tag": "afa",
+      "codes": [
+        "afa"
+      ],
+      "name": "Afro-Asiatic languages"
+    },
+    {
+      "tag": "afh",
+      "codes": [
+        "afh"
+      ],
+      "name": "Afrihili"
+    },
+    {
+      "tag": "af",
+      "codes": [
+        "afr"
+      ],
+      "name": "Afrikaans"
+    },
+    {
+      "tag": "ain",
+      "codes": [
+        "ain"
+      ],
+      "name": "Ainu"
+    },
+    {
+      "tag": "ak",
+      "codes": [
+        "aka"
+      ],
+      "name": "Akan"
+    },
+    {
+      "tag": "akk",
+      "codes": [
+        "akk"
+      ],
+      "name": "Akkadian"
+    },
+    {
+      "tag": "sq",
+      "codes": [
+        "alb",
+        "sqi"
+      ],
+      "name": "Albanian"
+    },
+    {
+      "tag": "ale",
+      "codes": [
+        "ale"
+      ],
+      "name": "Aleut"
+    },
+    {
+      "tag": "alg",
+      "codes": [
+        "alg"
+      ],
+      "name": "Algonquian languages"
+    },
+    {
+      "tag": "alt",
+      "codes": [
+        "alt"
+      ],
+      "name": "Southern Altai"
+    },
+    {
+      "tag": "am",
+      "codes": [
+        "amh"
+      ],
+      "name": "Amharic"
+    },
+    {
+      "tag": "ang",
+      "codes": [
+        "ang"
+      ],
+      "name": "English, Old (ca.450-1100)"
+    },
+    {
+      "tag": "anp",
+      "codes": [
+        "anp"
+      ],
+      "name": "Angika"
+    },
+    {
+      "tag": "apa",
+      "codes": [
+        "apa"
+      ],
+      "name": "Apache languages"
+    },
+    {
+      "tag": "ar",
+      "codes": [
+        "ara"
+      ],
+      "name": "Arabic"
+    },
+    {
+      "tag": "arc",
+      "codes": [
+        "arc"
+      ],
+      "name": "Official Aramaic (700-300 BCE)"
+    },
+    {
+      "tag": "an",
+      "codes": [
+        "arg"
+      ],
+      "name": "Aragonese"
+    },
+    {
+      "tag": "hy",
+      "codes": [
+        "arm",
+        "hye"
+      ],
+      "name": "Armenian"
+    },
+    {
+      "tag": "arn",
+      "codes": [
+        "arn"
+      ],
+      "name": "Mapudungun"
+    },
+    {
+      "tag": "arp",
+      "codes": [
+        "arp"
+      ],
+      "name": "Arapaho"
+    },
+    {
+      "tag": "art",
+      "codes": [
+        "art"
+      ],
+      "name": "Artificial languages"
+    },
+    {
+      "tag": "arw",
+      "codes": [
+        "arw"
+      ],
+      "name": "Arawak"
+    },
+    {
+      "tag": "as",
+      "codes": [
+        "asm"
+      ],
+      "name": "Assamese"
+    },
+    {
+      "tag": "ast",
+      "codes": [
+        "ast"
+      ],
+      "name": "Asturian"
+    },
+    {
+      "tag": "ath",
+      "codes": [
+        "ath"
+      ],
+      "name": "Athapascan languages"
+    },
+    {
+      "tag": "aus",
+      "codes": [
+        "aus"
+      ],
+      "name": "Australian languages"
+    },
+    {
+      "tag": "av",
+      "codes": [
+        "ava"
+      ],
+      "name": "Avaric"
+    },
+    {
+      "tag": "ae",
+      "codes": [
+        "ave"
+      ],
+      "name": "Avestan"
+    },
+    {
+      "tag": "awa",
+      "codes": [
+        "awa"
+      ],
+      "name": "Awadhi"
+    },
+    {
+      "tag": "ay",
+      "codes": [
+        "aym"
+      ],
+      "name": "Aymara"
+    },
+    {
+      "tag": "az",
+      "codes": [
+        "aze"
+      ],
+      "name": "Azerbaijani"
+    },
+    {
+      "tag": "bad",
+      "codes": [
+        "bad"
+      ],
+      "name": "Banda languages"
+    },
+    {
+      "tag": "bai",
+      "codes": [
+        "bai"
+      ],
+      "name": "Bamileke languages"
+    },
+    {
+      "tag": "ba",
+      "codes": [
+        "bak"
+      ],
+      "name": "Bashkir"
+    },
+    {
+      "tag": "bal",
+      "codes": [
+        "bal"
+      ],
+      "name": "Baluchi"
+    },
+    {
+      "tag": "bm",
+      "codes": [
+        "bam"
+      ],
+      "name": "Bambara"
+    },
+    {
+      "tag": "ban",
+      "codes": [
+        "ban"
+      ],
+      "name": "Balinese"
+    },
+    {
+      "tag": "eu",
+      "codes": [
+        "baq",
+        "eus"
+      ],
+      "name": "Basque"
+    },
+    {
+      "tag": "bas",
+      "codes": [
+        "bas"
+      ],
+      "name": "Basa"
+    },
+    {
+      "tag": "bat",
+      "codes": [
+        "bat"
+      ],
+      "name": "Baltic languages"
+    },
+    {
+      "tag": "bej",
+      "codes": [
+        "bej"
+      ],
+      "name": "Beja"
+    },
+    {
+      "tag": "be",
+      "codes": [
+        "bel"
+      ],
+      "name": "Belarusian"
+    },
+    {
+      "tag": "bem",
+      "codes": [
+        "bem"
+      ],
+      "name": "Bemba"
+    },
+    {
+      "tag": "bn",
+      "codes": [
+        "ben"
+      ],
+      "name": "Bengali"
+    },
+    {
+      "tag": "ber",
+      "codes": [
+        "ber"
+      ],
+      "name": "Berber languages"
+    },
+    {
+      "tag": "bho",
+      "codes": [
+        "bho"
+      ],
+      "name": "Bhojpuri"
+    },
+    {
+      "tag": "bih",
+      "codes": [
+        "bih"
+      ],
+      "name": "Bihari languages"
+    },
+    {
+      "tag": "bik",
+      "codes": [
+        "bik"
+      ],
+      "name": "Bikol"
+    },
+    {
+      "tag": "bin",
+      "codes": [
+        "bin"
+      ],
+      "name": "Bini"
+    },
+    {
+      "tag": "bi",
+      "codes": [
+        "bis"
+      ],
+      "name": "Bislama"
+    },
+    {
+      "tag": "bla",
+      "codes": [
+        "bla"
+      ],
+      "name": "Siksika"
+    },
+    {
+      "tag": "bnt",
+      "codes": [
+        "bnt"
+      ],
+      "name": "Bantu languages"
+    },
+    {
+      "tag": "bs",
+      "codes": [
+        "bos"
+      ],
+      "name": "Bosnian"
+    },
+    {
+      "tag": "bra",
+      "codes": [
+        "bra"
+      ],
+      "name": "Braj"
+    },
+    {
+      "tag": "br",
+      "codes": [
+        "bre"
+      ],
+      "name": "Breton"
+    },
+    {
+      "tag": "btk",
+      "codes": [
+        "btk"
+      ],
+      "name": "Batak languages"
+    },
+    {
+      "tag": "bua",
+      "codes": [
+        "bua"
+      ],
+      "name": "Buriat"
+    },
+    {
+      "tag": "bug",
+      "codes": [
+        "bug"
+      ],
+      "name": "Buginese"
+    },
+    {
+      "tag": "bg",
+      "codes": [
+        "bul"
+      ],
+      "name": "Bulgarian"
+    },
+    {
+      "tag": "my",
+      "codes": [
+        "bur",
+        "mya"
+      ],
+      "name": "Burmese"
+    },
+    {
+      "tag": "byn",
+      "codes": [
+        "byn"
+      ],
+      "name": "Blin"
+    },
+    {
+      "tag": "cad",
+      "codes": [
+        "cad"
+      ],
+      "name": "Caddo"
+    },
+    {
+      "tag": "cai",
+      "codes": [
+        "cai"
+      ],
+      "name": "Central American Indian languages"
+    },
+    {
+      "tag": "car",
+      "codes": [
+        "car"
+      ],
+      "name": "Galibi Carib"
+    },
+    {
+      "tag": "ca",
+      "codes": [
+        "cat"
+      ],
+      "name": "Catalan"
+    },
+    {
+      "tag": "cau",
+      "codes": [
+        "cau"
+      ],
+      "name": "Caucasian languages"
+    },
+    {
+      "tag": "ceb",
+      "codes": [
+        "ceb"
+      ],
+      "name": "Cebuano"
+    },
+    {
+      "tag": "cel",
+      "codes": [
+        "cel"
+      ],
+      "name": "Celtic languages"
+    },
+    {
+      "tag": "ch",
+      "codes": [
+        "cha"
+      ],
+      "name": "Chamorro"
+    },
+    {
+      "tag": "chb",
+      "codes": [
+        "chb"
+      ],
+      "name": "Chibcha"
+    },
+    {
+      "tag": "ce",
+      "codes": [
+        "che"
+      ],
+      "name": "Chechen"
+    },
+    {
+      "tag": "chg",
+      "codes": [
+        "chg"
+      ],
+      "name": "Chagatai"
+    },
+    {
+      "tag": "zh",
+      "codes": [
+        "chi",
+        "zho"
+      ],
+      "name": "Chinese"
+    },
+    {
+      "tag": "chk",
+      "codes": [
+        "chk"
+      ],
+      "name": "Chuukese"
+    },
+    {
+      "tag": "chm",
+      "codes": [
+        "chm"
+      ],
+      "name": "Mari"
+    },
+    {
+      "tag": "chn",
+      "codes": [
+        "chn"
+      ],
+      "name": "Chinook jargon"
+    },
+    {
+      "tag": "cho",
+      "codes": [
+        "cho"
+      ],
+      "name": "Choctaw"
+    },
+    {
+      "tag": "chp",
+      "codes": [
+        "chp"
+      ],
+      "name": "Chipewyan"
+    },
+    {
+      "tag": "chr",
+      "codes": [
+        "chr"
+      ],
+      "name": "Cherokee"
+    },
+    {
+      "tag": "cu",
+      "codes": [
+        "chu"
+      ],
+      "name": "Church Slavic"
+    },
+    {
+      "tag": "cv",
+      "codes": [
+        "chv"
+      ],
+      "name": "Chuvash"
+    },
+    {
+      "tag": "chy",
+      "codes": [
+        "chy"
+      ],
+      "name": "Cheyenne"
+    },
+    {
+      "tag": "cmc",
+      "codes": [
+        "cmc"
+      ],
+      "name": "Chamic languages"
+    },
+    {
+      "tag": "cnr",
+      "codes": [
+        "cnr"
+      ],
+      "name": "Montenegrin"
+    },
+    {
+      "tag": "cop",
+      "codes": [
+        "cop"
+      ],
+      "name": "Coptic"
+    },
+    {
+      "tag": "kw",
+      "codes": [
+        "cor"
+      ],
+      "name": "Cornish"
+    },
+    {
+      "tag": "co",
+      "codes": [
+        "cos"
+      ],
+      "name": "Corsican"
+    },
+    {
+      "tag": "cpe",
+      "codes": [
+        "cpe"
+      ],
+      "name": "Creoles and pidgins, English based"
+    },
+    {
+      "tag": "cpf",
+      "codes": [
+        "cpf"
+      ],
+      "name": "Creoles and pidgins, French-based"
+    },
+    {
+      "tag": "cpp",
+      "codes": [
+        "cpp"
+      ],
+      "name": "Creoles and pidgins, Portuguese-based"
+    },
+    {
+      "tag": "cr",
+      "codes": [
+        "cre"
+      ],
+      "name": "Cree"
+    },
+    {
+      "tag": "crh",
+      "codes": [
+        "crh"
+      ],
+      "name": "Crimean Tatar"
+    },
+    {
+      "tag": "crp",
+      "codes": [
+        "crp"
+      ],
+      "name": "Creoles and pidgins"
+    },
+    {
+      "tag": "csb",
+      "codes": [
+        "csb"
+      ],
+      "name": "Kashubian"
+    },
+    {
+      "tag": "cus",
+      "codes": [
+        "cus"
+      ],
+      "name": "Cushitic languages"
+    },
+    {
+      "tag": "cs",
+      "codes": [
+        "cze",
+        "ces"
+      ],
+      "name": "Czech"
+    },
+    {
+      "tag": "dak",
+      "codes": [
+        "dak"
+      ],
+      "name": "Dakota"
+    },
+    {
+      "tag": "da",
+      "codes": [
+        "dan"
+      ],
+      "name": "Danish"
+    },
+    {
+      "tag": "dar",
+      "codes": [
+        "dar"
+      ],
+      "name": "Dargwa"
+    },
+    {
+      "tag": "day",
+      "codes": [
+        "day"
+      ],
+      "name": "Land Dayak languages"
+    },
+    {
+      "tag": "del",
+      "codes": [
+        "del"
+      ],
+      "name": "Delaware"
+    },
+    {
+      "tag": "den",
+      "codes": [
+        "den"
+      ],
+      "name": "Slave (Athapascan)"
+    },
+    {
+      "tag": "dgr",
+      "codes": [
+        "dgr"
+      ],
+      "name": "Tlicho"
+    },
+    {
+      "tag": "din",
+      "codes": [
+        "din"
+      ],
+      "name": "Dinka"
+    },
+    {
+      "tag": "dv",
+      "codes": [
+        "div"
+      ],
+      "name": "Divehi"
+    },
+    {
+      "tag": "doi",
+      "codes": [
+        "doi"
+      ],
+      "name": "Dogri"
+    },
+    {
+      "tag": "dra",
+      "codes": [
+        "dra"
+      ],
+      "name": "Dravidian languages"
+    },
+    {
+      "tag": "dsb",
+      "codes": [
+        "dsb"
+      ],
+      "name": "Lower Sorbian"
+    },
+    {
+      "tag": "dua",
+      "codes": [
+        "dua"
+      ],
+      "name": "Duala"
+    },
+    {
+      "tag": "dum",
+      "codes": [
+        "dum"
+      ],
+      "name": "Dutch, Middle (ca.1050-1350)"
+    },
+    {
+      "tag": "nl",
+      "codes": [
+        "dut",
+        "nld"
+      ],
+      "name": "Dutch"
+    },
+    {
+      "tag": "dyu",
+      "codes": [
+        "dyu"
+      ],
+      "name": "Dyula"
+    },
+    {
+      "tag": "dz",
+      "codes": [
+        "dzo"
+      ],
+      "name": "Dzongkha"
+    },
+    {
+      "tag": "efi",
+      "codes": [
+        "efi"
+      ],
+      "name": "Efik"
+    },
+    {
+      "tag": "egy",
+      "codes": [
+        "egy"
+      ],
+      "name": "Egyptian (Ancient)"
+    },
+    {
+      "tag": "eka",
+      "codes": [
+        "eka"
+      ],
+      "name": "Ekajuk"
+    },
+    {
+      "tag": "elx",
+      "codes": [
+        "elx"
+      ],
+      "name": "Elamite"
+    },
+    {
+      "tag": "en",
+      "codes": [
+        "eng"
+      ],
+      "name": "English"
+    },
+    {
+      "tag": "enm",
+      "codes": [
+        "enm"
+      ],
+      "name": "English, Middle (1100-1500)"
+    },
+    {
+      "tag": "eo",
+      "codes": [
+        "epo"
+      ],
+      "name": "Esperanto"
+    },
+    {
+      "tag": "et",
+      "codes": [
+        "est"
+      ],
+      "name": "Estonian"
+    },
+    {
+      "tag": "ee",
+      "codes": [
+        "ewe"
+      ],
+      "name": "Ewe"
+    },
+    {
+      "tag": "ewo",
+      "codes": [
+        "ewo"
+      ],
+      "name": "Ewondo"
+    },
+    {
+      "tag": "fan",
+      "codes": [
+        "fan"
+      ],
+      "name": "Fang"
+    },
+    {
+      "tag": "fo",
+      "codes": [
+        "fao"
+      ],
+      "name": "Faroese"
+    },
+    {
+      "tag": "fat",
+      "codes": [
+        "fat"
+      ],
+      "name": "Fanti"
+    },
+    {
+      "tag": "fj",
+      "codes": [
+        "fij"
+      ],
+      "name": "Fijian"
+    },
+    {
+      "tag": "fil",
+      "codes": [
+        "fil"
+      ],
+      "name": "Filipino"
+    },
+    {
+      "tag": "fi",
+      "codes": [
+        "fin"
+      ],
+      "name": "Finnish"
+    },
+    {
+      "tag": "fiu",
+      "codes": [
+        "fiu"
+      ],
+      "name": "Finno-Ugrian languages"
+    },
+    {
+      "tag": "fon",
+      "codes": [
+        "fon"
+      ],
+      "name": "Fon"
+    },
+    {
+      "tag": "fr",
+      "codes": [
+        "fre",
+        "fra"
+      ],
+      "name": "French"
+    },
+    {
+      "tag": "frm",
+      "codes": [
+        "frm"
+      ],
+      "name": "French, Middle (ca.1400-1600)"
+    },
+    {
+      "tag": "fro",
+      "codes": [
+        "fro"
+      ],
+      "name": "French, Old (842-ca.1400)"
+    },
+    {
+      "tag": "frr",
+      "codes": [
+        "frr"
+      ],
+      "name": "Northern Frisian"
+    },
+    {
+      "tag": "frs",
+      "codes": [
+        "frs"
+      ],
+      "name": "Eastern Frisian"
+    },
+    {
+      "tag": "fy",
+      "codes": [
+        "fry"
+      ],
+      "name": "Western Frisian"
+    },
+    {
+      "tag": "ff",
+      "codes": [
+        "ful"
+      ],
+      "name": "Fulah"
+    },
+    {
+      "tag": "fur",
+      "codes": [
+        "fur"
+      ],
+      "name": "Friulian"
+    },
+    {
+      "tag": "gaa",
+      "codes": [
+        "gaa"
+      ],
+      "name": "Ga"
+    },
+    {
+      "tag": "gay",
+      "codes": [
+        "gay"
+      ],
+      "name": "Gayo"
+    },
+    {
+      "tag": "gba",
+      "codes": [
+        "gba"
+      ],
+      "name": "Gbaya"
+    },
+    {
+      "tag": "gem",
+      "codes": [
+        "gem"
+      ],
+      "name": "Germanic languages"
+    },
+    {
+      "tag": "ka",
+      "codes": [
+        "geo",
+        "kat"
+      ],
+      "name": "Georgian"
+    },
+    {
+      "tag": "de",
+      "codes": [
+        "ger",
+        "deu"
+      ],
+      "name": "German"
+    },
+    {
+      "tag": "gez",
+      "codes": [
+        "gez"
+      ],
+      "name": "Geez"
+    },
+    {
+      "tag": "gil",
+      "codes": [
+        "gil"
+      ],
+      "name": "Gilbertese"
+    },
+    {
+      "tag": "gd",
+      "codes": [
+        "gla"
+      ],
+      "name": "Gaelic"
+    },
+    {
+      "tag": "ga",
+      "codes": [
+        "gle"
+      ],
+      "name": "Irish"
+    },
+    {
+      "tag": "gl",
+      "codes": [
+        "glg"
+      ],
+      "name": "Galician"
+    },
+    {
+      "tag": "gv",
+      "codes": [
+        "glv"
+      ],
+      "name": "Manx"
+    },
+    {
+      "tag": "gmh",
+      "codes": [
+        "gmh"
+      ],
+      "name": "German, Middle High (ca.1050-1500)"
+    },
+    {
+      "tag": "goh",
+      "codes": [
+        "goh"
+      ],
+      "name": "German, Old High (ca.750-1050)"
+    },
+    {
+      "tag": "gon",
+      "codes": [
+        "gon"
+      ],
+      "name": "Gondi"
+    },
+    {
+      "tag": "gor",
+      "codes": [
+        "gor"
+      ],
+      "name": "Gorontalo"
+    },
+    {
+      "tag": "got",
+      "codes": [
+        "got"
+      ],
+      "name": "Gothic"
+    },
+    {
+      "tag": "grb",
+      "codes": [
+        "grb"
+      ],
+      "name": "Grebo"
+    },
+    {
+      "tag": "grc",
+      "codes": [
+        "grc"
+      ],
+      "name": "Greek, Ancient (to 1453)"
+    },
+    {
+      "tag": "el",
+      "codes": [
+        "gre",
+        "ell"
+      ],
+      "name": "Modern Greek (1453-)"
+    },
+    {
+      "tag": "gn",
+      "codes": [
+        "grn"
+      ],
+      "name": "Guarani"
+    },
+    {
+      "tag": "gsw",
+      "codes": [
+        "gsw"
+      ],
+      "name": "Swiss German"
+    },
+    {
+      "tag": "gu",
+      "codes": [
+        "guj"
+      ],
+      "name": "Gujarati"
+    },
+    {
+      "tag": "gwi",
+      "codes": [
+        "gwi"
+      ],
+      "name": "Gwich'in"
+    },
+    {
+      "tag": "hai",
+      "codes": [
+        "hai"
+      ],
+      "name": "Haida"
+    },
+    {
+      "tag": "ht",
+      "codes": [
+        "hat"
+      ],
+      "name": "Haitian"
+    },
+    {
+      "tag": "ha",
+      "codes": [
+        "hau"
+      ],
+      "name": "Hausa"
+    },
+    {
+      "tag": "haw",
+      "codes": [
+        "haw"
+      ],
+      "name": "Hawaiian"
+    },
+    {
+      "tag": "he",
+      "codes": [
+        "heb"
+      ],
+      "name": "Hebrew"
+    },
+    {
+      "tag": "hz",
+      "codes": [
+        "her"
+      ],
+      "name": "Herero"
+    },
+    {
+      "tag": "hil",
+      "codes": [
+        "hil"
+      ],
+      "name": "Hiligaynon"
+    },
+    {
+      "tag": "him",
+      "codes": [
+        "him"
+      ],
+      "name": "Himachali languages"
+    },
+    {
+      "tag": "hi",
+      "codes": [
+        "hin"
+      ],
+      "name": "Hindi"
+    },
+    {
+      "tag": "hit",
+      "codes": [
+        "hit"
+      ],
+      "name": "Hittite"
+    },
+    {
+      "tag": "hmn",
+      "codes": [
+        "hmn"
+      ],
+      "name": "Hmong"
+    },
+    {
+      "tag": "ho",
+      "codes": [
+        "hmo"
+      ],
+      "name": "Hiri Motu"
+    },
+    {
+      "tag": "hr",
+      "codes": [
+        "hrv"
+      ],
+      "name": "Croatian"
+    },
+    {
+      "tag": "hsb",
+      "codes": [
+        "hsb"
+      ],
+      "name": "Upper Sorbian"
+    },
+    {
+      "tag": "hu",
+      "codes": [
+        "hun"
+      ],
+      "name": "Hungarian"
+    },
+    {
+      "tag": "hup",
+      "codes": [
+        "hup"
+      ],
+      "name": "Hupa"
+    },
+    {
+      "tag": "iba",
+      "codes": [
+        "iba"
+      ],
+      "name": "Iban"
+    },
+    {
+      "tag": "ig",
+      "codes": [
+        "ibo"
+      ],
+      "name": "Igbo"
+    },
+    {
+      "tag": "is",
+      "codes": [
+        "ice",
+        "isl"
+      ],
+      "name": "Icelandic"
+    },
+    {
+      "tag": "io",
+      "codes": [
+        "ido"
+      ],
+      "name": "Ido"
+    },
+    {
+      "tag": "ii",
+      "codes": [
+        "iii"
+      ],
+      "name": "Sichuan Yi"
+    },
+    {
+      "tag": "ijo",
+      "codes": [
+        "ijo"
+      ],
+      "name": "Ijo languages"
+    },
+    {
+      "tag": "iu",
+      "codes": [
+        "iku"
+      ],
+      "name": "Inuktitut"
+    },
+    {
+      "tag": "ie",
+      "codes": [
+        "ile"
+      ],
+      "name": "Interlingue"
+    },
+    {
+      "tag": "ilo",
+      "codes": [
+        "ilo"
+      ],
+      "name": "Iloko"
+    },
+    {
+      "tag": "ia",
+      "codes": [
+        "ina"
+      ],
+      "name": "Interlingua (International Auxiliary Language Association)"
+    },
+    {
+      "tag": "inc",
+      "codes": [
+        "inc"
+      ],
+      "name": "Indic languages"
+    },
+    {
+      "tag": "id",
+      "codes": [
+        "ind"
+      ],
+      "name": "Indonesian"
+    },
+    {
+      "tag": "ine",
+      "codes": [
+        "ine"
+      ],
+      "name": "Indo-European languages"
+    },
+    {
+      "tag": "inh",
+      "codes": [
+        "inh"
+      ],
+      "name": "Ingush"
+    },
+    {
+      "tag": "ik",
+      "codes": [
+        "ipk"
+      ],
+      "name": "Inupiaq"
+    },
+    {
+      "tag": "ira",
+      "codes": [
+        "ira"
+      ],
+      "name": "Iranian languages"
+    },
+    {
+      "tag": "iro",
+      "codes": [
+        "iro"
+      ],
+      "name": "Iroquoian languages"
+    },
+    {
+      "tag": "it",
+      "codes": [
+        "ita"
+      ],
+      "name": "Italian"
+    },
+    {
+      "tag": "jv",
+      "codes": [
+        "jav"
+      ],
+      "name": "Javanese"
+    },
+    {
+      "tag": "jbo",
+      "codes": [
+        "jbo"
+      ],
+      "name": "Lojban"
+    },
+    {
+      "tag": "ja",
+      "codes": [
+        "jpn"
+      ],
+      "name": "Japanese"
+    },
+    {
+      "tag": "jpr",
+      "codes": [
+        "jpr"
+      ],
+      "name": "Judeo-Persian"
+    },
+    {
+      "tag": "jrb",
+      "codes": [
+        "jrb"
+      ],
+      "name": "Judeo-Arabic"
+    },
+    {
+      "tag": "kaa",
+      "codes": [
+        "kaa"
+      ],
+      "name": "Kara-Kalpak"
+    },
+    {
+      "tag": "kab",
+      "codes": [
+        "kab"
+      ],
+      "name": "Kabyle"
+    },
+    {
+      "tag": "kac",
+      "codes": [
+        "kac"
+      ],
+      "name": "Kachin"
+    },
+    {
+      "tag": "kl",
+      "codes": [
+        "kal"
+      ],
+      "name": "Kalaallisut"
+    },
+    {
+      "tag": "kam",
+      "codes": [
+        "kam"
+      ],
+      "name": "Kamba"
+    },
+    {
+      "tag": "kn",
+      "codes": [
+        "kan"
+      ],
+      "name": "Kannada"
+    },
+    {
+      "tag": "kar",
+      "codes": [
+        "kar"
+      ],
+      "name": "Karen languages"
+    },
+    {
+      "tag": "ks",
+      "codes": [
+        "kas"
+      ],
+      "name": "Kashmiri"
+    },
+    {
+      "tag": "kr",
+      "codes": [
+        "kau"
+      ],
+      "name": "Kanuri"
+    },
+    {
+      "tag": "kaw",
+      "codes": [
+        "kaw"
+      ],
+      "name": "Kawi"
+    },
+    {
+      "tag": "kk",
+      "codes": [
+        "kaz"
+      ],
+      "name": "Kazakh"
+    },
+    {
+      "tag": "kbd",
+      "codes": [
+        "kbd"
+      ],
+      "name": "Kabardian"
+    },
+    {
+      "tag": "kha",
+      "codes": [
+        "kha"
+      ],
+      "name": "Khasi"
+    },
+    {
+      "tag": "khi",
+      "codes": [
+        "khi"
+      ],
+      "name": "Khoisan languages"
+    },
+    {
+      "tag": "km",
+      "codes": [
+        "khm"
+      ],
+      "name": "Central Khmer"
+    },
+    {
+      "tag": "kho",
+      "codes": [
+        "kho"
+      ],
+      "name": "Khotanese"
+    },
+    {
+      "tag": "ki",
+      "codes": [
+        "kik"
+      ],
+      "name": "Kikuyu"
+    },
+    {
+      "tag": "rw",
+      "codes": [
+        "kin"
+      ],
+      "name": "Kinyarwanda"
+    },
+    {
+      "tag": "ky",
+      "codes": [
+        "kir"
+      ],
+      "name": "Kirghiz"
+    },
+    {
+      "tag": "kmb",
+      "codes": [
+        "kmb"
+      ],
+      "name": "Kimbundu"
+    },
+    {
+      "tag": "kok",
+      "codes": [
+        "kok"
+      ],
+      "name": "Konkani"
+    },
+    {
+      "tag": "kv",
+      "codes": [
+        "kom"
+      ],
+      "name": "Komi"
+    },
+    {
+      "tag": "kg",
+      "codes": [
+        "kon"
+      ],
+      "name": "Kongo"
+    },
+    {
+      "tag": "ko",
+      "codes": [
+        "kor"
+      ],
+      "name": "Korean"
+    },
+    {
+      "tag": "kos",
+      "codes": [
+        "kos"
+      ],
+      "name": "Kosraean"
+    },
+    {
+      "tag": "kpe",
+      "codes": [
+        "kpe"
+      ],
+      "name": "Kpelle"
+    },
+    {
+      "tag": "krc",
+      "codes": [
+        "krc"
+      ],
+      "name": "Karachay-Balkar"
+    },
+    {
+      "tag": "krl",
+      "codes": [
+        "krl"
+      ],
+      "name": "Karelian"
+    },
+    {
+      "tag": "kro",
+      "codes": [
+        "kro"
+      ],
+      "name": "Kru languages"
+    },
+    {
+      "tag": "kru",
+      "codes": [
+        "kru"
+      ],
+      "name": "Kurukh"
+    },
+    {
+      "tag": "kj",
+      "codes": [
+        "kua"
+      ],
+      "name": "Kuanyama"
+    },
+    {
+      "tag": "kum",
+      "codes": [
+        "kum"
+      ],
+      "name": "Kumyk"
+    },
+    {
+      "tag": "ku",
+      "codes": [
+        "kur"
+      ],
+      "name": "Kurdish"
+    },
+    {
+      "tag": "kut",
+      "codes": [
+        "kut"
+      ],
+      "name": "Kutenai"
+    },
+    {
+      "tag": "lad",
+      "codes": [
+        "lad"
+      ],
+      "name": "Ladino"
+    },
+    {
+      "tag": "lah",
+      "codes": [
+        "lah"
+      ],
+      "name": "Lahnda"
+    },
+    {
+      "tag": "lam",
+      "codes": [
+        "lam"
+      ],
+      "name": "Lamba"
+    },
+    {
+      "tag": "lo",
+      "codes": [
+        "lao"
+      ],
+      "name": "Lao"
+    },
+    {
+      "tag": "la",
+      "codes": [
+        "lat"
+      ],
+      "name": "Latin"
+    },
+    {
+      "tag": "lv",
+      "codes": [
+        "lav"
+      ],
+      "name": "Latvian"
+    },
+    {
+      "tag": "lez",
+      "codes": [
+        "lez"
+      ],
+      "name": "Lezghian"
+    },
+    {
+      "tag": "li",
+      "codes": [
+        "lim"
+      ],
+      "name": "Limburgan"
+    },
+    {
+      "tag": "ln",
+      "codes": [
+        "lin"
+      ],
+      "name": "Lingala"
+    },
+    {
+      "tag": "lt",
+      "codes": [
+        "lit"
+      ],
+      "name": "Lithuanian"
+    },
+    {
+      "tag": "lol",
+      "codes": [
+        "lol"
+      ],
+      "name": "Mongo"
+    },
+    {
+      "tag": "loz",
+      "codes": [
+        "loz"
+      ],
+      "name": "Lozi"
+    },
+    {
+      "tag": "lb",
+      "codes": [
+        "ltz"
+      ],
+      "name": "Luxembourgish"
+    },
+    {
+      "tag": "lua",
+      "codes": [
+        "lua"
+      ],
+      "name": "Luba-Lulua"
+    },
+    {
+      "tag": "lu",
+      "codes": [
+        "lub"
+      ],
+      "name": "Luba-Katanga"
+    },
+    {
+      "tag": "lg",
+      "codes": [
+        "lug"
+      ],
+      "name": "Ganda"
+    },
+    {
+      "tag": "lui",
+      "codes": [
+        "lui"
+      ],
+      "name": "Luiseno"
+    },
+    {
+      "tag": "lun",
+      "codes": [
+        "lun"
+      ],
+      "name": "Lunda"
+    },
+    {
+      "tag": "luo",
+      "codes": [
+        "luo"
+      ],
+      "name": "Luo (Kenya and Tanzania)"
+    },
+    {
+      "tag": "lus",
+      "codes": [
+        "lus"
+      ],
+      "name": "Lushai"
+    },
+    {
+      "tag": "mk",
+      "codes": [
+        "mac",
+        "mkd"
+      ],
+      "name": "Macedonian"
+    },
+    {
+      "tag": "mad",
+      "codes": [
+        "mad"
+      ],
+      "name": "Madurese"
+    },
+    {
+      "tag": "mag",
+      "codes": [
+        "mag"
+      ],
+      "name": "Magahi"
+    },
+    {
+      "tag": "mh",
+      "codes": [
+        "mah"
+      ],
+      "name": "Marshallese"
+    },
+    {
+      "tag": "mai",
+      "codes": [
+        "mai"
+      ],
+      "name": "Maithili"
+    },
+    {
+      "tag": "mak",
+      "codes": [
+        "mak"
+      ],
+      "name": "Makasar"
+    },
+    {
+      "tag": "ml",
+      "codes": [
+        "mal"
+      ],
+      "name": "Malayalam"
+    },
+    {
+      "tag": "man",
+      "codes": [
+        "man"
+      ],
+      "name": "Mandingo"
+    },
+    {
+      "tag": "mi",
+      "codes": [
+        "mao",
+        "mri"
+      ],
+      "name": "Maori"
+    },
+    {
+      "tag": "map",
+      "codes": [
+        "map"
+      ],
+      "name": "Austronesian languages"
+    },
+    {
+      "tag": "mr",
+      "codes": [
+        "mar"
+      ],
+      "name": "Marathi"
+    },
+    {
+      "tag": "mas",
+      "codes": [
+        "mas"
+      ],
+      "name": "Masai"
+    },
+    {
+      "tag": "ms",
+      "codes": [
+        "may",
+        "msa"
+      ],
+      "name": "Malay"
+    },
+    {
+      "tag": "mdf",
+      "codes": [
+        "mdf"
+      ],
+      "name": "Moksha"
+    },
+    {
+      "tag": "mdr",
+      "codes": [
+        "mdr"
+      ],
+      "name": "Mandar"
+    },
+    {
+      "tag": "men",
+      "codes": [
+        "men"
+      ],
+      "name": "Mende"
+    },
+    {
+      "tag": "mga",
+      "codes": [
+        "mga"
+      ],
+      "name": "Irish, Middle (900-1200)"
+    },
+    {
+      "tag": "mic",
+      "codes": [
+        "mic"
+      ],
+      "name": "Mi'kmaq"
+    },
+    {
+      "tag": "min",
+      "codes": [
+        "min"
+      ],
+      "name": "Minangkabau"
+    },
+    {
+      "tag": "mis",
+      "codes": [
+        "mis"
+      ],
+      "name": "Uncoded languages"
+    },
+    {
+      "tag": "mkh",
+      "codes": [
+        "mkh"
+      ],
+      "name": "Mon-Khmer languages"
+    },
+    {
+      "tag": "mg",
+      "codes": [
+        "mlg"
+      ],
+      "name": "Malagasy"
+    },
+    {
+      "tag": "mt",
+      "codes": [
+        "mlt"
+      ],
+      "name": "Maltese"
+    },
+    {
+      "tag": "mnc",
+      "codes": [
+        "mnc"
+      ],
+      "name": "Manchu"
+    },
+    {
+      "tag": "mni",
+      "codes": [
+        "mni"
+      ],
+      "name": "Manipuri"
+    },
+    {
+      "tag": "mno",
+      "codes": [
+        "mno"
+      ],
+      "name": "Manobo languages"
+    },
+    {
+      "tag": "moh",
+      "codes": [
+        "moh"
+      ],
+      "name": "Mohawk"
+    },
+    {
+      "tag": "mn",
+      "codes": [
+        "mon"
+      ],
+      "name": "Mongolian"
+    },
+    {
+      "tag": "mos",
+      "codes": [
+        "mos"
+      ],
+      "name": "Mossi"
+    },
+    {
+      "tag": "mul",
+      "codes": [
+        "mul"
+      ],
+      "name": "Multiple languages"
+    },
+    {
+      "tag": "mun",
+      "codes": [
+        "mun"
+      ],
+      "name": "Munda languages"
+    },
+    {
+      "tag": "mus",
+      "codes": [
+        "mus"
+      ],
+      "name": "Creek"
+    },
+    {
+      "tag": "mwl",
+      "codes": [
+        "mwl"
+      ],
+      "name": "Mirandese"
+    },
+    {
+      "tag": "mwr",
+      "codes": [
+        "mwr"
+      ],
+      "name": "Marwari"
+    },
+    {
+      "tag": "myn",
+      "codes": [
+        "myn"
+      ],
+      "name": "Mayan languages"
+    },
+    {
+      "tag": "myv",
+      "codes": [
+        "myv"
+      ],
+      "name": "Erzya"
+    },
+    {
+      "tag": "nah",
+      "codes": [
+        "nah"
+      ],
+      "name": "Nahuatl languages"
+    },
+    {
+      "tag": "nai",
+      "codes": [
+        "nai"
+      ],
+      "name": "North American Indian languages"
+    },
+    {
+      "tag": "nap",
+      "codes": [
+        "nap"
+      ],
+      "name": "Neapolitan"
+    },
+    {
+      "tag": "na",
+      "codes": [
+        "nau"
+      ],
+      "name": "Nauru"
+    },
+    {
+      "tag": "nv",
+      "codes": [
+        "nav"
+      ],
+      "name": "Navajo"
+    },
+    {
+      "tag": "nr",
+      "codes": [
+        "nbl"
+      ],
+      "name": "South Ndebele"
+    },
+    {
+      "tag": "nd",
+      "codes": [
+        "nde"
+      ],
+      "name": "North Ndebele"
+    },
+    {
+      "tag": "ng",
+      "codes": [
+        "ndo"
+      ],
+      "name": "Ndonga"
+    },
+    {
+      "tag": "nds",
+      "codes": [
+        "nds"
+      ],
+      "name": "Low German"
+    },
+    {
+      "tag": "ne",
+      "codes": [
+        "nep"
+      ],
+      "name": "Nepali"
+    },
+    {
+      "tag": "new",
+      "codes": [
+        "new"
+      ],
+      "name": "Nepal Bhasa"
+    },
+    {
+      "tag": "nia",
+      "codes": [
+        "nia"
+      ],
+      "name": "Nias"
+    },
+    {
+      "tag": "nic",
+      "codes": [
+        "nic"
+      ],
+      "name": "Niger-Kordofanian languages"
+    },
+    {
+      "tag": "niu",
+      "codes": [
+        "niu"
+      ],
+      "name": "Niuean"
+    },
+    {
+      "tag": "nn",
+      "codes": [
+        "nno"
+      ],
+      "name": "Norwegian Nynorsk"
+    },
+    {
+      "tag": "nb",
+      "codes": [
+        "nob"
+      ],
+      "name": "Norwegian Bokmål"
+    },
+    {
+      "tag": "nog",
+      "codes": [
+        "nog"
+      ],
+      "name": "Nogai"
+    },
+    {
+      "tag": "non",
+      "codes": [
+        "non"
+      ],
+      "name": "Norse, Old"
+    },
+    {
+      "tag": "no",
+      "codes": [
+        "nor"
+      ],
+      "name": "Norwegian"
+    },
+    {
+      "tag": "nqo",
+      "codes": [
+        "nqo"
+      ],
+      "name": "N'Ko"
+    },
+    {
+      "tag": "nso",
+      "codes": [
+        "nso"
+      ],
+      "name": "Pedi"
+    },
+    {
+      "tag": "nub",
+      "codes": [
+        "nub"
+      ],
+      "name": "Nubian languages"
+    },
+    {
+      "tag": "nwc",
+      "codes": [
+        "nwc"
+      ],
+      "name": "Classical Newari"
+    },
+    {
+      "tag": "ny",
+      "codes": [
+        "nya"
+      ],
+      "name": "Chichewa"
+    },
+    {
+      "tag": "nym",
+      "codes": [
+        "nym"
+      ],
+      "name": "Nyamwezi"
+    },
+    {
+      "tag": "nyn",
+      "codes": [
+        "nyn"
+      ],
+      "name": "Nyankole"
+    },
+    {
+      "tag": "nyo",
+      "codes": [
+        "nyo"
+      ],
+      "name": "Nyoro"
+    },
+    {
+      "tag": "nzi",
+      "codes": [
+        "nzi"
+      ],
+      "name": "Nzima"
+    },
+    {
+      "tag": "oc",
+      "codes": [
+        "oci"
+      ],
+      "name": "Occitan (post 1500)"
+    },
+    {
+      "tag": "oj",
+      "codes": [
+        "oji"
+      ],
+      "name": "Ojibwa"
+    },
+    {
+      "tag": "or",
+      "codes": [
+        "ori"
+      ],
+      "name": "Oriya"
+    },
+    {
+      "tag": "om",
+      "codes": [
+        "orm"
+      ],
+      "name": "Oromo"
+    },
+    {
+      "tag": "osa",
+      "codes": [
+        "osa"
+      ],
+      "name": "Osage"
+    },
+    {
+      "tag": "os",
+      "codes": [
+        "oss"
+      ],
+      "name": "Ossetian"
+    },
+    {
+      "tag": "ota",
+      "codes": [
+        "ota"
+      ],
+      "name": "Turkish, Ottoman (1500-1928)"
+    },
+    {
+      "tag": "oto",
+      "codes": [
+        "oto"
+      ],
+      "name": "Otomian languages"
+    },
+    {
+      "tag": "paa",
+      "codes": [
+        "paa"
+      ],
+      "name": "Papuan languages"
+    },
+    {
+      "tag": "pag",
+      "codes": [
+        "pag"
+      ],
+      "name": "Pangasinan"
+    },
+    {
+      "tag": "pal",
+      "codes": [
+        "pal"
+      ],
+      "name": "Pahlavi"
+    },
+    {
+      "tag": "pam",
+      "codes": [
+        "pam"
+      ],
+      "name": "Pampanga"
+    },
+    {
+      "tag": "pa",
+      "codes": [
+        "pan"
+      ],
+      "name": "Panjabi"
+    },
+    {
+      "tag": "pap",
+      "codes": [
+        "pap"
+      ],
+      "name": "Papiamento"
+    },
+    {
+      "tag": "pau",
+      "codes": [
+        "pau"
+      ],
+      "name": "Palauan"
+    },
+    {
+      "tag": "peo",
+      "codes": [
+        "peo"
+      ],
+      "name": "Persian, Old (ca.600-400 B.C.)"
+    },
+    {
+      "tag": "fa",
+      "codes": [
+        "per",
+        "fas"
+      ],
+      "name": "Persian"
+    },
+    {
+      "tag": "phi",
+      "codes": [
+        "phi"
+      ],
+      "name": "Philippine languages"
+    },
+    {
+      "tag": "phn",
+      "codes": [
+        "phn"
+      ],
+      "name": "Phoenician"
+    },
+    {
+      "tag": "pi",
+      "codes": [
+        "pli"
+      ],
+      "name": "Pali"
+    },
+    {
+      "tag": "pl",
+      "codes": [
+        "pol"
+      ],
+      "name": "Polish"
+    },
+    {
+      "tag": "pon",
+      "codes": [
+        "pon"
+      ],
+      "name": "Pohnpeian"
+    },
+    {
+      "tag": "pt",
+      "codes": [
+        "por"
+      ],
+      "name": "Portuguese"
+    },
+    {
+      "tag": "pra",
+      "codes": [
+        "pra"
+      ],
+      "name": "Prakrit languages"
+    },
+    {
+      "tag": "pro",
+      "codes": [
+        "pro"
+      ],
+      "name": "Provençal, Old (to 1500)"
+    },
+    {
+      "tag": "ps",
+      "codes": [
+        "pus"
+      ],
+      "name": "Pushto"
+    },
+    {
+      "tag": "qu",
+      "codes": [
+        "que"
+      ],
+      "name": "Quechua"
+    },
+    {
+      "tag": "raj",
+      "codes": [
+        "raj"
+      ],
+      "name": "Rajasthani"
+    },
+    {
+      "tag": "rap",
+      "codes": [
+        "rap"
+      ],
+      "name": "Rapanui"
+    },
+    {
+      "tag": "rar",
+      "codes": [
+        "rar"
+      ],
+      "name": "Rarotongan"
+    },
+    {
+      "tag": "roa",
+      "codes": [
+        "roa"
+      ],
+      "name": "Romance languages"
+    },
+    {
+      "tag": "rm",
+      "codes": [
+        "roh"
+      ],
+      "name": "Romansh"
+    },
+    {
+      "tag": "rom",
+      "codes": [
+        "rom"
+      ],
+      "name": "Romany"
+    },
+    {
+      "tag": "ro",
+      "codes": [
+        "rum",
+        "ron"
+      ],
+      "name": "Romanian"
+    },
+    {
+      "tag": "rn",
+      "codes": [
+        "run"
+      ],
+      "name": "Rundi"
+    },
+    {
+      "tag": "rup",
+      "codes": [
+        "rup"
+      ],
+      "name": "Aromanian"
+    },
+    {
+      "tag": "ru",
+      "codes": [
+        "rus"
+      ],
+      "name": "Russian"
+    },
+    {
+      "tag": "sad",
+      "codes": [
+        "sad"
+      ],
+      "name": "Sandawe"
+    },
+    {
+      "tag": "sg",
+      "codes": [
+        "sag"
+      ],
+      "name": "Sango"
+    },
+    {
+      "tag": "sah",
+      "codes": [
+        "sah"
+      ],
+      "name": "Yakut"
+    },
+    {
+      "tag": "sai",
+      "codes": [
+        "sai"
+      ],
+      "name": "South American Indian languages"
+    },
+    {
+      "tag": "sal",
+      "codes": [
+        "sal"
+      ],
+      "name": "Salishan languages"
+    },
+    {
+      "tag": "sam",
+      "codes": [
+        "sam"
+      ],
+      "name": "Samaritan Aramaic"
+    },
+    {
+      "tag": "sa",
+      "codes": [
+        "san"
+      ],
+      "name": "Sanskrit"
+    },
+    {
+      "tag": "sas",
+      "codes": [
+        "sas"
+      ],
+      "name": "Sasak"
+    },
+    {
+      "tag": "sat",
+      "codes": [
+        "sat"
+      ],
+      "name": "Santali"
+    },
+    {
+      "tag": "scn",
+      "codes": [
+        "scn"
+      ],
+      "name": "Sicilian"
+    },
+    {
+      "tag": "sco",
+      "codes": [
+        "sco"
+      ],
+      "name": "Scots"
+    },
+    {
+      "tag": "sel",
+      "codes": [
+        "sel"
+      ],
+      "name": "Selkup"
+    },
+    {
+      "tag": "sem",
+      "codes": [
+        "sem"
+      ],
+      "name": "Semitic languages"
+    },
+    {
+      "tag": "sga",
+      "codes": [
+        "sga"
+      ],
+      "name": "Irish, Old (to 900)"
+    },
+    {
+      "tag": "sgn",
+      "codes": [
+        "sgn"
+      ],
+      "name": "Sign Languages"
+    },
+    {
+      "tag": "shn",
+      "codes": [
+        "shn"
+      ],
+      "name": "Shan"
+    },
+    {
+      "tag": "sid",
+      "codes": [
+        "sid"
+      ],
+      "name": "Sidamo"
+    },
+    {
+      "tag": "si",
+      "codes": [
+        "sin"
+      ],
+      "name": "Sinhala"
+    },
+    {
+      "tag": "sio",
+      "codes": [
+        "sio"
+      ],
+      "name": "Siouan languages"
+    },
+    {
+      "tag": "sit",
+      "codes": [
+        "sit"
+      ],
+      "name": "Sino-Tibetan languages"
+    },
+    {
+      "tag": "sla",
+      "codes": [
+        "sla"
+      ],
+      "name": "Slavic languages"
+    },
+    {
+      "tag": "sk",
+      "codes": [
+        "slo",
+        "slk"
+      ],
+      "name": "Slovak"
+    },
+    {
+      "tag": "sl",
+      "codes": [
+        "slv"
+      ],
+      "name": "Slovenian"
+    },
+    {
+      "tag": "sma",
+      "codes": [
+        "sma"
+      ],
+      "name": "Southern Sami"
+    },
+    {
+      "tag": "se",
+      "codes": [
+        "sme"
+      ],
+      "name": "Northern Sami"
+    },
+    {
+      "tag": "smi",
+      "codes": [
+        "smi"
+      ],
+      "name": "Sami languages"
+    },
+    {
+      "tag": "smj",
+      "codes": [
+        "smj"
+      ],
+      "name": "Lule Sami"
+    },
+    {
+      "tag": "smn",
+      "codes": [
+        "smn"
+      ],
+      "name": "Inari Sami"
+    },
+    {
+      "tag": "sm",
+      "codes": [
+        "smo"
+      ],
+      "name": "Samoan"
+    },
+    {
+      "tag": "sms",
+      "codes": [
+        "sms"
+      ],
+      "name": "Skolt Sami"
+    },
+    {
+      "tag": "sn",
+      "codes": [
+        "sna"
+      ],
+      "name": "Shona"
+    },
+    {
+      "tag": "sd",
+      "codes": [
+        "snd"
+      ],
+      "name": "Sindhi"
+    },
+    {
+      "tag": "snk",
+      "codes": [
+        "snk"
+      ],
+      "name": "Soninke"
+    },
+    {
+      "tag": "sog",
+      "codes": [
+        "sog"
+      ],
+      "name": "Sogdian"
+    },
+    {
+      "tag": "so",
+      "codes": [
+        "som"
+      ],
+      "name": "Somali"
+    },
+    {
+      "tag": "son",
+      "codes": [
+        "son"
+      ],
+      "name": "Songhai languages"
+    },
+    {
+      "tag": "st",
+      "codes": [
+        "sot"
+      ],
+      "name": "Sotho, Southern"
+    },
+    {
+      "tag": "es",
+      "codes": [
+        "spa"
+      ],
+      "name": "Spanish"
+    },
+    {
+      "tag": "sc",
+      "codes": [
+        "srd"
+      ],
+      "name": "Sardinian"
+    },
+    {
+      "tag": "srn",
+      "codes": [
+        "srn"
+      ],
+      "name": "Sranan Tongo"
+    },
+    {
+      "tag": "sr",
+      "codes": [
+        "srp"
+      ],
+      "name": "Serbian"
+    },
+    {
+      "tag": "srr",
+      "codes": [
+        "srr"
+      ],
+      "name": "Serer"
+    },
+    {
+      "tag": "ssa",
+      "codes": [
+        "ssa"
+      ],
+      "name": "Nilo-Saharan languages"
+    },
+    {
+      "tag": "ss",
+      "codes": [
+        "ssw"
+      ],
+      "name": "Swati"
+    },
+    {
+      "tag": "suk",
+      "codes": [
+        "suk"
+      ],
+      "name": "Sukuma"
+    },
+    {
+      "tag": "su",
+      "codes": [
+        "sun"
+      ],
+      "name": "Sundanese"
+    },
+    {
+      "tag": "sus",
+      "codes": [
+        "sus"
+      ],
+      "name": "Susu"
+    },
+    {
+      "tag": "sux",
+      "codes": [
+        "sux"
+      ],
+      "name": "Sumerian"
+    },
+    {
+      "tag": "sw",
+      "codes": [
+        "swa"
+      ],
+      "name": "Swahili"
+    },
+    {
+      "tag": "sv",
+      "codes": [
+        "swe"
+      ],
+      "name": "Swedish"
+    },
+    {
+      "tag": "syc",
+      "codes": [
+        "syc"
+      ],
+      "name": "Classical Syriac"
+    },
+    {
+      "tag": "syr",
+      "codes": [
+        "syr"
+      ],
+      "name": "Syriac"
+    },
+    {
+      "tag": "ty",
+      "codes": [
+        "tah"
+      ],
+      "name": "Tahitian"
+    },
+    {
+      "tag": "tai",
+      "codes": [
+        "tai"
+      ],
+      "name": "Tai languages"
+    },
+    {
+      "tag": "ta",
+      "codes": [
+        "tam"
+      ],
+      "name": "Tamil"
+    },
+    {
+      "tag": "tt",
+      "codes": [
+        "tat"
+      ],
+      "name": "Tatar"
+    },
+    {
+      "tag": "te",
+      "codes": [
+        "tel"
+      ],
+      "name": "Telugu"
+    },
+    {
+      "tag": "tem",
+      "codes": [
+        "tem"
+      ],
+      "name": "Timne"
+    },
+    {
+      "tag": "ter",
+      "codes": [
+        "ter"
+      ],
+      "name": "Tereno"
+    },
+    {
+      "tag": "tet",
+      "codes": [
+        "tet"
+      ],
+      "name": "Tetum"
+    },
+    {
+      "tag": "tg",
+      "codes": [
+        "tgk"
+      ],
+      "name": "Tajik"
+    },
+    {
+      "tag": "tl",
+      "codes": [
+        "tgl"
+      ],
+      "name": "Tagalog"
+    },
+    {
+      "tag": "th",
+      "codes": [
+        "tha"
+      ],
+      "name": "Thai"
+    },
+    {
+      "tag": "bo",
+      "codes": [
+        "tib",
+        "bod"
+      ],
+      "name": "Tibetan"
+    },
+    {
+      "tag": "tig",
+      "codes": [
+        "tig"
+      ],
+      "name": "Tigre"
+    },
+    {
+      "tag": "ti",
+      "codes": [
+        "tir"
+      ],
+      "name": "Tigrinya"
+    },
+    {
+      "tag": "tiv",
+      "codes": [
+        "tiv"
+      ],
+      "name": "Tiv"
+    },
+    {
+      "tag": "tkl",
+      "codes": [
+        "tkl"
+      ],
+      "name": "Tokelau"
+    },
+    {
+      "tag": "tlh",
+      "codes": [
+        "tlh"
+      ],
+      "name": "Klingon"
+    },
+    {
+      "tag": "tli",
+      "codes": [
+        "tli"
+      ],
+      "name": "Tlingit"
+    },
+    {
+      "tag": "tmh",
+      "codes": [
+        "tmh"
+      ],
+      "name": "Tamashek"
+    },
+    {
+      "tag": "tog",
+      "codes": [
+        "tog"
+      ],
+      "name": "Tonga (Nyasa)"
+    },
+    {
+      "tag": "to",
+      "codes": [
+        "ton"
+      ],
+      "name": "Tonga (Tonga Islands)"
+    },
+    {
+      "tag": "tpi",
+      "codes": [
+        "tpi"
+      ],
+      "name": "Tok Pisin"
+    },
+    {
+      "tag": "tsi",
+      "codes": [
+        "tsi"
+      ],
+      "name": "Tsimshian"
+    },
+    {
+      "tag": "tn",
+      "codes": [
+        "tsn"
+      ],
+      "name": "Tswana"
+    },
+    {
+      "tag": "ts",
+      "codes": [
+        "tso"
+      ],
+      "name": "Tsonga"
+    },
+    {
+      "tag": "tk",
+      "codes": [
+        "tuk"
+      ],
+      "name": "Turkmen"
+    },
+    {
+      "tag": "tum",
+      "codes": [
+        "tum"
+      ],
+      "name": "Tumbuka"
+    },
+    {
+      "tag": "tup",
+      "codes": [
+        "tup"
+      ],
+      "name": "Tupi languages"
+    },
+    {
+      "tag": "tr",
+      "codes": [
+        "tur"
+      ],
+      "name": "Turkish"
+    },
+    {
+      "tag": "tut",
+      "codes": [
+        "tut"
+      ],
+      "name": "Altaic languages"
+    },
+    {
+      "tag": "tvl",
+      "codes": [
+        "tvl"
+      ],
+      "name": "Tuvalu"
+    },
+    {
+      "tag": "tw",
+      "codes": [
+        "twi"
+      ],
+      "name": "Twi"
+    },
+    {
+      "tag": "tyv",
+      "codes": [
+        "tyv"
+      ],
+      "name": "Tuvinian"
+    },
+    {
+      "tag": "udm",
+      "codes": [
+        "udm"
+      ],
+      "name": "Udmurt"
+    },
+    {
+      "tag": "uga",
+      "codes": [
+        "uga"
+      ],
+      "name": "Ugaritic"
+    },
+    {
+      "tag": "ug",
+      "codes": [
+        "uig"
+      ],
+      "name": "Uighur"
+    },
+    {
+      "tag": "uk",
+      "codes": [
+        "ukr"
+      ],
+      "name": "Ukrainian"
+    },
+    {
+      "tag": "umb",
+      "codes": [
+        "umb"
+      ],
+      "name": "Umbundu"
+    },
+    {
+      "tag": "und",
+      "codes": [
+        "und"
+      ],
+      "name": "Undetermined"
+    },
+    {
+      "tag": "ur",
+      "codes": [
+        "urd"
+      ],
+      "name": "Urdu"
+    },
+    {
+      "tag": "uz",
+      "codes": [
+        "uzb"
+      ],
+      "name": "Uzbek"
+    },
+    {
+      "tag": "vai",
+      "codes": [
+        "vai"
+      ],
+      "name": "Vai"
+    },
+    {
+      "tag": "ve",
+      "codes": [
+        "ven"
+      ],
+      "name": "Venda"
+    },
+    {
+      "tag": "vi",
+      "codes": [
+        "vie"
+      ],
+      "name": "Vietnamese"
+    },
+    {
+      "tag": "vo",
+      "codes": [
+        "vol"
+      ],
+      "name": "Volapük"
+    },
+    {
+      "tag": "vot",
+      "codes": [
+        "vot"
+      ],
+      "name": "Votic"
+    },
+    {
+      "tag": "wak",
+      "codes": [
+        "wak"
+      ],
+      "name": "Wakashan languages"
+    },
+    {
+      "tag": "wal",
+      "codes": [
+        "wal"
+      ],
+      "name": "Wolaitta"
+    },
+    {
+      "tag": "war",
+      "codes": [
+        "war"
+      ],
+      "name": "Waray"
+    },
+    {
+      "tag": "was",
+      "codes": [
+        "was"
+      ],
+      "name": "Washo"
+    },
+    {
+      "tag": "cy",
+      "codes": [
+        "wel",
+        "cym"
+      ],
+      "name": "Welsh"
+    },
+    {
+      "tag": "wen",
+      "codes": [
+        "wen"
+      ],
+      "name": "Sorbian languages"
+    },
+    {
+      "tag": "wa",
+      "codes": [
+        "wln"
+      ],
+      "name": "Walloon"
+    },
+    {
+      "tag": "wo",
+      "codes": [
+        "wol"
+      ],
+      "name": "Wolof"
+    },
+    {
+      "tag": "xal",
+      "codes": [
+        "xal"
+      ],
+      "name": "Kalmyk"
+    },
+    {
+      "tag": "xh",
+      "codes": [
+        "xho"
+      ],
+      "name": "Xhosa"
+    },
+    {
+      "tag": "yao",
+      "codes": [
+        "yao"
+      ],
+      "name": "Yao"
+    },
+    {
+      "tag": "yap",
+      "codes": [
+        "yap"
+      ],
+      "name": "Yapese"
+    },
+    {
+      "tag": "yi",
+      "codes": [
+        "yid"
+      ],
+      "name": "Yiddish"
+    },
+    {
+      "tag": "yo",
+      "codes": [
+        "yor"
+      ],
+      "name": "Yoruba"
+    },
+    {
+      "tag": "ypk",
+      "codes": [
+        "ypk"
+      ],
+      "name": "Yupik languages"
+    },
+    {
+      "tag": "zap",
+      "codes": [
+        "zap"
+      ],
+      "name": "Zapotec"
+    },
+    {
+      "tag": "zbl",
+      "codes": [
+        "zbl"
+      ],
+      "name": "Blissymbols"
+    },
+    {
+      "tag": "zen",
+      "codes": [
+        "zen"
+      ],
+      "name": "Zenaga"
+    },
+    {
+      "tag": "zgh",
+      "codes": [
+        "zgh"
+      ],
+      "name": "Standard Moroccan Tamazight"
+    },
+    {
+      "tag": "za",
+      "codes": [
+        "zha"
+      ],
+      "name": "Zhuang"
+    },
+    {
+      "tag": "znd",
+      "codes": [
+        "znd"
+      ],
+      "name": "Zande languages"
+    },
+    {
+      "tag": "zu",
+      "codes": [
+        "zul"
+      ],
+      "name": "Zulu"
+    },
+    {
+      "tag": "zun",
+      "codes": [
+        "zun"
+      ],
+      "name": "Zuni"
+    },
+    {
+      "tag": "zxx",
+      "codes": [
+        "zxx"
+      ],
+      "name": "No linguistic content"
+    },
+    {
+      "tag": "zza",
+      "codes": [
+        "zza"
+      ],
+      "name": "Zaza"
+    }
+  ]
+}

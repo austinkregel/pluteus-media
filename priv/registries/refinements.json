@@ -1,0 +1,20 @@
+{
+  "refinements": [
+    { "name": "time-of-capture", "relation": "LRM-R35" },
+    { "name": "time-of-publication-or-manufacture", "relation": "LRM-R35" },
+    { "name": "issued-by", "relation": "LRM-R7" },
+    { "name": "place-of-capture", "relation": "LRM-R33" },
+    { "name": "place-within-place", "relation": "LRM-R1" },
+    { "name": "arrangement-position-of-source-numbering", "relation": "LRM-R1" },
+    { "name": "same-thing", "relation": "LRM-R1" },
+    { "name": "extent-of", "relation": "LRM-R1" },
+    { "name": "cover-art-of", "relation": "LRM-R1" },
+    { "name": "lyrics-of", "relation": "LRM-R1" },
+    { "name": "subtitles-of", "relation": "LRM-R1" },
+    { "name": "cue-sheet-of", "relation": "LRM-R1" },
+    { "name": "playlist-of", "relation": "LRM-R1" },
+    { "name": "log-of", "relation": "LRM-R1" },
+    { "name": "description-of", "relation": "LRM-R1" },
+    { "name": "metadata-of", "relation": "LRM-R1" }
+  ]
+}

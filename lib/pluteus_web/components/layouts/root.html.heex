@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" {context_attributes(@contexts, @distance)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <.live_title default="Pluteus">
+      {assigns[:page_title]}
+    </.live_title>
+    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
+    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    </script>
+    <script>
+      (() => {
+        const systems = {
+          theme: ["(prefers-color-scheme: light)", "light", "dark"],
+          contrast: ["(prefers-contrast: more)", "more", "normal"],
+          motion: ["(prefers-reduced-motion: reduce)", "reduced", "full"],
+          density: ["(pointer: fine) and (not (any-pointer: coarse))", "compact", "comfortable"]
+        };
+
+        const defaults = {
+          theme: "dark",
+          contrast: "normal",
+          motion: "full",
+          density: "comfortable"
+        };
+
+        const root = document.documentElement;
+        const key = (modifier) => `pluteus:${modifier}`;
+        const modifiers = Object.keys(defaults);
+
+        const stored = new Set((root.dataset.stored || "").split(" ").filter(Boolean));
+
+        const declared = new Set((root.dataset.declared || "").split(" ").filter(Boolean));
+
+        const intents = {};
+        modifiers.forEach((modifier) => {
+          const rendered = root.getAttribute(`data-${modifier}-intent`);
+          if (rendered) intents[modifier] = rendered;
+        });
+
+        const intentOf = (modifier) =>
+          intents[modifier] ||
+          (stored.has(modifier) ? null : localStorage.getItem(key(modifier))) ||
+          (systems[modifier] ? "system" : defaults[modifier]);
+
+        const resolve = (modifier, intent) => {
+          const system = systems[modifier];
+          if (!system || intent !== "system") return intent;
+          const [query, matched, otherwise] = system;
+          return window.matchMedia(query).matches ? matched : otherwise;
+        };
+
+        const apply = (modifier) => {
+          const intent = intentOf(modifier);
+          root.setAttribute(`data-${modifier}`, resolve(modifier, intent));
+          root.setAttribute(`data-${modifier}-intent`, intent);
+          document.querySelectorAll(`[data-modifier="${modifier}"]`).forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.context === intent));
+          });
+        };
+
+        modifiers.forEach(apply);
+
+        const railKey = "pluteus:rail";
+        const placeRail = () => {
+          const chosen = localStorage.getItem(railKey);
+          if (chosen) root.dataset.rail = chosen;
+          else delete root.dataset.rail;
+        };
+
+        placeRail();
+
+        const railCollapsed = () =>
+          root.dataset.rail === "collapsed" ||
+          (root.dataset.rail !== "expanded" && document.querySelector("[data-rail-narrow]") !== null);
+
+        document.addEventListener("click", (event) => {
+          const toggle = event.target.closest("[data-rail-toggle]");
+          if (!toggle) return;
+          const chosen = railCollapsed() ? "expanded" : "collapsed";
+          root.dataset.rail = chosen;
+          localStorage.setItem(railKey, chosen);
+          document.querySelector(`[data-rail-toggle="${chosen}"]`).focus();
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape") return;
+          const open = [...document.querySelectorAll("details[data-overlay][open]")];
+          if (open.length === 0) return;
+          const closing =
+            open.find((details) => details.contains(document.activeElement)) || open[open.length - 1];
+          closing.open = false;
+          closing.querySelector("summary").focus();
+        });
+
+        Object.entries(systems).forEach(([modifier, [query]]) => {
+          window.matchMedia(query).addEventListener("change", () => apply(modifier));
+        });
+
+        window.addEventListener("storage", (event) => {
+          if (event.key === railKey) placeRail();
+          const modifier = (event.key || "").replace(/^pluteus:/, "");
+          if (modifiers.includes(modifier)) apply(modifier);
+        });
+
+        const persist = (modifier, context, previous) =>
+          fetch("/preferences", {
+            method: "PUT",
+            headers: {
+              "content-type": "application/json",
+              "x-csrf-token": document.querySelector("meta[name='csrf-token']").content
+            },
+            body: JSON.stringify({preferences: {[modifier]: context}})
+          }).then((response) => {
+            if (response.ok) return;
+            if (previous) intents[modifier] = previous;
+            else delete intents[modifier];
+            apply(modifier);
+            throw new Error(`${modifier} was not stored: ${response.status}`);
+          });
+
+        const declare = (modifier, context) => {
+          const token = document.querySelector("meta[name='csrf-token']").content;
+          const body = new URLSearchParams({
+            [modifier]: context,
+            _csrf_token: token,
+            return_to: location.pathname + location.search
+          });
+
+          fetch("/surface", {
+            method: "POST",
+            headers: {"content-type": "application/x-www-form-urlencoded"},
+            body
+          }).then((response) => {
+            if (!response.ok) throw new Error(`${modifier} was not declared: ${response.status}`);
+            location.reload();
+          });
+        };
+
+        document.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-modifier][data-context]");
+          if (!button) return;
+          const {modifier, context} = button.dataset;
+
+          if (declared.has(modifier)) {
+            declare(modifier, context);
+          } else if (stored.has(modifier)) {
+            const previous = intents[modifier];
+            intents[modifier] = context;
+            apply(modifier);
+            persist(modifier, context, previous);
+          } else {
+            if (context === "system") localStorage.removeItem(key(modifier));
+            else localStorage.setItem(key(modifier), context);
+            apply(modifier);
+          }
+        });
+
+        document.addEventListener("DOMContentLoaded", () => modifiers.forEach(apply));
+      })();
+    </script>
+  </head>
+  <body>
+    {@inner_content}
+  </body>
+</html>

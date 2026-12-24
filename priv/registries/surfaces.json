@@ -1,0 +1,586 @@
+{
+  "nomen_schemes": {
+    "ordering": "ordering",
+    "known": [
+      "ordering"
+    ]
+  },
+
+  "browse_modes": {
+    "modes": {
+      "continue": {
+        "is": "the requesting principal's own resume list",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": []
+      },
+      "recently_added": {
+        "is": "the catalog by acquisition time",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": []
+      },
+      "people": {
+        "is": "agents with holdings",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": [
+          "category",
+          "decade"
+        ]
+      },
+      "places": {
+        "is": "places, as a list and as a map",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": []
+      },
+      "time": {
+        "is": "a spine over time-spans, with a counted Undated bucket",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": []
+      },
+      "sets": {
+        "is": "every res carrying ordered members",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": []
+      },
+      "everything": {
+        "is": "the whole catalog, faceted",
+        "default_facets": [
+          "category"
+        ],
+        "bounding_facets": []
+      }
+    },
+    "facets": {
+      "known": [
+        "category",
+        "person",
+        "place",
+        "decade",
+        "year",
+        "arrived",
+        "language"
+      ]
+    },
+    "own_narrowings": {
+      "known": [
+        "looked"
+      ]
+    }
+  },
+
+  "category_presentation": {
+    "of_category": {
+      "music_recording": {
+        "primary_surface": "transport and queue",
+        "selectors": [
+          "temporal",
+          "track"
+        ],
+        "requires": [
+          "overview waveform",
+          "cover profiles"
+        ]
+      },
+      "album": {
+        "primary_surface": "transport and queue",
+        "selectors": [
+          "temporal",
+          "track"
+        ],
+        "requires": [
+          "cover profiles"
+        ]
+      },
+      "audiobook": {
+        "primary_surface": "transport and chapter list",
+        "selectors": [
+          "temporal"
+        ],
+        "requires": [
+          "chapters",
+          "cover profiles"
+        ]
+      },
+      "podcast_episode": {
+        "primary_surface": "transport and chapter list",
+        "selectors": [
+          "temporal"
+        ],
+        "requires": [
+          "chapters",
+          "cover profiles"
+        ]
+      },
+      "podcast": {
+        "primary_surface": "its entity page, listing its episodes",
+        "selectors": [],
+        "requires": [
+          "cover profiles"
+        ]
+      },
+      "film": {
+        "primary_surface": "player",
+        "selectors": [
+          "temporal",
+          "spatiotemporal",
+          "track"
+        ],
+        "requires": [
+          "key frame",
+          "trickplay",
+          "chapters"
+        ]
+      },
+      "television_episode": {
+        "primary_surface": "player",
+        "selectors": [
+          "temporal",
+          "spatiotemporal",
+          "track"
+        ],
+        "requires": [
+          "key frame",
+          "trickplay",
+          "chapters"
+        ]
+      },
+      "home_video": {
+        "primary_surface": "player",
+        "selectors": [
+          "temporal",
+          "spatiotemporal",
+          "track"
+        ],
+        "requires": [
+          "key frame",
+          "trickplay",
+          "chapters"
+        ]
+      },
+      "music_video": {
+        "primary_surface": "player",
+        "selectors": [
+          "temporal",
+          "spatiotemporal",
+          "track"
+        ],
+        "requires": [
+          "key frame",
+          "trickplay",
+          "chapters"
+        ]
+      },
+      "photograph": {
+        "primary_surface": "viewer in a justified grid",
+        "selectors": [
+          "spatial"
+        ],
+        "requires": [
+          "image profiles",
+          "geometry"
+        ]
+      },
+      "scan": {
+        "primary_surface": "scan beside its transcript",
+        "selectors": [
+          "spatial",
+          "page",
+          "text_quote"
+        ],
+        "requires": [
+          "image profiles or tiles",
+          "word positions"
+        ]
+      },
+      "document": {
+        "primary_surface": "reader",
+        "selectors": [
+          "text_quote",
+          "text_position",
+          "page"
+        ],
+        "requires": [
+          "extracted text",
+          "position list"
+        ]
+      },
+      "ebook": {
+        "primary_surface": "reader",
+        "selectors": [
+          "text_quote",
+          "text_position",
+          "page"
+        ],
+        "requires": [
+          "extracted text",
+          "position list"
+        ]
+      },
+      "comic_issue": {
+        "primary_surface": "page reader",
+        "selectors": [
+          "page",
+          "spatial"
+        ],
+        "requires": [
+          "image profiles",
+          "geometry"
+        ]
+      },
+      "comic_series": {
+        "primary_surface": "its entity page, listing its issues",
+        "selectors": [],
+        "requires": [
+          "cover profiles"
+        ]
+      },
+      "television_series": {
+        "primary_surface": "its entity page, listing its episodes",
+        "selectors": [],
+        "requires": [
+          "cover profiles"
+        ]
+      },
+      "video_game": {
+        "primary_surface": "its entity page, and no player",
+        "selectors": [],
+        "requires": [
+          "cover profiles"
+        ]
+      },
+      "cover_art": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "lyrics": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "subtitles": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "cue_sheet": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "playlist": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "log": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "description": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      },
+      "metadata": {
+        "primary_surface": "never its own surface",
+        "selectors": [],
+        "requires": []
+      }
+    }
+  },
+
+  "category_icons": {
+    "shelved": ["film", "television_episode", "television_series", "home_video", "music_video", "album", "music_recording", "audiobook", "podcast", "podcast_episode", "ebook", "document", "photograph", "scan", "comic_issue", "comic_series", "video_game"],
+    "of_category": {
+      "music_recording": { "glyph": "music-recording", "outline": "recording", "class": "audio", "name": "Recordings", "one": "Recording", "counted": "recordings" },
+      "album": { "glyph": "music-recording", "outline": "music", "class": "audio", "name": "Music", "one": "Release", "member": "track", "members": "tracks", "counted": "releases" },
+      "audiobook": { "glyph": "audiobook", "outline": "audiobook", "class": "audio", "name": "Audiobooks", "one": "Audiobook", "counted": "audiobooks" },
+      "podcast_episode": { "glyph": "hero-microphone", "outline": "podcast-episode", "class": "audio", "name": "Episodes", "one": "Episode", "counted": "episodes" },
+      "podcast": { "glyph": "hero-rectangle-stack", "outline": "podcast", "class": "audio", "name": "Podcasts", "one": "Podcast", "member": "episode", "members": "episodes", "counted": "podcasts" },
+      "film": { "glyph": "hero-film", "outline": "film", "class": "video", "name": "Films", "one": "Film", "counted": "films" },
+      "television_episode": { "glyph": "hero-tv", "outline": "television", "class": "video", "name": "Television", "one": "Episode", "counted": "episodes" },
+      "television_series": { "glyph": "hero-rectangle-stack", "outline": "series", "class": "video", "name": "Series", "one": "Series", "member": "episode", "members": "episodes", "counted": "series" },
+      "home_video": { "glyph": "hero-video-camera", "outline": "home-video", "class": "video", "name": "Home video", "one": "Home video", "counted": "home videos" },
+      "music_video": { "glyph": "music-video", "outline": "music-video", "class": "video", "name": "Music videos", "one": "Music video", "counted": "music videos" },
+      "photograph": { "glyph": "hero-photo", "outline": "photograph", "class": "image", "name": "Photographs", "one": "Photograph", "counted": "photographs" },
+      "scan": { "glyph": "scan", "outline": "scan", "class": "image", "name": "Scans", "one": "Scan", "counted": "scans" },
+      "document": { "glyph": "hero-document-text", "outline": "document", "class": "text", "name": "Documents", "one": "Document", "counted": "documents" },
+      "ebook": { "glyph": "hero-book-open", "outline": "ebook", "class": "text", "name": "Ebooks", "one": "Ebook", "counted": "ebooks" },
+      "comic_issue": { "glyph": "comic-issue", "outline": "comic", "class": "package", "name": "Comics", "one": "Comic", "counted": "issues" },
+      "comic_series": { "glyph": "hero-rectangle-stack", "outline": "comic-series", "class": "package", "name": "Comic series", "one": "Comic series", "member": "issue", "members": "issues", "counted": "comic series" },
+      "video_game": { "glyph": "video-game", "outline": "game", "class": "software", "name": "Games", "one": "Game", "counted": "games" }
+    }
+  },
+
+  "sameness": {
+    "said": {
+      "same_work": "Kept as two {expressions}.",
+      "same_expression": "{other} becomes another copy of {kept}, as one {expression}.",
+      "same_manifestation": "{other} is held as another copy of {kept}, as one {manifestation}.",
+      "same_holding": "The bytes of {other} are kept beside those of {kept}, as one holding.",
+      "going_one": "From {other}, its own {going} goes to the recycle bin.",
+      "going_many": "From {other}, its own {going} go to the recycle bin.",
+      "carried_one": "{credited} stays credited on {other}.",
+      "carried_many": "{credited} stay credited on {other}.",
+      "digital_item": "file",
+      "item": "copy"
+    },
+    "unshared": { "same_work": "The same thing", "same_expression": "The same version", "same_manifestation": "The same edition", "same_holding": "The same file, held twice", "work": "thing", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+    "of_category": {
+      "music_recording": { "same_work": "The same song", "same_expression": "The same recording", "same_manifestation": "The same track of the same release", "same_holding": "The same file, held twice", "work": "song", "expression": "recording", "expressions": "recordings", "manifestation": "track" },
+      "album": { "same_work": "The same album", "same_expression": "The same version of the album", "same_manifestation": "The same release", "same_holding": "The same file, held twice", "work": "album", "expression": "version", "expressions": "versions", "manifestation": "release" },
+      "audiobook": { "same_work": "The same book", "same_expression": "The same reading", "same_manifestation": "The same edition of the reading", "same_holding": "The same file, held twice", "work": "book", "expression": "reading", "expressions": "readings", "manifestation": "edition" },
+      "podcast_episode": { "same_work": "The same episode", "same_expression": "The same version of the episode", "same_manifestation": "The same release of the episode", "same_holding": "The same file, held twice", "work": "episode", "expression": "version", "expressions": "versions", "manifestation": "release" },
+      "podcast": { "same_work": "The same podcast", "same_expression": "The same version of the podcast", "same_manifestation": "The same edition of the podcast", "same_holding": "The same file, held twice", "work": "podcast", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "film": { "same_work": "The same film", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "film", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
+      "television_episode": { "same_work": "The same episode", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "episode", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
+      "television_series": { "same_work": "The same series", "same_expression": "The same version of the series", "same_manifestation": "The same edition of the series", "same_holding": "The same file, held twice", "work": "series", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "home_video": { "same_work": "The same video", "same_expression": "The same edit", "same_manifestation": "The same encoding of the edit", "same_holding": "The same file, held twice", "work": "video", "expression": "edit", "expressions": "edits", "manifestation": "encoding" },
+      "music_video": { "same_work": "The same music video", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "music video", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
+      "photograph": { "same_work": "The same photograph", "same_expression": "The same version of the photograph", "same_manifestation": "The same export", "same_holding": "The same file, held twice", "work": "photograph", "expression": "version", "expressions": "versions", "manifestation": "export" },
+      "scan": { "same_work": "The same thing, scanned twice", "same_expression": "The same scan", "same_manifestation": "The same image of the scan", "same_holding": "The same file, held twice", "work": "thing scanned", "expression": "scan", "expressions": "scans", "manifestation": "image" },
+      "document": { "same_work": "The same document", "same_expression": "The same version of the document", "same_manifestation": "The same edition of the document", "same_holding": "The same file, held twice", "work": "document", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "ebook": { "same_work": "The same book", "same_expression": "The same text", "same_manifestation": "The same edition of the text", "same_holding": "The same file, held twice", "work": "book", "expression": "text", "expressions": "texts", "manifestation": "edition" },
+      "comic_issue": { "same_work": "The same issue", "same_expression": "The same version of the issue", "same_manifestation": "The same printing", "same_holding": "The same file, held twice", "work": "issue", "expression": "version", "expressions": "versions", "manifestation": "printing" },
+      "comic_series": { "same_work": "The same series", "same_expression": "The same version of the series", "same_manifestation": "The same edition of the series", "same_holding": "The same file, held twice", "work": "series", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "video_game": { "same_work": "The same game", "same_expression": "The same version of the game", "same_manifestation": "The same release of the game", "same_holding": "The same file, held twice", "work": "game", "expression": "version", "expressions": "versions", "manifestation": "release" },
+      "cover_art": { "same_work": "The same cover", "same_expression": "The same version of the cover", "same_manifestation": "The same edition of the cover", "same_holding": "The same file, held twice", "work": "cover", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "lyrics": { "same_work": "The same lyrics", "same_expression": "The same version of the lyrics", "same_manifestation": "The same edition of the lyrics", "same_holding": "The same file, held twice", "work": "set of lyrics", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "subtitles": { "same_work": "The same subtitles", "same_expression": "The same version of the subtitles", "same_manifestation": "The same edition of the subtitles", "same_holding": "The same file, held twice", "work": "set of subtitles", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "cue_sheet": { "same_work": "The same cue sheet", "same_expression": "The same version of the cue sheet", "same_manifestation": "The same edition of the cue sheet", "same_holding": "The same file, held twice", "work": "cue sheet", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "playlist": { "same_work": "The same playlist", "same_expression": "The same version of the playlist", "same_manifestation": "The same edition of the playlist", "same_holding": "The same file, held twice", "work": "playlist", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "log": { "same_work": "The same log", "same_expression": "The same version of the log", "same_manifestation": "The same edition of the log", "same_holding": "The same file, held twice", "work": "log", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "description": { "same_work": "The same description", "same_expression": "The same version of the description", "same_manifestation": "The same edition of the description", "same_holding": "The same file, held twice", "work": "description", "expression": "version", "expressions": "versions", "manifestation": "edition" },
+      "metadata": { "same_work": "The same metadata", "same_expression": "The same version of the metadata", "same_manifestation": "The same edition of the metadata", "same_holding": "The same file, held twice", "work": "metadata record", "expression": "version", "expressions": "versions", "manifestation": "edition" }
+    }
+  },
+
+  "makers": {
+    "of_category": {
+      "scan": { "role": "author", "action": "Name the hand", "asked_one": "Hand", "asked_many": "Hand · {count} scans", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
+      "document": { "role": "author", "action": "Name the hand", "asked_one": "Hand", "asked_many": "Hand · {count} documents", "commit": "Name the hand on {count}", "replaces": "Naming the hand replaces what was said of each." },
+      "photograph": { "role": "author", "action": "Name who took it", "asked_one": "Taken by", "asked_many": "Taken by · {count} photographs", "commit": "Name who took {count}", "replaces": "Naming who took them replaces what was said of each." },
+      "ebook": { "role": "author", "action": "Name who wrote it", "asked_one": "Written by", "asked_many": "Written by · {count} ebooks", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "audiobook": { "role": "author", "action": "Name who wrote it", "asked_one": "Written by", "asked_many": "Written by · {count} audiobooks", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "comic_issue": { "role": "author", "action": "Name who wrote it", "asked_one": "Written by", "asked_many": "Written by · {count} issues", "commit": "Name who wrote {count}", "replaces": "Naming who wrote them replaces what was said of each." },
+      "music_recording": { "role": "artist", "action": "Name the artist", "asked_one": "Artist", "asked_many": "Artist · {count} recordings", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "album": { "role": "album_artist", "action": "Name the artist", "asked_one": "Artist", "asked_many": "Artist · {count} releases", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "music_video": { "role": "artist", "action": "Name the artist", "asked_one": "Artist", "asked_many": "Artist · {count} music videos", "commit": "Name the artist on {count}", "replaces": "Naming the artist replaces what was said of each." },
+      "podcast_episode": { "role": "artist", "action": "Name who made it", "asked_one": "Made by", "asked_many": "Made by · {count} episodes", "commit": "Name who made {count}", "replaces": "Naming who made them replaces what was said of each." }
+    }
+  },
+
+  "recording_kinds": {
+    "of_value": {
+      "studio": { "name": "Studio", "described": "Finished, as issued for release", "one": "studio recording" },
+      "live": { "name": "Live", "described": "Recorded before an audience", "one": "live recording" },
+      "demo": { "name": "Demo", "described": "Preliminary, ahead of the finished recording", "one": "demo" },
+      "remix": { "name": "Remix", "described": "Finished recording, mix reworked", "one": "remix" },
+      "alternate": { "name": "Alternate", "described": "Same performer, another arrangement or delivery", "one": "alternate take" },
+      "cover": { "name": "Cover", "described": "Another artist's performance", "one": "cover" }
+    },
+    "unsaid": "Not said"
+  },
+
+  "seek_granularities": {
+    "of_unit": {
+      "millisecond": {
+        "small": 10000,
+        "large": 60000
+      },
+      "page": {
+        "small": 1,
+        "large": 10
+      }
+    }
+  },
+
+  "justified_grid": {
+    "categories": [
+      "photograph",
+      "home_video"
+    ]
+  },
+
+  "seek_intervals": {
+    "back": 10000,
+    "forward": 30000
+  },
+
+  "audio_codec_names": {
+    "of_codec": {
+      "aac": "AAC",
+      "alac": "ALAC",
+      "ape": "Monkey's Audio",
+      "ac3": "Dolby Digital",
+      "amr_nb": "AMR",
+      "amr_wb": "AMR-WB",
+      "dts": "DTS",
+      "eac3": "Dolby Digital Plus",
+      "flac": "FLAC",
+      "mlp": "MLP",
+      "mp2": "MP2",
+      "mp3": "MP3",
+      "opus": "Opus",
+      "shorten": "Shorten",
+      "truehd": "Dolby TrueHD",
+      "tta": "TTA",
+      "vorbis": "Vorbis",
+      "wavpack": "WavPack",
+      "wmav1": "WMA",
+      "wmav2": "WMA"
+    },
+    "of_prefix": {
+      "pcm_": "PCM"
+    }
+  },
+
+  "channel_layout_names": {
+    "of_layout": {
+      "mono": "Mono",
+      "stereo": "Stereo",
+      "downmix": "Stereo downmix",
+      "2.1": "2.1",
+      "3.0": "3.0",
+      "3.0(back)": "3.0",
+      "4.0": "4.0",
+      "quad": "4.0",
+      "quad(side)": "4.0",
+      "3.1": "3.1",
+      "5.0": "5.0",
+      "5.0(side)": "5.0",
+      "4.1": "4.1",
+      "5.1": "5.1",
+      "5.1(side)": "5.1",
+      "6.0": "6.0",
+      "6.0(front)": "6.0",
+      "hexagonal": "6.0",
+      "3.1.2": "3.1.2",
+      "6.1": "6.1",
+      "6.1(back)": "6.1",
+      "6.1(front)": "6.1",
+      "7.0": "7.0",
+      "7.0(front)": "7.0",
+      "7.1": "7.1",
+      "7.1(wide)": "7.1",
+      "7.1(wide-side)": "7.1",
+      "5.1.2": "5.1.2",
+      "octagonal": "8.0",
+      "cube": "4.0.4",
+      "5.1.4": "5.1.4",
+      "7.1.2": "7.1.2",
+      "7.1.4": "7.1.4",
+      "hexadecagonal": "10.0.6",
+      "22.2": "22.2"
+    }
+  },
+
+  "spoken_word": {
+    "categories": [
+      "audiobook",
+      "podcast_episode"
+    ]
+  },
+
+  "text_track_classifications": {
+    "known": [
+      "captions",
+      "subtitles",
+      "sdh",
+      "forced",
+      "commentary",
+      "unknown"
+    ],
+    "default": "unknown",
+    "of_disposition": {
+      "captions": "captions",
+      "hearing_impaired": "sdh",
+      "forced": "forced",
+      "comment": "commentary"
+    },
+    "file_marks": {
+      "cc": "captions",
+      "default": "default",
+      "forced": "forced",
+      "hi": "hearing_impaired",
+      "sdh": "hearing_impaired"
+    },
+    "named": {
+      "captions": "Captions",
+      "subtitles": "Subtitles",
+      "sdh": "SDH",
+      "forced": "Forced",
+      "commentary": "Commentary",
+      "unknown": "Kind unknown"
+    }
+  },
+
+  "audio_track_kinds": {
+    "of_disposition": {
+      "comment": "Commentary",
+      "visual_impaired": "Described audio"
+    }
+  },
+
+  "subtitle_codecs": {
+    "image": [
+      "dvb_subtitle",
+      "dvd_subtitle",
+      "hdmv_pgs_subtitle",
+      "xsub"
+    ],
+    "text": [
+      "arib_caption",
+      "ass",
+      "dvb_teletext",
+      "eia_608",
+      "hdmv_text_subtitle",
+      "jacosub",
+      "microdvd",
+      "mov_text",
+      "mpl2",
+      "pjs",
+      "realtext",
+      "sami",
+      "srt",
+      "ssa",
+      "stl",
+      "subrip",
+      "subviewer",
+      "subviewer1",
+      "text",
+      "ttml",
+      "vplayer",
+      "webvtt"
+    ]
+  },
+
+  "accessibility": {
+    "affordances": {
+      "captions": "a subtitle stream the container marks as captions",
+      "subtitles": "a subtitle stream carrying translation rather than transcription",
+      "sdh": "a subtitle stream the container marks hearing-impaired",
+      "audio_description": "an audio stream the container marks visual-impaired",
+      "commentary": "a stream the container marks as commentary",
+      "transcript": "extracted text standing for the whole of a spoken recording"
+    },
+    "hazards": {
+      "flashing": "sustained flashing a person asserts, which no stream disposition states",
+      "loud_sound": "a sudden loudness a person asserts",
+      "motion_simulation": "camera motion a person asserts as causing discomfort"
+    }
+  }
+}

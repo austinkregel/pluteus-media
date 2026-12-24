@@ -1,0 +1,57 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/resolver.json",
+  "version": "2025.10",
+  "name": "Pluteus design language",
+  "description": "The contexts, as modifiers over a resolution order.",
+  "sets": {
+    "language": {
+      "description": "The default resolution: theme dark, distance near, density comfortable, contrast normal, motion full.",
+      "sources": [{ "$ref": "tokens.json" }]
+    }
+  },
+  "modifiers": {
+    "theme": {
+      "description": "Colour.",
+      "contexts": {
+        "dark": [],
+        "light": [{ "$ref": "contexts/light.json" }]
+      }
+    },
+    "contrast": {
+      "description": "Which ramp step each colour role resolves to.",
+      "contexts": {
+        "normal": [],
+        "more": [{ "$ref": "contexts/more.json" }]
+      }
+    },
+    "distance": {
+      "description": "Root size, target minimums, focus-ring width, safe inset, optical size, focus-move duration and class-colour lightness.",
+      "contexts": {
+        "near": [],
+        "far": [{ "$ref": "contexts/far.json" }]
+      }
+    },
+    "density": {
+      "description": "Spacing and control height.",
+      "contexts": {
+        "comfortable": [],
+        "compact": [{ "$ref": "contexts/compact.json" }]
+      }
+    },
+    "motion": {
+      "description": "Durations.",
+      "contexts": {
+        "full": [],
+        "reduced": [{ "$ref": "contexts/reduced.json" }]
+      }
+    }
+  },
+  "resolutionOrder": [
+    { "$ref": "#/sets/language" },
+    { "$ref": "#/modifiers/theme" },
+    { "$ref": "#/modifiers/contrast" },
+    { "$ref": "#/modifiers/distance" },
+    { "$ref": "#/modifiers/density" },
+    { "$ref": "#/modifiers/motion" }
+  ]
+}

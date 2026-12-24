@@ -1,0 +1,71 @@
+{
+  "work_types": {
+    "textual": {
+      "attributes": ["language", "intended_audience"],
+      "source": "LRM-E2-A2"
+    },
+    "musical": {
+      "attributes": ["key", "medium_of_performance", "performance"],
+      "source": "LRM-E2-A2",
+      "authored": ["performance"]
+    },
+    "cartographic": {
+      "attributes": ["cartographic_scale", "projection"],
+      "source": "LRM-E2-A2"
+    },
+    "moving_image": {
+      "attributes": ["aspect_ratio", "colourization"],
+      "source": "LRM-E2-A2"
+    },
+    "art": {
+      "attributes": ["medium_of_execution"],
+      "source": "LRM-E2-A2"
+    },
+    "still_image": {
+      "attributes": ["capture_device", "orientation", "colour_or_monochrome"],
+      "source": "authored"
+    },
+    "personal_record": {
+      "attributes": ["correspondents", "date_of_writing"],
+      "source": "authored"
+    },
+    "graphic_narrative": {
+      "attributes": ["language", "colourization"],
+      "source": "authored"
+    },
+    "software": {
+      "attributes": ["platform", "revision"],
+      "source": "authored"
+    }
+  },
+  "vocabularies": {
+    "performance": ["studio", "live", "demo", "remix", "alternate", "cover"]
+  },
+  "of_category": {
+    "music_recording": "musical",
+    "album": "musical",
+    "audiobook": "textual",
+    "podcast_episode": "textual",
+    "podcast": "textual",
+    "film": "moving_image",
+    "television_episode": "moving_image",
+    "home_video": "moving_image",
+    "music_video": "moving_image",
+    "document": "textual",
+    "ebook": "textual",
+    "comic_issue": "graphic_narrative",
+    "comic_series": "graphic_narrative",
+    "television_series": "moving_image",
+    "photograph": "still_image",
+    "scan": "still_image",
+    "video_game": "software",
+    "cover_art": "still_image",
+    "lyrics": "textual",
+    "subtitles": "textual",
+    "cue_sheet": "textual",
+    "playlist": "textual",
+    "log": "textual",
+    "description": "textual",
+    "metadata": "textual"
+  }
+}

@@ -1,0 +1,591 @@
+defmodule PluteusWeb.Surfaces.Listening do
+  @moduledoc "The page a reading and a podcast episode are presented on."
+
+  use PluteusWeb, :html
+
+  alias Pluteus.Listening.Facts
+  alias Pluteus.Playback
+  alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.Absence
+  alias PluteusWeb.Native
+  alias PluteusWeb.Surfaces.Correction
+  alias PluteusWeb.Surfaces.Medium
+  alias PluteusWeb.Surfaces.Music
+  alias PluteusWeb.Words
+
+  attr :name, :string, required: true
+  attr :category, :string, required: true
+  attr :playable, :any, required: true
+  attr :chapters, :list, required: true
+  attr :reading, :map, required: true
+  attr :cover, :any, required: true
+  attr :reserved, :any, required: true
+  attr :correcting, :any, required: true, doc: "the correction being drafted, or nil"
+  attr :recorded, :any, required: true, doc: "what the last correction recorded, or nil"
+  attr :corrected, :map, required: true, doc: "each field the household corrected, and when"
+
+  attr :sounding?, :boolean,
+    required: true,
+    doc: "whether the transport beside this page is playing this reading now"
+
+  def surface(assigns) do
+    assigns =
+      assigns
+      |> assign(:length_ms, length_ms(assigns.playable))
+      |> assign(:length_absent, length_absent(assigns.playable))
+      |> assign(:at, at(assigns.chapters, assigns.reading.stopped))
+
+    ~H"""
+    <div class="flex w-full flex-1 flex-col">
+      <div class="flex w-full flex-1 flex-col gap-8 p-4 sm:p-6">
+        <div class={[
+          "grid gap-x-8 gap-y-3",
+          "[grid-template-areas:'identity'_'medium'_'action'_'facts']",
+          "sm:grid-cols-[12rem_minmax(0,1fr)]",
+          "sm:[grid-template-areas:'medium_identity'_'medium_action'_'medium_facts']"
+        ]}>
+          <.identity
+            name={@name}
+            category={@category}
+            chapters={@chapters}
+            reading={@reading}
+            length_ms={@length_ms}
+            length_absent={@length_absent}
+            correcting={@correcting}
+            recorded={@recorded}
+            corrected={@corrected}
+          />
+          <.action
+            playable={@playable}
+            reading={@reading}
+            chapters={@chapters}
+            at={@at}
+            length_ms={@length_ms}
+            sounding?={@sounding?}
+            correcting={!!@correcting}
+          />
+          <.cover
+            cover={@cover}
+            category={@category}
+            reserved={@reserved}
+            files={@reading.held_in.files}
+          />
+          <.facts reading={@reading} chapters={@chapters} />
+        </div>
+
+        <.chapters :if={@chapters != []} chapters={@chapters} at={@at} stopped={@reading.stopped} />
+      </div>
+    </div>
+    """
+  end
+
+  attr :name, :string, required: true
+  attr :category, :string, required: true
+  attr :chapters, :list, required: true
+  attr :reading, :map, required: true
+  attr :length_ms, :any, required: true
+  attr :length_absent, :string, required: true
+  attr :correcting, :any, required: true
+  attr :recorded, :any, required: true
+  attr :corrected, :map, required: true
+
+  defp identity(assigns) do
+    assigns =
+      assign(assigns,
+        mark: Surfaces.category_icon(assigns.category),
+        line: line(assigns.reading, assigns.length_ms, assigns.length_absent),
+        credits_absent:
+          {:absent, :credits, "Credited to", Atom.to_string(assigns.reading.absent.credits)}
+      )
+
+    ~H"""
+    <div class="flex min-w-0 flex-col gap-2 [grid-area:identity]">
+      <span class="flex items-center gap-2 text-body-md text-on-surface-muted">
+        <.icon name={@mark.glyph <> "-mini"} class="text-class-audio" />
+        {@mark.one}{counted(@chapters)}
+      </span>
+
+      <h1 id="listening-name" dir="auto" class="text-title-lg font-semibold text-on-surface-strong">
+        {@name}
+      </h1>
+
+      <p id="listening-said" class="text-body-md text-on-surface-muted">
+        <.credited :if={@reading.credits != []} credits={@reading.credits} />
+        <.absent :if={@reading.credits == []} id="listening-credits-absent" part={@credits_absent} />
+        <span :for={part <- @line}>
+          <span> · </span> <.said part={part} />
+        </span>
+      </p>
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p id="listening-stated" class="text-body-sm text-on-surface-muted">
+          {stated(@corrected, @reading)}
+        </p>
+
+        <.button
+          :if={!@correcting}
+          type="button"
+          id="listening-not-right"
+          phx-click="correct"
+          variant="subtle"
+          class="shrink-0"
+        >
+          Correct
+        </.button>
+      </div>
+
+      <Correction.correcting
+        :if={@correcting}
+        kind={:reading}
+        id="listening"
+        draft={@correcting}
+        corrected={@corrected}
+        files={@reading.held_in.files}
+      />
+
+      <p
+        :if={@recorded}
+        id="listening-recorded"
+        class="flex items-center gap-2 text-body-sm text-on-surface-strong"
+      >
+        <.icon name="hero-check-circle-micro" class="shrink-0" /> {@recorded}
+      </p>
+    </div>
+    """
+  end
+
+  attr :credits, :list, required: true
+
+  defp credited(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :said,
+        if(Facts.read_by_its_authors?(assigns.credits),
+          do: [
+            %{role: :author, words: "Written and read by", agents: authors(assigns.credits)}
+          ],
+          else:
+            for(
+              credit <- assigns.credits,
+              do: %{role: credit.role, words: in_role(credit.role), agents: credit.agents}
+            )
+        )
+      )
+
+    ~H"""
+    <span :for={{credit, index} <- Enum.with_index(@said)} phx-no-format><span :if={index > 0}> · </span>{credit.words <> " "}<span :for={{agent, at} <- Enum.with_index(credit.agents)}>{joined(at, length(credit.agents))}<.link id={"listening-credit-#{credit.role}-#{agent.id}"} navigate={"/#{Native.paths()[agent.kind]}/#{agent.id}"} class="text-on-surface-strong underline decoration-border-strong underline-offset-4"><bdi>{agent.name}</bdi></.link></span></span>
+    """
+  end
+
+  defp authors(credits), do: Enum.find(credits, &(&1.role == :author)).agents
+
+  defp joined(0, _count), do: ""
+  defp joined(at, count) when at == count - 1, do: " and "
+  defp joined(_at, _count), do: ", "
+
+  attr :playable, :any, required: true
+  attr :reading, :map, required: true
+  attr :chapters, :list, required: true
+  attr :at, :any, required: true
+  attr :length_ms, :any, required: true
+  attr :sounding?, :boolean, required: true
+  attr :correcting, :boolean, required: true
+
+  defp action(%{playable: {:error, refusal}} = assigns) do
+    assigns = assign(assigns, :why, Playback.why(refusal))
+
+    ~H"""
+    <div class="flex flex-col gap-2 [grid-area:action]">
+      <p id="listening-refusal" class="text-body-sm text-on-surface-muted">{@why}</p>
+    </div>
+    """
+  end
+
+  defp action(assigns) do
+    ~H"""
+    <div class="flex flex-col gap-2 [grid-area:action]">
+      <div class="flex flex-wrap items-center gap-3">
+        <.button
+          :if={@sounding?}
+          type="button"
+          id="listening-start"
+          phx-click="pause"
+          aria-label="Pause"
+          variant={if @correcting, do: "strong", else: "primary"}
+        >
+          <.icon name="hero-pause-mini" /> Pause
+        </.button>
+
+        <.button
+          :if={!@sounding?}
+          type="button"
+          id="listening-start"
+          phx-click="play-entry"
+          phx-value-index="0"
+          aria-label={resume_label(@reading.stopped)}
+          variant={if @correcting, do: "strong", else: "primary"}
+        >
+          <.icon name="hero-play-mini" /> {if @reading.stopped, do: "Resume", else: "Play"}
+        </.button>
+
+        <.button
+          :if={@reading.stopped}
+          type="button"
+          id="listening-from-start"
+          phx-click="from-start"
+          variant="subtle"
+        >
+          From the beginning
+        </.button>
+
+        <.button type="button" id="listening-queue" phx-click="queue-release" variant="subtle">
+          <.icon name="hero-plus-mini" /> Queue
+        </.button>
+
+        <span class="grow"></span>
+
+        <.standing :if={@reading.standing} standing={@reading.standing} />
+      </div>
+
+      <p
+        :if={@reading.stopped}
+        id="listening-stopped"
+        class="text-body-sm text-on-surface-muted"
+        phx-no-format
+      >Stopped at <span class="font-mono text-on-surface-strong">{Medium.clock(@reading.stopped.position_ms)}</span>{in_chapter(@chapters, @at)} · {Calendar.strftime(@reading.stopped.at, "%-d %B %Y")} {on(@reading.stopped.on)}<span :if={@length_ms}> · <span class="font-mono text-on-surface-strong">{Medium.clock(max(@length_ms - @reading.stopped.position_ms, 0))}</span> left</span></p>
+    </div>
+    """
+  end
+
+  defp resume_label(nil), do: "Play from the beginning"
+  defp resume_label(%{position_ms: at}), do: "Resume from #{Medium.in_words(at)}"
+
+  defp in_chapter(_chapters, nil), do: ""
+
+  defp in_chapter(chapters, at),
+    do: " in chapter #{Words.isolated(Enum.at(chapters, at).name)}"
+
+  defp on(:this), do: "on this browser"
+  defp on(label), do: "on #{label}"
+
+  attr :standing, :map, required: true
+
+  defp standing(%{standing: %{state: :verified}} = assigns) do
+    ~H"""
+    <span id="listening-standing" class="flex items-center gap-3">
+      <span class={PluteusWeb.Standing.quiet()}>
+        <.icon name="hero-shield-check-micro" /> Verified
+      </span>
+      <span class="text-body-sm text-on-surface-muted">{Music.ago(@standing.at)}</span>
+    </span>
+    """
+  end
+
+  defp standing(%{standing: %{state: :unverified}} = assigns) do
+    ~H"""
+    <span
+      id="listening-standing"
+      class={[PluteusWeb.Standing.wash(:warning), "py-1"]}
+    >
+      <.icon name="integrity-overdue-micro" /> Unverified
+    </span>
+    """
+  end
+
+  defp standing(%{standing: %{state: state}} = assigns)
+       when state in [:mismatched, :unreadable] do
+    ~H"""
+    <.link
+      id="listening-standing"
+      navigate={~p"/findings"}
+      class={[PluteusWeb.Standing.wash(:error), "min-h-control-height"]}
+    >
+      <.icon name="hero-exclamation-circle-micro" /> Damaged
+    </.link>
+    """
+  end
+
+  attr :cover, :any, required: true
+  attr :category, :string, required: true
+  attr :reserved, :any, required: true
+  attr :files, :integer, required: true
+
+  defp cover(%{cover: nil} = assigns) do
+    assigns = assign(assigns, :mark, Surfaces.category_icon(assigns.category))
+
+    ~H"""
+    <div
+      id="listening-cover"
+      class={[
+        "flex aspect-square w-48 flex-col items-center justify-center gap-3 rounded-md p-4 [grid-area:medium]",
+        "border-[length:var(--sys-border-width-hairline)] border-border-strong bg-surface-raised"
+      ]}
+    >
+      <.icon name={@mark.glyph} size={80} class="text-class-audio" />
+      <span class="flex items-center gap-2 text-body-sm text-on-surface-muted">
+        <.icon name="state-not-held" /> Cover art not held
+      </span>
+    </div>
+    """
+  end
+
+  defp cover(%{cover: %{from: :file}} = assigns) do
+    ~H"""
+    <div class="flex w-48 flex-col gap-2 [grid-area:medium]">
+      <img
+        id="listening-cover"
+        src={@cover.at}
+        alt="Cover"
+        style={"aspect-ratio: #{@reserved}"}
+        class={[
+          "w-48 rounded-md object-cover",
+          "border-[length:var(--sys-border-width-hairline)] border-border-subtle bg-surface-raised"
+        ]}
+      />
+      <span id="listening-cover-from" class="text-caption text-on-surface-muted">
+        {if @files == 1, do: "From the file", else: "From the files"}
+      </span>
+    </div>
+    """
+  end
+
+  defp cover(%{cover: %{from: :companion}} = assigns) do
+    ~H"""
+    <img
+      id="listening-cover"
+      src={@cover.at}
+      alt="Cover"
+      style={"aspect-ratio: #{@reserved}"}
+      class={[
+        "w-48 rounded-md object-cover [grid-area:medium]",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle bg-surface-raised"
+      ]}
+    />
+    """
+  end
+
+  attr :reading, :map, required: true
+  attr :chapters, :list, required: true
+
+  defp facts(assigns) do
+    ~H"""
+    <dl
+      id="listening-facts"
+      class={[
+        "grid grid-cols-1 gap-px overflow-hidden rounded-md bg-border-subtle sm:grid-cols-3 [grid-area:facts]",
+        "border-[length:var(--sys-border-width-component)] border-border-strong"
+      ]}
+    >
+      <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
+        <dt class="text-body-sm text-on-surface-muted">Held as</dt>
+        <dd
+          :if={@reading.held_as != []}
+          id="listening-held-as"
+          class="text-body-md text-on-surface-strong"
+        >
+          {Enum.join(@reading.held_as, "; ")}
+        </dd>
+        <dd :if={@reading.held_as == []} id="listening-held-as" class="text-body-md">
+          <Absence.statement state="not_yet_examined" />
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
+        <dt class="text-body-sm text-on-surface-muted">Held in</dt>
+        <dd id="listening-held-in" class="text-body-md text-on-surface-strong">
+          {held_in(@reading.held_in)}
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1 bg-surface-raised px-4 py-2">
+        <dt class="text-body-sm text-on-surface-muted">Chapters</dt>
+        <dd
+          :if={@chapters != []}
+          id="listening-chapters-from"
+          class="text-body-md text-on-surface-strong"
+        >
+          {if @reading.held_in.files == 1, do: "From the file", else: "From the files"}
+        </dd>
+        <dd
+          :if={@chapters == []}
+          id="listening-chapters-from"
+          class="flex items-center gap-2 text-body-md text-on-surface-muted"
+        >
+          <.icon name="state-unknown-micro" /> None stated
+        </dd>
+      </div>
+    </dl>
+    """
+  end
+
+  defp held_in(%{files: 0}), do: "No file"
+  defp held_in(%{files: 1, format: format}), do: "1 file · #{format}"
+  defp held_in(%{files: files}), do: "#{files} files · played as one"
+
+  attr :chapters, :list, required: true
+  attr :at, :any, required: true
+  attr :stopped, :any, required: true
+
+  defp chapters(assigns) do
+    ~H"""
+    <section aria-labelledby="listening-chapters-heading" class="flex flex-col">
+      <h2
+        id="listening-chapters-heading"
+        class={[
+          "mb-2 pb-2 text-body-md font-semibold text-on-surface-strong",
+          "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+        ]}
+      >
+        Chapters
+      </h2>
+
+      <ol id="listening-chapters" class="flex flex-col">
+        <li :for={{chapter, index} <- Enum.with_index(@chapters)}>
+          <button
+            type="button"
+            phx-click="chapter"
+            phx-value-index={index}
+            aria-current={index == @at && "true"}
+            class={[
+              "flex min-h-control-height w-full flex-col justify-center gap-1.5 rounded-sm pe-3 text-start",
+              "hover:bg-fill-subtle-strong",
+              if(index == @at,
+                do: [
+                  "ps-3 border-s-[length:var(--sys-border-width-component)] border-border-strong",
+                  "bg-fill-subtle"
+                ],
+                else: "ps-[calc(var(--spacing)*3+var(--sys-border-width-component))]"
+              )
+            ]}
+          >
+            <span class="flex w-full items-center gap-3">
+              <span dir="auto" class="grow truncate text-body-md text-on-surface-strong">
+                {chapter.name}
+              </span>
+              <span class="w-44 shrink-0 font-mono text-caption text-on-surface-muted">
+                {Medium.clock(chapter.start_ms)} – {Medium.clock(chapter.end_ms)}
+              </span>
+              <span class="w-16 shrink-0 text-end font-mono text-caption text-on-surface-muted">
+                {Medium.clock(chapter.end_ms - chapter.start_ms)}
+              </span>
+            </span>
+            <span
+              :if={index == @at}
+              aria-hidden="true"
+              dir="ltr"
+              class="block h-0.5 w-full rounded-full bg-border-subtle"
+            >
+              <span
+                class="block h-0.5 rounded-full bg-border-strong"
+                style={"width: #{into(chapter, @stopped)}%"}
+              >
+              </span>
+            </span>
+          </button>
+        </li>
+      </ol>
+    </section>
+    """
+  end
+
+  @doc "How a credit's role is said to a person."
+  @spec in_role(atom()) :: String.t()
+  def in_role(:author), do: "Written by"
+  def in_role(:narrator), do: "Read by"
+  def in_role(:artist), do: "By"
+  def in_role(:album_artist), do: "By"
+
+  defp counted([]), do: ""
+  defp counted([_one]), do: " · 1 chapter"
+  defp counted(chapters), do: " · #{length(chapters)} chapters"
+
+  defp line(reading, length_ms, length_absent) do
+    [
+      case reading.issuers do
+        [] -> {:absent, :issuer, "Publisher", "unknown"}
+        issuers -> {:held, :issuer, Enum.map_join(issuers, " / ", &Words.isolated(&1.name))}
+      end,
+      case reading.issued do
+        nil -> {:absent, :issued, "Date", Atom.to_string(reading.absent.issued)}
+        issued -> {:held, :issued, issued}
+      end,
+      case length_ms do
+        nil -> {:absent, :length, "Length", length_absent}
+        length_ms -> {:held, :length, Medium.clock(length_ms)}
+      end
+    ]
+  end
+
+  attr :part, :any, required: true
+
+  defp said(%{part: {:held, _field, text}} = assigns) do
+    assigns = assign(assigns, :text, text)
+
+    ~H"""
+    <span>{@text}</span>
+    """
+  end
+
+  defp said(%{part: {:absent, field, _label, _state}} = assigns) do
+    assigns = assign(assigns, :id, "listening-#{field}-absent")
+
+    ~H"""
+    <.absent id={@id} part={@part} />
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :part, :any, required: true
+
+  defp absent(%{part: {:absent, _field, label, state}} = assigns) do
+    assigns = assign(assigns, label: label, state: state)
+
+    ~H"""
+    <span id={@id} class="inline-flex items-center gap-1">
+      {@label}: <Absence.statement state={@state} />
+    </span>
+    """
+  end
+
+  defp length_absent({:error, {:holds_no_file, _manifestation}}), do: "not_held"
+  defp length_absent({:error, {:not_normalized, _manifestation}}), do: "not_yet_examined"
+  defp length_absent({:error, {:sequence_unmeasured, _manifestation}}), do: "not_yet_examined"
+  defp length_absent({:ok, _playable}), do: "not_yet_examined"
+
+  defp stated(corrected, reading) do
+    shown = Enum.filter(Correction.fields(:reading), &shown?(&1, reading))
+
+    Correction.stated(:reading, corrected, shown, reading.held_in.files)
+  end
+
+  defp shown?(:name, _reading), do: true
+  defp shown?(:issuer, reading), do: reading.issuers != []
+  defp shown?(:issued, reading), do: reading.issued != nil
+
+  defp shown?(role, reading) when role in [:author, :narrator],
+    do: Enum.any?(reading.credits, &(&1.role == role))
+
+  defp at(_chapters, nil), do: nil
+  defp at([], _stopped), do: nil
+
+  defp at(chapters, %{position_ms: position}) do
+    chapters
+    |> Enum.with_index()
+    |> Enum.filter(fn {chapter, _index} -> chapter.start_ms <= position end)
+    |> List.last({nil, 0})
+    |> elem(1)
+  end
+
+  defp into(%{start_ms: start, end_ms: finish}, %{position_ms: position}) when finish > start,
+    do: Float.round(min(max(position - start, 0) / (finish - start), 1.0) * 100, 1)
+
+  defp into(_chapter, _stopped), do: 0
+
+  defp length_ms({:error, _refusal}), do: nil
+  defp length_ms({:ok, %{to_ms: to, from_ms: from}}) when is_integer(to), do: to - from
+
+  defp length_ms({:ok, %{parts: parts}}) do
+    durations = Enum.map(parts, & &1.duration_ms)
+
+    if Enum.any?(durations, &is_nil/1), do: nil, else: Enum.sum(durations)
+  end
+end

@@ -2,7 +2,7 @@
 
 **Specification 01**
 **Status:** Draft
-**Version:** 0.1
+**Version:** 0.5
 **Depends on:** nothing
 **Obsoletes:** nothing
 
@@ -96,6 +96,20 @@ LRM declares eleven entities under a single top-level entity `res`. Work,
 expression, manifestation, and item are four of the eight direct subclasses of
 `res`; the others are agent, nomen, place, and time-span, with person and
 collective agent below agent.
+
+This system records a third kind below agent: the **artist**, an agent known by
+the name it performs or is credited under, of whom it is not yet known whether
+they are a person or a collective agent. A stage name is the common case. LRM
+makes every agent one or the other, and an artist is not a claim that it is
+neither: it is an agent recorded at the superclass because its subclass has not
+been determined, rather than a guess recorded as fact.
+
+An artist MAY be narrowed to a person or a collective agent once which it is
+becomes known. Narrowing keeps the artist's identifier, and everything recorded
+against it stays with it: its names, the works it is credited with or created,
+and every principal's stars and ratings. It is the one change of kind this
+system permits; no other res changes kind, and a person or collective agent is
+never widened back to an artist.
 
 No LRM entity is omitted. LRM §2.2 permits omission, but this system keeps place
 and time-span as entities rather than collapsing them to literals, on the
@@ -239,6 +253,20 @@ present in the container.
 An aggregating work MAY be described for any aggregate, and MAY be described
 later if not identified initially (LRM §5.7).
 
+A commentary stream is an **augmentation**: an expression of a work of its own
+carried in the manifestation it augments (spec-04 §6.5). A dub is a parallel
+expression of the work the manifestation is of. Both are one LRM-R3 row, so
+implementations MUST record which of the two a pairing is, against the pairing
+rather than against either entity — neither the expression nor the manifestation
+carries the fact, and an expression may augment one manifestation while being
+content in another.
+
+The distinction is load-bearing beyond description. A work reached only through
+augmenting embodiments has no manifestation of its own, so it is a track of
+another work's holding and not a holding; spec-10 §8.1 makes that a presenting
+relation and keeps the commentary off a browse surface. Without the record the
+two cases are indistinguishable and the commentary is listed beside the film.
+
 **Constraint:** whole-part MUST NOT be used between an aggregating work and the
 works it aggregates. LRM §5.7 states the aggregating work holds only the
 selection and arrangement criteria and does not contain the aggregated works.
@@ -269,9 +297,10 @@ of one stored byte sequence realizing a digital item at one location.
 
 The two are separated on the layer boundary of §3.2. A digital item is a catalog
 fact: it survives the loss of every stored copy, and a household that has lost a
-file still holds the knowledge that it had it. An asset is a custody fact,
-meaningful only while bytes exist somewhere. Conflating them makes deletion of a
-file indistinguishable from deletion of a holding.
+file still holds the knowledge that it had it. An asset is a fact about bytes,
+meaningful only while they exist somewhere: in the deployment's primary storage,
+or in a library root the household keeps itself ([spec-04] §4.7). Conflating
+them makes deletion of a file indistinguishable from deletion of a holding.
 
 An asset MUST realize exactly one digital item. A digital item MAY have zero or
 more assets; zero denotes a holding whose copies are all lost, which
@@ -343,6 +372,17 @@ Neither its lower bound nor LRM-R4's is enforced: a manifestation may be
 described with no physical exemplar and no file held, for the reason given in
 §5.2. Both upper bounds bind, and both M-to-1 sides bind absolutely.
 
+LRM-R13's lower bound is enforced, with three exemptions. A nomen is itself a
+res (§7.1), so requiring every res to carry a nomen would require every name to
+be named, and so on without end. A reified address (§8.2) is identified by the
+region it selects; a household holds one per subtitle cue, scene boundary and
+OCR word position, and a name for each would restate the selector and say
+nothing further. An annotation ([spec-02] §3.1) is identified by its target,
+body and provenance; derived annotations outnumber every other row class by
+orders of magnitude, and a name for one would restate its tool and body type.
+Every other kind MUST carry at least one nomen. The exempt kinds remain
+nameable.
+
 LRM-R3 is the only many-to-many among the four structural entities. An
 expression MUST realize exactly one work. An item MUST exemplify exactly one
 manifestation. A digital item MUST carry exactly one manifestation. A nomen MUST
@@ -362,18 +402,47 @@ Where enforced in a relational store, the constraint MUST be deferred to
 transaction commit, since the parent row must exist before a child can reference
 it.
 
+LRM-R13's lower bound (§6.1) is enforced the same way and for a further reason:
+§7.5 replaces the entire shipped name set on upgrade, and a perpetual invariant
+would refuse the removal of a shipped name from a res that carries no other.
+
 ### 6.3 Refinement
 
 LRM-R33 (`res` to place) and LRM-R35 (`res` to time-span) are declared at
 `res` level and are many-to-many. Both scope notes expect implementations to
 refine them into specific association types.
 
-Implementations SHOULD refine these. Candidate refinements named by LRM: time of
-work conception or creation, time of expression creation, time of publication or
-manufacture, period of ownership of an item, date of birth of a person, time of
-validity of a nomen for a particular res.
+Implementations MUST refine these. The registry (§7.5, §17) carries the
+refinements a document in this series cites, and no others:
 
-**OPEN:** the refinement set is not specified. It is a registry (§7.5).
+| Relation | Refinement | Cited by |
+| --- | --- | --- |
+| LRM-R35 | time of capture | [spec-05] §9.7 |
+| LRM-R35 | time of publication or manufacture | §6.4 |
+| LRM-R7 | issued by | [spec-04] §6.4 |
+| LRM-R33 | place of capture | [spec-05] §9.7 |
+| LRM-R1 | a place within a place | [spec-05] §9.7 |
+| LRM-R1 | a household arrangement position and a source's numbering for the same member | [spec-05] §9.2 |
+
+LRM-R7 (manifestation to agent, many-to-many) is carried the same way, as an
+association typed by the registry, rather than as a table of its own. Its scope
+note extends creation to "the publication process for published
+manifestations", and LRM's own example is a record label creating the
+publication of a sound recording, which is the label Annex A §A.1 names as the
+creator of a release. Only the publishing case is cited, so only it is a
+refinement.
+
+LRM names further candidates — time of work conception or creation, time of
+expression creation, period of ownership of an item, date of birth of a person,
+time of validity of a nomen. None is carried until something writes it, because
+a refinement nothing writes is a row that only looks like coverage.
+
+**A relation written before its refinement existed is untyped, and stays
+untyped.** Nothing recorded which kind it would have been, so nothing can
+classify it afterwards. Adding a refinement is a seed change and costs nothing;
+what it cannot do is repair what was already written without one. That asymmetry
+is accepted knowingly: the alternative is a registry of relations nobody uses,
+and an unused refinement is as misleading in its own way as an untyped relation.
 
 ### 6.4 Work boundaries
 
@@ -388,7 +457,7 @@ different rendering of the same material means a new expression.
 | Case | Treatment | Link |
 | --- | --- | --- |
 | Adaptation across form (film of a novel) | New work | LRM-R22 |
-| Cover | New work, created by the performer | LRM-R22 |
+| Cover | New expression, performed by the covering artist | LRM-R2 |
 | Remix with new composition | New work | LRM-R22 |
 | Remix that is a transform only | New expression | LRM-R24 |
 | Live version | New expression | LRM-R2 |
@@ -400,8 +469,12 @@ Notes:
 
 Adaptation across form is settled by LRM itself, not by this document.
 
-For covers, the original author is reached through LRM-R22 rather than by direct
-attribution. This is correct: the cover artist created something new.
+A cover is still the song. Another artist performing it renders the same material,
+as a live version does, so it realizes the original's work: the song's author is
+credited on the work, and the covering artist on the expression that is their
+performance. A cover that rewrites the song — new lyrics, a new composition — is
+the case the test above makes a new work, and is not a cover in this table's
+sense.
 
 "Remix" does not map to a single treatment. A remix introducing new percussion,
 restructured arrangement, or new tempo and time signature is a new composition.
@@ -427,12 +500,54 @@ Implementations MAY automatically promote expression attributes to
 representative expression attributes at ingest where a work has a single
 expression in a single manifestation (LRM §5.6). This covers the home-media case.
 
-**OPEN:** which attributes are significant per category of work. LRM §5.6
-requires the implementation to specify this. It is a registry (§7.5). LRM-E2-A2
-supplies attribute sets for textual, musical, cartographic, moving image, and
-art works, which the registry SHOULD adopt; [ANNEX-A] §A.9 records them and
-identifies the two categories — still image and personal record — for which LRM
-has no analogue and the selection must be authored.
+LRM §5.6 requires the implementation to say which attributes are significant per
+category of work. The registry (§7.5, §17) carries:
+
+| Category of work | Significant attributes | Source |
+| --- | --- | --- |
+| textual | language, intended audience | LRM-E2-A2 |
+| musical | key, medium of performance; performance | LRM-E2-A2; performance authored |
+| cartographic | cartographic scale, projection | LRM-E2-A2 |
+| moving image | aspect ratio, colourization | LRM-E2-A2 |
+| art | medium of execution | LRM-E2-A2 |
+| still image | capture device, orientation, colour or monochrome | authored |
+| personal record | the correspondents, the date of writing | authored |
+| graphic narrative | language, colourization | authored |
+| software | platform, revision | authored |
+
+LRM supplies the first five. The last four have no LRM analogue and are
+authored here ([ANNEX-A] §A.9): libraries do not catalogue a relative's
+letters, and LRM's list reaches neither a comic nor a game.
+
+Musical carries one authored attribute beside LRM's two: **performance**, what
+kind of recording an expression is. Its vocabulary is closed and is the
+registry's:
+
+| Value | The recording is |
+| --- | --- |
+| studio | a finished recording made for release, the form the performer issued the song in |
+| live | performed before an audience and recorded as it was performed |
+| demo | a preliminary recording made ahead of the finished one |
+| remix | a finished recording reworked by changing its mix |
+| alternate | the same performer giving the song another arrangement or delivery: an alternate take, a re-recording, a stripped version |
+| cover | another artist's performance of the song |
+
+Two recordings of one song differ as a live take differs from the studio one, a
+demo from the finished recording, or another artist's cover from the original
+(§6.4), and LRM's musical attributes do not reach that: key and medium of
+performance can agree across every one of them. Performance measures distance
+from the canonical form as the others do. A work whose representative
+performance is studio places its live, demo, alternate and cover recordings one
+step further from it, which is what lets §8.6 resolve to the recording a
+household treats as the song.
+
+**These measure distance from the canonical form, and do nothing else.** They
+order expressions where a work has several (§8.6); where it has one, the
+automatic promotion above applies and they never discriminate. They are not a
+description of what a work is *about* — its subject, its genre, whether it
+depicts a person or a landscape, whether it reproduces another work. That is
+categorization (§3.3), which LRM §4.2.3 permits to run as several independent
+schemes at once and which this table does not bound.
 
 ---
 
@@ -452,17 +567,33 @@ A nomen is itself a res and MAY therefore have nomens of its own.
 Because a nomen belongs to exactly one res (§6.1), the appellation relation is
 keyed on the nomen.
 
-### 7.2 Language is nullable
+### 7.2 Absent, unknown, and a language
 
-`language` MUST be nullable, and null MUST mean genuinely absent rather than
-unknown.
+`language` takes three values, and an implementation MUST distinguish all three:
 
-A household's vocabulary is a mixture of dialects and borrowed terms and does not
-belong to a language in the relevant sense. Implementations MUST NOT infer or
-detect a language for such names.
+| Value | Means |
+| --- | --- |
+| a language | the nomen is in that language |
+| absent | the nomen belongs to no language in the relevant sense |
+| unknown | nobody has established which of the other two holds |
 
-Queries decide how to treat null. A language-filtered query MAY include or
-exclude untagged nomens depending on context; neither is mandated.
+Null is **absent**, never unknown. A household's vocabulary is a mixture of
+dialects and borrowed terms and does not belong to a language in the relevant
+sense. Implementations MUST NOT infer or detect a language for such names.
+
+Unknown is the state a name arrives in from a source that did not state one
+([spec-05] §8.1). Recording that as absent would put a stranger's word into the
+household's untagged vocabulary, which §7.3 reserves for the household's own;
+recording a guess would be the inference the paragraph above forbids. A third
+value is what keeps a source's silence from being read as a claim.
+
+Unknown is a fact about provenance and not about display. Resolution's language
+step ([spec-10] §6.1) treats an unknown language as no language, because a
+filter cannot match what nobody has established, and the two are therefore
+indistinguishable at the render boundary and distinguishable everywhere else.
+
+Queries decide how to treat each. A language-filtered query MAY include or
+exclude absent and unknown nomens independently; neither is mandated.
 
 ### 7.3 Assigners and the household layer
 
@@ -476,6 +607,14 @@ This inversion is deliberate. Household names are the generic case; an
 individual's variant is the marked case. Because the deployment *is* the
 household (§10.2), a collective agent row representing it would partition
 nothing.
+
+**A source's names are everyone's.** A name a source supplies carries the source
+as its assigner ([spec-05] §3.1), and a source is an organization naming the thing
+for everyone rather than one person's word for it. Every profile sees it. The
+household's own names refine a source's rather than replacing it: where the
+household has given a name it is preferred, and where it has not, the source's
+name is the one shown. The order is a person's own variant, then the household's
+name, then the source's.
 
 A term migrating from one person's use into household use is recorded as a new
 nomen with a null assigner, linked to the original via LRM-R15
@@ -495,8 +634,42 @@ render boundary. It MUST NOT mutate. It MUST be deterministic: the same res and
 profile MUST resolve to the same nomen across calls, or the same item will appear
 under different labels between page loads.
 
-Resolution MUST always return a nomen. The terminal fallback is the nomen with a
-null assigner where one exists, and the primary identifier (§4.1) otherwise.
+The profile is what a person has chosen about which of several names they are
+shown. It holds:
+
+| Holds | Which |
+| --- | --- |
+| a language range | the languages whose names are preferred. A nomen's tag is matched against it by basic filtering, not string equality ([spec-10] §6.1) |
+| an assigner | whose vocabulary is preferred. The requesting principal's own person, where it has one, and otherwise none, which asks for the household's shared vocabulary (§7.3) |
+| a calendar and date format | which of a time-span's nomens is shown, below |
+
+**A profile is per principal and persists.** The same person is shown the same
+names on a later visit, and two people sharing one screen are not shown each
+other's. A request MAY name a different language or assigner for its own
+resolution ([spec-07] §4.1); that is one request's narrowing and MUST NOT change
+what the principal has stored.
+
+A profile naming no language narrows nothing: every name a res carries is a
+candidate, and the ordering below chooses among them. That is not the same as a
+range of `*`. Basic filtering matches `*` against every language tag, so §6.1's
+second clause would make the tagged names the only candidates and exclude the
+household's own deliberately untagged vocabulary (§7.2) — the opposite of what
+expressing no preference asks for. A deployment MUST NOT represent the absence of
+a language preference as a wildcard range.
+
+Resolution MUST always return a nomen. Where several are visible, the terminal
+fallback is the nomen with a null assigner, and where none has one, the name a
+source supplied (§7.3).
+
+There is no fallback to the primary identifier. §6.1 requires every res
+resolution is called on to carry at least one nomen, and a res exempt from that
+rule is not resolvable: resolution of one MUST fail rather than fabricate a
+label from an identifier that was never a name.
+
+For the same reason a nomen in an external identifier scheme (§4.3) is chosen
+only where the res carries no nomen outside one. An identifier is how a source
+points at a thing, and a res carrying a name and an identifier written by one
+process would otherwise be shown by whichever row was minted first.
 
 Resolution applies to output only. It MUST NOT be assumed to constrain query
 paths; how search treats the set of nomens is an application decision made per
@@ -527,6 +700,10 @@ The same pattern applies to external identifier matches (§4.3): the automatic
 match and the correction are separate rows, and the correction wins by
 preference. A user correction MUST NOT be overwritten by subsequent automatic
 matching.
+
+It applies to categories (§17) as well. A category assigned automatically — by
+ingest, or by matching — and a member's correction of it are separate records
+carrying their provenance, and the correction wins by the same preference.
 
 **All controlled vocabularies in this system are seed data, not specification.**
 This includes category values, event types, asset roles, association refinements
@@ -599,6 +776,7 @@ Selectors are a typed closed set. The initial set:
 | `text_position` | A character or word offset range |
 | `text_quote` | A text anchor with surrounding context |
 | `page` | A page in a paginated resource |
+| `track` | One stream of a multi-stream container |
 
 Adding a capability later MUST be a new selector type rather than a re-encoding
 of existing ones. Volumetric and point-cloud media are anticipated.
@@ -637,8 +815,24 @@ meaningless where two cuts of differing runtime exist.
 | `temporal`, `spatiotemporal` | Expression and below |
 | `text_position`, `text_quote` | Expression and below |
 | `spatial` | Manifestation and below |
+| `page` | Manifestation and below |
+| `track` | Manifestation and below |
 
-`spatial` is bounded at manifestation because resolution differs per scan.
+`spatial` is bounded at manifestation because resolution differs per scan, and
+`page` because pagination differs per edition. `track` names a stream of one
+container, which exists only at manifestation and below.
+
+A `track` selector identifies its stream by kind, language, disposition and
+channel count, with an ordinal among streams alike in all four. It MUST NOT
+identify a stream by its index in the container, its codec, or the name its
+codec gives the channel layout, since normalization may reorder and re-encode
+streams and the same six channels are named differently by different codecs
+([spec-04] §6.5).
+
+A reified `track` address is itself a coordinate space: a `temporal` or
+`spatiotemporal` selector MAY target one, addressing a region of that stream
+alone. This is how a region of the French audio in a container carrying French
+and English is told apart from the same region of the English.
 
 Text offsets MUST record what they are an offset into. For a scanned book,
 character positions address a derived OCR transcript rather than the object, so a
@@ -681,8 +875,13 @@ An address serializes as a query string on the entity URI:
 ```
 /expressions/{uuid}?t=140,148
 /manifestations/{uuid}?xywh=percent:25,25,50,50
-/expressions/{uuid}?page=42&char=1200,1340
+/manifestations/{uuid}?page=42
+/expressions/{uuid}?char=1200,1340
 ```
+
+A link carries exactly one selector of one type (§8.3). `t` and `xywh` together
+are the one `spatiotemporal` selector; any other combination of dimensions names
+no type and MUST be rejected.
 
 [MEDIA-FRAGS] is adopted as the base grammar and supplies the `t`, `xywh`,
 `track`, and `id` dimensions. It has no form for text position, text quote, or
@@ -789,24 +988,48 @@ principal.
 ### 11.1 Nature
 
 Events are descriptive records of what happened. They carry no notion of current
-state, and questions of editability do not arise. Their purpose is to give a
-person basic metrics about their media consumption.
+state, and questions of editability do not arise.
 
-Current state — resume position — is a separate concern from event history.
-Derived metrics such as play count are counts over events.
+**Events are a layer over the three of §3.2 rather than one of them.** An event
+may record a person playing a track, a file arriving, or an asset being
+verified, and those concern the consumption, preservation and catalog layers
+respectively. §3.2's prohibition on conflating the three does not reach them:
+LRM §2.1 places administrative metadata outside the model, an activity record is
+that, and what §3.2 forbids is one layer's own data being mixed into another's
+rather than a record that observes all three from outside.
+
+Current state — resume position — is a separate concern from event history
+(§11.4). Derived metrics such as play count are counts over events.
 
 Event volume is bounded by human viewing time. At 60 hours per week of viewing
 with 30-second checkpointing, one heavy user generates on the order of a few
 hundred thousand small rows per year. No compaction policy is required, and a
 time-series store is not warranted.
 
-### 11.2 Scope and visibility
+### 11.2 Two classes, and what each may be shown
 
-Events MUST be scoped to the principal. The household MUST NOT be shown what an
-individual is watching.
+Every event is exactly one of:
 
-Implementations MUST NOT expose one principal's events to another through any
-aggregate, recommendation surface, or resumption list.
+| Class | Records | Visible to |
+| --- | --- | --- |
+| **consumption** | what a person played, read or viewed | that principal alone |
+| **platform** | what happened to the holdings — acquired, placed, normalized, verified, matched, corrected | the household |
+
+**A consumption event MUST be scoped to its principal.** The household MUST NOT
+be shown what an individual is watching, and implementations MUST NOT expose one
+principal's consumption events to another through any aggregate, recommendation
+surface, or resumption list.
+
+A platform event is not about a person and carries no privacy interest. Most are
+the System principal's ([spec-04] §3), and a household unable to see them could
+not see its own library changing. A platform event MUST NOT carry what any
+principal consumed, and MUST NOT be derivable into it: *this file was played* is
+a consumption event however it is labelled.
+
+**The class is decided by what the event records, not by who acted.** A member
+correcting a name produces a platform event, household-visible, as that member's
+names already are (§7.3). The same member playing the track produces a
+consumption event, visible to nobody else.
 
 Playback progress originates on the device the principal authenticated to and is
 stored against that principal so it reaches their other devices.
@@ -814,10 +1037,56 @@ stored against that principal so it reaches their other devices.
 ### 11.3 Distinct from notifications
 
 The change notifications in §12.2 are also called events in common usage. They
-are a different thing and MUST NOT share a representation with consumption
-events.
+are a different thing and MUST NOT share a representation with either class of
+§11.2.
 
-**OPEN:** the event type vocabulary is seed data (§7.5).
+The event type vocabulary is seed data (§7.5, §17). At minimum it distinguishes,
+within each class:
+
+| Class | Types |
+| --- | --- |
+| consumption | started, progressed, completed |
+| platform | acquired, placed, normalized, verified, matched, corrected |
+
+*completed* is not reported by a client. It is established when a position
+passes the ceiling [spec-10] §13.2 names for the category, so that a surface and
+a count cannot disagree about what finishing means.
+
+§11.1's volume estimate bounds the consumption class. The platform class is
+bounded by what the household acquires and does, which is smaller by orders of
+magnitude.
+
+### 11.4 Resume position
+
+A resume position is current state rather than history (§11.1) and is scoped to
+its principal (§11.2). It records:
+
+| Field | Holds |
+| --- | --- |
+| principal | whose position it is |
+| res | what it is a position in |
+| device | which device reported it |
+| position | in the medium's own unit (§8.4) |
+| unit | which unit that is |
+| reported_at | [RFC3339] UTC |
+| sequence | the reporting session's own counter |
+| playing | whether that session was playing when it reported |
+
+**A position is kept per device, not per res.** Two devices holding different
+positions for one principal and one res is the ordinary case and not the error
+case, and collapsing them to a single row discards which of them a person was
+actually in front of. [spec-10] §13.3 is normative for which one a surface
+shows and for how a report arriving late is ordered.
+
+The unit is stored because the medium decides it: a time for a recording, a page
+for a scan, a position in the index for reflowable text. A proportion MUST NOT
+be stored in its place, for §8.4's reason — it loses precision and is
+invalidated whenever the extent is corrected.
+
+The device is part of the position's identity and is not a second identity. A
+device accumulates no consumption history of its own ([spec-06] §4); it is
+recorded here so that a person can be told which of their own screens a position
+came from.
 
 ---
 
@@ -833,7 +1102,13 @@ selection and arrangement the essence of an aggregating work, so the ordinal
 belongs on the relationship that expresses the aggregation — LRM-R25 at
 expression level for aggregates (§5.3), LRM-R26 at manifestation level for
 serials and other whole-part structures (§5.4). Arrangement MUST NOT be stored
-on an asset. It is a property of the holding, not of any stored copy, and it
+on an asset.
+
+Where an aggregate is released as a structured manifestation — a release made of
+media made of tracks — its order is the positions on those LRM-R26 relations,
+and the LRM-R25 aggregation carries none, since a second copy of the order could
+only drift from the first. LRM-R25's arrangement orders an aggregate with no
+such structure, such as a sequence the household composes. It is a property of the holding, not of any stored copy, and it
 survives the loss of every copy.
 
 **Part sequence** is a preservation fact: disc 2 of a two-disc rip, the second
@@ -939,8 +1214,13 @@ copy (§13.5) and on operational practice.
 
 ### 13.5 Storage topology
 
-Primary storage holds the acquired original and the standardized master. A backup
-NAS holds a further copy; its size and location are unconstrained.
+Primary storage holds what the deployment has taken custody of: originals
+acquired through the inbox, standardized masters, and everything derived. A
+library root ([spec-04] §4.7) holds originals the household keeps itself,
+commonly maintained by other tools, which the deployment catalogues where they
+lie and never writes to. A backup NAS holds a further copy of primary storage;
+its size and location are unconstrained. A library root is backed up by whatever
+keeps it.
 
 All data sits on RAID arrays, so drive failure is not something the application
 reasons about. Two gaps follow, and implementations MUST account for them:
@@ -951,8 +1231,9 @@ nor repaired and can be propagated into a rebuild. Detection is the job of §13.
 RAID does not protect against deletion or ransomware. That is the backup copy's
 purpose.
 
-The acquired original and the standardized master share a failure domain and are
-coupled under §13.2, so this is two independent copies rather than three. Whether
+An acquired original in primary storage and its standardized master share a
+failure domain and are coupled under §13.2, so this is two independent copies
+rather than three. Whether
 the backup is on-site determines whether site loss is covered.
 
 A checksumming filesystem — ZFS, Btrfs, or erasure-coded object storage — is
@@ -978,8 +1259,8 @@ eviction policy.
 
 Compute is local and CPU time is not a cost consideration. Sustained real-time
 transcoding of high-bitrate video is nonetheless a capacity constraint, and
-concurrent sessions multiply it, since a transcode is per-session and the
-selected track (§8.6) is an input to it.
+concurrent deliveries multiply it, since a transcode is per-delivery ([spec-08]
+§2) and the selected track (§8.6) is an input to it.
 
 The standardized master (§13.3) is nonetheless chosen for fidelity and longevity,
 not for direct-play compatibility. Serving therefore transcodes routinely rather
@@ -999,6 +1280,10 @@ and the catalog itself — every entity, relationship, and nomen — are not
 regenerable and MUST be backed up. A relative's identification of who appears in
 a photograph is among the least replaceable data in the system, and the catalog
 is what makes every backed-up file more than an unnamed byte sequence.
+
+Acquired originals in a library root are the exception. Whatever keeps the root
+backs them up, and the deployment's backup MUST NOT copy them ([spec-03] §7).
+The catalog's records of them are part of the catalog, and are backed up with it.
 
 ---
 
@@ -1035,7 +1320,15 @@ Annotations whose target has been purged are governed by [spec-02] §8.1: derive
 annotations are purged with the target, authored annotations are retained as
 orphans and MUST render.
 
-**OPEN:** post-window behaviour with respect to propagation convergence.
+**A purge produces no change notification.** Propagation announces that
+something changed and never that something is absent (§12.2), so a client
+holding a purged res discovers it on its next request, which answers 410.
+
+A client disconnected across the whole window therefore never learns of the
+recycling either, and holds a row it believes live until it asks. That is
+accepted. The alternative is a feed retaining every purge for as long as any
+client might be away — which is indefinitely — to save that client one request
+it was going to make regardless.
 
 ### 14.3 Recycling, purge, and bytes
 
@@ -1044,14 +1337,58 @@ remove any stored byte sequence. An asset's bytes are retained unchanged for the
 whole of the window, which is what makes restoration exact rather than
 approximate.
 
-Recycling cascades downward through the structural chain — work to expression to
-manifestation to digital item to asset — as one grouped operation with one
-restoration, and MUST NOT cascade upward. A res's nomens travel with it. The
-copies coupled by §13.2 recycle and restore together.
+In a library root ([spec-04] §4.7) the deployment retains nothing: the bytes are
+the household's, and the tools maintaining the root may change them during the
+window. Restoring an asset there restores the catalog's record of it, and the
+bytes are whatever the root then holds at its path, which [spec-04] §4.9
+reconciles on its next pass.
+
+Recycling cascades downward as one grouped operation with one restoration, and
+MUST NOT cascade upward. A res recycles with a parent that is its only one: an
+expression with its work, an item and a digital item with their manifestation,
+an asset with its digital item, a reified address (§8.2) with the res it
+addresses, and a derived annotation ([spec-02] §3.2) with what it targets. A
+res's nomens travel with it, and the copies coupled by §13.2 recycle and restore
+together.
+
+Nothing authored is taken. An authored annotation outlives its target
+([spec-02] §8.1), and so does the address it is anchored to: without that
+address the annotation would no longer say what it was about.
+
+A child with another parent that is not being recycled stays, and is unlinked
+from the one that is. A manifestation embodying several expressions (§5.3)
+therefore recycles with them only when every one of them recycles: deleting a
+dub leaves the container that also carries the original audio. The link is
+retained through the window, so that restoration is exact, and removed at purge.
+
+Aggregation (§5.3) is not parentage — the aggregating work holds selection and
+arrangement criteria and contains nothing — so recycling an album leaves its
+tracks, and purge removes only the aggregation link.
+
+Whole-part does not cascade either, between works (LRM-R18) or between
+manifestations (LRM-R26). A part is a work or manifestation in its own right,
+which may be realized and published apart from any whole, so recycling a whole
+leaves its parts, and purge removes only the whole-part link.
+
+A deletion MAY be extended to what an aggregate selects: deleting an album with
+its tracks. An aggregated expression then recycles with the aggregate when no
+other live aggregate selects it, so a track that also appears on a compilation
+stays. The extension applies recursively, so a box set takes the albums it
+selects and theirs. The work behind an aggregated expression recycles with it
+only when every expression of that work does, so a song with a live recording
+elsewhere keeps its work. This is the one case in which recycling reaches a work
+from below, and it does so only where nothing of the work would remain.
+
+References that record who or what a res was rather than what it contains — a
+nomen's assigner, a principal's person, events, resume positions — neither
+cascade nor unlink. They continue to name the purged identifier, which the
+tombstone keeps from being reused.
 
 Purge is permanent. At purge the bytes are removed from primary storage, and a
 tombstone MUST be retained indefinitely recording the identifier, the entity
-class, and the time of purge. §4.1's prohibition on identifier reuse and §14.2's
+class, and the time of purge. Bytes in a library root are never removed: purge
+removes only the catalog's record of them, and the file stays where the household
+keeps it. §4.1's prohibition on identifier reuse and §14.2's
 continued 410 both depend on that record; without it neither can be honoured.
 
 Purge does not reach the backup copy, which [spec-03] §10 requires be unwritable
@@ -1093,7 +1430,8 @@ and languages may differ.
 11. No title column exists on work, expression, manifestation, or item.
 12. A nomen with a null language round-trips and renders.
 13. Resolution returns a nomen for every res, including one with only a
-    null-assigner nomen and one with no stored nomen at all.
+    null-assigner nomen. Resolution of a res exempt from LRM-R13 (§6.1) fails
+    rather than returning a fabricated label.
 14. Resolution called twice with the same res and profile returns the same nomen.
 15. Replacing the entire seed set preserves every locally created nomen and every
     correction to a seeded name.
@@ -1145,10 +1483,27 @@ and languages may differ.
     persist and are linked, and resolution prefers the local one.
 35. A digital item referencing two manifestations is rejected; a manifestation
     carried by no digital item is accepted and renders.
-36. Recycling an asset leaves its stored bytes byte-identical, and restoring it
-    returns those same bytes.
+36. Recycling an asset in primary storage leaves its stored bytes byte-identical,
+    and restoring it returns those same bytes.
 37. Purging an entity removes its bytes from primary storage and retains a
-    tombstone that prevents its identifier being reused.
+    tombstone that prevents its identifier being reused; recycling or purging an
+    asset in a library root changes nothing in the root.
+38. An artist narrowed to a person or a collective agent keeps its identifier,
+    its names, the works it is credited with, and every principal's stars and
+    ratings of it; no other change of a res's kind is accepted.
+39. A nomen whose language is unknown is distinguishable from one whose language
+    is absent, and neither is reported as the other; resolution treats both as
+    carrying no language.
+40. Two devices reporting different positions for one principal and one res
+    produce two positions, each naming its device, its unit, its reporting time,
+    its session sequence and whether that session was playing.
+41. A consumption event of one principal is not observable by another through
+    any surface; a platform event is observable by every member, including one
+    the System principal recorded.
+42. No platform event carries, or can be combined into, what any principal
+    consumed.
+43. Purging a res emits no change notification, and the next request for it
+    answers 410.
 
 ---
 
@@ -1188,6 +1543,13 @@ here:
 - Association refinement types for LRM-R1, including the link between a local
   res and a seeded res for the same thing (§7.5)
 - The standardized master format per media class (§13.3)
+- Codecs and formats and their essence: lossy, lossless, not applicable, or,
+  for codecs with both modes, decided by the stream's parameters ([spec-04]
+  §5.2)
+- Byte signatures for formats [PRONOM] holds none for: per format the offset, the
+  bytes expected there, and the essence that follows ([spec-04] §5.1)
+- Companion file patterns, and the names and patterns an inbox never acquires
+  ([spec-04] §4.1, §4.6)
 - Annotation body types, feature names, and feature groups ([spec-02] §6.1, §6.4)
 - Principal roles (§10.1); the role set is seed data, but the permissions each
   role carries are normative in [spec-06] §6, so adding one is a release
@@ -1222,8 +1584,20 @@ here:
 - **[spec-03]** *Assets, Storage and Preservation*, this system. Normative for
   how §13's obligations are met, including reversibility verification (§13.2)
   and deduplication.
+- **[spec-04]** *Ingest and Normalization*, this system. §3 is the System
+  principal most platform events are attributed to (§11.2); §5.2 decides the
+  essence the codec and format registry records (§17); §4.1 and §4.6 hold the
+  inbox and companion patterns §17 names; §6.5 is why a `track` selector
+  identifies a stream by kind rather than by index (§8.5).
+- **[spec-05]** *Metadata Acquisition and Matching*, this system. §8.1 is what
+  puts a nomen's language in §7.2's unknown state.
 - **[spec-06]** *Principals, Authentication and Authorization*, this system.
   Normative for §10 and for enforcement of §11.2's scoping rule.
+- **[spec-08]** *Playback and Transcode Negotiation*, this system. §2
+  distinguishes the delivery §13.6 counts from the session §11.4 keeps a
+  sequence for, and §4.2 is what §13.6 means by a request for the content.
+- **[spec-10]** *Presentation*, this system. §6.1 is the language step §7.2
+  refers to, and §13.3 decides among the positions §11.4 keeps.
 - **[ANNEX-A]** *Annex A — Worked WEMI Mappings*, companion to this
   specification. Non-normative. Shows §5–6 applied to music, film, television,
   photographs, scanned correspondence, ebooks, and home video, and enumerates

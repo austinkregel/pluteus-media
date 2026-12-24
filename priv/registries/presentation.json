@@ -1,0 +1,164 @@
+{
+  "image_profiles": [
+    { "name": "image-160", "width": 160, "format": "jpeg", "quality": 82,
+      "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
+      "pictured_classes": ["audio"] },
+    { "name": "image-320", "width": 320, "format": "jpeg", "quality": 82,
+      "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
+      "pictured_classes": ["audio"] },
+    { "name": "image-640", "width": 640, "format": "jpeg", "quality": 82,
+      "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
+      "pictured_classes": ["audio"] },
+    { "name": "image-1280", "width": 1280, "format": "jpeg", "quality": 80,
+      "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
+      "pictured_classes": ["audio"] },
+    { "name": "image-2048", "width": 2048, "format": "jpeg", "quality": 78,
+      "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
+      "pictured_classes": ["audio"] }
+  ],
+  "default_image_profile": "image-640",
+  "placeholder_profile": {
+    "name": "image-blur-16", "width": 16, "format": "jpeg", "quality": 40,
+    "classes": ["image", "video", "package"], "companion_kinds": ["cover_art"],
+    "pictured_classes": ["audio"]
+  },
+
+  "assumed_aspect_ratio": {
+    "album": 1.0,
+    "music_recording": 1.0,
+    "audiobook": 1.0,
+    "podcast_episode": 1.0,
+    "podcast": 1.0,
+    "film": 0.6667,
+    "television_episode": 0.6667,
+    "television_series": 0.6667,
+    "video_game": 0.6667,
+    "home_video": 1.7778,
+    "music_video": 1.7778,
+    "photograph": 1.5,
+    "scan": 0.7071,
+    "document": 0.7071,
+    "ebook": 0.625,
+    "comic_issue": 0.6471,
+    "comic_series": 0.6471,
+    "cover_art": 1.0,
+    "lyrics": null,
+    "subtitles": null,
+    "cue_sheet": null,
+    "playlist": null,
+    "log": null,
+    "description": null,
+    "metadata": null
+  },
+
+  "tiling": {
+    "name": "image-tiled",
+    "classes": ["image", "text", "package"],
+    "companion_kinds": [],
+    "threshold_pixels": 16000000,
+    "tile_size": 512,
+    "format": "jpeg",
+    "media_type": "application/zip",
+    "compliance_level": 0,
+    "extra_features": ["regionByPct", "sizeByW"]
+  },
+
+  "trickplay": {
+    "name": "trickplay-320",
+    "classes": ["video"],
+    "companion_kinds": [],
+    "frame_interval_ms": 10000,
+    "frame_width": 320,
+    "tile_columns": 10,
+    "tile_rows": 10,
+    "format": "jpeg",
+    "quality": 75
+  },
+
+  "key_frame": {
+    "name": "keyframe",
+    "classes": ["video"],
+    "companion_kinds": [],
+    "regime": "proportional",
+    "proportion": 0.1,
+    "minimum_ms": 10000,
+    "maximum_ms": 600000,
+    "width": 1280,
+    "format": "jpeg"
+  },
+
+  "waveform_profiles": {
+    "overview": {
+      "name": "waveform-overview-1000",
+      "classes": ["audio"], "companion_kinds": [],
+      "points": 1000, "bits": 8, "channels": 1,
+      "media_type": "application/json",
+      "sample_rate": 8000
+    },
+    "detail": [
+      { "name": "waveform-detail-10", "classes": ["audio"], "companion_kinds": [],
+        "points_per_second": 10, "bits": 8, "channels": 1,
+        "media_type": "application/json", "sample_rate": 8000 },
+      { "name": "waveform-detail-100", "classes": ["audio"], "companion_kinds": [],
+        "points_per_second": 100, "bits": 8, "channels": 1,
+        "media_type": "application/json", "sample_rate": 8000 }
+    ]
+  },
+
+  "text_profiles": [
+    { "name": "text-extracted", "classes": ["image", "text", "package"],
+      "companion_kinds": ["lyrics", "subtitles", "description"],
+      "media_type": "text/plain; charset=utf-8" },
+    { "name": "text-word-positions", "classes": ["image", "text", "package"],
+      "companion_kinds": [],
+      "media_type": "application/json" },
+    { "name": "text-position-list", "classes": ["text", "package"],
+      "companion_kinds": [],
+      "media_type": "application/json" }
+  ],
+
+  "text_track": {
+    "name": "text-track",
+    "classes": ["video"],
+    "companion_kinds": ["subtitles"],
+    "cue_format": "webvtt",
+    "media_type": "text/vtt; charset=utf-8"
+  },
+
+  "letter_widths": {
+    "widths": {
+      "191": "'",
+      "222": "ijl",
+      "260": "|",
+      "278": " !,./:;I[\\]ft",
+      "333": "()-`r",
+      "334": "{}",
+      "355": "\"",
+      "389": "*",
+      "469": "^",
+      "500": "Jcksvxyz",
+      "556": "#$0123456789?L_abdeghnopqu",
+      "584": "+<=>~",
+      "611": "FTZ",
+      "667": "&ABEKPSVXY",
+      "722": "CDHNRUw",
+      "778": "GOQ",
+      "833": "Mm",
+      "889": "%",
+      "944": "W",
+      "1015": "@"
+    },
+    "any_other": 1000
+  },
+
+  "plain_text_page": {
+    "characters": 20000
+  },
+
+  "generated_at_ingest": [
+    "image-160",
+    "image-320",
+    "waveform-overview-1000",
+    "keyframe"
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "keys": {
+    "theme": {
+      "domain": { "kind": "one_of", "values": ["system", "dark", "light"] },
+      "default": "system"
+    },
+    "contrast": {
+      "domain": { "kind": "one_of", "values": ["system", "normal", "more"] },
+      "default": "system"
+    },
+    "motion": {
+      "domain": { "kind": "one_of", "values": ["system", "full", "reduced"] },
+      "default": "system"
+    },
+    "density": {
+      "domain": { "kind": "one_of", "values": ["system", "comfortable", "compact"] },
+      "default": "system"
+    },
+    "text_size": {
+      "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 200, "step": 10 },
+      "default": "100"
+    },
+    "described_audio": {
+      "domain": { "kind": "one_of", "values": ["off", "on"] },
+      "default": "off"
+    },
+    "automatic_preview": {
+      "domain": { "kind": "one_of", "values": ["off", "on"] },
+      "default": "off"
+    },
+    "next_member_offer": {
+      "domain": { "kind": "one_of", "values": ["on", "off"] },
+      "default": "on"
+    },
+    "playback_speed": {
+      "domain": { "kind": "one_of", "values": ["0.75", "1", "1.25", "1.5", "1.75", "2"] },
+      "default": "1"
+    },
+
+    "language": {
+      "domain": { "kind": "language_range", "reserved": "any" },
+      "default": "any",
+      "empty_request": "en"
+    },
+
+    "caption_face": {
+      "domain": { "kind": "one_of", "values": ["sans", "serif", "mono"] },
+      "default": "sans"
+    },
+    "caption_size": {
+      "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 300, "step": 10 },
+      "default": "100"
+    },
+    "caption_ground": {
+      "domain": { "kind": "one_of", "values": ["solid", "translucent", "none"] },
+      "default": "solid"
+    },
+    "caption_edge": {
+      "domain": { "kind": "one_of", "values": ["none", "outline", "shadow"] },
+      "default": "outline"
+    },
+
+    "audio_language": {
+      "domain": { "kind": "language_range", "reserved": "any" },
+      "default": "any"
+    },
+    "subtitle_language": {
+      "domain": { "kind": "language_range", "reserved": "any" },
+      "default": "any"
+    },
+    "subtitle_visibility": {
+      "domain": { "kind": "one_of", "values": ["off", "on", "foreign_audio"] },
+      "default": "off"
+    },
+
+    "reading_face": {
+      "domain": { "kind": "one_of", "values": ["sans", "serif", "mono"] },
+      "default": "serif"
+    },
+    "reading_size": {
+      "domain": { "kind": "number", "unit": "percent", "minimum": 100, "maximum": 300, "step": 10 },
+      "default": "100"
+    },
+    "reading_line_height": {
+      "domain": { "kind": "number", "unit": "ratio", "minimum": 1.15, "maximum": 2, "step": 0.05 },
+      "default": "1.55"
+    },
+    "reading_measure": {
+      "domain": { "kind": "number", "unit": "ch", "minimum": 45, "maximum": 90, "step": 1 },
+      "default": "55"
+    },
+    "reading_letter_spacing": {
+      "domain": { "kind": "number", "unit": "em", "minimum": 0, "maximum": 0.2, "step": 0.01 },
+      "default": "0"
+    },
+    "reading_word_spacing": {
+      "domain": { "kind": "number", "unit": "em", "minimum": 0, "maximum": 0.5, "step": 0.02 },
+      "default": "0"
+    },
+    "reading_alignment": {
+      "domain": { "kind": "one_of", "values": ["start", "justify"] },
+      "default": "start"
+    },
+    "reading_hyphenation": {
+      "domain": { "kind": "one_of", "values": ["off", "on"] },
+      "default": "off"
+    },
+    "reading_theme": {
+      "domain": { "kind": "one_of", "values": ["interface", "dark", "light"] },
+      "default": "interface"
+    },
+
+    "browse_continue": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    },
+    "browse_recently_added": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    },
+    "browse_people": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    },
+    "browse_places": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    },
+    "browse_time": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    },
+    "browse_sets": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    },
+    "browse_everything": {
+      "domain": { "kind": "one_of", "values": ["shown", "hidden"] },
+      "default": "shown"
+    }
+  }
+}

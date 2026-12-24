@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  COMPOSE_PROJECT_NAME: pluteus
+
+jobs:
+  checks:
+    name: Format, compile and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the development image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.dev
+          load: true
+          tags: pluteus-app
+          cache-from: type=gha,scope=dev
+          cache-to: type=gha,scope=dev,mode=max
+
+      - name: Create the library mounts
+        run: |
+          sudo mkdir -p /media/Music /media/Shows /media/Movies /media/Books
+          docker volume create pluteus-catalog-demo
+          docker volume create homelab-media-linuxserver-plex-music
+
+      - name: Fetch dependencies
+        run: docker compose run --rm --no-deps -T -e MIX_ENV=test app mix deps.get --check-locked
+
+      - name: Compile with warnings as errors
+        run: docker compose run --rm --no-deps -T -e MIX_ENV=test app mix compile --warnings-as-errors
+
+      - name: Unused dependencies
+        run: docker compose run --rm --no-deps -T -e MIX_ENV=test app mix deps.unlock --check-unused
+
+      - name: Format
+        run: docker compose run --rm --no-deps -T -e MIX_ENV=test app mix format --check-formatted
+
+      - name: Credo
+        run: docker compose run --rm --no-deps -T -e MIX_ENV=test app mix credo --strict
+
+  test:
+    name: Tests ${{ matrix.partition }} of 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the development image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.dev
+          load: true
+          tags: pluteus-app
+          cache-from: type=gha,scope=dev
+
+      - name: Build the sidecar image
+        uses: docker/build-push-action@v7
+        with:
+          context: sidecar
+          load: true
+          tags: pluteus-sidecar
+          cache-from: type=gha,scope=sidecar
+
+      - name: Create the library mounts
+        run: |
+          sudo mkdir -p /media/Music /media/Shows /media/Movies /media/Books
+          docker volume create pluteus-catalog-demo
+          docker volume create homelab-media-linuxserver-plex-music
+
+      - name: Fetch dependencies and build assets
+        run: docker compose run --rm --no-deps -T -e MIX_ENV=test app mix "do" deps.get --check-locked + assets.setup + assets.build
+
+      - name: Test
+        run: docker compose run --rm -T -e MIX_ENV=test -e MIX_TEST_PARTITION=${{ matrix.partition }} app mix test --partitions 4
+
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --no-color
+
+  image:
+    name: Release image starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the sidecar image
+        uses: docker/build-push-action@v7
+        with:
+          context: sidecar
+          load: true
+          tags: pluteus-sidecar
+          cache-from: type=gha,scope=sidecar
+          cache-to: type=gha,scope=sidecar,mode=max
+
+      - name: Build the release image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: pluteus-release
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,scope=release,mode=max
+
+      - name: Start the release on an empty database
+        run: |
+          docker network create smoke
+          docker run -d --name smoke-db --network smoke -e POSTGRES_PASSWORD=postgres pgvector/pgvector:pg17
+          timeout 60 sh -c 'until docker exec smoke-db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          docker run -d --name smoke-sidecar --network smoke -e ALLOWED_ROOTS=/data/storage pluteus-sidecar
+          docker run -d --name smoke-app --network smoke -p 127.0.0.1:4000:4000 \
+            -e DATABASE_URL=ecto://postgres:postgres@smoke-db/pluteus \
+            -e JOBS_DATABASE_URL=ecto://postgres:postgres@smoke-db/pluteus_jobs \
+            -e CORPUS_DATABASE_URL=ecto://postgres:postgres@smoke-db/pluteus_corpora \
+            -e SECRET_KEY_BASE="$(openssl rand -hex 48)" \
+            -e APP_PASSWORD_KEY="$(openssl rand -base64 32)" \
+            -e PHX_HOST=pluteus.test \
+            -e SIDECAR_URL=http://smoke-sidecar:8000 \
+            -e OIDC_ISSUER=https://auth.invalid \
+            -e OIDC_CLIENT_ID=smoke \
+            -e OIDC_CLIENT_SECRET=smoke \
+            pluteus-release
+          timeout 120 sh -c 'until curl -fsS -o /dev/null http://localhost:4000/auth/signed-out; do sleep 1; done'
+
+      - name: Pages ask for sign-in
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' http://localhost:4000/everything)" = 302
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' http://localhost:4000/works)" = 401
+
+      - name: The app reaches the sidecar
+        run: docker exec smoke-app curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://smoke-sidecar:8000/describe
+
+      - name: Start again on the same database
+        run: |
+          docker restart smoke-app
+          timeout 60 sh -c 'until curl -fsS -o /dev/null http://localhost:4000/auth/signed-out; do sleep 1; done'
+
+      - name: Container logs
+        if: always()
+        run: |
+          docker logs smoke-app
+          docker logs smoke-sidecar

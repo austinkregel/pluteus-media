@@ -1,0 +1,205 @@
+defmodule Pluteus.Id3 do
+  @moduledoc "Reads the frames of an MP3's leading ID3v2 tag, versions 2.2 to 2.4."
+
+  import Bitwise
+
+  @header_bytes 10
+
+  @three_character %{"UFID" => "UFI", "TSRC" => "TRC"}
+
+  @typedoc "One frame: its identifier, and its body, or why its body is not read."
+  @type frame :: {String.t(), binary() | :unsupported}
+
+  @typedoc "Why a tag that is present cannot be read."
+  @type unreadable ::
+          {:unsupported_version, non_neg_integer()}
+          | {:truncated, atom()}
+          | {:malformed, atom()}
+          | {:unsupported, String.t()}
+
+  @doc "How many bytes from the head of a file the leading tag occupies."
+  @spec tag_bytes(binary()) :: {:ok, pos_integer()} | :none | {:error, unreadable()}
+  def tag_bytes(<<"ID3", _major, _revision, _flags, size::binary-4, _rest::binary>>) do
+    with {:ok, size} <- synchsafe(size, :tag_size), do: {:ok, @header_bytes + size}
+  end
+
+  def tag_bytes(_no_tag), do: :none
+
+  @doc "The frames of the tag these bytes begin with, in the order the tag holds them."
+  @spec frames(binary()) :: {:ok, [frame()]} | :none | {:error, unreadable()}
+  def frames(<<"ID3", major, _revision, flags, size::binary-4, rest::binary>>)
+      when major in [3, 4] do
+    with {:ok, size} <- synchsafe(size, :tag_size),
+         {:ok, body} <- exactly(rest, size, :tag) do
+      unsynchronised = (flags &&& 0x80) != 0
+      extended = (flags &&& 0x40) != 0
+      body = if major == 3 and unsynchronised, do: resynchronised(body), else: body
+
+      with {:ok, frames} <- after_extended(body, major, extended) do
+        read_frames(frames, major, unsynchronised, [])
+      end
+    end
+  end
+
+  def frames(<<"ID3", 2, _revision, flags, size::binary-4, rest::binary>>) do
+    with {:ok, size} <- synchsafe(size, :tag_size),
+         {:ok, body} <- exactly(rest, size, :tag) do
+      cond do
+        (flags &&& 0x40) != 0 -> {:error, {:unsupported, "compressed tag"}}
+        (flags &&& 0x80) != 0 -> read_frames(resynchronised(body), 2, false, [])
+        true -> read_frames(body, 2, false, [])
+      end
+    end
+  end
+
+  def frames(<<"ID3", major, _rest::binary>>), do: {:error, {:unsupported_version, major}}
+  def frames(_no_tag), do: :none
+
+  @doc "The identifiers the tag's `UFID` frames give under one owner."
+  @spec unique_file_identifiers([frame()], String.t()) ::
+          {:ok, [String.t()]} | {:error, unreadable()}
+  def unique_file_identifiers(frames, owner) do
+    with {:ok, bodies} <- bodies(frames, "UFID") do
+      identifiers =
+        for body <- bodies, [^owner, identifier] <- [:binary.split(body, <<0>>)] do
+          identifier
+        end
+
+      {:ok, identifiers}
+    end
+  end
+
+  @doc "The values of one text frame, decoded to UTF-8."
+  @spec text([frame()], String.t()) :: {:ok, [String.t()]} | {:error, unreadable()}
+  def text(frames, id) do
+    with {:ok, bodies} <- bodies(frames, id) do
+      Enum.reduce_while(bodies, {:ok, []}, &decoded_into/2)
+    end
+  end
+
+  defp decoded_into(body, {:ok, values}) do
+    case decoded(body) do
+      {:ok, decoded} -> {:cont, {:ok, values ++ decoded}}
+      :error -> {:halt, {:error, {:malformed, :text}}}
+    end
+  end
+
+  defp bodies(frames, id) do
+    names = [id | List.wrap(@three_character[id])]
+    matching = for {name, body} <- frames, name in names, do: body
+
+    if :unsupported in matching,
+      do: {:error, {:unsupported, id}},
+      else: {:ok, matching}
+  end
+
+  defp after_extended(body, _major, false), do: {:ok, body}
+
+  defp after_extended(<<size::32, rest::binary>>, 3, true) do
+    with {:ok, _extended} <- exactly(rest, size, :extended_header),
+         do: {:ok, binary_part(rest, size, byte_size(rest) - size)}
+  end
+
+  defp after_extended(<<size::binary-4, _rest::binary>> = body, 4, true) do
+    with {:ok, size} <- synchsafe(size, :extended_header),
+         {:ok, _extended} <- exactly(body, size, :extended_header),
+         do: {:ok, binary_part(body, size, byte_size(body) - size)}
+  end
+
+  defp after_extended(_short, _major, true), do: {:error, {:truncated, :extended_header}}
+
+  defp read_frames(<<>>, _major, _unsynchronised, read), do: {:ok, Enum.reverse(read)}
+
+  defp read_frames(<<0, _padding::binary>>, _major, _unsynchronised, read),
+    do: {:ok, Enum.reverse(read)}
+
+  defp read_frames(<<id::binary-3, size::24, rest::binary>>, 2, sync, read) do
+    with :ok <- frame_id(id),
+         {:ok, body} <- exactly(rest, size, :frame) do
+      read_frames(binary_part(rest, size, byte_size(rest) - size), 2, sync, [{id, body} | read])
+    end
+  end
+
+  defp read_frames(
+         <<id::binary-4, size::binary-4, _status, format, rest::binary>>,
+         major,
+         sync,
+         read
+       )
+       when major in [3, 4] do
+    with :ok <- frame_id(id),
+         {:ok, size} <- frame_size(size, major),
+         {:ok, body} <- exactly(rest, size, :frame) do
+      frame = {id, frame_body(body, major, format, sync)}
+      read_frames(binary_part(rest, size, byte_size(rest) - size), major, sync, [frame | read])
+    end
+  end
+
+  defp read_frames(_short, _major, _unsynchronised, _read), do: {:error, {:truncated, :frame}}
+
+  defp frame_id(id) do
+    if id =~ ~r/^[\x21-\x7E]+$/, do: :ok, else: {:error, {:malformed, :frame_id}}
+  end
+
+  defp frame_size(<<size::32>>, 3), do: {:ok, size}
+  defp frame_size(size, 4), do: synchsafe(size, :frame_size)
+
+  defp frame_body(body, 3, format, _sync) do
+    if (format &&& 0xE0) != 0, do: :unsupported, else: body
+  end
+
+  defp frame_body(body, 4, format, tag_unsynchronised) do
+    cond do
+      (format &&& 0x4C) != 0 ->
+        :unsupported
+
+      (format &&& 0x01) != 0 ->
+        frame_body(drop_length(body), 4, format &&& 0xFE, tag_unsynchronised)
+
+      (format &&& 0x02) != 0 or tag_unsynchronised ->
+        resynchronised(body)
+
+      true ->
+        body
+    end
+  end
+
+  defp drop_length(<<_length::binary-4, data::binary>>), do: data
+  defp drop_length(_short), do: :unsupported
+
+  defp resynchronised(:unsupported), do: :unsupported
+  defp resynchronised(bytes), do: :binary.replace(bytes, <<0xFF, 0x00>>, <<0xFF>>, [:global])
+
+  defp synchsafe(<<0::1, a::7, 0::1, b::7, 0::1, c::7, 0::1, d::7>>, _what),
+    do: {:ok, a <<< 21 ||| b <<< 14 ||| c <<< 7 ||| d}
+
+  defp synchsafe(_not_synchsafe, what), do: {:error, {:malformed, what}}
+
+  defp exactly(bytes, size, _what) when byte_size(bytes) >= size,
+    do: {:ok, binary_part(bytes, 0, size)}
+
+  defp exactly(_bytes, _size, what), do: {:error, {:truncated, what}}
+
+  defp decoded(<<encoding, text::binary>>) when encoding in 0..3 do
+    case :unicode.characters_to_binary(text, encoding(encoding, text), :utf8) do
+      decoded when is_binary(decoded) ->
+        {:ok,
+         decoded
+         |> String.trim_leading("﻿")
+         |> String.split(<<0>>)
+         |> Enum.map(&String.trim_leading(&1, "﻿"))
+         |> Enum.reject(&(&1 == ""))}
+
+      _invalid ->
+        :error
+    end
+  end
+
+  defp decoded(_unknown_encoding), do: :error
+
+  defp encoding(0, _text), do: :latin1
+  defp encoding(1, <<0xFF, 0xFE, _rest::binary>>), do: {:utf16, :little}
+  defp encoding(1, _text), do: {:utf16, :big}
+  defp encoding(2, _text), do: {:utf16, :big}
+  defp encoding(3, _text), do: :utf8
+end
