@@ -32,7 +32,7 @@ defmodule PluteusWeb.Surfaces.Medium do
 
       <div class="flex min-w-0 flex-col gap-1">
         <.kind category={@category} />
-        <h1 dir="auto" class="truncate text-title-lg font-medium text-on-surface-strong">
+        <h1 dir="auto" class="truncate text-title-lg font-semibold text-on-surface-strong">
           {@name}
         </h1>
         <p :if={@said != []} id="surface-said" class="text-body-sm text-on-surface-muted">
