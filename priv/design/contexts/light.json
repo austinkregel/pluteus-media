@@ -30,6 +30,7 @@
       "$type": "color",
       "solid": { "$value": { "colorSpace": "oklch", "components": [0.64, 0.17, 325], "hex": "#be62c4" } },
       "soft": { "$value": { "colorSpace": "oklch", "components": [0.94, 0.035, 325], "hex": "#f8e4f8" } },
+      "deep": { "$value": { "colorSpace": "oklch", "components": [0.54, 0.16, 325], "hex": "#9b47a1" } },
       "text": { "$value": { "colorSpace": "oklch", "components": [0.45, 0.15, 325], "hex": "#7c2f82" } }
     },
     "tint": {
