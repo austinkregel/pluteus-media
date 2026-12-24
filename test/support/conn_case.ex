@@ -20,49 +20,35 @@ defmodule PluteusWeb.ConnCase do
     {:ok, [conn: Phoenix.ConnTest.build_conn()] ++ Pluteus.DataCase.setup_sandbox(tags)}
   end
 
-  @doc "A request as the authenticating proxy forwards it, carrying a subject."
-  def through_proxy(conn, subject) do
-    config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
+  @doc "A request from a browser a subject has signed in on, admitted if it is new."
+  def signed_in_as(conn, subject) do
+    Pluteus.Principals.admit(issuer(), subject)
 
-    conn
-    |> Plug.Conn.put_req_header(
-      Keyword.fetch!(config, :secret_header),
-      Keyword.fetch!(config, :secret)
-    )
-    |> Plug.Conn.put_req_header(Keyword.fetch!(config, :subject_header), subject)
+    Plug.Test.put_req_cookie(conn, PluteusWeb.Session.cookie(), session(subject))
   end
 
-  @doc "A request as the proxy forwards it, carrying no identity."
-  def via_proxy(conn) do
-    config = Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)
+  @doc "A subject's session cookie, signed in at a time."
+  def session(subject, at \\ System.os_time(:second)),
+    do: PluteusWeb.Session.minted(arrival(subject), at)
 
-    Plug.Conn.put_req_header(
-      conn,
-      Keyword.fetch!(config, :secret_header),
-      Keyword.fetch!(config, :secret)
-    )
-  end
+  @doc "What the provider says of a subject that signed in."
+  def arrival(subject),
+    do: %{issuer: issuer(), subject: subject, email: subject, id_token: "id-token"}
 
   @doc "A request from a device that has declared its surface."
   def on_a_surface(conn, distance \\ "near") do
     Plug.Test.put_req_cookie(conn, PluteusWeb.Surface.cookie(), distance)
   end
 
-  @doc "A connected mount whose socket carries another principal's headers."
-  def on_a_socket_as(conn, subject) do
-    Plug.Conn.put_private(
-      conn,
-      :live_view_connect_info,
-      through_proxy(Phoenix.ConnTest.build_conn(), subject)
-    )
-  end
+  @doc "A connected mount whose socket carries this session."
+  def on_a_socket_with(conn, session),
+    do: Plug.Conn.put_private(conn, :live_view_connect_info, %{session: session})
 
   @doc "A name between FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE."
   def isolated(name), do: <<0x2068::utf8>> <> name <> <<0x2069::utf8>>
 
-  @doc "The configured issuer of the proxy's identities."
-  def issuer,
-    do: Keyword.fetch!(Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth), :issuer)
+  @doc "The configured provider's issuer."
+  def issuer, do: Pluteus.Oidc.config().issuer
 
   @doc "An identity subject that no other test uses."
   def a_subject(name \\ "ada"),
