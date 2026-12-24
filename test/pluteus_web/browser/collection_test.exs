@@ -39,7 +39,7 @@ defmodule PluteusWeb.Browser.CollectionTest do
       });
       """)
 
-      Browser.go(browser, Proxy.url("/everything?category=photograph"))
+      Browser.go(browser, url("/everything?category=photograph"))
 
       Browser.await(browser, """
       const images = [...document.querySelectorAll("[id^='tile-'] img")];
