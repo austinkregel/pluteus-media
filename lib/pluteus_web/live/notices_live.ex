@@ -15,7 +15,8 @@ defmodule PluteusWeb.NoticesLive do
     {:ok,
      socket
      |> assign(:page_title, "Third-party notices")
-     |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
+     |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
+     |> assign(:library, Chrome.library())
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:findings, Chrome.outstanding())
@@ -27,7 +28,8 @@ defmodule PluteusWeb.NoticesLive do
   def render(assigns) do
     ~H"""
     <Chrome.shell
-      principal_name={@principal_name}
+      identity={@identity}
+      library={@library}
       contexts={@contexts}
       findings={@findings}
       socket={@socket}
