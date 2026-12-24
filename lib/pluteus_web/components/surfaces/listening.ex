@@ -258,7 +258,7 @@ defmodule PluteusWeb.Surfaces.Listening do
 
   defp primary do
     [
-      "inline-flex min-h-target-touch items-center gap-2 rounded-md px-6",
+      "inline-flex min-h-control-height items-center gap-2 rounded-md px-6",
       "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
     ]
   end
@@ -307,7 +307,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <.link
       id="listening-standing"
       navigate={~p"/findings"}
-      class="inline-flex min-h-target-touch items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
+      class="inline-flex min-h-control-height items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
     >
       <.icon name="hero-exclamation-circle-micro" /> Damaged
     </.link>
@@ -454,7 +454,7 @@ defmodule PluteusWeb.Surfaces.Listening do
             phx-value-index={index}
             aria-current={index == @at && "true"}
             class={[
-              "flex min-h-target-touch w-full flex-col justify-center gap-1.5 rounded-sm pe-3 text-start",
+              "flex min-h-control-height w-full flex-col justify-center gap-1.5 rounded-sm pe-3 text-start",
               "hover:bg-fill-subtle-strong",
               if(index == @at,
                 do: [
