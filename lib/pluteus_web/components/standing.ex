@@ -51,7 +51,7 @@ defmodule PluteusWeb.Standing do
     <.link
       id={@id}
       navigate={~p"/findings"}
-      class="inline-flex min-h-target-touch items-center gap-1 whitespace-nowrap rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
+      class="inline-flex min-h-control-height items-center gap-1 whitespace-nowrap rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
     >
       <.icon name="hero-exclamation-circle-micro" /> {damaged(@standing.state)}
     </.link>
