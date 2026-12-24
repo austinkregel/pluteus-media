@@ -103,7 +103,7 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Album")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Compilation")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "one recording now")
-    assert has_element?(live, "#rail-findings", "1 finding")
+    assert has_element?(live, "#rail-findings-count", "1")
   end
 
   test "spec-05 §8.4 criterion 18 spec-10 §16.1 Seen clears the report and leaves the equation standing",
