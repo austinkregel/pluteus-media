@@ -61,7 +61,7 @@ defmodule PluteusWeb.Surfaces.Correction do
     >
       <h2
         id={"#{@id}-correcting-heading"}
-        class="text-title-sm font-medium text-on-surface-strong"
+        class="text-body-md font-semibold text-on-surface-strong"
       >
         Correction
       </h2>
@@ -137,7 +137,7 @@ defmodule PluteusWeb.Surfaces.Correction do
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <.button type="submit" id={"#{@id}-record"} variant="strong">
+        <.button type="submit" id={"#{@id}-record"} variant="primary">
           Record these
         </.button>
         <.button type="button" id={"#{@id}-leave"} phx-click="leave-correction" variant="bare">
