@@ -2,34 +2,23 @@ defmodule PluteusWeb.Live.Identity do
   @moduledoc "Establishes the principal a LiveView is rendering for, on both of its mounts."
 
   import Phoenix.Component, only: [assign: 3]
-  import Phoenix.LiveView, only: [get_connect_info: 2]
 
-  alias PluteusWeb.ForwardAuth
+  alias PluteusWeb.Session
 
-  @doc "Assigns `:principal_id`, established from the evidence the mount has."
+  @doc "Assigns `:principal_id`, once the page and the browser's session agree on it."
   def on_mount(:default, _params, session, socket) do
     held = Map.fetch!(session, "principal_id")
 
-    {:cont, assign(socket, :principal_id, established!(socket, held))}
-  end
-
-  defp established!(socket, held) do
-    case get_connect_info(socket, :x_headers) do
-      nil ->
-        held
-
-      headers ->
-        agreed!(ForwardAuth.principal(headers), held)
-    end
+    {:cont, assign(socket, :principal_id, agreed!(Session.principal(session), held))}
   end
 
   defp agreed!({:ok, %{id: held}}, held), do: held
 
   defp agreed!({:ok, %{id: other}}, held) do
-    raise "the socket is #{other}'s and the page is #{held}'s"
+    raise "the session is #{other}'s and the page is #{held}'s"
   end
 
-  defp agreed!({:error, type, detail}, _held) do
-    raise "the socket carries no principal: #{type}, #{detail}"
+  defp agreed!({:error, reason}, _held) do
+    raise "the session carries no principal: #{reason}"
   end
 end
