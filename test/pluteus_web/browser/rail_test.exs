@@ -86,7 +86,7 @@ defmodule PluteusWeb.Browser.RailTest do
 
       assert Browser.box(browser, "#rail")["width"] == 64
 
-      Browser.go(browser, Proxy.url("/everything"))
+      Browser.go(browser, url("/everything"))
 
       assert Browser.box(browser, "#rail")["width"] == 64
 
