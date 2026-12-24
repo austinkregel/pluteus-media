@@ -251,7 +251,7 @@ defmodule PluteusWeb.Surfaces.Reader do
           phx-change="page-to"
           phx-debounce="120"
           aria-valuetext={spoken(@reading, @division)}
-          class="min-h-target-touch grow accent-fill-solid"
+          class="min-h-control-height grow accent-fill-solid"
         />
 
         <.button
@@ -340,7 +340,7 @@ defmodule PluteusWeb.Surfaces.Reader do
 
   defp entry(current?) do
     [
-      "min-h-target-touch flex shrink-0 items-center gap-3 rounded-md px-3",
+      "min-h-control-height flex shrink-0 items-center gap-3 rounded-md px-3",
       "text-start text-body-md hover:bg-fill-subtle-strong",
       (current? && "bg-fill-subtle text-on-surface-strong") || "text-on-surface-muted"
     ]
