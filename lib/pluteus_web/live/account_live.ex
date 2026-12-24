@@ -175,7 +175,7 @@ defmodule PluteusWeb.AccountLive do
                 spellcheck="false"
                 phx-mounted={JS.focus()}
                 class={[
-                  "min-h-target-touch min-w-0 grow basis-64 rounded-md bg-fill-subtle px-3",
+                  "min-h-control-height min-w-0 grow basis-64 rounded-md bg-fill-subtle px-3",
                   "font-mono text-data text-on-surface-strong",
                   "border-[length:var(--sys-border-width-component)] border-border-strong"
                 ]}
