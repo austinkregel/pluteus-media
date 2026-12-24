@@ -68,21 +68,36 @@ an address the provider reassigns to another person maps that person onto the
 previous holder's principal and history. A deployment keying on email accepts
 both.
 
-Where the identity is asserted by a reverse proxy performing forward
-authentication rather than obtained by the implementation itself, the
-implementation MUST establish that a request came through that proxy before
-reading the assertion. Headers that reached it any other way could have been
-set by anyone able to reach it.
+The implementation obtains the identity itself, as a relying party of the
+provider [OIDC-CORE], with the authorization code flow and PKCE [RFC7636]. It
+MUST validate the ID token's signature, issuer, audience, expiry and nonce before
+reading a claim from it, and MUST NOT read an identity from a request header: a
+header can be set by anyone able to reach the deployment.
 
-Two surfaces are exempt from forward authentication: those spec-07 §3.4 admits an
-app password on, which serve clients that cannot follow a browser through the
-provider's sign-in. There a request is identified by an app password (§4)
-instead. It MUST still have come through the proxy, established the same way,
-before its credential is read.
+A person is keyed on `sub`. The `email` claim names a new principal's username
+and nothing else; it MUST NOT be used to find an existing one.
 
-A surface reached by a client that cannot sign in through a browser cannot be
-asked to, and a television fetching a segmented stream would otherwise put one
-forward-authentication request to the provider behind every segment.
+A signed-in browser holds a session (spec-07 §3.1). Two surfaces are exempt from
+it: those spec-07 §3.4 admits an app password on, which serve clients that cannot
+follow a browser through the provider's sign-in. There a request is identified by
+an app password (§4) instead.
+
+### 3.2.1 The deployment as the provider's client
+
+The deployment is a client of the provider in one of two ways, and MUST refuse to
+start when it is configured for both or for neither:
+
+- **Given.** Whoever deploys it supplies a client identifier and secret, and
+  manages that client.
+- **Registered.** The deployment registers itself [RFC7591] with an initial
+  access token, which it uses once. It then holds its own registration, reads it
+  at every start, and updates it [RFC7592] when the address it is reached at has
+  changed.
+
+A registration's client secret and registration access token MUST be stored
+encrypted, with an authenticated cipher, under a key the database does not hold.
+A registration the provider no longer honours MUST stop the deployment from
+starting rather than be replaced silently.
 
 ### 3.3 Issuer change
 
@@ -132,9 +147,9 @@ Devices are scoped to a principal at authentication time.
 Input-constrained clients — televisions, set-top boxes, anything without a
 usable keyboard — SHOULD use the OIDC device authorization grant [RFC8628].
 
-A client that cannot perform forward authentication, such as a music player on
+A client that cannot sign in through a browser, such as a music player on
 a phone, holds an app password (spec-07 §3.2). It is its device's credential: a
-principal makes it while authenticated through the proxy, which binds the device
+principal makes it while signed in, which binds the device
 to that principal, and revoking the device revokes it. An app password
 identifies its principal only on the surfaces §3.2 exempts, and nowhere else.
 
@@ -251,11 +266,11 @@ never reached through the authentication path of §3, and no human principal may
 assume it. It exists so that operations belonging to the deployment rather than
 to any household member have a holder that cannot log in.
 
-Who may use the deployment at all is the identity provider's decision. A
-request the provider lets through (§3.2) is from someone it has admitted — for a
-forward-authentication provider, someone in a team entitled to this application
-— and the deployment does not ask again. An admitted identity mapped to no
-principal becomes a Member principal on its first request. A relative given
+Who may use the deployment at all is the identity provider's decision. Whoever
+completes its sign-in (§3.2) is someone it has admitted — someone in a team
+entitled to this application — and the deployment does not ask again. An admitted
+identity mapped to no principal becomes a Member principal when it first signs
+in. A relative given
 access, the case spec-01 §9.3 anticipates, is added to the provider's team and
 is a Member like anyone else.
 
@@ -365,7 +380,7 @@ consumed.
    from the collective agent's nomens.
 8. Removing every member from the trust boundary leaves the collective agent
    creditable as the creator of the works it created.
-9. An identity the provider admits is served as a Member on its first request
+9. An identity the provider admits is served as a Member when it first signs in,
    without an Administrator admitting it, and a retired principal is refused
    while the provider still admits it.
 10. Principal A cannot observe principal B's events through any endpoint,
@@ -384,15 +399,20 @@ consumed.
 15. Every catalog write records the acting principal.
 16. An audit record readable by an Administrator carries no indication of what
     any principal consumed.
-17. An app password identifies its principal only on the surfaces exempt from
-    forward authentication, only for a request that came through the proxy, and
-    not once its device is revoked.
+17. An app password identifies its principal only on the surfaces §3.2 exempts
+    from a session, and not once its device is revoked.
 18. A device holds credentials for several principals, each separately
     revocable; revoking one leaves the others usable and no credential is
     reachable by another's principal.
 19. A narrowed credential is refused for every operation outside its recorded
     grant, including every operation in §6.1's Administrator row, and does not
     widen when its principal's role changes.
+20. A returning browser is refused where the ID token is absent, expired, signed
+    by another key, or for another issuer, client or sign-in, and where the
+    sign-in was not begun in that browser.
+21. The deployment refuses to start with no client, with two, or with a
+    registration the provider refuses. Neither credential of a registration is
+    stored as it was issued.
 
 ---
 
@@ -405,6 +425,10 @@ principal can no longer authenticate, and every use of it is audited (§6.6).
 Neither control prevents an Administrator from using it against another
 principal; they make the use visible after the fact. A household that needs it
 prevented rather than recorded needs a distinction this document does not draw.
+
+The provider decides who is admitted when a session starts, not on every request.
+Someone removed from the provider's team keeps a session already begun until it
+runs out (spec-07 §3.1). Retiring the principal refuses them at once.
 
 The device authorization grant (§4) issues credentials to a device on the basis
 of a code displayed on it. A device that leaves the household — sold, lent,
@@ -430,16 +454,22 @@ household that wants this prevented needs a distinction §6.2 does not provide.
 
 - **[spec-01]** *Catalog Data Model*, this system.
 - **[spec-07]** *Wire Protocol*, this system. §3.4 names the two surfaces §3.2
-  exempts from forward authentication and admits an app password on.
+  exempts from a session and admits an app password on.
+- **[OIDC-CORE]** OpenID Connect Core 1.0.
+- **[RFC7591]** Richer, J., et al., *OAuth 2.0 Dynamic Client Registration
+  Protocol*.
+- **[RFC7592]** Richer, J., et al., *OAuth 2.0 Dynamic Client Registration
+  Management Protocol*.
+- **[RFC7636]** Sakimura, N., et al., *Proof Key for Code Exchange by OAuth
+  Public Clients*.
 - **[RFC8628]** Denniss, W., et al., *OAuth 2.0 Device Authorization Grant*.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
 
 ### 9.2 Informative
 
 - **[spec-02]** *Annotations and Derived Data*, this system. §6.4.
-- **[spec-08]** *Playback and Transcode Negotiation*, this system. §14.2 is what
-  §3.2's assertion covers on a rendition endpoint, and §11.2 is why a capacity
+- **[spec-08]** *Playback and Transcode Negotiation*, this system. §14.2 is how
+  a rendition endpoint establishes §3.2's identity, and §11.2 is why a capacity
   refusal is computed over one principal rather than the household (§6.3).
 - **[spec-10]** *Presentation*, this system. §18.3 is the surface §4.1 and §4.2
   were written for, and §14.2 is the switch §4 requires be cheap.
-- **[OIDC-CORE]** OpenID Connect Core 1.0, for the `(iss, sub)` composite.
