@@ -22,7 +22,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
     {_song, album} = Music.song(songs["here"], %Profile{})
 
     %{
-      conn: via_proxy(conn),
+      conn: conn,
       key: key(conn, "ada@example.test"),
       songs: songs,
       album_id: album.id,
@@ -110,7 +110,7 @@ defmodule PluteusWeb.SubsonicSimilarTest do
 
   defp key(conn, subject) do
     conn
-    |> through_proxy(subject)
+    |> signed_in_as(subject)
     |> post("/devices", %{"label" => "phone"})
     |> json_response(201)
     |> Map.fetch!("app_password")
