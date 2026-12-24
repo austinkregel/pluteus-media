@@ -62,6 +62,7 @@ defmodule PluteusWeb.Surfaces.Listening do
             at={@at}
             length_ms={@length_ms}
             sounding?={@sounding?}
+            correcting={!!@correcting}
           />
           <.cover
             cover={@cover}
@@ -189,6 +190,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   attr :at, :any, required: true
   attr :length_ms, :any, required: true
   attr :sounding?, :boolean, required: true
+  attr :correcting, :boolean, required: true
 
   defp action(%{playable: {:error, refusal}} = assigns) do
     assigns = assign(assigns, :why, Playback.why(refusal))
@@ -204,28 +206,28 @@ defmodule PluteusWeb.Surfaces.Listening do
     ~H"""
     <div class="flex flex-col gap-2 [grid-area:action]">
       <div class="flex flex-wrap items-center gap-3">
-        <button
+        <.button
           :if={@sounding?}
           type="button"
           id="listening-start"
           phx-click="pause"
           aria-label="Pause"
-          class={primary()}
+          variant={if @correcting, do: "strong", else: "primary"}
         >
           <.icon name="hero-pause-mini" /> Pause
-        </button>
+        </.button>
 
-        <button
+        <.button
           :if={!@sounding?}
           type="button"
           id="listening-start"
           phx-click="play-entry"
           phx-value-index="0"
           aria-label={resume_label(@reading.stopped)}
-          class={primary()}
+          variant={if @correcting, do: "strong", else: "primary"}
         >
           <.icon name="hero-play-mini" /> {if @reading.stopped, do: "Resume", else: "Play"}
-        </button>
+        </.button>
 
         <.button
           :if={@reading.stopped}
@@ -256,13 +258,6 @@ defmodule PluteusWeb.Surfaces.Listening do
     """
   end
 
-  defp primary do
-    [
-      "inline-flex min-h-control-height items-center gap-2 rounded-md px-6",
-      "bg-class-audio text-body-md text-on-class forced-color-adjust-none"
-    ]
-  end
-
   defp resume_label(nil), do: "Play from the beginning"
   defp resume_label(%{position_ms: at}), do: "Resume from #{Medium.in_words(at)}"
 
@@ -279,7 +274,7 @@ defmodule PluteusWeb.Surfaces.Listening do
   defp standing(%{standing: %{state: :verified}} = assigns) do
     ~H"""
     <span id="listening-standing" class="flex items-center gap-3">
-      <span class="inline-flex items-center gap-1 rounded-full bg-status-success px-3 py-1 text-body-sm text-on-status-success forced-color-adjust-none">
+      <span class={PluteusWeb.Standing.quiet()}>
         <.icon name="hero-shield-check-micro" /> Verified
       </span>
       <span class="text-body-sm text-on-surface-muted">{Music.ago(@standing.at)}</span>
@@ -291,10 +286,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     ~H"""
     <span
       id="listening-standing"
-      class={[
-        "inline-flex items-center gap-1 rounded-full px-3 py-1 text-body-sm text-on-surface-strong",
-        "border-[length:var(--sys-border-width-hairline)] border-border-strong"
-      ]}
+      class={[PluteusWeb.Standing.wash(:warning), "py-1"]}
     >
       <.icon name="integrity-overdue-micro" /> Unverified
     </span>
@@ -307,7 +299,7 @@ defmodule PluteusWeb.Surfaces.Listening do
     <.link
       id="listening-standing"
       navigate={~p"/findings"}
-      class="inline-flex min-h-control-height items-center gap-1 rounded-full bg-status-error px-3 text-body-sm text-on-status-error forced-color-adjust-none"
+      class={[PluteusWeb.Standing.wash(:error), "min-h-control-height"]}
     >
       <.icon name="hero-exclamation-circle-micro" /> Damaged
     </.link>
