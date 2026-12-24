@@ -43,13 +43,19 @@ defmodule PluteusWeb.IconTest do
   describe "A.8.2. One variant per size band" do
     test "the drawing's own grid decides the rendered size" do
       assert render("hero-arrow-path-micro") =~ ~s(viewBox="0 0 16 16")
-      assert render("hero-arrow-path-micro") =~ "size-4"
+      assert render("hero-arrow-path-micro") =~ "size-[1rem]"
 
       assert render("hero-arrow-path-mini") =~ ~s(viewBox="0 0 20 20")
-      assert render("hero-arrow-path-mini") =~ "size-5"
+      assert render("hero-arrow-path-mini") =~ "size-[1.25rem]"
 
       assert render("hero-arrow-path") =~ ~s(viewBox="0 0 24 24")
-      assert render("hero-arrow-path") =~ "size-6"
+      assert render("hero-arrow-path") =~ "size-[1.5rem]"
+    end
+
+    test "A.1.6 a glyph keeps its band in every density, because its size is not on the spacing scale" do
+      for {_suffix, {_grid, size}} <- Icons.bands() do
+        assert size =~ ~r/\Asize-\[[0-9.]+rem\]\z/
+      end
     end
 
     test "each grid is a separate drawing, not the same one three times" do
@@ -62,8 +68,8 @@ defmodule PluteusWeb.IconTest do
     end
 
     test "A.8.2's television figures come from the 24 outline, and only from it" do
-      assert render("hero-play", 80) =~ "size-20"
-      assert render("hero-play", 96) =~ "size-24"
+      assert render("hero-play", 80) =~ "size-[5rem]"
+      assert render("hero-play", 96) =~ "size-[6rem]"
 
       assert_raise ArgumentError, fn -> render("hero-play-mini", 96) end
       assert_raise ArgumentError, fn -> render("hero-play-micro", 80) end
