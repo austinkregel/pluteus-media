@@ -251,7 +251,7 @@ defmodule PluteusWeb.Surfaces.Reader do
           phx-change="page-to"
           phx-debounce="120"
           aria-valuetext={spoken(@reading, @division)}
-          class="min-h-control-height grow accent-fill-solid"
+          class="min-h-target-touch grow accent-fill-solid"
         />
 
         <.button
