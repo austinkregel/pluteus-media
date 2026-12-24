@@ -10,17 +10,33 @@ defmodule Pluteus.Design.Build do
     "grey" => "color",
     "hue" => "color",
     "ink" => "color",
+    "orchid" => "color",
     "signal" => "color",
+    "tint" => "color",
+    "tint-ink" => "color",
     "space" => "spacing"
   }
 
   @queries %{
     {"theme", "light"} => "(prefers-color-scheme: light)",
     {"contrast", "more"} => "(prefers-contrast: more)",
-    {"motion", "reduced"} => "(prefers-reduced-motion: reduce)"
+    {"motion", "reduced"} => "(prefers-reduced-motion: reduce)",
+    {"density", "compact"} => "(pointer: fine) and (not (any-pointer: coarse))"
   }
 
   @forced %{
+    "sys.color.accent.solid" => "AccentColor",
+    "sys.color.accent.soft" => "SelectedItem",
+    "sys.color.on.accent.solid" => "AccentColorText",
+    "sys.color.on.accent.soft" => "SelectedItemText",
+    "sys.color.wash.error" => "Canvas",
+    "sys.color.wash.warning" => "Canvas",
+    "sys.color.wash.success" => "Canvas",
+    "sys.color.wash.info" => "Canvas",
+    "sys.color.on.wash.error" => "CanvasText",
+    "sys.color.on.wash.warning" => "CanvasText",
+    "sys.color.on.wash.success" => "CanvasText",
+    "sys.color.on.wash.info" => "CanvasText",
     "sys.color.border.component" => "ButtonBorder",
     "sys.color.border.component-strong" => "ButtonBorder",
     "sys.color.border.strong" => "ButtonBorder",
