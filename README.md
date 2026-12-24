@@ -103,6 +103,42 @@ Development is reached at `http://localhost:4100` and no other address.
 The first Administrator is whoever signs in and gives `/onboarding` the one-time
 secret the app logs at start.
 
+### Deploying
+
+A tag such as `v0.1.0` publishes two images once CI passes, each under the tag,
+the version and the minor version:
+
+- `ghcr.io/austinkregel/pluteus-media`, the app, on port 4000
+- `ghcr.io/austinkregel/pluteus-media-sidecar`, the analysis sidecar, on port 8000
+
+The app also needs PostgreSQL with pgvector (`pgvector/pgvector:pg17`). It
+creates and migrates its three databases each time it starts; one server can hold
+all three. A TLS proxy in front sends `X-Forwarded-Proto`.
+
+| App setting | |
+|---|---|
+| `PHX_HOST` | the public host name, without a scheme |
+| `DATABASE_URL`, `JOBS_DATABASE_URL`, `CORPUS_DATABASE_URL` | `ecto://USER:PASS@HOST/DATABASE`, a different database in each |
+| `SECRET_KEY_BASE` | `openssl rand -hex 48` |
+| `APP_PASSWORD_KEY` | `openssl rand -base64 32` |
+| `SIDECAR_URL` | `http://<sidecar>:8000` |
+| `OIDC_ISSUER` and a client | as under [Signing in](#signing-in) |
+| `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
+
+| Volume | |
+|---|---|
+| `/data/storage` | the household's files; backed up |
+| `/data/inbox` | files dropped in to be acquired |
+| `/data/corpora` | downloaded reference data, tens of gigabytes; not backed up |
+
+The app runs as user 1000, which must be able to write to all three. The first
+start on an empty database marks the storage and inbox volumes; after that, the
+app does not start while either is missing. A library share is mounted read-only
+and is read while it holds a file at `.pluteus/mount-check`.
+
+The sidecar mounts the same storage and library shares, read-only and at the same
+paths, and lists them in `ALLOWED_ROOTS`, separated by `:`.
+
 ### Demo corpus
 
 `mix pluteus.demo.seed` fetches 21 real, openly licensed files into the inbox,
