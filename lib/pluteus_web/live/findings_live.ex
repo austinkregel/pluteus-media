@@ -399,7 +399,7 @@ defmodule PluteusWeb.FindingsLive do
         <Layouts.flash_group flash={@flash} />
 
         <header class="mb-6 flex flex-col gap-2">
-          <h1 class="text-title-lg font-medium text-on-surface-strong">Findings</h1>
+          <h1 class="text-title-sm font-semibold text-on-surface-strong">Findings</h1>
           <p class="max-w-[55ch] text-body-md text-on-surface-muted">
             {outstanding(@pairs, @equations, @findings, @damaged_files, @unverified.files)}
           </p>
@@ -837,7 +837,7 @@ defmodule PluteusWeb.FindingsLive do
       </p>
 
       <div :if={@unverified.to_check != []} class="flex flex-wrap gap-3">
-        <.button type="button" id="verify-now" phx-click="verify-now" variant="strong">
+        <.button type="button" id="verify-now" phx-click="verify-now" variant="primary">
           Verify now
         </.button>
       </div>
