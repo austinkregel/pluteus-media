@@ -21,11 +21,11 @@ defmodule PluteusWeb.SubsonicRetrievalTest do
 
     %{"app_password" => key} =
       conn
-      |> through_proxy("ada@example.test")
+      |> signed_in_as("ada@example.test")
       |> post("/devices", %{"label" => "phone"})
       |> json_response(201)
 
-    %{conn: via_proxy(conn), key: key, library: library}
+    %{conn: conn, key: key, library: library}
   end
 
   describe "spec-07 §6.7 20. stream serves the master, download the original, as stored" do
