@@ -49,25 +49,25 @@ defmodule Pluteus.Principals do
     count
   end
 
-  @doc "The principal an admitted identity belongs to, created as a Member on first arrival."
-  @spec admit(String.t(), String.t()) :: Principal.t()
-  def admit(issuer, subject) do
+  @doc "The principal an admitted identity belongs to, created on first arrival as a Member named after its email."
+  @spec admit(String.t(), String.t(), String.t() | nil) :: Principal.t()
+  def admit(issuer, subject, email \\ nil) do
     case principal_for(issuer, subject) do
       %Principal{} = principal -> principal
-      nil -> first_arrival(issuer, subject)
+      nil -> first_arrival(issuer, subject, email)
     end
   end
 
-  defp first_arrival(issuer, subject) do
-    case Repo.transaction(fn -> create_member(issuer, subject) end) do
+  defp first_arrival(issuer, subject, email) do
+    case Repo.transaction(fn -> create_member(issuer, subject, email) end) do
       {:ok, principal} -> principal
-      {:error, :taken} -> admit(issuer, subject)
+      {:error, :taken} -> admit(issuer, subject, email)
     end
   end
 
-  defp create_member(issuer, subject) do
+  defp create_member(issuer, subject, email) do
     with {:ok, principal} <-
-           create_principal(%{role: "member", username: free_username(subject)}),
+           create_principal(%{role: "member", username: free_username(email || subject)}),
          {:ok, _identity} <- bind_identity(principal.id, issuer, subject) do
       principal
     else
@@ -78,9 +78,9 @@ defmodule Pluteus.Principals do
     end
   end
 
-  defp free_username(subject) do
+  defp free_username(known_by) do
     name =
-      case subject |> String.split("@") |> hd() |> String.replace(~r/\s/u, "") do
+      case known_by |> String.split("@") |> hd() |> String.replace(~r/\s/u, "") do
         "" -> "member"
         stated -> String.slice(stated, 0, Principal.longest_username() - 4)
       end
