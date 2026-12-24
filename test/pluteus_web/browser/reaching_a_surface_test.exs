@@ -3,7 +3,7 @@ defmodule PluteusWeb.Browser.ReachingASurfaceTest do
 
   use PluteusWeb.BrowserCase
 
-  describe "§4.4, §9.2. A browser reaches a declared surface as the proxy's principal" do
+  describe "§4.4, §9.2. A browser reaches a declared surface as the principal signed in on it" do
     test "a narrowed surface renders the holding it narrowed to", %{principal: principal} do
       holding!(principal.id, "a photograph", "photograph")
 
