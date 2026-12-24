@@ -63,7 +63,7 @@ defmodule PluteusWeb.Settings do
           value={value}
           aria-pressed={to_string(@value == value)}
           class={[
-            "group inline-flex items-center gap-1 min-h-target-touch rounded-md px-3 text-body-sm",
+            "group inline-flex items-center gap-1 min-h-control-height rounded-md px-3 text-body-sm",
             "border-[length:var(--sys-border-width-component)]",
             "bg-fill-subtle text-on-surface-muted hover:bg-fill-subtle-strong",
             "border-border-component hover:border-border-component-strong",
@@ -105,7 +105,7 @@ defmodule PluteusWeb.Settings do
           value={@value}
           phx-debounce="200"
           aria-valuetext={@said}
-          class="min-h-target-touch min-w-0 grow accent-fill-solid"
+          class="min-h-control-height min-w-0 grow accent-fill-solid"
         />
         <.step key={@key} label={@label} to={@more} direction="more" />
       </form>
@@ -129,7 +129,7 @@ defmodule PluteusWeb.Settings do
         id={"preference-#{@key}"}
         name="value"
         class={[
-          "min-h-target-touch w-full rounded-md bg-fill-subtle px-3 text-body-sm",
+          "min-h-control-height w-full rounded-md bg-fill-subtle px-3 text-body-sm",
           "border-[length:var(--sys-border-width-component)] border-border-component",
           "text-on-surface-strong hover:border-border-component-strong"
         ]}
@@ -164,7 +164,7 @@ defmodule PluteusWeb.Settings do
       disabled={is_nil(@to)}
       aria-label={"#{@label}: #{if @direction == "less", do: "less", else: "more"}"}
       class={[
-        "flex min-h-target-touch min-w-target-touch shrink-0 items-center justify-center rounded-md",
+        "flex min-h-control-height min-w-control-height shrink-0 items-center justify-center rounded-md",
         "text-on-surface-strong hover:bg-fill-subtle-strong",
         "disabled:text-on-surface-muted disabled:hover:bg-transparent"
       ]}
