@@ -63,7 +63,7 @@ defmodule PluteusWeb.Settings do
           value={value}
           aria-pressed={to_string(@value == value)}
           class={[
-            "group inline-flex items-center gap-1 min-h-control-height rounded-md px-3 text-body-sm",
+            "group inline-flex items-center gap-1 min-h-target-touch rounded-md px-3 text-body-sm",
             "border-[length:var(--sys-border-width-component)]",
             "bg-fill-subtle text-on-surface-muted hover:bg-fill-subtle-strong",
             "border-border-component hover:border-border-component-strong",
