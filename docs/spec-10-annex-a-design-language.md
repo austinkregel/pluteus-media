@@ -114,7 +114,7 @@ of the deployment's own; no format tool enforces it.
 | `theme` | `dark` (default), `light` | colour only |
 | `contrast` | `normal`, `more` | colour only |
 | `distance` | `near` (default), `far` | root size, target minimums, focus-ring width, safe inset, optical size, focus-move duration, class-colour lightness |
-| `density` | `comfortable` (default), `compact` | spacing and control height only |
+| `density` | `comfortable`, `compact`; follows the pointers present until chosen | spacing and control height only |
 | `motion` | `full`, `reduced` | durations |
 
 **`distance` and `density` are different axes and MUST NOT be merged.** Density
@@ -124,20 +124,22 @@ comfortable desktop one are both coherent, and one axis cannot express them.
 
 Density MUST NOT change text size, MUST NOT reduce a target below A.4.2's
 floor, and MUST NOT change colour, border width, radius or elevation. It MUST
-NOT apply to a surface reached by a remote, to a control that changes the mode
-itself, or to a menu, dialog or validation message.
+NOT apply to a surface reached by a remote, to a control that sets a context or
+declares a surface, or to a menu, dialog or validation message.
 
 `distance: far` is the same interface rendered across a room (A.10.3), not a
 separate artefact. The deployment ships no client of its own, so there is nowhere
 else for it to go.
 
-Neither may be inferred (spec-10 §4.4).
+Distance MUST NOT be inferred (spec-10 §4.4). Density follows the pointers
+present until a person chooses: compact where a fine pointer is present and no
+coarse one is, comfortable otherwise. A person's choice of either replaces it.
 
 **Where each choice is kept** follows from what it is about. `theme`, `contrast`,
 `density` and `motion` are kept per principal and persisted; `distance` is recorded
 with the device (spec-10 §4.4).
 
-The line is the one this section already draws between the two axes. Distance is a
+The line falls between the two axes. Distance is a
 fact about the screen and how far from it a person sits — the same for everyone who
 looks at it, and a property of the room rather than of the viewer. The other four
 are what a person wants, and two people sharing one screen may want differently:
@@ -145,9 +147,12 @@ spec-10 §14.5 makes `contrast` and `motion` that person's and not the household
 and `theme` and `density` are of the same kind even though §14.5's list, which is
 about what a preference discloses, does not name them.
 
-Density in particular is a choice and not a measurement. This section calls it "how
-tightly a layout packs at a given apparent size", which is taste, where distance is
-"how large everything must be to be legible at all", which is not.
+Density in particular is a choice and not a measurement. How tightly a layout packs
+at a given apparent size is taste; how large everything must be to be legible at all
+is not. Following the
+pointers is where that taste starts, and a wrong start costs nothing a person cannot
+read: compact clears A.4.2's 24 px floor, and the controls that change it keep the
+touch floor.
 
 ---
 
@@ -318,8 +323,23 @@ presented as a holding (spec-10 §12.2).
 Status roles, each with a solid and an `on` pair, and each requiring a non-colour
 carrier as well (spec-10 §17.9):
 
-`sys.color.status.error`, `.warning`, `.success`, `.info`. These and the class
-colours are the only places saturation is spent.
+`sys.color.status.error`, `.warning`, `.success`, `.info`.
+
+A status solid is for a dot, a bar or an edge. A status word is set on its wash,
+`sys.color.wash.<status>`, in `sys.color.on.wash.<status>`, which reaches 4.5:1 in
+both themes. An expected state takes no wash: Verified is said in muted text,
+while Unverified and damage are washed.
+
+One accent marks the current place in navigation and the one primary action of a
+surface: `sys.color.accent.solid` with `sys.color.on.accent.solid`, and the soft
+pair `sys.color.accent.soft` with `sys.color.on.accent.soft`. Its hue sits at
+least 45° from every class hue, so it never reads as a kind. A surface carries at
+most one accent action, and a repeated or destructive action never takes it.
+The mark's three books are drawn in `accent.solid`, `sys.color.accent.deep` and
+`on.accent.soft`; `accent.deep` draws the mark and nothing else.
+
+The class colours, the status solids and washes, and the accent are the only
+places saturation is spent.
 
 ### A.2.7 Forced colours
 
@@ -336,6 +356,11 @@ addressing a silent failure:
   people most likely to be in this mode.
 - No affordance may depend on a gradient. Gradients compute to `none`.
 - Every state carried by colour needs a second carrier that survives.
+
+The accent binds to `AccentColor` and `AccentColorText`, its soft pair to
+`SelectedItem` and `SelectedItemText`, and a wash to `Canvas` and `CanvasText`. A
+washed badge carries a transparent edge, which forced colours paint, so it keeps
+its outline as well as its word.
 
 Semantic colour is assigned from element semantics, not from a declared role,
 so a control built from a generic element with a role attribute receives no
@@ -465,6 +490,10 @@ Weight is set with the weight property, never with raw variation settings.
 Variation settings have no per-axis cascade, so a utility setting one axis
 silently resets the others.
 
+Three weights are used. Regular sets running text, medium a control's label and
+display below the largest, and semibold a heading at title size and below and
+the largest display size.
+
 **Optical size is set by apparent size, not rendered size.** At `far`, text at
 twice the size is not display type seen closely; it is text seen from five
 times the distance. Automatic optical sizing chooses a high-contrast,
@@ -568,8 +597,9 @@ in `rem`, at `far` it is 112 px on a 1920-wide canvas.
 Targets are sized for the coarsest pointer present, not the primary one. The
 media features reporting pointer capability are unreliable in exactly the
 hybrid cases that matter — a tablet with a mouse attached commonly fails to
-report it — so a fine pointer may enable a denser mode by choice and MUST NOT
-shrink anything by default.
+report it — so compact density (A.1.6) applies by default only where a fine
+pointer is present and no coarse pointer is, and a control that sets a context
+keeps the touch floor in every density.
 
 ### A.4.3 Radius and border width
 
@@ -660,6 +690,11 @@ darkens nothing.
 | base | 01 |
 | raised | 03 |
 | overlay | 05 |
+
+The rail and the top bar sit on base. The canvas a surface is drawn on is
+`sys.color.surface.subtle`, step 02. A card on it is raised, with a
+`sys.color.border.subtle` hairline where its edge carries nothing, and a menu or
+popover is overlay.
 
 **A tonal step alone cannot carry a boundary.** Step 03 on step 02 measures
 1.10:1, far below the 3:1 [WCAG22] §1.4.11 requires of a boundary that must be
