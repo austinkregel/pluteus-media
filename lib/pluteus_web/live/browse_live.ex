@@ -47,13 +47,16 @@ defmodule PluteusWeb.BrowseLive do
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
      |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
      |> assign(:library, Chrome.library())
+     |> assign(:continuing, Chrome.continuing(socket.assigns.principal_id, profile))
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:findings, Chrome.outstanding())
      |> assign(:announcement, "")
      |> assign(:device_id, session["device_id"])
      |> assign(:transport, Interface.transport(session))
      |> assign(selected: [], standing: %{}, shown_assets: MapSet.new(), acted: nil, undo: nil)
+     |> assign(:selecting, false)
      |> assign(:pictures, %{})
+     |> assign(:recent, nil)
      |> assign(:changed, [])
      |> assign(:every_kind, false)}
   end
@@ -74,13 +77,25 @@ defmodule PluteusWeb.BrowseLive do
        |> assign(:selected, Enum.filter(socket.assigns.selected, &(&1 in surface.entries)))
        |> assign(standing: rows_standing(surface), shown_assets: shown_assets(surface))
        |> assign(:pictures, pictures(socket.assigns.live_action, surface))
+       |> assign(:recent, recent(surface, socket.assigns))
        |> assign(:changed, changed(surface, socket.assigns))}
     else
       {:error, refusal} ->
         {:noreply,
          socket
          |> put_flash(:error, refused(refusal))
-         |> assign(surface: nil, pictures: %{})}
+         |> assign(surface: nil, pictures: %{}, recent: nil)}
+    end
+  end
+
+  @recent 8
+
+  defp recent(surface, %{principal_id: principal, profile: profile}) do
+    if gateway?(surface) do
+      {:ok, query} = Query.parse("recently_added", %{})
+      recent = Browse.surface(query, principal, profile, @recent)
+
+      %{surface: recent, pictures: covers(recent)}
     end
   end
 
@@ -264,6 +279,12 @@ defmodule PluteusWeb.BrowseLive do
   def handle_event("every-kind", _params, socket),
     do: {:noreply, assign(socket, :every_kind, true)}
 
+  def handle_event("selecting", _params, %{assigns: %{selecting: true}} = socket),
+    do: {:noreply, assign(socket, selecting: false, selected: [], acted: nil, undo: nil)}
+
+  def handle_event("selecting", _params, socket),
+    do: {:noreply, assign(socket, :selecting, true)}
+
   def handle_event("select", %{"res" => res}, socket) do
     unless res in socket.assigns.surface.entries,
       do: raise(ArgumentError, "#{res} is not a row shown")
@@ -425,6 +446,7 @@ defmodule PluteusWeb.BrowseLive do
     <Chrome.shell
       identity={@identity}
       library={@library}
+      continuing={@continuing}
       contexts={@contexts}
       findings={@findings}
       mode={mode_of(@live_action, @surface)}
@@ -434,7 +456,11 @@ defmodule PluteusWeb.BrowseLive do
       socket={@socket}
       transport={@transport}
     >
-      <div :if={@live_action == :search} id="search" class="mx-auto w-full px-4 py-10 sm:px-6">
+      <div
+        :if={@live_action == :search}
+        id="search"
+        class="mx-auto w-full max-w-[70rem] px-4 py-8 sm:px-8"
+      >
         <Layouts.flash_group flash={@flash} />
         <.results
           :if={@surface}
@@ -444,10 +470,19 @@ defmodule PluteusWeb.BrowseLive do
         />
       </div>
 
-      <div :if={@live_action != :search} id="browse" class="mx-auto w-full px-4 py-10 sm:px-6">
+      <div
+        :if={@live_action != :search}
+        id="browse"
+        class="mx-auto w-full max-w-[70rem] px-4 py-8 sm:px-8"
+      >
         <Layouts.flash_group flash={@flash} />
 
-        <.doors :if={@surface && gateway?(@surface)} surface={@surface} every_kind={@every_kind} />
+        <.doors
+          :if={@surface && gateway?(@surface)}
+          surface={@surface}
+          every_kind={@every_kind}
+          recent={@recent}
+        />
         <.spine :if={@surface && spine?(@surface)} surface={@surface} />
         <.agents :if={@surface && agents?(@surface)} surface={@surface} />
         <.atlas :if={@surface && places?(@surface)} surface={@surface} mapped={@mapped} />
@@ -456,6 +491,7 @@ defmodule PluteusWeb.BrowseLive do
           surface={@surface}
           pictures={@pictures}
           selected={@selected}
+          selecting={@selecting or @selected != []}
           standing={@standing}
           acted={@acted}
           undo={@undo}
@@ -488,17 +524,19 @@ defmodule PluteusWeb.BrowseLive do
 
   attr :surface, :map, required: true
   attr :every_kind, :boolean, required: true
+  attr :recent, :map, required: true, doc: "what arrived most recently, with its pictures"
 
   defp doors(assigns) do
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">Everything</h1>
+      <h1 class="text-title-sm font-semibold text-on-surface-strong">Home</h1>
       <p class="mt-1 text-body-sm text-on-surface-muted">
         {Enum.join(standing(@surface), " · ")}
       </p>
     </header>
 
     <div class="flex flex-col gap-10">
+      <.recent recent={@recent} />
       <.kinds
         facet={@surface.facets["category"]}
         query={@surface.query}
@@ -517,6 +555,67 @@ defmodule PluteusWeb.BrowseLive do
     </div>
     """
   end
+
+  attr :recent, :map, required: true
+
+  defp recent(assigns) do
+    ~H"""
+    <section
+      :if={@recent.surface.entries != []}
+      id="recent"
+      aria-labelledby="recent-heading"
+      class="flex flex-col gap-3"
+    >
+      <div class="flex items-baseline justify-between gap-4">
+        <h2 id="recent-heading" class="text-body-md font-semibold text-on-surface-strong">
+          Recently added
+        </h2>
+        <.link
+          id="recent-all"
+          navigate={~p"/recently-added"}
+          class="inline-flex min-h-control-height items-center text-body-sm text-on-surface-muted hover:text-on-surface-strong"
+        >
+          All {@recent.surface.total}
+        </.link>
+      </div>
+
+      <ul class="grid grid-cols-4 gap-4 lg:grid-cols-8">
+        <li :for={id <- @recent.surface.entries} class="min-w-0">
+          <.link
+            id={"recent-#{id}"}
+            navigate={Members.path(%{work_id: id, category: @recent.surface.categories[id]})}
+            class="group flex min-w-0 flex-col gap-1.5"
+          >
+            <span class={[
+              "flex aspect-[2/3] items-center justify-center overflow-hidden rounded-md",
+              "border-[length:var(--sys-border-width-component)] border-border-component",
+              "bg-surface-raised group-hover:border-border-strong"
+            ]}>
+              <Picture.picture id={"recent-picture-#{id}"} picture={@recent.pictures[id]}>
+                <.icon
+                  name={glyph(mark(@recent.surface.categories[id]))}
+                  class={ink(mark(@recent.surface.categories[id]))}
+                />
+              </Picture.picture>
+            </span>
+            <span dir="auto" class="line-clamp-2 break-words text-body-sm text-on-surface-strong">
+              <bdi>{Map.fetch!(@recent.surface.names, id)}</bdi><span
+                :if={@recent.surface.alike[id]}
+                class="text-on-surface-muted"
+              > (<bdi>{@recent.surface.alike[id]}</bdi>)</span>
+            </span>
+            <span class="truncate text-caption text-on-surface-muted">
+              {one_of(mark(@recent.surface.categories[id]))}
+            </span>
+          </.link>
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
+  defp one_of(:unkinded), do: Chrome.absent("category")
+  defp one_of(mark), do: mark.one
 
   defp recorded({:available, values}), do: Enum.reject(values, &(elem(&1, 0) == Entries.none()))
   defp recorded({:inert, _why}), do: []
@@ -553,7 +652,7 @@ defmodule PluteusWeb.BrowseLive do
   defp spine(assigns) do
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">{showing(@surface)}</h1>
+      <h1 class="text-title-sm font-semibold text-on-surface-strong">{showing(@surface)}</h1>
       <p class="mt-1 text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{@surface.total}</span>
         of {@surface.catalogue} {holdings(@surface.catalogue)}
@@ -571,7 +670,7 @@ defmodule PluteusWeb.BrowseLive do
 
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">{showing(@surface)}</h1>
+      <h1 class="text-title-sm font-semibold text-on-surface-strong">{showing(@surface)}</h1>
       <p class="mt-1 text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{length(@values)}</span>
         {agents_said(length(@values))} credited across {@surface.catalogue}
@@ -624,7 +723,7 @@ defmodule PluteusWeb.BrowseLive do
 
     ~H"""
     <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">{showing(@surface)}</h1>
+      <h1 class="text-title-sm font-semibold text-on-surface-strong">{showing(@surface)}</h1>
       <p id="places-said" class="mt-1 text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{length(@values)}</span>
         {places_said(length(@values))} · {@made} of {@surface.catalogue}
@@ -761,7 +860,7 @@ defmodule PluteusWeb.BrowseLive do
   defp decade_band(%{values: []} = assigns) do
     ~H"""
     <section aria-labelledby="decades-heading">
-      <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
+      <h2 id="decades-heading" class="text-body-md font-semibold text-on-surface-strong">
         By decade
       </h2>
       <p class="mt-3 text-body-md text-on-surface-muted">
@@ -783,7 +882,7 @@ defmodule PluteusWeb.BrowseLive do
   defp decade_band(assigns) do
     ~H"""
     <section aria-labelledby="decades-heading">
-      <h2 id="decades-heading" class="text-title-md font-medium text-on-surface-strong">
+      <h2 id="decades-heading" class="text-body-md font-semibold text-on-surface-strong">
         By decade
       </h2>
       <ul class="mt-3 flex items-end gap-2 overflow-x-auto pb-1">
@@ -841,6 +940,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :surface, :map, required: true
   attr :pictures, :map, required: true, doc: "each entry's picture"
   attr :selected, :list, required: true
+  attr :selecting, :boolean, required: true
   attr :standing, :map, required: true
 
   attr :acted, :any,
@@ -855,23 +955,39 @@ defmodule PluteusWeb.BrowseLive do
   attr :profile, :any, required: true
 
   defp rows(assigns) do
+    assigns = assign(assigns, :latest, latest_of(assigns.surface))
+
     ~H"""
-    <header class="mb-8">
-      <h1
-        id="surface-heading"
-        tabindex="-1"
-        class="text-title-lg font-medium text-on-surface-strong"
+    <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div class="flex min-w-0 flex-col gap-1">
+        <h1
+          id="surface-heading"
+          tabindex="-1"
+          class="text-title-sm font-semibold text-on-surface-strong"
+        >
+          {showing(@surface)}{made_when(@surface.query)}
+        </h1>
+        <p id="rows-standing" class="text-body-sm text-on-surface-muted">
+          <span class="text-on-surface-strong">{@surface.total}</span>
+          of {@surface.catalogue} {holdings(@surface.catalogue)}
+          <span :if={uncredited_said?(@surface)}>
+            · {@surface.uncredited} with nobody credited
+          </span>
+          · {in_order(@surface.query.mode)}
+        </p>
+      </div>
+
+      <.button
+        :if={@surface.entries != []}
+        type="button"
+        id="select-toggle"
+        phx-click="selecting"
+        aria-pressed={to_string(@selecting)}
+        variant="subtle"
+        class="group aria-pressed:border-border-strong aria-pressed:bg-fill-subtle-strong"
       >
-        {showing(@surface)}{made_when(@surface.query)}
-      </h1>
-      <p id="rows-standing" class="mt-1 text-body-sm text-on-surface-muted">
-        <span class="text-on-surface-strong">{@surface.total}</span>
-        of {@surface.catalogue} {holdings(@surface.catalogue)}
-        <span :if={uncredited_said?(@surface)}>
-          · {@surface.uncredited} with nobody credited
-        </span>
-        · {in_order(@surface.query.mode)}
-      </p>
+        <.icon name="hero-check-circle-mini" class="hidden group-aria-pressed:block" /> Select
+      </.button>
     </header>
 
     <div
@@ -905,7 +1021,7 @@ defmodule PluteusWeb.BrowseLive do
     >
       <h2
         id="changed-together-heading"
-        class="text-body-sm font-medium text-on-surface-muted"
+        class="text-body-sm font-semibold text-on-surface-muted"
       >
         Changed together
       </h2>
@@ -957,34 +1073,68 @@ defmodule PluteusWeb.BrowseLive do
         profile={@profile}
       />
 
-      <div>
-        <label
-          for="select-all"
-          class="flex min-h-control-height cursor-pointer items-center gap-2 border-b-[length:var(--sys-border-width-hairline)] border-border-subtle ps-[var(--sys-border-width-component)] text-body-sm text-on-surface-muted"
-        >
-          <span class="flex size-12 shrink-0 items-center justify-center">
-            <input
-              type="checkbox"
-              id="select-all"
-              phx-click="select-all"
-              checked={@selected == @surface.entries}
-              class="size-6 accent-[color:var(--sys-color-border-strong)]"
-            />
-          </span>
-          Select all {length(@surface.entries)}
-        </label>
+      <.latest
+        :if={@latest}
+        res={@latest}
+        at={@surface |> opened(@latest) |> Members.path()}
+        left_off={Map.fetch!(@surface.continue, @latest)}
+        device_id={@device_id}
+        name={Map.fetch!(@surface.names, @latest)}
+        category={@surface.categories[@latest]}
+        members={@surface.members[@latest]}
+        credited={@surface.credited[@latest] || []}
+        picture={@pictures[@latest]}
+        format={@surface.formats[@latest]}
+        in_sets={Map.get(@surface.in_sets, @latest, [])}
+        position={position(1, @surface)}
+        selecting={@selecting}
+        selected={@latest in @selected}
+        standing={Map.get(@standing, @latest)}
+        plays?={plays?(@surface, @latest)}
+        alike={@surface.alike[@latest]}
+        opens={opened(@surface, @latest).category}
+        accent={@selected == []}
+      />
 
-        <div :if={gridded?(@surface)} class="pt-3">
-          <.grid
-            surface={@surface}
-            pictures={@pictures}
-            selected={@selected}
-            standing={@standing}
-          />
+      <div :if={gridded?(@surface)} class="flex flex-col gap-3">
+        <.select_all :if={@selecting} surface={@surface} selected={@selected} />
+        <.grid
+          surface={@surface}
+          pictures={@pictures}
+          selected={@selected}
+          selecting={@selecting}
+          standing={@standing}
+        />
+      </div>
+
+      <section
+        :if={not gridded?(@surface) and listed_after(@surface, @latest) != []}
+        id="rows-list"
+        aria-labelledby={@latest && "rows-earlier-heading"}
+        class={[
+          "rounded-md bg-surface-raised",
+          "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
+        ]}
+      >
+        <div
+          :if={@latest}
+          class={[
+            "flex items-baseline gap-2 px-4 py-3",
+            "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+          ]}
+        >
+          <h2 id="rows-earlier-heading" class="text-body-md font-semibold text-on-surface-strong">
+            Earlier
+          </h2>
+          <span class="text-caption tabular-nums text-on-surface-muted">
+            {length(listed_after(@surface, @latest))}
+          </span>
         </div>
 
-        <ol :if={not gridded?(@surface)} class="flex flex-col">
-          <li :for={{id, at} <- Enum.with_index(@surface.entries, 1)}>
+        <.select_all :if={@selecting} surface={@surface} selected={@selected} />
+
+        <ol class="flex flex-col divide-y divide-border-subtle">
+          <li :for={{id, at} <- listed_after(@surface, @latest)}>
             <.row
               res={id}
               at={@surface |> opened(id) |> Members.path()}
@@ -1000,15 +1150,15 @@ defmodule PluteusWeb.BrowseLive do
               alike={@surface.alike[id]}
               in_sets={Map.get(@surface.in_sets, id, [])}
               position={position(at, @surface)}
-              selectable
+              selectable={@selecting}
               selected={id in @selected}
               standing={Map.get(@standing, id)}
             />
           </li>
         </ol>
+      </section>
 
-        <.further id="rows-further" surface={@surface} />
-      </div>
+      <.further id="rows-further" surface={@surface} />
     </div>
 
     <p :if={@surface.entries == []} id="rows-none" class="text-body-md text-on-surface-muted">
@@ -1019,6 +1169,155 @@ defmodule PluteusWeb.BrowseLive do
       :if={@surface.entries != [] or narrowed?(@surface)}
       surface={@surface}
     />
+    """
+  end
+
+  defp latest_of(%{query: %{mode: "continue"}, entries: [first | _rest]} = surface),
+    do: if(gridded?(surface), do: nil, else: first)
+
+  defp latest_of(_surface), do: nil
+
+  defp listed_after(surface, nil), do: Enum.with_index(surface.entries, 1)
+  defp listed_after(surface, _latest), do: surface.entries |> Enum.with_index(1) |> Enum.drop(1)
+
+  attr :surface, :map, required: true
+  attr :selected, :list, required: true
+
+  defp select_all(assigns) do
+    ~H"""
+    <label
+      for="select-all"
+      class={[
+        "flex min-h-control-height cursor-pointer items-center gap-2 pe-4 text-body-sm text-on-surface-muted",
+        "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}
+    >
+      <span class="flex size-12 shrink-0 items-center justify-center">
+        <input
+          type="checkbox"
+          id="select-all"
+          phx-click="select-all"
+          checked={@selected == @surface.entries}
+          class="size-6 accent-[color:var(--sys-color-border-strong)]"
+        />
+      </span>
+      Select all {length(@surface.entries)}
+    </label>
+    """
+  end
+
+  attr :res, :string, required: true
+  attr :at, :string, required: true
+  attr :left_off, :map, required: true
+  attr :device_id, :string, default: nil
+  attr :name, :string, required: true
+  attr :category, :string, default: nil
+  attr :members, :integer, default: nil
+  attr :credited, :list, default: []
+  attr :picture, :map, default: nil
+  attr :format, :string, default: nil
+  attr :in_sets, :list, default: []
+  attr :position, :string, required: true
+  attr :selecting, :boolean, required: true
+  attr :selected, :boolean, required: true
+  attr :standing, :any, default: nil
+  attr :plays?, :boolean, required: true
+  attr :alike, :string, default: nil
+  attr :opens, :string, required: true, doc: "the category of what the card opens"
+
+  attr :accent, :boolean,
+    required: true,
+    doc: "whether the card carries the surface's one accent action"
+
+  defp latest(assigns) do
+    assigns =
+      assign(assigns,
+        mark: mark(assigns.category),
+        verb: if(assigns.left_off.position, do: "Resume", else: Members.verb(assigns.opens)),
+        variant: if(assigns.accent, do: "primary", else: "strong")
+      )
+
+    ~H"""
+    <section
+      id={"latest-#{@res}"}
+      aria-labelledby={"row-#{@res}"}
+      class={[
+        "mb-6 flex flex-wrap gap-6 rounded-md bg-surface-raised p-4",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        @selected && "outline-[length:var(--sys-border-width-component)] outline-border-strong"
+      ]}
+    >
+      <label
+        :if={@selecting}
+        for={"select-#{@res}"}
+        class="-m-2 flex size-12 shrink-0 cursor-pointer items-center justify-center self-start"
+      >
+        <input
+          type="checkbox"
+          id={"select-#{@res}"}
+          phx-click="select"
+          phx-value-res={@res}
+          checked={@selected}
+          class="size-6 accent-[color:var(--sys-color-border-strong)]"
+        />
+        <span class="sr-only">Select <bdi>{@name}</bdi></span>
+      </label>
+
+      <span class="flex aspect-[2/3] w-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-overlay">
+        <Picture.picture id={"cover-#{@res}"} picture={@picture}>
+          <.icon name={glyph(@mark)} class={ink(@mark)} />
+        </Picture.picture>
+      </span>
+
+      <div class="flex min-w-0 grow basis-[18rem] flex-col gap-1">
+        <h2 class="text-title-sm font-semibold text-on-surface-strong">
+          <.link id={"row-#{@res}"} navigate={@at} aria-describedby={"position-of-#{@res}"}>
+            <bdi>{@name}</bdi><span :if={@alike} class="font-normal text-on-surface-muted"> (<bdi>{@alike}</bdi>)</span>
+          </.link>
+        </h2>
+        <span class="truncate text-body-sm text-on-surface-muted">
+          {said(@in_sets, @credited, @mark, @members, @format)}
+        </span>
+        <LeftOff.lines
+          id={"left-off-#{@res}"}
+          entry={@left_off}
+          holding={@category}
+          device_id={@device_id}
+        />
+        <span id={"position-of-#{@res}"} class="sr-only">{@position}</span>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <.button
+            :if={@plays?}
+            id={"play-#{@res}"}
+            type="button"
+            phx-click="play"
+            phx-value-res={@res}
+            aria-label={"#{@verb} #{Words.isolated(@name)}"}
+            variant={@variant}
+          >
+            <.icon name="hero-play-mini" /> {@verb}
+          </.button>
+          <.button :if={!@plays?} id={"resume-#{@res}"} navigate={@at} variant={@variant}>
+            {@verb}
+          </.button>
+          <Standing.badge :if={@standing} id={"standing-#{@res}"} standing={@standing} />
+          <button
+            type="button"
+            id={"dismiss-#{@res}"}
+            phx-click="dismiss"
+            phx-value-res={@res}
+            aria-label={"Dismiss #{Words.isolated(@name)}"}
+            class={[
+              "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
+              "rounded-md text-on-surface-muted hover:bg-fill-subtle-strong"
+            ]}
+          >
+            <.icon name="hero-x-mark-mini" />
+          </button>
+        </div>
+      </div>
+    </section>
     """
   end
 
@@ -1046,7 +1345,7 @@ defmodule PluteusWeb.BrowseLive do
 
     ~H"""
     <section class="mt-10" aria-labelledby="further-heading">
-      <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
+      <h2 id="further-heading" class="mb-3 text-body-md font-semibold text-on-surface-strong">
         Narrow
       </h2>
       <div class="flex flex-col gap-6">
@@ -1056,7 +1355,7 @@ defmodule PluteusWeb.BrowseLive do
           role="group"
           aria-labelledby={"facet-#{axis}-heading"}
         >
-          <h3 id={"facet-#{axis}-heading"} class="text-body-md font-medium text-on-surface-strong">
+          <h3 id={"facet-#{axis}-heading"} class="text-body-md font-semibold text-on-surface-strong">
             {heading}
           </h3>
           <ul :if={recorded(@surface.facets[axis]) != []} class="mt-2 flex flex-wrap gap-2">
@@ -1148,28 +1447,35 @@ defmodule PluteusWeb.BrowseLive do
 
   defp results(%{surface: %{query: %{term: nil}}} = assigns) do
     ~H"""
-    <header class="mb-8">
-      <h1 class="text-title-lg font-medium text-on-surface-strong">Search</h1>
+    <header class="mb-6">
+      <h1 class="text-title-sm font-semibold text-on-surface-strong">Search</h1>
     </header>
     """
   end
 
   defp results(assigns) do
     ~H"""
-    <header class="mb-8">
+    <header class="mb-6 flex flex-col gap-1">
       <h1
         id="surface-heading"
         tabindex="-1"
-        class="text-title-lg font-medium text-on-surface-strong"
+        class="text-title-sm font-semibold text-on-surface-strong"
       >
         “<bdi>{@surface.query.term}</bdi>”
       </h1>
-      <p id="search-standing" class="mt-1 text-body-sm text-on-surface-muted">
+      <p id="search-standing" class="text-body-sm text-on-surface-muted">
         <span class="text-on-surface-strong">{@surface.total}</span> {searched_of(@surface)}
       </p>
     </header>
 
-    <ol :if={@surface.entries != []} id="search-results" class="flex flex-col">
+    <ol
+      :if={@surface.entries != []}
+      id="search-results"
+      class={[
+        "flex flex-col divide-y divide-border-subtle rounded-md bg-surface-raised",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}
+    >
       <li :for={{id, at} <- Enum.with_index(@surface.entries, 1)}>
         <.row
           position={position(at, @surface)}
@@ -1203,7 +1509,7 @@ defmodule PluteusWeb.BrowseLive do
     </p>
 
     <section :if={@surface.entries != []} class="mt-10" aria-labelledby="further-heading">
-      <h2 id="further-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
+      <h2 id="further-heading" class="mb-3 text-body-md font-semibold text-on-surface-strong">
         Narrow
       </h2>
       <.kinds
@@ -1325,7 +1631,7 @@ defmodule PluteusWeb.BrowseLive do
   defp kind_band(%{values: []} = assigns) do
     ~H"""
     <section aria-labelledby="kinds-heading">
-      <h2 id="kinds-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
+      <h2 id="kinds-heading" class="mb-3 text-body-md font-semibold text-on-surface-strong">
         By kind
       </h2>
       <p :if={@unkinded == 0} class="text-body-md text-on-surface-muted">
@@ -1342,7 +1648,7 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <section aria-labelledby="kinds-heading">
       <div class="flex flex-wrap items-baseline gap-x-3">
-        <h2 id="kinds-heading" class="text-title-md font-medium text-on-surface-strong">By kind</h2>
+        <h2 id="kinds-heading" class="text-body-md font-semibold text-on-surface-strong">By kind</h2>
         <p class="text-body-sm text-on-surface-muted">Most held first</p>
       </div>
       <ul id="kinds" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -1386,10 +1692,9 @@ defmodule PluteusWeb.BrowseLive do
       id={"kind-#{@value}"}
       patch={@at}
       class={[
-        "flex flex-col gap-3 rounded-md p-4",
-        "bg-fill-subtle hover:bg-fill-subtle-strong",
-        "border-[length:var(--sys-border-width-component)]",
-        "border-border-component hover:border-border-component-strong"
+        "flex flex-col gap-3 rounded-md bg-surface-raised p-4",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+        "hover:border-border-strong"
       ]}
     >
       <span class="flex items-center gap-3">
@@ -1397,7 +1702,9 @@ defmodule PluteusWeb.BrowseLive do
         <span class="min-w-0 grow break-words text-body-md text-on-surface-strong">
           {@mark.name}
         </span>
-        <span class="text-title-sm text-on-surface-strong">{@count}</span>
+        <span class="text-title-sm font-semibold tabular-nums text-on-surface-strong">
+          {@count}
+        </span>
       </span>
       <span class="block h-1 overflow-hidden rounded-full bg-surface-overlay">
         <span class={["block h-full", bar(@mark.class)]} style={"width: #{@share}%"}></span>
@@ -1430,6 +1737,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :surface, :map, required: true
   attr :pictures, :map, required: true, doc: "each entry's picture"
   attr :selected, :list, required: true
+  attr :selecting, :boolean, required: true
   attr :standing, :map, required: true
 
   defp grid(assigns) do
@@ -1454,6 +1762,7 @@ defmodule PluteusWeb.BrowseLive do
             mark={mark(@surface.categories[id])}
             picture={@pictures[id]}
             reserved={shape}
+            selecting={@selecting}
             selected={id in @selected}
             standing={Map.get(@standing, id)}
             position={position(@at[id], @surface)}
@@ -1513,6 +1822,7 @@ defmodule PluteusWeb.BrowseLive do
   attr :mark, :any, required: true
   attr :picture, :map, default: nil, doc: "its picture"
   attr :reserved, :any, default: nil
+  attr :selecting, :boolean, required: true
   attr :selected, :boolean, required: true
   attr :standing, :any, default: nil, doc: "what is known of its bytes"
   attr :position, :string, required: true, doc: "where it is in the window, and of how many"
@@ -1522,6 +1832,7 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <div class="relative flex flex-col gap-2">
       <label
+        :if={@selecting}
         for={"select-#{@res}"}
         class="absolute start-0 top-0 z-10 flex size-12 cursor-pointer items-center justify-center"
       >
@@ -1616,7 +1927,6 @@ defmodule PluteusWeb.BrowseLive do
     ~H"""
     <div class={[
       "flex items-center gap-2 pe-2",
-      "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle",
       @selected &&
         "bg-fill-subtle border-s-[length:var(--sys-border-width-component)] border-s-border-strong",
       !@selected && @selectable && "ps-[var(--sys-border-width-component)] hover:bg-fill-subtle",
@@ -1818,7 +2128,7 @@ defmodule PluteusWeb.BrowseLive do
 
     ~H"""
     <section aria-labelledby="people-heading">
-      <h2 id="people-heading" class="text-title-md font-medium text-on-surface-strong">
+      <h2 id="people-heading" class="text-body-md font-semibold text-on-surface-strong">
         By person and place
       </h2>
       <ul :if={@values != [] or @places_offered != []} class="mt-3 flex flex-wrap gap-2">
@@ -1874,7 +2184,7 @@ defmodule PluteusWeb.BrowseLive do
   defp unfinished(assigns) do
     ~H"""
     <section aria-labelledby="unfinished-heading">
-      <h2 id="unfinished-heading" class="mb-3 text-title-md font-medium text-on-surface-strong">
+      <h2 id="unfinished-heading" class="mb-3 text-body-md font-semibold text-on-surface-strong">
         Unfinished
       </h2>
       <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1930,14 +2240,14 @@ defmodule PluteusWeb.BrowseLive do
       <h2
         :if={@heading == "h2"}
         id={"inert-#{axis}-heading"}
-        class="text-title-md font-medium text-on-surface-strong"
+        class="text-body-md font-semibold text-on-surface-strong"
       >
         {axis_noun(axis)}
       </h2>
       <h3
         :if={@heading == "h3"}
         id={"inert-#{axis}-heading"}
-        class="text-body-md font-medium text-on-surface-strong"
+        class="text-body-md font-semibold text-on-surface-strong"
       >
         {axis_noun(axis)}
       </h3>
@@ -2001,10 +2311,9 @@ defmodule PluteusWeb.BrowseLive do
 
   defp door_face do
     [
-      "min-h-control-height flex items-center gap-3 rounded-md px-4 text-body-sm",
-      "bg-fill-subtle hover:bg-fill-subtle-strong",
-      "border-[length:var(--sys-border-width-component)]",
-      "border-border-component hover:border-border-component-strong"
+      "min-h-control-height flex items-center gap-3 rounded-md bg-surface-raised px-4 text-body-sm",
+      "border-[length:var(--sys-border-width-hairline)] border-border-subtle",
+      "hover:border-border-strong"
     ]
   end
 
