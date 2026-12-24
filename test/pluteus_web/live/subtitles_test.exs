@@ -24,11 +24,7 @@ defmodule PluteusWeb.SubtitlesTest do
 
     %{
       conn: conn,
-      principal:
-        Principals.principal_for(
-          Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
-          subject
-        ),
+      principal: Principals.principal_for(issuer(), subject),
       inbox: inbox!()
     }
   end
