@@ -17,12 +17,12 @@ defmodule PluteusWeb.SubsonicOwnTest do
 
     %{"app_password" => key, "device" => %{"id" => device}} =
       conn
-      |> through_proxy(@subject)
+      |> signed_in_as(@subject)
       |> post("/devices", %{"label" => "Symfonium"})
       |> json_response(201)
 
     %{
-      conn: via_proxy(conn),
+      conn: conn,
       key: key,
       device: device,
       ada: Principals.principal_for(issuer(), @subject),
