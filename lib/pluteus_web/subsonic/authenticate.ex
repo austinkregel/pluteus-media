@@ -6,8 +6,6 @@ defmodule PluteusWeb.Subsonic.Authenticate do
   import Plug.Conn
 
   alias Pluteus.Principals
-  alias PluteusWeb.ForwardAuth
-  alias PluteusWeb.Problem
   alias PluteusWeb.Subsonic.Response
 
   @public ~w(getOpenSubsonicExtensions getOpenSubsonicExtensions.view)
@@ -17,19 +15,9 @@ defmodule PluteusWeb.Subsonic.Authenticate do
 
   @impl Plug
   def call(conn, _opts) do
-    if ForwardAuth.from_proxy?(conn) do
-      case protocol(conn.params["v"]) do
-        :ok -> admit(conn)
-        {:refuse, code, message} -> refuse(conn, code, message)
-      end
-    else
-      conn
-      |> Problem.send(401, %{
-        type: Problem.type("unauthenticated"),
-        title: "unauthenticated",
-        detail: "the request did not come through the authenticating proxy"
-      })
-      |> halt()
+    case protocol(conn.params["v"]) do
+      :ok -> admit(conn)
+      {:refuse, code, message} -> refuse(conn, code, message)
     end
   end
 
