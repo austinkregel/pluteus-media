@@ -198,7 +198,7 @@ defmodule PluteusWeb.Surfaces.Pages do
           phx-change="page-to"
           phx-debounce="120"
           aria-valuetext={"Page #{@page + 1} of #{@pages}"}
-          class="min-h-target-touch grow accent-fill-solid"
+          class="min-h-control-height grow accent-fill-solid"
         />
 
         <.button
