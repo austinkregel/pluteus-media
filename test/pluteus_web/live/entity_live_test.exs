@@ -5,7 +5,9 @@ defmodule PluteusWeb.EntityLiveTest do
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Ecto.Query, only: [from: 2, subquery: 1]
+  import Pluteus.ConsumptionFixtures
   import Pluteus.IngestFixtures
+  import Pluteus.SeriesFixtures
 
   alias Pluteus.Annotations
   alias Pluteus.Browse.Entries
@@ -14,6 +16,7 @@ defmodule PluteusWeb.EntityLiveTest do
   alias Pluteus.Catalog.Credit
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Res
+  alias Pluteus.Events
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Normalize
@@ -21,6 +24,8 @@ defmodule PluteusWeb.EntityLiveTest do
   alias Pluteus.Ingest.SerialKey
   alias Pluteus.MusicFixtures
   alias Pluteus.Presentation
+  alias Pluteus.PrincipalFixtures
+  alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
   alias Pluteus.Workers.GeneratePresentationAsset
@@ -100,7 +105,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(live, ~s|#entity-primary-action[href="/works/#{film}/play"]|, "Play")
     end
 
-    test "a document's page offers Open", %{conn: conn} do
+    test "a document's page offers Read, leading to its reader", %{conn: conn} do
       document = a_work_of("Letters home", "document")
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{document}")
@@ -108,7 +113,7 @@ defmodule PluteusWeb.EntityLiveTest do
       assert has_element?(
                live,
                ~s|#entity-primary-action[href="/works/#{document}/read"]|,
-               "Open"
+               "Read"
              )
 
       refute has_element?(live, "#entity-primary-action", "Play")
@@ -380,7 +385,7 @@ defmodule PluteusWeb.EntityLiveTest do
 
       assert body =~ ~s|id="entity-members"|
       assert body =~ "Episodes"
-      assert body =~ "2 of 2 episodes held"
+      assert body =~ "2 episodes, all held"
       refute body =~ "in arrangement order"
       assert body =~ "101 - Pilot"
       assert body =~ "102 - Square Peg"
@@ -407,11 +412,12 @@ defmodule PluteusWeb.EntityLiveTest do
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
       assert has_element?(live, "#entity-kind", "Series")
-      assert has_element?(live, "#entity-kind", "1 of 2 episodes held")
+      assert has_element?(live, ~s|#entity-kind[href="/everything?category=television_series"]|)
+      assert has_element?(live, "#entity-said", "1 of 2 episodes held")
       assert has_element?(live, "#entity-kind svg")
     end
 
-    test "§8.3 a series numbered within seasons is listed season by season, each episode by its number",
+    test "§8.3 a series numbered within seasons is listed one season at a time, each episode by its number",
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv"])
       first = recorded_not_held(series, 1001, "Pilot")
@@ -419,14 +425,47 @@ defmodule PluteusWeb.EntityLiveTest do
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
-      assert has_element?(live, "#entity-season-1", "Season 1")
-      assert has_element?(live, "#entity-season-2", "Season 2")
-      assert has_element?(live, ~s|[aria-labelledby="entity-season-1"] #member-#{first}|)
-      assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
-      refute has_element?(live, "#entity-members", "2003")
-
+      assert has_element?(live, ~s|#entity-season-none-choice[aria-pressed="true"]|, "No season")
+      assert has_element?(live, "#entity-season-1-choice", "Season 1")
+      assert has_element?(live, "#entity-season-2-choice", "Season 2")
       assert has_element?(live, "#entity-season-none", "No season")
       assert has_element?(live, ~s|[aria-labelledby="entity-season-none"]|, "101 - Pilot")
+      refute has_element?(live, "#member-#{first}")
+
+      live |> element("#entity-season-1-choice") |> render_click()
+
+      assert has_element?(live, ~s|#entity-season-1-choice[aria-pressed="true"]|)
+      assert has_element?(live, ~s|[aria-labelledby="entity-season-1"] #member-#{first}|)
+      refute has_element?(live, "#entity-season-none")
+
+      live |> element("#entity-season-2-choice") |> render_click()
+
+      assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
+      refute has_element?(live, "#entity-members", "2003")
+    end
+
+    test "a season the page does not list cannot be chosen", %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      _first = recorded_not_held(series, 1001, "Pilot")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      Process.flag(:trap_exit, true)
+
+      assert {{%ArgumentError{message: message}, _stack}, _call} =
+               catch_exit(render_click(live, "season", %{"season" => "9"}))
+
+      assert message =~ "is not a season this page lists"
+    end
+
+    test "a season says how many it lists and how long the held ones last",
+         %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      _absent = recorded_not_held(series, 102, "Square Peg")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-members-said", "2 episodes")
     end
 
     test "A.8.8 a run of episodes not held is one row saying how many, with the not-held marker",
@@ -435,6 +474,7 @@ defmodule PluteusWeb.EntityLiveTest do
       [first | _rest] = for n <- 2..5, do: recorded_not_held(series, 1000 + n, "Episode #{n}")
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+      live |> element("#entity-season-1-choice") |> render_click()
 
       assert has_element?(live, "#member-run-#{first}", "4 episodes not held")
       assert has_element?(live, "#member-run-#{first}", "2–5")
@@ -458,6 +498,7 @@ defmodule PluteusWeb.EntityLiveTest do
       {:ok, _part} = Catalog.add_manifestation_part(gathering(series), episode.id, 1002)
 
       {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+      live |> element("#entity-season-1-choice") |> render_click()
 
       assert has_element?(live, "#member-#{episode.id}", "Holding")
       refute has_element?(live, "#member-#{episode.id}", "Dad's favourite")
@@ -467,11 +508,11 @@ defmodule PluteusWeb.EntityLiveTest do
          %{conn: conn, inbox: inbox} do
       series = a_series(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
 
-      body = conn |> as_a_person(~p"/works/#{series}") |> html_response(200)
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
 
-      assert body =~ "Start with #{isolated("101 - Pilot")}"
-      assert body =~ ~s|id="entity-primary-action"|
-      refute body =~ ~s|id="entity-action-why"|
+      assert has_element?(live, "#entity-primary-action", "Play #{isolated("101 - Pilot")}")
+      refute has_element?(live, "#entity-primary-action[disabled]")
+      refute has_element?(live, "#entity-action-why")
     end
 
     test "a holding that gathers nothing carries no such band", %{conn: conn, library: library} do
@@ -487,6 +528,65 @@ defmodule PluteusWeb.EntityLiveTest do
       body = conn |> as_a_person(~p"/works/#{album}") |> html_response(200)
 
       refute body =~ ~s|id="entity-members"|
+    end
+  end
+
+  describe "§8.1 A series' action carries on from where the person is" do
+    setup %{conn: conn} do
+      subject = a_subject()
+      conn = conn |> through_proxy(subject) |> on_a_surface()
+      _signed_in = get(conn, ~p"/everything")
+
+      principal =
+        Principals.principal_for(
+          Application.fetch_env!(:pluteus, PluteusWeb.ForwardAuth)[:issuer],
+          subject
+        )
+
+      %{conn: conn, principal: principal}
+    end
+
+    test "an episode left part way through is resumed, by its place and how far in",
+         %{conn: conn, principal: principal, inbox: inbox} do
+      %{series: series, episodes: [_first, second]} =
+        series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
+
+      television = PrincipalFixtures.a_device(principal.id, "Living room television")
+      position!(principal.id, second.res, television.id, 600_000, playing: false)
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-primary-action", "Resume season 1, episode 2")
+      assert has_element?(live, "#entity-reached", "10:00")
+      assert has_element?(live, "#member-reached-#{second.res}")
+    end
+
+    test "after the last episode watched, the next one is played, and the series counts what is watched",
+         %{conn: conn, principal: principal, inbox: inbox} do
+      %{series: series, episodes: [first, _second]} =
+        series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
+
+      {:ok, _event} = Events.record(principal.id, first.res, "played")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-primary-action", "Play season 1, episode 2")
+      refute has_element?(live, "#entity-reached")
+      assert has_element?(live, "#entity-watched", "1 of 2 watched")
+      assert has_element?(live, "#member-#{first.res}", "Watched")
+      assert has_element?(live, "#entity-said", "1 season")
+      assert has_element?(live, "#entity-said", "2 episodes, all held")
+    end
+
+    test "with nothing watched, the series carries no watched count",
+         %{conn: conn, inbox: inbox} do
+      %{series: series} = series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-primary-action", "Play season 1, episode 1")
+      refute has_element?(live, "#entity-watched")
+      refute has_element?(live, "#entity-seasons")
     end
   end
 
