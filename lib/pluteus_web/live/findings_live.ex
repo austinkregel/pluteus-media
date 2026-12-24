@@ -39,6 +39,8 @@ defmodule PluteusWeb.FindingsLive do
      socket
      |> assign(:profile, profile)
      |> assign(:principal_name, Interface.principal_name(socket.assigns.principal_id, profile))
+     |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
+     |> assign(:library, Chrome.library())
      |> assign(:contexts, Map.fetch!(session, "contexts"))
      |> assign(:transport, Interface.transport(session))
      |> assign(:announcement, "")
@@ -384,7 +386,8 @@ defmodule PluteusWeb.FindingsLive do
   def render(assigns) do
     ~H"""
     <Chrome.shell
-      principal_name={@principal_name}
+      identity={@identity}
+      library={@library}
       contexts={@contexts}
       findings={@outstanding}
       announcement={@announcement}
