@@ -36,7 +36,7 @@ defmodule PluteusWeb.PresentationTest do
     viewer = a_subject()
     {:ok, _} = Principals.bind_identity(principal.id, issuer(), viewer)
 
-    %{conn: through_proxy(conn, viewer), principal: principal, inbox: inbox!()}
+    %{conn: signed_in_as(conn, viewer), principal: principal, inbox: inbox!()}
   end
 
   defp ingest!(inbox, files) do
