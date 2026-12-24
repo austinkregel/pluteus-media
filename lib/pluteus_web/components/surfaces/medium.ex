@@ -46,7 +46,7 @@ defmodule PluteusWeb.Surfaces.Medium do
         :if={@about}
         id="surface-about"
         navigate={@about}
-        class="min-h-target-touch inline-flex shrink-0 items-center gap-2 px-3 text-body-md text-on-surface-strong"
+        class="min-h-control-height inline-flex shrink-0 items-center gap-2 px-3 text-body-md text-on-surface-strong"
       >
         <.icon name="hero-information-circle-mini" />
         <span class="border-b-[length:var(--sys-border-width-hairline)] border-border-strong">
@@ -158,7 +158,7 @@ defmodule PluteusWeb.Surfaces.Medium do
             value={@at}
             disabled
             aria-valuetext={spoken(@at, @extent)}
-            class="min-h-target-touch w-full accent-fill-solid"
+            class="min-h-control-height w-full accent-fill-solid"
           />
 
           <span
@@ -262,7 +262,7 @@ defmodule PluteusWeb.Surfaces.Medium do
           value="100"
           disabled
           aria-valuetext="100 per cent"
-          class="min-h-target-touch w-24 accent-fill-solid"
+          class="min-h-control-height w-24 accent-fill-solid"
         />
 
         <span class="grow"></span>
@@ -290,7 +290,7 @@ defmodule PluteusWeb.Surfaces.Medium do
           id="player-fullscreen"
           data-act="fullscreen"
           class={[
-            "min-h-target-touch shrink-0 rounded-md px-4 text-body-sm",
+            "min-h-control-height shrink-0 rounded-md px-4 text-body-sm",
             "bg-fill-subtle hover:bg-fill-subtle-strong text-on-surface-strong",
             "border-[length:var(--sys-border-width-component)]",
             "border-border-component hover:border-border-component-strong",
@@ -370,14 +370,14 @@ defmodule PluteusWeb.Surfaces.Medium do
 
   defp control do
     [
-      "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
+      "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
       "rounded-md text-on-surface-muted disabled:opacity-100"
     ]
   end
 
   defp accent do
     [
-      "min-h-target-touch min-w-target-touch flex shrink-0 items-center justify-center",
+      "min-h-control-height min-w-control-height flex shrink-0 items-center justify-center",
       "rounded-md bg-fill-subtle text-on-surface-muted disabled:opacity-100"
     ]
   end
