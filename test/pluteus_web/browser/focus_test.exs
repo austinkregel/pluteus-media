@@ -135,12 +135,12 @@ defmodule PluteusWeb.Browser.FocusTest do
     test "a route change keeps focus on an element the new surface also carries" do
       browser = open!("/everything")
 
-      Browser.focus(browser, "#mode-recently_added")
-      Browser.press(browser, "#mode-recently_added")
-      Browser.await(browser, "return window.location.pathname === '/recently-added'")
+      Browser.focus(browser, "#mode-people")
+      Browser.press(browser, "#mode-people")
+      Browser.await(browser, "return window.location.pathname === '/people'")
       Browser.await(browser, "return window.liveSocket.main.isConnected()")
 
-      assert {_tag, "mode-recently_added"} = Browser.focused(browser)
+      assert {_tag, "mode-people"} = Browser.focused(browser)
     end
 
     test "a route change away from the pressed element moves focus on rather than losing it",
