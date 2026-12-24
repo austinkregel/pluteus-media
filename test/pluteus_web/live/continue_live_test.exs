@@ -70,6 +70,8 @@ defmodule PluteusWeb.ContinueLiveTest do
 
       assert has_element?(live, ~s|#row-#{series}[href="/works/#{second.work}/play"]|)
 
+      assert has_element?(live, "#play-#{series}", "Resume")
+
       live |> element("#play-#{series}") |> render_click()
 
       assert_redirect(live, ~p"/works/#{second.work}/play?playing=true")
@@ -120,6 +122,9 @@ defmodule PluteusWeb.ContinueLiveTest do
              "#left-off-#{series}-reached",
              "Next · not started · 1 before it not playable"
            )
+
+    assert has_element?(live, "#play-#{series}", "Play")
+    refute has_element?(live, "#play-#{series}", "Resume")
   end
 
   describe "spec-10 §13.4 Dismissing" do
