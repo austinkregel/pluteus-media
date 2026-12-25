@@ -20,6 +20,8 @@ defmodule Pluteus.Library.AdoptTest do
   alias Pluteus.Lifecycle
   alias Pluteus.Matching.MatchRecord
   alias Pluteus.Matching.Television
+  alias Pluteus.Onboarding
+  alias Pluteus.PlatformEvents
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
   alias Pluteus.Workers.ScheduleVerification
@@ -107,6 +109,27 @@ defmodule Pluteus.Library.AdoptTest do
     assert asset.location == "library:music:" <> relative
 
     assert contents(music.path) == before
+  end
+
+  @tag :no_actor
+  test "spec-06 §6.5 a file is adopted before any Administrator exists", %{music: music} do
+    refute Onboarding.onboarded?()
+    filed!(music, "01.flac", media!(:flac, tags: %{"album" => "An Album"}))
+
+    assert %{"music" => %{files: [{"01.flac", {:adopted, :identified}}]}} = adopt_settled!()
+
+    [adopted] = Repo.all(from a in Acquisition, where: a.root == "music")
+    assert [%{type: "acquired"}] = PlatformEvents.about_acquisition(adopted.id)
+  end
+
+  test "an adoption whose arrival cannot be attributed leaves no record", %{music: music} do
+    without_the_system_principal!()
+    filed!(music, "01.flac", media!(:flac))
+
+    assert_raise Ecto.NoResultsError, fn -> adopt_settled!() end
+
+    refute Repo.exists?(from a in Acquisition, where: a.root == "music")
+    assert Repo.exists?(from s in Pluteus.Library.Sighting, where: s.root == "music")
   end
 
   test "a pass over a root that is not mounted walks the others, then names it",

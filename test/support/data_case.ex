@@ -37,6 +37,16 @@ defmodule Pluteus.DataCase do
     member
   end
 
+  @doc "Leaves the test's database with no System principal."
+  @spec without_the_system_principal!() :: :ok
+  def without_the_system_principal! do
+    Pluteus.Principals.system!()
+    |> Ecto.Changeset.change(role: "member")
+    |> Pluteus.Repo.update!()
+
+    :ok
+  end
+
   @doc "Every repo query run during the work, in the order it ran."
   @spec queries_during((-> any())) :: [String.t()]
   def queries_during(work) do

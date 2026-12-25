@@ -46,21 +46,19 @@ defmodule Pluteus.Onboarding do
     end
   end
 
-  @doc "Makes the claimant the first Administrator and mints the System principal."
-  @spec claim(String.t(), {String.t(), String.t()}) ::
-          {:ok, %{administrator: Principal.t(), system: Principal.t()}} | {:error, atom()}
+  @doc "Makes the claimant the first Administrator."
+  @spec claim(String.t(), {String.t(), String.t()}) :: {:ok, Principal.t()} | {:error, atom()}
   def claim(secret, {issuer, subject}) do
     Repo.transaction(fn ->
       with :ok <- still_open(),
            :ok <- secret_matches(secret),
-           {:ok, administrator} <- promote(Principals.admit(issuer, subject)),
-           {:ok, system} <- system() do
+           {:ok, administrator} <- promote(Principals.admit(issuer, subject)) do
         {:ok, _boundary} =
           Household.boundary()
           |> TrustBoundary.changeset(%{onboarding_secret_digest: nil})
           |> Repo.update()
 
-        %{administrator: administrator, system: system}
+        administrator
       else
         {:error, reason} -> Repo.rollback(reason)
       end
@@ -72,13 +70,6 @@ defmodule Pluteus.Onboarding do
 
   defp promote(%Principal{} = principal) do
     principal |> Principal.changeset(%{role: "administrator"}) |> Repo.update()
-  end
-
-  defp system do
-    case Repo.get_by(Principal, role: "system") do
-      nil -> Principals.create_principal(%{role: "system"})
-      %Principal{} = system -> {:ok, system}
-    end
   end
 
   defp still_open do

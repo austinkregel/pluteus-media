@@ -347,9 +347,10 @@ console or filesystem at first start — and that MUST become unreachable once a
 Administrator exists. A claimant already admitted as a Member is made the
 Administrator rather than created again.
 
-The System principal is minted by the deployment at the same moment and carries
-no external identity mapping, which is what makes §6.1's prohibition on assuming
-it enforceable rather than advisory.
+The System principal MUST be minted by the deployment before any background work
+runs, whether or not an Administrator exists, since the writes that work makes
+are attributed to it. It carries no external identity mapping, which is what
+makes §6.1's prohibition on assuming it enforceable rather than advisory.
 
 ### 6.6 Privileged operations are audited
 
@@ -391,8 +392,9 @@ consumed.
     mapping still authenticates.
 12. Onboarding establishes the first Administrator only on evidence of host
     access, and is unreachable once an Administrator exists.
-13. The System principal has no external identity mapping and cannot be reached
-    through the authentication path of §3.
+13. The System principal exists before the first Administrator does, has no
+    external identity mapping, and cannot be reached through the authentication
+    path of §3.
 14. Every operation in §6.1's Administrator row writes an audit record naming the
     acting principal, the affected principal, the operation, and the time,
     including when the operation fails.

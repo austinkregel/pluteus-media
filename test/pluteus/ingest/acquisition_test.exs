@@ -57,6 +57,16 @@ defmodule Pluteus.Ingest.AcquisitionTest do
       refute Ingest.get_acquisition!(id).state == :identified
       assert [%{type: "acquired"}] = PlatformEvents.about_acquisition(id)
     end
+
+    test "an arrival that cannot be attributed leaves no record", %{inbox: inbox} do
+      without_the_system_principal!()
+      path = drop!(inbox, "so-what.flac", media!(:flac))
+
+      assert_raise Ecto.NoResultsError, fn -> acquire_settled!(inbox, @t0) end
+
+      refute Repo.exists?(from a in Acquisition, where: a.inbox_path == "so-what.flac")
+      assert File.exists?(path)
+    end
   end
 
   describe "1. A file in the inbox is moved into primary storage and gains a record" do

@@ -290,24 +290,31 @@ defmodule Pluteus.Library.Adopt do
   end
 
   defp record(root, relative, measured) do
-    acquisition =
-      %{
-        id: UUIDv7.generate(),
-        root: root.name,
-        inbox_path: relative,
-        location: Storage.library_location(root.name, relative),
-        size: measured.size,
-        mtime: measured.mtime,
-        digest: measured.digest,
-        digest_algorithm: "sha-256"
-      }
-      |> Acquisition.adopted_changeset()
-      |> Repo.insert!()
+    id = UUIDv7.generate()
 
-    forget_sighting(root, relative)
+    {:ok, acquisition} =
+      Repo.transaction(fn ->
+        acquisition =
+          %{
+            id: id,
+            root: root.name,
+            inbox_path: relative,
+            location: Storage.library_location(root.name, relative),
+            size: measured.size,
+            mtime: measured.mtime,
+            digest: measured.digest,
+            digest_algorithm: "sha-256"
+          }
+          |> Acquisition.adopted_changeset()
+          |> Repo.insert!()
 
-    {:ok, _event} =
-      PlatformEvents.record("acquired", {:acquisition, acquisition.id}, Principals.system!().id)
+        forget_sighting(root, relative)
+
+        {:ok, _event} =
+          PlatformEvents.record("acquired", {:acquisition, id}, Principals.system!().id)
+
+        acquisition
+      end)
 
     {:adopted, examine(root, acquisition)}
   end

@@ -284,15 +284,20 @@ defmodule Pluteus.Ingest do
   defp acquire_new(inbox, source, relative, stat) do
     id = UUIDv7.generate()
 
-    acquisition =
-      %{id: id, inbox_path: relative, location: location_for(id)}
-      |> Acquisition.recorded_changeset()
-      |> Repo.insert!()
+    {:ok, acquisition} =
+      Repo.transaction(fn ->
+        acquisition =
+          %{id: id, inbox_path: relative, location: location_for(id)}
+          |> Acquisition.recorded_changeset()
+          |> Repo.insert!()
 
-    Repo.delete_all(from s in Sighting, where: s.inbox_path == ^relative)
+        Repo.delete_all(from s in Sighting, where: s.inbox_path == ^relative)
 
-    {:ok, _event} =
-      PlatformEvents.record("acquired", {:acquisition, acquisition.id}, Principals.system!().id)
+        {:ok, _event} =
+          PlatformEvents.record("acquired", {:acquisition, id}, Principals.system!().id)
+
+        acquisition
+      end)
 
     {:acquired, examine(inbox, acquisition, source, stat)}
   end
