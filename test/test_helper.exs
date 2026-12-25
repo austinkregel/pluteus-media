@@ -9,11 +9,6 @@ for root <- Pluteus.Library.roots() do
   File.write!(sentinel, "")
 end
 
-case Pluteus.Repo.get_by(Pluteus.Principals.Principal, role: "system") do
-  nil -> {:ok, _} = Pluteus.Principals.create_principal(%{role: "system"})
-  _system -> :ok
-end
-
 case Pluteus.Annotations.record_tool_version("ffprobe", Pluteus.Ingest.Streams.ffprobe_version()) do
   {:ok, _version} -> :ok
   {:error, reason} -> raise "the probe's tool version could not be recorded: #{inspect(reason)}"
