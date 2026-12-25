@@ -11,6 +11,8 @@ config :pluteus, Pluteus.Repo, parameters: [jit: "off"], types: Pluteus.Postgres
 
 config :pluteus, Pluteus.Changes.Release, start: true, interval: 1_000
 
+config :pluteus, PluteusWeb.SettingsLive, reread_gap_ms: 1_000
+
 config :pluteus, Pluteus.Design.Watcher, start: false
 
 config :pluteus, Oban,
