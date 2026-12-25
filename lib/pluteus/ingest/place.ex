@@ -690,6 +690,7 @@ defmodule Pluteus.Ingest.Place do
   end
 
   defp first_check(%Acquisition{root: nil}), do: :ok
+  defp first_check(%Acquisition{digest: nil}), do: :ok
 
   defp first_check(%Acquisition{id: id, inserted_at: read_at}) do
     {:ok, _recorded} = Assets.record_verification(id, :verified, read_at)
