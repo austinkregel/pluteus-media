@@ -159,6 +159,19 @@ jobs:
           docker restart smoke-app
           timeout 60 sh -c 'until curl -fsS -o /dev/null http://localhost:4000/auth/signed-out; do sleep 1; done'
 
+      - name: The app outlives each stopped database
+        run: |
+          outages=(catalogue jobs corpora catalogue+jobs)
+          checks=()
+          for outage in "${outages[@]}"; do
+            test/release/database_outages.sh pluteus-release "$outage" > "outage-$outage.log" 2>&1 &
+            checks+=("$!")
+          done
+          failed=0
+          for check in "${checks[@]}"; do wait "$check" || failed=1; done
+          for outage in "${outages[@]}"; do cat "outage-$outage.log"; done
+          exit "$failed"
+
       - name: Container logs
         if: always()
         run: |

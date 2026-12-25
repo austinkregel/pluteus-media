@@ -139,6 +139,14 @@ and is read while it holds a file at `.pluteus/mount-check`.
 The sidecar mounts the same storage and library shares, read-only and at the same
 paths, and lists them in `ALLOWED_ROOTS`, separated by `:`.
 
+A running app outlives a stopped database: it logs each failed connection and
+reconnects when the server is back. Pages answer 500 while the catalogue is
+stopped. Starting the app needs all three. This stops each database of a release
+image for 60 seconds, on a network and volumes of its own:
+
+    docker build -t pluteus-release .
+    test/release/database_outages.sh pluteus-release
+
 ### Demo corpus
 
 `mix pluteus.demo.seed` fetches 21 real, openly licensed files into the inbox,

@@ -11,8 +11,11 @@ defmodule Pluteus.Changes.Consumption do
 
   @impl GenServer
   def init(_opts) do
-    {:ok, listener} = Postgrex.Notifications.start_link(Repo.config())
-    {:ok, _ref} = Postgrex.Notifications.listen(listener, "consumption")
+    {:ok, listener} =
+      Repo.config() |> Keyword.put(:auto_reconnect, true) |> Postgrex.Notifications.start_link()
+
+    {connected, _ref} = Postgrex.Notifications.listen(listener, "consumption")
+    true = connected in [:ok, :eventually]
     {:ok, listener}
   end
 
