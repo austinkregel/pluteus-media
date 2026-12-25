@@ -64,16 +64,17 @@ A copy is an asset. There is no separate copy entity.
 | `location` | Where the bytes are, as a storage-layer reference |
 | name | A nomen (spec-01 §7), which spec-01 §6.1 requires of every asset. For an acquired asset it is the name the bytes arrived under — evidence of provenance that a location in primary storage does not preserve, since acquisition and normalization file the bytes anew |
 | `size` | Octets |
-| `digest` | Cryptographic content digest, per §5.1 |
-| `digest_algorithm` | The algorithm producing `digest`, per §5.1 |
+| `digest` | Cryptographic content digest, per §5.1; absent only for a file in a library root not yet read whole |
+| `digest_algorithm` | The algorithm producing `digest`, per §5.1; absent where the digest is |
 | `format` | Identified format, per §6 |
 | `essence` | Lossy, lossless, unknown, or not applicable, per [spec-04] §5.2. Only lossless is ever re-encoded |
 | `part_sequence` | Nullable; only for multi-part digital items (spec-01 §12.1) |
 | `verified_at` | Last successful verification, nullable |
 | `verification_interval` | How often this asset must be verified |
 
-`size`, `digest`, `digest_algorithm` and `format` are read from the bytes when the
-asset is recorded and MUST NOT be accepted from the caller. A digest supplied
+`size`, `digest`, `digest_algorithm` and `format` are read from the bytes, when the
+asset is recorded or, for a digest §5.1 lets wait, at its first verification. They
+MUST NOT be accepted from the caller. A digest supplied
 alongside the bytes is a claim about them; the record is of what was read.
 
 ### 3.3 Original and normalized-copy coupling
@@ -176,8 +177,12 @@ real-time playback on the deployment's hardware.
 
 ### 5.1 Digests
 
-Every asset MUST carry a cryptographic content digest, recorded at the time the
-bytes were written or first read.
+Every asset in primary storage MUST carry a cryptographic content digest, recorded
+at the time the bytes were written or first read.
+
+An asset in a library root MAY be recorded without one. Its first verification
+(§5.3) reads the file whole and records the digest. Until then it takes no part in
+§8.2's identical-digest signal, and damage to it cannot be detected.
 
 The digest algorithm MUST be recorded alongside the value, so that an algorithm
 change is a migration rather than an ambiguity.
@@ -191,6 +196,14 @@ Each verification attempt MUST record its outcome — verified, mismatched, or
 unreadable — with a timestamp, whether it succeeded or not. A verification pass
 that fails to run is itself a finding, and is invisible if only successes are
 recorded.
+
+Scheduled work that reads the files of a library root whole — verification,
+analysis ([spec-04] §8) and playing recordings through ([spec-04] §5.4) — is
+started only within the deployment's **reading hours**, 01:00 to 05:00 in its own
+time zone unless configured otherwise. Work already queued when they end is
+finished. Within them, the assets checked least recently are verified first, and
+one never checked before any other. A check a person asks for runs at once, at any
+hour. Assets in primary storage are verified at any hour.
 
 ### 5.3 Unverified is a reportable state
 
@@ -208,14 +221,14 @@ which its assets take in place of the interval for their broad class. Verifying
 a root reads every byte in it over a network share, and the household sets how
 often that is worth doing separately from the storage the deployment owns.
 
-An asset adopted in a library root has been verified once already when it is
-placed. Adoption reads every byte of the file where it lies to take the digest
-the asset records ([spec-04] §4.8), and placement takes that digest only while
-the file still has the size and modification time it had when it was read. That
-read is the asset's first verification, recorded as one with the time adoption
-recorded the file, and its interval runs from then. Reading the file again at
-once would find only what adoption has just found, at the cost of reading the
-whole root a second time.
+The first read of a library file whole is its asset's first verification. For a
+file whose sample is all of its bytes ([spec-04] §4.8), that read is adoption's:
+the asset is placed with its digest and a verification at the time adoption
+recorded the file. A larger file is placed with neither and is reported
+unverified until it is read whole. That read records the digest and the
+verification together, and only where the file has its recorded size and
+modification time both before and after it. The asset's interval runs from its
+first verification.
 
 ### 5.4 What detection does not do
 
@@ -487,15 +500,16 @@ than building one per media type.
 16. An acquired original in a library root is never deleted, discarded or
     rewritten by the deployment; its normalized copy is recycled when the tool
     maintaining the root removes or replaces it.
-17. An asset in a library root is verified on its root's interval.
+17. An asset in a library root is verified on its root's interval, and a scheduled
+    verification of one is queued only within the reading hours.
 18. In a library root, a file whose digest changed while its size and
     modification time did not is recorded as a mismatch; one whose size or
     modification time changed is not.
 19. The deployment's backup excludes acquired originals in a library root and
     includes the catalog's records of them.
-20. An asset adopted in a library root is placed with a verification recorded at
-    the time adoption read it, and is not reported unverified until its root's
-    interval has passed from then.
+20. A library file adoption read whole is placed with a digest and a verification
+    at that time. A larger one is placed with neither, is reported unverified, and
+    gains both at its first verification.
 
 ---
 
