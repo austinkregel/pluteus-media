@@ -8,6 +8,7 @@ defmodule PluteusWeb.SettingsLiveTest do
   alias Pluteus.Operations
   alias Pluteus.Principals
   alias Pluteus.Storage.Mount
+  alias Pluteus.Workers.AdoptFromLibrary
   alias PluteusWeb.Passes
 
   setup do
@@ -84,6 +85,18 @@ defmodule PluteusWeb.SettingsLiveTest do
 
     assert live |> element(button) |> render_click() =~ "Already queued"
     assert [_one] = all_enqueued(worker: Pluteus.Workers.AdoptFromLibrary)
+  end
+
+  test "a job queued elsewhere reaches the open page without a reload", %{conn: conn} do
+    {:ok, live, _html} = live(conn, ~p"/settings")
+    row = "#settings-pass-pluteus-workers-adoptfromlibrary"
+
+    assert has_element?(live, row, "Idle")
+
+    {:ok, _job} = Oban.insert(AdoptFromLibrary.new(%{}))
+    _relayed = render(live)
+
+    assert has_element?(live, row, "1 waiting")
   end
 
   test "the identity menu offers Settings to an Administrator", %{conn: conn} do
