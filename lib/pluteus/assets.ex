@@ -114,6 +114,18 @@ defmodule Pluteus.Assets do
       else: recorded(asset_id, read_against_digest(asset), now)
   end
 
+  defp verify_in_library(%Asset{digest: nil} = asset, recorded, now) do
+    with :as_recorded <- as_recorded(asset.location, recorded),
+         {:ok, digest} <- Storage.digest(asset.location, :sha256),
+         :as_recorded <- as_recorded(asset.location, recorded) do
+      fingerprinted(asset, recorded, digest, now)
+    else
+      {:not_checked, _why} = not_checked -> not_checked
+      {:unreadable, _error} = unreadable -> recorded(asset.id, unreadable, now)
+      {:error, error} -> recorded(asset.id, {:unreadable, error}, now)
+    end
+  end
+
   defp verify_in_library(asset, recorded, now) do
     with :as_recorded <- as_recorded(asset.location, recorded),
          outcome = read_against_digest(asset),
@@ -123,6 +135,26 @@ defmodule Pluteus.Assets do
       {:unreadable, _error} = unreadable -> recorded(asset.id, unreadable, now)
       {:not_checked, _why} = not_checked -> not_checked
     end
+  end
+
+  defp fingerprinted(asset, recorded, digest, now) do
+    measured = [digest: digest, digest_algorithm: "sha-256"]
+
+    {:ok, outcome} =
+      Repo.transaction(fn ->
+        read = from q in Acquisition, where: q.id == ^recorded.id and q.mtime == ^recorded.mtime
+
+        case Repo.update_all(from(q in read, where: q.size == ^recorded.size), set: measured) do
+          {1, _} ->
+            {1, _} = Repo.update_all(from(a in Asset, where: a.id == ^asset.id), set: measured)
+            recorded(asset.id, :verified, now)
+
+          {0, _} ->
+            {:not_checked, :replaced}
+        end
+      end)
+
+    outcome
   end
 
   defp recorded(asset_id, {:unreadable, error}, now) do
@@ -197,11 +229,11 @@ defmodule Pluteus.Assets do
   def discard_original(original_id, recompression_id, reconstructed, principal_id) do
     original = Repo.get!(Asset, original_id)
     recompression = Repo.get!(Asset, recompression_id)
-    algorithm = algorithm!(original.digest_algorithm)
 
     with :ok <- owned(original),
          :ok <- one_holding(original, recompression),
          :ok <- acquired(original),
+         algorithm = algorithm!(original.digest_algorithm),
          {:ok, digest} <- reconstruction_digest(reconstructed, algorithm),
          :ok <- reproduces(digest, original) do
       Repo.transaction(fn -> commit_discard(original, recompression, digest, principal_id) end)
