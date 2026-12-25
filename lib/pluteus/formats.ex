@@ -5,11 +5,16 @@ defmodule Pluteus.Formats do
 
   @unknown "UNKNOWN"
 
+  @end_bytes 1_048_576
+
+  @zip "PK\x03\x04"
+  @ole2 <<0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1>>
+
   @doc "The PRONOM identifier of the bytes at a location."
   @spec identify(String.t()) :: {:ok, String.t()} | {:error, term()}
   def identify(location), do: location |> Storage.path() |> identify_file()
 
-  @doc "Identifies a file at a path."
+  @doc "Identifies a file at a path, from its two ends where it is large and not a container."
   @spec identify_file(Path.t()) :: {:ok, String.t()} | {:error, term()}
   def identify_file(path) do
     with {:ok, match} <- match(path), do: {:ok, from_bytes(match)}
@@ -24,6 +29,50 @@ defmodule Pluteus.Formats do
   end
 
   defp match(path) do
+    case ends(path) do
+      :whole -> match_file(path)
+      {:ok, ends} -> match_ends(Path.basename(path), ends)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp ends(path) do
+    case File.stat(path) do
+      {:ok, %File.Stat{type: :regular, size: size}} when size > 2 * @end_bytes ->
+        with {:ok, device} <- :file.open(path, [:read, :raw, :binary]) do
+          read = :file.pread(device, [{0, @end_bytes}, {size - @end_bytes, @end_bytes}])
+          :ok = :file.close(device)
+          unless_a_container(read)
+        end
+
+      _small_or_unreadable ->
+        :whole
+    end
+  end
+
+  defp unless_a_container({:ok, [@zip <> _rest, _tail]}), do: :whole
+  defp unless_a_container({:ok, [@ole2 <> _rest, _tail]}), do: :whole
+
+  defp unless_a_container({:ok, [head, tail]}) when is_binary(head) and is_binary(tail),
+    do: {:ok, [head, tail]}
+
+  defp unless_a_container({:ok, _shortened}), do: :whole
+  defp unless_a_container({:error, reason}), do: {:error, reason}
+
+  defp match_ends(name, ends) do
+    directory = Path.join(System.tmp_dir!(), "ends-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(directory)
+
+    try do
+      path = Path.join(directory, name)
+      File.write!(path, ends)
+      match_file(path)
+    after
+      File.rm_rf!(directory)
+    end
+  end
+
+  defp match_file(path) do
     case System.cmd(siegfried!(), ["-json", path]) do
       {report, 0} -> report |> Jason.decode!() |> from_report()
       {output, status} -> {:error, {:siegfried, status, String.trim(output)}}
