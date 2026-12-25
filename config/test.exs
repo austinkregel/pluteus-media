@@ -80,6 +80,8 @@ config :pluteus, Pluteus.Library,
 
 config :pluteus, Oban, testing: :manual
 
+config :pluteus, PluteusWeb.SettingsLive, reread_gap_ms: 0
+
 config :pluteus, Pluteus.Oidc,
   issuer: "https://auth.test",
   client: {:given, "pluteus", "test-client-secret"},
