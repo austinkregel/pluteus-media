@@ -78,6 +78,8 @@ config :pluteus, Pluteus.Library,
     }
   ]
 
+config :pluteus, Pluteus.Library.ReadingHours, from: ~T[00:00:00], until: ~T[00:00:00]
+
 config :pluteus, Oban, testing: :manual
 
 config :pluteus, PluteusWeb.SettingsLive, reread_gap_ms: 0
