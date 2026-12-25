@@ -8,6 +8,7 @@ defmodule Pluteus.Application do
   @impl true
   def start(_type, _args) do
     :ok = Mount.ensure!()
+    :ok = Pluteus.Operations.relay_job_events()
 
     children = [
       PluteusWeb.Telemetry,

@@ -57,8 +57,8 @@ defmodule Pluteus.Representation.Absence do
       Map.update(
         acc,
         res_id,
-        %{body["field"] => String.to_existing_atom(body["assertion"])},
-        &Map.put(&1, body["field"], String.to_existing_atom(body["assertion"]))
+        %{body["field"] => Annotation.assertion!(body["assertion"])},
+        &Map.put(&1, body["field"], Annotation.assertion!(body["assertion"]))
       )
     end)
   end

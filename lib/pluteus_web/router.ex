@@ -133,6 +133,14 @@ defmodule PluteusWeb.Router do
     end
   end
 
+  live_session :administration, session: {PluteusWeb.Interface, :session, []} do
+    scope "/", PluteusWeb do
+      pipe_through [:interface, :administrators]
+
+      live "/settings", SettingsLive, :index
+    end
+  end
+
   scope "/", PluteusWeb do
     pipe_through :api
 

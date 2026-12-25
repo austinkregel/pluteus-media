@@ -40,6 +40,8 @@ defmodule PluteusWeb.Outline do
     "presentation" =>
       "M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1 M15 4v4 M9 10v4 M17 16v4",
     "notices" => "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01",
+    "settings" =>
+      "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9L7 7 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1",
     "sidebar" => "M4 4h16v16H4z M9 4v16",
     "search" => "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M21 21l-5-5",
     "up-down" => "M8 9l4-4 4 4 M8 15l4 4 4-4",

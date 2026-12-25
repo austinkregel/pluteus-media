@@ -620,6 +620,15 @@ defmodule PluteusWeb.Chrome do
           noun="Notices"
           current={@page == "notices"}
         />
+        <.menu_link
+          :if={@identity.role == "administrator"}
+          id={"#{@at}-settings"}
+          at={@at}
+          to={~p"/settings"}
+          glyph="settings"
+          noun="Settings"
+          current={@page == "settings"}
+        />
 
         <div class="my-[0.125rem] h-px bg-border-component"></div>
 

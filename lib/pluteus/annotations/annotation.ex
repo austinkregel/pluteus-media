@@ -39,6 +39,12 @@ defmodule Pluteus.Annotations.Annotation do
   @spec assertions() :: [String.t()]
   def assertions, do: @assertions
 
+  @doc "The state an absence assertion's stored name stands for."
+  @spec assertion!(String.t()) :: atom()
+  for assertion <- @assertions do
+    def assertion!(unquote(assertion)), do: unquote(String.to_atom(assertion))
+  end
+
   def changeset(annotation, attrs) do
     annotation
     |> cast(attrs, [
