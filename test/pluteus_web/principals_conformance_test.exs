@@ -57,7 +57,6 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
       assert redirected_to(conn) == "/"
       assert Principals.principal_for(issuer(), @owner).id == member.id
       assert Principals.get_principal(member.id).role == "administrator"
-      assert %{role: "system"} = Principals.system!()
     end
 
     test "any other secret is refused", %{conn: conn} do
@@ -94,9 +93,19 @@ defmodule PluteusWeb.PrincipalsConformanceTest do
   describe "spec-06 §7 criterion 13. The System principal cannot be signed in as" do
     @describetag :no_actor
 
-    test "no identity names it, so whoever claims to be it is someone else", %{conn: conn} do
+    test "it exists before the first Administrator does, who leaves it as it was" do
+      refute Onboarding.onboarded?()
+      system = Principals.system!()
+
       {:ok, secret} = Onboarding.prepare()
-      {:ok, %{system: system}} = Onboarding.claim(secret, {issuer(), @owner})
+      {:ok, administrator} = Onboarding.claim(secret, {issuer(), @owner})
+
+      assert administrator.role == "administrator"
+      assert Principals.system!() == system
+    end
+
+    test "no identity names it, so whoever claims to be it is someone else", %{conn: conn} do
+      system = Principals.system!()
 
       assert Principals.identities_of(system.id) == []
 
