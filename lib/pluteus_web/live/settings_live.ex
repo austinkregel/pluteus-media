@@ -11,7 +11,7 @@ defmodule PluteusWeb.SettingsLive do
   alias PluteusWeb.Interface
   alias PluteusWeb.Passes
 
-  @refresh_ms 5_000
+  @reread_gap_ms Application.compile_env!(:pluteus, [__MODULE__, :reread_gap_ms])
 
   @ingest_states [
     {"To read", [:recorded, :stored]},
@@ -38,7 +38,7 @@ defmodule PluteusWeb.SettingsLive do
     profile = %Profile{language: session["language"], assigner_id: session["assigner_id"]}
     %Principal{role: "administrator"} = Principals.get_principal(socket.assigns.principal_id)
 
-    if connected?(socket), do: Process.send_after(self(), :refresh, @refresh_ms)
+    if connected?(socket), do: Operations.subscribe()
 
     {:ok,
      socket
@@ -51,13 +51,30 @@ defmodule PluteusWeb.SettingsLive do
      |> assign(:findings, Chrome.outstanding())
      |> assign(:sign_in, Operations.sign_in())
      |> assign(:asked, %{})
+     |> assign(:reread, :idle)
      |> observed()}
   end
 
   @impl Phoenix.LiveView
-  def handle_info(:refresh, socket) do
-    Process.send_after(self(), :refresh, @refresh_ms)
-    {:noreply, socket |> assign(:findings, Chrome.outstanding()) |> observed()}
+  def handle_info(:operations_changed, %{assigns: %{reread: :due}} = socket),
+    do: {:noreply, socket}
+
+  def handle_info(:operations_changed, socket) do
+    wait = max(socket.assigns.read_at + @reread_gap_ms - System.monotonic_time(:millisecond), 0)
+
+    if wait == 0,
+      do: send(self(), :reread),
+      else: Process.send_after(self(), :reread, wait)
+
+    {:noreply, assign(socket, :reread, :due)}
+  end
+
+  def handle_info(:reread, socket) do
+    {:noreply,
+     socket
+     |> assign(:reread, :idle)
+     |> assign(:findings, Chrome.outstanding())
+     |> observed()}
   end
 
   @impl Phoenix.LiveView
@@ -74,7 +91,7 @@ defmodule PluteusWeb.SettingsLive do
     now = DateTime.utc_now()
 
     assign(socket,
-      now: now,
+      read_at: System.monotonic_time(:millisecond),
       roots: Operations.roots(),
       places: Operations.places(),
       ingest: Operations.ingest(),
@@ -210,17 +227,17 @@ defmodule PluteusWeb.SettingsLive do
           <.table id="settings-passes-table" rows={@passes} row_id={&"settings-pass-#{slug(&1.key)}"}>
             <:col :let={pass} label="Pass">{Passes.said(pass.worker, pass.args)}</:col>
             <:col :let={pass} label="Next">
-              <span class="tabular-nums">{next(pass.next_at, @now)}</span>
+              <span class="tabular-nums">{next(pass.next_at)}</span>
             </:col>
             <:col :let={pass} label="Last finished">
-              <span class="tabular-nums">{since(pass.last_finished_at, @now)}</span>
+              <span class="tabular-nums">{finished(pass.last_finished_at)}</span>
             </:col>
             <:col :let={pass} label="Now">{now_doing(pass)}</:col>
             <:col :let={pass} label="Last failure">
               <span :if={pass.last_failure == nil} class="text-on-surface-muted">None</span>
               <span :if={pass.last_failure} class="flex flex-col">
                 <span class="tabular-nums text-on-wash-warning">
-                  {since(pass.last_failure.at, @now)} · {failure_state(pass.last_failure.state)}
+                  {at(pass.last_failure.at)} · {failure_state(pass.last_failure.state)}
                 </span>
                 <span
                   class="max-w-[28rem] truncate font-mono text-data text-on-surface-muted"
@@ -407,14 +424,11 @@ defmodule PluteusWeb.SettingsLive do
   defp client_how(:given), do: "Configured"
   defp client_how(:registered), do: "Registered"
 
-  defp next(:unknown, _now), do: "At start"
-  defp next(at, now), do: "in " <> span(DateTime.diff(at, now))
+  defp next(:unknown), do: "At start"
+  defp next(moment), do: at(moment)
 
-  defp since(nil, _now), do: "Never"
-  defp since(at, now), do: span(DateTime.diff(now, at)) <> " ago"
+  defp finished(nil), do: "Never"
+  defp finished(moment), do: at(moment)
 
-  defp span(seconds) when seconds < 60, do: "#{max(seconds, 0)} s"
-  defp span(seconds) when seconds < 3600, do: "#{div(seconds, 60)} min"
-  defp span(seconds) when seconds < 86_400, do: "#{div(seconds, 3600)} h"
-  defp span(seconds), do: "#{div(seconds, 86_400)} d"
+  defp at(moment), do: Calendar.strftime(moment, "%-d %B %Y, %H:%M")
 end
