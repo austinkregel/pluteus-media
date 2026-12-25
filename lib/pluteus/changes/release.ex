@@ -3,6 +3,8 @@ defmodule Pluteus.Changes.Release do
 
   use GenServer
 
+  require Logger
+
   alias Pluteus.Changes
   alias Pluteus.Repo
 
@@ -34,8 +36,28 @@ defmodule Pluteus.Changes.Release do
   @impl GenServer
   def handle_info(:advance, state) do
     Process.send_after(self(), :advance, state.interval)
-    {:noreply, state |> release() |> sample()}
+    {:noreply, advance(state)}
   end
+
+  defp advance(state) do
+    state |> release() |> sample()
+  rescue
+    error in DBConnection.ConnectionError ->
+      stay(state, error)
+
+    error in Postgrex.Error ->
+      if server_stopping?(error), do: stay(state, error), else: reraise(error, __STACKTRACE__)
+  end
+
+  defp stay(state, error) do
+    Logger.error("The change feed stays at #{state.released}: #{Exception.message(error)}")
+    state
+  end
+
+  defp server_stopping?(%Postgrex.Error{postgres: %{code: code}}),
+    do: code in [:admin_shutdown, :crash_shutdown, :cannot_connect_now]
+
+  defp server_stopping?(%Postgrex.Error{postgres: nil}), do: false
 
   defp release(%{pending: {number, xid}} = state) do
     if finished_before?(xid) do
