@@ -18,6 +18,18 @@ defmodule Pluteus.Operations do
 
   @unfinished ~w(available scheduled executing retryable)
 
+  @topic "operations"
+
+  @job_events [
+    [:oban, :job, :start],
+    [:oban, :job, :stop],
+    [:oban, :job, :exception],
+    [:oban, :engine, :insert_job, :stop],
+    [:oban, :engine, :insert_all_jobs, :stop],
+    [:oban, :engine, :cancel_all_jobs, :stop],
+    [:oban, :engine, :rescue_jobs, :stop]
+  ]
+
   @type pass :: %{
           key: String.t(),
           worker: module(),
@@ -29,6 +41,19 @@ defmodule Pluteus.Operations do
           waiting: non_neg_integer(),
           last_failure: %{at: DateTime.t(), error: String.t(), state: String.t()} | nil
         }
+
+  @doc "Relays each job being inserted, started, finished, failed, cancelled or rescued to `subscribe/0`'s callers."
+  @spec relay_job_events() :: :ok
+  def relay_job_events,
+    do: :ok = :telemetry.attach_many(@topic, @job_events, &__MODULE__.job_event/4, nil)
+
+  @doc "Subscribes the caller to `:operations_changed` whenever a job changes."
+  @spec subscribe() :: :ok
+  def subscribe, do: Phoenix.PubSub.subscribe(Pluteus.PubSub, @topic)
+
+  @doc false
+  def job_event(_event, _measurements, _metadata, nil),
+    do: Phoenix.PubSub.broadcast(Pluteus.PubSub, @topic, :operations_changed)
 
   @doc "Each configured library root, whether it is mounted, and its files by state."
   @spec roots() :: [map()]
