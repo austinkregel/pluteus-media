@@ -310,10 +310,10 @@ defmodule Pluteus.Presentation do
     ])
   end
 
-  @doc "Whether an artefact was made from source bytes with this digest."
-  @spec current?(Asset.t(), String.t()) :: boolean()
-  def current?(%Asset{source_digest: source_digest}, digest_now),
-    do: source_digest == digest_now
+  @doc "Whether an artefact was made from this source asset's bytes."
+  @spec current?(Asset.t(), Pluteus.Catalog.Asset.t()) :: boolean()
+  def current?(%Asset{source_digest: nil} = made, source), do: made.source_asset_id == source.id
+  def current?(%Asset{source_digest: digest}, source), do: digest == source.digest
 
   @doc "The coarsest waveform profile that supports this many points per second, or nil where none does."
   @spec waveform_for_zoom(number(), non_neg_integer()) :: map() | nil
