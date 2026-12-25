@@ -777,7 +777,10 @@ never backed up (spec-01 §13.7), never a digital item.
 
 A presentation asset MUST name the version of the tool that made it. One made
 by a version other than the one making its profile now is stale, as one drawn
-from a source whose digest has moved is: it MUST NOT be served, its absence is
+from a source whose digest has moved is. Where the
+source had no digest when it was drawn from, the source has moved only when it is
+another asset. A stale one MUST NOT be
+served, its absence is
 *not yet examined* (§5.2), and it is replaced when it is made again. A change to
 how a profile's artefacts are made reaches every artefact already held this
 way.
@@ -931,7 +934,9 @@ measure is the one chosen.
 ### 11.6 Generation, retention and eviction
 
 A presentation asset MAY be generated at ingest where it is cheap and
-universally needed, and is generated on demand otherwise. spec-01 §13.6's
+universally needed, and is generated on demand otherwise. A waveform, which
+decodes a recording from end to end, is not generated at ingest for a file in a
+library root. spec-01 §13.6's
 prohibition on pre-generation governs playback renditions; it names thumbnails,
 waveforms and sprite sheets as outside it, and a tiled trickplay sheet is a
 sprite sheet in spec-01 §5.5's sense.
