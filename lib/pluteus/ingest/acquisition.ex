@@ -33,6 +33,7 @@ defmodule Pluteus.Ingest.Acquisition do
     field :size, :integer
     field :digest, :string
     field :digest_algorithm, :string
+    field :sample, :string
 
     field :mtime, :integer
 
@@ -71,17 +72,19 @@ defmodule Pluteus.Ingest.Acquisition do
   @doc "The record of a file adopted where it lies in a library root."
   def adopted_changeset(attrs) do
     %__MODULE__{}
-    |> cast(attrs, [:id, :root, :inbox_path, :location, :size, :digest, :digest_algorithm, :mtime])
-    |> validate_required([
+    |> cast(attrs, [
       :id,
       :root,
       :inbox_path,
       :location,
       :size,
+      :sample,
       :digest,
       :digest_algorithm,
       :mtime
     ])
+    |> validate_required([:id, :root, :inbox_path, :location, :size, :sample, :mtime])
+    |> check_constraint(:digest, name: :measured_once_stored)
     |> put_change(:state, :stored)
     |> put_change(:inbox_directory, directory(attrs[:inbox_path]))
     |> unique_constraint(:inbox_path, name: :acquisitions_one_in_progress_per_path_index)
@@ -161,7 +164,7 @@ defmodule Pluteus.Ingest.Acquisition do
   def returned_changeset(acquisition), do: change(acquisition, missing_since: nil)
 
   @doc "A library file found, with the bytes it was recorded with, at another path."
-  def moved_changeset(acquisition, %{root: root, inbox_path: path, mtime: mtime}) do
+  def moved_changeset(acquisition, %{root: root, inbox_path: path, mtime: mtime, sample: sample}) do
     acquisition
     |> change(
       root: root,
@@ -169,6 +172,7 @@ defmodule Pluteus.Ingest.Acquisition do
       inbox_directory: directory(path),
       location: Pluteus.Storage.library_location(root, path),
       mtime: mtime,
+      sample: sample,
       missing_since: nil
     )
     |> unique_constraint(:inbox_path, name: :acquisitions_one_in_progress_per_path_index)
