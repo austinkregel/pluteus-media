@@ -203,7 +203,8 @@ defmodule PluteusWeb.PlayerTest do
 
       tick(live)
 
-      assert_patch(live, ~p"/works/#{second.work}/play")
+      render(live)
+      assert_patched(live, ~p"/works/#{second.work}/play")
       assert has_element?(live, ~s|#player-transport-#{second.res}[data-starting="false"]|)
     end
 

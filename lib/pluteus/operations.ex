@@ -11,6 +11,7 @@ defmodule Pluteus.Operations do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Jobs
   alias Pluteus.Library
+  alias Pluteus.Library.ReadingHours
   alias Pluteus.Oidc
   alias Pluteus.Oidc.Registration
   alias Pluteus.Repo
@@ -76,8 +77,18 @@ defmodule Pluteus.Operations do
       |> Repo.all()
       |> Map.new()
 
+    not_fingerprinted =
+      from(a in Acquisition,
+        where: not is_nil(a.root) and is_nil(a.inbox_released_at) and is_nil(a.digest),
+        group_by: a.root,
+        select: {a.root, count(a.id)}
+      )
+      |> Repo.all()
+      |> Map.new()
+
     for root <- Library.roots() do
       %{
+        not_fingerprinted: Map.get(not_fingerprinted, root.name, 0),
         name: root.name,
         path: root.path,
         mounted?: Library.mounted?(root),
@@ -86,6 +97,13 @@ defmodule Pluteus.Operations do
         missing: Map.get(missing, root.name, 0)
       }
     end
+  end
+
+  @doc "When whole library files are read each day, and the deployment's offset from UTC in minutes."
+  @spec reading_hours() :: %{from: Time.t(), until: Time.t(), utc_offset_minutes: integer()}
+  def reading_hours do
+    {from, until} = ReadingHours.hours()
+    %{from: from, until: until, utc_offset_minutes: ReadingHours.utc_offset_minutes()}
   end
 
   @doc "Where primary storage, the inbox and the corpora are, and what the inbox holds back."

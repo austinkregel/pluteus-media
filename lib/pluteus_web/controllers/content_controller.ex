@@ -8,6 +8,7 @@ defmodule PluteusWeb.ContentController do
   alias Pluteus.Ingest.Registry
   alias Pluteus.Lifecycle
   alias Pluteus.Repo
+  alias Pluteus.Storage
   alias PluteusWeb.Native
   alias PluteusWeb.Problem
   alias PluteusWeb.StoredBytes
@@ -32,9 +33,16 @@ defmodule PluteusWeb.ContentController do
   def serve(conn, %Asset{} = asset) do
     StoredBytes.send_stored(conn, asset.location,
       content_type: Registry.media_type(asset.format),
-      etag: asset.digest
+      etag: etag(asset)
     )
   end
+
+  defp etag(%Asset{digest: nil, location: location}) do
+    {:ok, %{size: size, mtime: mtime}} = Storage.stat(location)
+    "#{size}-#{mtime}"
+  end
+
+  defp etag(%Asset{digest: digest}), do: digest
 
   defp gone(conn, type, fields) do
     Problem.send(conn, 410, Map.merge(%{type: Problem.type(type), title: type}, fields))

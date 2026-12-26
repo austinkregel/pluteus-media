@@ -7,8 +7,8 @@ defmodule Pluteus.Catalog.Measurement do
   @type t :: %__MODULE__{
           location: String.t(),
           size: non_neg_integer(),
-          digest: String.t(),
-          digest_algorithm: String.t(),
+          digest: String.t() | nil,
+          digest_algorithm: String.t() | nil,
           format: String.t()
         }
 end

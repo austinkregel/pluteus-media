@@ -14,6 +14,7 @@ defmodule Pluteus.Ingest.PlayThrough do
   alias Pluteus.Ingest.Streams
   alias Pluteus.Ingest.WaveHeader
   alias Pluteus.Library
+  alias Pluteus.Library.ReadingHours
   alias Pluteus.Lifecycle
   alias Pluteus.Repo
   alias Pluteus.Storage
@@ -35,7 +36,7 @@ defmodule Pluteus.Ingest.PlayThrough do
           | :unstated
           | {:not_played, :replaced | :gone | {:unreadable, File.posix()}}
 
-  @doc "One pass over the recordings not yet played through."
+  @doc "One pass over the recordings not yet played through, a library's only in the reading hours."
   @spec pass(keyword()) :: [{Ecto.UUID.t(), outcome()}]
   def pass(opts \\ []) do
     budget =
@@ -47,8 +48,7 @@ defmodule Pluteus.Ingest.PlayThrough do
     {mounted, unmounted} = Enum.split_with(Library.roots(), &Library.mounted?/1)
 
     outcomes =
-      mounted
-      |> Enum.map(& &1.name)
+      if(ReadingHours.open?(), do: Enum.map(mounted, & &1.name), else: [])
       |> due()
       |> Stream.take_while(fn _id -> System.monotonic_time(:second) < deadline end)
       |> Enum.map(&{&1, Acquisition |> Repo.get!(&1) |> play()})

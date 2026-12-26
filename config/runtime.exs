@@ -30,6 +30,24 @@ with env when env != :test <- config_env(),
   config :pluteus, Pluteus.Library, roots: library_roots
 end
 
+with env when env != :test <- config_env(),
+     stated when stated not in [nil, ""] <- System.get_env("LIBRARY_READING_HOURS") do
+  reading_hours =
+    with [from, until] <- String.split(stated, "-"),
+         {:ok, from} <- Time.from_iso8601(from <> ":00"),
+         {:ok, until} <- Time.from_iso8601(until <> ":00") do
+      [from: from, until: until]
+    else
+      _malformed ->
+        raise """
+        environment variable LIBRARY_READING_HOURS is not HH:MM-HH:MM.
+        It was #{inspect(stated)}.
+        """
+    end
+
+  config :pluteus, Pluteus.Library.ReadingHours, reading_hours
+end
+
 if config_env() != :test do
   stated = fn name ->
     case System.get_env(name) do

@@ -43,10 +43,10 @@ defmodule Pluteus.Presentation.Asset do
 
   @required ~w(
     subject_id profile location media_type size digest digest_algorithm
-    source_asset_id source_digest tool_version_id generated_at last_served_at
+    source_asset_id tool_version_id generated_at last_served_at
   )a
 
-  @optional ~w(ordinal width height descriptor)a
+  @optional ~w(ordinal width height descriptor source_digest)a
 
   @doc "The fields every artefact requires."
   @spec required() :: [atom()]

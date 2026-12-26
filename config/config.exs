@@ -41,7 +41,7 @@ config :pluteus, Oban,
       {"8-59/10 * * * *", Pluteus.Workers.IndexSound},
       {"*/10 * * * *", Pluteus.Workers.ResolveCredits},
       {"30 4 * * *", Pluteus.Workers.FindStrayBytes},
-      {"0 * * * *", Pluteus.Workers.ScheduleVerification},
+      {"*/10 * * * *", Pluteus.Workers.ScheduleVerification},
       {"* * * * *", Pluteus.Workers.PlayRecordings},
       {"20 * * * *", Pluteus.Workers.EvictPresentationAssets},
       {"0 3 * * *", Pluteus.Workers.PurgeExpired},
@@ -78,7 +78,15 @@ config :pluteus, Pluteus.Ingest,
     companion: 90 * 86_400
   }
 
-config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 600
+config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 240
+
+config :pluteus, Pluteus.Library.Adopt, at_once: 4
+
+config :pluteus, Pluteus.Library.ReadingHours,
+  from: ~T[01:00:00],
+  until: ~T[05:00:00],
+  verification_bytes: 80 * 1024 * 1024 * 1024,
+  analysis_bytes: 2 * 1024 * 1024 * 1024
 
 config :pluteus, Pluteus.Presentation,
   byte_ceiling: 5 * 1024 * 1024 * 1024,
