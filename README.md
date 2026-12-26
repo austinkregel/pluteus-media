@@ -124,6 +124,8 @@ all three. A TLS proxy in front sends `X-Forwarded-Proto`.
 | `SIDECAR_URL` | `http://<sidecar>:8000` |
 | `OIDC_ISSUER` and a client | as under [Signing in](#signing-in) |
 | `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
+| `LIBRARY_READING_HOURS` | when library files are read whole, to fingerprint, check and analyse them, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
+| `TZ` | the time zone of those hours, such as `Europe/Paris`; UTC unless set |
 
 | Volume | |
 |---|---|

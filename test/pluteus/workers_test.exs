@@ -119,10 +119,28 @@ defmodule Pluteus.WorkersTest do
                )
     end
 
-    test "spec-03 §5.2 the schedule runs on its own, hourly, and the purge daily" do
+    test "an asset found damaged is not checked again within the hour" do
+      asset = a_letter_on_disk()
+      now = DateTime.utc_now()
+      {:ok, _} = Assets.record_verification(asset.id, :mismatched, DateTime.add(now, -60))
+
+      :ok = perform_job(ScheduleVerification, %{})
+      refute asset.id in Enum.map(all_enqueued(worker: VerifyAsset), & &1.args["asset_id"])
+    end
+
+    test "an asset found damaged over an hour ago is checked again" do
+      asset = a_letter_on_disk()
+      now = DateTime.utc_now()
+      {:ok, _} = Assets.record_verification(asset.id, :mismatched, DateTime.add(now, -3_700))
+
+      :ok = perform_job(ScheduleVerification, %{})
+      assert asset.id in Enum.map(all_enqueued(worker: VerifyAsset), & &1.args["asset_id"])
+    end
+
+    test "spec-03 §5.2 the schedule runs on its own, every ten minutes, and the purge daily" do
       crontab = Application.fetch_env!(:pluteus, Oban)[:cron][:crontab]
 
-      assert {"0 * * * *", ScheduleVerification} in crontab
+      assert {"*/10 * * * *", ScheduleVerification} in crontab
       assert {"0 3 * * *", PurgeExpired} in crontab
     end
   end

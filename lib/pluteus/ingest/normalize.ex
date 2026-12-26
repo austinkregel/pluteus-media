@@ -73,7 +73,9 @@ defmodule Pluteus.Ingest.Normalize do
         id: asset.id,
         digital_item_id: asset.digital_item_id,
         part_sequence: asset.part_sequence,
-        format: asset.format
+        format: asset.format,
+        location: asset.location,
+        size: asset.size
       }
   end
 

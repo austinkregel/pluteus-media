@@ -9,6 +9,7 @@ defmodule Pluteus.Workers.GeneratePresentationAsset do
   alias Pluteus.Presentation
   alias Pluteus.Presentation.Generate
   alias Pluteus.Presentation.Registry
+  alias Pluteus.Storage
 
   @doc "Queues generation of one artefact, if it is not already queued."
   @spec queue(Ecto.UUID.t(), String.t(), non_neg_integer()) ::
@@ -19,12 +20,24 @@ defmodule Pluteus.Workers.GeneratePresentationAsset do
     |> Oban.insert()
   end
 
-  @doc "Queues the profiles generated at ingest for a subject that has just been placed."
+  @doc "Queues the profiles generated at ingest for a subject just placed, but none that reads a library file whole."
   @spec queue_at_ingest(Ecto.UUID.t()) :: [String.t()]
   def queue_at_ingest(subject_id) do
-    for profile <- Registry.generated_at_ingest(),
+    for profile <- Registry.generated_at_ingest() -- read_whole_from_a_library(subject_id),
         {:ok, _job} = queue(subject_id, profile) do
       profile
+    end
+  end
+
+  defp read_whole_from_a_library(subject_id) do
+    case Presentation.source_for(subject_id) do
+      nil ->
+        []
+
+      source ->
+        if Storage.library?(source.location),
+          do: [Map.fetch!(Registry.waveform_overview(), "name")],
+          else: []
     end
   end
 

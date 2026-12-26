@@ -35,6 +35,7 @@ defmodule Pluteus.Library.Adopt do
       end)
 
     {mounted, unmounted} = Enum.split_with(Library.roots(), &Library.mounted?/1)
+    names = Enum.map(mounted, & &1.name)
     walks = Map.new(mounted, &{&1.name, Ingest.walk(&1.path)})
 
     found =
@@ -46,7 +47,10 @@ defmodule Pluteus.Library.Adopt do
       now: Keyword.get(opts, :now, DateTime.utc_now()),
       settle: settle,
       deadline: System.monotonic_time(:second) + budget,
-      recorded: recorded(Enum.map(mounted, & &1.name)),
+      recorded: recorded(names),
+      sightings: sightings(names),
+      seen: [],
+      first_seen: MapSet.new(),
       outcomes: %{},
       unrecorded: [],
       replaced: MapSet.new(),
@@ -60,6 +64,7 @@ defmodule Pluteus.Library.Adopt do
       |> at_recorded_paths(found)
       |> recorded_at_no_path(found)
       |> settle_unrecorded()
+      |> record_seen()
       |> measure_possible_moves()
       |> adopt_the_rest()
 
@@ -75,20 +80,26 @@ defmodule Pluteus.Library.Adopt do
   defp at_recorded_paths(pass, found), do: Enum.reduce(found, pass, &at_recorded_path/2)
 
   defp at_recorded_path({root, relative, stat} = file, pass) do
-    with {:ok, acquisition} <- Map.fetch(pass.recorded, {root.name, relative}),
-         outcome when outcome != :replaced <-
-           recorded_file(root, relative, stat, acquisition, pass.now, pass.settle) do
-      put_outcome(pass, root, relative, outcome)
-    else
+    case Map.fetch(pass.recorded, {root.name, relative}) do
       :error ->
         %{pass | unrecorded: [file | pass.unrecorded]}
 
-      :replaced ->
-        %{
-          pass
-          | unrecorded: [file | pass.unrecorded],
-            replaced: MapSet.put(pass.replaced, {root.name, relative})
-        }
+      {:ok, %Acquisition{size: size, mtime: mtime} = acquisition}
+      when size == stat.size and mtime == stat.mtime ->
+        put_outcome(pass, root, relative, as_recorded(root, acquisition))
+
+      {:ok, acquisition} ->
+        if settled?(pass, file) do
+          replace(acquisition, pass.now)
+
+          %{
+            pass
+            | unrecorded: [file | pass.unrecorded],
+              replaced: MapSet.put(pass.replaced, {root.name, relative})
+          }
+        else
+          pass |> saw(file) |> put_outcome(root, relative, :unsettled)
+        end
     end
   end
 
@@ -105,16 +116,14 @@ defmodule Pluteus.Library.Adopt do
     {settled, unsettled} =
       pass.unrecorded
       |> Enum.reverse()
-      |> Enum.split_with(fn {root, relative, stat} ->
-        settled?(root, relative, stat, pass.now, pass.settle)
-      end)
+      |> Enum.split_with(&settled?(pass, &1))
 
     sizes = gone_sizes(pass)
     waiting = Enum.any?(unsettled, fn {_root, _rel, stat} -> stat.size in sizes end)
 
     pass =
-      Enum.reduce(unsettled, pass, fn {r, rel, _}, pass ->
-        put_outcome(pass, r, rel, :unsettled)
+      Enum.reduce(unsettled, pass, fn {root, relative, _stat} = file, pass ->
+        pass |> saw(file) |> put_outcome(root, relative, :unsettled)
       end)
 
     %{pass | settled: settled, every_one_measured: pass.every_one_measured and not waiting}
@@ -145,23 +154,71 @@ defmodule Pluteus.Library.Adopt do
   end
 
   defp moved_or_new(pass, root, relative, measured) do
-    case Enum.find(pass.gone, &(&1.size == measured.size and &1.digest == measured.digest)) do
-      nil ->
+    case recorded_as(measured, pass.gone, Path.join(root.path, relative)) do
+      {:ok, nil} ->
         put_outcome(pass, root, relative, record(root, relative, measured))
 
-      moved ->
+      {:ok, moved} ->
         pass
         |> put_outcome(root, relative, move(moved, root, relative, measured))
         |> Map.put(:gone, List.delete(pass.gone, moved))
+
+      {:error, reason} ->
+        location = Storage.library_location(root.name, relative)
+
+        pass
+        |> put_outcome(root, relative, unreadable(location, reason))
+        |> Map.put(:every_one_measured, false)
     end
   end
 
-  defp adopt_the_rest(pass) do
-    Enum.reduce(pass.settled, pass, fn {root, relative, stat}, pass ->
-      outcome = if over?(pass.deadline), do: :deferred, else: adopt(root, relative, stat)
-      put_outcome(pass, root, relative, outcome)
+  defp recorded_as(measured, gone, source) do
+    {sampled, unsampled} =
+      gone |> Enum.filter(&(&1.size == measured.size)) |> Enum.split_with(& &1.sample)
+
+    case {Enum.find(sampled, &(&1.sample == measured.sample)), unsampled} do
+      {nil, [_one | _more]} ->
+        with {:ok, digest} <- Storage.digest_file(source, :sha256),
+             do: {:ok, Enum.find(unsampled, &(&1.digest == digest))}
+
+      {found, _unsampled} ->
+        {:ok, found}
+    end
+  end
+
+  defp adopt_the_rest(%{settled: settled, deadline: deadline} = pass) do
+    settled
+    |> in_turns()
+    |> Task.async_stream(&adopt_before(&1, deadline),
+      max_concurrency: at_once(),
+      timeout: :infinity
+    )
+    |> Enum.reduce(pass, fn
+      {:ok, {:done, {root, relative, outcome}}}, pass ->
+        put_outcome(pass, root, relative, outcome)
+
+      {:ok, {:raised, error, stacktrace}}, _pass ->
+        reraise error, stacktrace
     end)
   end
+
+  defp adopt_before({root, relative, stat}, deadline) do
+    outcome = if over?(deadline), do: :deferred, else: adopt(root, relative, stat)
+    {:done, {root, relative, outcome}}
+  rescue
+    error -> {:raised, error, __STACKTRACE__}
+  end
+
+  defp in_turns(files) do
+    files
+    |> Enum.group_by(fn {root, _relative, _stat} -> root.name end)
+    |> Enum.flat_map(fn {_root, files} -> Enum.with_index(files) end)
+    |> Enum.sort_by(fn {_file, turn} -> turn end)
+    |> Enum.map(fn {file, _turn} -> file end)
+  end
+
+  defp at_once,
+    do: :pluteus |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:at_once)
 
   defp put_outcome(pass, root, relative, outcome),
     do: %{pass | outcomes: Map.put(pass.outcomes, {root.name, relative}, outcome)}
@@ -178,6 +235,7 @@ defmodule Pluteus.Library.Adopt do
 
     %{
       files: files,
+      first_seen: Enum.count(pass.first_seen, fn {root, _relative} -> root == name end),
       held_back: Map.fetch!(walks, name).held_back,
       gone: for({%Acquisition{root: ^name} = a, outcome} <- gone_now, do: {a.inbox_path, outcome})
     }
@@ -186,27 +244,26 @@ defmodule Pluteus.Library.Adopt do
   defp over?(deadline), do: System.monotonic_time(:second) >= deadline
 
   defp recorded(names) do
-    from(a in Acquisition, where: a.root in ^names and is_nil(a.inbox_released_at))
+    from(a in Acquisition,
+      where: a.root in ^names and is_nil(a.inbox_released_at),
+      select: struct(a, ^(Acquisition.__schema__(:fields) -- [:probe, :streams, :container_tags]))
+    )
     |> Repo.all()
     |> Map.new(&{{&1.root, &1.inbox_path}, &1})
   end
 
-  defp recorded_file(root, _relative, stat, %Acquisition{} = acquisition, _now, _settle)
-       when stat.size == acquisition.size and stat.mtime == acquisition.mtime do
+  defp sightings(names) do
+    from(s in Sighting, where: s.root in ^names)
+    |> Repo.all()
+    |> Map.new(&{{&1.root, &1.path}, &1})
+  end
+
+  defp as_recorded(root, acquisition) do
     cond do
       acquisition.missing_since != nil -> returned(acquisition)
       acquisition.state != :stored -> :unchanged
       held_back?(acquisition) -> :held_back
-      true -> examine(root, acquisition)
-    end
-  end
-
-  defp recorded_file(root, relative, stat, %Acquisition{} = acquisition, now, settle) do
-    if settled?(root, relative, stat, now, settle) do
-      replace(acquisition, now)
-      :replaced
-    else
-      :unsettled
+      true -> examine(root, Repo.get!(Acquisition, acquisition.id))
     end
   end
 
@@ -240,27 +297,63 @@ defmodule Pluteus.Library.Adopt do
     )
   end
 
-  defp settled?(root, relative, stat, now, settle) do
-    case Repo.get_by(Sighting, root: root.name, path: relative) do
-      %Sighting{size: size, mtime: mtime, seen_at: seen_at}
-      when size == stat.size and mtime == stat.mtime ->
-        DateTime.diff(now, seen_at, :second) >= settle
-
-      _changed_or_unseen ->
-        Repo.insert!(
-          %Sighting{
-            root: root.name,
-            path: relative,
-            size: stat.size,
-            mtime: stat.mtime,
-            seen_at: now
-          },
-          on_conflict: {:replace, [:size, :mtime, :seen_at]},
-          conflict_target: [:root, :path]
-        )
-
-        false
+  defp settled?(pass, file) do
+    case sighting(pass, file) do
+      {:same, seen_at} -> DateTime.diff(pass.now, seen_at, :second) >= pass.settle
+      _changed_or_unseen -> false
     end
+  end
+
+  defp sighting(pass, {root, relative, stat}) do
+    case Map.fetch(pass.sightings, {root.name, relative}) do
+      {:ok, %Sighting{size: size, mtime: mtime, seen_at: seen_at}}
+      when size == stat.size and mtime == stat.mtime ->
+        {:same, seen_at}
+
+      {:ok, _changed} ->
+        :changed
+
+      :error ->
+        :unseen
+    end
+  end
+
+  defp saw(pass, {root, relative, stat} = file) do
+    seen = %{
+      root: root.name,
+      path: relative,
+      size: stat.size,
+      mtime: stat.mtime,
+      seen_at: pass.now
+    }
+
+    case sighting(pass, file) do
+      {:same, _seen_at} ->
+        pass
+
+      :changed ->
+        %{pass | seen: [seen | pass.seen]}
+
+      :unseen ->
+        %{
+          pass
+          | seen: [seen | pass.seen],
+            first_seen: MapSet.put(pass.first_seen, {root.name, relative})
+        }
+    end
+  end
+
+  defp record_seen(pass) do
+    pass.seen
+    |> Enum.chunk_every(1_000)
+    |> Enum.each(
+      &Repo.insert_all(Sighting, &1,
+        on_conflict: {:replace, [:size, :mtime, :seen_at]},
+        conflict_target: [:root, :path]
+      )
+    )
+
+    pass
   end
 
   defp adopt(root, relative, stat) do
@@ -273,20 +366,29 @@ defmodule Pluteus.Library.Adopt do
   defp measure(root, relative, stat) do
     source = Path.join(root.path, relative)
 
-    case Storage.digest_file(source, :sha256) do
-      {:ok, digest} ->
+    case Storage.sample_file(source, stat.size) do
+      {:ok, sample} ->
         case File.stat(source, time: :posix) do
           {:ok, %File.Stat{size: size, mtime: mtime}}
           when size == stat.size and mtime == stat.mtime ->
-            {:ok, %{size: size, mtime: mtime, digest: digest}}
+            {:ok, Map.merge(%{size: size, mtime: mtime, sample: sample}, digest(size, sample))}
 
           _changed_or_gone ->
             {:not_measured, :unsettled}
         end
 
+      {:error, :changed} ->
+        {:not_measured, :unsettled}
+
       {:error, reason} ->
         {:not_measured, unreadable(Storage.library_location(root.name, relative), reason)}
     end
+  end
+
+  defp digest(size, sample) do
+    if size <= Storage.sampled_whole_bytes(),
+      do: %{digest: sample, digest_algorithm: "sha-256"},
+      else: %{digest: nil, digest_algorithm: nil}
   end
 
   defp record(root, relative, measured) do
@@ -295,16 +397,13 @@ defmodule Pluteus.Library.Adopt do
     {:ok, acquisition} =
       Repo.transaction(fn ->
         acquisition =
-          %{
+          measured
+          |> Map.merge(%{
             id: id,
             root: root.name,
             inbox_path: relative,
-            location: Storage.library_location(root.name, relative),
-            size: measured.size,
-            mtime: measured.mtime,
-            digest: measured.digest,
-            digest_algorithm: "sha-256"
-          }
+            location: Storage.library_location(root.name, relative)
+          })
           |> Acquisition.adopted_changeset()
           |> Repo.insert!()
 
@@ -328,7 +427,8 @@ defmodule Pluteus.Library.Adopt do
         |> Acquisition.moved_changeset(%{
           root: root.name,
           inbox_path: relative,
-          mtime: measured.mtime
+          mtime: measured.mtime,
+          sample: measured.sample
         })
         |> Repo.update!()
 

@@ -126,7 +126,8 @@ holds:
 | identifier | minted at acquisition; the asset placement creates carries it |
 | inbox path | where the file arrived, relative to the inbox; for a file adopted in place, the library root and the path relative to it (§4.7) |
 | location | where the bytes are: in primary storage (§4.5) for a file from the inbox, and at the path it was found at for a file adopted in place |
-| size, digest, digest algorithm | measured from the stored bytes (spec-03 §3.2, §5.1) |
+| size, digest, digest algorithm | measured from the stored bytes (spec-03 §3.2, §5.1); the digest of a file adopted in place may wait for its first verification |
+| sample | for a file adopted in place, the digest of its first, middle and last mebibyte, or of the whole file where it is three mebibytes or less |
 | format | PRONOM identification of the stored bytes (spec-03 §6) |
 | probe output | streams, codecs, duration, dimensions, chapters, embedded tags |
 | played length | how long a recording's sound plays, once it has been played through (§5.4) |
@@ -327,8 +328,8 @@ and which is not an asset moved from its recorded path (§4.9), is adopted in th
 order:
 
 1. Mint the identifier, and write the acquisition record with the root, the path,
-   the path as the location, and the size and digest measured from the bytes
-   where they lie.
+   the path as the location, and the size and sample measured from the bytes
+   where they lie. Where the sample is of the whole file, it is the digest too.
 2. Identify the bytes where they lie (§5), and decide the category from the
    evidence around them (§6.3). The path is evidence exactly as an inbox path is.
 3. Record what step 2 read.
@@ -336,6 +337,15 @@ order:
 No step moves, copies or removes the file, so an interruption can leave only a
 record not yet identified, which the next pass identifies, or a file measured and
 not yet recorded, which the next pass measures again.
+
+**Adoption does not read a large file whole.** What identifies and places a file is
+in its path, its headers, its tags and the documents beside it, so a file can be
+found and played before every byte of it has been read. The digest is taken at the
+asset's first verification (spec-03 §5.3).
+
+A pass takes a file from each root in turn, so no root waits for another to be
+finished. A pass that reaches its budget with files left is followed by another,
+behind whatever identification and placement is already waiting.
 
 **A file is placed only where the deployment can say what it is**, as in §4.3.
 Where identification fails or no evidence decides a category, the record says it
@@ -345,9 +355,11 @@ placed beside it, a member's correction, or the tool maintaining the root filing
 the file somewhere that says what it is.
 
 A file whose digest equals another acquisition's is a new acquisition and a
-candidate for spec-03 §8, as in §4.4. Placement, normalization and analysis then
-proceed as they do for a file taken from the inbox, except that placement records
-the read step 1 made as the asset's first verification (spec-03 §5.3).
+candidate for spec-03 §8, as in §4.4, once it has a digest. Placement,
+normalization and analysis then proceed as they do for a file taken from the
+inbox, except that placement records a step 1 that read the whole file as the
+asset's first verification, and that analysis waits for the reading hours
+(spec-03 §5.2, §5.3).
 
 ### 4.9 What the tools maintaining a root change
 
@@ -355,21 +367,24 @@ A library root changes without the deployment. A media manager renames a file
 when it learns more about it, replaces one with a better copy, and removes one
 nobody wants. Each pass compares what a mounted root holds with what was recorded
 of it. A file is recognized by its path, its size and its modification time, and
-by its digest where those do not settle it:
+by its sample where those do not settle it. A file recorded with a digest and no
+sample is recognized by its digest:
 
 | Found | Means | Handling |
 | --- | --- | --- |
 | A file at a recorded path, with its recorded size and modification time | unchanged | nothing; verification checks its bytes (spec-03 §5) |
 | A settled file at a recorded path, its size or modification time changed | replaced | a new acquisition, examined from the start as its bytes require (§4.8) |
-| No file at a recorded path, and a file of the same size and digest at a path no acquisition records | moved or renamed | the record's path and the asset's location become the new path, and nothing else changes |
-| No file at a recorded path, and nothing of its digest in any mounted root | removed | a finding names the holding and the path it was last found at |
+| No file at a recorded path, and a file of the same size and sample at a path no acquisition records | moved or renamed | the record's path and the asset's location become the new path, and nothing else changes |
+| No file at a recorded path, and nothing of its size and sample in any mounted root | removed | a finding names the holding and the path it was last found at |
 | A file at a path recorded as removed, with its recorded size and modification time | returned | the removal's finding is resolved |
 | A new file placed where a holding whose file was removed or replaced is | the holding's new copy | the new file takes the holding's place (below) |
 
 Before a pass adopts anything or records anything as removed, it measures, in
 every mounted root, each settled file at a path no acquisition records whose size
-equals that of an asset whose recorded path is now empty. One whose digest also
-equals that asset's is that asset, moved, and is not adopted again. A file whose
+equals that of an asset whose recorded path is now empty. One whose sample also
+equals that asset's is that asset, moved, and is not adopted again. Equal samples
+do not prove equal bytes: where the asset has a digest, its next verification
+reports a file that differs as a mismatch. A file whose
 size equals no such asset's cannot be one that moved, and is adopted as it is
 reached (§4.8). Only then is anything recorded as removed, so a file moved
 between directories or between roots is recognized as moved, and not as one
@@ -469,6 +484,12 @@ packets, where a probe reports them on the audio stream. Which formats do so is
 a registry (spec-01 §17), keyed by format, and only for those are a stream's
 tags read as the holding's.
 
+**A large file's format is read from its two ends.** PRONOM's signatures are
+anchored to the start or the end of a file, and an identifier given a whole film
+can read all of it to look for one more. A file over two mebibytes is matched on
+its first and last mebibyte. A ZIP or OLE2 container is matched where it lies,
+since what it holds decides its format and is found without reading the rest.
+
 **Where PRONOM holds no byte signature for a format, the deployment MAY hold one
 of its own**, and the format is then that signature's name rather than a PUID. A
 registry (spec-01 §17) gives per format the offset, the bytes expected there, and
@@ -567,6 +588,7 @@ plays for more than a second less than its file states is recorded as a finding
 (§9) against that record, carrying both lengths, what the decoder complained of and
 what the file's bytes show. The stage reads the file and changes nothing: the
 recording stays where it is and is placed, normalized and analysed as any other.
+One in a library root is played through only in the reading hours (spec-03 §5.2).
 
 **An estimate is not a statement.** Many MP3 files state no length, and a probe
 answers for one anyway by dividing the file's size by its bitrate. That counts every
@@ -1236,7 +1258,8 @@ same thing on every pass.
 41. A file in a library root is adopted where it lies: it gains an acquisition
     record and, once placed, an asset whose location is its own path. Nothing in
     a root is created, renamed, moved, rewritten or removed by any stage, by
-    purge, by a duplicate decision or by a discard.
+    purge, by a duplicate decision or by a discard. A file larger than its sample
+    is placed without having been read whole.
 42. Everything derived from an adopted file, its normalized master among them, is
     written to primary storage.
 43. A pass over a library root, primary storage or the inbox whose mount sentinel
@@ -1245,7 +1268,8 @@ same thing on every pass.
     placed from its own bytes; the asset recorded there is recycled, with its
     normalized copy and what was derived from it, before the new file is placed.
 45. A file moved or renamed within the mounted roots with its bytes unchanged
-    keeps its asset, and only its location changes.
+    keeps its asset, and only its location changes, whether or not it had a digest
+    when it moved.
 46. A file gone from every mounted root is recorded as removed, not as
     unreadable, and its holding stays in the catalog; a file found again at that
     path with its recorded size and modification time resolves the removal.

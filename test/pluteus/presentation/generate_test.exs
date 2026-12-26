@@ -88,7 +88,7 @@ defmodule Pluteus.Presentation.GenerateTest do
 
       assert made.source_asset_id == master.id
       assert made.source_digest == master.digest
-      assert Presentation.current?(made, master.digest)
+      assert Presentation.current?(made, master)
     end
 
     test "regenerating writes over the same location", %{inbox: inbox} do

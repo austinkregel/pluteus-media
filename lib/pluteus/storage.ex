@@ -5,6 +5,8 @@ defmodule Pluteus.Storage do
 
   @library "library:"
 
+  @sample_bytes 1_048_576
+
   @spec root() :: Path.t()
   def root do
     :pluteus
@@ -131,6 +133,44 @@ defmodule Pluteus.Storage do
       {:error, reason} -> {:error, reason}
       chunk -> hash_chunks(device, :crypto.hash_update(state, chunk))
     end
+  end
+
+  @doc "The largest file whose sample is every byte of it."
+  @spec sampled_whole_bytes() :: pos_integer()
+  def sampled_whole_bytes, do: 3 * @sample_bytes
+
+  @doc "The digest of the start, middle and end of a file of a known size, as lowercase hex."
+  @spec sample_file(Path.t(), non_neg_integer()) :: {:ok, String.t()} | {:error, term()}
+  def sample_file(file, size) do
+    if size <= sampled_whole_bytes(),
+      do: digest_file(file, :sha256),
+      else: sample_parts(file, size)
+  end
+
+  defp sample_parts(file, size) do
+    places = [
+      {0, @sample_bytes},
+      {div(size - @sample_bytes, 2), @sample_bytes},
+      {size - @sample_bytes, @sample_bytes}
+    ]
+
+    case :file.open(file, [:read, :raw, :binary]) do
+      {:ok, device} ->
+        read = :file.pread(device, places)
+        :ok = :file.close(device)
+        sample_of(read)
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp sample_of({:error, reason}), do: {:error, reason}
+
+  defp sample_of({:ok, parts}) do
+    if Enum.all?(parts, &(is_binary(&1) and byte_size(&1) == @sample_bytes)),
+      do: {:ok, :sha256 |> :crypto.hash(parts) |> Base.encode16(case: :lower)},
+      else: {:error, :changed}
   end
 
   @doc "What an asset records about the bytes at a location: their size and digest."

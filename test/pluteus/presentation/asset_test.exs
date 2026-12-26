@@ -201,8 +201,16 @@ defmodule Pluteus.Presentation.AssetTest do
     test "an artefact drawn from the bytes that are still there is current", context do
       recorded = record!(context)
 
-      assert Presentation.current?(recorded, context.source.digest)
-      refute Presentation.current?(recorded, "sha256:something-else")
+      assert Presentation.current?(recorded, context.source)
+      refute Presentation.current?(recorded, %{context.source | digest: "something-else"})
+    end
+
+    test "an artefact made before its source had a digest is current for that source alone",
+         context do
+      recorded = record!(context, %{source_digest: nil})
+
+      assert Presentation.current?(recorded, context.source)
+      refute Presentation.current?(recorded, %{context.source | id: UUIDv7.generate()})
     end
   end
 

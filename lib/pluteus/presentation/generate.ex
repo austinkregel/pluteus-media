@@ -391,7 +391,7 @@ defmodule Pluteus.Presentation.Generate do
 
     Enum.reject(tracks, fn %{ordinal: ordinal} = track ->
       track.pictures? or MapSet.member?(failed, ordinal) or
-        (is_map_key(held, ordinal) and Presentation.current?(held[ordinal], source.digest))
+        (is_map_key(held, ordinal) and Presentation.current?(held[ordinal], source))
     end)
   end
 

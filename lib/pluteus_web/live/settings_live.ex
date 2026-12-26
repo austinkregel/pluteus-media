@@ -93,6 +93,7 @@ defmodule PluteusWeb.SettingsLive do
     assign(socket,
       read_at: System.monotonic_time(:millisecond),
       roots: Operations.roots(),
+      reading_hours: Operations.reading_hours(),
       places: Operations.places(),
       ingest: Operations.ingest(),
       passes: Operations.passes(now),
@@ -133,6 +134,14 @@ defmodule PluteusWeb.SettingsLive do
           <p :if={@roots == []} id="settings-roots-none" class="text-body-sm text-on-surface-muted">
             None configured · LIBRARY_ROOTS
           </p>
+          <p
+            :if={@roots != []}
+            id="settings-reading-hours"
+            class="mb-3 text-body-sm text-on-surface-muted"
+          >
+            Whole files read
+            <span class="tabular-nums text-on-surface-strong">{hours_said(@reading_hours)}</span>
+          </p>
           <article
             :for={root <- @roots}
             id={"settings-root-#{root.name}"}
@@ -159,6 +168,7 @@ defmodule PluteusWeb.SettingsLive do
                 value={count_of(root.states, states)}
               />
               <.fact label="Missing" value={root.missing} />
+              <.fact label="Not fingerprinted" value={root.not_fingerprinted} />
               <.fact label="Verified every" value={"#{root.verification_days} days"} />
             </dl>
           </article>
@@ -423,6 +433,20 @@ defmodule PluteusWeb.SettingsLive do
 
   defp client_how(:given), do: "Configured"
   defp client_how(:registered), do: "Registered"
+
+  defp hours_said(%{from: same, until: same}), do: "all day"
+
+  defp hours_said(%{from: from, until: until, utc_offset_minutes: offset}) do
+    clock = &Calendar.strftime(&1, "%H:%M")
+    "#{clock.(from)}–#{clock.(until)} · #{utc_offset(offset)}"
+  end
+
+  defp utc_offset(0), do: "UTC"
+
+  defp utc_offset(minutes) do
+    sign = if minutes < 0, do: "−", else: "+"
+    "UTC#{sign}" <> Calendar.strftime(Time.add(~T[00:00:00], abs(minutes), :minute), "%H:%M")
+  end
 
   defp next(:unknown), do: "At start"
   defp next(moment), do: at(moment)

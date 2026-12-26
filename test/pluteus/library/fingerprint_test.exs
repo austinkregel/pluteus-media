@@ -1,0 +1,344 @@
+defmodule Pluteus.Library.FingerprintTest do
+  @moduledoc "A large library file is placed from a sample, and read whole only in the reading hours."
+
+  use PluteusWeb.ConnCase, async: false
+  use Oban.Testing, repo: Pluteus.Jobs.Repo
+
+  import Ecto.Query, only: [from: 2]
+  import Pluteus.IngestFixtures
+
+  alias Pluteus.Analysis
+  alias Pluteus.Assets
+  alias Pluteus.Catalog.Asset
+  alias Pluteus.Catalog.Profile
+  alias Pluteus.Catalog.Res
+  alias Pluteus.Ingest
+  alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.Normalize
+  alias Pluteus.Ingest.Place
+  alias Pluteus.Ingest.PlayThrough
+  alias Pluteus.Library
+  alias Pluteus.Library.Adopt
+  alias Pluteus.Library.ReadingHours
+  alias Pluteus.Repo
+  alias Pluteus.Representation
+  alias Pluteus.Storage
+  alias Pluteus.Storage.Mount
+  alias Pluteus.Workers.AdoptFromLibrary
+  alias Pluteus.Workers.AnalyseInput
+  alias Pluteus.Workers.GeneratePresentationAsset
+  alias Pluteus.Workers.NormalizeHoldings
+  alias Pluteus.Workers.ScheduleAnalysis
+  alias Pluteus.Workers.ScheduleVerification
+  alias Pluteus.Workers.VerifyAsset
+  alias PluteusWeb.ContentController
+
+  @t0 ~U[2026-12-04 12:00:00.000000Z]
+  @settle 60
+  @padding 4 * 1_048_576
+
+  setup do
+    for key <- [Library, Adopt, ReadingHours, Ingest] do
+      configured = Application.fetch_env!(:pluteus, key)
+      on_exit(fn -> Application.put_env(:pluteus, key, configured) end)
+    end
+
+    music = a_root!("music")
+    roots([music])
+
+    %{music: music}
+  end
+
+  defp a_root!(name) do
+    path = Path.join(System.tmp_dir!(), "pluteus-#{name}-#{System.unique_integer([:positive])}")
+    sentinel = Path.join(path, Mount.sentinel())
+    File.mkdir_p!(Path.dirname(sentinel))
+    File.write!(sentinel, "")
+    on_exit(fn -> File.rm_rf!(path) end)
+
+    %{name: name, path: path, verification_interval_seconds: 180 * 86_400}
+  end
+
+  defp roots(roots), do: configure(Library, roots: roots)
+
+  defp configure(key, changed) do
+    configured = Application.fetch_env!(:pluteus, key)
+    Application.put_env(:pluteus, key, Keyword.merge(configured, changed))
+  end
+
+  defp close_reading_hours do
+    now = Time.from_erl!(elem(:calendar.local_time(), 1))
+    configure(ReadingHours, from: Time.add(now, 7_200), until: Time.add(now, 10_800))
+  end
+
+  defp filed!(root, relative, bytes) do
+    path = Path.join(root.path, relative)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, bytes)
+    path
+  end
+
+  defp a_large_track(track \\ 1) do
+    tags = %{"album" => "An Album", "album_artist" => "An Artist", "track" => "#{track}"}
+    media!(:flac, tags: tags) <> :crypto.strong_rand_bytes(@padding)
+  end
+
+  defp pass_at!(seconds, opts \\ []) do
+    Adopt.pass([now: DateTime.add(@t0, seconds, :second), settle_seconds: @settle] ++ opts)
+  end
+
+  defp placed!(root, relative, bytes) do
+    filed!(root, relative, bytes)
+    pass_at!(0)
+    pass_at!(@settle)
+    assert [{id, :placed}] = Place.place_due(inbox!())
+    Repo.get!(Acquisition, id)
+  end
+
+  defp sha256(bytes), do: :sha256 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
+
+  defp queued, do: Enum.map(all_enqueued(worker: VerifyAsset), & &1.args["asset_id"])
+
+  test "spec-04 §4.8 a large file is placed with a sample and no digest, and is not yet verified",
+       %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+
+    assert %Acquisition{state: :placed, digest: nil, digest_algorithm: nil} = placed
+    assert placed.sample =~ ~r/\A[0-9a-f]{64}\z/
+
+    assert %Asset{digest: nil, digest_algorithm: nil, verified_at: nil} =
+             Repo.get!(Asset, placed.id)
+
+    assert Assets.verifications_of(placed.id) == []
+    assert placed.id in Enum.map(Assets.unverified(), & &1.id)
+  end
+
+  test "spec-04 §4.8 a small file is read whole at once", %{music: music} do
+    bytes = media!(:flac, tags: %{"album" => "An Album", "track" => "1"})
+    placed = placed!(music, "An Artist/An Album/01.flac", bytes)
+
+    assert placed.digest == sha256(bytes)
+    assert [%{outcome: :verified}] = Assets.verifications_of(placed.id)
+  end
+
+  test "spec-03 §5.3 the first check of a large file records its digest", %{music: music} do
+    bytes = a_large_track()
+    placed = placed!(music, "An Artist/An Album/01.flac", bytes)
+
+    assert :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+
+    digest = sha256(bytes)
+    assert %Asset{digest: ^digest, digest_algorithm: "sha-256"} = Repo.get!(Asset, placed.id)
+    assert %Acquisition{digest: ^digest} = Repo.reload!(placed)
+    assert [%{outcome: :verified}] = Assets.verifications_of(placed.id)
+  end
+
+  test "spec-03 §5.3 damage after the first check is a mismatch", %{music: music} do
+    bytes = a_large_track()
+    placed = placed!(music, "An Artist/An Album/01.flac", bytes)
+    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+
+    path = Path.join(music.path, "An Artist/An Album/01.flac")
+    File.write!(path, binary_part(bytes, 0, byte_size(bytes) - 1) <> "x")
+    File.touch!(path, placed.mtime)
+    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+
+    assert [%{outcome: :verified}, %{outcome: :mismatched}] = Assets.verifications_of(placed.id)
+  end
+
+  test "a file changed before its first check gets no digest", %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    File.touch!(Path.join(music.path, "An Artist/An Album/01.flac"), placed.mtime + 60)
+
+    assert {:cancel, :replaced_in_its_library_root} =
+             perform_job(VerifyAsset, %{asset_id: placed.id})
+
+    assert %Asset{digest: nil} = Repo.get!(Asset, placed.id)
+  end
+
+  test "spec-04 §4.9 a large file moved before it had a digest is the same file", %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+
+    File.rename!(
+      Path.join(music.path, "An Artist/An Album/01.flac"),
+      Path.join(music.path, "An Artist/An Album/01 - A Song.flac")
+    )
+
+    pass_at!(@settle * 2)
+
+    assert %{"music" => %{files: [{_, {:moved, _}}], gone: []}} = pass_at!(@settle * 3)
+
+    assert Repo.get!(Asset, placed.id).location ==
+             "library:music:An Artist/An Album/01 - A Song.flac"
+  end
+
+  test "spec-04 §4.9 a file recorded with a digest and no sample is known by its digest when it moves",
+       %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    Repo.update_all(from(a in Acquisition, where: a.id == ^placed.id), set: [sample: nil])
+
+    File.rename!(
+      Path.join(music.path, "An Artist/An Album/01.flac"),
+      Path.join(music.path, "An Artist/An Album/01 - A Song.flac")
+    )
+
+    pass_at!(@settle * 2)
+
+    assert %{"music" => %{files: [{_, {:moved, _}}]}} = pass_at!(@settle * 3)
+    assert Repo.reload!(placed).sample == placed.sample
+  end
+
+  test "spec-04 §4.9 another file of the same size is not taken for one that left", %{
+    music: music
+  } do
+    bytes = a_large_track()
+    placed!(music, "An Artist/An Album/01.flac", bytes)
+    File.rm!(Path.join(music.path, "An Artist/An Album/01.flac"))
+
+    other = binary_part(bytes, 0, byte_size(bytes) - 1) <> <<255 - :binary.last(bytes)>>
+    filed!(music, "An Artist/An Album/02.flac", other)
+    pass_at!(@settle * 2)
+
+    assert %{"music" => %{files: [{_, {:adopted, _}}], gone: [{_, :removed}]}} =
+             pass_at!(@settle * 3)
+  end
+
+  test "spec-03 §5.2 a library file is queued for its check only in the reading hours",
+       %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+
+    close_reading_hours()
+    assert :ok = perform_job(ScheduleVerification, %{})
+    refute placed.id in queued()
+
+    configure(ReadingHours, from: ~T[00:00:00], until: ~T[00:00:00])
+    assert :ok = perform_job(ScheduleVerification, %{})
+    assert placed.id in queued()
+  end
+
+  test "spec-03 §5.2 library checks are queued no further than the bytes allowed",
+       %{music: music} do
+    for track <- 1..3,
+        do: filed!(music, "An Artist/An Album/0#{track}.flac", a_large_track(track))
+
+    pass_at!(0)
+    pass_at!(@settle)
+    Place.place_due(inbox!())
+    configure(ReadingHours, verification_bytes: @padding + 1)
+
+    :ok = perform_job(ScheduleVerification, %{})
+    assert [_only] = queued()
+
+    :ok = perform_job(ScheduleVerification, %{})
+    assert [_only] = queued()
+  end
+
+  test "a library recording is played through only in the reading hours", %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", media!(:flac))
+
+    close_reading_hours()
+    assert PlayThrough.pass() == []
+
+    configure(ReadingHours, from: ~T[00:00:00], until: ~T[00:00:00])
+    assert [{id, _outcome}] = PlayThrough.pass()
+    assert id == placed.id
+  end
+
+  test "no waveform is queued at ingest for a library recording", %{music: music} do
+    placed!(music, "An Artist/An Album/01.flac", media!(:flac))
+    :ok = perform_job(NormalizeHoldings, %{})
+
+    profiles = Enum.map(all_enqueued(worker: GeneratePresentationAsset), & &1.args["profile"])
+    assert "image-160" in profiles
+    refute "waveform-overview-1000" in profiles
+  end
+
+  test "a file with no digest is served with a validator of its size and time", %{
+    conn: conn,
+    music: music
+  } do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    asset = Repo.get!(Asset, placed.id)
+
+    assert conn |> ContentController.serve(asset) |> get_resp_header("etag") ==
+             [~s("#{placed.size}-#{placed.mtime}")]
+  end
+
+  test "a file with no digest represents it as not yet examined", %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    Normalize.normalize_due(fn _class -> nil end)
+
+    %{"own" => said} = Res |> Repo.get!(placed.id) |> Representation.of(%Profile{})
+    assert said["digest"] == %{"state" => "not_yet_examined"}
+    assert said["digest_algorithm"] == %{"state" => "not_yet_examined"}
+  end
+
+  test "spec-04 §5.4 a library recording is queued for analysis only in the reading hours",
+       %{music: music} do
+    placed!(music, "An Artist/An Album/01.flac", media!(:flac, tags: %{"album" => "An Album"}))
+    placed!(music, "An Artist/An Album/02.flac", media!(:flac, tags: %{"album" => "An Album"}))
+    Normalize.normalize_due(fn _class -> nil end)
+    tools = length(Analysis.tools())
+
+    close_reading_hours()
+    assert :ok = perform_job(ScheduleAnalysis, %{})
+    assert all_enqueued(worker: AnalyseInput) == []
+
+    configure(ReadingHours, from: ~T[00:00:00], until: ~T[00:00:00], analysis_bytes: 1)
+
+    for _again <- 1..2 do
+      assert :ok = perform_job(ScheduleAnalysis, %{})
+      assert length(all_enqueued(worker: AnalyseInput)) == tools
+    end
+  end
+
+  test "each root takes its turn at adoption", %{music: music} do
+    films = a_root!("films")
+    roots([music, films])
+    configure(Adopt, at_once: 1)
+    for n <- 1..3, do: filed!(music, "An Artist/An Album/0#{n}.flac", media!(:flac))
+    for n <- 1..3, do: filed!(films, "A Film (199#{n})/0#{n}.flac", media!(:flac))
+
+    pass_at!(0)
+    pass_at!(@settle)
+
+    assert ~w(films music films music films music) ==
+             Repo.all(from a in Acquisition, order_by: a.id, select: a.root)
+  end
+
+  test "a scan returns behind waiting work while files are left, and ends when none is",
+       %{music: music} do
+    configure(Ingest, settle_seconds: 0)
+    filed!(music, "An Artist/An Album/01.flac", media!(:flac))
+
+    assert {:snooze, _soon} = perform_job(AdoptFromLibrary, %{})
+
+    configure(Library, adopt_budget_seconds: 0)
+    assert {:snooze, 1} = perform_job(AdoptFromLibrary, %{})
+
+    configure(Library, adopt_budget_seconds: 60)
+    assert :ok = perform_job(AdoptFromLibrary, %{})
+    assert Repo.exists?(from a in Acquisition, where: a.root == "music")
+  end
+
+  test "a sample changes with the start, the middle and the end of a file", %{music: music} do
+    bytes = :binary.copy(<<0>>, 8 * 1_048_576)
+    size = byte_size(bytes)
+    {:ok, whole} = Storage.sample_file(filed!(music, "a", bytes), size)
+
+    for at <- [0, div(size, 2), size - 1] do
+      <<before::binary-size(^at), _byte, rest::binary>> = bytes
+
+      {:ok, sample} =
+        Storage.sample_file(filed!(music, "b", <<before::binary, 1, rest::binary>>), size)
+
+      refute sample == whole
+    end
+  end
+
+  test "a file shorter than it was listed has no sample", %{music: music} do
+    path = filed!(music, "a", :binary.copy(<<0>>, 4 * 1_048_576))
+    assert {:error, :changed} = Storage.sample_file(path, 8 * 1_048_576)
+  end
+end

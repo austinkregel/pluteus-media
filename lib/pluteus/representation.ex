@@ -300,8 +300,8 @@ defmodule Pluteus.Representation do
 
     %{
       "size" => Field.held(asset.size),
-      "digest" => Field.held(asset.digest),
-      "digest_algorithm" => Field.held(asset.digest_algorithm),
+      "digest" => Field.of(asset.digest, :not_yet_examined),
+      "digest_algorithm" => Field.of(asset.digest_algorithm, :not_yet_examined),
       "format" => Field.held(asset.format),
       "essence" => Field.held(asset.essence),
       "roles" => field(roles, context, as: "roles"),

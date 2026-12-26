@@ -1,31 +1,85 @@
 defmodule Pluteus.Workers.ScheduleVerification do
-  @moduledoc "Queues a verification for every asset not currently known to be intact."
+  @moduledoc "Queues a verification for each asset not currently known to be intact, a library's only in the reading hours."
 
   use Oban.Worker, queue: :integrity, max_attempts: 1
 
+  import Ecto.Query, only: [from: 2]
+
   alias Pluteus.Assets
+  alias Pluteus.Catalog.Asset
+  alias Pluteus.Catalog.Verification
+  alias Pluteus.Jobs
   alias Pluteus.Library
-  alias Pluteus.Storage
+  alias Pluteus.Library.ReadingHours
+  alias Pluteus.Repo
   alias Pluteus.Workers.VerifyAsset
+
+  @unfinished ~w(available scheduled executing retryable)
+
+  @recheck_seconds 3_600
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    unmounted = Library.roots() |> Enum.reject(&Library.mounted?/1)
-    unreachable = MapSet.new(unmounted, & &1.name)
+    now = DateTime.utc_now()
 
-    Assets.unverified()
-    |> Enum.reject(&MapSet.member?(unreachable, root_name(&1.location)))
-    |> Enum.each(fn asset ->
-      {:ok, _job} = Oban.insert(VerifyAsset.new(%{asset_id: asset.id}))
-    end)
+    Enum.each(Repo.all(from a in due(now), where: not like(a.location, "library:%")), &queue/1)
+
+    if ReadingHours.open?(), do: queue_library(now), else: :ok
+  end
+
+  defp queue_library(now) do
+    unmounted = Library.roots() |> Enum.reject(&Library.mounted?/1)
+    unreachable = Enum.map(unmounted, & &1.name)
+    waiting = waiting()
+
+    from(a in due(now),
+      where: like(a.location, "library:%") and a.id not in ^waiting,
+      where: fragment("split_part(?, ':', 2)", a.location) not in ^unreachable
+    )
+    |> Repo.all()
+    |> ReadingHours.next(:verification_bytes, bytes_of(waiting), & &1.size)
+    |> Enum.each(&queue/1)
 
     Enum.each(unmounted, &Library.ensure_mounted!/1)
   end
 
-  defp root_name(location) do
-    if Storage.library?(location) do
-      {root, _relative} = Storage.library_parts!(location)
-      root.name
-    end
+  defp due(now) do
+    recently = DateTime.add(now, -@recheck_seconds, :second)
+
+    checks =
+      from v in Verification,
+        group_by: v.asset_id,
+        select: %{
+          asset_id: v.asset_id,
+          last: max(v.occurred_at),
+          last_failed: filter(max(v.occurred_at), v.outcome != :verified)
+        }
+
+    from a in Assets.unverified_query(now),
+      left_join: checked in subquery(checks),
+      on: checked.asset_id == a.id,
+      where: is_nil(checked.last_failed) or checked.last_failed < ^recently,
+      order_by: [asc_nulls_first: checked.last, asc: a.id],
+      select: %{id: a.id, size: a.size}
   end
+
+  defp waiting do
+    worker = inspect(VerifyAsset)
+
+    Jobs.Repo.all(
+      from j in Oban.Job,
+        where: j.worker == ^worker and j.state in @unfinished,
+        select: fragment("?->>'asset_id'", j.args)
+    )
+  end
+
+  defp bytes_of(waiting) do
+    Repo.one(
+      from a in Asset,
+        where: a.id in ^waiting,
+        select: type(coalesce(sum(a.size), 0), :integer)
+    )
+  end
+
+  defp queue(%{id: id}), do: {:ok, _job} = Oban.insert(VerifyAsset.new(%{asset_id: id}))
 end

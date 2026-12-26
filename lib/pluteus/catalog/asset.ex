@@ -7,6 +7,7 @@ defmodule Pluteus.Catalog.Asset do
 
   alias Pluteus.Catalog.AssetRole
   alias Pluteus.Catalog.DigitalItem
+  alias Pluteus.Storage
 
   @essences ~w(lossy lossless unknown not_applicable)a
 
@@ -66,12 +67,12 @@ defmodule Pluteus.Catalog.Asset do
       :digital_item_id,
       :location,
       :size,
-      :digest,
-      :digest_algorithm,
       :format,
       :essence,
       :verification_interval_seconds
     ])
+    |> require_digest_of_stored_bytes()
+    |> check_constraint(:digest, name: :digest_names_its_algorithm)
     |> check_constraint(:essence, name: :essence_must_be_known)
     |> check_constraint(:size, name: :size_is_not_negative)
     |> check_constraint(:verification_interval_seconds,
@@ -79,5 +80,13 @@ defmodule Pluteus.Catalog.Asset do
     )
     |> foreign_key_constraint(:id)
     |> foreign_key_constraint(:digital_item_id)
+  end
+
+  defp require_digest_of_stored_bytes(changeset) do
+    location = get_field(changeset, :location)
+
+    if is_binary(location) and Storage.library?(location),
+      do: changeset,
+      else: validate_required(changeset, [:digest, :digest_algorithm])
   end
 end
