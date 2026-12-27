@@ -55,8 +55,8 @@ BCP 14 key words per spec-01 §2.
 
 The native API, its WebSocket and every page admit a request only from a signed-in
 session. An app password (§3.2) is not accepted there. The pages a person signs in
-and out on, and the surfaces §3.4 admits an app password on, are the only routes
-answered without one.
+and out on, the surfaces §3.4 admits an app password on, and the paths a storage
+service speaks to (spec-11 §5) are the only routes answered without one.
 
 A session starts when a browser returns from the provider with an identity that
 holds (spec-06 §3.2). It is a cookie, encrypted, kept from scripts, not sent with
@@ -829,5 +829,6 @@ consumption data, which travels only on a principal's own topic.
   carries, §6.3 the composed name, §9.1 which kinds negotiate to an interface,
   §20 the presentation profiles §4.6 serves, §11.1 the mapping §6.7's `size`
   takes, and §18 the surface §3.4 admits an app password on.
+- **[spec-11]** *Storage Service*, this system. §5 is the paths §3.1 exempts for one.
 - **[notes-02]** [Protocol landscape](notes/02-protocol-landscape.md): the
   survey this surface was chosen from, and the clients it serves.
