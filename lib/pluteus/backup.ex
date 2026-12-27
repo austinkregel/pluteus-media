@@ -22,7 +22,7 @@ defmodule Pluteus.Backup do
     narration_keys time_span_keys issuer_keys
     analysis_sources credits musicbrainz_artists match_records source_agents place_keys
     stars ratings playlists playlist_entries play_queues play_queue_entries continue_dismissals
-    oidc_registrations
+    oidc_registrations storage_services
   )
 
   @selected ~w(assets asset_roles verifications addresses annotations)
@@ -30,6 +30,7 @@ defmodule Pluteus.Backup do
   @excluded ~w(
     tool_versions derivations inbox_sightings library_sightings now_playing
     presentation_assets presentation_evictions sound_indexes sound_vectors
+    storage_readings
   )
 
   @queue ~w(oban_jobs oban_peers schema_migrations)
