@@ -29,11 +29,12 @@ config :pluteus, Oban,
     similarity: 1
   ],
   pruner: [max_age: {7, :days}],
-  lifeline: [rescue_after: {30, :minutes}],
+  lifeline: false,
   cron: [
     crontab: [
       {"* * * * *", Pluteus.Workers.AcquireFromInbox},
-      {"*/10 * * * *", Pluteus.Workers.AdoptFromLibrary},
+      {"* * * * *", Pluteus.Workers.RescueOrphans},
+      {"10 * * * *", Pluteus.Workers.AdoptFromLibrary},
       {"* * * * *", Pluteus.Workers.IdentifyAcquisitions},
       {"* * * * *", Pluteus.Workers.PlaceAcquisitions},
       {"* * * * *", Pluteus.Workers.NormalizeHoldings},
@@ -65,6 +66,8 @@ config :pluteus, Oban,
     ]
   ]
 
+config :pluteus, Pluteus.Jobs.Presence, start: true
+
 config :pluteus, Pluteus.Ingest,
   settle_seconds: 60,
   play_budget_seconds: 600,
@@ -81,6 +84,8 @@ config :pluteus, Pluteus.Ingest,
 config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 240
 
 config :pluteus, Pluteus.Library.Adopt, at_once: 4
+
+config :pluteus, Pluteus.Assets, library_corruption_checks: false
 
 config :pluteus, Pluteus.Library.ReadingHours,
   from: ~T[01:00:00],

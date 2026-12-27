@@ -165,10 +165,94 @@
     {
       "kind": "description",
       "extensions": [
-        "nfo"
+        "nfo",
+        "url",
+        "website"
       ]
     }
   ],
+  "notes": {
+    "kind": "description",
+    "formats": ["x-fmt/111"],
+    "extensions": ["txt"]
+  },
+  "video_extensions": [
+    "mkv",
+    "mp4",
+    "m4v",
+    "avi",
+    "mov",
+    "webm",
+    "wmv",
+    "mpg",
+    "mpeg",
+    "ts",
+    "m2ts",
+    "vob"
+  ],
+  "text_readers": ["tty"],
+  "programs": {
+    "formats": [
+      "x-fmt/409",
+      "x-fmt/410",
+      "x-fmt/411",
+      "x-fmt/415",
+      "x-fmt/428",
+      "fmt/688",
+      "fmt/689",
+      "fmt/690",
+      "fmt/691",
+      "fmt/692",
+      "fmt/693",
+      "fmt/694",
+      "fmt/695",
+      "fmt/899",
+      "fmt/900",
+      "fmt/1070",
+      "fmt/1466"
+    ],
+    "extensions": [
+      "exe",
+      "msi",
+      "scr",
+      "pif",
+      "bat",
+      "cmd",
+      "ps1",
+      "vbs",
+      "lnk",
+      "sh"
+    ],
+    "poses_as": [
+      "flac",
+      "mp3",
+      "m4a",
+      "m4b",
+      "mka",
+      "ogg",
+      "opus",
+      "wav",
+      "aac",
+      "jpg",
+      "jpeg",
+      "png",
+      "gif",
+      "webp",
+      "bmp",
+      "pdf",
+      "epub",
+      "cbz",
+      "cbr",
+      "txt",
+      "nfo",
+      "srt",
+      "ass",
+      "ssa",
+      "sub",
+      "idx",
+      "vtt"
+    ]
+  },
   "codecs": {
     "flac": "lossless",
     "alac": "lossless",
@@ -719,6 +803,39 @@
         "category": "ebook",
         "classes": ["text"]
       }
+    },
+    "extras": {
+      "category": "extra",
+      "of_categories": ["film", "television_episode"],
+      "segments": [
+        "featurettes",
+        "featurette",
+        "extras",
+        "extra",
+        "bonus",
+        "bonus features",
+        "special features",
+        "deleted scenes",
+        "behind the scenes",
+        "interviews",
+        "trailers",
+        "scenes",
+        "shorts",
+        "other"
+      ],
+      "ending": [" extras", " featurettes", " special features"],
+      "file_name": "\\S-(trailer|featurette|deleted|behindthescenes|interview)$"
+    },
+    "samples": {
+      "segments": [
+        "sample",
+        "samples",
+        "screens",
+        "screenshots",
+        "sample,screens",
+        "samples & screenshots"
+      ],
+      "file_name": "(^sample|[._-]sample|[(\\[]sample[)\\]])$"
     }
   },
   "media_types": {

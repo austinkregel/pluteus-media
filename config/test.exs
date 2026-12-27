@@ -82,6 +82,8 @@ config :pluteus, Pluteus.Library.ReadingHours, from: ~T[00:00:00], until: ~T[00:
 
 config :pluteus, Oban, testing: :manual
 
+config :pluteus, Pluteus.Jobs.Presence, start: false
+
 config :pluteus, PluteusWeb.SettingsLive, reread_gap_ms: 0
 
 config :pluteus, Pluteus.Oidc,

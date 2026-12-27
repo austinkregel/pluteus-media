@@ -6,7 +6,7 @@ defmodule Pluteus.Design.Glyphs do
   @doc "The glyphs this module draws."
   @spec names() :: [String.t()]
   def names do
-    ~w(audiobook comic-issue music-recording music-video scan video-game) ++
+    ~w(audiobook comic-issue extra music-recording music-video scan video-game) ++
       ~w(previous next back-10 forward-30 shuffle repeat-one) ++
       ~w(captions audio-description face-tag integrity-overdue) ++
       Enum.map(markers(), fn {state, _contour, _field, _mark} -> "state-#{state}" end)
@@ -181,6 +181,27 @@ defmodule Pluteus.Design.Glyphs do
           " "
         )
       ]
+    ]
+  end
+
+  defp draw("extra", 24) do
+    [
+      slate: [Glyph.rect(3, 10.5, 18, 9.75, 1.875, 24)],
+      clapper: [Glyph.bar(4.5, 7.5, 19.5, 3.375, 3, 24)]
+    ]
+  end
+
+  defp draw("extra", 20) do
+    [
+      slate: [Glyph.rect(2.5, 8.5, 15, 9, 1.5, 20)],
+      clapper: [Glyph.bar(3.75, 6, 16.25, 2.75, 2.5, 20)]
+    ]
+  end
+
+  defp draw("extra", 16) do
+    [
+      slate: [Glyph.rect(2, 7, 12, 7, 1.25, 16)],
+      clapper: [Glyph.bar(3, 5, 13, 2.25, 2, 16)]
     ]
   end
 

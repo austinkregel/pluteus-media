@@ -515,6 +515,35 @@ defmodule PluteusWeb.EntityLiveTest do
       refute has_element?(live, "#entity-action-why")
     end
 
+    test "spec-04 §6.5 a film lists its extras, and an extra leads back to its film",
+         %{conn: conn, inbox: inbox} do
+      placed =
+        ingest!(inbox, %{
+          "movies/Cars/Cars.mkv" => media!(:film),
+          "movies/Cars/Featurettes/Graphics.mkv" => media!(:film, duration: 2)
+        })
+
+      film = placed |> Enum.find(&(&1.category == "film")) |> manifestation_of()
+      extra = placed |> Enum.find(&(&1.category == "extra")) |> manifestation_of()
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{work_of(film)}")
+      assert has_element?(live, "#entity-extras-heading", "Extras")
+      assert has_element?(live, "#entity-extras-said", ~r/^\s*1( ·|\s*$)/)
+      assert has_element?(live, "#entity-extras #member-#{extra}", "Graphics")
+      refute has_element?(live, "#entity-extra-of")
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{work_of(extra)}")
+      assert has_element?(live, "#entity-kind", "Extras")
+
+      assert has_element?(
+               live,
+               ~s|#entity-extra-of[href="/works/#{work_of(film)}"]|,
+               ~r/Extra of\s+Cars/
+             )
+
+      refute has_element?(live, "#entity-extras")
+    end
+
     test "a holding that gathers nothing carries no such band", %{conn: conn, library: library} do
       track = work_of(library.songs["01 So What.flac"])
 

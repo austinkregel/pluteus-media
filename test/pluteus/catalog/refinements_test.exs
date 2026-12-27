@@ -25,7 +25,8 @@ defmodule Pluteus.Catalog.RefinementsTest do
     {"playlist-of", "LRM-R1", "spec-04 §4.6"},
     {"log-of", "LRM-R1", "spec-04 §4.6"},
     {"description-of", "LRM-R1", "spec-04 §4.6"},
-    {"metadata-of", "LRM-R1", "spec-04 §4.6"}
+    {"metadata-of", "LRM-R1", "spec-04 §4.6"},
+    {"extra-of", "LRM-R1", "spec-04 §6.5"}
   ]
 
   describe "§6.3. The registry carries what the series cites, and no others" do

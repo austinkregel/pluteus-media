@@ -5,6 +5,7 @@ defmodule Pluteus.Library.Scan do
 
   alias Pluteus.Jobs.Repo, as: JobsRepo
   alias Pluteus.Workers.AdoptFromLibrary
+  alias Pluteus.Workers.AdoptSighted
 
   @unfinished ~w(available scheduled executing retryable)
 
@@ -15,9 +16,13 @@ defmodule Pluteus.Library.Scan do
     :ok
   end
 
-  @doc "Whether a pass is queued or running."
+  @doc "Whether a pass, or the adoption of what one listed, is queued or running."
   @spec running?() :: boolean()
-  def running?, do: JobsRepo.exists?(from j in passes(), where: j.state in @unfinished)
+  def running? do
+    workers = Enum.map([AdoptFromLibrary, AdoptSighted], &inspect/1)
+
+    JobsRepo.exists?(from j in Oban.Job, where: j.worker in ^workers and j.state in @unfinished)
+  end
 
   @doc "When the last pass that walked every root finished, or nil where none is on record."
   @spec last_finished() :: DateTime.t() | nil

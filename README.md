@@ -24,7 +24,7 @@ dependency. Everything else builds on it.
 | [08 — Playback and Transcode Negotiation](docs/spec-08-playback-and-transcode-negotiation.md) | The session, the delivery and the rendition. Declared capability, the path decision, track selection and subtitles, seeking, capacity allocated per principal. 47 conformance criteria; §19 says where the thirteen things it rests on are specified. | Draft |
 | [09 — Search, Ranking and Recommendation](docs/spec-09-search-ranking-and-recommendation.md) | The four operations — search, ranking, similarity, recommendation — and which one reads a principal. The terms gate: what a derived body may be computed from, refused at computation rather than filtered afterwards. Regions as the unit of comparison, component sets over a principal's preferences and over an agent, set generation and sequencing, faces, and what may leave the household. 64 conformance criteria; §19 says where the thirteen things it rests on are specified. | Draft |
 | [10 — Presentation](docs/spec-10-presentation.md) | The render boundary. Surfaces, absence, names at the point of display, browsing without ranking, presentation profiles, the transport, continuity, correction, and the television client contract. 60 conformance criteria; §19 says where the eight things it rests on are specified. | Draft |
-| [10 Annex A — Design Language](docs/spec-10-annex-a-design-language.md) | Tokens, colour, type, space, focus, motion, iconography, components. Heroicons 2.2.0 is the icon base; A.8 gives the construction and reduction rules for the fifteen glyphs drawn on top of it. Normative for the interface; values are a registry. | Draft |
+| [10 Annex A — Design Language](docs/spec-10-annex-a-design-language.md) | Tokens, colour, type, space, focus, motion, iconography, components. Heroicons 2.2.0 is the icon base; A.8 gives the construction and reduction rules for the seventeen glyphs drawn on top of it. Normative for the interface; values are a registry. | Draft |
 
 **01, 02, 03 and 06 gate implementation.** No specification carries an open
 item; the last four, in spec-01, were closed in favour of the answers recorded
@@ -125,6 +125,7 @@ all three. A TLS proxy in front sends `X-Forwarded-Proto`.
 | `OIDC_ISSUER` and a client | as under [Signing in](#signing-in) |
 | `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
 | `LIBRARY_READING_HOURS` | when library files are read whole, to fingerprint, check and analyse them, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
+| `LIBRARY_CORRUPTION_CHECKS` | `on` reads every library file whole again after its root's `days`; `off` unless set, when only possible duplicates are read whole |
 | `TZ` | the time zone of those hours, such as `Europe/Paris`; UTC unless set |
 
 | Volume | |

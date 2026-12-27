@@ -6,10 +6,8 @@ defmodule Pluteus.Workers.VerifyAsset do
     max_attempts: 1,
     unique: [keys: [:asset_id], states: :incomplete, period: :infinity]
 
-  alias Pluteus.Actor
   alias Pluteus.Assets
   alias Pluteus.Lifecycle
-  alias Pluteus.Principals
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"asset_id" => asset_id}}) do
@@ -18,7 +16,7 @@ defmodule Pluteus.Workers.VerifyAsset do
         {:cancel, :purged_before_verification}
 
       _present ->
-        checked = Actor.as(Principals.system!().id, fn -> Assets.verify(asset_id) end)
+        checked = Assets.verify(asset_id)
         :ok = Assets.broadcast_checked(asset_id)
         finished(checked)
     end

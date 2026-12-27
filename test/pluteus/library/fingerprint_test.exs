@@ -5,6 +5,7 @@ defmodule Pluteus.Library.FingerprintTest do
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Ecto.Query, only: [from: 2]
+  import Pluteus.DataCase, only: [queries_during: 1]
   import Pluteus.IngestFixtures
 
   alias Pluteus.Analysis
@@ -14,6 +15,7 @@ defmodule Pluteus.Library.FingerprintTest do
   alias Pluteus.Catalog.Res
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.PlayThrough
@@ -25,6 +27,7 @@ defmodule Pluteus.Library.FingerprintTest do
   alias Pluteus.Storage
   alias Pluteus.Storage.Mount
   alias Pluteus.Workers.AdoptFromLibrary
+  alias Pluteus.Workers.AdoptSighted
   alias Pluteus.Workers.AnalyseInput
   alias Pluteus.Workers.GeneratePresentationAsset
   alias Pluteus.Workers.NormalizeHoldings
@@ -38,7 +41,7 @@ defmodule Pluteus.Library.FingerprintTest do
   @padding 4 * 1_048_576
 
   setup do
-    for key <- [Library, Adopt, ReadingHours, Ingest] do
+    for key <- [Library, Adopt, ReadingHours, Ingest, Assets] do
       configured = Application.fetch_env!(:pluteus, key)
       on_exit(fn -> Application.put_env(:pluteus, key, configured) end)
     end
@@ -86,6 +89,9 @@ defmodule Pluteus.Library.FingerprintTest do
   defp pass_at!(seconds, opts \\ []) do
     Adopt.pass([now: DateTime.add(@t0, seconds, :second), settle_seconds: @settle] ++ opts)
   end
+
+  defp sighted_at!(seconds),
+    do: Adopt.sighted(now: DateTime.add(@t0, seconds, :second), settle_seconds: @settle)
 
   defp placed!(root, relative, bytes) do
     filed!(root, relative, bytes)
@@ -206,6 +212,7 @@ defmodule Pluteus.Library.FingerprintTest do
 
   test "spec-03 §5.2 a library file is queued for its check only in the reading hours",
        %{music: music} do
+    configure(Assets, library_corruption_checks: true)
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
 
     close_reading_hours()
@@ -225,6 +232,7 @@ defmodule Pluteus.Library.FingerprintTest do
     pass_at!(0)
     pass_at!(@settle)
     Place.place_due(inbox!())
+    configure(Assets, library_corruption_checks: true)
     configure(ReadingHours, verification_bytes: @padding + 1)
 
     :ok = perform_job(ScheduleVerification, %{})
@@ -232,6 +240,51 @@ defmodule Pluteus.Library.FingerprintTest do
 
     :ok = perform_job(ScheduleVerification, %{})
     assert [_only] = queued()
+  end
+
+  test "spec-03 §5.2 only files that could be identical are read whole for a digest",
+       %{music: music} do
+    bytes = media!(:flac) <> :crypto.strong_rand_bytes(@padding)
+    size = byte_size(bytes)
+    differs_at_its_end = binary_part(bytes, 0, size - 1) <> <<255 - :binary.last(bytes)>>
+
+    filed!(music, "An Artist/An Album/01.flac", bytes)
+    filed!(music, "An Artist/Another Album/01.flac", bytes)
+    filed!(music, "An Artist/A Third Album/01.flac", differs_at_its_end)
+    filed!(music, "An Artist/A Fourth Album/01.flac", bytes <> "longer")
+    pass_at!(0)
+    pass_at!(@settle)
+
+    assert [placed: 4] =
+             inbox!() |> Place.place_due() |> Enum.frequencies_by(&elem(&1, 1)) |> Map.to_list()
+
+    :ok = perform_job(ScheduleVerification, %{})
+
+    identical = ["An Artist/An Album/01.flac", "An Artist/Another Album/01.flac"]
+
+    due =
+      from a in Acquisition, where: a.inbox_path in ^identical, order_by: a.id, select: a.id
+
+    assert Enum.sort(queued()) == Repo.all(due)
+
+    for id <- queued(), do: :ok = perform_job(VerifyAsset, %{asset_id: id})
+    assert Repo.all(Assets.library_due_query()) == []
+  end
+
+  test "spec-03 §5.2 with corruption checks off, no library file is read again or counted late",
+       %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    years_on = DateTime.add(DateTime.utc_now(), 730, :day)
+
+    assert placed.id in Enum.map(Assets.unverified(years_on), & &1.id)
+    assert Repo.all(Assets.library_due_query(years_on)) == []
+    assert Assets.overdue(years_on) == []
+
+    configure(Assets, library_corruption_checks: true)
+    assert [%Asset{}] = Repo.all(Assets.library_due_query(years_on))
+    assert [%{asset_id: id}] = Assets.overdue(years_on)
+    assert id == placed.id
   end
 
   test "a library recording is played through only in the reading hours", %{music: music} do
@@ -307,19 +360,102 @@ defmodule Pluteus.Library.FingerprintTest do
              Repo.all(from a in Acquisition, order_by: a.id, select: a.root)
   end
 
-  test "a scan returns behind waiting work while files are left, and ends when none is",
+  test "spec-04 §4.8 what one walk listed is adopted behind waiting work until none is left",
        %{music: music} do
     configure(Ingest, settle_seconds: 0)
     filed!(music, "An Artist/An Album/01.flac", media!(:flac))
 
-    assert {:snooze, _soon} = perform_job(AdoptFromLibrary, %{})
+    assert :ok = perform_job(AdoptFromLibrary, %{})
+    assert_enqueued(worker: AdoptSighted)
 
     configure(Library, adopt_budget_seconds: 0)
-    assert {:snooze, 1} = perform_job(AdoptFromLibrary, %{})
+    assert {:snooze, 1} = perform_job(AdoptSighted, %{})
 
     configure(Library, adopt_budget_seconds: 60)
-    assert :ok = perform_job(AdoptFromLibrary, %{})
+    assert :ok = perform_job(AdoptSighted, %{})
     assert Repo.exists?(from a in Acquisition, where: a.root == "music")
+  end
+
+  test "a listed file waits until it has settled", %{music: music} do
+    filed!(music, "An Artist/An Album/01.flac", media!(:flac))
+    pass_at!(0)
+
+    assert sighted_at!(@settle - 1) == :settling
+    refute Repo.exists?(Acquisition)
+    assert sighted_at!(@settle) == :done
+    assert Repo.exists?(from a in Acquisition, where: a.root == "music")
+  end
+
+  test "a listed file that has changed or gone is left to the walk", %{music: music} do
+    changed = filed!(music, "An Artist/An Album/01.flac", media!(:flac))
+    gone = filed!(music, "An Artist/An Album/02.flac", media!(:flac))
+    pass_at!(0)
+
+    File.write!(changed, media!(:flac) <> "more")
+    File.rm!(gone)
+
+    assert sighted_at!(@settle) == :done
+    refute Repo.exists?(Acquisition)
+
+    pass_at!(@settle)
+    assert sighted_at!(2 * @settle) == :done
+    assert ["An Artist/An Album/01.flac"] = Repo.all(from a in Acquisition, select: a.inbox_path)
+  end
+
+  test "a listed file that cannot be read is left to the walk, with a finding", %{music: music} do
+    path = filed!(music, "An Artist/An Album/01.flac", media!(:flac))
+    pass_at!(0)
+    File.rm!(path)
+    File.rmdir!(Path.dirname(path))
+    File.write!(Path.dirname(path), "")
+
+    assert sighted_at!(@settle) == :done
+    refute Repo.exists?(Acquisition)
+
+    assert [%{kind: "library_file_unreadable"}] =
+             Repo.all(from f in Finding, where: is_nil(f.cleared_at))
+  end
+
+  test "spec-04 §4.9 a listed file that could be one that moved is left to the walk",
+       %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+
+    File.rename!(
+      Path.join(music.path, "An Artist/An Album/01.flac"),
+      Path.join(music.path, "An Artist/An Album/01 - A Song.flac")
+    )
+
+    assert %{"music" => %{walk_again: :once_settled}} = pass_at!(@settle * 2)
+    assert sighted_at!(@settle * 3) == :done
+    assert Repo.aggregate(Acquisition, :count) == 1
+
+    assert %{"music" => %{walk_again: :now}} = pass_at!(@settle * 3, budget_seconds: 0)
+
+    assert %{"music" => %{walk_again: :not_needed, files: [{_, {:moved, _}}]}} =
+             pass_at!(@settle * 3)
+
+    assert Repo.reload!(placed).inbox_path == "An Artist/An Album/01 - A Song.flac"
+  end
+
+  test "spec-04 §4.9 a listed change at a recorded path is left to the walk", %{music: music} do
+    placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    filed!(music, "An Artist/An Album/01.flac", a_large_track() <> "more")
+
+    assert %{"music" => %{walk_again: :once_settled}} = pass_at!(@settle * 2)
+    assert sighted_at!(@settle * 3) == :done
+    assert Repo.aggregate(Acquisition, :count) == 1
+  end
+
+  @tag :no_actor
+  test "a file is read for its check outside any transaction", %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+
+    queries = queries_during(fn -> :ok = perform_job(VerifyAsset, %{asset_id: placed.id}) end)
+    acquisition_read = Enum.find_index(queries, &(&1 =~ ~r/\ASELECT.*FROM "acquisitions"/s))
+    attributed = Enum.find_index(queries, &(&1 =~ "set_config"))
+
+    assert acquisition_read < attributed
+    assert [%{outcome: :verified}] = Assets.verifications_of(placed.id)
   end
 
   test "a sample changes with the start, the middle and the end of a file", %{music: music} do

@@ -23,11 +23,15 @@ defmodule Pluteus.Ingest do
   @spec inbox() :: Path.t()
   def inbox, do: config(:inbox)
 
+  @doc "How long a file goes unchanged before it is taken."
+  @spec settle_seconds() :: non_neg_integer()
+  def settle_seconds, do: config(:settle_seconds)
+
   @doc "One pass of the acquire stage over an inbox."
   @spec acquire(Path.t(), keyword()) :: map()
   def acquire(inbox, opts \\ []) do
     now = Keyword.get(opts, :now, DateTime.utc_now())
-    settle = Keyword.get_lazy(opts, :settle_seconds, fn -> config(:settle_seconds) end)
+    settle = Keyword.get_lazy(opts, :settle_seconds, &settle_seconds/0)
 
     recovered = Enum.map(in_progress(), &recover(&1, inbox, now))
     %{candidates: candidates, held_back: held_back} = walk(inbox)

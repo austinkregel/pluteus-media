@@ -4,6 +4,7 @@ defmodule Pluteus.Operations do
   import Ecto.Query, only: [from: 2]
 
   alias Oban.Cron.Expression
+  alias Pluteus.Assets
   alias Pluteus.Corpus
   alias Pluteus.Corpus.Snapshot
   alias Pluteus.Ingest
@@ -27,8 +28,7 @@ defmodule Pluteus.Operations do
     [:oban, :job, :exception],
     [:oban, :engine, :insert_job, :stop],
     [:oban, :engine, :insert_all_jobs, :stop],
-    [:oban, :engine, :cancel_all_jobs, :stop],
-    [:oban, :engine, :rescue_jobs, :stop]
+    [:oban, :engine, :cancel_all_jobs, :stop]
   ]
 
   @type pass :: %{
@@ -43,7 +43,7 @@ defmodule Pluteus.Operations do
           last_failure: %{at: DateTime.t(), error: String.t(), state: String.t()} | nil
         }
 
-  @doc "Relays each job being inserted, started, finished, failed, cancelled or rescued to `subscribe/0`'s callers."
+  @doc "Relays each job being inserted, started, finished, failed or cancelled to `subscribe/0`'s callers."
   @spec relay_job_events() :: :ok
   def relay_job_events,
     do: :ok = :telemetry.attach_many(@topic, @job_events, &__MODULE__.job_event/4, nil)
@@ -92,7 +92,10 @@ defmodule Pluteus.Operations do
         name: root.name,
         path: root.path,
         mounted?: Library.mounted?(root),
-        verification_days: div(root.verification_interval_seconds, 86_400),
+        corruption_check_days:
+          if(Assets.library_corruption_checks?(),
+            do: div(root.verification_interval_seconds, 86_400)
+          ),
         states: counts |> Map.get(root.name, []) |> Map.new(),
         missing: Map.get(missing, root.name, 0)
       }

@@ -161,6 +161,8 @@ defmodule PluteusWeb.EntityLive do
      |> assign(deciding: %{}, cards: %{}, decided: nil)
      |> assign(order: :oldest, naming: false, named: nil, writing: false)
      |> assign(:members, members)
+     |> assign(:extras, extras(res, socket.assigns.principal_id, profile))
+     |> assign(:extra_of, extra_of(res, profile))
      |> assign(:members_word, members_word(res))
      |> assign(:member_word, member_word(res))
      |> assign(:carry_on, carry_on)
@@ -174,12 +176,12 @@ defmodule PluteusWeb.EntityLive do
   end
 
   defp pictured(socket) do
-    %{agent_page: page, members: members} = socket.assigns
+    %{agent_page: page, members: members, extras: extras} = socket.assigns
 
     holdings =
       if page, do: for(%{holdings: held} <- page.groups, h <- held, do: {h.id, h.cover}), else: []
 
-    moving = for %{held?: true, manifestation_id: id} <- members, do: {id, id}
+    moving = for %{held?: true, manifestation_id: id} <- members ++ extras, do: {id, id}
 
     socket
     |> assign(:holding_pictures, Pictures.of(holdings, "image-320"))
@@ -596,6 +598,18 @@ defmodule PluteusWeb.EntityLive do
 
   defp members(_another_kind, _principal_id, _profile), do: []
 
+  defp extras(%Res{kind: :work, id: id}, principal_id, profile),
+    do: Serials.extras(id, principal_id, profile)
+
+  defp extras(_another_kind, _principal_id, _profile), do: []
+
+  defp extra_of(%Res{kind: :work, id: id}, profile) do
+    if main = Serials.extra_of(id),
+      do: %{id: main, name: name(Representation.of(Repo.get!(Res, main), profile))}
+  end
+
+  defp extra_of(_another_kind, _profile), do: nil
+
   defp members_word(res) do
     case category(res) do
       nil -> nil
@@ -960,6 +974,15 @@ defmodule PluteusWeb.EntityLive do
               {name(@representation)}
             </h1>
 
+            <.link
+              :if={@extra_of}
+              id="entity-extra-of"
+              navigate={~p"/works/#{@extra_of.id}"}
+              class="inline-flex min-h-control-height items-center gap-1 self-start text-body-sm underline"
+            >
+              Extra of <span dir="auto">{@extra_of.name}</span>
+            </.link>
+
             <p
               :if={@members != []}
               id="entity-said"
@@ -1165,10 +1188,18 @@ defmodule PluteusWeb.EntityLive do
         />
 
         <.band
-          :for={{band, heading} <- [{5, "Structure"}, {6, "Connections"}]}
-          id={"entity-band-#{band}"}
-          heading={heading}
-          rows={in_band(@representation, band)}
+          id="entity-band-5"
+          heading="Structure"
+          rows={in_band(@representation, 5)}
+          addresses={@addresses}
+        />
+
+        <Members.extras extras={@extras} pictures={@member_pictures} />
+
+        <.band
+          id="entity-band-6"
+          heading="Connections"
+          rows={in_band(@representation, 6)}
           addresses={@addresses}
         />
 

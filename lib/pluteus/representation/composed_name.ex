@@ -23,6 +23,7 @@ defmodule Pluteus.Representation.ComposedName do
     "television_episode" => "Episode",
     "home_video" => "Home video",
     "music_video" => "Music video",
+    "extra" => "Extra",
     "photograph" => "Photograph",
     "scan" => "Scan",
     "document" => "Document",

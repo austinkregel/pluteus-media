@@ -34,6 +34,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.ReleaseKey
   alias Pluteus.Ingest.SerialKey
+  alias Pluteus.Ingest.Sidecar
   alias Pluteus.Ingest.Streams
   alias Pluteus.Ingest.TimeSpanKey
   alias Pluteus.Library
@@ -202,6 +203,7 @@ defmodule Pluteus.Ingest.Place do
       end)
 
     link_companions(acquisition.root, acquisition.inbox_directory)
+    link_extras(acquisition.root, acquisition.inbox_directory)
     outcome
   end
 
@@ -536,7 +538,7 @@ defmodule Pluteus.Ingest.Place do
     tags = embedded_tags(acquisition)
     filed = filed_as(acquisition)
 
-    case Streams.first(tags, rule.named_by) || filed[:serial_name] do
+    case Streams.first(tags, rule.named_by) || show_above(acquisition) || filed[:serial_name] do
       nil ->
         nil
 
@@ -554,6 +556,13 @@ defmodule Pluteus.Ingest.Place do
         end
     end
   end
+
+  defp show_above(%Acquisition{root: nil}), do: nil
+
+  defp show_above(%Acquisition{media_class: :video} = acquisition),
+    do: Sidecar.show_above(Library.root!(acquisition.root), acquisition.inbox_path)
+
+  defp show_above(%Acquisition{}), do: nil
 
   defp arranged(rule, tags) do
     within = Streams.number(tags, rule.numbered_by)
@@ -1619,13 +1628,11 @@ defmodule Pluteus.Ingest.Place do
 
   @numbered_by_name "numbered_only_by_file_name"
 
-  @file_name_marker ~r/(?<![[:alnum:]])s(?<season>\d{1,3})[ ._-]?e(?<episode>\d{1,4})(?!\d)/i
-
   defp offer_file_name_number(acquisition, %{position: nil}) do
     offer_number(
       acquisition,
       Registry.serial_of(category_of(acquisition)),
-      Regex.named_captures(@file_name_marker, Path.basename(acquisition.inbox_path))
+      Registry.file_name_number(Path.basename(acquisition.inbox_path))
     )
   end
 
@@ -1870,6 +1877,105 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
+  @extra_of_several "extra_of_several"
+
+  @doc "The association refinement linking an extra to its film or series."
+  @spec extra_link() :: String.t()
+  def extra_link, do: Refinements.name!("extra-of")
+
+  @doc "Links every placed extra a directory's files bear on to its film or series."
+  @spec link_extras(String.t() | nil, String.t()) :: :ok
+  def link_extras(root, directory) do
+    root
+    |> unlinked_extras(directory)
+    |> Enum.group_by(&Map.get(filed_as(&1), :extra_of, []))
+    |> Enum.each(fn {directories, extras} ->
+      belongs_to = extra_belongs_to(root, directories)
+      Actor.as(Principals.system!().id, fn -> Enum.each(extras, &link_extra(&1, belongs_to)) end)
+    end)
+  end
+
+  @doc "Links every placed extra of a library root whose film or series is known by now."
+  @spec link_waiting_extras(String.t()) :: :ok
+  def link_waiting_extras(root) do
+    waiting =
+      root
+      |> every_unlinked_extra()
+      |> Repo.all()
+      |> Enum.group_by(&Map.get(filed_as(&1), :extra_of, []))
+
+    for {directories, extras} <- waiting,
+        {:ok, _object} = belongs_to <- [extra_belongs_to(root, directories)] do
+      Actor.as(Principals.system!().id, fn -> Enum.each(extras, &link_extra(&1, belongs_to)) end)
+    end
+
+    :ok
+  end
+
+  defp link_extra(_extra, :none), do: :ok
+
+  defp link_extra(extra, {:ambiguous, several}),
+    do: record_finding_once(extra, @extra_of_several, %{releases: several})
+
+  defp link_extra(extra, {:ok, object}) do
+    {:ok, _} = Catalog.associate(manifestation_of(extra), object, extra_link(), :automatic)
+    clear_findings(extra, @extra_of_several)
+  end
+
+  defp unlinked_extras(root, directory) do
+    outermost = directory |> Path.split() |> hd()
+
+    from(a in every_unlinked_extra(root),
+      where: fragment("split_part(?, '/', 1)", a.inbox_directory) == ^outermost
+    )
+    |> Repo.all()
+  end
+
+  defp every_unlinked_extra(root) do
+    from(a in Acquisition,
+      join: d in DigitalItem,
+      on: d.id == a.digital_item_id,
+      left_join: l in Association,
+      on: l.subject_id == d.manifestation_id and l.refinement == ^extra_link(),
+      where: a.state == :placed and a.category == ^Registry.extra_category(),
+      where: is_nil(l.subject_id),
+      where: is_nil(a.inbox_released_at) or is_nil(a.root),
+      order_by: a.id
+    )
+    |> in_root(root)
+  end
+
+  defp extra_belongs_to(_root, []), do: :none
+
+  defp extra_belongs_to(root, [directory | wider]) do
+    main = main_videos(root, directory)
+
+    cond do
+      Enum.any?(main, &(&1.state != :placed)) -> :none
+      main == [] -> extra_belongs_to(root, wider)
+      true -> describes_release(main)
+    end
+  end
+
+  defp main_videos(root, directory) do
+    from(a in Acquisition,
+      left_join: f in Finding,
+      on: f.acquisition_id == a.id and is_nil(f.cleared_at) and a.state != :placed,
+      left_join: d in DigitalItem,
+      on: d.id == a.digital_item_id,
+      where: is_nil(f.id) and (a.state != :placed or not is_nil(d.id)),
+      where: a.media_class == :video and a.category != ^Registry.extra_category(),
+      where: a.state in [:identified, :placed],
+      where:
+        a.inbox_directory == ^directory or
+          fragment("starts_with(?, ?)", a.inbox_directory, ^(directory <> "/")),
+      where: is_nil(a.inbox_released_at) or is_nil(a.root),
+      order_by: a.id
+    )
+    |> in_root(root)
+    |> Repo.all()
+  end
+
   defp unplaced_in?(root, directory) do
     from(a in Acquisition,
       left_join: f in Finding,
@@ -1976,7 +2082,9 @@ defmodule Pluteus.Ingest.Place do
   defp category_of(%Acquisition{category: category}) when is_binary(category), do: category
 
   defp filed_as(%Acquisition{} = acquisition),
-    do: Registry.path_evidence(acquisition.inbox_path, acquisition.media_class) || %{}
+    do:
+      Registry.path_evidence(acquisition.root, acquisition.inbox_path, acquisition.media_class) ||
+        %{}
 
   @doc "The tags a holding carries, where the file's own container wins over its documents."
   @spec embedded_tags(Acquisition.t()) :: map()

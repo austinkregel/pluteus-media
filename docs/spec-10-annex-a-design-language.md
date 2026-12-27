@@ -278,7 +278,7 @@ class per holding, and spec-04 §6.3's finer category — which bytes cannot dec
 
 | Class | OKLCH | sRGB | Hue family | Covers |
 | --- | --- | --- | --- | --- |
-| video | `oklch(0.72 0.146 275)` | `#8b9bff` | indigo | film, television episode, home video, music video |
+| video | `oklch(0.72 0.146 275)` | `#8b9bff` | indigo | film, television episode, home video, music video, extra |
 | audio | `oklch(0.72 0.150 75)` | `#da950b` | amber | music recording, audiobook, podcast episode |
 | software | `oklch(0.72 0.170 138)` | `#6abd4b` | green | video game |
 | image | `oklch(0.72 0.126 185)` | `#08beaf` | teal | photograph, scan |
@@ -888,6 +888,7 @@ A.2.6 makes the glyph the carrier of category. One glyph per value of spec-04
 | television episode | video | a screen on a stand | `tv` |
 | home video | video | a camcorder: a body and a lens wedge | `video-camera` |
 | music video | video | a screen with no stand, and a disk with its centre hole at its middle | drawn |
+| extra | video | a clapperboard: a slate with its clapper raised | drawn |
 | music recording | audio | a disk: a centre hole and one groove | drawn |
 | audiobook | audio | an open book with one sound arc rising clear of its outer edge | drawn |
 | podcast episode | audio | a microphone: a capsule on a stem, on a base | `microphone` |
@@ -946,13 +947,14 @@ need a colour: it takes its class's, and A.2.6 gives every class one.
 
 ### A.8.7 The drawn inventory
 
-Sixteen glyphs are drawn because nothing in the base set's 324 serves them. Each
+Seventeen glyphs are drawn because nothing in the base set's 324 serves them. Each
 carries all three grids.
 
 | Glyph | Why the base set does not serve it |
 | --- | --- |
 | music recording | `musical-note` is a notated pitch |
 | music video | `tv` is the television episode; nothing in the set shows music on a screen |
+| extra | no clapperboard; `film` is the film, and `square-2-stack` marks two things as the same |
 | audiobook | `book-open` is the ebook; nothing in the set is a book that is heard |
 | comic issue | no panelled page; `squares-2x2` is a grid control and `rectangle-stack` a stack of cards |
 | video game | no gamepad; `puzzle-piece` means an extension and `cpu-chip` means hardware |

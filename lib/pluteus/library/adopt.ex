@@ -11,6 +11,7 @@ defmodule Pluteus.Library.Adopt do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Identify
+  alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Library
   alias Pluteus.Library.Root
@@ -25,16 +26,6 @@ defmodule Pluteus.Library.Adopt do
   @doc "One pass over every configured root, reporting what it did with each file."
   @spec pass(keyword()) :: %{String.t() => map()}
   def pass(opts \\ []) do
-    settle =
-      Keyword.get_lazy(opts, :settle_seconds, fn ->
-        :pluteus |> Application.fetch_env!(Ingest) |> Keyword.fetch!(:settle_seconds)
-      end)
-
-    budget =
-      Keyword.get_lazy(opts, :budget_seconds, fn ->
-        :pluteus |> Application.fetch_env!(Library) |> Keyword.fetch!(:adopt_budget_seconds)
-      end)
-
     {mounted, unmounted} = Enum.split_with(Library.roots(), &Library.mounted?/1)
     names = Enum.map(mounted, & &1.name)
     walks = Map.new(mounted, &{&1.name, Ingest.walk(&1.path)})
@@ -46,11 +37,12 @@ defmodule Pluteus.Library.Adopt do
 
     pass = %{
       now: Keyword.get(opts, :now, DateTime.utc_now()),
-      settle: settle,
-      deadline: System.monotonic_time(:second) + budget,
+      settle: settle(opts),
+      deadline: deadline(opts),
       recorded: recorded(names),
       sightings: sightings(names),
       seen: [],
+      ready: MapSet.new(),
       first_seen: MapSet.new(),
       outcomes: %{},
       unrecorded: [],
@@ -66,16 +58,87 @@ defmodule Pluteus.Library.Adopt do
       |> recorded_at_no_path(found)
       |> settle_unrecorded()
       |> record_seen()
+      |> record_ready(names)
       |> measure_possible_moves()
       |> adopt_the_rest()
 
     gone_now =
       if pass.every_one_measured, do: Enum.map(pass.gone, &{&1, gone(&1, pass.now)}), else: []
 
+    if pass.every_one_measured, do: Enum.each(names, &Place.link_waiting_extras/1)
+
     walked = Map.new(mounted, &{&1.name, report(&1, found, walks, pass, gone_now)})
 
     Enum.each(unmounted, &Library.ensure_mounted!/1)
     walked
+  end
+
+  @doc "One round over the settled files the last walk left ready to adopt, and whether any are left."
+  @spec sighted(keyword()) :: :more | :settling | :done
+  def sighted(opts \\ []) do
+    now = Keyword.get(opts, :now, DateTime.utc_now())
+    settled_by = DateTime.add(now, -settle(opts), :second)
+    mounted = Enum.filter(Library.roots(), &Library.mounted?/1)
+    roots = Map.new(mounted, &{&1.name, &1})
+
+    ready =
+      from s in Sighting,
+        where: s.ready and s.root in ^Map.keys(roots),
+        order_by: [s.root, s.path]
+
+    settled = from s in ready, where: s.seen_at <= ^settled_by
+
+    settled
+    |> Repo.all()
+    |> Enum.map(&{Map.fetch!(roots, &1.root), &1.path, Map.take(&1, [:size, :mtime])})
+    |> adopted_in_turns(deadline(opts), &adopt_as_sighted/3)
+    |> Enum.each(&left_to_the_walk/1)
+
+    Enum.each(mounted, &Library.ensure_mounted!/1)
+
+    cond do
+      Repo.exists?(settled) -> :more
+      Repo.exists?(ready) -> :settling
+      true -> :done
+    end
+  end
+
+  defp adopt_as_sighted(root, relative, %{size: size, mtime: mtime} = sighted) do
+    case File.lstat(Path.join(root.path, relative), time: :posix) do
+      {:ok, %File.Stat{type: :regular, size: ^size, mtime: ^mtime}} ->
+        adopt(root, relative, sighted)
+
+      {:ok, _changed} ->
+        :unsettled
+
+      {:error, :enoent} ->
+        :absent
+
+      {:error, reason} ->
+        unreadable(Storage.library_location(root.name, relative), reason)
+    end
+  end
+
+  defp left_to_the_walk({root, relative, outcome})
+       when outcome in [:unsettled, :absent, :unreadable] do
+    Repo.update_all(
+      from(s in Sighting, where: s.root == ^root.name and s.path == ^relative),
+      set: [ready: false]
+    )
+  end
+
+  defp left_to_the_walk({_root, _relative, :deferred}), do: :ok
+  defp left_to_the_walk({_root, _relative, {:adopted, _examined}}), do: :ok
+
+  defp settle(opts), do: Keyword.get_lazy(opts, :settle_seconds, &Ingest.settle_seconds/0)
+
+  defp deadline(opts) do
+    budget =
+      Keyword.get_lazy(opts, :budget_seconds, fn ->
+        :pluteus |> Application.fetch_env!(Library) |> Keyword.fetch!(:adopt_budget_seconds)
+      end)
+
+    System.monotonic_time(:second) + budget
   end
 
   defp at_recorded_paths(pass, found), do: Enum.reduce(found, pass, &at_recorded_path/2)
@@ -189,22 +252,27 @@ defmodule Pluteus.Library.Adopt do
 
   defp adopt_the_rest(%{settled: settled, deadline: deadline} = pass) do
     settled
-    |> in_turns()
-    |> Task.async_stream(&adopt_before(&1, deadline),
-      max_concurrency: at_once(),
-      timeout: :infinity
-    )
-    |> Enum.reduce(pass, fn
-      {:ok, {:done, {root, relative, outcome}}}, pass ->
-        put_outcome(pass, root, relative, outcome)
-
-      {:ok, {:raised, error, stacktrace}}, _pass ->
-        reraise error, stacktrace
+    |> adopted_in_turns(deadline, &adopt/3)
+    |> Enum.reduce(pass, fn {root, relative, outcome}, pass ->
+      put_outcome(pass, root, relative, outcome)
     end)
   end
 
-  defp adopt_before({root, relative, stat}, deadline) do
-    outcome = if over?(deadline), do: :deferred, else: adopt(root, relative, stat)
+  defp adopted_in_turns(files, deadline, adopt) do
+    files
+    |> in_turns()
+    |> Task.async_stream(&adopt_before(&1, deadline, adopt),
+      max_concurrency: at_once(),
+      timeout: :infinity
+    )
+    |> Enum.map(fn
+      {:ok, {:done, adopted}} -> adopted
+      {:ok, {:raised, error, stacktrace}} -> reraise error, stacktrace
+    end)
+  end
+
+  defp adopt_before({root, relative, stat}, deadline, adopt) do
+    outcome = if over?(deadline), do: :deferred, else: adopt.(root, relative, stat)
     {:done, {root, relative, outcome}}
   rescue
     error -> {:raised, error, __STACKTRACE__}
@@ -237,9 +305,24 @@ defmodule Pluteus.Library.Adopt do
     %{
       files: files,
       first_seen: Enum.count(pass.first_seen, fn {root, _relative} -> root == name end),
+      walk_again: walk_again(name, pass),
       held_back: Map.fetch!(walks, name).held_back,
       gone: for({%Acquisition{root: ^name} = a, outcome} <- gone_now, do: {a.inbox_path, outcome})
     }
+  end
+
+  defp walk_again(name, pass) do
+    left =
+      for {{^name, _relative} = file, outcome} <- pass.outcomes,
+          outcome in [:deferred, :unsettled],
+          not MapSet.member?(pass.ready, file),
+          do: {file, outcome}
+
+    cond do
+      Enum.any?(left, fn {_file, outcome} -> outcome == :deferred end) -> :now
+      Enum.any?(left, fn {file, _outcome} -> file in pass.first_seen end) -> :once_settled
+      true -> :not_needed
+    end
   end
 
   defp over?(deadline), do: System.monotonic_time(:second) >= deadline
@@ -355,6 +438,32 @@ defmodule Pluteus.Library.Adopt do
     )
 
     pass
+  end
+
+  defp record_ready(pass, names) do
+    gone = gone_sizes(pass)
+
+    ready =
+      for {root, relative, stat} <- pass.unrecorded,
+          stat.size not in gone,
+          do: {root.name, relative}
+
+    paths = Enum.group_by(ready, &elem(&1, 0), &elem(&1, 1))
+
+    for name <- names do
+      Repo.update_all(
+        from(s in Sighting,
+          where: s.root == ^name,
+          where:
+            s.ready !=
+              fragment("(? IN (SELECT unnest(?::text[])))", s.path, ^Map.get(paths, name, [])),
+          update: [set: [ready: not s.ready]]
+        ),
+        []
+      )
+    end
+
+    %{pass | ready: MapSet.new(ready)}
   end
 
   defp adopt(root, relative, stat) do

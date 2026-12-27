@@ -57,6 +57,17 @@ defmodule Pluteus.Ingest.Sidecar do
         do: %{fields: read.fields, member: member}
   end
 
+  @doc "The show the nearest match file above a file names, or nil."
+  @spec show_above(lying_in(), String.t()) :: String.t() | nil
+  def show_above(lying_in, relative) do
+    lying_in
+    |> documents(relative)
+    |> Enum.sort_by(&depth/1, :desc)
+    |> Enum.find_value(fn {_directory, name, at} ->
+      if Registry.members_named_by(name), do: Plexmatch.read(leading(at)).fields["title"]
+    end)
+  end
+
   defp base(%Library.Root{path: path}), do: path
   defp base(inbox) when is_binary(inbox), do: inbox
 
@@ -199,7 +210,57 @@ defmodule Pluteus.Ingest.Sidecar do
       |> entries()
       |> Enum.filter(&(File.regular?(Path.join(at, &1)) and not companion?(at, &1)))
 
-    1 == lying |> Enum.concat(taken_media(lying_in, directory)) |> Enum.uniq() |> length()
+    1 ==
+      lying
+      |> Enum.concat(taken_media(lying_in, directory))
+      |> Enum.uniq()
+      |> without_notes()
+      |> length()
+  end
+
+  defp without_notes(names) do
+    if Enum.any?(names, &Registry.video_name?/1),
+      do: Enum.reject(names, &Registry.note_name?/1),
+      else: names
+  end
+
+  @doc "Whether a video lies in a file's directory, or below it where that is not the inbox's or the root's own."
+  @spec with_a_video?(lying_in(), String.t()) :: boolean()
+  def with_a_video?(lying_in, relative) do
+    directory = Path.dirname(relative)
+
+    video_in?(Path.join(base(lying_in), directory), directory != ".") or
+      video_taken?(lying_in, directory)
+  end
+
+  defp video_in?(at, below?) do
+    names = entries(at)
+
+    Enum.any?(names, &(Registry.video_name?(&1) and File.regular?(Path.join(at, &1)))) or
+      (below? and
+         Enum.any?(names, &(directory?(Path.join(at, &1)) and video_in?(Path.join(at, &1), true))))
+  end
+
+  defp directory?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
+
+  defp video_taken?(%Library.Root{}, _directory), do: false
+
+  defp video_taken?(inbox, directory) when is_binary(inbox) do
+    taken =
+      from a in Acquisition,
+        where: is_nil(a.root) and a.media_class == :video,
+        where: not is_nil(a.inbox_released_at) and a.state != :vanished
+
+    Repo.exists?(
+      if directory == ".",
+        do: from(a in taken, where: a.inbox_directory == "."),
+        else:
+          from(a in taken,
+            where:
+              a.inbox_directory == ^directory or
+                fragment("starts_with(?, ?)", a.inbox_directory, ^(directory <> "/"))
+          )
+    )
   end
 
   defp companion?(at, name),

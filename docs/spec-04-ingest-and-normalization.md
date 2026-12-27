@@ -243,6 +243,12 @@ is not markup at all. A pattern that names root elements is matched against the
 file's first bytes, so an XML file whose root the registry does not name is no
 companion but a document in its own right.
 
+A plain text file says by neither its name nor its bytes whether it is a letter or
+the notes a film was released with. Where it lies says it: one whose directory
+holds a video, or has one anywhere below it, is a description. The inbox's and a
+root's own directory hold everything, so only a video lying in that directory
+itself counts there. A web shortcut is a description wherever it lies.
+
 A companion is acquired as a holding of its own, whose category is its companion
 kind — cover art, lyrics, subtitles, cue sheet, playlist, log, description,
 metadata — which is what §6.3 decides for it and the one category that needs no
@@ -344,8 +350,12 @@ found and played before every byte of it has been read. The digest is taken at t
 asset's first verification (spec-03 §5.3).
 
 A pass takes a file from each root in turn, so no root waits for another to be
-finished. A pass that reaches its budget with files left is followed by another,
-behind whatever identification and placement is already waiting.
+finished. It adopts until its budget is spent. The files it listed and did not
+reach are adopted in rounds of the same budget, each behind whatever
+identification and placement is already waiting, and no round walks a root. A
+round adopts a file only where it has settled and still has the size and
+modification time the walk listed. One that does not, one that cannot be read, and
+one that could be an asset moved (§4.9) are left for a walk to decide.
 
 **A file is placed only where the deployment can say what it is**, as in §4.3.
 Where identification fails or no evidence decides a category, the record says it
@@ -473,6 +483,10 @@ regenerates them from the asset.
 a damaged frame or a malformed tag and says so. The file is taken as read, and
 the complaint is logged with the file's name. Only a probe that fails makes a
 file undecodable (§9).
+
+**A text file has no streams.** A probe draws a text file's characters as pictures and
+answers with a video of them. Which readers do so is a registry (spec-01 §17), and
+what one of them answers is not taken as a stream.
 
 **A stream's tags describe the stream, not the holding.** A container that
 carries several tracks gives each a title and a language of its own, and a
@@ -689,6 +703,21 @@ nothing else. The evidence, nearest first:
 The nearer statement wins: a recording tagged as a podcast sitting under the
 television directory is still a podcast. Of the directories a path names, the one
 nearest the file decides: films kept in a show's directory are films.
+
+A library root's name (§4.7) is the outermost directory of every path in it, a hyphen
+or an underscore in it read as a space: a video in the root named `movies` is a film,
+and one in the root named `live-action` is an episode of the series its first
+directory names. Where a match file above an episode names the show and not the
+episode, that name is the series'.
+
+Three things a path files under films or television are not what the directory says:
+
+- A sample, by the name of its directory or of its file, is decided by nothing.
+- A file among films whose name carries a season and an episode is decided by nothing.
+- A file in a directory of extras — `Featurettes`, `Deleted Scenes`, a name ending in
+  `Extras` — or whose name ends as a media manager marks one, `-trailer`, is an extra
+  (§6.5). A directory of extras that lies in no film's or series' directory decides
+  nothing.
 
 A path numbers nothing. An episode nothing beside it numbers joins its series without a
 place. Where its file name carries a season and an episode as a media manager writes
@@ -925,6 +954,17 @@ streams and re-encode them, a layout one codec calls `5.1(side)` another calls
 afterwards. Nor does the default flag enter into it, since a muxer sets it
 freely.
 
+**An extra is a work of its own**, and is linked to what it came with by an association
+refining LRM-R1, `extra-of`. A film's extra is linked to the film in the directory its
+own directory of extras lies in. A series' extra is linked to the series of the
+episodes there, or in the nearest directory above that holds any. It takes no position
+in the series. Where the directory holds more than one film or series, the extra is
+linked to none and a finding says so. The link is made whichever of the two is placed
+first, and once files moved within a library root leave one film or series there.
+
+An extra linked to something held is listed on that film's or series' page and in no
+browse listing. One linked to nothing is listed among the holdings, as an extra.
+
 ### 6.6 Photographs and home video
 
 One work, one expression, one manifestation, one digital item (Annex A §A.4,
@@ -1125,6 +1165,11 @@ again, only when:
 A retry that eventually succeeds leaves the record of its failed attempts in
 place.
 
+**Work is interrupted only when the process doing it has ended.** How long it has
+taken is not evidence of that: a long film takes longer to analyse than a short
+one. An interruption is recorded against the job as an error, and the job runs
+again where its attempts allow.
+
 **A finding that a file could not be decoded says what its bytes show.** A media
 reader refuses a download cut short, a web page saved under a track's name and a
 damaged file in the same words, and which of them a file is decides what a person
@@ -1135,6 +1180,12 @@ finished leaves, those that pad a tag at its head left out; and where its data s
 and stops. The bytes are read and never interpreted beyond their signature (§11) and
 the size such a tag states. A file is examined once, since the same bytes show the
 same thing on every pass.
+
+**A program is a finding of its own, and is never taken in.** A file is one where its
+bytes match a program's format and are not text, or where its name ends as a
+program's or a script's does. This is decided before a companion's name is believed.
+One under a name a film, a recording, a picture, a subtitle or a document has is a
+finding of another kind: the file is not what it says it is.
 
 ---
 
@@ -1305,6 +1356,16 @@ same thing on every pass.
     directory, and an album's title is read as the title of no file beside it. A
     document that speaks for a file and cannot be read is a finding naming it, and
     the file waits for it.
+56. A plain text file is never a video, whatever its length. One lying with a video is
+    a description and not a document, and does not stop a document beside the
+    video from speaking for it.
+57. A program is a finding and is not taken in, and one under a media file's name is a
+    finding that says so, a companion's name among them.
+58. A video in a library root is decided by the root's name where no directory nearer it
+    decides. A sample, and a numbered episode among films, are decided by nothing.
+59. An extra is placed as a work linked to its film or series, whichever is placed first,
+    and is no episode of the series. One beside several films is linked to none and is a
+    finding.
 
 ---
 

@@ -210,6 +210,30 @@ defmodule Pluteus.Library.AdoptTest do
     refute is_nil(cleared)
   end
 
+  test "§4.6 a note beside a video in a root is its description, and a program there is a finding",
+       %{music: music} do
+    note = String.duplicate("Thank you for downloading this release, and please seed it.\n", 200)
+
+    filed!(music, "A Show/Season 1/A Show - S01E01.mkv", media!(:film))
+    filed!(music, "A Show/Season 1/Downloaded from a site.txt", note)
+    filed!(music, "A Show/about the show.txt", note)
+    filed!(music, "A Show/Season 1/Remove-Dub.bat", "echo hello\r\n")
+    adopt_settled!()
+
+    adopted =
+      from(a in Acquisition, where: a.root == "music")
+      |> Repo.all()
+      |> Map.new(&{&1.inbox_path, &1})
+
+    for path <- ["A Show/Season 1/Downloaded from a site.txt", "A Show/about the show.txt"] do
+      assert %Acquisition{media_class: :companion, companion_kind: "description"} = adopted[path]
+    end
+
+    program = adopted["A Show/Season 1/Remove-Dub.bat"]
+    assert program.state == :stored
+    assert [%{kind: "program"}] = Ingest.findings_for_acquisition(program.id)
+  end
+
   test "a settled file reached after the budget is left for the next pass", %{music: music} do
     filed!(music, "An Artist/An Album/01.flac", media!(:flac, tags: %{"album" => "An Album"}))
 
@@ -689,6 +713,9 @@ defmodule Pluteus.Library.AdoptTest do
          %{music: music} do
       films = a_root!("films")
       configure([music, films])
+      checks = Application.fetch_env!(:pluteus, Assets)
+      on_exit(fn -> Application.put_env(:pluteus, Assets, checks) end)
+      Application.put_env(:pluteus, Assets, library_corruption_checks: true)
 
       {in_music, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
       {in_films, _item} = placed_track!(films, "An Artist/Another Album/01.flac", 2)

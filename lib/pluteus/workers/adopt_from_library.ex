@@ -1,5 +1,5 @@
 defmodule Pluteus.Workers.AdoptFromLibrary do
-  @moduledoc "Adoption over every configured library root, a pass at a time until none has a file waiting."
+  @moduledoc "A walk of every configured library root, repeated only for a file that another walk has to settle."
 
   use Oban.Worker,
     queue: :ingest,
@@ -8,22 +8,17 @@ defmodule Pluteus.Workers.AdoptFromLibrary do
 
   alias Pluteus.Ingest
   alias Pluteus.Library.Adopt
+  alias Pluteus.Workers.AdoptSighted
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    walked = Map.values(Adopt.pass())
+    {:ok, _job} = Oban.insert(AdoptSighted.new(%{}))
+    again = Enum.map(Adopt.pass(), fn {_root, walked} -> walked.walk_again end)
 
     cond do
-      Enum.any?(walked, &deferred?/1) -> {:snooze, 1}
-      Enum.any?(walked, &(&1.first_seen > 0)) -> {:snooze, max(settle_seconds(), 1)}
+      :now in again -> {:snooze, 1}
+      :once_settled in again -> {:snooze, max(Ingest.settle_seconds(), 1)}
       true -> :ok
     end
   end
-
-  defp deferred?(%{files: files}) do
-    Enum.any?(files, fn {_path, outcome} -> outcome in [:deferred, {:replaced, :deferred}] end)
-  end
-
-  defp settle_seconds,
-    do: :pluteus |> Application.fetch_env!(Ingest) |> Keyword.fetch!(:settle_seconds)
 end

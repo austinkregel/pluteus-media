@@ -4,6 +4,7 @@ defmodule PluteusWeb.SettingsLiveTest do
   use PluteusWeb.ConnCase, async: false
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
+  alias Pluteus.Assets
   alias Pluteus.Library
   alias Pluteus.Library.ReadingHours
   alias Pluteus.Operations
@@ -52,9 +53,28 @@ defmodule PluteusWeb.SettingsLiveTest do
 
     assert has_element?(live, "#settings-root-music", music.path)
     assert has_element?(live, "#settings-root-music-mounted", "Mounted")
-    assert has_element?(live, "#settings-root-music", "90 days")
     assert has_element?(live, "#settings-root-music", "Not fingerprinted")
     assert has_element?(live, "#settings-root-shows-mounted", "Not mounted")
+  end
+
+  test "each root says how often its files are checked for corruption, or that they are not",
+       %{conn: conn, configured: configured} do
+    Application.put_env(
+      :pluteus,
+      Library,
+      Keyword.put(configured, :roots, [a_root!("music", true)])
+    )
+
+    checks = Application.fetch_env!(:pluteus, Assets)
+    on_exit(fn -> Application.put_env(:pluteus, Assets, checks) end)
+
+    {:ok, live, _html} = live(conn, ~p"/settings")
+    assert live |> element("#settings-root-music") |> render() =~ ~r/Corruption checks.*Off/s
+
+    Application.put_env(:pluteus, Assets, library_corruption_checks: true)
+
+    {:ok, live, _html} = live(conn, ~p"/settings")
+    assert has_element?(live, "#settings-root-music", "Every 90 days")
   end
 
   test "the hours in which whole files are read are given with their offset from UTC",
