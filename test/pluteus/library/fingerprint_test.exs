@@ -41,7 +41,7 @@ defmodule Pluteus.Library.FingerprintTest do
   @padding 4 * 1_048_576
 
   setup do
-    for key <- [Library, Adopt, ReadingHours, Ingest] do
+    for key <- [Library, Adopt, ReadingHours, Ingest, Assets] do
       configured = Application.fetch_env!(:pluteus, key)
       on_exit(fn -> Application.put_env(:pluteus, key, configured) end)
     end
@@ -212,6 +212,7 @@ defmodule Pluteus.Library.FingerprintTest do
 
   test "spec-03 §5.2 a library file is queued for its check only in the reading hours",
        %{music: music} do
+    configure(Assets, library_corruption_checks: true)
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
 
     close_reading_hours()
@@ -231,6 +232,7 @@ defmodule Pluteus.Library.FingerprintTest do
     pass_at!(0)
     pass_at!(@settle)
     Place.place_due(inbox!())
+    configure(Assets, library_corruption_checks: true)
     configure(ReadingHours, verification_bytes: @padding + 1)
 
     :ok = perform_job(ScheduleVerification, %{})
@@ -238,6 +240,51 @@ defmodule Pluteus.Library.FingerprintTest do
 
     :ok = perform_job(ScheduleVerification, %{})
     assert [_only] = queued()
+  end
+
+  test "spec-03 §5.2 only files that could be identical are read whole for a digest",
+       %{music: music} do
+    bytes = media!(:flac) <> :crypto.strong_rand_bytes(@padding)
+    size = byte_size(bytes)
+    differs_at_its_end = binary_part(bytes, 0, size - 1) <> <<255 - :binary.last(bytes)>>
+
+    filed!(music, "An Artist/An Album/01.flac", bytes)
+    filed!(music, "An Artist/Another Album/01.flac", bytes)
+    filed!(music, "An Artist/A Third Album/01.flac", differs_at_its_end)
+    filed!(music, "An Artist/A Fourth Album/01.flac", bytes <> "longer")
+    pass_at!(0)
+    pass_at!(@settle)
+
+    assert [placed: 4] =
+             inbox!() |> Place.place_due() |> Enum.frequencies_by(&elem(&1, 1)) |> Map.to_list()
+
+    :ok = perform_job(ScheduleVerification, %{})
+
+    identical = ["An Artist/An Album/01.flac", "An Artist/Another Album/01.flac"]
+
+    due =
+      from a in Acquisition, where: a.inbox_path in ^identical, order_by: a.id, select: a.id
+
+    assert Enum.sort(queued()) == Repo.all(due)
+
+    for id <- queued(), do: :ok = perform_job(VerifyAsset, %{asset_id: id})
+    assert Repo.all(Assets.library_due_query()) == []
+  end
+
+  test "spec-03 §5.2 with corruption checks off, no library file is read again or counted late",
+       %{music: music} do
+    placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    years_on = DateTime.add(DateTime.utc_now(), 730, :day)
+
+    assert placed.id in Enum.map(Assets.unverified(years_on), & &1.id)
+    assert Repo.all(Assets.library_due_query(years_on)) == []
+    assert Assets.overdue(years_on) == []
+
+    configure(Assets, library_corruption_checks: true)
+    assert [%Asset{}] = Repo.all(Assets.library_due_query(years_on))
+    assert [%{asset_id: id}] = Assets.overdue(years_on)
+    assert id == placed.id
   end
 
   test "a library recording is played through only in the reading hours", %{music: music} do
