@@ -704,6 +704,21 @@ The nearer statement wins: a recording tagged as a podcast sitting under the
 television directory is still a podcast. Of the directories a path names, the one
 nearest the file decides: films kept in a show's directory are films.
 
+A library root's name (§4.7) is the outermost directory of every path in it, a hyphen
+or an underscore in it read as a space: a video in the root named `movies` is a film,
+and one in the root named `live-action` is an episode of the series its first
+directory names. Where a match file above an episode names the show and not the
+episode, that name is the series'.
+
+Three things a path files under films or television are not what the directory says:
+
+- A sample, by the name of its directory or of its file, is decided by nothing.
+- A file among films whose name carries a season and an episode is decided by nothing.
+- A file in a directory of extras — `Featurettes`, `Deleted Scenes`, a name ending in
+  `Extras` — or whose name ends as a media manager marks one, `-trailer`, is an extra
+  (§6.5). A directory of extras that lies in no film's or series' directory decides
+  nothing.
+
 A path numbers nothing. An episode nothing beside it numbers joins its series without a
 place. Where its file name carries a season and an episode as a media manager writes
 them, `S03E07`, placement records a finding offering that place, and a person numbers
@@ -938,6 +953,17 @@ streams and re-encode them, a layout one codec calls `5.1(side)` another calls
 `5.1` and PCM leaves unnamed, and the address must still name the same stream
 afterwards. Nor does the default flag enter into it, since a muxer sets it
 freely.
+
+**An extra is a work of its own**, and is linked to what it came with by an association
+refining LRM-R1, `extra-of`. A film's extra is linked to the film in the directory its
+own directory of extras lies in. A series' extra is linked to the series of the
+episodes there, or in the nearest directory above that holds any. It takes no position
+in the series. Where the directory holds more than one film or series, the extra is
+linked to none and a finding says so. The link is made whichever of the two is placed
+first, and once files moved within a library root leave one film or series there.
+
+An extra linked to something held is listed on that film's or series' page and in no
+browse listing. One linked to nothing is listed among the holdings, as an extra.
 
 ### 6.6 Photographs and home video
 
@@ -1335,6 +1361,11 @@ finding of another kind: the file is not what it says it is.
     video from speaking for it.
 57. A program is a finding and is not taken in, and one under a media file's name is a
     finding that says so, a companion's name among them.
+58. A video in a library root is decided by the root's name where no directory nearer it
+    decides. A sample, and a numbered episode among films, are decided by nothing.
+59. An extra is placed as a work linked to its film or series, whichever is placed first,
+    and is no episode of the series. One beside several films is linked to none and is a
+    finding.
 
 ---
 
