@@ -100,6 +100,38 @@ defmodule PluteusWeb.Members do
     """
   end
 
+  attr :extras, :list, required: true
+  attr :pictures, :map, required: true, doc: "each extra's key frame, by manifestation"
+
+  def extras(%{extras: []} = assigns), do: ~H""
+
+  def extras(assigns) do
+    ~H"""
+    <details
+      id="entity-extras"
+      class={[
+        "rounded-md bg-surface-raised",
+        "border-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      ]}
+    >
+      <summary class="flex min-h-control-height cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
+        <h2 id="entity-extras-heading" class="text-body-md font-semibold text-on-surface-strong">
+          Extras
+        </h2>
+        <span id="entity-extras-said" class="text-caption text-on-surface-muted">
+          {[length(@extras), lasted(lasting(@extras))] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")}
+        </span>
+      </summary>
+
+      <ul aria-labelledby="entity-extras-heading" class="divide-y divide-border-subtle">
+        <li :for={extra <- @extras}>
+          <.member member={extra} picture={@pictures[extra.manifestation_id]} />
+        </li>
+      </ul>
+    </details>
+    """
+  end
+
   @doc "The members grouped by season, each keyed by its season, by none, or nil where nothing is seasoned."
   @spec seasons([map()]) :: [{String.t() | nil, [map()]}]
   def seasons(members) do
