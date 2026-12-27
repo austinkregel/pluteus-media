@@ -5,8 +5,13 @@ defmodule Pluteus.Ingest.Category do
   alias Pluteus.Ingest.Sidecar
   alias Pluteus.Ingest.Streams
 
-  @typedoc "What examination decided: the category and the fields the documents around the file stated."
-  @type examined :: %{category: String.t() | nil, container_tags: %{String.t() => String.t()}}
+  @typedoc "What examination decided: the category, the fields the documents around the file stated, and the companion kind of a note."
+  @type examined :: %{
+          required(:category) => String.t() | nil,
+          required(:container_tags) => %{String.t() => String.t()},
+          optional(:media_class) => :companion,
+          optional(:companion_kind) => String.t()
+        }
 
   @doc "The category a file's evidence decides, with the fields that evidence carried."
   @spec decide(map(), Sidecar.lying_in(), String.t()) ::
@@ -15,8 +20,19 @@ defmodule Pluteus.Ingest.Category do
     do: %{category: Registry.companion_category(kind), container_tags: %{}}
 
   def decide(identified, lying_in, relative) do
-    with {:ok, beside} <- Sidecar.evidence(lying_in, relative),
-         do: weighed(identified, beside, relative)
+    if Registry.note_format?(identified.format) and Sidecar.with_a_video?(lying_in, relative) do
+      kind = Registry.note_kind()
+
+      %{
+        category: Registry.companion_category(kind),
+        media_class: :companion,
+        companion_kind: kind,
+        container_tags: %{}
+      }
+    else
+      with {:ok, beside} <- Sidecar.evidence(lying_in, relative),
+           do: weighed(identified, beside, relative)
+    end
   end
 
   defp weighed(%{media_class: class} = identified, beside, relative) do
