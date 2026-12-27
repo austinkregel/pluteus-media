@@ -48,6 +48,26 @@ with env when env != :test <- config_env(),
   config :pluteus, Pluteus.Library.ReadingHours, reading_hours
 end
 
+with env when env != :test <- config_env(),
+     stated when stated not in [nil, ""] <- System.get_env("LIBRARY_CORRUPTION_CHECKS") do
+  checked? =
+    case stated do
+      "on" ->
+        true
+
+      "off" ->
+        false
+
+      _malformed ->
+        raise """
+        environment variable LIBRARY_CORRUPTION_CHECKS is not on or off.
+        It was #{inspect(stated)}.
+        """
+    end
+
+  config :pluteus, Pluteus.Assets, library_corruption_checks: checked?
+end
+
 if config_env() != :test do
   stated = fn name ->
     case System.get_env(name) do
