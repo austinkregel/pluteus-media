@@ -10,6 +10,7 @@ defmodule Pluteus.Library.Sighting do
     field :size, :integer
     field :mtime, :integer
     field :seen_at, :utc_datetime_usec
+    field :ready, :boolean, default: false
   end
 
   @type t :: %__MODULE__{}
