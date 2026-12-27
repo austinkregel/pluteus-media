@@ -19,6 +19,7 @@ defmodule PluteusWeb.FindingsLive do
   alias Pluteus.Matching.Registry, as: Matching
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.StorageServices
   alias PluteusWeb.Chrome
   alias PluteusWeb.Deciding
   alias PluteusWeb.FindingFacts
@@ -309,6 +310,7 @@ defmodule PluteusWeb.FindingsLive do
         kind: kind,
         files: Enum.map(files, &Map.put(&1, :affected, Map.fetch!(held, &1.digital_item_id))),
         checking: Enum.count(ids, &MapSet.member?(checking, &1)),
+        unserved: MapSet.size(StorageServices.unserved(ids)),
         to_check: Enum.reject(ids, &MapSet.member?(checking, &1))
       }
     end
@@ -333,6 +335,7 @@ defmodule PluteusWeb.FindingsLive do
       days: oldest && Date.diff(DateTime.to_date(now), DateTime.to_date(oldest)),
       affects: items |> Enum.map(&Map.fetch!(held, &1)) |> Enum.uniq(),
       checking: MapSet.size(checking),
+      unserved: MapSet.size(StorageServices.unserved(ids, now)),
       to_check: Enum.reject(ids, &MapSet.member?(checking, &1))
     }
   end
@@ -832,7 +835,7 @@ defmodule PluteusWeb.FindingsLive do
         class="flex items-start gap-2 text-body-md text-on-surface-strong"
       >
         <.icon name="hero-arrow-path-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
-        {checking_said(@unverified.checking, @unverified.files)}
+        {checking_said(@unverified.checking, @unverified.files)}{unserved_said(@unverified.unserved)}
       </p>
 
       <div :if={@unverified.to_check != []} class="flex flex-wrap gap-3">
@@ -857,6 +860,9 @@ defmodule PluteusWeb.FindingsLive do
   defp checking_said(1, 1), do: "Checking"
   defp checking_said(files, files), do: "Checking all #{files}"
   defp checking_said(checking, files), do: "Checking #{checking} of #{files}"
+
+  defp unserved_said(0), do: ""
+  defp unserved_said(files), do: " · #{files} waiting for a storage service"
 
   attr :damage, :map, required: true
   attr :holdings, :map, required: true
@@ -940,7 +946,7 @@ defmodule PluteusWeb.FindingsLive do
         class="flex items-start gap-2 text-body-md text-on-surface-strong"
       >
         <.icon name="hero-arrow-path-mini" class="mt-0.5 shrink-0 text-on-surface-muted" />
-        {checking_said(@damage.checking, @count)}
+        {checking_said(@damage.checking, @count)}{unserved_said(@damage.unserved)}
       </p>
 
       <div :if={@damage.to_check != []} class="flex flex-wrap gap-3">

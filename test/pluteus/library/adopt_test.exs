@@ -5,6 +5,7 @@ defmodule Pluteus.Library.AdoptTest do
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Pluteus.IngestFixtures
+  import Pluteus.StorageServiceFixtures
 
   alias Pluteus.Actor
   alias Pluteus.Analysis
@@ -642,8 +643,10 @@ defmodule Pluteus.Library.AdoptTest do
       relative = "An Artist/An Album/01.flac"
       {adopted, _item} = placed_track!(music, relative, 1)
       path = Path.join(music.path, relative)
+      service = an_approved_service!(["music"])
 
       assert :ok = perform_job(VerifyAsset, %{asset_id: adopted.id})
+      assert read_all!(service) == [adopted.id]
 
       bytes = File.read!(path)
       kept = binary_part(bytes, 0, byte_size(bytes) - 1)
@@ -652,6 +655,7 @@ defmodule Pluteus.Library.AdoptTest do
       rewritten = File.read!(path)
 
       assert :ok = perform_job(VerifyAsset, %{asset_id: adopted.id})
+      assert read_all!(service) == [adopted.id]
 
       assert [:verified, :verified, :mismatched] =
                Enum.map(Assets.verifications_of(adopted.id), & &1.outcome)

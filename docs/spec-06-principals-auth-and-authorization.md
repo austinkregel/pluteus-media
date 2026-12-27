@@ -82,6 +82,9 @@ it: those spec-07 §3.4 admits an app password on, which serve clients that cann
 follow a browser through the provider's sign-in. There a request is identified by
 an app password (§4) instead.
 
+A storage service is not a principal. It is identified by a key of its own, at its
+own paths alone (spec-11 §4).
+
 ### 3.2.1 The deployment as the provider's client
 
 The deployment is a client of the provider in one of two ways, and MUST refuse to
@@ -258,7 +261,7 @@ release rather than a configuration change.
 | Role | May |
 | --- | --- |
 | **System** | Deployment configuration, seed loading, backup configuration, scheduled maintenance, and the catalog writes of the deployment's own processes: ingest, placement, analysis and purge. Holds no consumption data and MUST NOT be a playback subject |
-| **Administrator** | Everything a member may, and: make a principal an Administrator or a Member; retire a principal; add an external identity mapping to any principal (§3.3); revoke any principal's device; empty another principal's deletions (spec-01 §14.1) |
+| **Administrator** | Everything a member may, and: make a principal an Administrator or a Member; retire a principal; add an external identity mapping to any principal (§3.3); revoke any principal's device; empty another principal's deletions (spec-01 §14.1); approve or revoke a storage service (spec-11 §4) |
 | **Member** | Read and write the catalog; read and write their own consumption data; manage their own devices; add an external identity mapping to themselves while an existing mapping still authenticates |
 
 The System role is not a person. It is the deployment acting on itself, it is
@@ -282,8 +285,8 @@ provider still admits it.
 Members are not further distinguished **over catalog content**. There is no owner
 of a work, no per-entity ownership, and no member whose catalog writes outrank
 another's. An Administrator holds no additional authority over the catalog; every
-row in §6.1's Administrator column acts on principals and devices, not on what
-the household holds.
+row in §6.1's Administrator column acts on principals, devices and storage
+services, not on what the household holds.
 
 The justification is the trust boundary itself: a household of a few people who
 already share physical access to the storage does not benefit from modelling
@@ -355,7 +358,8 @@ makes §6.1's prohibition on assuming it enforceable rather than advisory.
 ### 6.6 Privileged operations are audited
 
 Every operation in §6.1's Administrator row MUST write an audit record naming the
-acting principal, the affected principal, the operation, and the time. The record
+acting principal, the affected principal, the operation, and the time. For a storage
+service the affected principal is System. The record
 MUST be written whether the operation succeeded or failed.
 
 Audit records are not consumption events. §6.3's prohibition does not apply to
@@ -457,6 +461,7 @@ household that wants this prevented needs a distinction §6.2 does not provide.
 - **[spec-01]** *Catalog Data Model*, this system.
 - **[spec-07]** *Wire Protocol*, this system. §3.4 names the two surfaces §3.2
   exempts from a session and admits an app password on.
+- **[spec-11]** *Storage Service*, this system. §4 is how one joins and is revoked.
 - **[OIDC-CORE]** OpenID Connect Core 1.0.
 - **[RFC7591]** Richer, J., et al., *OAuth 2.0 Dynamic Client Registration
   Protocol*.

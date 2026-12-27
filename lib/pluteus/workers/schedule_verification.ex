@@ -12,6 +12,7 @@ defmodule Pluteus.Workers.ScheduleVerification do
   alias Pluteus.Library
   alias Pluteus.Library.ReadingHours
   alias Pluteus.Repo
+  alias Pluteus.StorageServices
   alias Pluteus.Workers.VerifyAsset
 
   @unfinished ~w(available scheduled executing retryable)
@@ -31,7 +32,7 @@ defmodule Pluteus.Workers.ScheduleVerification do
   defp queue_library(now) do
     unmounted = Library.roots() |> Enum.reject(&Library.mounted?/1)
     unreachable = Enum.map(unmounted, & &1.name)
-    waiting = waiting()
+    waiting = waiting() ++ StorageServices.asked()
 
     from(a in Assets.library_due_query(now),
       where: a.id not in ^waiting,

@@ -18,6 +18,7 @@ defmodule Pluteus.Assets do
   alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.StorageServices
   alias Pluteus.Workers.VerifyAsset
 
   @doc "Gives an asset a further role."
@@ -104,9 +105,11 @@ defmodule Pluteus.Assets do
   defp announce(outcome, _asset_id, _occurred_at) when outcome in [:mismatched, :unreadable],
     do: {:ok, :not_announced}
 
-  @doc "Reads an asset's bytes, compares them with the recorded digest, and records the outcome."
+  @doc "Compares an asset's bytes with the recorded digest and records the outcome, or asks a storage service to read a library file."
   @spec verify(Ecto.UUID.t(), DateTime.t()) ::
-          {:ok, map()} | {:error, atom(), term(), map()} | {:not_checked, :replaced | :gone}
+          {:ok, map() | :asked}
+          | {:error, atom(), term(), map()}
+          | {:not_checked, :replaced | :gone}
   def verify(asset_id, now \\ DateTime.utc_now()) do
     asset = Repo.get!(Asset, asset_id)
 
@@ -115,27 +118,70 @@ defmodule Pluteus.Assets do
       else: recorded(asset_id, read_against_digest(asset), now)
   end
 
-  defp verify_in_library(%Asset{digest: nil} = asset, recorded, now) do
-    with :as_recorded <- as_recorded(asset.location, recorded),
-         {:ok, digest} <- Storage.digest(asset.location, :sha256),
-         :as_recorded <- as_recorded(asset.location, recorded) do
-      fingerprinted(asset, recorded, digest, now)
-    else
-      {:not_checked, _why} = not_checked -> not_checked
-      {:unreadable, _error} = unreadable -> recorded(asset.id, unreadable, now)
-      {:error, error} -> recorded(asset.id, {:unreadable, error}, now)
+  defp verify_in_library(asset, recorded, now) do
+    case as_recorded(asset.location, recorded) do
+      :as_recorded ->
+        :ok = StorageServices.ask(asset.id, now)
+        {:ok, :asked}
+
+      {:unreadable, _error} = unreadable ->
+        recorded(asset.id, unreadable, now)
+
+      {:not_checked, _why} = not_checked ->
+        not_checked
     end
   end
 
-  defp verify_in_library(asset, recorded, now) do
-    with :as_recorded <- as_recorded(asset.location, recorded),
-         outcome = read_against_digest(asset),
-         :as_recorded <- as_recorded(asset.location, recorded) do
-      recorded(asset.id, outcome, now)
-    else
-      {:unreadable, _error} = unreadable -> recorded(asset.id, unreadable, now)
-      {:not_checked, _why} = not_checked -> not_checked
+  @type reading :: %{
+          size: non_neg_integer(),
+          mtime: integer(),
+          sample: String.t(),
+          digest: String.t()
+        }
+
+  @doc "Records the digest of a library file read elsewhere, or its comparison with the one recorded."
+  @spec record_reading(Ecto.UUID.t(), reading(), DateTime.t()) ::
+          {:ok, map()}
+          | {:not_checked, :replaced | :gone | :another_file}
+          | {:unreadable, File.posix()}
+  def record_reading(asset_id, reading, now) do
+    asset = Repo.get!(Asset, asset_id)
+    recorded = Repo.get!(Acquisition, asset_id)
+
+    with :as_reported <- as_reported(asset, recorded, reading),
+         :as_recorded <- as_recorded(asset.location, recorded),
+         do: read_elsewhere(asset, recorded, reading.digest, now)
+  end
+
+  @doc "Records that the disk could not read a library file still there as recorded."
+  @spec record_failed_disk(Ecto.UUID.t(), DateTime.t()) ::
+          {:ok, map()} | {:not_checked, :replaced | :gone} | {:unreadable, File.posix()}
+  def record_failed_disk(asset_id, now) do
+    asset = Repo.get!(Asset, asset_id)
+
+    with :as_recorded <- as_recorded(asset.location, Repo.get!(Acquisition, asset_id)),
+         do: recorded(asset_id, {:unreadable, :eio}, now)
+  end
+
+  defp as_reported(asset, recorded, reading) do
+    cond do
+      reading.size != recorded.size or reading.mtime != recorded.mtime ->
+        {:not_checked, :replaced}
+
+      is_nil(asset.digest) and reading.sample != recorded.sample ->
+        {:not_checked, :another_file}
+
+      true ->
+        :as_reported
     end
+  end
+
+  defp read_elsewhere(%Asset{digest: nil} = asset, recorded, digest, now),
+    do: fingerprinted(asset, recorded, digest, now)
+
+  defp read_elsewhere(%Asset{digest_algorithm: "sha-256"} = asset, _recorded, digest, now) do
+    outcome = if digest == String.downcase(asset.digest), do: :verified, else: :mismatched
+    recorded(asset.id, outcome, now)
   end
 
   defp fingerprinted(asset, recorded, digest, now) do
@@ -324,25 +370,12 @@ defmodule Pluteus.Assets do
     |> Keyword.fetch!(:library_corruption_checks)
   end
 
-  @doc "The unverified library assets a schedule reads whole."
+  @doc "The library assets a schedule asks to have read again: the unverified with a digest, where corruption checks are on."
   @spec library_due_query(DateTime.t()) :: Ecto.Query.t()
   def library_due_query(now \\ DateTime.utc_now()) do
-    in_a_root = from a in unverified_query(now), where: like(a.location, "library:%")
-
-    if library_corruption_checks?(),
-      do: in_a_root,
-      else: from(a in in_a_root, where: a.id in subquery(possible_duplicates()))
-  end
-
-  defp possible_duplicates do
-    held = from q in Acquisition, where: q.state == :placed and is_nil(q.missing_since)
-
-    from q in held,
-      join: other in subquery(held),
-      on: other.size == q.size and other.id != q.id,
-      where: is_nil(q.digest) and not is_nil(q.root),
-      where: is_nil(other.sample) or other.sample == q.sample,
-      select: q.id
+    from a in unverified_query(now),
+      where: ^library_corruption_checks?() and like(a.location, "library:%"),
+      where: not is_nil(a.digest)
   end
 
   @doc "Recycles the acquired original of a library file its root no longer holds."
@@ -440,10 +473,13 @@ defmodule Pluteus.Assets do
       )
       |> Map.new()
 
-    for {asset, since} <- queued,
-        not answered?(checked[asset], since),
-        into: MapSet.new(),
-        do: asset
+    waiting =
+      for {asset, since} <- queued,
+          not answered?(checked[asset], since),
+          into: MapSet.new(),
+          do: asset
+
+    MapSet.union(waiting, StorageServices.asked(asset_ids))
   end
 
   defp answered?(nil, _since), do: false

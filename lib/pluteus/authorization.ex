@@ -6,7 +6,7 @@ defmodule Pluteus.Authorization do
 
   @administration ~w(
     set_role retire_principal add_identity_to_another revoke_anothers_device
-    empty_anothers_deletion
+    empty_anothers_deletion approve_storage_service revoke_storage_service
   )a
 
   @grants DeviceCredential.grantable()

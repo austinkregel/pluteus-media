@@ -5,6 +5,7 @@ defmodule PluteusWeb.FindingsLiveTest do
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Ecto.Query, only: [from: 2]
+  import Pluteus.StorageServiceFixtures
 
   alias Pluteus.Assets
   alias Pluteus.Catalog
@@ -12,6 +13,7 @@ defmodule PluteusWeb.FindingsLiveTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.Principals
   alias Pluteus.StorageFixtures
+  alias Pluteus.StorageServices
   alias Pluteus.Workers.VerifyAsset
 
   setup %{conn: conn} do
@@ -594,6 +596,28 @@ defmodule PluteusWeb.FindingsLiveTest do
       live |> element("#check-again-rewritten") |> render_click()
       assert_enqueued(worker: VerifyAsset, args: %{asset_id: in_library.asset})
       refute_enqueued(worker: VerifyAsset, args: %{asset_id: owned.asset})
+    end
+
+    test "a check of a library file with no storage service connected says it waits for one",
+         %{conn: conn} do
+      song = held!("A song")
+
+      Pluteus.Repo.update_all(
+        from(a in Pluteus.Catalog.Asset, where: a.id == ^song.asset),
+        set: [location: "library:library:An Artist/01.flac"]
+      )
+
+      {:ok, _} = Assets.record_verification(song.asset, :mismatched)
+      :ok = StorageServices.ask(song.asset)
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      said = "#damaged-rewritten-checking"
+      assert has_element?(live, said, "Checking · 1 waiting for a storage service")
+
+      an_approved_service!(["library"])
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      assert has_element?(live, said, "Checking")
+      refute has_element?(live, said, "waiting")
     end
 
     test "Check again asks for a check, and a file found intact leaves the card",
