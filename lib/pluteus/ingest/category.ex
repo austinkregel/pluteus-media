@@ -4,6 +4,7 @@ defmodule Pluteus.Ingest.Category do
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.Sidecar
   alias Pluteus.Ingest.Streams
+  alias Pluteus.Library
 
   @typedoc "What examination decided: the category, the fields the documents around the file stated, and the companion kind of a note."
   @type examined :: %{
@@ -31,17 +32,17 @@ defmodule Pluteus.Ingest.Category do
       }
     else
       with {:ok, beside} <- Sidecar.evidence(lying_in, relative),
-           do: weighed(identified, beside, relative)
+           do: weighed(identified, beside, lying_in, relative)
     end
   end
 
-  defp weighed(%{media_class: class} = identified, beside, relative) do
+  defp weighed(%{media_class: class} = identified, beside, lying_in, relative) do
     %{
       category:
         from_tags(class, Streams.tags(identified.probe)) ||
           from_tags(class, identified.container_tags) ||
           beside.category ||
-          filed_as(relative, class) ||
+          filed_as(lying_in, relative, class) ||
           Registry.category_from_format(identified.format) ||
           Registry.category_from_class(class),
       container_tags: Map.merge(beside.fields, identified.container_tags)
@@ -50,10 +51,13 @@ defmodule Pluteus.Ingest.Category do
 
   defp from_tags(class, tags), do: Registry.category_from_tags(class, tags)
 
-  defp filed_as(relative, class) do
-    case Registry.path_evidence(relative, class) do
+  defp filed_as(lying_in, relative, class) do
+    case Registry.path_evidence(root_name(lying_in), relative, class) do
       nil -> nil
       stated -> stated.category
     end
   end
+
+  defp root_name(%Library.Root{name: name}), do: name
+  defp root_name(inbox) when is_binary(inbox), do: nil
 end
