@@ -27,8 +27,7 @@ defmodule Pluteus.Operations do
     [:oban, :job, :exception],
     [:oban, :engine, :insert_job, :stop],
     [:oban, :engine, :insert_all_jobs, :stop],
-    [:oban, :engine, :cancel_all_jobs, :stop],
-    [:oban, :engine, :rescue_jobs, :stop]
+    [:oban, :engine, :cancel_all_jobs, :stop]
   ]
 
   @type pass :: %{
@@ -43,7 +42,7 @@ defmodule Pluteus.Operations do
           last_failure: %{at: DateTime.t(), error: String.t(), state: String.t()} | nil
         }
 
-  @doc "Relays each job being inserted, started, finished, failed, cancelled or rescued to `subscribe/0`'s callers."
+  @doc "Relays each job being inserted, started, finished, failed or cancelled to `subscribe/0`'s callers."
   @spec relay_job_events() :: :ok
   def relay_job_events,
     do: :ok = :telemetry.attach_many(@topic, @job_events, &__MODULE__.job_event/4, nil)
