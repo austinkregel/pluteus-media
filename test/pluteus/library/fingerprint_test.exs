@@ -307,12 +307,11 @@ defmodule Pluteus.Library.FingerprintTest do
     assert [placed: 4] =
              inbox!() |> Place.place_due() |> Enum.frequencies_by(&elem(&1, 1)) |> Map.to_list()
 
-    {:ok, given} = ["music"] |> an_approved_service!() |> StorageServices.claim(["music"])
+    assert {:ok, [first, second, _, _]} =
+             ["music"] |> an_approved_service!() |> StorageServices.claim(["music"])
 
     assert ["An Artist/An Album/01.flac", "An Artist/Another Album/01.flac"] ==
-             given |> Enum.take(2) |> Enum.map(& &1.path) |> Enum.sort()
-
-    assert length(given) == 4
+             Enum.sort([first.path, second.path])
   end
 
   test "spec-03 §5.2 with corruption checks off, no library file is read again or counted late",
