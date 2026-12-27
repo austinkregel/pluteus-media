@@ -24,6 +24,7 @@
     "standardized": "Standardize again",
     "corpus": "Download again",
     "beside": "Needs a description beside it, or a folder named for its kind",
+    "one_beside": "Needs one film or series in its folder",
     "library": "Needs to be readable where it lies",
     "gone": "Needs the file back, or a new copy in its place",
     "whole_copy": "Needs a whole copy",
@@ -266,6 +267,12 @@
       "attempted": "Identifying the kind",
       "happened": "Not added",
       "remedy": "replaced"
+    },
+    "extra_of_several": {
+      "title": "Shared extra",
+      "attempted": "Linking to its film or series",
+      "happened": "Folder holds more than one · kept, linked to none",
+      "remedy": "one_beside"
     },
     "derivative_has_no_geometry": {
       "title": "Preview without size",
