@@ -22,7 +22,8 @@ defmodule Pluteus.Workers.ScheduleVerification do
   def perform(%Oban.Job{}) do
     now = DateTime.utc_now()
 
-    Enum.each(Repo.all(from a in due(now), where: not like(a.location, "library:%")), &queue/1)
+    stored = from a in Assets.unverified_query(now), where: not like(a.location, "library:%")
+    stored |> least_recent_first(now) |> Repo.all() |> Enum.each(&queue/1)
 
     if ReadingHours.open?(), do: queue_library(now), else: :ok
   end
@@ -32,10 +33,11 @@ defmodule Pluteus.Workers.ScheduleVerification do
     unreachable = Enum.map(unmounted, & &1.name)
     waiting = waiting()
 
-    from(a in due(now),
-      where: like(a.location, "library:%") and a.id not in ^waiting,
+    from(a in Assets.library_due_query(now),
+      where: a.id not in ^waiting,
       where: fragment("split_part(?, ':', 2)", a.location) not in ^unreachable
     )
+    |> least_recent_first(now)
     |> Repo.all()
     |> ReadingHours.next(:verification_bytes, bytes_of(waiting), & &1.size)
     |> Enum.each(&queue/1)
@@ -43,7 +45,7 @@ defmodule Pluteus.Workers.ScheduleVerification do
     Enum.each(unmounted, &Library.ensure_mounted!/1)
   end
 
-  defp due(now) do
+  defp least_recent_first(assets, now) do
     recently = DateTime.add(now, -@recheck_seconds, :second)
 
     checks =
@@ -55,7 +57,7 @@ defmodule Pluteus.Workers.ScheduleVerification do
           last_failed: filter(max(v.occurred_at), v.outcome != :verified)
         }
 
-    from a in Assets.unverified_query(now),
+    from a in assets,
       left_join: checked in subquery(checks),
       on: checked.asset_id == a.id,
       where: is_nil(checked.last_failed) or checked.last_failed < ^recently,
