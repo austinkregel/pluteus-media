@@ -1,5 +1,5 @@
 defmodule Pluteus.Administration do
-  @moduledoc "The operations an Administrator performs on principals and devices."
+  @moduledoc "The operations an Administrator performs on principals, devices and storage services."
 
   import Ecto.Query, only: [from: 2]
 
@@ -11,6 +11,8 @@ defmodule Pluteus.Administration do
   alias Pluteus.Principals.DeviceCredential
   alias Pluteus.Principals.Principal
   alias Pluteus.Repo
+  alias Pluteus.StorageServices
+  alias Pluteus.StorageServices.Service
 
   @doc "Makes a principal an Administrator or a Member."
   @spec set_role(Principal.t(), Ecto.UUID.t(), String.t()) ::
@@ -89,6 +91,26 @@ defmodule Pluteus.Administration do
       with :ok <- permit(actor, :empty_anothers_deletion) do
         Lifecycle.purge(recycling, now)
       end
+    end)
+  end
+
+  @doc "Approves a storage service that waits."
+  @spec approve_storage_service(Principal.t(), Ecto.UUID.t(), DateTime.t()) ::
+          {:ok, Service.t()} | {:error, term()}
+  def approve_storage_service(%Principal{} = actor, service_id, now \\ DateTime.utc_now()) do
+    audited(actor, "approve_storage_service", Principals.system!().id, fn ->
+      with :ok <- permit(actor, :approve_storage_service),
+           do: StorageServices.approve(service_id, actor.id, now)
+    end)
+  end
+
+  @doc "Revokes a storage service, or refuses one that waits."
+  @spec revoke_storage_service(Principal.t(), Ecto.UUID.t(), DateTime.t()) ::
+          {:ok, Service.t()} | {:error, term()}
+  def revoke_storage_service(%Principal{} = actor, service_id, now \\ DateTime.utc_now()) do
+    audited(actor, "revoke_storage_service", Principals.system!().id, fn ->
+      with :ok <- permit(actor, :revoke_storage_service),
+           do: StorageServices.revoke(service_id, actor.id, now)
     end)
   end
 
