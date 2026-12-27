@@ -140,6 +140,7 @@
     {"keys": ["host"], "label": "Host"},
     {"keys": ["names_outside"], "label": "External references"},
     {"keys": ["format"], "label": "Format", "as": "pronom"},
+    {"keys": ["format_name"], "label": "Format"},
     {"keys": ["bytes"], "label": "Size", "as": "forensics"},
     {"keys": ["size"], "label": "Size", "as": "bytes"},
     {"keys": ["invalid_at"], "label": "Invalid UTF-8 at byte"},
@@ -485,6 +486,16 @@
       "attempted": "Playing to the end",
       "happened": "Amount missing unknown",
       "remedy": "whole_copy"
+    },
+    "program": {
+      "title": "Program",
+      "happened": "Not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
+    },
+    "program_under_another_name": {
+      "title": "Program under a media file's name",
+      "happened": "Not taken in",
+      "remedy": {"examine": "replaced", "identify": "identified"}
     },
     "recording_sound_misplaced": {
       "title": "Sound start misplaced",
