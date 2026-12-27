@@ -15,6 +15,7 @@
     { "name": "playlist-of", "relation": "LRM-R1" },
     { "name": "log-of", "relation": "LRM-R1" },
     { "name": "description-of", "relation": "LRM-R1" },
-    { "name": "metadata-of", "relation": "LRM-R1" }
+    { "name": "metadata-of", "relation": "LRM-R1" },
+    { "name": "extra-of", "relation": "LRM-R1" }
   ]
 }
