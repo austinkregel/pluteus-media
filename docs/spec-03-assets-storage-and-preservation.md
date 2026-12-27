@@ -511,10 +511,9 @@ than building one per media type.
 16. An acquired original in a library root is never deleted, discarded or
     rewritten by the deployment; its normalized copy is recycled when the tool
     maintaining the root removes or replaces it.
-17. An asset in a library root is scheduled for verification on its root's
-    interval where corruption checks are on, and otherwise only where it has no
-    digest and could be identical to another file; either is queued only within
-    the reading hours.
+17. An asset in a library root that has a digest is scheduled for verification on
+    its root's interval where corruption checks are on, and is queued only within
+    the reading hours; where they are off it is not scheduled.
 18. In a library root, a file whose digest changed while its size and
     modification time did not is recorded as a mismatch; one whose size or
     modification time changed is not.
