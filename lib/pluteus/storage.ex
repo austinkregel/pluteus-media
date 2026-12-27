@@ -2,6 +2,7 @@ defmodule Pluteus.Storage do
   @moduledoc "Where asset bytes are: primary storage, or a library root the deployment only reads."
 
   alias Pluteus.Library
+  alias Pluteus.Storage.Direct
 
   @library "library:"
 
@@ -96,16 +97,11 @@ defmodule Pluteus.Storage do
   @doc "The first bytes of a file that is not at a location."
   @spec leading_file(Path.t(), pos_integer()) :: binary()
   def leading_file(file, count) do
-    device = File.open!(file, [:read, :binary])
-
-    try do
-      case IO.binread(device, count) do
-        :eof -> ""
-        {:error, reason} -> raise File.Error, reason: reason, action: "read", path: file
-        bytes -> bytes
-      end
-    after
-      :ok = File.close(device)
+    case Direct.reading(file, &Direct.read(&1, count)) do
+      {:ok, {:ok, bytes}} -> bytes
+      {:ok, :eof} -> ""
+      {:ok, {:error, reason}} -> raise File.Error, reason: reason, action: "read", path: file
+      {:error, reason} -> raise File.Error, reason: reason, action: "open", path: file
     end
   end
 
@@ -116,22 +112,15 @@ defmodule Pluteus.Storage do
   @doc "The digest of a file anywhere, as lowercase hex."
   @spec digest_file(Path.t(), :crypto.hash_algorithm()) :: {:ok, String.t()} | {:error, term()}
   def digest_file(file, algorithm) do
-    case File.open(file, [:read, :binary]) do
-      {:ok, device} ->
-        result = hash_chunks(device, :crypto.hash_init(algorithm))
-        :ok = File.close(device)
-        result
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+    with {:ok, hashed} <- Direct.reading(file, &hash_chunks(&1, :crypto.hash_init(algorithm))),
+         do: hashed
   end
 
   defp hash_chunks(device, state) do
-    case IO.binread(device, 1_048_576) do
+    case Direct.read(device, 1_048_576) do
       :eof -> {:ok, state |> :crypto.hash_final() |> Base.encode16(case: :lower)}
       {:error, reason} -> {:error, reason}
-      chunk -> hash_chunks(device, :crypto.hash_update(state, chunk))
+      {:ok, chunk} -> hash_chunks(device, :crypto.hash_update(state, chunk))
     end
   end
 

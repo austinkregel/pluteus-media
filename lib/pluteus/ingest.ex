@@ -16,6 +16,7 @@ defmodule Pluteus.Ingest do
   alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.Storage.Direct
 
   @layout ~r|\A[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z|
 
@@ -194,7 +195,7 @@ defmodule Pluteus.Ingest do
     |> Enum.sort()
     |> Enum.reduce(acc, fn name, acc ->
       relative = if relative_dir == "", do: name, else: Path.join(relative_dir, name)
-      visit(inbox, relative, File.lstat!(Path.join(inbox, relative), time: :posix), acc)
+      visit(inbox, relative, Direct.lstat!(Path.join(inbox, relative)), acc)
     end)
   end
 

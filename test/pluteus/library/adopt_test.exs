@@ -151,7 +151,61 @@ defmodule Pluteus.Library.AdoptTest do
     refute Repo.exists?(from s in Pluteus.Library.Sighting, where: s.root == "films")
   end
 
-  test "a file nothing decides is looked at on every pass and said once", %{music: music} do
+  describe "spec-04 §4.8 a file nothing decided is examined again" do
+    setup %{music: music} do
+      filed!(music, "a day out/clip.mkv", media!(:ffv1))
+      adopt_settled!()
+      pass_at!(@settle * 2)
+
+      [undecided] = Repo.all(from a in Acquisition, where: a.root == "music")
+      assert %Acquisition{state: :stored, examined_among: "" <> _digest} = undecided
+      undecided |> Ecto.Changeset.change(media_class: :audio) |> Repo.update!()
+
+      %{undecided: undecided}
+    end
+
+    test "not while nothing around it changes", %{undecided: undecided} do
+      assert %{"music" => %{files: [{_path, :undecided}], walk_again: :not_needed}} =
+               pass_at!(@settle * 3)
+
+      assert Repo.reload!(undecided).state == :stored
+    end
+
+    test "when a file arrives beside it", %{music: music, undecided: undecided} do
+      filed!(music, "a day out/notes.txt", "a note")
+      pass_at!(@settle * 3)
+
+      assert Repo.reload!(undecided).state == :identified
+    end
+
+    test "when its finding is cleared", %{undecided: undecided} do
+      [finding] = Ingest.findings_for_acquisition(undecided.id)
+      {:ok, _cleared} = Ingest.clear_finding(finding.id, Principals.system!().id)
+      pass_at!(@settle * 3)
+
+      assert Repo.reload!(undecided).state == :identified
+    end
+
+    test "by a later pass where this one has spent its budget",
+         %{music: music, undecided: undecided} do
+      filed!(music, "a day out/notes.txt", "a note")
+
+      spent =
+        Adopt.pass(
+          now: DateTime.add(@t0, @settle * 3, :second),
+          settle_seconds: @settle,
+          budget_seconds: 0
+        )
+
+      assert %{"music" => %{walk_again: :now}} = spent
+      assert Repo.reload!(undecided).state == :stored
+
+      pass_at!(@settle * 4)
+      assert Repo.reload!(undecided).state == :identified
+    end
+  end
+
+  test "a file nothing decides is said once", %{music: music} do
     filed!(music, "a day out/clip.mkv", media!(:ffv1))
 
     adopt_settled!()

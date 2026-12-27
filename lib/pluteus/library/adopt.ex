@@ -14,19 +14,24 @@ defmodule Pluteus.Library.Adopt do
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Library
+  alias Pluteus.Library.Neighbours
   alias Pluteus.Library.Root
   alias Pluteus.Library.Sighting
+  alias Pluteus.Library.Surroundings
   alias Pluteus.PlatformEvents
   alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.Storage.Direct
 
   @removed "library_file_removed"
 
   @doc "One pass over every configured root, reporting what it did with each file."
   @spec pass(keyword()) :: %{String.t() => map()}
-  def pass(opts \\ []) do
-    {mounted, unmounted} = Enum.split_with(Library.roots(), &Library.mounted?/1)
+  def pass(opts \\ []), do: Surroundings.remembered(Library.roots(), &pass(&1, opts))
+
+  defp pass(roots, opts) do
+    {mounted, unmounted} = Enum.split_with(roots, &Library.mounted?/1)
     names = Enum.map(mounted, & &1.name)
     walks = Map.new(mounted, &{&1.name, Ingest.walk(&1.path)})
 
@@ -49,6 +54,7 @@ defmodule Pluteus.Library.Adopt do
       replaced: MapSet.new(),
       gone: [],
       settled: [],
+      stored: [],
       every_one_measured: true
     }
 
@@ -60,6 +66,7 @@ defmodule Pluteus.Library.Adopt do
       |> record_seen()
       |> record_ready(names)
       |> measure_possible_moves()
+      |> examine_stored(walks)
       |> adopt_the_rest()
 
     gone_now =
@@ -75,10 +82,12 @@ defmodule Pluteus.Library.Adopt do
 
   @doc "One round over the settled files the last walk left ready to adopt, and whether any are left."
   @spec sighted(keyword()) :: :more | :settling | :done
-  def sighted(opts \\ []) do
+  def sighted(opts \\ []), do: Surroundings.remembered(Library.roots(), &sighted(&1, opts))
+
+  defp sighted(roots, opts) do
     now = Keyword.get(opts, :now, DateTime.utc_now())
     settled_by = DateTime.add(now, -settle(opts), :second)
-    mounted = Enum.filter(Library.roots(), &Library.mounted?/1)
+    mounted = Enum.filter(roots, &Library.mounted?/1)
     roots = Map.new(mounted, &{&1.name, &1})
 
     ready =
@@ -104,7 +113,7 @@ defmodule Pluteus.Library.Adopt do
   end
 
   defp adopt_as_sighted(root, relative, %{size: size, mtime: mtime} = sighted) do
-    case File.lstat(Path.join(root.path, relative), time: :posix) do
+    case Direct.lstat(Path.join(root.path, relative)) do
       {:ok, %File.Stat{type: :regular, size: ^size, mtime: ^mtime}} ->
         adopt(root, relative, sighted)
 
@@ -150,7 +159,10 @@ defmodule Pluteus.Library.Adopt do
 
       {:ok, %Acquisition{size: size, mtime: mtime} = acquisition}
       when size == stat.size and mtime == stat.mtime ->
-        put_outcome(pass, root, relative, as_recorded(root, acquisition))
+        case as_recorded(acquisition) do
+          :stored -> %{pass | stored: [{root, relative, acquisition} | pass.stored]}
+          outcome -> put_outcome(pass, root, relative, outcome)
+        end
 
       {:ok, acquisition} ->
         if settled?(pass, file) do
@@ -342,13 +354,67 @@ defmodule Pluteus.Library.Adopt do
     |> Map.new(&{{&1.root, &1.path}, &1})
   end
 
-  defp as_recorded(root, acquisition) do
+  defp as_recorded(acquisition) do
     cond do
       acquisition.missing_since != nil -> returned(acquisition)
       acquisition.state != :stored -> :unchanged
       held_back?(acquisition) -> :held_back
-      true -> examine(root, Repo.get!(Acquisition, acquisition.id))
+      true -> :stored
     end
+  end
+
+  defp examine_stored(%{stored: []} = pass, _walks), do: pass
+
+  defp examine_stored(pass, walks) do
+    neighbours = Map.new(walks, fn {name, walk} -> {name, Neighbours.of(walk)} end)
+    run = Oban.config().node
+    said = said_undecided(pass.stored)
+
+    {as_before, to_examine} =
+      pass.stored
+      |> Enum.reverse()
+      |> Enum.map(fn {root, relative, acquisition} ->
+        among = Neighbours.digest(Map.fetch!(neighbours, root.name), relative, run)
+        {root, relative, {acquisition, among}}
+      end)
+      |> Enum.split_with(fn {_root, _relative, {acquisition, among}} ->
+        acquisition.examined_among == among and acquisition.id in said
+      end)
+
+    pass =
+      Enum.reduce(as_before, pass, fn {root, relative, _examined}, pass ->
+        put_outcome(pass, root, relative, :undecided)
+      end)
+
+    to_examine
+    |> adopted_in_turns(pass.deadline, &examine_again/3)
+    |> Enum.reduce(pass, fn {root, relative, outcome}, pass ->
+      put_outcome(pass, root, relative, outcome)
+    end)
+  end
+
+  defp said_undecided(stored) do
+    ids = for {_root, _relative, acquisition} <- stored, do: acquisition.id
+
+    from(f in Finding,
+      where: f.acquisition_id in ^ids and f.stage == :examine and is_nil(f.cleared_at),
+      select: f.acquisition_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  defp examine_again(root, _relative, {%Acquisition{id: id}, among}) do
+    outcome = examine(root, Repo.get!(Acquisition, id))
+
+    if outcome == :undecided do
+      Repo.update_all(
+        from(a in Acquisition, where: a.id == ^id and not is_nil(a.format)),
+        set: [examined_among: among]
+      )
+    end
+
+    outcome
   end
 
   defp returned(acquisition) do
@@ -478,7 +544,7 @@ defmodule Pluteus.Library.Adopt do
 
     case Storage.sample_file(source, stat.size) do
       {:ok, sample} ->
-        case File.stat(source, time: :posix) do
+        case Direct.stat(source) do
           {:ok, %File.Stat{size: size, mtime: mtime}}
           when size == stat.size and mtime == stat.mtime ->
             {:ok, Map.merge(%{size: size, mtime: mtime, sample: sample}, digest(size, sample))}

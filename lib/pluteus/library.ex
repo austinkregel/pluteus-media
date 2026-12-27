@@ -1,18 +1,20 @@
 defmodule Pluteus.Library do
   @moduledoc "The library roots: directories the household keeps media in, never written to."
 
+  alias Pluteus.Storage.Direct
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
 
   defmodule Root do
     @moduledoc "One library root, as configured."
     @enforce_keys [:name, :path, :verification_interval_seconds]
-    defstruct [:name, :path, :verification_interval_seconds]
+    defstruct [:name, :path, :verification_interval_seconds, :surroundings]
 
     @type t :: %__MODULE__{
             name: String.t(),
             path: Path.t(),
-            verification_interval_seconds: pos_integer()
+            verification_interval_seconds: pos_integer(),
+            surroundings: :ets.table() | nil
           }
   end
 
@@ -61,7 +63,7 @@ defmodule Pluteus.Library do
 
   @doc "Whether the root carries its sentinel."
   @spec mounted?(Root.t()) :: boolean()
-  def mounted?(%Root{path: path}), do: File.regular?(Path.join(path, Mount.sentinel()))
+  def mounted?(%Root{path: path}), do: Direct.regular?(Path.join(path, Mount.sentinel()))
 
   defp root(%{name: name, path: path, verification_interval_seconds: interval} = given) do
     unless is_binary(name) and name =~ ~r/\A[a-z0-9][a-z0-9_-]*\z/,

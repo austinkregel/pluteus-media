@@ -83,7 +83,7 @@ config :pluteus, Pluteus.Ingest,
 
 config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 240
 
-config :pluteus, Pluteus.Library.Adopt, at_once: 4
+config :pluteus, Pluteus.Library.Adopt, at_once: 16
 
 config :pluteus, Pluteus.Assets, library_corruption_checks: false
 

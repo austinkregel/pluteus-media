@@ -9,9 +9,11 @@ defmodule Pluteus.Ingest.Sidecar do
   alias Pluteus.Ingest.Plexmatch
   alias Pluteus.Ingest.Registry
   alias Pluteus.Library
+  alias Pluteus.Library.Surroundings
   alias Pluteus.Lifecycle
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.Storage.Direct
 
   @typedoc "What the documents beside a holding state."
   @type evidence :: %{category: String.t() | nil, fields: %{String.t() => String.t()}}
@@ -79,15 +81,19 @@ defmodule Pluteus.Ingest.Sidecar do
 
   defp documents(lying_in, relative) do
     directories = above(Path.dirname(relative))
-    base = base(lying_in)
-
-    here =
-      for directory <- directories,
-          name <- entries(Path.join(base, directory)),
-          metadata?(Path.join([base, directory, name])),
-          do: {directory, name, Path.join([base, directory, name])}
+    here = Enum.flat_map(directories, &documents_in(lying_in, &1))
 
     here ++ taken(lying_in, directories, here)
+  end
+
+  defp documents_in(lying_in, directory) do
+    Surroundings.once(lying_in, {:documents, directory}, fn ->
+      at = Path.join(base(lying_in), directory)
+
+      for name <- entries(at),
+          metadata?(Path.join(at, name)),
+          do: {directory, name, Path.join([base(lying_in), directory, name])}
+    end)
   end
 
   defp taken(%Library.Root{}, _directories, _here), do: []
@@ -129,14 +135,14 @@ defmodule Pluteus.Ingest.Sidecar do
   end
 
   defp metadata?(path) do
-    File.regular?(path) and
+    Direct.regular?(path) and
       Registry.companion_kind(Path.basename(path), fn -> leading(path) end) == "metadata"
   end
 
   defp leading(path), do: Storage.leading_file(path, Registry.sidecar_ceiling())
 
   defp stated(lying_in, directory, name, at, relative) do
-    bytes = leading(at)
+    bytes = Surroundings.once(lying_in, {:document, at}, fn -> leading(at) end)
 
     case Registry.members_named_by(name) do
       nil -> as_markup(lying_in, directory, name, relative, bytes)
@@ -202,13 +208,17 @@ defmodule Pluteus.Ingest.Sidecar do
   defp unreadable(document, refusal),
     do: {"document_beside_unreadable", Map.put(FindingWords.cause(refusal), "document", document)}
 
-  defp alone?(lying_in, directory) do
+  defp alone?(lying_in, directory),
+    do:
+      Surroundings.once(lying_in, {:alone, directory}, fn -> lies_alone?(lying_in, directory) end)
+
+  defp lies_alone?(lying_in, directory) do
     at = Path.join(base(lying_in), directory)
 
     lying =
       at
       |> entries()
-      |> Enum.filter(&(File.regular?(Path.join(at, &1)) and not companion?(at, &1)))
+      |> Enum.filter(&(Direct.regular?(Path.join(at, &1)) and not companion?(at, &1)))
 
     1 ==
       lying
@@ -229,19 +239,20 @@ defmodule Pluteus.Ingest.Sidecar do
   def with_a_video?(lying_in, relative) do
     directory = Path.dirname(relative)
 
-    video_in?(Path.join(base(lying_in), directory), directory != ".") or
-      video_taken?(lying_in, directory)
+    Surroundings.once(lying_in, {:video, directory}, fn ->
+      video_in?(Path.join(base(lying_in), directory), directory != ".")
+    end) or video_taken?(lying_in, directory)
   end
 
   defp video_in?(at, below?) do
     names = entries(at)
 
-    Enum.any?(names, &(Registry.video_name?(&1) and File.regular?(Path.join(at, &1)))) or
+    Enum.any?(names, &(Registry.video_name?(&1) and Direct.regular?(Path.join(at, &1)))) or
       (below? and
          Enum.any?(names, &(directory?(Path.join(at, &1)) and video_in?(Path.join(at, &1), true))))
   end
 
-  defp directory?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
+  defp directory?(path), do: match?({:ok, %File.Stat{type: :directory}}, Direct.lstat(path))
 
   defp video_taken?(%Library.Root{}, _directory), do: false
 
