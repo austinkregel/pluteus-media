@@ -689,6 +689,9 @@ defmodule Pluteus.Library.AdoptTest do
          %{music: music} do
       films = a_root!("films")
       configure([music, films])
+      checks = Application.fetch_env!(:pluteus, Assets)
+      on_exit(fn -> Application.put_env(:pluteus, Assets, checks) end)
+      Application.put_env(:pluteus, Assets, library_corruption_checks: true)
 
       {in_music, _item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
       {in_films, _item} = placed_track!(films, "An Artist/Another Album/01.flac", 2)
