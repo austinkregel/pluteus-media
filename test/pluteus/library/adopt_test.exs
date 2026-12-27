@@ -6,6 +6,7 @@ defmodule Pluteus.Library.AdoptTest do
 
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Actor
   alias Pluteus.Analysis
   alias Pluteus.AnalysisTools
   alias Pluteus.Assets
@@ -22,10 +23,13 @@ defmodule Pluteus.Library.AdoptTest do
   alias Pluteus.Matching.Television
   alias Pluteus.Onboarding
   alias Pluteus.PlatformEvents
+  alias Pluteus.Principals
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
   alias Pluteus.Workers.ScheduleVerification
   alias Pluteus.Workers.VerifyAsset
+
+  @moduletag :no_actor
 
   @t0 ~U[2026-12-04 12:00:00.000000Z]
   @settle 60
@@ -111,7 +115,6 @@ defmodule Pluteus.Library.AdoptTest do
     assert contents(music.path) == before
   end
 
-  @tag :no_actor
   test "spec-06 §6.5 a file is adopted before any Administrator exists", %{music: music} do
     refute Onboarding.onboarded?()
     filed!(music, "01.flac", media!(:flac, tags: %{"album" => "An Album"}))
@@ -693,9 +696,11 @@ defmodule Pluteus.Library.AdoptTest do
 
       long_ago = DateTime.add(DateTime.utc_now(), -(music.verification_interval_seconds + 1))
 
-      Repo.update_all(from(a in Asset, where: a.id in ^[in_music.id, in_films.id]),
-        set: [verified_at: long_ago]
-      )
+      Actor.as(Principals.system!().id, fn ->
+        Repo.update_all(from(a in Asset, where: a.id in ^[in_music.id, in_films.id]),
+          set: [verified_at: long_ago]
+        )
+      end)
 
       error = assert_raise NotMountedError, fn -> perform_job(ScheduleVerification, %{}) end
       assert error.message =~ "The library root films is not mounted."
