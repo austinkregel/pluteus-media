@@ -20,8 +20,8 @@ const (
 
 type report struct {
 	Outcome string `json:"outcome"`
-	Size    int64  `json:"size,omitempty"`
-	Mtime   int64  `json:"mtime,omitempty"`
+	Size    int64  `json:"size"`
+	Mtime   int64  `json:"mtime"`
 	Sample  string `json:"sample,omitempty"`
 	Digest  string `json:"digest,omitempty"`
 	Error   string `json:"error,omitempty"`
