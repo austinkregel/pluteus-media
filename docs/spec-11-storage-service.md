@@ -54,7 +54,9 @@ connected, and a library file nothing has read whole has no digest (spec-03 §5.
 
 **The deployment does not itself read a library file whole to take its digest.**
 A file whose sample is every byte of it (spec-04 §4.8) has its digest from
-adoption. Every other library file has it from a storage service.
+adoption. Every other library file has it from a storage service. A file recorded
+with a digest and no sample is recognized when it moves by its digest (spec-04
+§4.9), and adoption reads the candidate whole to compare it.
 
 The service MUST NOT write to, move, rename, copy or remove anything in a library
 root, and its mounts of them SHOULD be read-only. What it keeps is one secret
