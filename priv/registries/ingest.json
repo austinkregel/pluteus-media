@@ -803,6 +803,39 @@
         "category": "ebook",
         "classes": ["text"]
       }
+    },
+    "extras": {
+      "category": "extra",
+      "of_categories": ["film", "television_episode"],
+      "segments": [
+        "featurettes",
+        "featurette",
+        "extras",
+        "extra",
+        "bonus",
+        "bonus features",
+        "special features",
+        "deleted scenes",
+        "behind the scenes",
+        "interviews",
+        "trailers",
+        "scenes",
+        "shorts",
+        "other"
+      ],
+      "ending": [" extras", " featurettes", " special features"],
+      "file_name": "\\S-(trailer|featurette|deleted|behindthescenes|interview)$"
+    },
+    "samples": {
+      "segments": [
+        "sample",
+        "samples",
+        "screens",
+        "screenshots",
+        "sample,screens",
+        "samples & screenshots"
+      ],
+      "file_name": "(^sample|[._-]sample|[(\\[]sample[)\\]])$"
     }
   },
   "media_types": {
