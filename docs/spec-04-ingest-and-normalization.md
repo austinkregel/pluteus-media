@@ -357,6 +357,15 @@ round adopts a file only where it has settled and still has the size and
 modification time the walk listed. One that does not, one that cannot be read, and
 one that could be an asset moved (§4.9) are left for a walk to decide.
 
+What lies around a file is read once in a pass or a round, for every file it is
+evidence of. A document that arrives after its directory was read is evidence from
+the next one.
+
+A file whose bytes were read and which no evidence decided is examined again, within
+the same budget, when a file in its directory, in one above it or beneath its own has
+arrived, gone or changed, when its finding has been cleared, and once after the
+deployment has started. Otherwise a pass leaves it as it was.
+
 **A file is placed only where the deployment can say what it is**, as in §4.3.
 Where identification fails or no evidence decides a category, the record says it
 was examined and a finding states what could not be decided. The file stays
