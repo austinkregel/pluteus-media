@@ -3,13 +3,17 @@ defmodule PluteusWeb.SettingsLive do
 
   use PluteusWeb, :surface
 
+  alias Pluteus.Administration
   alias Pluteus.Catalog.Profile
   alias Pluteus.Operations
   alias Pluteus.Principals
   alias Pluteus.Principals.Principal
+  alias Pluteus.Storage
+  alias Pluteus.StorageServices
   alias PluteusWeb.Chrome
   alias PluteusWeb.Interface
   alias PluteusWeb.Passes
+  alias PluteusWeb.Words
 
   @reread_gap_ms Application.compile_env!(:pluteus, [__MODULE__, :reread_gap_ms])
 
@@ -32,6 +36,8 @@ defmodule PluteusWeb.SettingsLive do
     corpus: "Reference data",
     match: "Matching"
   }
+
+  @unread_shown 20
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -87,12 +93,38 @@ defmodule PluteusWeb.SettingsLive do
      |> observed()}
   end
 
+  def handle_event("approve-storage-service", %{"id" => id}, socket),
+    do: {:noreply, decided(socket, &Administration.approve_storage_service(&1, id))}
+
+  def handle_event("revoke-storage-service", %{"id" => id}, socket),
+    do: {:noreply, decided(socket, &Administration.revoke_storage_service(&1, id))}
+
+  defp decided(socket, decide) do
+    actor = Principals.get_principal(socket.assigns.principal_id)
+
+    case decide.(actor) do
+      {:ok, _service} -> socket
+      {:error, reason} -> put_flash(socket, :error, not_decided(reason))
+    end
+    |> observed()
+  end
+
+  defp not_decided(:no_such_service), do: "Request expired"
+  defp not_decided(:already_approved), do: "Already approved"
+  defp not_decided(:revoked), do: "Already revoked"
+  defp not_decided(:not_permitted), do: "Administrators only"
+
   defp observed(socket) do
     now = DateTime.utc_now()
+    roots = Operations.roots()
 
     assign(socket,
       read_at: System.monotonic_time(:millisecond),
-      roots: Operations.roots(),
+      roots: roots,
+      root_names: Enum.map(roots, & &1.name),
+      storage_services: StorageServices.list(now),
+      unread: StorageServices.unread(@unread_shown),
+      now: now,
       reading_hours: Operations.reading_hours(),
       places: Operations.places(),
       ingest: Operations.ingest(),
@@ -139,7 +171,7 @@ defmodule PluteusWeb.SettingsLive do
             id="settings-reading-hours"
             class="mb-3 text-body-sm text-on-surface-muted"
           >
-            Whole files read
+            Analysed and checked
             <span class="tabular-nums text-on-surface-strong">{hours_said(@reading_hours)}</span>
           </p>
           <article
@@ -179,6 +211,47 @@ defmodule PluteusWeb.SettingsLive do
               />
             </dl>
           </article>
+        </.section>
+
+        <.section id="settings-storage-services" title="Storage services">
+          <p
+            :if={@storage_services == []}
+            id="settings-storage-services-none"
+            class="text-body-sm text-on-surface-muted"
+          >
+            None connected
+          </p>
+          <.storage_service
+            :for={held <- @storage_services}
+            service={held.service}
+            standing={held.standing}
+            reading={held.reading}
+            root_names={@root_names}
+            now={@now}
+          />
+          <div :if={@unread.count > 0} id="settings-unread" class="mt-4 text-body-sm">
+            <h3 class="font-semibold text-on-surface-strong">
+              Not read <span class="tabular-nums">{@unread.count}</span>
+            </h3>
+            <ul class="mt-2 flex flex-col gap-1">
+              <li
+                :for={file <- @unread.latest}
+                id={"settings-unread-#{file.asset_id}"}
+                class="flex flex-wrap gap-x-2"
+              >
+                <bdi class="break-all font-mono text-data text-on-surface-strong">
+                  {file_said(file.location)}
+                </bdi>
+                <span class="text-on-surface-muted">· {unread_said(file)}</span>
+              </li>
+            </ul>
+            <p
+              :if={@unread.count > length(@unread.latest)}
+              class="mt-1 tabular-nums text-on-surface-muted"
+            >
+              {@unread.count - length(@unread.latest)} more
+            </p>
+          </div>
         </.section>
 
         <.section id="settings-ingest" title="Ingest">
@@ -368,6 +441,116 @@ defmodule PluteusWeb.SettingsLive do
     </div>
     """
   end
+
+  attr :service, :map, required: true
+  attr :standing, :atom, required: true
+  attr :reading, :integer, required: true
+  attr :root_names, :list, required: true
+  attr :now, DateTime, required: true
+
+  defp storage_service(assigns) do
+    ~H"""
+    <article
+      id={"storage-service-#{@service.id}"}
+      class="mb-3 rounded-md bg-surface-raised p-4"
+      aria-labelledby={"storage-service-#{@service.id}-name"}
+    >
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3
+          id={"storage-service-#{@service.id}-name"}
+          class="text-body-md font-semibold text-on-surface-strong"
+        >
+          <bdi>{@service.name}</bdi>
+        </h3>
+        <span class="font-mono text-data text-on-surface-muted"><bdi>{@service.version}</bdi></span>
+        <span
+          id={"storage-service-#{@service.id}-standing"}
+          class={standing_class(@standing, @service, @now)}
+        >
+          {standing_said(@standing, @service, @now)}
+        </span>
+      </div>
+      <dl class="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-body-sm">
+        <.fact label="Code" value={@service.code} />
+        <.fact label="Folders" value={folders_said(@service.roots, @root_names)} />
+        <.fact :if={@standing == :approved} label="Reading" value={files_said(@reading)} />
+      </dl>
+      <div :if={@standing == :waiting} class="mt-3">
+        <p class="mb-3 text-body-sm text-on-surface-muted">
+          Reads every file in its folders and records their digests.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <.button
+            type="button"
+            id={"storage-service-#{@service.id}-approve"}
+            phx-click="approve-storage-service"
+            phx-value-id={@service.id}
+            aria-label={"Approve #{Words.isolated(@service.name)}, #{@service.code}"}
+            variant="primary"
+          >
+            Approve
+          </.button>
+          <.button
+            type="button"
+            id={"storage-service-#{@service.id}-refuse"}
+            phx-click="revoke-storage-service"
+            phx-value-id={@service.id}
+            aria-label={"Refuse #{Words.isolated(@service.name)}, #{@service.code}"}
+          >
+            Refuse
+          </.button>
+        </div>
+      </div>
+      <div :if={@standing == :approved} class="mt-3">
+        <.button
+          type="button"
+          id={"storage-service-#{@service.id}-revoke"}
+          phx-click="revoke-storage-service"
+          phx-value-id={@service.id}
+          aria-label={"Revoke #{Words.isolated(@service.name)}"}
+        >
+          Revoke
+        </.button>
+      </div>
+    </article>
+    """
+  end
+
+  defp standing_said(:waiting, _service, _now), do: "Waiting for approval"
+  defp standing_said(:revoked, _service, _now), do: "Revoked · still asking"
+
+  defp standing_said(:approved, service, now) do
+    if StorageServices.connected?(service, now),
+      do: "Connected",
+      else: "Last seen #{at(service.last_seen_at)}"
+  end
+
+  defp standing_class(:approved, service, now) do
+    if StorageServices.connected?(service, now),
+      do: PluteusWeb.Standing.quiet(),
+      else: PluteusWeb.Standing.wash(:warning)
+  end
+
+  defp standing_class(standing, _service, _now) when standing in [:waiting, :revoked],
+    do: PluteusWeb.Standing.wash(:warning)
+
+  defp folders_said([], _root_names), do: "None"
+
+  defp folders_said(roots, root_names),
+    do: Enum.map_join(roots, ", ", &if(&1 in root_names, do: &1, else: "#{&1} (not a root)"))
+
+  defp files_said(1), do: "1 file"
+  defp files_said(files), do: "#{files} files"
+
+  defp file_said(location) do
+    {root, path} = Storage.library_name_and_path!(location)
+    "#{root}/#{path}"
+  end
+
+  defp unread_said(%{outcome: :changed}), do: "Changed since adoption"
+  defp unread_said(%{outcome: :missing}), do: "Missing"
+  defp unread_said(%{outcome: :another_file}), do: "Another file"
+  defp unread_said(%{outcome: :unreadable, error: error}), do: "Unreadable · #{error}"
 
   attr :at, :string, required: true
   attr :pass, :string, required: true
