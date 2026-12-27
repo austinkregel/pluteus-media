@@ -21,13 +21,13 @@ defmodule Pluteus.Ingest.Identify do
   @doc "The same, of a file read at a path rather than at its location."
   @spec identify(Acquisition.t(), Path.t()) :: {:ok, map()} | {:error, {String.t(), map()}}
   def identify(%Acquisition{} = acquisition, path) do
+    file_name = Path.basename(acquisition.inbox_path)
+
     companion_kind =
-      Registry.companion_kind(
-        Path.basename(acquisition.inbox_path),
-        fn -> Storage.leading_file(path, @head_bytes) end
-      )
+      Registry.companion_kind(file_name, fn -> Storage.leading_file(path, @head_bytes) end)
 
     with {:ok, format} <- format(path),
+         :ok <- no_program(path, format, file_name),
          {:ok, probe} <- probe(path, format, companion_kind) do
       streams = streams(probe)
 
@@ -67,10 +67,30 @@ defmodule Pluteus.Ingest.Identify do
     end
   end
 
+  defp no_program(path, format, file_name) do
+    program? = Registry.program_format?(format) and binary?(path)
+
+    cond do
+      program? and Registry.posed_name?(file_name) -> program("program_under_another_name", path)
+      program? or Registry.program_name?(file_name) -> program("program", path)
+      true -> :ok
+    end
+  end
+
+  defp binary?(path), do: path |> Storage.leading_file(@head_bytes) |> String.contains?(<<0>>)
+
+  defp program(kind, path) do
+    case Formats.name_file(path) do
+      {:ok, nil} -> {:error, {kind, %{}}}
+      {:ok, name} -> {:error, {kind, %{"format_name" => name}}}
+      {:error, reason} -> {:error, {"format_unidentifiable", FindingWords.cause(reason)}}
+    end
+  end
+
   defp probe(path, format, companion_kind) do
     case Probe.probe_file(path) do
       {:ok, probe} ->
-        {:ok, probe}
+        {:ok, if(Registry.text_reader?(probe["format"]["format_name"]), do: nil, else: probe)}
 
       {:error, {:ffprobe, status, output}} ->
         if companion_kind || Registry.streamless_format(format) ||
