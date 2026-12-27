@@ -477,7 +477,8 @@ res is presented by another where:
 - its manifestation is a part under a whole-part relation (spec-01 §5.4,
   §12.1, LRM-R26), or
 - a manifestation carries its expression as an augmentation (spec-01 §5.3,
-  LRM-R3).
+  LRM-R3), or
+- its manifestation is an extra of something held (spec-04 §6.5, `extra-of`).
 
 So a release carries the entry and its tracks do not. A complete serial
 manifestation carries the entry and its seasons and episodes do not — which is
@@ -960,7 +961,7 @@ is the shape it takes.
 | --- | --- | --- | --- |
 | music recording | transport and queue | `temporal`, `track` | overview waveform, cover profiles |
 | audiobook, podcast episode | transport and chapter list | `temporal` | chapters, cover profiles |
-| film, television episode, home video, music video | player | `temporal`, `spatiotemporal`, `track` | key frame, trickplay, chapters |
+| film, television episode, home video, music video, extra | player | `temporal`, `spatiotemporal`, `track` | key frame, trickplay, chapters |
 | photograph | viewer in a justified grid | `spatial` | image profiles, geometry |
 | scan | scan beside its transcript | `spatial`, `page`, `text_quote` | image profiles or tiles, word positions |
 | document, ebook | reader | `text_quote`, `text_position`, `page` | extracted text, position list |
@@ -1828,9 +1829,9 @@ An implementation conforms if it satisfies all of the following.
     disambiguator.
 15. No ordering is derived from a resolved nomen where an ordering nomen
     exists, and no transliteration is generated.
-16. A res presented by an aggregating work placement made or by a whole-part
-    relation is not a browse entry; the res presenting it is. A member of a set
-    the household made is an entry, and says which set it is in.
+16. A res presented by an aggregating work placement made, by a whole-part
+    relation or as an extra is not a browse entry; the res presenting it is. A
+    member of a set the household made is an entry, and says which set it is in.
 17. A serial manifestation is one browse entry, whatever its episode count.
 18. The primary action resolves without asking; where spec-01 §6.5's promotion
     does not apply, the ordering is distance from the category's significant
