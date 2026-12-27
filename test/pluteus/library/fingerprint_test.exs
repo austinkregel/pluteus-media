@@ -1,5 +1,5 @@
 defmodule Pluteus.Library.FingerprintTest do
-  @moduledoc "A large library file is placed from a sample, and read whole only in the reading hours."
+  @moduledoc "A large library file is placed from a sample, and read whole by a storage service."
 
   use PluteusWeb.ConnCase, async: false
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -7,6 +7,7 @@ defmodule Pluteus.Library.FingerprintTest do
   import Ecto.Query, only: [from: 2]
   import Pluteus.DataCase, only: [queries_during: 1]
   import Pluteus.IngestFixtures
+  import Pluteus.StorageServiceFixtures
 
   alias Pluteus.Analysis
   alias Pluteus.Assets
@@ -26,6 +27,7 @@ defmodule Pluteus.Library.FingerprintTest do
   alias Pluteus.Representation
   alias Pluteus.Storage
   alias Pluteus.Storage.Mount
+  alias Pluteus.StorageServices
   alias Pluteus.Workers.AdoptFromLibrary
   alias Pluteus.Workers.AdoptSighted
   alias Pluteus.Workers.AnalyseInput
@@ -105,6 +107,14 @@ defmodule Pluteus.Library.FingerprintTest do
 
   defp queued, do: Enum.map(all_enqueued(worker: VerifyAsset), & &1.args["asset_id"])
 
+  defp fingerprinted_long_ago!(root) do
+    ids = [root.name] |> an_approved_service!() |> read_all!()
+    long_ago = DateTime.add(DateTime.utc_now(), -365, :day)
+
+    Repo.update_all(from(a in Asset, where: a.id in ^ids), set: [verified_at: long_ago])
+    ids
+  end
+
   test "spec-04 §4.8 a large file is placed with a sample and no digest, and is not yet verified",
        %{music: music} do
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
@@ -127,11 +137,11 @@ defmodule Pluteus.Library.FingerprintTest do
     assert [%{outcome: :verified}] = Assets.verifications_of(placed.id)
   end
 
-  test "spec-03 §5.3 the first check of a large file records its digest", %{music: music} do
+  test "spec-03 §5.3 the first reading of a large file records its digest", %{music: music} do
     bytes = a_large_track()
     placed = placed!(music, "An Artist/An Album/01.flac", bytes)
 
-    assert :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    assert [placed.id] == ["music"] |> an_approved_service!() |> read_all!()
 
     digest = sha256(bytes)
     assert %Asset{digest: ^digest, digest_algorithm: "sha-256"} = Repo.get!(Asset, placed.id)
@@ -139,15 +149,38 @@ defmodule Pluteus.Library.FingerprintTest do
     assert [%{outcome: :verified}] = Assets.verifications_of(placed.id)
   end
 
-  test "spec-03 §5.3 damage after the first check is a mismatch", %{music: music} do
+  test "spec-11 §8.2 a check of a library file asks for it to be read and reads none of it",
+       %{music: music} do
     bytes = a_large_track()
     placed = placed!(music, "An Artist/An Album/01.flac", bytes)
-    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    service = an_approved_service!(["music"])
+    read_all!(service)
+    path = Path.join(music.path, "An Artist/An Album/01.flac")
+    File.write!(path, binary_part(bytes, 0, byte_size(bytes) - 1) <> "x")
+    File.touch!(path, placed.mtime)
+
+    assert :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+
+    assert [%{outcome: :verified}] = Assets.verifications_of(placed.id)
+    assert MapSet.member?(Assets.checking([placed.id]), placed.id)
+
+    read_all!(service)
+
+    assert [%{outcome: :verified}, %{outcome: :mismatched}] = Assets.verifications_of(placed.id)
+    refute MapSet.member?(Assets.checking([placed.id]), placed.id)
+  end
+
+  test "spec-03 §5.3 damage after the first reading is a mismatch", %{music: music} do
+    bytes = a_large_track()
+    placed = placed!(music, "An Artist/An Album/01.flac", bytes)
+    service = an_approved_service!(["music"])
+    read_all!(service)
 
     path = Path.join(music.path, "An Artist/An Album/01.flac")
     File.write!(path, binary_part(bytes, 0, byte_size(bytes) - 1) <> "x")
     File.touch!(path, placed.mtime)
     :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    read_all!(service)
 
     assert [%{outcome: :verified}, %{outcome: :mismatched}] = Assets.verifications_of(placed.id)
   end
@@ -181,7 +214,7 @@ defmodule Pluteus.Library.FingerprintTest do
   test "spec-04 §4.9 a file recorded with a digest and no sample is known by its digest when it moves",
        %{music: music} do
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
-    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    ["music"] |> an_approved_service!() |> read_all!()
     Repo.update_all(from(a in Acquisition, where: a.id == ^placed.id), set: [sample: nil])
 
     File.rename!(
@@ -214,6 +247,7 @@ defmodule Pluteus.Library.FingerprintTest do
        %{music: music} do
     configure(Assets, library_corruption_checks: true)
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    assert [placed.id] == fingerprinted_long_ago!(music)
 
     close_reading_hours()
     assert :ok = perform_job(ScheduleVerification, %{})
@@ -222,6 +256,15 @@ defmodule Pluteus.Library.FingerprintTest do
     configure(ReadingHours, from: ~T[00:00:00], until: ~T[00:00:00])
     assert :ok = perform_job(ScheduleVerification, %{})
     assert placed.id in queued()
+  end
+
+  test "spec-11 §6.1 a library file with no digest is not queued for a check", %{music: music} do
+    configure(Assets, library_corruption_checks: true)
+    placed!(music, "An Artist/An Album/01.flac", a_large_track())
+
+    assert :ok = perform_job(ScheduleVerification, %{})
+
+    assert queued() == []
   end
 
   test "spec-03 §5.2 library checks are queued no further than the bytes allowed",
@@ -233,16 +276,22 @@ defmodule Pluteus.Library.FingerprintTest do
     pass_at!(@settle)
     Place.place_due(inbox!())
     configure(Assets, library_corruption_checks: true)
+    assert [_, _, _] = fingerprinted_long_ago!(music)
     configure(ReadingHours, verification_bytes: @padding + 1)
 
     :ok = perform_job(ScheduleVerification, %{})
-    assert [_only] = queued()
+    assert [only] = queued()
 
     :ok = perform_job(ScheduleVerification, %{})
     assert [_only] = queued()
+
+    :ok = perform_job(VerifyAsset, %{asset_id: only})
+    Pluteus.Jobs.Repo.delete_all(Oban.Job)
+    :ok = perform_job(ScheduleVerification, %{})
+    assert queued() == []
   end
 
-  test "spec-03 §5.2 only files that could be identical are read whole for a digest",
+  test "spec-11 §6.1 the files that could be identical are the first read whole",
        %{music: music} do
     bytes = media!(:flac) <> :crypto.strong_rand_bytes(@padding)
     size = byte_size(bytes)
@@ -258,23 +307,18 @@ defmodule Pluteus.Library.FingerprintTest do
     assert [placed: 4] =
              inbox!() |> Place.place_due() |> Enum.frequencies_by(&elem(&1, 1)) |> Map.to_list()
 
-    :ok = perform_job(ScheduleVerification, %{})
+    {:ok, given} = ["music"] |> an_approved_service!() |> StorageServices.claim(["music"])
 
-    identical = ["An Artist/An Album/01.flac", "An Artist/Another Album/01.flac"]
+    assert ["An Artist/An Album/01.flac", "An Artist/Another Album/01.flac"] ==
+             given |> Enum.take(2) |> Enum.map(& &1.path) |> Enum.sort()
 
-    due =
-      from a in Acquisition, where: a.inbox_path in ^identical, order_by: a.id, select: a.id
-
-    assert Enum.sort(queued()) == Repo.all(due)
-
-    for id <- queued(), do: :ok = perform_job(VerifyAsset, %{asset_id: id})
-    assert Repo.all(Assets.library_due_query()) == []
+    assert length(given) == 4
   end
 
   test "spec-03 §5.2 with corruption checks off, no library file is read again or counted late",
        %{music: music} do
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
-    :ok = perform_job(VerifyAsset, %{asset_id: placed.id})
+    assert [placed.id] == ["music"] |> an_approved_service!() |> read_all!()
     years_on = DateTime.add(DateTime.utc_now(), 730, :day)
 
     assert placed.id in Enum.map(Assets.unverified(years_on), & &1.id)
@@ -447,10 +491,14 @@ defmodule Pluteus.Library.FingerprintTest do
   end
 
   @tag :no_actor
-  test "a file is read for its check outside any transaction", %{music: music} do
+  test "a reading is compared with the file before the transaction that records it",
+       %{music: music} do
     placed = placed!(music, "An Artist/An Album/01.flac", a_large_track())
+    service = an_approved_service!(["music"])
+    {:ok, [work]} = StorageServices.claim(service, ["music"])
+    report = read(work)
 
-    queries = queries_during(fn -> :ok = perform_job(VerifyAsset, %{asset_id: placed.id}) end)
+    queries = queries_during(fn -> StorageServices.report(service, work.lease, report) end)
     acquisition_read = Enum.find_index(queries, &(&1 =~ ~r/\ASELECT.*FROM "acquisitions"/s))
     attributed = Enum.find_index(queries, &(&1 =~ "set_config"))
 
