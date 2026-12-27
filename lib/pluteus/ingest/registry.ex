@@ -334,22 +334,102 @@ defmodule Pluteus.Ingest.Registry do
 
     (defaults ++
        tagged ++
-       serial_categories() ++ filed ++ beside ++ named ++ from_format ++ from_class)
+       serial_categories() ++
+       filed ++ [extra_category()] ++ beside ++ named ++ from_format ++ from_class)
     |> Enum.uniq()
     |> Enum.sort()
   end
 
-  @doc "What the path a holding arrived at states about it, or nil where it states nothing."
-  @spec path_evidence(String.t(), atom()) ::
-          %{category: String.t(), serial_name: String.t() | nil} | nil
-  def path_evidence(inbox_path, media_class) do
-    directories = inbox_path |> Path.split() |> Enum.drop(-1)
+  @typedoc "What a path states: the category, the series it names, and the directories an extra may belong to, nearest first."
+  @type filed :: %{
+          category: String.t(),
+          serial_name: String.t() | nil,
+          extra_of: [String.t()]
+        }
+
+  @doc "What the path of a holding in the inbox states about it, or nil where it states nothing."
+  @spec path_evidence(String.t(), atom()) :: filed() | nil
+  def path_evidence(path, media_class), do: path_evidence(nil, path, media_class)
+
+  @doc "What a path states where a library root's name is its outermost directory, or nil."
+  @spec path_evidence(String.t() | nil, String.t(), atom()) :: filed() | nil
+  def path_evidence(root, path, media_class) do
+    outermost = if root, do: [String.replace(root, ["-", "_"], " ")], else: []
+    directories = outermost ++ (path |> Path.split() |> Enum.drop(-1))
 
     case filed_under(directories, media_class) do
       nil -> nil
-      {index, rule} -> stated(rule, directories, index)
+      {index, rule} -> weighed(rule, directories, index, length(outermost), Path.basename(path))
     end
   end
+
+  defp weighed(rule, directories, index, outermost, file) do
+    beneath = Enum.drop(directories, index + 1)
+    stem = Path.rootname(file)
+
+    cond do
+      rule["category"] not in extras()["of_categories"] ->
+        stated(rule, directories, index)
+
+      sample?(beneath, stem) ->
+        nil
+
+      extra?(beneath, stem) ->
+        extra(rule, directories, beneath, index, outermost)
+
+      rule["serial_named_by_segment"] == nil and file_name_number(file) != nil ->
+        nil
+
+      true ->
+        stated(rule, directories, index)
+    end
+  end
+
+  defp extras, do: registry()["path_evidence"]["extras"]
+  defp samples, do: registry()["path_evidence"]["samples"]
+
+  defp sample?(beneath, stem) do
+    Enum.any?(beneath, &(String.downcase(&1) in samples()["segments"])) or
+      Regex.match?(Regex.compile!(samples()["file_name"], "iu"), stem)
+  end
+
+  defp extra?(beneath, stem) do
+    Enum.any?(beneath, &extras_segment?/1) or
+      Regex.match?(Regex.compile!(extras()["file_name"], "iu"), stem)
+  end
+
+  defp extras_segment?(segment) do
+    named = String.downcase(segment)
+
+    named in extras()["segments"] or Enum.any?(extras()["ending"], &String.ends_with?(named, &1))
+  end
+
+  defp extra(rule, directories, beneath, index, outermost) do
+    holding = Enum.take_while(beneath, &(not extras_segment?(&1)))
+    nearest = length(holding)
+    widest = if rule["serial_named_by_segment"], do: 1, else: nearest
+
+    if holding == [] do
+      nil
+    else
+      belongs =
+        for count <- nearest..widest//-1 do
+          directories |> Enum.take(index + 1 + count) |> Enum.drop(outermost) |> Path.join()
+        end
+
+      %{category: extras()["category"], serial_name: nil, extra_of: belongs}
+    end
+  end
+
+  @doc "The category an extra of a film or a series takes."
+  @spec extra_category() :: String.t()
+  def extra_category, do: extras()["category"]
+
+  @file_name_marker ~r/(?<![[:alnum:]])s(?<season>\d{1,3})[ ._-]?e(?<episode>\d{1,4})(?!\d)/i
+
+  @doc "The season and episode a file's name carries as a media manager writes them, or nil."
+  @spec file_name_number(String.t()) :: %{String.t() => String.t()} | nil
+  def file_name_number(file_name), do: Regex.named_captures(@file_name_marker, file_name)
 
   defp of_segment, do: registry()["path_evidence"]["of_segment"]
   defp of_root, do: registry()["sidecar_documents"]["of_root"]
@@ -372,7 +452,8 @@ defmodule Pluteus.Ingest.Registry do
   defp stated(rule, directories, index) do
     %{
       category: Map.fetch!(rule, "category"),
-      serial_name: serial_name(rule, directories, index)
+      serial_name: serial_name(rule, directories, index),
+      extra_of: []
     }
   end
 
