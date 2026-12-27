@@ -36,8 +36,7 @@ defmodule Pluteus.Workers.ScheduleVerification do
 
     from(a in Assets.library_due_query(now),
       where: a.id not in ^waiting,
-      where: fragment("split_part(?, ':', 2)", a.location) not in ^unreachable,
-      where: not is_nil(a.digest)
+      where: fragment("split_part(?, ':', 2)", a.location) not in ^unreachable
     )
     |> least_recent_first(now)
     |> Repo.all()
