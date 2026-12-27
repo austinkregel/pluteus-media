@@ -11,6 +11,7 @@ defmodule Pluteus.Library.Adopt do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Identify
+  alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Library
   alias Pluteus.Library.Root
@@ -63,6 +64,8 @@ defmodule Pluteus.Library.Adopt do
 
     gone_now =
       if pass.every_one_measured, do: Enum.map(pass.gone, &{&1, gone(&1, pass.now)}), else: []
+
+    if pass.every_one_measured, do: Enum.each(names, &Place.link_waiting_extras/1)
 
     walked = Map.new(mounted, &{&1.name, report(&1, found, walks, pass, gone_now)})
 
