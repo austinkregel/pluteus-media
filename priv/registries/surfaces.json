@@ -181,6 +181,19 @@
           "chapters"
         ]
       },
+      "extra": {
+        "primary_surface": "player",
+        "selectors": [
+          "temporal",
+          "spatiotemporal",
+          "track"
+        ],
+        "requires": [
+          "key frame",
+          "trickplay",
+          "chapters"
+        ]
+      },
       "photograph": {
         "primary_surface": "viewer in a justified grid",
         "selectors": [
@@ -303,7 +316,7 @@
   },
 
   "category_icons": {
-    "shelved": ["film", "television_episode", "television_series", "home_video", "music_video", "album", "music_recording", "audiobook", "podcast", "podcast_episode", "ebook", "document", "photograph", "scan", "comic_issue", "comic_series", "video_game"],
+    "shelved": ["film", "television_episode", "television_series", "home_video", "music_video", "extra", "album", "music_recording", "audiobook", "podcast", "podcast_episode", "ebook", "document", "photograph", "scan", "comic_issue", "comic_series", "video_game"],
     "of_category": {
       "music_recording": { "glyph": "music-recording", "outline": "recording", "class": "audio", "name": "Recordings", "one": "Recording", "counted": "recordings" },
       "album": { "glyph": "music-recording", "outline": "music", "class": "audio", "name": "Music", "one": "Release", "member": "track", "members": "tracks", "counted": "releases" },
@@ -315,6 +328,7 @@
       "television_series": { "glyph": "hero-rectangle-stack", "outline": "series", "class": "video", "name": "Series", "one": "Series", "member": "episode", "members": "episodes", "counted": "series" },
       "home_video": { "glyph": "hero-video-camera", "outline": "home-video", "class": "video", "name": "Home video", "one": "Home video", "counted": "home videos" },
       "music_video": { "glyph": "music-video", "outline": "music-video", "class": "video", "name": "Music videos", "one": "Music video", "counted": "music videos" },
+      "extra": { "glyph": "extra", "outline": "extra", "class": "video", "name": "Extras", "one": "Extra", "counted": "extras" },
       "photograph": { "glyph": "hero-photo", "outline": "photograph", "class": "image", "name": "Photographs", "one": "Photograph", "counted": "photographs" },
       "scan": { "glyph": "scan", "outline": "scan", "class": "image", "name": "Scans", "one": "Scan", "counted": "scans" },
       "document": { "glyph": "hero-document-text", "outline": "document", "class": "text", "name": "Documents", "one": "Document", "counted": "documents" },
@@ -350,6 +364,7 @@
       "television_series": { "same_work": "The same series", "same_expression": "The same version of the series", "same_manifestation": "The same edition of the series", "same_holding": "The same file, held twice", "work": "series", "expression": "version", "expressions": "versions", "manifestation": "edition" },
       "home_video": { "same_work": "The same video", "same_expression": "The same edit", "same_manifestation": "The same encoding of the edit", "same_holding": "The same file, held twice", "work": "video", "expression": "edit", "expressions": "edits", "manifestation": "encoding" },
       "music_video": { "same_work": "The same music video", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "music video", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
+      "extra": { "same_work": "The same extra", "same_expression": "The same cut", "same_manifestation": "The same edition of the cut", "same_holding": "The same file, held twice", "work": "extra", "expression": "cut", "expressions": "cuts", "manifestation": "edition" },
       "photograph": { "same_work": "The same photograph", "same_expression": "The same version of the photograph", "same_manifestation": "The same export", "same_holding": "The same file, held twice", "work": "photograph", "expression": "version", "expressions": "versions", "manifestation": "export" },
       "scan": { "same_work": "The same thing, scanned twice", "same_expression": "The same scan", "same_manifestation": "The same image of the scan", "same_holding": "The same file, held twice", "work": "thing scanned", "expression": "scan", "expressions": "scans", "manifestation": "image" },
       "document": { "same_work": "The same document", "same_expression": "The same version of the document", "same_manifestation": "The same edition of the document", "same_holding": "The same file, held twice", "work": "document", "expression": "version", "expressions": "versions", "manifestation": "edition" },
