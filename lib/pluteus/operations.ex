@@ -4,6 +4,7 @@ defmodule Pluteus.Operations do
   import Ecto.Query, only: [from: 2]
 
   alias Oban.Cron.Expression
+  alias Pluteus.Assets
   alias Pluteus.Corpus
   alias Pluteus.Corpus.Snapshot
   alias Pluteus.Ingest
@@ -91,7 +92,10 @@ defmodule Pluteus.Operations do
         name: root.name,
         path: root.path,
         mounted?: Library.mounted?(root),
-        verification_days: div(root.verification_interval_seconds, 86_400),
+        corruption_check_days:
+          if(Assets.library_corruption_checks?(),
+            do: div(root.verification_interval_seconds, 86_400)
+          ),
         states: counts |> Map.get(root.name, []) |> Map.new(),
         missing: Map.get(missing, root.name, 0)
       }
