@@ -370,25 +370,12 @@ defmodule Pluteus.Assets do
     |> Keyword.fetch!(:library_corruption_checks)
   end
 
-  @doc "The unverified library assets a schedule reads whole."
+  @doc "The library assets a schedule asks to have read again: the unverified with a digest, where corruption checks are on."
   @spec library_due_query(DateTime.t()) :: Ecto.Query.t()
   def library_due_query(now \\ DateTime.utc_now()) do
-    in_a_root = from a in unverified_query(now), where: like(a.location, "library:%")
-
-    if library_corruption_checks?(),
-      do: in_a_root,
-      else: from(a in in_a_root, where: a.id in subquery(possible_duplicates()))
-  end
-
-  defp possible_duplicates do
-    held = from q in Acquisition, where: q.state == :placed and is_nil(q.missing_since)
-
-    from q in held,
-      join: other in subquery(held),
-      on: other.size == q.size and other.id != q.id,
-      where: is_nil(q.digest) and not is_nil(q.root),
-      where: is_nil(other.sample) or other.sample == q.sample,
-      select: q.id
+    from a in unverified_query(now),
+      where: ^library_corruption_checks?() and like(a.location, "library:%"),
+      where: not is_nil(a.digest)
   end
 
   @doc "Recycles the acquired original of a library file its root no longer holds."
