@@ -85,6 +85,8 @@ config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 240
 
 config :pluteus, Pluteus.Library.Adopt, at_once: 4
 
+config :pluteus, Pluteus.Assets, library_corruption_checks: false
+
 config :pluteus, Pluteus.Library.ReadingHours,
   from: ~T[01:00:00],
   until: ~T[05:00:00],
