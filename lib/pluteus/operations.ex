@@ -53,7 +53,11 @@ defmodule Pluteus.Operations do
   def subscribe, do: Phoenix.PubSub.subscribe(Pluteus.PubSub, @topic)
 
   @doc false
-  def job_event(_event, _measurements, _metadata, nil),
+  def job_event(_event, _measurements, _metadata, nil), do: announce_change()
+
+  @doc "Tells `subscribe/0`'s callers that something the deployment does has changed."
+  @spec announce_change() :: :ok
+  def announce_change,
     do: Phoenix.PubSub.broadcast(Pluteus.PubSub, @topic, :operations_changed)
 
   @doc "Each configured library root, whether it is mounted, and its files by state."
