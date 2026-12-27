@@ -30,7 +30,22 @@ defmodule Pluteus.Browse.Entries do
 
   @doc "Every work a browse surface may list, before any narrowing."
   @spec base() :: Ecto.Query.t()
-  def base do
+  def base, do: from(w in with_extras(), where: not exists(extra_of_something_held()))
+
+  defp extra_of_something_held do
+    from l in Association,
+      join: e in Embodiment,
+      on: e.manifestation_id == l.subject_id,
+      join: x in Expression,
+      on: x.id == e.expression_id,
+      where: l.refinement == ^Place.extra_link(),
+      where: x.work_id == parent_as(:work).id,
+      where: l.object_id not in subquery(from b in RecycledRes, select: b.res_id),
+      where: l.object_id not in subquery(from t in Tombstone, select: t.res_id),
+      select: 1
+  end
+
+  defp with_extras do
     from w in Work,
       as: :work,
       where: w.id not in subquery(from b in RecycledRes, select: b.res_id),
@@ -85,7 +100,7 @@ defmodule Pluteus.Browse.Entries do
   defp selects("sets", _browse), do: from(w in base(), where: exists(aggregates()))
 
   defp selects("continue", %Query{} = browse) do
-    from w in base(), where: w.id in ^continued(browse)
+    from w in with_extras(), where: w.id in ^continued(browse)
   end
 
   defp continued(%Query{principal_id: nil}) do
