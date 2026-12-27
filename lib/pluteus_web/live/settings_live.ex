@@ -169,7 +169,14 @@ defmodule PluteusWeb.SettingsLive do
               />
               <.fact label="Missing" value={root.missing} />
               <.fact label="Not fingerprinted" value={root.not_fingerprinted} />
-              <.fact label="Verified every" value={"#{root.verification_days} days"} />
+              <.fact
+                label="Corruption checks"
+                value={
+                  if root.corruption_check_days,
+                    do: "Every #{root.corruption_check_days} days",
+                    else: "Off"
+                }
+              />
             </dl>
           </article>
         </.section>
