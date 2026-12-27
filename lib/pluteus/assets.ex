@@ -316,6 +316,35 @@ defmodule Pluteus.Assets do
   defp gone_from_a_library_root,
     do: from(q in Acquisition, where: not is_nil(q.missing_since), select: q.id)
 
+  @doc "Whether library files are read whole again on their root's interval."
+  @spec library_corruption_checks?() :: boolean()
+  def library_corruption_checks? do
+    :pluteus
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(:library_corruption_checks)
+  end
+
+  @doc "The unverified library assets a schedule reads whole."
+  @spec library_due_query(DateTime.t()) :: Ecto.Query.t()
+  def library_due_query(now \\ DateTime.utc_now()) do
+    in_a_root = from a in unverified_query(now), where: like(a.location, "library:%")
+
+    if library_corruption_checks?(),
+      do: in_a_root,
+      else: from(a in in_a_root, where: a.id in subquery(possible_duplicates()))
+  end
+
+  defp possible_duplicates do
+    held = from q in Acquisition, where: q.state == :placed and is_nil(q.missing_since)
+
+    from q in held,
+      join: other in subquery(held),
+      on: other.size == q.size and other.id != q.id,
+      where: is_nil(q.digest) and not is_nil(q.root),
+      where: is_nil(other.sample) or other.sample == q.sample,
+      select: q.id
+  end
+
   @doc "Recycles the acquired original of a library file its root no longer holds."
   @spec recycle_gone_original(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) :: :ok
   def recycle_gone_original(asset_id, principal_id, now) do
@@ -346,7 +375,7 @@ defmodule Pluteus.Assets do
     :ok
   end
 
-  @doc "The assets not checked within their interval, each with its digital item and when it fell due."
+  @doc "The assets a schedule has not checked within their interval, each with its digital item and when it fell due."
   @spec overdue(DateTime.t()) :: [
           %{asset_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t(), due: DateTime.t()}
         ]
@@ -356,6 +385,7 @@ defmodule Pluteus.Assets do
     dated =
       from a in unverified_query(now),
         where: a.id not in ^damaged,
+        where: ^library_corruption_checks?() or not like(a.location, "library:%"),
         select: %{
           asset_id: a.id,
           digital_item_id: a.digital_item_id,
