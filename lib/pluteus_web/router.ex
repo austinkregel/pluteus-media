@@ -75,6 +75,10 @@ defmodule PluteusWeb.Router do
     plug PluteusWeb.Subsonic.Authenticate
   end
 
+  pipeline :storage_service do
+    plug :accepts, ["json"]
+  end
+
   scope "/auth", PluteusWeb do
     pipe_through :signed_out
 
@@ -204,6 +208,15 @@ defmodule PluteusWeb.Router do
     post "/:endpoint", SubsonicController, :dispatch
 
     options "/:endpoint", SubsonicController, :dispatch
+  end
+
+  scope "/storage-service", PluteusWeb do
+    pipe_through :storage_service
+
+    put "/", StorageServiceController, :join
+    post "/claims", StorageServiceController, :claim
+    post "/leases", StorageServiceController, :extend
+    post "/leases/:lease/report", StorageServiceController, :report
   end
 
   if Application.compile_env(:pluteus, :dev_routes) do
