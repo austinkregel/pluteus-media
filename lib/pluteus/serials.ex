@@ -6,6 +6,8 @@ defmodule Pluteus.Serials do
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.DigitalItem
+  alias Pluteus.Catalog.Embodiment
+  alias Pluteus.Catalog.Expression
   alias Pluteus.Catalog.Extent
   alias Pluteus.Catalog.Nomen
   alias Pluteus.Catalog.Profile
@@ -67,8 +69,51 @@ defmodule Pluteus.Serials do
     end
   end
 
-  defp gathered(manifestation_id, stride, principal_id, profile) do
-    parts = Catalog.parts_of(manifestation_id)
+  defp gathered(manifestation_id, stride, principal_id, profile),
+    do: manifestation_id |> Catalog.parts_of() |> described(stride, principal_id, profile)
+
+  @doc "The extras of a film or a series, by name, as a surface lists its members."
+  @spec extras(Ecto.UUID.t(), Ecto.UUID.t(), Profile.t()) :: [member()]
+  def extras(work_id, principal_id, %Profile{} = profile) do
+    from(l in Association,
+      join: e in Embodiment,
+      on: e.manifestation_id == l.object_id,
+      join: x in Expression,
+      on: x.id == e.expression_id,
+      where: x.work_id == ^work_id and l.refinement == ^Place.extra_link(),
+      where: l.subject_id not in subquery(from r in RecycledRes, select: r.res_id),
+      where: l.subject_id not in subquery(from t in Tombstone, select: t.res_id),
+      distinct: true,
+      select: %{part_id: l.subject_id, position: nil}
+    )
+    |> Repo.all()
+    |> described(nil, principal_id, profile)
+    |> Enum.sort_by(&{String.downcase(&1.name), &1.manifestation_id})
+  end
+
+  @doc "The film or series an extra belongs to, or nil."
+  @spec extra_of(Ecto.UUID.t()) :: Ecto.UUID.t() | nil
+  def extra_of(work_id) do
+    Repo.one(
+      from l in Association,
+        join: e in Embodiment,
+        on: e.manifestation_id == l.subject_id,
+        join: x in Expression,
+        on: x.id == e.expression_id,
+        join: held in Embodiment,
+        on: held.manifestation_id == l.object_id and not held.augmentation,
+        join: main in Expression,
+        on: main.id == held.expression_id,
+        where: x.work_id == ^work_id and l.refinement == ^Place.extra_link(),
+        where: main.work_id not in subquery(from r in RecycledRes, select: r.res_id),
+        where: main.work_id not in subquery(from t in Tombstone, select: t.res_id),
+        order_by: main.work_id,
+        limit: 1,
+        select: main.work_id
+    )
+  end
+
+  defp described(parts, stride, principal_id, profile) do
     ids = Enum.map(parts, & &1.part_id)
 
     works = Catalog.works_of_many(ids)
