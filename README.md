@@ -125,6 +125,7 @@ all three. A TLS proxy in front sends `X-Forwarded-Proto`.
 | `OIDC_ISSUER` and a client | as under [Signing in](#signing-in) |
 | `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
 | `LIBRARY_READING_HOURS` | when library files are read whole, to fingerprint, check and analyse them, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
+| `LIBRARY_CORRUPTION_CHECKS` | `on` reads every library file whole again after its root's `days`; `off` unless set, when only possible duplicates are read whole |
 | `TZ` | the time zone of those hours, such as `Europe/Paris`; UTC unless set |
 
 | Volume | |
