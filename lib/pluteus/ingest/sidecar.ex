@@ -57,6 +57,17 @@ defmodule Pluteus.Ingest.Sidecar do
         do: %{fields: read.fields, member: member}
   end
 
+  @doc "The show the nearest match file above a file names, or nil."
+  @spec show_above(lying_in(), String.t()) :: String.t() | nil
+  def show_above(lying_in, relative) do
+    lying_in
+    |> documents(relative)
+    |> Enum.sort_by(&depth/1, :desc)
+    |> Enum.find_value(fn {_directory, name, at} ->
+      if Registry.members_named_by(name), do: Plexmatch.read(leading(at)).fields["title"]
+    end)
+  end
+
   defp base(%Library.Root{path: path}), do: path
   defp base(inbox) when is_binary(inbox), do: inbox
 
