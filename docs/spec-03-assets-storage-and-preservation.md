@@ -205,6 +205,15 @@ finished. Within them, the assets checked least recently are verified first, and
 one never checked before any other. A check a person asks for runs at once, at any
 hour. Assets in primary storage are verified at any hour.
 
+**Which library files are read whole is the household's to widen.** Two files of
+different sizes cannot be identical, and neither can two whose samples ([spec-04]
+§4.8) differ. A library asset without a digest is therefore scheduled where
+another file the deployment holds has its size and its sample, or has its size and
+no sample. Reading every library file whole on its root's interval, to find
+corruption, is a setting, and is off unless the household turns it on. While it is
+off, a library asset past its interval is still unverified (§5.3), and is not
+counted among those a schedule is late for.
+
 ### 5.3 Unverified is a reportable state
 
 **An asset whose last successful verification is older than its verification
@@ -500,8 +509,10 @@ than building one per media type.
 16. An acquired original in a library root is never deleted, discarded or
     rewritten by the deployment; its normalized copy is recycled when the tool
     maintaining the root removes or replaces it.
-17. An asset in a library root is verified on its root's interval, and a scheduled
-    verification of one is queued only within the reading hours.
+17. An asset in a library root is scheduled for verification on its root's
+    interval where corruption checks are on, and otherwise only where it has no
+    digest and could be identical to another file; either is queued only within
+    the reading hours.
 18. In a library root, a file whose digest changed while its size and
     modification time did not is recorded as a mismatch; one whose size or
     modification time changed is not.
