@@ -3,12 +3,15 @@ defmodule Pluteus.Application do
 
   use Application
 
+  alias Pluteus.Jobs.Presence
   alias Pluteus.Storage.Mount
 
   @impl true
   def start(_type, _args) do
     :ok = Mount.ensure!()
     :ok = Pluteus.Operations.relay_job_events()
+
+    run_name = Presence.run_name()
 
     children = [
       PluteusWeb.Telemetry,
@@ -17,7 +20,8 @@ defmodule Pluteus.Application do
       Pluteus.Corpus.Repo,
       {DNSCluster, query: Application.get_env(:pluteus, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Pluteus.PubSub},
-      {Oban, Application.fetch_env!(:pluteus, Oban)},
+      presence(run_name),
+      {Oban, :pluteus |> Application.fetch_env!(Oban) |> Keyword.put(:node, run_name)},
       Pluteus.Changes.Consumption,
       release(),
       onboarding(),
@@ -39,6 +43,12 @@ defmodule Pluteus.Application do
     if Application.fetch_env!(:pluteus, :announce_onboarding),
       do: Supervisor.child_spec({Task, &Pluteus.Onboarding.announce/0}, restart: :temporary),
       else: Supervisor.child_spec({Task, fn -> :ok end}, restart: :temporary)
+  end
+
+  defp presence(run_name) do
+    if Keyword.fetch!(Application.fetch_env!(:pluteus, Presence), :start),
+      do: {Presence, run_name},
+      else: Supervisor.child_spec({Task, fn -> :ok end}, restart: :temporary, id: :no_presence)
   end
 
   defp design_watcher do
