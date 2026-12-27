@@ -47,6 +47,8 @@ defmodule Pluteus.Ingest.Acquisition do
 
     field :category, :string
 
+    field :examined_among, :string
+
     field :decoded_ms, :integer
 
     belongs_to :digital_item, DigitalItem
