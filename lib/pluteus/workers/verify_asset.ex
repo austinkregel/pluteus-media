@@ -1,5 +1,5 @@
 defmodule Pluteus.Workers.VerifyAsset do
-  @moduledoc "Checks one asset's bytes against its recorded digest."
+  @moduledoc "Checks one asset's bytes against its recorded digest, or asks a storage service to."
 
   use Oban.Worker,
     queue: :integrity,
