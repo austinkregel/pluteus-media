@@ -3,6 +3,7 @@ defmodule Pluteus.Library.Adopt do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Pluteus.Actor
   alias Pluteus.Assets
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
@@ -279,7 +280,7 @@ defmodule Pluteus.Library.Adopt do
   defp replace(%Acquisition{state: :placed} = acquisition, now) do
     system = Principals.system!().id
 
-    Repo.transaction(fn ->
+    Actor.as(system, fn ->
       acquisition |> Acquisition.released_changeset(now) |> Repo.update!()
       :ok = Assets.recycle_gone_original(acquisition.id, system, now)
       :ok = PlayThrough.forget(acquisition.id, system)
@@ -421,7 +422,7 @@ defmodule Pluteus.Library.Adopt do
   defp move(acquisition, root, relative, measured) do
     from = acquisition.location
 
-    Repo.transaction(fn ->
+    Actor.as(Principals.system!().id, fn ->
       moved =
         acquisition
         |> Acquisition.moved_changeset(%{
