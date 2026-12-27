@@ -32,6 +32,42 @@ defmodule Pluteus.Ingest.Registry do
     registry()["companions"] |> Enum.map(& &1["kind"]) |> Enum.uniq() |> Enum.sort()
   end
 
+  @doc "The companion kind a plain text file lying with a video is."
+  @spec note_kind() :: String.t()
+  def note_kind, do: registry()["notes"]["kind"]
+
+  @doc "Whether a format is one a note is written in."
+  @spec note_format?(String.t()) :: boolean()
+  def note_format?(format), do: format in registry()["notes"]["formats"]
+
+  @doc "Whether a file name is a note's."
+  @spec note_name?(String.t()) :: boolean()
+  def note_name?(file_name), do: extension(file_name) in registry()["notes"]["extensions"]
+
+  @doc "Whether a file name is a video's."
+  @spec video_name?(String.t()) :: boolean()
+  def video_name?(file_name), do: extension(file_name) in registry()["video_extensions"]
+
+  @doc "Whether a probed container is a text file read as pictures of its characters."
+  @spec text_reader?(String.t() | nil) :: boolean()
+  def text_reader?(format_name), do: format_name in registry()["text_readers"]
+
+  @doc "Whether a format is a program's."
+  @spec program_format?(String.t()) :: boolean()
+  def program_format?(format), do: format in registry()["programs"]["formats"]
+
+  @doc "Whether a file name is a program's."
+  @spec program_name?(String.t()) :: boolean()
+  def program_name?(file_name), do: extension(file_name) in registry()["programs"]["extensions"]
+
+  @doc "Whether a file name is one a program would pose under."
+  @spec posed_name?(String.t()) :: boolean()
+  def posed_name?(file_name),
+    do: video_name?(file_name) or extension(file_name) in registry()["programs"]["poses_as"]
+
+  defp extension(file_name),
+    do: file_name |> Path.extname() |> String.trim_leading(".") |> String.downcase()
+
   defp names?(pattern, file_name) do
     by_extension?(pattern, file_name) or
       String.ends_with?(file_name, pattern["suffixes"] || []) or
