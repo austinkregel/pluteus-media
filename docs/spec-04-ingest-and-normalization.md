@@ -243,6 +243,12 @@ is not markup at all. A pattern that names root elements is matched against the
 file's first bytes, so an XML file whose root the registry does not name is no
 companion but a document in its own right.
 
+A plain text file says by neither its name nor its bytes whether it is a letter or
+the notes a film was released with. Where it lies says it: one whose directory
+holds a video, or has one anywhere below it, is a description. The inbox's and a
+root's own directory hold everything, so only a video lying in that directory
+itself counts there. A web shortcut is a description wherever it lies.
+
 A companion is acquired as a holding of its own, whose category is its companion
 kind — cover art, lyrics, subtitles, cue sheet, playlist, log, description,
 metadata — which is what §6.3 decides for it and the one category that needs no
@@ -477,6 +483,10 @@ regenerates them from the asset.
 a damaged frame or a malformed tag and says so. The file is taken as read, and
 the complaint is logged with the file's name. Only a probe that fails makes a
 file undecodable (§9).
+
+**A text file has no streams.** A probe draws a text file's characters as pictures and
+answers with a video of them. Which readers do so is a registry (spec-01 §17), and
+what one of them answers is not taken as a stream.
 
 **A stream's tags describe the stream, not the holding.** A container that
 carries several tracks gives each a title and a language of its own, and a
@@ -1145,6 +1155,12 @@ and stops. The bytes are read and never interpreted beyond their signature (§11
 the size such a tag states. A file is examined once, since the same bytes show the
 same thing on every pass.
 
+**A program is a finding of its own, and is never taken in.** A file is one where its
+bytes match a program's format and are not text, or where its name ends as a
+program's or a script's does. This is decided before a companion's name is believed.
+One under a name a film, a recording, a picture, a subtitle or a document has is a
+finding of another kind: the file is not what it says it is.
+
 ---
 
 ## 10. Conformance
@@ -1314,6 +1330,11 @@ same thing on every pass.
     directory, and an album's title is read as the title of no file beside it. A
     document that speaks for a file and cannot be read is a finding naming it, and
     the file waits for it.
+56. A plain text file is never a video, whatever its length. One lying with a video is
+    a description and not a document, and does not stop a document beside the
+    video from speaking for it.
+57. A program is a finding and is not taken in, and one under a media file's name is a
+    finding that says so, a companion's name among them.
 
 ---
 
