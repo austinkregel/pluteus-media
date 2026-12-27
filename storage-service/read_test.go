@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -96,6 +97,29 @@ func TestASmallFilesSampleIsItsDigest(t *testing.T) {
 
 	if said := read(t, t.Context(), folder, "a", len(bytes)); said.Sample != sha(bytes) || said.Digest != sha(bytes) {
 		t.Fatalf("got %+v", said)
+	}
+}
+
+func TestSpec11Section5_3AReadingStatesASizeAndATimeOfZero(t *testing.T) {
+	path, folder := aFolder(t)
+	at := filepath.Join(path, "empty.flac")
+	write(t, at, nil)
+	touch(t, at, time.Unix(0, 0))
+
+	said, err := digest(context.Background(), folder, "empty.flac", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(said)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stated := map[string]any{}
+	if err := json.Unmarshal(encoded, &stated); err != nil {
+		t.Fatal(err)
+	}
+	if stated["outcome"] != "read" || stated["size"] != 0.0 || stated["mtime"] != 0.0 {
+		t.Fatalf("reported %s", encoded)
 	}
 }
 
