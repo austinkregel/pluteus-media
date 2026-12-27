@@ -4,6 +4,7 @@ defmodule Pluteus.Assets do
   import Ecto.Query, only: [from: 2, subquery: 1]
 
   alias Ecto.Multi
+  alias Pluteus.Actor
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.AssetRole
@@ -140,29 +141,32 @@ defmodule Pluteus.Assets do
   defp fingerprinted(asset, recorded, digest, now) do
     measured = [digest: digest, digest_algorithm: "sha-256"]
 
-    {:ok, outcome} =
-      Repo.transaction(fn ->
-        read = from q in Acquisition, where: q.id == ^recorded.id and q.mtime == ^recorded.mtime
+    Actor.as(Principals.system!().id, fn ->
+      read = from q in Acquisition, where: q.id == ^recorded.id and q.mtime == ^recorded.mtime
 
-        case Repo.update_all(from(q in read, where: q.size == ^recorded.size), set: measured) do
-          {1, _} ->
-            {1, _} = Repo.update_all(from(a in Asset, where: a.id == ^asset.id), set: measured)
-            recorded(asset.id, :verified, now)
+      case Repo.update_all(from(q in read, where: q.size == ^recorded.size), set: measured) do
+        {1, _} ->
+          {1, _} = Repo.update_all(from(a in Asset, where: a.id == ^asset.id), set: measured)
+          recorded(asset.id, :verified, now)
 
-          {0, _} ->
-            {:not_checked, :replaced}
-        end
-      end)
-
-    outcome
+        {0, _} ->
+          {:not_checked, :replaced}
+      end
+    end)
   end
 
   defp recorded(asset_id, {:unreadable, error}, now) do
     %{"error" => said} = FindingWords.cause(error)
-    record_verification(asset_id, :unreadable, now, said)
+    recorded_as_system(asset_id, :unreadable, now, said)
   end
 
-  defp recorded(asset_id, outcome, now), do: record_verification(asset_id, outcome, now)
+  defp recorded(asset_id, outcome, now), do: recorded_as_system(asset_id, outcome, now, nil)
+
+  defp recorded_as_system(asset_id, outcome, now, reason) do
+    Actor.as(Principals.system!().id, fn ->
+      record_verification(asset_id, outcome, now, reason)
+    end)
+  end
 
   @doc "Whether the file at a library location is still the one its acquisition records."
   @spec as_recorded(String.t(), Acquisition.t()) ::
