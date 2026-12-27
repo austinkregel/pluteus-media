@@ -344,8 +344,12 @@ found and played before every byte of it has been read. The digest is taken at t
 asset's first verification (spec-03 §5.3).
 
 A pass takes a file from each root in turn, so no root waits for another to be
-finished. A pass that reaches its budget with files left is followed by another,
-behind whatever identification and placement is already waiting.
+finished. It adopts until its budget is spent. The files it listed and did not
+reach are adopted in rounds of the same budget, each behind whatever
+identification and placement is already waiting, and no round walks a root. A
+round adopts a file only where it has settled and still has the size and
+modification time the walk listed. One that does not, one that cannot be read, and
+one that could be an asset moved (§4.9) are left for a walk to decide.
 
 **A file is placed only where the deployment can say what it is**, as in §4.3.
 Where identification fails or no evidence decides a category, the record says it
@@ -1124,6 +1128,11 @@ again, only when:
 
 A retry that eventually succeeds leaves the record of its failed attempts in
 place.
+
+**Work is interrupted only when the process doing it has ended.** How long it has
+taken is not evidence of that: a long film takes longer to analyse than a short
+one. An interruption is recorded against the job as an error, and the job runs
+again where its attempts allow.
 
 **A finding that a file could not be decoded says what its bytes show.** A media
 reader refuses a download cut short, a web page saved under a track's name and a
