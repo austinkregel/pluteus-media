@@ -2,6 +2,7 @@ defmodule Pluteus.Formats do
   @moduledoc "Identifies the format of stored bytes against PRONOM, with Siegfried."
 
   alias Pluteus.Storage
+  alias Pluteus.Storage.Direct
 
   @unknown "UNKNOWN"
 
@@ -37,7 +38,7 @@ defmodule Pluteus.Formats do
   end
 
   defp ends(path) do
-    case File.stat(path) do
+    case Direct.stat(path) do
       {:ok, %File.Stat{type: :regular, size: size}} when size > 2 * @end_bytes ->
         with {:ok, device} <- :file.open(path, [:read, :raw, :binary]) do
           read = :file.pread(device, [{0, @end_bytes}, {size - @end_bytes, @end_bytes}])
