@@ -25,9 +25,15 @@ jobs:
           - image: pluteus-media
             context: .
             scope: release
+            platforms: linux/amd64
           - image: pluteus-media-sidecar
             context: sidecar
             scope: sidecar
+            platforms: linux/amd64
+          - image: pluteus-media-storage
+            context: storage-service
+            scope: storage
+            platforms: linux/amd64,linux/arm64,linux/arm/v7
     steps:
       - uses: actions/checkout@v7
 
@@ -54,7 +60,8 @@ jobs:
         with:
           context: ${{ matrix.context }}
           push: true
-          platforms: linux/amd64
+          platforms: ${{ matrix.platforms }}
+          build-args: VERSION=${{ steps.meta.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.scope }}
