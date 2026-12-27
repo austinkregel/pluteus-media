@@ -75,6 +75,7 @@ defmodule Pluteus.Changes.LostDatabaseTest do
       """
       SELECT pg_terminate_backend(pid) FROM pg_stat_activity
       WHERE datname = current_database() AND application_name <> 'observer'
+        AND backend_type = 'client backend'
       """,
       []
     )
@@ -89,6 +90,7 @@ defmodule Pluteus.Changes.LostDatabaseTest do
         """
         SELECT count(*) FROM pg_stat_activity
         WHERE datname = current_database() AND application_name <> 'observer'
+          AND backend_type = 'client backend'
         """,
         []
       ).rows
