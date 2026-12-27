@@ -25,6 +25,7 @@ dependency. Everything else builds on it.
 | [09 — Search, Ranking and Recommendation](docs/spec-09-search-ranking-and-recommendation.md) | The four operations — search, ranking, similarity, recommendation — and which one reads a principal. The terms gate: what a derived body may be computed from, refused at computation rather than filtered afterwards. Regions as the unit of comparison, component sets over a principal's preferences and over an agent, set generation and sequencing, faces, and what may leave the household. 64 conformance criteria; §19 says where the thirteen things it rests on are specified. | Draft |
 | [10 — Presentation](docs/spec-10-presentation.md) | The render boundary. Surfaces, absence, names at the point of display, browsing without ranking, presentation profiles, the transport, continuity, correction, and the television client contract. 60 conformance criteria; §19 says where the eight things it rests on are specified. | Draft |
 | [10 Annex A — Design Language](docs/spec-10-annex-a-design-language.md) | Tokens, colour, type, space, focus, motion, iconography, components. Heroicons 2.2.0 is the icon base; A.8 gives the construction and reduction rules for the seventeen glyphs drawn on top of it. Normative for the interface; values are a registry. | Draft |
+| [11 — Storage Service](docs/spec-11-storage-service.md) | The service that reads library files whole on the machine that holds them: discovery, approval, leases, what a report may record. 18 conformance criteria. | Draft |
 
 **01, 02, 03 and 06 gate implementation.** No specification carries an open
 item; the last four, in spec-01, were closed in favour of the answers recorded
@@ -75,6 +76,11 @@ Analysis runs in two tools: one on the BEAM, and a Python sidecar in
 [sidecar/](sidecar/) on an internal network it shares only with the app, with
 storage mounted read-only and no database credentials.
 
+Library files are fingerprinted by a Go program in
+[storage-service/](storage-service/), on the machine that holds their disks. The app
+reads one whole for its digest only where the file is 3 MiB or smaller, or where a
+file recorded with no sample may have moved.
+
 Everything runs in containers; [CLAUDE.md](CLAUDE.md) states the working
 constraints and the commands.
 
@@ -105,11 +111,13 @@ secret the app logs at start.
 
 ### Deploying
 
-A tag such as `v0.1.0` publishes two images once CI passes, each under the tag,
+A tag such as `v0.1.0` publishes three images once CI passes, each under the tag,
 the version and the minor version:
 
 - `ghcr.io/austinkregel/pluteus-media`, the app, on port 4000
 - `ghcr.io/austinkregel/pluteus-media-sidecar`, the analysis sidecar, on port 8000
+- `ghcr.io/austinkregel/pluteus-media-storage`, the [storage service](#the-storage-service),
+  for amd64, arm64 and arm/v7
 
 The app also needs PostgreSQL with pgvector (`pgvector/pgvector:pg17`). It
 creates and migrates its three databases each time it starts; one server can hold
@@ -124,8 +132,8 @@ all three. A TLS proxy in front sends `X-Forwarded-Proto`.
 | `SIDECAR_URL` | `http://<sidecar>:8000` |
 | `OIDC_ISSUER` and a client | as under [Signing in](#signing-in) |
 | `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
-| `LIBRARY_READING_HOURS` | when library files are read whole, to fingerprint, check and analyse them, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
-| `LIBRARY_CORRUPTION_CHECKS` | `on` reads every library file whole again after its root's `days`; `off` unless set, when only possible duplicates are read whole |
+| `LIBRARY_READING_HOURS` | when library files are analysed and their checks are asked for, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
+| `LIBRARY_CORRUPTION_CHECKS` | `on` has a storage service read every library file again after its root's `days`; `off` unless set |
 | `TZ` | the time zone of those hours, such as `Europe/Paris`; UTC unless set |
 
 | Volume | |
@@ -149,6 +157,55 @@ image for 60 seconds, on a network and volumes of its own:
 
     docker build -t pluteus-release .
     test/release/database_outages.sh pluteus-release
+
+### The storage service
+
+It runs on the machine that holds the library's disks, reads each file whole there
+and reports its SHA-256. Without one, library files are found, placed and played,
+and stay "Not fingerprinted". It connects out to the app and opens no port.
+
+    services:
+      pluteus-storage:
+        image: ghcr.io/austinkregel/pluteus-media-storage:0.1.0
+        restart: unless-stopped
+        read_only: true
+        cap_drop: [ALL]
+        environment:
+          PLUTEUS_URL: https://pluteus.example.org
+          SERVICE_NAME: nas
+        volumes:
+          - /volume1/Music:/library/music:ro
+          - /volume1/Shows:/library/shows:ro
+          - state:/state
+    volumes:
+      state:
+
+Each folder under `/library` carries the name its root has in `LIBRARY_ROOTS`, and
+is the same directory the app has mounted, `.pluteus/mount-check` included. It runs
+as user 1000; `user:` names another where the files are not readable by that one.
+
+| Setting | |
+|---|---|
+| `PLUTEUS_URL` | the app's address; discovered where it is not set |
+| `SERVICE_NAME` | the name shown in Settings; the container's host name unless set |
+| `SSL_CERT_FILE` | a certificate authority's file, where the app's certificate is not a public one's |
+
+The first start logs a code and waits. An Administrator approves the request that
+shows the same code, under Storage services in Settings. The secret in `/state` is
+what was approved: a new volume, or another `PLUTEUS_URL`, is a new request.
+
+Discovery takes multicast, which does not leave a container's bridge network. Both
+sides use the host's network for it: the service with `network_mode: host` and no
+`PLUTEUS_URL`, and an announcer on the app's machine:
+
+    services:
+      pluteus-announce:
+        image: ghcr.io/austinkregel/pluteus-media-storage:0.1.0
+        restart: unless-stopped
+        network_mode: host
+        command: ["announce", "https://pluteus.example.org"]
+
+`-interface` before the address names the network interface to answer on.
 
 ### Demo corpus
 
