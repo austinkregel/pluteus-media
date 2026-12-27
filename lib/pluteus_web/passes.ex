@@ -6,6 +6,8 @@ defmodule PluteusWeb.Passes do
   @named %{
     "Pluteus.Workers.AcquireFromInbox" => "Inbox",
     "Pluteus.Workers.AdoptFromLibrary" => "Library roots",
+    "Pluteus.Workers.AdoptSighted" => "New library files",
+    "Pluteus.Workers.RescueOrphans" => "Interrupted work",
     "Pluteus.Workers.IdentifyAcquisitions" => "Identify",
     "Pluteus.Workers.PlaceAcquisitions" => "Place",
     "Pluteus.Workers.NormalizeHoldings" => "Normalise",
