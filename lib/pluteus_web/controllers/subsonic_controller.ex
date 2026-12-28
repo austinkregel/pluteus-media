@@ -36,6 +36,10 @@ defmodule PluteusWeb.SubsonicController do
   @spec ungranted() :: [String.t()]
   def ungranted, do: ~w(ping getLicense getOpenSubsonicExtensions tokenInfo)
 
+  @doc "Every endpoint provided."
+  @spec endpoints() :: [String.t()]
+  def endpoints, do: ungranted() ++ Enum.flat_map(@surfaces, & &1.endpoints())
+
   def dispatch(conn, %{"endpoint" => endpoint}) do
     endpoint = String.replace_suffix(endpoint, ".view", "")
 
