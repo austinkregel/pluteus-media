@@ -4,6 +4,7 @@ defmodule Pluteus.Ingest do
   import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Catalog.Asset
+  alias Pluteus.Formats
   alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Category
   alias Pluteus.Ingest.Finding
@@ -402,7 +403,22 @@ defmodule Pluteus.Ingest do
   defp with_bytes("undecodable", path, detail),
     do: Map.put(detail, "bytes", Forensics.examine(path))
 
+  defp with_bytes(_kind, path, %{format: format} = detail),
+    do: Map.merge(detail, own_name(format, path))
+
+  defp with_bytes(_kind, path, %{"format" => format} = detail),
+    do: Map.merge(detail, own_name(format, path))
+
   defp with_bytes(_kind, _path, detail), do: detail
+
+  defp own_name(format, path) do
+    if format == Formats.unknown() or Registry.fetch_format_name(format) != :error do
+      %{}
+    else
+      {:ok, name} = Formats.name_file(path)
+      %{"format_name" => name}
+    end
+  end
 
   @doc "Clears what was found undecided about a file, now that its evidence decides it."
   @spec resolve_undecided(Acquisition.t()) :: :ok
