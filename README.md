@@ -109,18 +109,24 @@ Development is reached at `http://localhost:4100` and no other address.
 The first Administrator is whoever signs in and gives `/onboarding` the one-time
 secret the app logs at start.
 
-### Developer dashboard
+### Performance
 
-Administrators open Phoenix LiveDashboard at `/dashboard`, or from Settings. It has
-two pages of its own:
+Administrators open `/settings/performance` from Settings:
 
-- **Pages**: each page, action, request and job, with how often it ran, its typical
-  and slowest time, and its queries, their time and their rows.
-- **Queries**: each distinct query, with the line that runs it and what asks for it.
+- **Overview**: the slowest page and query, the time spent on repeated queries,
+  failures, and database time over the last seven days with the library scans under it.
+- **Pages and jobs**: how often each page, request, music app call and job ran, how long
+  its runs took and what that time went on. One opens on its slowest run, query by
+  query.
+- **Queries**: each distinct query, by the line that runs it. One opens on its plan, its
+  text and what runs it.
 
-Figures are held in memory, up to a fixed number of entries, and a restart or Reset
-clears them. A query's text is kept and the values given to it are not. Rows are those
-a query returned, not those the database read to find them.
+Figures are held in memory, up to a fixed number of entries, and a restart or Clear
+figures clears them. A query's text is kept and the values given to it are not. Rows are
+those a query returned, not those the database read to find them. A plan is Postgres's
+estimate without the values, and asking for one does not run the query.
+
+In development, Phoenix LiveDashboard is at `/dev/dashboard`.
 
 ### Deploying
 
