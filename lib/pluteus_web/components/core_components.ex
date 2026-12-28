@@ -326,8 +326,14 @@ defmodule PluteusWeb.CoreComponents do
     default: &Function.identity/1,
     doc: "the function for mapping each row before calling the :col and :action slots"
 
+  attr :inset, :boolean, default: false, doc: "whether the outer cells keep a card's inset"
+
   slot :col, required: true do
     attr :label, :string
+    attr :end, :boolean, doc: "whether the column is set to the end of the line, as figures are"
+    attr :sorted, :atom, values: [:asc, :desc, nil], doc: "which way the rows run by this column"
+    attr :sort, :string, doc: "where the rows sorted by this column are"
+    attr :key, :string, doc: "what the column's sort control is identified by"
   end
 
   slot :action, doc: "the slot for showing user actions in the last table column"
@@ -342,7 +348,31 @@ defmodule PluteusWeb.CoreComponents do
     <table class="w-full text-start text-body-sm text-on-surface-strong">
       <thead class="text-on-surface-muted">
         <tr class="border-b border-border-subtle">
-          <th :for={col <- @col} class="py-2 pe-4 font-medium">{col[:label]}</th>
+          <th
+            :for={col <- @col}
+            scope="col"
+            aria-sort={sorted(col[:sorted])}
+            class={[
+              "py-2 pe-4 font-medium",
+              if(col[:end], do: "text-end", else: "text-start"),
+              @inset && "first:ps-4"
+            ]}
+          >
+            <.link
+              :if={col[:sort]}
+              id={"#{@id}-by-#{col.key}"}
+              patch={col.sort}
+              class={[
+                "inline-flex min-h-control-height items-center gap-1 hover:text-on-surface-strong",
+                col[:sorted] && "text-on-surface-strong"
+              ]}
+            >
+              {col[:label]}<.icon :if={col[:sorted]} name={direction(col.sorted)} />
+            </.link>
+            <%= if !col[:sort] do %>
+              {col[:label]}
+            <% end %>
+          </th>
           <th :if={@action != []} class="py-2">
             <span class="sr-only">Actions</span>
           </th>
@@ -357,7 +387,12 @@ defmodule PluteusWeb.CoreComponents do
           <td
             :for={col <- @col}
             phx-click={@row_click && @row_click.(row)}
-            class={["py-2 pe-4", @row_click && "cursor-pointer"]}
+            class={[
+              "py-2 pe-4",
+              @row_click && "cursor-pointer",
+              col[:end] && "text-end tabular-nums",
+              @inset && "first:ps-4"
+            ]}
           >
             {render_slot(col, @row_item.(row))}
           </td>
@@ -373,6 +408,13 @@ defmodule PluteusWeb.CoreComponents do
     </table>
     """
   end
+
+  defp sorted(nil), do: nil
+  defp sorted(:asc), do: "ascending"
+  defp sorted(:desc), do: "descending"
+
+  defp direction(:asc), do: "hero-chevron-up-micro"
+  defp direction(:desc), do: "hero-chevron-down-micro"
 
   @doc "Renders a data list of titled values."
   slot :item, required: true do
