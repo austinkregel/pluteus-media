@@ -56,7 +56,7 @@ defmodule Pluteus.Design.TiersTest do
   end
 
   describe "A.2.7. What is drawn on a solid draws its own pair under forced colours" do
-    @solid ~r/(?:^|\s)bg-(?:class-[a-z]+|status-[a-z]+|fill-solid)(?:\s|$)/
+    @solid ~r/(?:^|\s)bg-(?:class-[a-z]+|status-[a-z]+|chart-[a-z]+|fill-solid)(?:\s|$)/
 
     test "every class string with a solid ground opts out of the adjustment" do
       for path <- sources(),
@@ -72,7 +72,7 @@ defmodule Pluteus.Design.TiersTest do
       end
     end
 
-    @inline_solid ~r/background(?:-color)?:\s*var\(--sys-color-(?:class|status|fill-solid)/
+    @inline_solid ~r/background(?:-color)?:\s*var\(--sys-color-(?:class|status|chart|fill-solid)/
 
     test "no inline style sets a solid ground the scan cannot see" do
       for path <- sources(),
@@ -96,6 +96,7 @@ defmodule Pluteus.Design.TiersTest do
     test "a solid ground is caught and a solid hover rung or an accent is not" do
       assert "bg-class-audio text-on-class" =~ @solid
       assert "rounded bg-status-error px-2" =~ @solid
+      assert "h-full bg-chart-page" =~ @solid
       refute "hover:bg-fill-solid-strong" =~ @solid
       refute "w-24 accent-fill-solid" =~ @solid
     end
