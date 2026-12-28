@@ -62,7 +62,7 @@ defmodule Pluteus.Analysis do
           join: s in Source,
           on: s.digital_item_id == a.digital_item_id,
           where: a.state == :placed and a.media_class in [:audio, :video],
-          select: {a, s.manifestation_id}
+          select: {struct(a, [:id, :digital_item_id, :media_class]), s.manifestation_id}
       )
 
     live =

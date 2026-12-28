@@ -88,15 +88,24 @@ defmodule Pluteus.Ingest.Identify do
   end
 
   defp probe(path, format, companion_kind) do
+    if companion_kind == nil and holds_no_streams?(format),
+      do: {:ok, nil},
+      else: probed(path, format, companion_kind)
+  end
+
+  defp holds_no_streams?(format),
+    do: Registry.streamless_format(format) != nil or Registry.archive_format(format) != nil
+
+  defp probed(path, format, companion_kind) do
     case Probe.probe_file(path) do
       {:ok, probe} ->
         {:ok, if(Registry.text_reader?(probe["format"]["format_name"]), do: nil, else: probe)}
 
+      {:error, {:ffprobe, _status, _output}} when companion_kind != nil ->
+        {:ok, nil}
+
       {:error, {:ffprobe, status, output}} ->
-        if companion_kind || Registry.streamless_format(format) ||
-             Registry.archive_format(format),
-           do: {:ok, nil},
-           else: {:error, {"undecodable", %{format: format, status: status, output: output}}}
+        {:error, {"undecodable", %{format: format, status: status, output: output}}}
     end
   end
 
@@ -115,13 +124,16 @@ defmodule Pluteus.Ingest.Identify do
         "codec" => stream["codec_name"],
         "language" => language(stream),
         "disposition" => disposition(stream),
-        "channels" => stream["channels"],
+        "channels" => stated_channels(stream["channels"]),
         "channel_layout" => stream["channel_layout"],
         "content" => content,
         "essence" => if(content, do: Atom.to_string(Registry.stream_essence(stream)))
       }
     end)
   end
+
+  defp stated_channels(0), do: nil
+  defp stated_channels(channels), do: channels
 
   defp content?(stream) do
     stream["codec_type"] in @content_types and

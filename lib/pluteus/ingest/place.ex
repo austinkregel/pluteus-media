@@ -3,6 +3,8 @@ defmodule Pluteus.Ingest.Place do
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
   alias Pluteus.Actor
   alias Pluteus.Annotations
   alias Pluteus.Assets
@@ -45,6 +47,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage
+  alias Pluteus.Storage.Direct
 
   @category_scheme "work-category"
 
@@ -71,7 +74,8 @@ defmodule Pluteus.Ingest.Place do
         from a in Acquisition,
           where: a.state == :identified,
           where: a.id not in subquery(blocked),
-          order_by: a.id
+          order_by: a.id,
+          select: struct(a, [:id, :root, :inbox_directory])
       )
 
     unmounted =
@@ -80,14 +84,34 @@ defmodule Pluteus.Ingest.Place do
           not Library.mounted?(root),
           do: root
 
-    outcomes =
+    {attempts, _settled} =
       due
       |> Enum.reject(&(&1.root in Enum.map(unmounted, fn root -> root.name end)))
-      |> Enum.filter(&settled?(inbox, &1))
-      |> Enum.map(&{&1.id, place(&1)})
+      |> Enum.flat_map_reduce(%{}, fn waiting, settled ->
+        directory = {waiting.root, waiting.inbox_directory}
+        settled = Map.put_new_lazy(settled, directory, fn -> settled?(inbox, waiting) end)
+        {if(settled[directory], do: [{waiting.id, attempt(waiting.id)}], else: []), settled}
+      end)
 
+    raise_first_failure(attempts)
     Enum.each(unmounted, &Library.ensure_mounted!/1)
-    outcomes
+    for {id, {:done, outcome}} <- attempts, do: {id, outcome}
+  end
+
+  defp attempt(id) do
+    {:done, Acquisition |> Repo.get!(id) |> place()}
+  rescue
+    error -> {:failed, error, __STACKTRACE__}
+  end
+
+  defp raise_first_failure(attempts) do
+    failures = for {id, {:failed, error, stacktrace}} <- attempts, do: {id, error, stacktrace}
+
+    for {id, error, stacktrace} <- failures do
+      Logger.error("placing #{id}: " <> Exception.format(:error, error, stacktrace))
+    end
+
+    with [{_id, error, stacktrace} | _others] <- failures, do: reraise(error, stacktrace)
   end
 
   defp settled?(inbox, %Acquisition{root: nil, inbox_directory: directory}),
@@ -114,25 +138,28 @@ defmodule Pluteus.Ingest.Place do
   defp waiting_in_root?(root, directory) do
     case File.ls(Path.join(root.path, directory)) do
       {:ok, names} ->
-        names
-        |> Enum.map(&if(directory == ".", do: &1, else: Path.join(directory, &1)))
-        |> Enum.filter(
-          &(match?({:ok, %File.Stat{type: :regular}}, File.lstat(Path.join(root.path, &1))) and
-              not Registry.ignored?(&1))
+        lying = Enum.map(names, &if(directory == ".", do: &1, else: Path.join(directory, &1)))
+        adopted = adopted_among(root, lying)
+
+        Enum.any?(
+          lying,
+          &(not MapSet.member?(adopted, &1) and not Registry.ignored?(&1) and
+              match?({:ok, %File.Stat{type: :regular}}, Direct.lstat(Path.join(root.path, &1))))
         )
-        |> Enum.any?(&(not adopted?(root, &1)))
 
       {:error, :enoent} ->
         false
     end
   end
 
-  defp adopted?(root, relative) do
-    Repo.exists?(
-      from a in Acquisition,
-        where: a.root == ^root.name and a.inbox_path == ^relative,
-        where: is_nil(a.inbox_released_at)
+  defp adopted_among(root, paths) do
+    from(a in Acquisition,
+      where: a.root == ^root.name and a.inbox_path in ^paths,
+      where: is_nil(a.inbox_released_at),
+      select: a.inbox_path
     )
+    |> Repo.all()
+    |> MapSet.new()
   end
 
   @doc "Whether nothing in an inbox directory is still arriving."

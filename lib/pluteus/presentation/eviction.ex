@@ -103,7 +103,11 @@ defmodule Pluteus.Presentation.Eviction do
     do: DateTime.diff(now, last_served_at, :second) > idle_seconds()
 
   defp by_least_recently_served do
-    Repo.all(from p in Asset, order_by: [asc: p.last_served_at, asc: p.subject_id])
+    Repo.all(
+      from p in Asset,
+        order_by: [asc: p.last_served_at, asc: p.subject_id],
+        select: struct(p, [:subject_id, :profile, :ordinal, :location, :size, :last_served_at])
+    )
   end
 
   defp byte_ceiling, do: config(:byte_ceiling)

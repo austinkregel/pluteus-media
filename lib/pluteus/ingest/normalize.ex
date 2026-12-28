@@ -56,7 +56,7 @@ defmodule Pluteus.Ingest.Normalize do
       where: a.id not in subquery(from(t in Tombstone, select: t.res_id)),
       order_by: a.id,
       select: %{
-        acquisition: a,
+        acquisition: struct(a, [:id, :digital_item_id, :inbox_path, :media_class]),
         asset_id: original.id,
         essence: original.essence,
         master_format: master.format

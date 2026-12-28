@@ -497,6 +497,14 @@ file undecodable (§9).
 answers with a video of them. Which readers do so is a registry (spec-01 §17), and
 what one of them answers is not taken as a stream.
 
+**A format known to hold no streams is not probed.** A probe asked about a document or
+an archive looks for the nearest thing it can play, and answers with a video found in a
+PDF's pictures or an EPUB's compressed pages. PRONOM's signature decides what such a file
+is. A companion is probed whatever its format, since a subtitle track is text.
+
+**A probe that states no channels for a sound stream has not counted them.** The stream's
+channels are unstated, not zero.
+
 **A stream's tags describe the stream, not the holding.** A container that
 carries several tracks gives each a title and a language of its own, and a
 track's title is a label — "French (France)", a release group's "JPBD@Japanese"
@@ -1174,6 +1182,9 @@ again, only when:
 A retry that eventually succeeds leaves the record of its failed attempts in
 place.
 
+**One file does not hold up the rest.** Where placing a file raises an error, the pass
+places every other file that is due and then fails with that error.
+
 **Work is interrupted only when the process doing it has ended.** How long it has
 taken is not evidence of that: a long film takes longer to analyse than a short
 one. An interruption is recorded against the job as an error, and the job runs
@@ -1375,6 +1386,9 @@ finding of another kind: the file is not what it says it is.
 59. An extra is placed as a work linked to its film or series, whichever is placed first,
     and is no episode of the series. One beside several films is linked to none and is a
     finding.
+60. A document is never a video, whatever pictures it holds.
+61. A file whose placing raises an error is not placed, every other file due in the same
+    pass is, and the pass fails with that error.
 
 ---
 
