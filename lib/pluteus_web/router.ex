@@ -1,8 +1,6 @@
 defmodule PluteusWeb.Router do
   use PluteusWeb, :router
 
-  import Phoenix.LiveDashboard.Router
-
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -144,6 +142,9 @@ defmodule PluteusWeb.Router do
       pipe_through [:interface, :administrators]
 
       live "/settings", SettingsLive, :index
+      live "/settings/performance", PerformanceLive, :overview
+      live "/settings/performance/work", PerformanceLive, :work
+      live "/settings/performance/query/:id", PerformanceLive, :query
     end
   end
 
@@ -221,14 +222,13 @@ defmodule PluteusWeb.Router do
     post "/leases/:lease/report", StorageServiceController, :report
   end
 
-  scope "/" do
-    pipe_through [:browser, :administrators]
+  if Application.compile_env(:pluteus, :dev_routes) do
+    import Phoenix.LiveDashboard.Router
 
-    live_dashboard "/dashboard",
-      metrics: PluteusWeb.Telemetry,
-      additional_pages: [
-        pages: PluteusWeb.Dashboard.PagesPage,
-        queries: PluteusWeb.Dashboard.QueriesPage
-      ]
+    scope "/dev" do
+      pipe_through [:browser, :administrators]
+
+      live_dashboard "/dashboard", metrics: PluteusWeb.Telemetry
+    end
   end
 end
