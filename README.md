@@ -109,6 +109,19 @@ Development is reached at `http://localhost:4100` and no other address.
 The first Administrator is whoever signs in and gives `/onboarding` the one-time
 secret the app logs at start.
 
+### Developer dashboard
+
+Administrators open Phoenix LiveDashboard at `/dashboard`, or from Settings. It has
+two pages of its own:
+
+- **Pages**: each page, action, request and job, with how often it ran, its typical
+  and slowest time, and its queries, their time and their rows.
+- **Queries**: each distinct query, with the line that runs it and what asks for it.
+
+Figures are held in memory, up to a fixed number of entries, and a restart or Reset
+clears them. A query's text is kept and the values given to it are not. Rows are those
+a query returned, not those the database read to find them.
+
 ### Deploying
 
 A tag such as `v0.1.0` publishes three images once CI passes, each under the tag,
