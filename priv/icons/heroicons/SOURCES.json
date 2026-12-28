@@ -27,6 +27,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/check-circle.svg"
     },
     {
+      "path": "16/solid/chevron-down.svg",
+      "sha256": "6def8324f68a28f7ca156e5d8b1015e6e80fc47b890a5af3a552396c5c947c89",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/chevron-down.svg"
+    },
+    {
       "path": "16/solid/chevron-left.svg",
       "sha256": "bdf877e8155cc95391b4873df5469955607812ac40ec72308fecdb3b4eab811c",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/chevron-left.svg"
@@ -40,6 +45,11 @@
       "path": "16/solid/chevron-up-down.svg",
       "sha256": "d16ec074682013768630bffc1186a5de88714b2b35b9ac22b9dc93c318dd0245",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/chevron-up-down.svg"
+    },
+    {
+      "path": "16/solid/chevron-up.svg",
+      "sha256": "1c2583475c48e5fd4c412e3f03057aa748c24ee308b2ff8524865c69dac6caee",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/16/solid/chevron-up.svg"
     },
     {
       "path": "16/solid/clock.svg",
@@ -207,6 +217,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/check-circle.svg"
     },
     {
+      "path": "20/solid/chevron-down.svg",
+      "sha256": "e68fd36ac91a4cc07d43af4b0f048469950a82bbdc6cc85749827778bfc2ac6a",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/chevron-down.svg"
+    },
+    {
       "path": "20/solid/chevron-left.svg",
       "sha256": "3ae628b509c43a6295e9866b2f51047ddd5a0f0df7b59d2eab79b8f902526c05",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/chevron-left.svg"
@@ -220,6 +235,11 @@
       "path": "20/solid/chevron-up-down.svg",
       "sha256": "88c20ab517b01b2763c0713044940755b4c03a72ad0fcaa87803b07a6c30a2e4",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/chevron-up-down.svg"
+    },
+    {
+      "path": "20/solid/chevron-up.svg",
+      "sha256": "e196bd29ab7ec0392510759f25a62b5685916d9e3f0091d0580f6f8f841f0c40",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/20/solid/chevron-up.svg"
     },
     {
       "path": "20/solid/clock.svg",
@@ -387,6 +407,11 @@
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/check-circle.svg"
     },
     {
+      "path": "24/outline/chevron-down.svg",
+      "sha256": "2eacb6cecd8f1ab845a2a8417074b0dab9fd9612cdf56d76be45b82adb2933f5",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/chevron-down.svg"
+    },
+    {
       "path": "24/outline/chevron-left.svg",
       "sha256": "b6730529926d4e494f1115f09b7c8d32480edfd49cf02ceee0ca873a20de88ee",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/chevron-left.svg"
@@ -400,6 +425,11 @@
       "path": "24/outline/chevron-up-down.svg",
       "sha256": "d6b1c12060e27ba6cd94041ef5df9a22169cc0b6ba30e25109c4c3060d9d7375",
       "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/chevron-up-down.svg"
+    },
+    {
+      "path": "24/outline/chevron-up.svg",
+      "sha256": "1f096f15fd5f56e1061fb79fd2a3243bd8b0546de6265f657f3df449261db348",
+      "url": "https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/chevron-up.svg"
     },
     {
       "path": "24/outline/clock.svg",
@@ -584,6 +614,8 @@
     "check-circle",
     "chevron-left",
     "chevron-right",
+    "chevron-up",
+    "chevron-down",
     "minus",
     "user-circle",
     "square-2-stack",
