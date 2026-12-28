@@ -409,11 +409,11 @@ defmodule PluteusWeb.SettingsLive do
 
         <.section id="settings-performance" title="Performance">
           <.link
-            id="settings-dashboard"
-            href={~p"/dashboard/pages"}
+            id="settings-performance-link"
+            navigate={~p"/settings/performance"}
             class="inline-flex min-h-control-height items-center text-body-sm text-on-surface-strong underline"
           >
-            Developer dashboard
+            Pages, jobs and queries
           </.link>
         </.section>
       </div>
