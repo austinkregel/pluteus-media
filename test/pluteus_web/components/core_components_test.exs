@@ -60,6 +60,29 @@ defmodule PluteusWeb.CoreComponentsTest do
     end
   end
 
+  describe "A table says which column its rows run by" do
+    test "a sorted column says so and links to its other order, and a plain one does neither" do
+      assigns = %{rows: [%{name: "Home", took: 3}], __changed__: nil}
+
+      drawn =
+        ~H"""
+        <CoreComponents.table id="figures" rows={@rows}>
+          <:col :let={row} label="Name">{row.name}</:col>
+          <:col :let={row} label="Took" key="took" sorted={:desc} sort="/figures?way=asc" end>
+            {row.took}
+          </:col>
+        </CoreComponents.table>
+        """
+        |> rendered_to_string()
+
+      assert [name, took] = Regex.scan(~r/<th\b.*?<\/th>/s, drawn) |> List.flatten()
+      assert name =~ "text-start"
+      refute name =~ "aria-sort" or name =~ "<a"
+      assert took =~ ~s|aria-sort="descending"| and took =~ "text-end"
+      assert took =~ ~s|id="figures-by-took"| and took =~ "/figures?way=asc"
+    end
+  end
+
   defp button(variant) do
     assigns = %{variant: variant, __changed__: nil}
 
