@@ -59,6 +59,8 @@ config :pluteus, announce_onboarding: true
 
 config :pluteus, Pluteus.Design.Watcher, start: true
 
+config :pluteus, dev_routes: true
+
 config :logger, :default_formatter, format: "[$level] $message\n"
 
 config :phoenix, :plug_init_mode, :runtime
