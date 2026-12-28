@@ -96,6 +96,8 @@ defmodule PluteusWeb.FindingFacts do
   defp fact("seconds", label, present, _detail, _strides), do: [{label, seconds(only(present))}]
   defp fact("bytes", label, present, _detail, _strides), do: [{label, bytes(only(present))}]
 
+  defp fact("pronom", _label, _present, %{"format_name" => _name}, _strides), do: []
+
   defp fact("pronom", label, present, detail, _strides),
     do: [{label, pronom(only(present), detail["bytes"])}]
 
@@ -177,11 +179,10 @@ defmodule PluteusWeb.FindingFacts do
   end
 
   defp format_name!(id) do
-    "ingest"
-    |> Registry.read()
-    |> Map.fetch!("media_types")
-    |> Map.fetch!(id)
-    |> IngestRegistry.name_of_media_type()
+    case IngestRegistry.fetch_format_name(id) do
+      {:ok, name} -> name
+      :error -> raise KeyError, key: id, term: "the ingest registry's format names"
+    end
   end
 
   defp forensics(%{"size" => 0}, _named), do: [{"Size", "Empty"}]
