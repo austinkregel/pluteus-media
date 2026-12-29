@@ -3,10 +3,11 @@ defmodule Pluteus.Browse.UnfinishedTest do
 
   use Pluteus.DataCase, async: true
 
+  alias Pluteus.Browse
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
-  alias Pluteus.Browse.Unfinished
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Profile
   alias Pluteus.Consumption
   alias Pluteus.Dedup
   alias Pluteus.Ingest.Place
@@ -118,7 +119,7 @@ defmodule Pluteus.Browse.UnfinishedTest do
 
     test "every door is answered, and only the one about looking withholds its figure",
          %{ada: ada} do
-      doors = Unfinished.for_principal(ada.id)
+      doors = doors(ada)
 
       assert [_looking, _unverified, _undated, _unkinded, _undecided] = doors
 
@@ -137,7 +138,12 @@ defmodule Pluteus.Browse.UnfinishedTest do
   end
 
   defp door(principal, bucket) do
-    Enum.find(Unfinished.for_principal(principal.id), &(&1.bucket == bucket))
+    Enum.find(doors(principal), &(&1.bucket == bucket))
+  end
+
+  defp doors(principal) do
+    {:ok, gateway} = Query.parse("everything", %{})
+    Browse.surface(gateway, principal.id, %Profile{}).unfinished
   end
 
   defp member(label) do

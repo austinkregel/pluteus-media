@@ -348,6 +348,7 @@ defmodule Pluteus.Assets do
   @spec unverified_query(DateTime.t()) :: Ecto.Query.t()
   def unverified_query(now \\ DateTime.utc_now()) do
     from a in Asset,
+      as: :unverified,
       where:
         is_nil(a.verified_at) or
           fragment(
@@ -356,11 +357,14 @@ defmodule Pluteus.Assets do
             a.verification_interval_seconds,
             ^now
           ),
-      where: a.id not in subquery(gone_from_a_library_root())
+      where: not exists(gone_from_a_library_root())
   end
 
-  defp gone_from_a_library_root,
-    do: from(q in Acquisition, where: not is_nil(q.missing_since), select: q.id)
+  defp gone_from_a_library_root do
+    from q in Acquisition,
+      where: q.id == parent_as(:unverified).id and not is_nil(q.missing_since),
+      select: 1
+  end
 
   @doc "Whether library files are read whole again on their root's interval."
   @spec library_corruption_checks?() :: boolean()

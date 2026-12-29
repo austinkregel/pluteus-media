@@ -12,32 +12,26 @@ defmodule Pluteus.Browse.Unfinished do
   @typedoc "A door: what it is, and how many holdings are behind it or that there are some."
   @type door :: %{bucket: String.t(), count: non_neg_integer() | nil, any?: boolean()}
 
-  @doc "The five doors, for the principal asking."
-  @spec for_principal(Ecto.UUID.t()) :: [door()]
-  def for_principal(principal_id) do
-    figures =
-      Repo.one(
-        from [work: w] in Entries.base(),
-          select: %{
-            unverified: subquery(unverified()),
-            undated: filter(count(w.id), w.id not in subquery(Entries.dated_works())),
-            unkinded: filter(count(w.id), not exists(Entries.records_a_kind())),
-            unexamined:
-              filter(count(w.id), w.id not in subquery(Entries.looked_at(principal_id))),
-            undecided: subquery(undecided())
-          }
-      )
-
+  @doc "The five doors, for the principal asking, given how many holdings record no date and no kind."
+  @spec for_principal(Ecto.UUID.t(), %{
+          undated: non_neg_integer(),
+          unkinded: non_neg_integer()
+        }) :: [door()]
+  def for_principal(principal_id, %{undated: undated, unkinded: unkinded}) do
     [
-      %{bucket: "not_looked_at", count: nil, any?: figures.unexamined > 0},
-      counted("unverified", figures.unverified),
-      counted("no_date_recorded", figures.undated),
-      counted("no_kind_recorded", figures.unkinded),
-      counted("needs_a_decision", figures.undecided)
+      %{bucket: "not_looked_at", count: nil, any?: Repo.exists?(unexamined(principal_id))},
+      counted("unverified", Repo.one(unverified())),
+      counted("no_date_recorded", undated),
+      counted("no_kind_recorded", unkinded),
+      counted("needs_a_decision", Repo.one(undecided()))
     ]
   end
 
   defp counted(bucket, count), do: %{bucket: bucket, count: count, any?: count > 0}
+
+  defp unexamined(principal_id) do
+    from [work: w] in Entries.base(), where: w.id not in subquery(Entries.looked_at(principal_id))
+  end
 
   defp unverified do
     overdue = from a in Assets.unverified_query(), select: a.digital_item_id

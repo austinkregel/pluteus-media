@@ -101,6 +101,28 @@ defmodule Pluteus.Analysis.SidecarTest do
     end
   end
 
+  test "§8.3 a recording longer than the pieces it is read in is measured whole" do
+    location = StorageFixtures.stored!("long.flac", media!(:flac, duration: 640))
+
+    assert {:ok, %{"measurements" => measured}} =
+             Sidecar.analyse(%{
+               path: Storage.path(location),
+               stream_index: nil,
+               start_ms: nil,
+               end_ms: nil
+             })
+
+    assert_in_delta measured["fingerprint_duration_s"], 640.0, 0.1
+    assert measured["key_pitch_class"] in 0..11
+
+    {strongest, _} =
+      measured
+      |> Enum.filter(fn {name, _} -> String.starts_with?(name, "cqt_chroma_") end)
+      |> Enum.max_by(&elem(&1, 1))
+
+    assert strongest == "cqt_chroma_a"
+  end
+
   test "sound too short to fingerprint is a permanent failure in fpcalc's words" do
     location = StorageFixtures.stored!("second.flac", media!(:flac, duration: 1))
 
