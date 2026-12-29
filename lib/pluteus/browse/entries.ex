@@ -63,6 +63,8 @@ defmodule Pluteus.Browse.Entries do
       select: 1
   end
 
+  defmacrop hashed(membership), do: quote(do: fragment("(?) IS TRUE", unquote(membership)))
+
   @doc "The works a query holds, narrowed by every facet it carries."
   @spec narrow(Ecto.Query.t(), Query.t()) :: Ecto.Query.t()
   def narrow(query, %Query{} = browse), do: narrow(query, browse, &with_a_value/3)
@@ -75,7 +77,7 @@ defmodule Pluteus.Browse.Entries do
   end
 
   defp with_a_value(query, axis, values) do
-    from [work: w] in query, where: w.id in subquery(carrying(axis, values))
+    from [work: w] in query, where: hashed(w.id in subquery(carrying(axis, values)))
   end
 
   @doc "What a mode selects of the catalogue, before any facet narrows it."
@@ -428,8 +430,6 @@ defmodule Pluteus.Browse.Entries do
 
   @live "live"
   @dated "dated"
-
-  defmacrop hashed(membership), do: quote(do: fragment("(?) IS TRUE", unquote(membership)))
 
   @doc "Each axis's values with how many of its own selection carry them."
   @spec distributions([String.t()], Query.t()) :: %{String.t() => %{String.t() => integer()}}
