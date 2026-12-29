@@ -55,7 +55,7 @@ defmodule Pluteus.Browse do
           first_acquired: DateTime.t() | nil,
           uncredited: non_neg_integer(),
           facets: %{String.t() => Counts.facet()},
-          unfinished: [Unfinished.door()]
+          unfinished: [Unfinished.door()] | nil
         }
 
   @window 60
@@ -76,13 +76,7 @@ defmodule Pluteus.Browse do
     facets = Counts.for_query(query, figures.total)
     borne = borne(entries)
 
-    facts = %{
-      names: named(entries, profile),
-      categories: categorised(entries),
-      formats: formatted(entries),
-      dates: dated(entries),
-      credited: credited(entries, profile)
-    }
+    facts = facts(entries, profile)
 
     Map.merge(facts, %{
       labels: labelled(facets, query, profile),
@@ -105,8 +99,54 @@ defmodule Pluteus.Browse do
       first_acquired: figures.first_acquired,
       uncredited: figures.uncredited,
       facets: facets,
-      unfinished: Unfinished.for_principal(principal_id)
+      unfinished: if(Query.gateway?(query), do: unfinished(facets, principal_id))
     })
+  end
+
+  defp unfinished(facets, principal_id) do
+    Unfinished.for_principal(principal_id, %{
+      undated: recording_none(facets["decade"]),
+      unkinded: recording_none(facets["category"])
+    })
+  end
+
+  defp recording_none({:available, values}) do
+    none = Entries.none()
+    Enum.find_value(values, 0, fn {value, count} -> value == none && count end)
+  end
+
+  defp facts(entries, profile) do
+    %{
+      names: named(entries, profile),
+      categories: categorised(entries),
+      formats: formatted(entries),
+      dates: dated(entries),
+      credited: credited(entries, profile)
+    }
+  end
+
+  @typedoc "What arrived most recently, with what a tile draws of each."
+  @type recent :: %{
+          entries: [Ecto.UUID.t()],
+          names: %{Ecto.UUID.t() => String.t()},
+          categories: %{Ecto.UUID.t() => String.t()},
+          alike: %{Ecto.UUID.t() => String.t()},
+          covers: %{Ecto.UUID.t() => Ecto.UUID.t()}
+        }
+
+  @doc "The holdings that arrived most recently, the latest first, at most `limit` of them."
+  @spec recent(Profile.t(), pos_integer()) :: recent()
+  def recent(%Profile{} = profile, limit) do
+    entries = Entries.ids(%Query{mode: "recently_added"}, limit)
+    facts = facts(entries, profile)
+
+    %{
+      entries: entries,
+      names: facts.names,
+      categories: facts.categories,
+      alike: Alike.among(entries, facts),
+      covers: Cover.for_works(entries)
+    }
   end
 
   @doc "Every holding a query holds, with what a page listing all of them draws of each."
@@ -173,21 +213,28 @@ defmodule Pluteus.Browse do
   defp matched(entries, %Query{} = query), do: Search.matched(entries, query.term, query.profile)
 
   defp figures(%Query{} = query) do
-    whole = from w in Entries.selected(Query.unnarrowed(query)), select: count(w.id)
     credited = Entries.credited_works()
     disk = from a in Asset, select: sum(a.size)
     earliest = from a in Acquisition, select: min(a.inbox_released_at)
 
-    Repo.one(
-      from [work: w] in Entries.narrow(Entries.selected(query), query),
-        select: %{
-          total: count(w.id),
-          uncredited: filter(count(w.id), w.id not in subquery(credited)),
-          catalogue: subquery(whole),
-          bytes: subquery(disk),
-          first_acquired: subquery(earliest)
-        }
-    )
+    figures =
+      Repo.one(
+        from [work: w] in Entries.narrow(Entries.selected(query), query),
+          select: %{
+            total: count(w.id),
+            uncredited: filter(count(w.id), w.id not in subquery(credited)),
+            bytes: subquery(disk),
+            first_acquired: subquery(earliest)
+          }
+      )
+
+    Map.put(figures, :catalogue, catalogue(query, figures.total))
+  end
+
+  defp catalogue(query, total) do
+    if Query.narrowed?(query),
+      do: Repo.aggregate(Entries.selected(Query.unnarrowed(query)), :count),
+      else: total
   end
 
   defp bytes(nil), do: 0
