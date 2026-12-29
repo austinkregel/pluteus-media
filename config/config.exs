@@ -8,7 +8,7 @@ config :pluteus, Pluteus.Jobs.Repo, priv: "priv/jobs_repo", stacktrace: true
 config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo", stacktrace: true
 
 config :pluteus, Pluteus.Repo,
-  parameters: [jit: "off"],
+  parameters: [jit: "off", max_parallel_workers_per_gather: "0"],
   types: Pluteus.PostgresTypes,
   stacktrace: true
 
@@ -108,7 +108,7 @@ config :pluteus, Pluteus.Analysis,
   schema_versions: [1],
   preferred: %{"measurements" => ["pluteus-native", "pluteus-sidecar"]}
 
-config :pluteus, Pluteus.Analysis.Sidecar, url: "http://sidecar:8000", timeout_ms: 600_000
+config :pluteus, Pluteus.Analysis.Sidecar, url: "http://sidecar:8000", timeout_ms: 3_600_000
 
 config :pluteus, Pluteus.Ingest.MusicBrainz, contact: nil
 
