@@ -266,6 +266,34 @@ defmodule Pluteus.Design.TokensTest do
       end
     end
 
+    test "a chart's mark is perceivable on every surface a chart sits on, in both themes" do
+      for mark <- ~w(page app job background running decoding waiting run repeat other),
+          theme <- @themes,
+          surface <- ~w(base subtle raised) do
+        measured =
+          Colour.contrast_ratio(
+            in_theme("sys.color.chart.#{mark}", theme),
+            in_theme("sys.color.surface.#{surface}", theme)
+          )
+
+        assert measured >= 3.0,
+               "chart.#{mark} is #{Float.round(measured, 2)}:1 on the #{theme} surface.#{surface}"
+      end
+    end
+
+    test "A.2.4 a chart's mark clears Lc 45 on every dark surface a chart sits on" do
+      for mark <- ~w(page app job background running decoding waiting run repeat other),
+          surface <- ~w(base subtle raised) do
+        measured =
+          Colour.lc(
+            resolved_hex("sys.color.chart.#{mark}"),
+            resolved_hex("sys.color.surface.#{surface}")
+          )
+
+        assert measured >= 45, "chart.#{mark} is Lc #{Float.round(measured, 1)} on #{surface}"
+      end
+    end
+
     test "a status colour is a solid and is never text, on either theme's surfaces" do
       for status <- @statuses do
         readable =

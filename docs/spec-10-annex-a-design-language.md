@@ -338,8 +338,23 @@ most one accent action, and a repeated or destructive action never takes it.
 The mark's three books are drawn in `accent.solid`, `sys.color.accent.deep` and
 `on.accent.soft`; `accent.deep` draws the mark and nothing else.
 
-The class colours, the status solids and washes, and the accent are the only
-places saturation is spent.
+A chart's marks take the chart roles, and nothing else does:
+
+| Role | Marks |
+| --- | --- |
+| `sys.color.chart.page`, `.app`, `.job`, `.background` | what asked for the work |
+| `sys.color.chart.running`, `.decoding`, `.waiting` | what a run's time went on |
+| `sys.color.chart.run`, `.repeat` | one measure drawn alone, and a repeated query in it |
+| `sys.color.chart.other` | what remains, a library scan, and a measure drawn beside its own figure |
+
+Each reaches 3:1 against every surface a chart sits on, in both themes, and A.2.4's
+Lc 45 in the dark one. What a chart divides by colour it also states in words. A chart
+colour is never text: a legend, a label and a figure are set in the text roles,
+with a mark beside them. A series is named in a legend or in words as well as by its
+colour.
+
+The class colours, the status solids and washes, the accent and a chart's marks are
+the only places saturation is spent.
 
 ### A.2.7 Forced colours
 
@@ -358,7 +373,8 @@ addressing a silent failure:
 - Every state carried by colour needs a second carrier that survives.
 
 The accent binds to `AccentColor` and `AccentColorText`, its soft pair to
-`SelectedItem` and `SelectedItemText`, and a wash to `Canvas` and `CanvasText`. A
+`SelectedItem` and `SelectedItemText`, a wash to `Canvas` and `CanvasText`, and a
+chart's marks to `CanvasText`, with a gap between the parts of one bar. A
 washed badge carries a transparent edge, which forced colours paint, so it keeps
 its outline as well as its word.
 

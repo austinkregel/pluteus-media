@@ -406,6 +406,16 @@ defmodule PluteusWeb.SettingsLive do
             <:item title="Session">{@sign_in.session_hours} hours</:item>
           </.list>
         </.section>
+
+        <.section id="settings-performance" title="Performance">
+          <.link
+            id="settings-performance-link"
+            navigate={~p"/settings/performance"}
+            class="inline-flex min-h-control-height items-center text-body-sm text-on-surface-strong underline"
+          >
+            Pages, jobs and queries
+          </.link>
+        </.section>
       </div>
     </Chrome.shell>
     """

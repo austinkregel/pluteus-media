@@ -4,10 +4,15 @@ config :pluteus,
   ecto_repos: [Pluteus.Repo, Pluteus.Jobs.Repo, Pluteus.Corpus.Repo],
   generators: [timestamp_type: :utc_datetime, binary_id: true]
 
-config :pluteus, Pluteus.Jobs.Repo, priv: "priv/jobs_repo"
-config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo"
+config :pluteus, Pluteus.Jobs.Repo, priv: "priv/jobs_repo", stacktrace: true
+config :pluteus, Pluteus.Corpus.Repo, priv: "priv/corpus_repo", stacktrace: true
 
-config :pluteus, Pluteus.Repo, parameters: [jit: "off"], types: Pluteus.PostgresTypes
+config :pluteus, Pluteus.Repo,
+  parameters: [jit: "off"],
+  types: Pluteus.PostgresTypes,
+  stacktrace: true
+
+config :phoenix, :stacktrace_depth, 20
 
 config :pluteus, Pluteus.Changes.Release, start: true, interval: 1_000
 

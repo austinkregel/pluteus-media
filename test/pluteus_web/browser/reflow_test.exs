@@ -15,6 +15,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.IngestFixtures
   alias Pluteus.Repo
+  alias PluteusWeb.Performance
 
   @cut_off """
   const width = window.innerWidth;
@@ -229,6 +230,26 @@ defmodule PluteusWeb.Browser.ReflowTest do
 
       assert_whole(browser, "#row-#{named} > span:last-child > span:first-child")
       assert_nothing_cut_off(browser)
+    end
+
+    test "and the performance pages keep every figure inside the edge", %{principal: principal} do
+      principal |> Ecto.Changeset.change(role: "administrator") |> Repo.update!()
+      :ok = Performance.reset()
+
+      browser = open!("/settings/performance", width: 320, height: 640)
+      assert_nothing_cut_off(browser)
+
+      %{id: id} = Enum.max_by(Performance.statements(), & &1.total)
+
+      for path <- [
+            "/settings/performance?show=queries",
+            "/settings/performance/work?of=page:/settings/performance",
+            "/settings/performance/query/#{id}"
+          ] do
+        Browser.go(browser, url(path))
+        assert_nothing_cut_off(browser)
+        assert unidentified(browser) == []
+      end
     end
 
     test "and an agent's finder opens inside the edge, with what it offers", %{

@@ -33,6 +33,16 @@
       "deep": { "$value": { "colorSpace": "oklch", "components": [0.54, 0.16, 325], "hex": "#9b47a1" } },
       "text": { "$value": { "colorSpace": "oklch", "components": [0.45, 0.15, 325], "hex": "#7c2f82" } }
     },
+    "plot": {
+      "$type": "color",
+      "blue": { "$value": { "colorSpace": "oklch", "components": [0.592, 0.171, 255], "hex": "#267de0" } },
+      "orange": { "$value": { "colorSpace": "oklch", "components": [0.584, 0.168, 43], "hex": "#c9500d" } },
+      "green": { "$value": { "colorSpace": "oklch", "components": [0.532, 0.109, 167], "hex": "#00805f" } },
+      "amber": { "$value": { "colorSpace": "oklch", "components": [0.554, 0.117, 75], "hex": "#9a6700" } },
+      "violet": { "$value": { "colorSpace": "oklch", "components": [0.537, 0.216, 286], "hex": "#6a4ce2" } },
+      "pink": { "$value": { "colorSpace": "oklch", "components": [0.576, 0.186, 359], "hex": "#c93a77" } },
+      "lime": { "$value": { "colorSpace": "oklch", "components": [0.55, 0.178, 144], "hex": "#018a1a" } }
+    },
     "tint": {
       "$type": "color",
       "error": { "$value": { "colorSpace": "oklch", "components": [0.95, 0.024, 23], "hex": "#fee9e7" } },

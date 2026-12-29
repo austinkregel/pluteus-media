@@ -55,7 +55,8 @@ defmodule Pluteus.Design.Icons do
 
   defp controls,
     do: ~w(arrow-path exclamation-circle information-circle x-mark bars-3 bars-arrow-down
-           shield-check check-circle chevron-left chevron-right minus user-circle)
+           shield-check check-circle chevron-left chevron-right chevron-up chevron-down
+           minus user-circle)
 
   @doc "The glyphs drawn mirrored in a right-to-left document."
   @spec mirrored() :: [String.t()]

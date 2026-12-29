@@ -5,7 +5,6 @@ config :pluteus, Pluteus.Repo,
   password: "postgres",
   hostname: "db",
   database: "pluteus_dev",
-  stacktrace: true,
   show_sensitive_data_on_connection_error: false,
   pool_size: 10
 
@@ -14,7 +13,6 @@ config :pluteus, Pluteus.Jobs.Repo,
   password: "postgres",
   hostname: "jobs-db",
   database: "pluteus_dev_jobs",
-  stacktrace: true,
   log: false,
   pool_size: 10
 
@@ -23,7 +21,6 @@ config :pluteus, Pluteus.Corpus.Repo,
   password: "postgres",
   hostname: "corpus-db",
   database: "pluteus_dev_corpora",
-  stacktrace: true,
   log: false,
   pool_size: 10
 
@@ -65,8 +62,6 @@ config :pluteus, Pluteus.Design.Watcher, start: true
 config :pluteus, dev_routes: true
 
 config :logger, :default_formatter, format: "[$level] $message\n"
-
-config :phoenix, :stacktrace_depth, 20
 
 config :phoenix, :plug_init_mode, :runtime
 
