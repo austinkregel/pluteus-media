@@ -118,6 +118,10 @@ defmodule Pluteus.Browse.Query do
   @spec narrowed?(t()) :: boolean()
   def narrowed?(%__MODULE__{} = query), do: narrowings(query) != [] or query.term != nil
 
+  @doc "Whether this is the gateway: everything, with nothing narrowing it."
+  @spec gateway?(t()) :: boolean()
+  def gateway?(%__MODULE__{} = query), do: query.mode == "everything" and not narrowed?(query)
+
   @doc "The values a query carries on one axis."
   @spec on(t(), String.t()) :: [String.t()]
   def on(%__MODULE__{facets: facets}, axis), do: Map.get(facets, axis, [])
