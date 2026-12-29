@@ -90,12 +90,11 @@ defmodule PluteusWeb.BrowseLive do
 
   @recent 8
 
-  defp recent(surface, %{principal_id: principal, profile: profile}) do
+  defp recent(surface, %{profile: profile}) do
     if gateway?(surface) do
-      {:ok, query} = Query.parse("recently_added", %{})
-      recent = Browse.surface(query, principal, profile, @recent)
+      recent = Browse.recent(profile, @recent)
 
-      %{surface: recent, pictures: covers(recent)}
+      Map.put(recent, :pictures, covers(recent))
     end
   end
 
@@ -510,7 +509,7 @@ defmodule PluteusWeb.BrowseLive do
   defp mode_of(:search, nil), do: "everything"
   defp mode_of(mode, _surface), do: Atom.to_string(mode)
 
-  defp gateway?(surface), do: surface.query.mode == "everything" and not narrowed?(surface)
+  defp gateway?(surface), do: Query.gateway?(surface.query)
   defp spine?(surface), do: surface.query.mode == "time" and not narrowed?(surface)
   defp agents?(surface), do: surface.query.mode == "people" and not narrowed?(surface)
   defp places?(surface), do: surface.query.mode == "places" and not narrowed?(surface)
@@ -536,7 +535,7 @@ defmodule PluteusWeb.BrowseLive do
     </header>
 
     <div class="flex flex-col gap-10">
-      <.recent recent={@recent} />
+      <.recent recent={@recent} total={@surface.total} />
       <.kinds
         facet={@surface.facets["category"]}
         query={@surface.query}
@@ -557,11 +556,12 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   attr :recent, :map, required: true
+  attr :total, :integer, required: true, doc: "how many holdings there are in all"
 
   defp recent(assigns) do
     ~H"""
     <section
-      :if={@recent.surface.entries != []}
+      :if={@recent.entries != []}
       id="recent"
       aria-labelledby="recent-heading"
       class="flex flex-col gap-3"
@@ -575,15 +575,15 @@ defmodule PluteusWeb.BrowseLive do
           navigate={~p"/recently-added"}
           class="inline-flex min-h-control-height items-center text-body-sm text-on-surface-muted hover:text-on-surface-strong"
         >
-          All {@recent.surface.total}
+          All {@total}
         </.link>
       </div>
 
       <ul class="grid grid-cols-4 gap-4 lg:grid-cols-8">
-        <li :for={id <- @recent.surface.entries} class="min-w-0">
+        <li :for={id <- @recent.entries} class="min-w-0">
           <.link
             id={"recent-#{id}"}
-            navigate={Members.path(%{work_id: id, category: @recent.surface.categories[id]})}
+            navigate={Members.path(%{work_id: id, category: @recent.categories[id]})}
             class="group flex min-w-0 flex-col gap-1.5"
           >
             <span class={[
@@ -593,19 +593,19 @@ defmodule PluteusWeb.BrowseLive do
             ]}>
               <Picture.picture id={"recent-picture-#{id}"} picture={@recent.pictures[id]}>
                 <.icon
-                  name={glyph(mark(@recent.surface.categories[id]))}
-                  class={ink(mark(@recent.surface.categories[id]))}
+                  name={glyph(mark(@recent.categories[id]))}
+                  class={ink(mark(@recent.categories[id]))}
                 />
               </Picture.picture>
             </span>
             <span dir="auto" class="line-clamp-2 break-words text-body-sm text-on-surface-strong">
-              <bdi>{Map.fetch!(@recent.surface.names, id)}</bdi><span
-                :if={@recent.surface.alike[id]}
+              <bdi>{Map.fetch!(@recent.names, id)}</bdi><span
+                :if={@recent.alike[id]}
                 class="text-on-surface-muted"
-              > (<bdi>{@recent.surface.alike[id]}</bdi>)</span>
+              > (<bdi>{@recent.alike[id]}</bdi>)</span>
             </span>
             <span class="truncate text-caption text-on-surface-muted">
-              {one_of(mark(@recent.surface.categories[id]))}
+              {one_of(mark(@recent.categories[id]))}
             </span>
           </.link>
         </li>
