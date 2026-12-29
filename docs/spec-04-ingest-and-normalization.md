@@ -1134,6 +1134,9 @@ Every tool, whatever it runs on, meets the same contract.
   §4.2), and its wire schema version — without analysing anything.
 - **One input per request.** A tool analyses one asset per call and holds no
   queue of its own. Concurrency is the stage's (§3).
+- **Any length.** A tool reads a recording in pieces of a fixed length, so the
+  memory an analysis takes does not grow with the recording. What it returns is
+  still of the whole recording.
 - **Named values.** A tool returns measurements by name (spec-02 §6.1) and never
   a positional vector. The response carries its wire schema version, and a
   response whose schema version the deployment does not know is refused.
