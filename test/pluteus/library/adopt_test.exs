@@ -218,6 +218,22 @@ defmodule Pluteus.Library.AdoptTest do
              Ingest.findings_for_acquisition(acquisition.id)
   end
 
+  test "an undecided file of a format the registry does not name records the format's own name",
+       %{music: music} do
+    gif = Base.decode64!("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    filed!(music, "a day out/scan 4.gif", gif)
+
+    adopt_settled!()
+
+    [acquisition] = Repo.all(from a in Acquisition, where: a.root == "music")
+
+    assert [%{kind: "category_undecided", detail: detail} = finding] =
+             Ingest.findings_for_acquisition(acquisition.id)
+
+    assert detail["format_name"] == "Graphics Interchange Format"
+    assert {"Format", "Graphics Interchange Format"} in PluteusWeb.FindingFacts.facts(finding)
+  end
+
   test "a file nothing can decode says what its bytes show, and is examined for it once",
        %{music: music} do
     filed!(music, "An Album/clip.mov", :binary.copy(<<0>>, 65_536) <> undecodable(600))

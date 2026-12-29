@@ -90,6 +90,15 @@ defmodule PluteusWeb.FindingFactsTest do
     refute Enum.any?(FindingFacts.facts(finding), fn {_label, said} -> said =~ "fmt/" end)
   end
 
+  test "a format recorded with its own name is said by that name alone" do
+    finding = %Finding{
+      kind: "category_undecided",
+      detail: %{"format" => "fmt/999999", "format_name" => "Amiga Disk File"}
+    }
+
+    assert FindingFacts.facts(finding) == [{"Format", "Amiga Disk File"}]
+  end
+
   test "a format with no name is refused rather than shown as its identifier" do
     finding = %Finding{kind: "category_undecided", detail: %{"format" => "fmt/999999"}}
 

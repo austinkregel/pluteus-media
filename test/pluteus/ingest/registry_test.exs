@@ -30,6 +30,24 @@ defmodule Pluteus.Ingest.RegistryTest do
     assert Registry.media_type("fmt/1454") == "text/vtt"
   end
 
+  test "every version of PDF is served as PDF" do
+    for format <- ~w(fmt/14 fmt/15 fmt/16 fmt/17 fmt/18 fmt/19 fmt/20 fmt/95 fmt/276 fmt/354
+                     fmt/476 fmt/477 fmt/478 fmt/479 fmt/480 fmt/481) do
+      assert Registry.media_type(format) == "application/pdf"
+      assert Registry.format_name(format) == "PDF"
+    end
+  end
+
+  test "every format the registry can classify has a name" do
+    registry = Pluteus.Registry.read("ingest")
+
+    classified =
+      Map.keys(registry["streamless_formats"]) ++
+        Map.keys(registry["archive_formats"]) ++ Map.keys(registry["media_types"])
+
+    assert Enum.filter(classified, &(Registry.fetch_format_name(&1) == :error)) == []
+  end
+
   describe "the registry's vocabularies are the schema's" do
     test "every essence and class the registry admits is one a holding can be recorded as" do
       %{essences: essences, classes: classes} = Registry.vocabularies()

@@ -62,25 +62,32 @@ defmodule Pluteus.Catalog.Credit do
   @doc "The credits in force, as a query bound as `:credit`."
   @spec in_force() :: Ecto.Query.t()
   def in_force do
-    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
-
     from c in __MODULE__,
       as: :credit,
       where:
         not exists(
-          from o in __MODULE__,
-            where: o.role == parent_as(:credit).role,
-            where:
-              o.work_id == parent_as(:credit).work_id or
-                o.expression_id == parent_as(:credit).expression_id,
-            where:
-              fragment(
-                "array_position(?::text[], ?::text) < array_position(?::text[], ?::text)",
-                ^ranks,
-                o.provenance,
-                ^ranks,
-                parent_as(:credit).provenance
-              )
+          from o in outranking(), where: o.work_id == parent_as(:credit).work_id, select: 1
+        ),
+      where:
+        not exists(
+          from o in outranking(),
+            where: o.expression_id == parent_as(:credit).expression_id,
+            select: 1
+        )
+  end
+
+  defp outranking do
+    ranks = Enum.map(Nomen.provenance_rank(), &Atom.to_string/1)
+
+    from o in __MODULE__,
+      where: o.role == parent_as(:credit).role,
+      where:
+        fragment(
+          "array_position(?::text[], ?::text) < array_position(?::text[], ?::text)",
+          ^ranks,
+          o.provenance,
+          ^ranks,
+          parent_as(:credit).provenance
         )
   end
 end

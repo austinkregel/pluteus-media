@@ -562,7 +562,22 @@ defmodule Pluteus.Ingest.Registry do
 
   @doc "What a household calls the format."
   @spec format_name(String.t()) :: String.t()
-  def format_name(format), do: name_of_media_type(media_type(format))
+  def format_name(format) do
+    case fetch_format_name(format) do
+      {:ok, name} -> name
+      :error -> name_of_media_type(media_type(format))
+    end
+  end
+
+  @doc "The name the registry gives a format, or `:error` where it names none."
+  @spec fetch_format_name(String.t()) :: {:ok, String.t()} | :error
+  def fetch_format_name(format) do
+    %{"format_names" => %{"of_format" => named}, "media_types" => media_types} = registry()
+
+    with :error <- Map.fetch(named, format),
+         {:ok, media_type} <- Map.fetch(media_types, format),
+         do: {:ok, name_of_media_type(media_type)}
+  end
 
   @doc "What a household calls what is served under a media type."
   @spec name_of_media_type(String.t()) :: String.t()
