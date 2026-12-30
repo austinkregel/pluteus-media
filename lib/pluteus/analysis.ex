@@ -1,9 +1,10 @@
 defmodule Pluteus.Analysis do
   @moduledoc "Runs deriving tools over holdings and keeps what they measure."
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, where: 3]
 
   alias Pluteus.Actor
+  alias Pluteus.Analysis.Analyser
   alias Pluteus.Analysis.Source
   alias Pluteus.Annotations
   alias Pluteus.Annotations.Derivation
@@ -36,34 +37,44 @@ defmodule Pluteus.Analysis do
           end_ms: non_neg_integer() | nil
         }
 
-  @doc "The tools configured to run, by module."
-  @spec tools() :: [module()]
-  def tools, do: config(:tools)
+  @typedoc "How one tool's analysis of an input ended."
+  @type outcome :: {:ok, Derivation.t()} | :refused | :failed
+
+  @doc "The analysers configured to run, by module."
+  @spec analysers() :: [module()]
+  def analysers, do: config(:analysers)
 
   @doc "The names of the tools producing a type of body, in the order a query prefers them."
   @spec preferred(String.t()) :: [String.t()]
   def preferred(body_type), do: Map.fetch!(config(:preferred), body_type)
 
-  @doc "Asks a tool what it is and records its version."
-  @spec describe(module()) :: {:ok, map()} | {:error, :transient | :permanent, term()}
-  def describe(tool) do
-    with {:ok, %{name: name, version: version} = description} <- tool.describe() do
-      {:ok, _} = Annotations.record_tool_version(name, version)
+  @doc "Asks an analyser what tools it runs and records their versions."
+  @spec describe(module()) ::
+          {:ok, Analyser.description()} | {:error, :transient | :permanent, term()}
+  def describe(analyser) do
+    with {:ok, %{tools: tools} = description} <- analyser.describe() do
+      for %{name: name, version: version} <- tools do
+        {:ok, _} = Annotations.record_tool_version(name, version)
+      end
+
       {:ok, description}
     end
   end
 
   @doc "Every input analysis runs over."
   @spec inputs() :: [input()]
-  def inputs do
-    placed =
-      Repo.all(
-        from a in Acquisition,
-          join: s in Source,
-          on: s.digital_item_id == a.digital_item_id,
-          where: a.state == :placed and a.media_class in [:audio, :video],
-          select: {struct(a, [:id, :digital_item_id, :media_class]), s.manifestation_id}
-      )
+  def inputs, do: inputs_from(placed())
+
+  defp placed do
+    from a in Acquisition,
+      join: s in Source,
+      on: s.digital_item_id == a.digital_item_id,
+      where: a.state == :placed and a.media_class in [:audio, :video],
+      select: {struct(a, [:id, :digital_item_id, :media_class]), s.manifestation_id}
+  end
+
+  defp inputs_from(query) do
+    placed = Repo.all(query)
 
     live =
       Lifecycle.live_among(
@@ -216,15 +227,71 @@ defmodule Pluteus.Analysis do
 
   @doc "The input with an identifier, or nil where it is no longer analysable."
   @spec input(Ecto.UUID.t()) :: input() | nil
-  def input(input_id), do: Enum.find(inputs(), &(&1.input_id == input_id))
+  def input(input_id) do
+    manifestations = [
+      input_id | manifestations_with_part(input_id) ++ manifestations_addressed_by(input_id)
+    ]
+
+    placed()
+    |> where([_a, s], s.manifestation_id in ^manifestations)
+    |> inputs_from()
+    |> Enum.find(&(&1.input_id == input_id))
+  end
+
+  defp manifestations_with_part(input_id) do
+    Repo.all(
+      from a in Acquisition,
+        join: s in Source,
+        on: s.digital_item_id == a.digital_item_id,
+        where: a.id == ^input_id,
+        select: s.manifestation_id
+    )
+  end
+
+  defp manifestations_addressed_by(input_id) do
+    extents =
+      from l in Association,
+        where: l.object_id == ^input_id and l.refinement == "extent-of",
+        select: l.subject_id
+
+    Repo.all(
+      from a in Address,
+        where: a.id == ^input_id or a.id in subquery(extents),
+        distinct: true,
+        select: a.target_id
+    )
+  end
 
   @doc "The inputs due for a tool at a version."
   @spec due(String.t(), String.t()) :: [input()]
   def due(tool_name, version) do
-    tool_version = Repo.get_by!(ToolVersion, tool: tool_name, version: version)
-    inputs = inputs()
+    for {input, _tools} <- due([%{name: tool_name, version: version}]), do: input
+  end
 
+  @doc "The inputs due for any of some tools, each with the tools it is due for."
+  @spec due([Analyser.tool()]) :: [{input(), [Analyser.tool(), ...]}]
+  def due(tools) do
+    inputs = inputs()
     masters = Normalize.masters_of(inputs |> Enum.map(& &1.source_id) |> Enum.uniq())
+    done = Enum.map(tools, &{&1, done_by(&1)})
+
+    Enum.flat_map(inputs, fn input ->
+      master = Map.fetch!(masters, {input.source_id, input.part_sequence})
+
+      case for {tool, done} <- done, not done?(done, input, master), do: tool do
+        [] -> []
+        due -> [{input, due}]
+      end
+    end)
+  end
+
+  defp done?({read, failed}, input, master) do
+    MapSet.member?(failed, input.input_id) or
+      MapSet.member?(read, {input.input_id, master.id})
+  end
+
+  defp done_by(%{name: name, version: version}) do
+    tool_version = Repo.get_by!(ToolVersion, tool: name, version: version)
 
     read =
       MapSet.new(
@@ -245,77 +312,88 @@ defmodule Pluteus.Analysis do
         )
       )
 
-    Enum.reject(inputs, fn input ->
-      master = Map.fetch!(masters, {input.source_id, input.part_sequence})
-
-      MapSet.member?(failed, input.input_id) or
-        MapSet.member?(read, {input.input_id, master.id})
-    end)
+    {read, failed}
   end
 
-  @doc "Runs a tool over one input at the version it described, and records what it measured, or why it could not."
-  @spec analyse(module(), input(), map()) ::
-          {:ok, Derivation.t()} | :refused | :failed | {:error, :transient, term()}
-  def analyse(tool, input, %{name: name, version: version}) do
+  @doc "Runs an analyser's tools over one input at the versions they described, and records what each measured, or why it could not."
+  @spec analyse(module(), input(), [Analyser.tool(), ...]) ::
+          {:ok, %{String.t() => outcome()}} | {:error, :transient, term()}
+  def analyse(analyser, input, tools) do
     master = Normalize.master_of(input.source_id, input.part_sequence)
-    request = request(master, input)
 
-    case tool.analyse(request) do
+    case analyser.analyse(request(master, input, Enum.map(tools, & &1.name))) do
       {:ok, response} ->
-        accepted(response, name, version, input, master)
+        together(tools, &answered(accept(response, &1.name), &1, input, master))
 
       {:error, :permanent, reason} ->
-        fail(name, version, input, "analysis_failed", true, FindingWords.cause(reason), :failed)
+        detail = FindingWords.cause(reason)
+        together(tools, &fail(&1, input, "analysis_failed", true, detail, :failed))
 
       {:error, :transient, reason} ->
         {:error, :transient, reason}
     end
   end
 
-  defp accepted(response, name, version, input, master) do
-    case accept(response) do
-      {:ok, measurements} ->
-        record(name, version, input, master, measurements)
+  defp together(tools, record) do
+    Repo.transaction(fn -> Map.new(tools, &{&1.name, record.(&1)}) end)
+  end
 
-      {:refused, reason} ->
-        detail = Map.new(reason, fn {key, value} -> {Atom.to_string(key), value} end)
-        fail(name, version, input, "response_refused", true, detail, :refused)
-    end
+  defp answered({:ok, measurements}, tool, input, master),
+    do: record(tool, input, master, measurements)
+
+  defp answered({:unmeasured, reason}, tool, input, _master) do
+    fail(
+      tool,
+      input,
+      "analysis_failed",
+      true,
+      FindingWords.cause(%{"detail" => reason}),
+      :failed
+    )
+  end
+
+  defp answered({:refused, reason}, tool, input, _master) do
+    detail = Map.new(reason, fn {key, value} -> {Atom.to_string(key), value} end)
+    fail(tool, input, "response_refused", true, detail, :refused)
   end
 
   @doc "Records that a transient failure was retried until the retries ran out."
-  @spec exhausted(map(), input(), term()) :: :failed
-  def exhausted(%{name: name, version: version}, input, reason) do
+  @spec exhausted([Analyser.tool(), ...], input(), term()) :: {:ok, %{String.t() => :failed}}
+  def exhausted(tools, input, reason) do
     detail = FindingWords.cause(reason)
-    fail(name, version, input, "transient_failure_exhausted", false, detail, :failed)
+    together(tools, &fail(&1, input, "transient_failure_exhausted", false, detail, :failed))
   end
 
-  @doc "Checks that a tool response carries a known schema version and named measurements."
-  @spec accept(map()) :: {:ok, map()} | {:refused, term()}
-  def accept(%{"schema_version" => schema_version, "measurements" => measurements})
-      when is_map(measurements) do
-    unnamed =
-      for {name, value} <- measurements, not (is_number(value) or is_binary(value)), do: name
+  @doc "What a response answers for one tool, where its schema version is known and its measurements are named."
+  @spec accept(map(), String.t()) :: {:ok, map()} | {:unmeasured, map()} | {:refused, map()}
+  def accept(%{"schema_version" => schema_version, "tools" => tools}, name)
+      when is_map(tools) do
+    if schema_version in config(:schema_versions),
+      do: accept_answer(tools[name]),
+      else: {:refused, %{unknown_schema_version: schema_version}}
+  end
 
-    cond do
-      schema_version not in config(:schema_versions) ->
-        {:refused, %{unknown_schema_version: schema_version}}
+  def accept(response, _name), do: {:refused, %{malformed: Map.keys(response)}}
 
-      unnamed != [] ->
-        {:refused, %{not_a_named_value: unnamed}}
-
-      true ->
-        {:ok, measurements}
+  defp accept_answer(%{"measurements" => %{} = measurements}) do
+    case for {name, value} <- measurements,
+             not (is_number(value) or is_binary(value)),
+             do: name do
+      [] -> {:ok, measurements}
+      unnamed -> {:refused, %{not_a_named_value: unnamed}}
     end
   end
 
-  def accept(response), do: {:refused, %{malformed: Map.keys(response)}}
+  defp accept_answer(%{"unmeasured" => %{} = reason}), do: {:unmeasured, reason}
+  defp accept_answer(nil), do: {:refused, %{malformed: []}}
+  defp accept_answer(%{} = answer), do: {:refused, %{malformed: Map.keys(answer)}}
 
-  @doc "The request a tool receives for an input."
-  @spec request(Pluteus.Catalog.Asset.t(), input()) :: map()
-  def request(master, input) do
+  @doc "The request an analyser receives for an input and the tools to run over it."
+  @spec request(Asset.t(), input(), [String.t(), ...]) :: Analyser.request()
+  def request(master, input, names) do
     %{
       path: Storage.path(master.location),
+      tools: names,
       stream_index: stream_index(master, input.stream),
       start_ms: input.start_ms,
       end_ms: input.end_ms
@@ -350,14 +428,14 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  defp record(name, version, input, master, measurements) do
-    result = record_measurements(name, version, input, master, measurements)
-    record_undefined(name, version, input, measurements)
+  defp record(tool, input, master, measurements) do
+    result = record_measurements(tool, input, master, measurements)
+    record_undefined(tool, input, measurements)
 
     result
   end
 
-  defp record_measurements(name, version, input, master, measurements) do
+  defp record_measurements(%{name: name, version: version}, input, master, measurements) do
     Actor.as(Principals.system!().id, fn ->
       {:ok, derivation} =
         Annotations.record_derivation(%{
@@ -384,7 +462,7 @@ defmodule Pluteus.Analysis do
     end)
   end
 
-  defp record_undefined(name, version, input, measurements) do
+  defp record_undefined(%{name: name, version: version}, input, measurements) do
     for field <- undefined(name, input.input_id, measurements) do
       Ingest.record_finding(%{
         stage: :analyse,
@@ -413,7 +491,7 @@ defmodule Pluteus.Analysis do
     end
   end
 
-  defp fail(name, version, input, kind, permanent, detail, outcome) do
+  defp fail(%{name: name, version: version}, input, kind, permanent, detail, outcome) do
     tool_version = Repo.get_by!(ToolVersion, tool: name, version: version)
 
     Ingest.record_finding(%{
