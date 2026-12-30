@@ -6,12 +6,10 @@ defmodule Pluteus.Analysis.SidecarTest do
   import Pluteus.IngestFixtures
 
   alias Pluteus.Analysis
-  alias Pluteus.Analysis.Native
   alias Pluteus.Analysis.Sidecar
   alias Pluteus.Annotations
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Ingest
-  alias Pluteus.Ingest.FindingWords
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.Principals
@@ -26,32 +24,23 @@ defmodule Pluteus.Analysis.SidecarTest do
   end
 
   test "it describes itself without analysing anything" do
-    assert {:ok, %{name: "pluteus-sidecar", version: version, schema_version: 1}} =
-             Sidecar.describe()
+    assert {:ok,
+            %{
+              schema_version: 2,
+              tools: [
+                %{name: "pluteus-native", version: level_and_spectrum},
+                %{name: "pluteus-sidecar", version: musical}
+              ]
+            }} = Sidecar.describe()
 
-    assert version =~ "librosa"
+    assert level_and_spectrum =~ "numpy"
+    assert musical =~ "librosa"
   end
 
-  test "it measures what the native tool does not, by name", %{inbox: inbox} do
-    ingest!(inbox, %{"a.flac" => media!(:flac, duration: 5)})
-    [input] = Analysis.inputs()
-    {:ok, description} = Analysis.describe(Sidecar)
+  test "it measures the key, the rhythm and the fingerprint by name" do
+    m = measured!("a.flac", media!(:flac, duration: 5), "pluteus-sidecar")
 
-    {:ok, derivation} = Analysis.analyse(Sidecar, input, description)
-
-    [annotation] =
-      Enum.filter(Annotations.current_on(input.input_id), &(&1.body_type == "measurements"))
-
-    m = annotation.body
-
-    assert derivation.input_id == input.input_id
-
-    {strongest, _} =
-      m
-      |> Enum.filter(fn {name, _} -> String.starts_with?(name, "cqt_chroma_") end)
-      |> Enum.max_by(&elem(&1, 1))
-
-    assert strongest == "cqt_chroma_a"
+    assert strongest(m, "cqt_chroma_") == "cqt_chroma_a"
     assert m["key_pitch_class"] in 0..11
     assert m["key_mode_major"] in [0, 1]
     assert is_number(m["tempo_bpm"])
@@ -60,38 +49,79 @@ defmodule Pluteus.Analysis.SidecarTest do
     assert_in_delta m["fingerprint_duration_s"], 5.0, 0.1
   end
 
+  test "a 440 Hz tone at an eighth of full scale is measured as one" do
+    m = measured!("a.flac", media!(:flac, duration: 3), "pluteus-native")
+
+    assert_in_delta m["rms_dbfs"], 20 * :math.log10(0.125 / :math.sqrt(2)), 0.1
+    assert_in_delta m["peak_dbfs"], 20 * :math.log10(0.125), 0.1
+    assert_in_delta m["loudness_lufs"], -21.76, 0.5
+    assert_in_delta m["spectral_centroid_hz"], 440, 40
+    assert strongest(m, "chroma_") == "chroma_a"
+    assert Enum.count(m, fn {name, _} -> String.starts_with?(name, "mel_") end) == 40
+    assert Enum.count(m, fn {name, _} -> String.starts_with?(name, "mfcc_") end) == 13
+    assert Enum.all?(m, fn {_name, value} -> is_number(value) end)
+  end
+
+  test "loudness agrees with ffmpeg's EBU R128 meter where K-weighting matters" do
+    location =
+      StorageFixtures.stored!("high.flac", media!(:flac, frequency: 5_000, duration: 3))
+
+    m = measured!(location, "pluteus-native")
+
+    assert_in_delta m["loudness_lufs"], ebur128(location), 0.2
+    assert m["loudness_lufs"] - m["rms_dbfs"] > 3.0
+  end
+
+  test "gated loudness of bursts agrees with ffmpeg's EBU R128 meter" do
+    location = StorageFixtures.stored!("bursts.flac", media!(:bursts))
+
+    assert_in_delta measured!(location, "pluteus-native")["loudness_lufs"],
+                    ebur128(location),
+                    0.2
+  end
+
+  test "silence has neither a level nor a loudness" do
+    m =
+      measured!("silence.flac", media!(:flac, frequency: 0, duration: 5), "pluteus-native")
+
+    for undefined <- ~w(rms_dbfs peak_dbfs loudness_lufs), do: refute(Map.has_key?(m, undefined))
+  end
+
+  test "it answers for the tools it was asked for and no other" do
+    location = StorageFixtures.stored!("a.flac", media!(:flac, duration: 3))
+
+    for asked <- [["pluteus-native"], ["pluteus-sidecar"], ["pluteus-native", "pluteus-sidecar"]] do
+      assert {:ok, %{"tools" => tools}} = Sidecar.analyse(whole(Storage.path(location), asked))
+      assert tools |> Map.keys() |> Enum.sort() == asked
+    end
+  end
+
+  test "a tool it does not run is refused as a permanent failure" do
+    location = StorageFixtures.stored!("a.flac", media!(:flac))
+
+    assert {:error, :permanent, {422, %{"detail" => %{"refused" => refused}}}} =
+             Sidecar.analyse(whole(Storage.path(location), ["another-tool"]))
+
+    assert refused =~ "another-tool"
+  end
+
   test "a path outside its storage roots is refused as a permanent failure" do
     assert {:error, :permanent, {422, %{"detail" => %{"refused" => _}}}} =
-             Sidecar.analyse(%{
-               path: "/etc/passwd",
-               stream_index: nil,
-               start_ms: nil,
-               end_ms: nil
-             })
+             Sidecar.analyse(whole("/etc/passwd", ["pluteus-sidecar"]))
   end
 
   test "bytes that do not decode are a permanent failure" do
     location = StorageFixtures.stored!("noise.flac", undecodable(500))
 
-    assert {:error, :permanent, {422, %{"detail" => %{"undecodable" => _}}}} =
-             Sidecar.analyse(%{
-               path: Storage.path(location),
-               stream_index: nil,
-               start_ms: nil,
-               end_ms: nil
-             })
+    for tool <- ["pluteus-native", "pluteus-sidecar"] do
+      assert {:error, :permanent, {422, %{"detail" => %{"undecodable" => _}}}} =
+               Sidecar.analyse(whole(Storage.path(location), [tool]))
+    end
   end
 
   test "silence is measured with no key" do
-    location = StorageFixtures.stored!("silence.flac", media!(:flac, frequency: 0, duration: 5))
-
-    assert {:ok, %{"measurements" => measured}} =
-             Sidecar.analyse(%{
-               path: Storage.path(location),
-               stream_index: nil,
-               start_ms: nil,
-               end_ms: nil
-             })
+    measured =
+      measured!("silence.flac", media!(:flac, frequency: 0, duration: 5), "pluteus-sidecar")
 
     assert measured["cqt_chroma_a"] == 0.0
     assert is_binary(measured["acoustic_fingerprint"])
@@ -104,41 +134,31 @@ defmodule Pluteus.Analysis.SidecarTest do
   test "§8.3 a recording longer than the pieces it is read in is measured whole" do
     location = StorageFixtures.stored!("long.flac", media!(:flac, duration: 640))
 
-    assert {:ok, %{"measurements" => measured}} =
-             Sidecar.analyse(%{
-               path: Storage.path(location),
-               stream_index: nil,
-               start_ms: nil,
-               end_ms: nil
-             })
+    musical = measured!(location, "pluteus-sidecar")
 
-    assert_in_delta measured["fingerprint_duration_s"], 640.0, 0.1
-    assert measured["key_pitch_class"] in 0..11
+    assert_in_delta musical["fingerprint_duration_s"], 640.0, 0.1
+    assert musical["key_pitch_class"] in 0..11
+    assert strongest(musical, "cqt_chroma_") == "cqt_chroma_a"
 
-    {strongest, _} =
-      measured
-      |> Enum.filter(fn {name, _} -> String.starts_with?(name, "cqt_chroma_") end)
-      |> Enum.max_by(&elem(&1, 1))
+    long = measured!(location, "pluteus-native")
+    short = measured!("short.flac", media!(:flac, duration: 20), "pluteus-native")
 
-    assert strongest == "cqt_chroma_a"
+    assert_in_delta long["loudness_lufs"], ebur128(location), 0.2
+    assert Enum.sort(Map.keys(long)) == Enum.sort(Map.keys(short))
+    assert_in_delta long["spectral_centroid_hz"], short["spectral_centroid_hz"], 1.0
+    assert_in_delta long["rms_dbfs"], short["rms_dbfs"], 0.01
   end
 
-  test "sound too short to fingerprint is a permanent failure in fpcalc's words" do
+  test "sound too short to fingerprint is unmeasured in fpcalc's words, its level still measured" do
     location = StorageFixtures.stored!("second.flac", media!(:flac, duration: 1))
 
-    assert {:error, :permanent, {422, body}} =
-             Sidecar.analyse(%{
-               path: Storage.path(location),
-               stream_index: nil,
-               start_ms: nil,
-               end_ms: nil
-             })
+    assert {:ok, %{"tools" => tools}} =
+             Sidecar.analyse(whole(Storage.path(location), ["pluteus-native", "pluteus-sidecar"]))
 
-    assert %{"detail" => %{"unfingerprintable" => "ERROR: Empty fingerprint\n"}} = body
+    assert %{"measurements" => %{"rms_dbfs" => _}} = tools["pluteus-native"]
 
-    assert FindingWords.cause({422, body}) == %{
-             "http_status" => 422,
-             "output" => "ERROR: Empty fingerprint\n"
+    assert tools["pluteus-sidecar"] == %{
+             "unmeasured" => %{"unfingerprintable" => "ERROR: Empty fingerprint\n"}
            }
   end
 
@@ -146,11 +166,8 @@ defmodule Pluteus.Analysis.SidecarTest do
     test "each names its own tool and version", %{inbox: inbox} do
       ingest!(inbox, %{"a.flac" => media!(:flac, duration: 3)})
       [input] = Analysis.inputs()
-
-      for tool <- [Native, Sidecar] do
-        {:ok, description} = Analysis.describe(tool)
-        {:ok, _} = Analysis.analyse(tool, input, description)
-      end
+      {:ok, %{tools: tools}} = Analysis.describe(Sidecar)
+      {:ok, _outcomes} = Analysis.analyse(Sidecar, input, tools)
 
       provenance =
         input.input_id
@@ -160,8 +177,7 @@ defmodule Pluteus.Analysis.SidecarTest do
         |> Enum.map(&{&1.tool, &1.version})
         |> Enum.sort()
 
-      {:ok, %{version: sidecar_version}} = Sidecar.describe()
-      assert provenance == [{"pluteus-native", "1"}, {"pluteus-sidecar", sidecar_version}]
+      assert provenance == Enum.map(tools, &{&1.name, &1.version})
     end
   end
 
@@ -192,6 +208,37 @@ defmodule Pluteus.Analysis.SidecarTest do
       assert Enum.all?(mounts, &String.ends_with?(&1, ":ro"))
       assert service =~ "read_only: true"
     end
+  end
+
+  defp whole(path, tools),
+    do: %{path: path, tools: tools, stream_index: nil, start_ms: nil, end_ms: nil}
+
+  defp measured!(name, bytes, tool), do: name |> StorageFixtures.stored!(bytes) |> measured!(tool)
+
+  defp measured!(location, tool) do
+    assert {:ok, %{"tools" => %{^tool => %{"measurements" => measured}}}} =
+             Sidecar.analyse(whole(Storage.path(location), [tool]))
+
+    measured
+  end
+
+  defp strongest(measured, prefix) do
+    measured
+    |> Enum.filter(fn {name, _} -> String.starts_with?(name, prefix) end)
+    |> Enum.max_by(&elem(&1, 1))
+    |> elem(0)
+  end
+
+  defp ebur128(location) do
+    {output, 0} =
+      System.cmd(
+        "ffmpeg",
+        ["-nostdin", "-i", Storage.path(location), "-af", "ebur128", "-f", "null", "-"],
+        stderr_to_stdout: true
+      )
+
+    [_, integrated] = Regex.run(~r/Integrated loudness:\s+I:\s+(-?[0-9.]+) LUFS/, output)
+    String.to_float(integrated)
   end
 
   defp sidecar_service(compose) do
