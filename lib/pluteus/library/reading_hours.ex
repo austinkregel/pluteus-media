@@ -32,14 +32,13 @@ defmodule Pluteus.Library.ReadingHours do
     )
   end
 
-  @doc "The files to queue next for one kind of reading, in the order given, beside the bytes already waiting."
-  @spec next([item], :verification_bytes | :analysis_bytes, non_neg_integer(), (item ->
-                                                                                  non_neg_integer())) ::
-          [item]
+  @doc "The files to check next, in the order given, beside the bytes already waiting."
+  @spec next([item], non_neg_integer(), (item -> non_neg_integer())) :: [item]
         when item: term()
-  def next(items, kind, waiting_bytes, size_of) do
+  def next(items, waiting_bytes, size_of) do
     items
-    |> Enum.reduce_while({[], config(kind) - waiting_bytes}, fn item, {taken, room} ->
+    |> Enum.reduce_while({[], config(:verification_bytes) - waiting_bytes}, fn item,
+                                                                               {taken, room} ->
       if room > 0,
         do: {:cont, {[item | taken], room - size_of.(item)}},
         else: {:halt, {taken, room}}
