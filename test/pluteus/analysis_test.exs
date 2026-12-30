@@ -473,7 +473,7 @@ defmodule Pluteus.AnalysisTest do
   end
 
   defp stream_asked_for(master, input),
-    do: Analysis.request(master, input, ["second-tool"]).stream_index
+    do: Analysis.request(master, master.location, input, ["second-tool"]).stream_index
 
   defp queued_analyses do
     all_enqueued(worker: AnalyseInput)
