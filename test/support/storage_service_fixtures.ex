@@ -53,6 +53,33 @@ defmodule Pluteus.StorageServiceFixtures do
     {:read, %{size: size, mtime: mtime, sample: sample, digest: digest}}
   end
 
+  @doc "The bytes a service sends for a piece of sound."
+  @spec sound_of(StorageServices.work()) :: binary()
+  def sound_of(%{send: "file"} = work), do: File.read!(path_of(work))
+
+  def sound_of(%{send: container} = work) do
+    copy = Path.join(System.tmp_dir!(), "pluteus-sound-#{System.unique_integer([:positive])}")
+
+    arguments =
+      ["-nostdin", "-loglevel", "error", "-i", path_of(work)] ++
+        ["-map", "0:a", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1"] ++
+        ["-f", container, copy]
+
+    {"", 0} = System.cmd("ffmpeg", arguments, stderr_to_stdout: true)
+    bytes = File.read!(copy)
+    File.rm!(copy)
+    bytes
+  end
+
+  @doc "Sends bytes as the sound of a piece of work, and reports them sent."
+  @spec send_sound(Service.t(), StorageServices.work(), binary()) ::
+          :recorded | {:not_recorded, atom()} | {:error, atom()}
+  def send_sound(service, work, bytes) do
+    :ok = StorageServices.take_part(service, work.lease, 0, bytes)
+    said = %{size: work.size, mtime: work.mtime, sent: byte_size(bytes)}
+    StorageServices.report(service, work.lease, {:sent, said})
+  end
+
   @doc "Gives a service one batch of files and records its reading of each."
   @spec read_all!(Service.t()) :: [Ecto.UUID.t()]
   def read_all!(service) do
