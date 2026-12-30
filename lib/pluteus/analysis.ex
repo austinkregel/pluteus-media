@@ -275,15 +275,14 @@ defmodule Pluteus.Analysis do
     masters = Normalize.masters_of(inputs |> Enum.map(& &1.source_id) |> Enum.uniq())
     done = Enum.map(tools, &{&1, done_by(&1)})
 
-    Enum.flat_map(inputs, fn input ->
-      master = Map.fetch!(masters, {input.source_id, input.part_sequence})
-
-      case for {tool, done} <- done, not done?(done, input, master), do: tool do
-        [] -> []
-        due -> [{input, due}]
-      end
-    end)
+    for input <- inputs,
+        master = Map.fetch!(masters, {input.source_id, input.part_sequence}),
+        [_ | _] = undone <- [undone(done, input, master)],
+        do: {input, undone}
   end
+
+  defp undone(done, input, master),
+    do: for({tool, by_tool} <- done, not done?(by_tool, input, master), do: tool)
 
   defp done?({read, failed}, input, master) do
     MapSet.member?(failed, input.input_id) or
