@@ -1112,28 +1112,36 @@ regions covering it spans the manifestations embodying that expression.
 
 ### 8.2 Tools
 
-Each analysing component is a deriving tool in spec-02's sense. Two families run
-from the start, side by side:
+Each analysing component is a deriving tool in spec-02's sense. Two run, side by
+side, in one analysing service apart from the deployment, the sidecar:
 
-| Family | Runs | Provides |
+| Tool | Named | Provides |
 | --- | --- | --- |
-| **Native** | In the deployment, on the BEAM | Short-time Fourier and mel spectra, MFCC, chroma from the short-time spectrum, loudness |
-| **Sidecar** | A separate service | What it cannot: constant-Q chroma and the key, mode and harmony features built on it, beat and onset tracking, acoustic fingerprinting |
+| **Native** | `pluteus-native` | Level and loudness, short-time Fourier and mel spectra, MFCC, chroma from the short-time spectrum |
+| **Sidecar** | `pluteus-sidecar` | Constant-Q chroma and the key and mode built on it, beat and onset tracking, acoustic fingerprinting |
 
-They are different tools, so neither supersedes the other (spec-02 §5.2). Where
-both compute a measurement of the same name, both results stand, and which one a
-vector uses is the assembling component's choice (spec-02 §6.3). A native tool
-reaching parity with the sidecar for a measurement is established by comparing
+They are different tools, so neither supersedes the other (spec-02 §5.2), and
+each has a version of its own: a new version of one makes nothing due for the
+other. Where both compute a measurement of the same name, both results stand, and
+which one a vector uses is the assembling component's choice (spec-02 §6.3). One
+tool reaching parity with another for a measurement is established by comparing
 their stored bodies over the same holdings, never by assuming it.
 
 ### 8.3 The tool contract
 
 Every tool, whatever it runs on, meets the same contract.
 
-- **Description.** A tool answers what it is — its name, its version (spec-02
-  §4.2), and its wire schema version — without analysing anything.
-- **One input per request.** A tool analyses one asset per call and holds no
-  queue of its own. Concurrency is the stage's (§3).
+- **Description.** A service answers what tools it runs — each one's name and
+  version (spec-02 §4.2) — and its wire schema version, without analysing
+  anything.
+- **One input per request.** A request is for one input and names the tools to run
+  over it, which are the ones the input is due for. The service decodes the input
+  once for all of them and holds no queue of its own. Concurrency is the stage's
+  (§3).
+- **An answer for each tool.** A response answers for every tool asked for, with
+  its measurements or with why it could not measure the input. A tool that could
+  not is a permanent failure of that tool alone (§9), and what the others
+  measured is recorded.
 - **Any length.** A tool reads a recording in pieces of a fixed length, so the
   memory an analysis takes does not grow with the recording. What it returns is
   still of the whole recording.
