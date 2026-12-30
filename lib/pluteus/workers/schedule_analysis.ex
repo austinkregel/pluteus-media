@@ -1,94 +1,62 @@
 defmodule Pluteus.Workers.ScheduleAnalysis do
-  @moduledoc "Queues one analysis per due input, for each analyser that can describe itself, a library's only in the reading hours."
+  @moduledoc "Queues one analysis per due input, for each analyser that can describe itself, a library's once its sound has arrived."
 
   use Oban.Worker,
     queue: :analysis,
     max_attempts: 1,
     unique: [states: :incomplete, period: :infinity]
 
-  import Ecto.Query, only: [from: 2]
-
   alias Pluteus.Analysis
   alias Pluteus.Ingest.Normalize
-  alias Pluteus.Jobs
-  alias Pluteus.Library.ReadingHours
   alias Pluteus.Storage
+  alias Pluteus.StorageServices
   alias Pluteus.Workers.AnalyseInput
-
-  @unfinished ~w(available scheduled executing retryable)
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    unavailable =
-      Enum.flat_map(Analysis.analysers(), fn analyser ->
-        case Analysis.describe(analyser) do
-          {:ok, %{tools: tools}} ->
-            schedule(Atom.to_string(analyser), tools)
-            []
+    described = Enum.map(Analysis.analysers(), &{&1, Analysis.describe(&1)})
 
-          {:error, _kind, reason} ->
-            [{analyser, reason}]
-        end
-      end)
+    due =
+      for {analyser, {:ok, %{tools: tools}}} <- described, one <- due(analyser, tools), do: one
+
+    unavailable = for {analyser, {:error, _kind, reason}} <- described, do: {analyser, reason}
+
+    {library, stored} = Enum.split_with(due, &Storage.library?(&1.master.location))
+    wanted = library |> Enum.map(& &1.master.id) |> Enum.uniq()
+    if unavailable == [], do: :ok = StorageServices.want_only(wanted)
+    arrived = StorageServices.arrived(wanted)
+
+    Enum.each(stored, &queue/1)
+    for one <- library, one.master.id in arrived, do: queue(one)
 
     if unavailable == [], do: :ok, else: {:error, {:analysers_unavailable, unavailable}}
   end
 
-  defp schedule(analyser, tools) do
-    {library, stored} =
-      tools |> Analysis.due() |> with_masters() |> Enum.split_with(&in_a_library_root?/1)
+  defp due(analyser, tools) do
+    due = Analysis.due(tools)
 
-    for {input, due, _master} <- stored ++ library_next(library, analyser) do
-      {:ok, _job} =
-        %{
-          analyser: analyser,
-          tools: Map.new(due, &{&1.name, &1.version}),
-          input_id: input.input_id
-        }
-        |> AnalyseInput.new()
-        |> Oban.insert()
-    end
-  end
-
-  defp with_masters(due) do
     masters =
       due
       |> Enum.map(fn {input, _tools} -> input.source_id end)
       |> Enum.uniq()
       |> Normalize.masters_of()
 
-    Enum.map(due, fn {input, tools} ->
-      {input, tools, Map.fetch!(masters, {input.source_id, input.part_sequence})}
-    end)
-  end
-
-  defp in_a_library_root?({_input, _tools, master}), do: Storage.library?(master.location)
-
-  defp library_next(library, analyser) do
-    if ReadingHours.open?() do
-      waiting = waiting(analyser)
-
-      {queued, others} =
-        Enum.split_with(library, fn {input, _tools, _master} -> input.input_id in waiting end)
-
-      ReadingHours.next(others, :analysis_bytes, Enum.sum_by(queued, &size_of/1), &size_of/1)
-    else
-      []
+    for {input, tools} <- due do
+      %{
+        analyser: analyser,
+        tools: Map.new(tools, &{&1.name, &1.version}),
+        input_id: input.input_id,
+        master: Map.fetch!(masters, {input.source_id, input.part_sequence})
+      }
     end
   end
 
-  defp size_of({_input, _tools, master}), do: master.size
-
-  defp waiting(analyser) do
-    worker = inspect(AnalyseInput)
-
-    MapSet.new(
-      Jobs.Repo.all(
-        from j in Oban.Job,
-          where: j.worker == ^worker and j.state in @unfinished,
-          where: fragment("?->>'analyser'", j.args) == ^analyser,
-          select: fragment("?->>'input_id'", j.args)
-      )
-    )
+  defp queue(due) do
+    {:ok, _job} =
+      due
+      |> Map.take([:tools, :input_id])
+      |> Map.put(:analyser, Atom.to_string(due.analyser))
+      |> AnalyseInput.new()
+      |> Oban.insert()
   end
 end
