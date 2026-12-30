@@ -1,13 +1,13 @@
 defmodule Pluteus.Analysis.Sidecar do
   @moduledoc "The analysing sidecar, reached over HTTP."
 
-  @behaviour Pluteus.Analysis.Tool
+  @behaviour Pluteus.Analysis.Analyser
 
   @impl true
   def describe do
     case request(:get, "/describe", nil) do
-      {:ok, 200, %{"name" => name, "version" => version, "schema_version" => schema_version}} ->
-        {:ok, %{name: name, version: version, schema_version: schema_version}}
+      {:ok, 200, %{"schema_version" => schema_version, "tools" => tools}} ->
+        {:ok, %{schema_version: schema_version, tools: Enum.map(tools, &tool/1)}}
 
       {:ok, status, body} ->
         {:error, :transient, {:unexpected, status, body}}
@@ -16,6 +16,8 @@ defmodule Pluteus.Analysis.Sidecar do
         {:error, :transient, reason}
     end
   end
+
+  defp tool(%{"name" => name, "version" => version}), do: %{name: name, version: version}
 
   @impl true
   def analyse(request) do
