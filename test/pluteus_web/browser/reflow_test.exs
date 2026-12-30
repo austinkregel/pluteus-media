@@ -4,6 +4,7 @@ defmodule PluteusWeb.Browser.ReflowTest do
   use PluteusWeb.BrowserCase
 
   import Ecto.Query, only: [from: 2]
+  import Pluteus.JobFixtures
 
   alias Pluteus.Annotations
   alias Pluteus.Catalog
@@ -15,6 +16,8 @@ defmodule PluteusWeb.Browser.ReflowTest do
   alias Pluteus.Ingest.Place
   alias Pluteus.IngestFixtures
   alias Pluteus.Repo
+  alias Pluteus.Workers.AnalyseInput
+  alias Pluteus.Workers.ResolveCredits
   alias PluteusWeb.Performance
 
   @cut_off """
@@ -247,6 +250,46 @@ defmodule PluteusWeb.Browser.ReflowTest do
             "/settings/performance/query/#{id}"
           ] do
         Browser.go(browser, url(path))
+        assert_nothing_cut_off(browser)
+        assert unidentified(browser) == []
+      end
+    end
+
+    test "and Settings and a job's page keep every figure inside the edge", %{
+      principal: principal
+    } do
+      principal |> Ecto.Changeset.change(role: "administrator") |> Repo.update!()
+
+      yesterday = DateTime.add(DateTime.utc_now(), -1, :day)
+      finished!(ResolveCredits, yesterday, took: 3_599_000)
+
+      failed!(
+        ResolveCredits,
+        yesterday,
+        returned(ResolveCredits, {:cancel, :no_musicbrainz_contact_configured}),
+        state: "cancelled"
+      )
+
+      for _each <- 1..3 do
+        failed!(AnalyseInput, yesterday, unreachable(AnalyseInput, ~c"sidecar", 8000),
+          args: %{"input_id" => Ecto.UUID.generate()}
+        )
+      end
+
+      browser = open!("/settings", width: 320, height: 640)
+
+      for group <- ~w(intake analysis matching upkeep reference) do
+        Browser.evaluate(browser, """
+        document.querySelector("#settings-#{group}-fold").open = true;
+        return true;
+        """)
+      end
+
+      assert_nothing_cut_off(browser)
+      assert unidentified(browser) == []
+
+      for job <- ~w(credits analysis) do
+        Browser.go(browser, url("/settings/jobs/#{job}"))
         assert_nothing_cut_off(browser)
         assert unidentified(browser) == []
       end
