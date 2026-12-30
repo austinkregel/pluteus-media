@@ -139,6 +139,17 @@ defmodule Pluteus.AnalysisTools do
     def analyse(_request), do: raise("the tool fell over")
   end
 
+  defmodule Away do
+    @moduledoc "Cannot be reached."
+    @behaviour Pluteus.Analysis.Analyser
+
+    @impl true
+    def describe, do: {:error, :transient, :econnrefused}
+
+    @impl true
+    def analyse(_request), do: {:error, :transient, :econnrefused}
+  end
+
   defmodule Unavailable do
     @moduledoc "Answers its description and then times out on every analysis."
     @behaviour Pluteus.Analysis.Analyser
