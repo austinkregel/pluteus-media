@@ -4,6 +4,7 @@ defmodule Pluteus.Workers.AnalyseInput do
   use Oban.Worker,
     queue: :analysis,
     max_attempts: 4,
+    priority: 1,
     unique: [keys: [:analyser, :input_id], states: :incomplete, period: :infinity]
 
   alias Pluteus.Analysis
@@ -36,6 +37,9 @@ defmodule Pluteus.Workers.AnalyseInput do
 
       {:error, :transient, reason} ->
         {:error, reason}
+
+      {:error, :not_arrived} ->
+        {:cancel, :sound_not_arrived}
 
       {:ok, _outcomes} ->
         :ok
