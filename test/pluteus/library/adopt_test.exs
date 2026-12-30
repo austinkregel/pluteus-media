@@ -27,6 +27,7 @@ defmodule Pluteus.Library.AdoptTest do
   alias Pluteus.Principals
   alias Pluteus.Storage.Mount
   alias Pluteus.Storage.NotMountedError
+  alias Pluteus.StorageServices
   alias Pluteus.Workers.ScheduleVerification
   alias Pluteus.Workers.VerifyAsset
 
@@ -473,10 +474,16 @@ defmodule Pluteus.Library.AdoptTest do
 
       {:ok, %{tools: v1}} = Analysis.describe(AnalysisTools.Second)
 
+      :ok = StorageServices.want_only([old.id])
+      service = an_approved_service!(["music"])
+      {:ok, [work]} = StorageServices.claim(service, service.roots)
+      :recorded = send_sound(service, work, sound_of(work))
+
       for input <- Analysis.due("second-tool", "1"),
           do: {:ok, _} = Analysis.analyse(AnalysisTools.Second, input, v1)
 
       assert Analysis.due("second-tool", "1") == []
+      :ok = StorageServices.want_only([])
 
       File.rm!(Path.join(music.path, "An Artist/An Album/01 - A Song.mp3"))
       filed!(music, "An Artist/An Album/01 - A Song.flac", media!(:flac, tags: track_tags(1)))
