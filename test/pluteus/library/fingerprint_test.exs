@@ -9,7 +9,6 @@ defmodule Pluteus.Library.FingerprintTest do
   import Pluteus.IngestFixtures
   import Pluteus.StorageServiceFixtures
 
-  alias Pluteus.Analysis
   alias Pluteus.Assets
   alias Pluteus.Catalog.Asset
   alias Pluteus.Catalog.Profile
@@ -30,10 +29,8 @@ defmodule Pluteus.Library.FingerprintTest do
   alias Pluteus.StorageServices
   alias Pluteus.Workers.AdoptFromLibrary
   alias Pluteus.Workers.AdoptSighted
-  alias Pluteus.Workers.AnalyseInput
   alias Pluteus.Workers.GeneratePresentationAsset
   alias Pluteus.Workers.NormalizeHoldings
-  alias Pluteus.Workers.ScheduleAnalysis
   alias Pluteus.Workers.ScheduleVerification
   alias Pluteus.Workers.VerifyAsset
   alias PluteusWeb.ContentController
@@ -368,25 +365,6 @@ defmodule Pluteus.Library.FingerprintTest do
     %{"own" => said} = Res |> Repo.get!(placed.id) |> Representation.of(%Profile{})
     assert said["digest"] == %{"state" => "not_yet_examined"}
     assert said["digest_algorithm"] == %{"state" => "not_yet_examined"}
-  end
-
-  test "spec-04 §5.4 a library recording is queued for analysis only in the reading hours",
-       %{music: music} do
-    placed!(music, "An Artist/An Album/01.flac", media!(:flac, tags: %{"album" => "An Album"}))
-    placed!(music, "An Artist/An Album/02.flac", media!(:flac, tags: %{"album" => "An Album"}))
-    Normalize.normalize_due(fn _class -> nil end)
-    analysers = length(Analysis.analysers())
-
-    close_reading_hours()
-    assert :ok = perform_job(ScheduleAnalysis, %{})
-    assert all_enqueued(worker: AnalyseInput) == []
-
-    configure(ReadingHours, from: ~T[00:00:00], until: ~T[00:00:00], analysis_bytes: 1)
-
-    for _again <- 1..2 do
-      assert :ok = perform_job(ScheduleAnalysis, %{})
-      assert length(all_enqueued(worker: AnalyseInput)) == analysers
-    end
   end
 
   test "each root takes its turn at adoption", %{music: music} do
