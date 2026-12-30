@@ -47,9 +47,9 @@ defmodule Pluteus.Library.ReadingHoursTest do
   test "files are queued in order until the bytes allowed are reached", %{configured: configured} do
     Application.put_env(:pluteus, ReadingHours, Keyword.put(configured, :verification_bytes, 100))
 
-    assert ReadingHours.next([60, 60, 60], :verification_bytes, 0, & &1) == [60, 60]
-    assert ReadingHours.next([500, 1], :verification_bytes, 0, & &1) == [500]
-    assert ReadingHours.next([60, 60], :verification_bytes, 90, & &1) == [60]
-    assert ReadingHours.next([60], :verification_bytes, 100, & &1) == []
+    assert ReadingHours.next([60, 60, 60], 0, & &1) == [60, 60]
+    assert ReadingHours.next([500, 1], 0, & &1) == [500]
+    assert ReadingHours.next([60, 60], 90, & &1) == [60]
+    assert ReadingHours.next([60], 100, & &1) == []
   end
 end
