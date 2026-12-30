@@ -26,6 +26,8 @@ defmodule Pluteus.Analysis do
   alias Pluteus.Repo
   alias Pluteus.Representation.Registry, as: FieldRegistry
   alias Pluteus.Storage
+  alias Pluteus.StorageServices
+  alias Pluteus.StorageServices.Sound
 
   @typedoc "One thing a tool is run over."
   @type input :: %{
@@ -316,11 +318,26 @@ defmodule Pluteus.Analysis do
 
   @doc "Runs an analyser's tools over one input at the versions they described, and records what each measured, or why it could not."
   @spec analyse(module(), input(), [Analyser.tool(), ...]) ::
-          {:ok, %{String.t() => outcome()}} | {:error, :transient, term()}
+          {:ok, %{String.t() => outcome()}}
+          | {:error, :not_arrived}
+          | {:error, :transient, term()}
   def analyse(analyser, input, tools) do
     master = Normalize.master_of(input.source_id, input.part_sequence)
 
-    case analyser.analyse(request(master, input, Enum.map(tools, & &1.name))) do
+    case read_at(master) do
+      nil -> {:error, :not_arrived}
+      location -> analyse_at(location, master, analyser, input, tools)
+    end
+  end
+
+  defp read_at(master) do
+    if Storage.library?(master.location),
+      do: StorageServices.sound(master.id),
+      else: master.location
+  end
+
+  defp analyse_at(location, master, analyser, input, tools) do
+    case analyser.analyse(request(master, location, input, Enum.map(tools, & &1.name))) do
       {:ok, response} ->
         together(tools, &answered(accept(response, &1.name), &1, input, master))
 
@@ -387,11 +404,11 @@ defmodule Pluteus.Analysis do
   defp accept_answer(nil), do: {:refused, %{malformed: []}}
   defp accept_answer(%{} = answer), do: {:refused, %{malformed: Map.keys(answer)}}
 
-  @doc "The request an analyser receives for an input and the tools to run over it."
-  @spec request(Asset.t(), input(), [String.t(), ...]) :: Analyser.request()
-  def request(master, input, names) do
+  @doc "The request an analyser receives for an input, the tools to run over it and where its master is read."
+  @spec request(Asset.t(), String.t(), input(), [String.t(), ...]) :: Analyser.request()
+  def request(master, location, input, names) do
     %{
-      path: Storage.path(master.location),
+      path: Storage.path(location),
       tools: names,
       stream_index: stream_index(master, input.stream),
       start_ms: input.start_ms,
@@ -402,8 +419,16 @@ defmodule Pluteus.Analysis do
   defp stream_index(_master, nil), do: nil
 
   defp stream_index(master, selector) do
-    {:ok, probe} = Probe.probe(master.location)
+    if Storage.library?(master.location) do
+      acquisition = Repo.get!(Acquisition, master.id)
+      Sound.index_as_sent(acquisition, index_of!(acquisition.probe, selector, master))
+    else
+      {:ok, probe} = Probe.probe(master.location)
+      index_of!(probe, selector, master)
+    end
+  end
 
+  defp index_of!(probe, selector, master) do
     case stream_index_in(probe, selector) do
       nil -> raise "no stream in #{master.location} is #{inspect(selector)}"
       index -> index
