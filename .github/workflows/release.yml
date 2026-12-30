@@ -20,20 +20,24 @@ jobs:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         include:
           - image: pluteus-media
             context: .
             scope: release
             platforms: linux/amd64
+            docker_hub: false
           - image: pluteus-media-sidecar
             context: sidecar
             scope: sidecar
             platforms: linux/amd64
+            docker_hub: false
           - image: pluteus-media-storage
             context: storage-service
             scope: storage
             platforms: linux/amd64,linux/arm64,linux/arm/v7
+            docker_hub: true
     steps:
       - uses: actions/checkout@v7
 
@@ -45,11 +49,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        if: matrix.docker_hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Choose tags
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          images: |
+            name=ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+            name=docker.io/${{ github.repository_owner }}/${{ matrix.image }},enable=${{ matrix.docker_hub }}
           tags: |
             type=ref,event=tag
             type=semver,pattern={{version}}
