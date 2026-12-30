@@ -13,8 +13,10 @@ defmodule Pluteus.Operations do
   alias Pluteus.Jobs
   alias Pluteus.Library
   alias Pluteus.Library.ReadingHours
+  alias Pluteus.LocalTime
   alias Pluteus.Oidc
   alias Pluteus.Oidc.Registration
+  alias Pluteus.Operations.Failures
   alias Pluteus.Repo
   alias Pluteus.Storage
 
@@ -31,16 +33,27 @@ defmodule Pluteus.Operations do
     [:oban, :engine, :cancel_all_jobs, :stop]
   ]
 
+  @type run :: %{
+          id: integer(),
+          outcome: :finished | :failed | :cancelled,
+          state: String.t(),
+          began_at: DateTime.t() | nil,
+          ended_at: DateTime.t(),
+          attempts: non_neg_integer(),
+          error: String.t() | nil
+        }
+
   @type pass :: %{
           key: String.t(),
           worker: module(),
           args: map(),
+          queue: String.t(),
           schedule: String.t(),
           next_at: DateTime.t() | :unknown,
-          last_finished_at: DateTime.t() | nil,
+          runs: [run()],
+          failing?: boolean(),
           running: non_neg_integer(),
-          waiting: non_neg_integer(),
-          last_failure: %{at: DateTime.t(), error: String.t(), state: String.t()} | nil
+          waiting: non_neg_integer()
         }
 
   @doc "Relays each job being inserted, started, finished, failed or cancelled to `subscribe/0`'s callers."
@@ -151,38 +164,80 @@ defmodule Pluteus.Operations do
     }
   end
 
-  @doc "Every scheduled pass, when it next runs, when it last finished, and what of it is waiting or failed."
-  @spec passes(DateTime.t()) :: [pass()]
-  def passes(now \\ DateTime.utc_now()) do
-    for {schedule, worker, opts} <- crontab() do
-      args = opts |> Keyword.get(:args, %{}) |> stringified()
-      jobs = jobs_of(worker, args)
+  @doc "The local days a week of figures covers, today the last, each as its date and when it began."
+  @spec week(DateTime.t()) :: [{Date.t(), DateTime.t()}]
+  def week(now), do: LocalTime.days(now, 7)
 
-      %{
-        key: key(worker, args),
-        worker: worker,
-        args: args,
-        schedule: schedule,
-        next_at: schedule |> Expression.parse!() |> Expression.next_at(now),
-        last_finished_at: last_finished_at(jobs),
-        running: count_in(jobs, ["executing"]),
-        waiting: count_in(jobs, ["available", "scheduled", "retryable"]),
-        last_failure: last_failure(jobs)
-      }
-    end
+  @doc "The scheduled passes chosen by worker and arguments, each with when it next runs, its latest runs, and what of it is running or waiting."
+  @spec passes(DateTime.t(), (module(), map() -> boolean())) :: [pass()]
+  def passes(now \\ DateTime.utc_now(), chosen? \\ fn _worker, _args -> true end) do
+    for {schedule, worker, opts} <- crontab(),
+        args = opts |> Keyword.get(:args, %{}) |> stringified(),
+        chosen?.(worker, args),
+        do: pass(schedule, worker, args, now)
   end
 
-  @doc "Work that the scheduled passes queue, by worker: how much is running, waiting and has failed this week."
+  @doc "Whether a worker is one the schedule runs."
+  @spec scheduled?(String.t()) :: boolean()
+  def scheduled?(worker),
+    do: Enum.any?(crontab(), fn {_schedule, scheduled, _opts} -> inspect(scheduled) == worker end)
+
+  defp pass(schedule, worker, args, now) do
+    jobs = jobs_of(worker, args)
+    runs = for job <- jobs, run = run(job), do: run
+
+    %{
+      key: key(worker, args),
+      worker: worker,
+      args: args,
+      queue: to_string(Keyword.get(worker.__opts__(), :queue, :default)),
+      schedule: schedule,
+      next_at: schedule |> Expression.parse!() |> Expression.next_at(now),
+      runs: runs,
+      failing?: match?(%{outcome: :failed}, Enum.find(runs, &(&1.outcome != :cancelled))),
+      running: count_in(jobs, ["executing"]),
+      waiting: count_in(jobs, ["available", "scheduled", "retryable"])
+    }
+  end
+
+  defp run(%Oban.Job{state: "completed"} = job), do: run(job, :finished, job.completed_at, nil)
+  defp run(%Oban.Job{state: "executing"}), do: nil
+
+  defp run(%Oban.Job{state: "cancelled", errors: []} = job),
+    do: run(job, :cancelled, job.cancelled_at, nil)
+
+  defp run(%Oban.Job{errors: []}), do: nil
+
+  defp run(%Oban.Job{errors: errors} = job) do
+    last = List.last(errors)
+    {:ok, at, _offset} = DateTime.from_iso8601(last["at"])
+    run(job, :failed, at, last["error"])
+  end
+
+  defp run(job, outcome, ended_at, error) do
+    %{
+      id: job.id,
+      outcome: outcome,
+      state: job.state,
+      began_at: job.attempted_at,
+      ended_at: ended_at,
+      attempts: job.attempt,
+      error: error
+    }
+  end
+
+  @doc "Work that is not itself scheduled, by worker: how much is running, waiting and has failed this week."
   @spec queues(DateTime.t()) :: [map()]
   def queues(now \\ DateTime.utc_now()) do
     scheduled = Enum.map(crontab(), fn {_schedule, worker, _opts} -> inspect(worker) end)
-    week_ago = DateTime.add(now, -7 * 86_400, :second)
+    [{_day, since} | _later] = week(now)
+    failures = Failures.latest_of_each(since)
 
     from(j in Oban.Job,
       where: j.worker not in ^scheduled,
       where:
         j.state in ^@unfinished or
-          (j.state == "discarded" and j.discarded_at >= ^week_ago),
+          (j.state == "discarded" and j.discarded_at >= ^since),
       group_by: [j.queue, j.worker, j.state],
       select: {j.queue, j.worker, j.state, count(j.id)}
     )
@@ -199,7 +254,8 @@ defmodule Pluteus.Operations do
           Enum.sum(
             for state <- ~w(available scheduled retryable), do: Map.get(by_state, state, 0)
           ),
-        failed: Map.get(by_state, "discarded", 0)
+        failed: Map.get(by_state, "discarded", 0),
+        last_failure: failures[worker]
       }
     end)
     |> Enum.sort_by(&{&1.queue, &1.worker})
@@ -290,27 +346,5 @@ defmodule Pluteus.Operations do
     )
   end
 
-  defp last_finished_at(jobs) do
-    jobs
-    |> Enum.filter(&(&1.state == "completed"))
-    |> Enum.map(& &1.completed_at)
-    |> Enum.max(DateTime, fn -> nil end)
-  end
-
   defp count_in(jobs, states), do: Enum.count(jobs, &(&1.state in states))
-
-  defp last_failure(jobs) do
-    jobs
-    |> Enum.filter(&(&1.errors != []))
-    |> Enum.map(fn job ->
-      error = Enum.max_by(job.errors, & &1["attempt"])
-      %{at: parse_at(error["at"]), error: error["error"], state: job.state}
-    end)
-    |> Enum.max_by(& &1.at, DateTime, fn -> nil end)
-  end
-
-  defp parse_at(at) do
-    {:ok, datetime, _offset} = DateTime.from_iso8601(at)
-    datetime
-  end
 end
