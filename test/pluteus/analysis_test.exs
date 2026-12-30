@@ -1,5 +1,5 @@
 defmodule Pluteus.AnalysisTest do
-  @moduledoc "Analysis of ingested inputs: the native tool, derivations and failures."
+  @moduledoc "Analysis of ingested inputs: what is run over, derivations and failures."
 
   use Pluteus.DataCase, async: true
   use Oban.Testing, repo: Pluteus.Jobs.Repo
@@ -7,8 +7,6 @@ defmodule Pluteus.AnalysisTest do
   import Pluteus.IngestFixtures
 
   alias Pluteus.Analysis
-  alias Pluteus.Analysis.Native
-  alias Pluteus.Analysis.Signal
   alias Pluteus.AnalysisTools
   alias Pluteus.Annotations
   alias Pluteus.Catalog
@@ -32,91 +30,108 @@ defmodule Pluteus.AnalysisTest do
     %{inbox: inbox!()}
   end
 
-  describe "the native tool measures on the BEAM" do
-    test "a 440 Hz tone at an eighth of full scale", %{inbox: inbox} do
-      [tone] = ingest!(inbox, %{"a.flac" => media!(:flac, duration: 3)})
+  describe "§8.3 A request names the tools to run over its input" do
+    test "tools run together each keep what they measured", %{inbox: inbox} do
+      ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      master = Normalize.master_of(tone.digital_item_id)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Pair)
 
-      {:ok, %{"measurements" => m}} = Native.analyse(Analysis.request(master, input))
+      assert {:ok, %{"left-tool" => {:ok, left}, "right-tool" => {:ok, right}}} =
+               Analysis.analyse(AnalysisTools.Pair, input, tools)
 
-      assert_in_delta m["rms_dbfs"], 20 * :math.log10(0.125 / :math.sqrt(2)), 0.1
-      assert_in_delta m["peak_dbfs"], 20 * :math.log10(0.125), 0.1
-      assert_in_delta m["loudness_lufs"], -21.76, 0.5
-      assert_in_delta m["spectral_centroid_hz"], 440, 40
-
-      {strongest, _} =
-        m
-        |> Enum.filter(fn {k, _} -> String.starts_with?(k, "chroma_") end)
-        |> Enum.max_by(&elem(&1, 1))
-
-      assert strongest == "chroma_a"
-
-      assert map_size(Map.filter(m, fn {k, _} -> String.starts_with?(k, "mel_") end)) == 40
-      assert map_size(Map.filter(m, fn {k, _} -> String.starts_with?(k, "mfcc_") end)) == 13
-      assert Enum.all?(m, fn {_name, value} -> is_number(value) end)
+      assert left.id != right.id
+      assert measured_by(input) == ["left-tool", "right-tool"]
+      assert Analysis.due(tools) == []
     end
 
-    test "loudness agrees with ffmpeg's EBU R128 meter where K-weighting matters",
+    test "a tool that cannot measure an input leaves what the other measured",
          %{inbox: inbox} do
-      [tone] = ingest!(inbox, %{"high.flac" => media!(:flac, frequency: 5_000, duration: 3)})
+      Process.put(:unmeasured_tool, "right-tool")
+      ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      master = Normalize.master_of(tone.digital_item_id)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Pair)
 
-      {:ok, %{"measurements" => m}} = Native.analyse(Analysis.request(master, input))
+      assert {:ok, %{"left-tool" => {:ok, _}, "right-tool" => :failed}} =
+               Analysis.analyse(AnalysisTools.Pair, input, tools)
 
-      assert_in_delta m["loudness_lufs"], ebur128(master.location), 0.2
-      assert m["loudness_lufs"] - m["rms_dbfs"] > 3.0
+      assert measured_by(input) == ["left-tool"]
+
+      assert [%{kind: "analysis_failed", permanent: true, detail: detail}] =
+               Ingest.open_findings()
+
+      assert detail == %{"output" => "ERROR: Empty fingerprint\n"}
+      assert Analysis.due(tools) == []
     end
 
-    test "samples fed in chunks measure the same as all at once" do
-      samples = for n <- 0..30_000, do: 0.2 * :math.sin(2 * :math.pi() * 523.25 * n / 22_050)
-      chunks = Enum.chunk_every(samples, 1_777)
-
-      whole =
-        Map.merge(Signal.spectral(samples, 22_050), Signal.loudness(samples))
-
-      streamed_spectral =
-        chunks
-        |> Enum.reduce(Signal.new_spectral(22_050), &Signal.feed_spectral(&2, &1))
-        |> Signal.finish_spectral()
-
-      streamed_loudness =
-        chunks
-        |> Enum.reduce(Signal.new_loudness(), &Signal.feed_loudness(&2, &1))
-        |> Signal.finish_loudness()
-
-      streamed = Map.merge(streamed_spectral, streamed_loudness)
-
-      assert Map.keys(streamed) == Map.keys(whole)
-      for {name, value} <- whole, do: assert_in_delta(streamed[name], value, 1.0e-9, name)
-    end
-
-    test "a float split across two chunks of decoded output is carried, not lost" do
-      bytes = for x <- [0.25, -0.5, 0.75], into: <<>>, do: <<x::float-32-little>>
-      <<first::binary-size(5), second::binary>> = bytes
-
-      {head, carry} = Native.samples(<<>>, first)
-      {tail, rest} = Native.samples(carry, second)
-
-      assert head ++ tail == [0.25, -0.5, 0.75]
-      assert rest == <<>>
-    end
-
-    test "gated loudness of bursts agrees with ffmpeg's EBU R128 meter", %{inbox: inbox} do
-      bursts = media!(:bursts)
-      [tone] = ingest!(inbox, %{"music/bursts.flac" => bursts})
+    test "only the tools an input is due for are run over it", %{inbox: inbox} do
+      ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      master = Normalize.master_of(tone.digital_item_id)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Pair)
+      {:ok, _} = Analysis.analyse(AnalysisTools.Pair, input, tools)
+      assert_received {:asked_for, ["left-tool", "right-tool"]}
 
-      {:ok, %{"measurements" => m}} = Native.analyse(Analysis.request(master, input))
+      Process.put(:left_tool_version, "2")
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Pair)
 
-      assert_in_delta m["loudness_lufs"], ebur128(master.location), 0.2
+      assert [{^input, [%{name: "left-tool", version: "2"}] = due}] = Analysis.due(tools)
+
+      args = %{
+        analyser: Atom.to_string(AnalysisTools.Pair),
+        tools: Map.new(due, &{&1.name, &1.version}),
+        input_id: input.input_id
+      }
+
+      assert :ok = perform_job(AnalyseInput, args)
+      assert_received {:asked_for, ["left-tool"]}
+      assert Analysis.due(tools) == []
     end
 
-    test "loudness is absent for silence rather than invented" do
-      assert Signal.loudness(List.duplicate(0.0, 48_000)) == %{}
-      assert Signal.level(List.duplicate(0.0, 100)) == %{}
+    test "a job for a version its tool no longer has is cancelled", %{inbox: inbox} do
+      ingest!(inbox, %{"a.flac" => media!(:flac)})
+      [input] = Analysis.inputs()
+
+      args = %{
+        analyser: Atom.to_string(AnalysisTools.Pair),
+        tools: %{"left-tool" => "0", "right-tool" => "1"},
+        input_id: input.input_id
+      }
+
+      assert {:cancel, :tool_version_changed} = perform_job(AnalyseInput, args)
+      refute_received {:asked_for, _tools}
+    end
+  end
+
+  describe "§8.1 An input found by its identifier is the one the whole list holds" do
+    test "for a recording, a film's streams, a release in one file and a reading in parts",
+         %{inbox: inbox} do
+      reading = %{
+        "genre" => "Audiobook",
+        "album" => "A Wizard of Earthsea",
+        "artist" => "Ursula K. Le Guin"
+      }
+
+      ingest!(inbox, %{
+        "a.flac" => media!(:flac),
+        "movies/Stalker.mkv" => media!(:film),
+        "KoB/album.flac" => media!(:flac, duration: 6),
+        "KoB/album.cue" => """
+        FILE "album.flac" WAVE
+          TRACK 01 AUDIO
+            INDEX 01 00:00:00
+          TRACK 02 AUDIO
+            INDEX 01 00:03:00
+        """,
+        "Earthsea/1.flac" => media!(:flac, tags: Map.put(reading, "track", "1/2")),
+        "Earthsea/2.flac" => media!(:flac, tags: Map.put(reading, "track", "2/2"))
+      })
+
+      inputs = Analysis.inputs()
+
+      assert Enum.any?(inputs, & &1.stream)
+      assert Enum.any?(inputs, & &1.end_ms)
+      assert Enum.any?(inputs, & &1.part_sequence)
+      for input <- inputs, do: assert(Analysis.input(input.input_id) == input)
+      assert Analysis.input(Ecto.UUID.generate()) == nil
     end
   end
 
@@ -196,9 +211,10 @@ defmodule Pluteus.AnalysisTest do
     test "the derivation names its input and the master it read", %{inbox: inbox} do
       [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      {:ok, description} = Analysis.describe(AnalysisTools.Second)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Second)
 
-      {:ok, derivation} = Analysis.analyse(AnalysisTools.Second, input, description)
+      {:ok, %{"second-tool" => {:ok, derivation}}} =
+        Analysis.analyse(AnalysisTools.Second, input, tools)
 
       assert derivation.input_id == manifestation_of(track)
       assert derivation.parameters["asset"] == Normalize.master_of(track.digital_item_id).id
@@ -215,10 +231,12 @@ defmodule Pluteus.AnalysisTest do
 
       russian = Enum.find(Analysis.inputs(), &(&1.stream.stream_language == "rus"))
 
-      assert Analysis.request(master, commentary).stream_index == 0
-      assert Analysis.request(master, russian).stream_index == 1
-      assert Analysis.request(Repo.get!(Asset, film.id), russian).stream_index == 1
-      assert Analysis.request(Repo.get!(Asset, film.id), commentary).stream_index == 2
+      original = Repo.get!(Asset, film.id)
+
+      assert stream_asked_for(master, commentary) == 0
+      assert stream_asked_for(master, russian) == 1
+      assert stream_asked_for(original, russian) == 1
+      assert stream_asked_for(original, commentary) == 2
     end
 
     test "a stream after one that carries no content keeps its index in the file" do
@@ -251,24 +269,16 @@ defmodule Pluteus.AnalysisTest do
   end
 
   describe "22. Two tools' measurements of one input both stand" do
-    test "the native and a second tool each keep their own derivation", %{inbox: inbox} do
-      [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
+    test "tools of two analysers each keep their own derivation", %{inbox: inbox} do
+      ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
 
-      for tool <- [Native, AnalysisTools.Second] do
-        {:ok, description} = Analysis.describe(tool)
-        {:ok, _} = Analysis.analyse(tool, input, description)
+      for analyser <- [AnalysisTools.Pair, AnalysisTools.Second] do
+        {:ok, %{tools: tools}} = Analysis.describe(analyser)
+        {:ok, _} = Analysis.analyse(analyser, input, tools)
       end
 
-      tools =
-        track
-        |> manifestation_of()
-        |> Annotations.current_on()
-        |> Enum.filter(&(&1.body_type == "measurements"))
-        |> Enum.map(&Annotations.present(&1.id).provenance.tool)
-        |> Enum.sort()
-
-      assert tools == ["pluteus-native", "second-tool"]
+      assert measured_by(input) == ["left-tool", "right-tool", "second-tool"]
     end
   end
 
@@ -277,13 +287,20 @@ defmodule Pluteus.AnalysisTest do
       [track] = ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
 
-      for tool <- [AnalysisTools.Positional, AnalysisTools.UnknownSchema] do
-        {:ok, description} = Analysis.describe(tool)
-        assert :refused = Analysis.analyse(tool, input, description)
+      for analyser <- [
+            AnalysisTools.Positional,
+            AnalysisTools.UnknownSchema,
+            AnalysisTools.Silent
+          ] do
+        {:ok, %{tools: [%{name: name}] = tools}} = Analysis.describe(analyser)
+        assert {:ok, %{^name => :refused}} = Analysis.analyse(analyser, input, tools)
       end
 
-      assert [%{kind: "response_refused"}, %{kind: "response_refused"}] =
-               Enum.filter(Ingest.open_findings(), &(&1.input_id == input.input_id))
+      assert [
+               %{kind: "response_refused"},
+               %{kind: "response_refused"},
+               %{kind: "response_refused"}
+             ] = Enum.filter(Ingest.open_findings(), &(&1.input_id == input.input_id))
 
       refute Enum.any?(
                Annotations.current_on(manifestation_of(track)),
@@ -296,7 +313,7 @@ defmodule Pluteus.AnalysisTest do
     test "everything analysed at version 1 is due at version 2", %{inbox: inbox} do
       ingest!(inbox, %{"a.flac" => media!(:flac), "b.flac" => media!(:flac, frequency: 600)})
 
-      {:ok, v1} = Analysis.describe(AnalysisTools.Second)
+      {:ok, %{tools: v1}} = Analysis.describe(AnalysisTools.Second)
 
       for input <- Analysis.due("second-tool", "1"),
           do: {:ok, _} = Analysis.analyse(AnalysisTools.Second, input, v1)
@@ -315,9 +332,10 @@ defmodule Pluteus.AnalysisTest do
          %{inbox: inbox, actor: actor} do
       ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      {:ok, description} = Analysis.describe(AnalysisTools.Undecodable)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Undecodable)
 
-      assert :failed = Analysis.analyse(AnalysisTools.Undecodable, input, description)
+      assert {:ok, %{"strict-tool" => :failed}} =
+               Analysis.analyse(AnalysisTools.Undecodable, input, tools)
 
       [finding] = Ingest.open_findings()
       assert finding.input_id == input.input_id
@@ -337,9 +355,10 @@ defmodule Pluteus.AnalysisTest do
          %{inbox: inbox, actor: actor} do
       ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      {:ok, description} = Analysis.describe(AnalysisTools.Undefined)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Undefined)
 
-      assert {:ok, _derivation} = Analysis.analyse(AnalysisTools.Undefined, input, description)
+      assert {:ok, %{"pluteus-native" => {:ok, _derivation}}} =
+               Analysis.analyse(AnalysisTools.Undefined, input, tools)
 
       measured = Annotations.current_bodies([input.input_id], "measurements")[input.input_id]
       assert Map.has_key?(measured, "spectral_centroid")
@@ -362,9 +381,9 @@ defmodule Pluteus.AnalysisTest do
          %{inbox: inbox} do
       ingest!(inbox, %{"a.flac" => media!(:flac)})
       [input] = Analysis.inputs()
-      {:ok, description} = Analysis.describe(AnalysisTools.Undefined)
+      {:ok, %{tools: tools}} = Analysis.describe(AnalysisTools.Undefined)
 
-      {:ok, _} = Analysis.analyse(AnalysisTools.Undefined, input, description)
+      {:ok, _} = Analysis.analyse(AnalysisTools.Undefined, input, tools)
 
       evidence = Absence.for_one(input.input_id)
 
@@ -377,8 +396,8 @@ defmodule Pluteus.AnalysisTest do
       [input] = Analysis.inputs()
 
       args = %{
-        tool: Atom.to_string(AnalysisTools.Raising),
-        version: "1",
+        analyser: Atom.to_string(AnalysisTools.Raising),
+        tools: %{"raising-tool" => "1"},
         input_id: input.input_id
       }
 
@@ -396,8 +415,8 @@ defmodule Pluteus.AnalysisTest do
       [input] = Analysis.inputs()
 
       args = %{
-        tool: Atom.to_string(AnalysisTools.Unavailable),
-        version: "1",
+        analyser: Atom.to_string(AnalysisTools.Unavailable),
+        tools: %{"flaky-tool" => "1"},
         input_id: input.input_id
       }
 
@@ -422,7 +441,7 @@ defmodule Pluteus.AnalysisTest do
       :ok = perform_job(ScheduleAnalysis, %{})
 
       assert queued_analyses() == queued
-      assert length(queued) == 2 * length(Analysis.tools())
+      assert length(queued) == 2 * length(Analysis.analysers())
     end
 
     test "every ingest stage finds unfinished work without a job", %{inbox: inbox} do
@@ -445,21 +464,20 @@ defmodule Pluteus.AnalysisTest do
     ids |> Enum.map(&Ingest.get_acquisition!/1) |> Enum.sort_by(& &1.inbox_path)
   end
 
-  defp ebur128(location) do
-    {output, 0} =
-      System.cmd(
-        "ffmpeg",
-        ["-nostdin", "-i", Pluteus.Storage.path(location), "-af", "ebur128", "-f", "null", "-"],
-        stderr_to_stdout: true
-      )
-
-    [_, integrated] = Regex.run(~r/Integrated loudness:\s+I:\s+(-?[0-9.]+) LUFS/, output)
-    String.to_float(integrated)
+  defp measured_by(input) do
+    input.input_id
+    |> Annotations.current_on()
+    |> Enum.filter(&(&1.body_type == "measurements"))
+    |> Enum.map(&Annotations.present(&1.id).provenance.tool)
+    |> Enum.sort()
   end
+
+  defp stream_asked_for(master, input),
+    do: Analysis.request(master, input, ["second-tool"]).stream_index
 
   defp queued_analyses do
     all_enqueued(worker: AnalyseInput)
-    |> Enum.map(&{&1.args["tool"], &1.args["input_id"]})
+    |> Enum.map(&{&1.args["analyser"], &1.args["tools"], &1.args["input_id"]})
     |> Enum.sort()
   end
 
