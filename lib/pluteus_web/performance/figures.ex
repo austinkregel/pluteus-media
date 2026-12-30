@@ -31,6 +31,7 @@ defmodule PluteusWeb.Performance.Figures do
 
   @pages %{
     "/settings" => "Settings",
+    "/settings/jobs/:name" => "Settings · one job",
     "/settings/performance" => "Performance",
     "/settings/performance/work" => "Performance · one page or job",
     "/settings/performance/query/:id" => "Performance · one query",
