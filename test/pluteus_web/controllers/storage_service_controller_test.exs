@@ -8,7 +8,8 @@ defmodule PluteusWeb.StorageServiceControllerTest do
 
   alias Pluteus.Principals
 
-  @joining %{"name" => "nas", "version" => "1.0.0", "protocol" => 1, "roots" => ["music"]}
+  @joining %{"name" => "nas", "version" => "1.0.0", "protocol" => 2, "roots" => ["music"]}
+  @claiming %{"protocol" => 2, "roots" => ["music"]}
 
   defp asked(key, method, path, body) do
     build_conn()
@@ -29,7 +30,7 @@ defmodule PluteusWeb.StorageServiceControllerTest do
              key |> asked(:put, "/storage-service", @joining) |> json_response(200)
 
     for {path, body} <- [
-          {"/storage-service/claims", %{roots: ["music"]}},
+          {"/storage-service/claims", @claiming},
           {"/storage-service/leases", %{leases: []}},
           {"/storage-service/leases/#{Ecto.UUID.generate()}/report", %{outcome: "missing"}}
         ] do
@@ -44,8 +45,39 @@ defmodule PluteusWeb.StorageServiceControllerTest do
 
     assert %{"work" => [], "lease_seconds" => 120, "wait_seconds" => 60} =
              key
-             |> asked(:post, "/storage-service/claims", %{roots: ["music"]})
+             |> asked(:post, "/storage-service/claims", @claiming)
              |> json_response(200)
+  end
+
+  defp part(key, lease, offset, bytes, headers \\ []) do
+    digest = "sha-256=:#{Base.encode64(:crypto.hash(:sha256, bytes))}:"
+
+    [
+      {"authorization", "Bearer " <> key},
+      {"content-type", "application/octet-stream"},
+      {"content-digest", digest} | headers
+    ]
+    |> Enum.reduce(build_conn(), fn {name, value}, conn -> put_req_header(conn, name, value) end)
+    |> dispatch(@endpoint, :put, "/storage-service/leases/#{lease}/parts/#{offset}", bytes)
+  end
+
+  test "spec-11 §5.4 a part is refused unless it is held, in place, small enough and undamaged" do
+    key = a_key()
+    waiting = a_waiting_service!(["music"], key)
+    lease = Ecto.UUID.generate()
+    assert waiting |> Map.fetch!(:approved_at) |> is_nil()
+    assert key |> part(lease, 0, "x") |> refused(403)
+
+    an_approved_service!(["music"], key)
+    assert key |> part(lease, 0, "x") |> refused(409)
+    assert key |> part("1", 0, "x") |> refused(400)
+    assert key |> part(lease, "-1", "x") |> refused(400)
+    assert key |> part(lease, "1x", "x") |> refused(400)
+    assert key |> part(lease, 0, "x", [{"content-digest", "sha-256=:AA==:"}]) |> refused(400)
+    assert key |> part(lease, 0, "x", [{"content-type", "text/plain"}]) |> refused(400)
+
+    too_long = :binary.copy("x", 16 * 1024 * 1024 + 1)
+    assert key |> part(lease, 0, too_long) |> refused(413)
   end
 
   test "spec-11 §8.6 a sixth request is refused" do
@@ -54,12 +86,16 @@ defmodule PluteusWeb.StorageServiceControllerTest do
   end
 
   test "another protocol is refused, naming the one spoken" do
-    body = %{@joining | "protocol" => 2}
+    key = a_key()
+    an_approved_service!(["music"], key)
 
-    assert %{"detail" => detail} =
-             a_key() |> asked(:put, "/storage-service", body) |> refused(400)
-
-    assert detail =~ "1"
+    for {method, path, body} <- [
+          {:put, "/storage-service", %{@joining | "protocol" => 1}},
+          {:post, "/storage-service/claims", Map.delete(@claiming, "protocol")}
+        ] do
+      assert %{"detail" => detail} = key |> asked(method, path, body) |> refused(400)
+      assert detail =~ "2"
+    end
   end
 
   test "spec-11 §8.18 nothing but a storage service's key is accepted" do
@@ -101,7 +137,13 @@ defmodule PluteusWeb.StorageServiceControllerTest do
           %{read | size: "1"},
           %{read | mtime: nil},
           %{read | sample: %{}},
-          Map.delete(read, :digest)
+          Map.delete(read, :digest),
+          %{outcome: "sent", size: 1, mtime: 1},
+          %{outcome: "sent", size: 1, mtime: 1, sent: 0},
+          %{outcome: "unsendable"},
+          %{outcome: "unsendable", error: ""},
+          %{outcome: "unsendable", error: "\e[2J"},
+          %{outcome: "unsendable", error: String.duplicate("x", 501)}
         ] do
       assert key |> asked(:post, at, body) |> refused(400)
     end
@@ -109,8 +151,12 @@ defmodule PluteusWeb.StorageServiceControllerTest do
     assert key |> asked(:post, "/storage-service/leases/1/report", read) |> refused(400)
     assert key |> asked(:post, "/storage-service/leases", %{leases: ["1"]}) |> refused(400)
     assert key |> asked(:post, "/storage-service/leases", %{leases: "1"}) |> refused(400)
-    assert key |> asked(:post, "/storage-service/claims", %{roots: [1]}) |> refused(400)
-    assert key |> asked(:post, "/storage-service/claims", %{}) |> refused(400)
+
+    assert key
+           |> asked(:post, "/storage-service/claims", %{@claiming | "roots" => [1]})
+           |> refused(400)
+
+    assert key |> asked(:post, "/storage-service/claims", %{protocol: 2}) |> refused(400)
     assert key |> asked(:post, at, read) |> refused(409)
   end
 end
