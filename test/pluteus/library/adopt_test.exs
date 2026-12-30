@@ -471,7 +471,7 @@ defmodule Pluteus.Library.AdoptTest do
       {old, item} = placed_track!(music, "An Artist/An Album/01 - A Song.mp3", 1, :mp3)
       Normalize.normalize_due(fn _class -> nil end)
 
-      {:ok, v1} = Analysis.describe(AnalysisTools.Second)
+      {:ok, %{tools: v1}} = Analysis.describe(AnalysisTools.Second)
 
       for input <- Analysis.due("second-tool", "1"),
           do: {:ok, _} = Analysis.analyse(AnalysisTools.Second, input, v1)
