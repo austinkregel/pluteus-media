@@ -4,10 +4,13 @@ defmodule PluteusWeb.SettingsLiveTest do
   use PluteusWeb.ConnCase, async: false
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
+  import Pluteus.IngestFixtures
   import Pluteus.StorageServiceFixtures
 
   alias Pluteus.Assets
+  alias Pluteus.Ingest.Place
   alias Pluteus.Library
+  alias Pluteus.Library.Adopt
   alias Pluteus.Library.ReadingHours
   alias Pluteus.Operations
   alias Pluteus.Principals
@@ -249,6 +252,38 @@ defmodule PluteusWeb.SettingsLiveTest do
                "#storage-service-#{service.id}-standing",
                "Last seen 1 December 2026, 03:04"
              )
+    end
+
+    test "spec-11 §7 a file neither read nor sent is listed once, with why it last was not",
+         %{conn: conn, configured: configured} do
+      music = a_root!("music", true)
+      Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music]))
+      File.write!(Path.join(music.path, "01.flac"), media!(:flac, tags: %{"album" => "An Album"}))
+
+      now = DateTime.utc_now()
+      Adopt.pass(now: now, settle_seconds: 60)
+      Adopt.pass(now: DateTime.add(now, 60), settle_seconds: 60)
+      assert [{id, :placed}] = Place.place_due(inbox!())
+
+      :ok = StorageServices.ask(id)
+      :ok = StorageServices.want_only([id])
+      service = an_approved_service!(["music"])
+
+      assert unread_after(conn, service, id, :missing) =~ "Missing"
+
+      said = "No wav codec tag found for codec pcm_dvd"
+      shown = unread_after(conn, service, id, {:unsendable, said})
+      assert shown =~ "Sound · Not copied · #{said}"
+      refute shown =~ "Missing"
+    end
+
+    defp unread_after(conn, service, id, outcome) do
+      {:ok, [work]} = StorageServices.claim(service, service.roots)
+      :recorded = StorageServices.report(service, work.lease, outcome)
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      assert has_element?(live, "#settings-unread h3", ~r/Not read or copied\s+1$/)
+      live |> element("#settings-unread-#{id}") |> render()
     end
 
     test "a decision on a request already forgotten is said, not raised", %{conn: conn} do
