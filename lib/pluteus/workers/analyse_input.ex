@@ -1,38 +1,43 @@
 defmodule Pluteus.Workers.AnalyseInput do
-  @moduledoc "Runs one tool over one input."
+  @moduledoc "Runs the tools of one analyser over one input."
 
   use Oban.Worker,
     queue: :analysis,
     max_attempts: 4,
-    unique: [keys: [:tool, :version, :input_id], states: :incomplete, period: :infinity]
+    unique: [keys: [:analyser, :input_id], states: :incomplete, period: :infinity]
 
   alias Pluteus.Analysis
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args, attempt: attempt, max_attempts: max_attempts}) do
-    tool = String.to_existing_atom(args["tool"])
+    analyser = String.to_existing_atom(args["analyser"])
 
-    with {:ok, %{version: version} = description} <- Analysis.describe(tool),
-         true <- version == args["version"],
+    with {:ok, %{tools: described}} <- Analysis.describe(analyser),
+         {:ok, tools} <- at_their_versions(args["tools"], described),
          %{} = input <- Analysis.input(args["input_id"]) do
-      run(tool, input, description, attempt, max_attempts)
+      run(analyser, input, tools, attempt, max_attempts)
     else
-      false -> {:cancel, :tool_version_changed}
+      :changed -> {:cancel, :tool_version_changed}
       nil -> {:cancel, :input_no_longer_analysable}
       {:error, _kind, reason} -> {:error, reason}
     end
   end
 
-  defp run(tool, input, description, attempt, max_attempts) do
-    case Analysis.analyse(tool, input, description) do
+  defp at_their_versions(asked, described) do
+    tools = Enum.filter(described, &(asked[&1.name] == &1.version))
+    if length(tools) == map_size(asked), do: {:ok, tools}, else: :changed
+  end
+
+  defp run(analyser, input, tools, attempt, max_attempts) do
+    case Analysis.analyse(analyser, input, tools) do
       {:error, :transient, reason} when attempt >= max_attempts ->
-        Analysis.exhausted(description, input, reason)
+        {:ok, _failed} = Analysis.exhausted(tools, input, reason)
         {:error, reason}
 
       {:error, :transient, reason} ->
         {:error, reason}
 
-      _recorded ->
+      {:ok, _outcomes} ->
         :ok
     end
   end
