@@ -335,7 +335,7 @@ defmodule Pluteus.StorageServicesTest do
                  {:not_recorded, because}
 
         assert undigested?(placed.id)
-        assert %{outcome: ^outcome} = Repo.get!(Reading, placed.id)
+        assert %{outcome: ^outcome} = Repo.get_by!(Reading, asset_id: placed.id)
       end
     end
 
