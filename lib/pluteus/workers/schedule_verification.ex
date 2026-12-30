@@ -40,7 +40,7 @@ defmodule Pluteus.Workers.ScheduleVerification do
     )
     |> least_recent_first(now)
     |> Repo.all()
-    |> ReadingHours.next(:verification_bytes, bytes_of(waiting), & &1.size)
+    |> ReadingHours.next(bytes_of(waiting), & &1.size)
     |> Enum.each(&queue/1)
 
     Enum.each(unmounted, &Library.ensure_mounted!/1)
