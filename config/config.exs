@@ -96,7 +96,7 @@ config :pluteus, Pluteus.Library.ReadingHours,
   from: ~T[01:00:00],
   until: ~T[05:00:00],
   verification_bytes: 80 * 1024 * 1024 * 1024,
-  analysis_bytes: 2 * 1024 * 1024 * 1024
+  analysis_bytes: 16 * 1024 * 1024 * 1024
 
 config :pluteus, Pluteus.Presentation,
   byte_ceiling: 5 * 1024 * 1024 * 1024,
@@ -104,8 +104,8 @@ config :pluteus, Pluteus.Presentation,
   eviction_period_seconds: 3_600
 
 config :pluteus, Pluteus.Analysis,
-  tools: [Pluteus.Analysis.Native, Pluteus.Analysis.Sidecar],
-  schema_versions: [1],
+  analysers: [Pluteus.Analysis.Sidecar],
+  schema_versions: [2],
   preferred: %{"measurements" => ["pluteus-native", "pluteus-sidecar"]}
 
 config :pluteus, Pluteus.Analysis.Sidecar, url: "http://sidecar:8000", timeout_ms: 3_600_000
