@@ -136,7 +136,10 @@ the version and the minor version:
 - `ghcr.io/austinkregel/pluteus-media`, the app, on port 4000
 - `ghcr.io/austinkregel/pluteus-media-sidecar`, the analysis sidecar, on port 8000
 - `ghcr.io/austinkregel/pluteus-media-storage`, the [storage service](#the-storage-service),
-  for amd64, arm64 and arm/v7
+  for amd64, arm64 and arm/v7, also on Docker Hub as `austinkregel/pluteus-media-storage`
+
+Publishing to Docker Hub takes the repository secret `DOCKERHUB_TOKEN`, a Docker Hub
+access token that can read and write.
 
 The app also needs PostgreSQL with pgvector (`pgvector/pgvector:pg17`). It
 creates and migrates its three databases each time it starts; one server can hold
@@ -185,7 +188,7 @@ and stay "Not fingerprinted". It connects out to the app and opens no port.
 
     services:
       pluteus-storage:
-        image: ghcr.io/austinkregel/pluteus-media-storage:0.1.0
+        image: austinkregel/pluteus-media-storage:0.3.7
         restart: unless-stopped
         read_only: true
         cap_drop: [ALL]
@@ -219,7 +222,7 @@ sides use the host's network for it: the service with `network_mode: host` and n
 
     services:
       pluteus-announce:
-        image: ghcr.io/austinkregel/pluteus-media-storage:0.1.0
+        image: austinkregel/pluteus-media-storage:0.3.7
         restart: unless-stopped
         network_mode: host
         command: ["announce", "https://pluteus.example.org"]
