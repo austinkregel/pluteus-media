@@ -219,6 +219,7 @@ defmodule PluteusWeb.Router do
     put "/", StorageServiceController, :join
     post "/claims", StorageServiceController, :claim
     post "/leases", StorageServiceController, :extend
+    put "/leases/:lease/parts/:offset", StorageServiceController, :part
     post "/leases/:lease/report", StorageServiceController, :report
   end
 
