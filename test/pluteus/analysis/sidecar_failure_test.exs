@@ -19,7 +19,13 @@ defmodule Pluteus.Analysis.SidecarFailureTest do
     end
   end
 
-  @request %{path: "/app/storage/a.flac", stream_index: nil, start_ms: nil, end_ms: nil}
+  @request %{
+    path: "/app/storage/a.flac",
+    tools: ["pluteus-sidecar"],
+    stream_index: nil,
+    start_ms: nil,
+    end_ms: nil
+  }
 
   defp serving(status, content_type, body) do
     {:ok, server} =
@@ -57,11 +63,10 @@ defmodule Pluteus.Analysis.SidecarFailureTest do
     serving(
       422,
       "application/json",
-      ~s({"detail":{"unfingerprintable":"ERROR: Empty fingerprint\\n"}})
+      ~s({"detail":{"undecodable":"no samples decoded"}})
     )
 
-    assert {:error, :permanent,
-            {422, %{"detail" => %{"unfingerprintable" => "ERROR: Empty fingerprint\n"}}}} =
+    assert {:error, :permanent, {422, %{"detail" => %{"undecodable" => "no samples decoded"}}}} =
              Sidecar.analyse(@request)
   end
 end
