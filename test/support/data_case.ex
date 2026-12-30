@@ -49,14 +49,26 @@ defmodule Pluteus.DataCase do
 
   @doc "Every repo query run during the work, in the order it ran."
   @spec queries_during((-> any())) :: [String.t()]
-  def queries_during(work) do
+  def queries_during(work), do: work |> asked_during() |> Enum.map(& &1.query)
+
+  @doc "How many rows the repo's queries returned or changed during the work."
+  @spec rows_during((-> any())) :: non_neg_integer()
+  def rows_during(work) do
+    work
+    |> asked_during()
+    |> Enum.sum_by(fn %{result: {:ok, %{num_rows: rows}}} -> rows end)
+  end
+
+  defp asked_during(work) do
     handler = "queries-#{System.unique_integer([:positive])}"
     collector = self()
 
     :telemetry.attach(
       handler,
       [:pluteus, :repo, :query],
-      fn _event, _measurements, metadata, pid -> send(pid, {handler, metadata.query}) end,
+      fn _event, _measurements, metadata, pid ->
+        send(pid, {handler, Map.take(metadata, [:query, :result])})
+      end,
       collector
     )
 
@@ -71,7 +83,7 @@ defmodule Pluteus.DataCase do
 
   defp drain(handler, seen) do
     receive do
-      {^handler, query} -> drain(handler, [query | seen])
+      {^handler, asked} -> drain(handler, [asked | seen])
     after
       0 -> Enum.reverse(seen)
     end
