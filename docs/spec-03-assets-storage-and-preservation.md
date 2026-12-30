@@ -197,11 +197,10 @@ unreadable — with a timestamp, whether it succeeded or not. A verification pas
 that fails to run is itself a finding, and is invisible if only successes are
 recorded.
 
-Scheduled work that reads the files of a library root whole — verification,
-analysis ([spec-04] §8) and playing recordings through ([spec-04] §5.4) — is
-started only within the deployment's **reading hours**, 01:00 to 05:00 in its own
-time zone unless configured otherwise. Work already queued when they end is
-finished. Within them, the assets checked least recently are verified first, and
+Scheduled verification of the files of a library root, and playing its recordings
+through ([spec-04] §5.4), are started only within the deployment's **reading hours**,
+01:00 to 05:00 in its own time zone unless configured otherwise. Work already queued
+when they end is finished. Within them, the assets checked least recently are verified first, and
 one never checked before any other. A check a person asks for runs at once, at any
 hour. Assets in primary storage are verified at any hour.
 
