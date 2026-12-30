@@ -95,8 +95,9 @@ config :pluteus, Pluteus.Assets, library_corruption_checks: false
 config :pluteus, Pluteus.Library.ReadingHours,
   from: ~T[01:00:00],
   until: ~T[05:00:00],
-  verification_bytes: 80 * 1024 * 1024 * 1024,
-  analysis_bytes: 16 * 1024 * 1024 * 1024
+  verification_bytes: 80 * 1024 * 1024 * 1024
+
+config :pluteus, Pluteus.StorageServices, arrivals_bytes: 20 * 1024 * 1024 * 1024
 
 config :pluteus, Pluteus.Presentation,
   byte_ceiling: 5 * 1024 * 1024 * 1024,
