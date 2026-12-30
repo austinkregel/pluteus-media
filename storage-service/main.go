@@ -15,6 +15,8 @@ import (
 const (
 	library = "/library"
 	state   = "/state"
+	scratch = "/state/sending"
+	ffmpeg  = "/ffmpeg"
 )
 
 var version = "development"
@@ -67,7 +69,14 @@ func serve(ctx context.Context) error {
 	}
 	log.Printf("%s %s · %v · %s", name, version, roots, address)
 
-	one := &service{name: name, version: version, library: library, pluteus: newClient(address, secret), pauses: usualPauses}
+	if err := emptied(scratch); err != nil {
+		return err
+	}
+
+	one := &service{
+		name: name, version: version, library: library, scratch: scratch, ffmpeg: ffmpeg,
+		pluteus: newClient(address, secret), pauses: usualPauses,
+	}
 	return one.run(ctx)
 }
 
