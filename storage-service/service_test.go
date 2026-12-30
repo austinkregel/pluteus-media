@@ -2,11 +2,16 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +24,7 @@ type fake struct {
 	answers map[string][]answered
 	asked   []string
 	bodies  map[string][]map[string]any
+	parts   map[string][]byte
 	keys    map[string]bool
 }
 
@@ -29,7 +35,7 @@ type answered struct {
 
 func aDeployment(t *testing.T, answers map[string][]answered) *fake {
 	t.Helper()
-	one := &fake{answers: answers, bodies: map[string][]map[string]any{}, keys: map[string]bool{}}
+	one := &fake{answers: answers, bodies: map[string][]map[string]any{}, parts: map[string][]byte{}, keys: map[string]bool{}}
 	one.server = httptest.NewServer(http.HandlerFunc(one.serve))
 	t.Cleanup(one.server.Close)
 	return one
@@ -43,12 +49,19 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	f.asked = append(f.asked, at)
 	f.keys[r.Header.Get("Authorization")] = true
 
-	var body map[string]any
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	if r.Header.Get("Content-Type") == "application/octet-stream" {
+		if err := f.keep(at, r); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	} else {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		f.bodies[at] = append(f.bodies[at], body)
 	}
-	f.bodies[at] = append(f.bodies[at], body)
 
 	waiting := f.answers[at]
 	if len(waiting) == 0 {
@@ -65,6 +78,30 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(waiting[0].body))
 }
 
+func (f *fake) keep(at string, r *http.Request) error {
+	part, err := io.ReadAll(r.Body)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(part)
+	if said := r.Header.Get("Content-Digest"); said != "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":" {
+		return fmt.Errorf("%s is not the digest of the part", said)
+	}
+	lease, offset, _ := strings.Cut(strings.TrimPrefix(at, "PUT /leases/"), "/parts/")
+	from, err := strconv.Atoi(offset)
+	if err != nil || from > len(f.parts[lease]) {
+		return fmt.Errorf("a part at %q follows %d bytes", offset, len(f.parts[lease]))
+	}
+	f.parts[lease] = append(f.parts[lease][:from], part...)
+	return nil
+}
+
+func (f *fake) sent(lease string) []byte {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.parts[lease]
+}
+
 func (f *fake) reported(lease string) []map[string]any {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -78,7 +115,7 @@ func runAgainst(t *testing.T, library string, deployment *fake) error {
 
 	brief := pauses{unreached: time.Millisecond, waiting: time.Millisecond, revoked: time.Millisecond}
 	one := &service{
-		name: "nas", version: "1", library: library, pauses: brief,
+		name: "nas", version: "1", library: library, scratch: t.TempDir(), ffmpeg: ffmpegHere(t), pauses: brief,
 		pluteus: newClient(deployment.server.URL, make([]byte, secretBytes)),
 	}
 	return one.run(ctx)
