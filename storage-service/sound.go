@@ -12,13 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode"
 )
 
 const (
-	partBytes    = 16 << 20
-	longestError = 500
-	wholeFile    = "file"
+	partBytes = 16 << 20
+	wholeFile = "file"
 )
 
 var errLeaseLost = errors.New("its lease is lost")
@@ -147,18 +145,8 @@ func (s *service) sendPart(ctx, reading context.Context, lease string, at int64,
 
 func lastLine(said, otherwise string) string {
 	lines := strings.Split(strings.TrimSpace(said), "\n")
-	last := strings.Map(func(r rune) rune {
-		if unicode.IsPrint(r) {
-			return r
-		}
-		return -1
-	}, strings.ToValidUTF8(lines[len(lines)-1], ""))
-
-	if last == "" {
-		return otherwise
+	if last := printable(lines[len(lines)-1]); last != "" {
+		return last
 	}
-	if letters := []rune(last); len(letters) > longestError {
-		return string(letters[:longestError])
-	}
-	return last
+	return otherwise
 }
