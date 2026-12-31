@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -71,7 +72,7 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	if len(waiting) > 1 {
 		f.answers[at] = waiting[1:]
 	}
-	if waiting[0].status >= 400 {
+	if waiting[0].status >= 400 && strings.HasPrefix(waiting[0].body, "{") {
 		w.Header().Set("Content-Type", "application/problem+json")
 	}
 	w.WriteHeader(waiting[0].status)
@@ -108,17 +109,21 @@ func (f *fake) reported(lease string) []map[string]any {
 	return f.bodies["POST /leases/"+lease+"/report"]
 }
 
+func aService(t *testing.T, library string, deployment *fake) *service {
+	t.Helper()
+	brief := pauses{unreached: time.Millisecond, waiting: time.Millisecond, revoked: time.Millisecond}
+	return &service{
+		name: "nas", version: "1", library: library, scratch: t.TempDir(), ffmpeg: ffmpegHere(t), pauses: brief,
+		pluteus: newClient(deployment.server.URL, make([]byte, secretBytes)),
+	}
+}
+
 func runAgainst(t *testing.T, library string, deployment *fake) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
-	brief := pauses{unreached: time.Millisecond, waiting: time.Millisecond, revoked: time.Millisecond}
-	one := &service{
-		name: "nas", version: "1", library: library, scratch: t.TempDir(), ffmpeg: ffmpegHere(t), pauses: brief,
-		pluteus: newClient(deployment.server.URL, make([]byte, secretBytes)),
-	}
-	return one.run(ctx)
+	return aService(t, library, deployment).run(ctx)
 }
 
 func aLibrary(t *testing.T) string {
@@ -133,6 +138,7 @@ const (
 	approvedAnswer = `{"standing":"approved"}`
 	oneFile        = `{"lease_seconds":120,"wait_seconds":0,"work":[{"kind":"digest","lease":"L1","root":"music","path":"a","size":10,"mtime":1700000000}]}`
 	theEnd         = `{"lease_seconds":120,"wait_seconds":0,"work":[{"kind":"end","lease":"L9"}]}`
+	noRoute        = "404 page not found\n"
 )
 
 func ended(t *testing.T, err error) {
@@ -174,6 +180,24 @@ func TestAReportIsKeptWhileTheDeploymentIsAway(t *testing.T) {
 
 	if said := deployment.reported("L1"); len(said) != 3 || said[2]["digest"] != sha(bytesOf(10)) {
 		t.Fatalf("got %v", said)
+	}
+}
+
+func TestSpec11Section5_5AProxyWithoutARouteToTheDeploymentIsAskedAgain(t *testing.T) {
+	deployment := aDeployment(t, map[string][]answered{
+		"PUT ":                   {{404, noRoute}, {200, approvedAnswer}},
+		"POST /claims":           {{404, noRoute}, {200, oneFile}, {404, noRoute}, audioWork("a", wholeFile, 10), {200, theEnd}},
+		"PUT /leases/L1/parts/0": {{404, noRoute}, {200, `{"recorded":true}`}},
+		"POST /leases/L1/report": {{404, noRoute}, {200, `{"recorded":true}`}},
+	})
+
+	ended(t, runAgainst(t, aLibrary(t), deployment))
+
+	if said := deployment.reported("L1"); len(said) != 3 || said[1]["digest"] != sha(bytesOf(10)) || said[2]["outcome"] != "sent" {
+		t.Fatalf("got %v", said)
+	}
+	if !bytes.Equal(deployment.sent("L1"), bytesOf(10)) {
+		t.Fatalf("got %v", deployment.sent("L1"))
 	}
 }
 
@@ -221,6 +245,7 @@ func TestAFolderNoLongerMountedIsNotReportedMissing(t *testing.T) {
 func TestWhatTheServiceDoesNotUnderstandStopsIt(t *testing.T) {
 	for name, answer := range map[string]answered{
 		"a refusal of the request": {400, `{"title":"invalid-request"}`},
+		"Pluteus finds nothing":    {404, `{"title":"not-found"}`},
 		"another standing":         {200, `{"standing":"perhaps"}`},
 		"a page":                   {200, `<html>`},
 	} {
@@ -260,15 +285,17 @@ func TestAnUnverifiedCertificateIsNotAccepted(t *testing.T) {
 
 func TestOnlyTheLeasesNoLongerHeldAreGivenUp(t *testing.T) {
 	deployment := aDeployment(t, map[string][]answered{
-		"POST /leases": {{503, ""}, {200, `{"held":["kept"]}`}},
+		"POST /leases": {{503, ""}, {404, noRoute}, {200, `{"held":["kept"]}`}},
 	})
 	pluteus := newClient(deployment.server.URL, make([]byte, secretBytes))
 	held := newLeases()
 	kept, lost := held.take(t.Context(), "kept"), held.take(t.Context(), "lost")
 
-	held.extend(t.Context(), pluteus)
-	if kept.Err() != nil || lost.Err() != nil {
-		t.Fatal("a lease was given up while the deployment was away")
+	for range 2 {
+		held.extend(t.Context(), pluteus)
+		if kept.Err() != nil || lost.Err() != nil {
+			t.Fatal("a lease was given up while the deployment was away")
+		}
 	}
 
 	held.extend(t.Context(), pluteus)
