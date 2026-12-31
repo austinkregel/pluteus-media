@@ -393,6 +393,20 @@ defmodule PluteusWeb.SettingsLiveTest do
       end
     end
 
+    test "the reading hours are given for checks, and not for analysis, which runs at any hour",
+         %{conn: conn} do
+      hours = Application.fetch_env!(:pluteus, ReadingHours)
+      on_exit(fn -> Application.put_env(:pluteus, ReadingHours, hours) end)
+      night = Keyword.merge(hours, from: ~T[01:00:00], until: ~T[05:00:00])
+      Application.put_env(:pluteus, ReadingHours, night)
+
+      {:ok, checks, _html} = live(conn, ~p"/settings/jobs/verification")
+      assert has_element?(checks, "#settings-job-facts", "Checked 01:00–05:00")
+
+      {:ok, analysis, _html} = live(conn, ~p"/settings/jobs/analysis")
+      refute has_element?(analysis, "#settings-job-facts", "01:00–05:00")
+    end
+
     test "every pass and every kind of queued work has one", %{conn: conn} do
       scheduled = for pass <- Operations.passes(), do: Passes.said(pass.worker, pass.args)
       queued = for worker <- Passes.named(), do: Passes.said(worker)
@@ -531,15 +545,7 @@ defmodule PluteusWeb.SettingsLiveTest do
 
     test "spec-11 §7 a file neither read nor sent is listed once, with why it last was not",
          %{conn: conn, configured: configured} do
-      music = a_root!("music", true)
-      Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music]))
-      File.write!(Path.join(music.path, "01.flac"), media!(:flac, tags: %{"album" => "An Album"}))
-
-      now = DateTime.utc_now()
-      Adopt.pass(now: now, settle_seconds: 60)
-      Adopt.pass(now: DateTime.add(now, 60), settle_seconds: 60)
-      assert [{id, :placed}] = Place.place_due(inbox!())
-
+      id = a_placed_song!(configured)
       :ok = StorageServices.ask(id)
       :ok = StorageServices.want_only([id])
       service = an_approved_service!(["music"])
@@ -550,6 +556,31 @@ defmodule PluteusWeb.SettingsLiveTest do
       shown = unread_after(conn, service, id, {:unsendable, said})
       assert shown =~ "Sound · Not copied · #{said}"
       refute shown =~ "Missing"
+    end
+
+    test "sound that arrives and is not the file's is listed as such",
+         %{conn: conn, configured: configured} do
+      id = a_placed_song!(configured)
+      :ok = StorageServices.want_only([id])
+      service = an_approved_service!(["music"])
+
+      {:ok, [work]} = StorageServices.claim(service, service.roots)
+      assert {:not_recorded, :another_sound} = send_sound(service, work, "another song")
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      assert text(live, "#settings-unread-#{id}") =~ "Sound · Doesn't match the file"
+    end
+
+    defp a_placed_song!(configured) do
+      music = a_root!("music", true)
+      Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music]))
+      File.write!(Path.join(music.path, "01.flac"), media!(:flac, tags: %{"album" => "An Album"}))
+
+      now = DateTime.utc_now()
+      Adopt.pass(now: now, settle_seconds: 60)
+      Adopt.pass(now: DateTime.add(now, 60), settle_seconds: 60)
+      assert [{id, :placed}] = Place.place_due(inbox!())
+      id
     end
 
     defp unread_after(conn, service, id, outcome) do
