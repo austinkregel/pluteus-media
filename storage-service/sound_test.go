@@ -185,11 +185,11 @@ func TestWhatAnEarlierRunLeftIsCleared(t *testing.T) {
 }
 
 func TestWhatFfmpegSaysIsOnePrintableLine(t *testing.T) {
-	long := strings.Repeat("é", longestError+1)
+	long := strings.Repeat("é", longestSaid+1)
 	for said, line := range map[string]string{
 		"first\nlast\x1b[2J\n": "last[2J",
 		"\n":                   "exit status 1",
-		long:                   strings.Repeat("é", longestError),
+		long:                   strings.Repeat("é", longestSaid),
 	} {
 		if got := lastLine(said, "exit status 1"); got != line {
 			t.Fatalf("got %q for %q", got, said)
