@@ -7,6 +7,7 @@ defmodule PluteusWeb.StorageServiceControllerTest do
   import Pluteus.StorageServiceFixtures
 
   alias Pluteus.Principals
+  alias Pluteus.Repo
 
   @joining %{"name" => "nas", "version" => "1.0.0", "protocol" => 2, "roots" => ["music"]}
   @claiming %{"protocol" => 2, "roots" => ["music"]}
@@ -83,6 +84,49 @@ defmodule PluteusWeb.StorageServiceControllerTest do
   test "spec-11 §8.6 a sixth request is refused" do
     for _service <- 1..5, do: a_waiting_service!(["music"])
     assert a_key() |> asked(:put, "/storage-service", @joining) |> refused(429)
+  end
+
+  test "spec-11 §8.24 why a service last stopped is recorded, and stands until it stops again" do
+    key = a_key()
+    service = an_approved_service!(["music"], key)
+    stop = %{"at" => "2026-12-30T20:56:02Z", "because" => "refused with 400 invalid-request"}
+
+    assert key
+           |> asked(:put, "/storage-service", Map.put(@joining, "stopped", stop))
+           |> json_response(200)
+
+    assert key |> asked(:put, "/storage-service", @joining) |> json_response(200)
+
+    assert %{
+             stopped_at: ~U[2026-12-30 20:56:02.000000Z],
+             stopped_because: "refused with 400 invalid-request"
+           } = Repo.reload!(service)
+  end
+
+  test "spec-11 §8.24 what is not a stop is refused and recorded nowhere" do
+    key = a_key()
+    service = an_approved_service!(["music"], key)
+    stop = %{"at" => "2026-12-30T20:56:02Z", "because" => "why"}
+
+    for wrong <- [
+          nil,
+          "why",
+          %{},
+          Map.delete(stop, "at"),
+          Map.delete(stop, "because"),
+          %{stop | "at" => 1_767_128_162},
+          %{stop | "at" => "yesterday"},
+          %{stop | "at" => ""},
+          %{stop | "because" => ""},
+          %{stop | "because" => "\e[2J"},
+          %{stop | "because" => String.duplicate("x", 501)}
+        ] do
+      assert key
+             |> asked(:put, "/storage-service", Map.put(@joining, "stopped", wrong))
+             |> refused(400)
+    end
+
+    assert %{stopped_at: nil, stopped_because: nil} = Repo.reload!(service)
   end
 
   test "another protocol is refused, naming the one spoken" do
