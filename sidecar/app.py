@@ -1,22 +1,32 @@
-"""Audio analysis service: chroma, key, rhythm and fingerprint measurements."""
+"""Audio analysis service: level, loudness, spectrum, chroma, key, rhythm and fingerprint measurements."""
 
 import json
 import os
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import librosa
 import numpy as np
+import scipy
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-NAME = "pluteus-sidecar"
-VERSION = f"2+librosa{librosa.__version__}"
-SCHEMA_VERSION = 1
+from level_and_spectrum import Level, Loudness, Spectrum
+
+SCHEMA_VERSION = 2
+LEVEL_AND_SPECTRUM = "pluteus-native"
+MUSICAL = "pluteus-sidecar"
+VERSIONS = {
+    LEVEL_AND_SPECTRUM: f"2+numpy{np.__version__}+scipy{scipy.__version__}",
+    MUSICAL: f"2+librosa{librosa.__version__}",
+}
 SAMPLE_RATE = 22_050
+LOUDNESS_RATE = 48_000
 HOP = 512
 PIECE_SAMPLES = 300 * SAMPLE_RATE // HOP * HOP
 SHORTEST_PIECE_SAMPLES = 30 * SAMPLE_RATE
+LOUDNESS_PIECE_SAMPLES = 10 * LOUDNESS_RATE
 FINGERPRINTED_SAMPLES = 130 * SAMPLE_RATE
 PITCH_CLASSES = ["c", "c_sharp", "d", "d_sharp", "e", "f", "f_sharp", "g", "g_sharp", "a", "a_sharp", "b"]
 
@@ -30,14 +40,22 @@ app = FastAPI(debug=True)
 
 class Request(BaseModel):
     path: str
+    tools: list[str]
     stream_index: int | None = None
     start_ms: int | None = None
     end_ms: int | None = None
 
 
+class Unmeasured(Exception):
+    pass
+
+
 @app.get("/describe")
 def describe():
-    return {"name": NAME, "version": VERSION, "schema_version": SCHEMA_VERSION}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "tools": [{"name": name, "version": version} for name, version in VERSIONS.items()],
+    }
 
 
 @app.post("/analyse")
@@ -47,61 +65,130 @@ def analyse(request: Request):
     if not any(os.path.commonpath([path, root]) == root for root in ROOTS):
         raise HTTPException(status_code=422, detail={"refused": "path outside the storage roots"})
 
-    opening = np.empty(0, dtype=np.float32)
+    unknown = [name for name in request.tools if name not in MEASURING]
+
+    if unknown or not request.tools:
+        raise HTTPException(status_code=422, detail={"refused": f"tools {unknown} of {request.tools}"})
+
+    measuring = {name: MEASURING[name]() for name in request.tools}
+    loudness = Loudness() if LEVEL_AND_SPECTRUM in measuring else None
     sample_count = 0
-    chroma_sum = np.zeros(12)
-    chroma_frames = 0
-    beat_curves = []
-    onset_curves = []
 
-    for samples, last in pieces(path, request):
-        if sample_count == 0:
-            opening = samples[:FINGERPRINTED_SAMPLES].copy()
-
+    for samples, last in pieces(path, request, loudness):
         sample_count += samples.size
-        frames = None if last else samples.size // HOP
 
-        chroma = librosa.feature.chroma_cqt(y=samples, sr=SAMPLE_RATE, hop_length=HOP)[:, :frames]
-        chroma_sum += chroma.sum(axis=1, dtype=np.float64)
-        chroma_frames += chroma.shape[1]
-
-        decibels = librosa.power_to_db(
-            librosa.feature.melspectrogram(y=samples, sr=SAMPLE_RATE, hop_length=HOP, fmax=SAMPLE_RATE / 2)
-        )
-        beat_curves.append(onset_curve(decibels, np.median)[:frames])
-        onset_curves.append(onset_curve(decibels, np.mean)[:frames])
+        for tool in measuring.values():
+            tool.feed(samples, last)
 
     if sample_count == 0:
         raise HTTPException(status_code=422, detail={"undecodable": "no samples decoded"})
 
-    duration = sample_count / SAMPLE_RATE
-    measurements = {}
-    measurements.update(chroma_and_key(chroma_sum / chroma_frames))
-    measurements.update(rhythm(np.concatenate(beat_curves), np.concatenate(onset_curves), duration))
-    measurements.update(fingerprint(opening, duration))
+    answers = {name: answer(tool, sample_count / SAMPLE_RATE) for name, tool in measuring.items()}
 
-    return {"schema_version": SCHEMA_VERSION, "measurements": measurements}
+    if loudness is not None:
+        answers[LEVEL_AND_SPECTRUM]["measurements"].update(loudness.measurements())
+
+    return {"schema_version": SCHEMA_VERSION, "tools": answers}
 
 
-def pieces(path, request):
-    with tempfile.TemporaryFile(dir="/tmp") as errors:
-        with subprocess.Popen(decoding(path, request), stdout=subprocess.PIPE, stderr=errors) as decoder:
-            held = read_samples(decoder.stdout, PIECE_SAMPLES)
+def answer(tool, duration):
+    try:
+        return {"measurements": tool.measurements(duration)}
+    except Unmeasured as unmeasured:
+        return {"unmeasured": unmeasured.args[0]}
 
-            while held.size:
-                following = read_samples(decoder.stdout, PIECE_SAMPLES)
 
-                if following.size < SHORTEST_PIECE_SAMPLES:
-                    held = np.concatenate([held, following])
-                    following = following[:0]
+class LevelAndSpectrum:
+    def __init__(self):
+        self.level = Level()
+        self.spectrum = Spectrum(SAMPLE_RATE, PITCH_CLASSES)
 
-                yield held, following.size == 0
-                held = following
+    def feed(self, samples, _last):
+        self.level.feed(samples)
+        self.spectrum.feed(samples)
+
+    def measurements(self, _duration):
+        return {**self.level.measurements(), **self.spectrum.measurements()}
+
+
+class Musical:
+    def __init__(self):
+        self.opening = None
+        self.chroma_sum = np.zeros(12)
+        self.chroma_frames = 0
+        self.beat_curves = []
+        self.onset_curves = []
+
+    def feed(self, samples, last):
+        if self.opening is None:
+            self.opening = samples[:FINGERPRINTED_SAMPLES].copy()
+
+        frames = None if last else samples.size // HOP
+
+        chroma = librosa.feature.chroma_cqt(y=samples, sr=SAMPLE_RATE, hop_length=HOP)[:, :frames]
+        self.chroma_sum += chroma.sum(axis=1, dtype=np.float64)
+        self.chroma_frames += chroma.shape[1]
+
+        decibels = librosa.power_to_db(
+            librosa.feature.melspectrogram(y=samples, sr=SAMPLE_RATE, hop_length=HOP, fmax=SAMPLE_RATE / 2)
+        )
+        self.beat_curves.append(onset_curve(decibels, np.median)[:frames])
+        self.onset_curves.append(onset_curve(decibels, np.mean)[:frames])
+
+    def measurements(self, duration):
+        return {
+            **chroma_and_key(self.chroma_sum / self.chroma_frames),
+            **rhythm(np.concatenate(self.beat_curves), np.concatenate(self.onset_curves), duration),
+            **fingerprint(self.opening, duration),
+        }
+
+
+MEASURING = {LEVEL_AND_SPECTRUM: LevelAndSpectrum, MUSICAL: Musical}
+
+
+def pieces(path, request, loudness):
+    loudness_from, loudness_to = os.pipe() if loudness is not None else (None, None)
+
+    with tempfile.TemporaryFile(dir="/tmp") as errors, ThreadPoolExecutor(max_workers=1) as beside:
+        with subprocess.Popen(
+            decoding(path, request, loudness_to),
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            pass_fds=[] if loudness is None else [loudness_to],
+        ) as decoder:
+            if loudness is not None:
+                os.close(loudness_to)
+                heard = beside.submit(hear, loudness_from, loudness)
+
+            yield from joined(decoder.stdout)
+
+            if loudness is not None:
+                heard.result()
 
         if decoder.returncode != 0:
             errors.seek(0)
             detail = errors.read().decode(errors="replace")
             raise HTTPException(status_code=422, detail={"undecodable": detail})
+
+
+def joined(stream):
+    held = read_samples(stream, PIECE_SAMPLES)
+
+    while held.size:
+        following = read_samples(stream, PIECE_SAMPLES)
+
+        if following.size < SHORTEST_PIECE_SAMPLES:
+            held = np.concatenate([held, following])
+            following = following[:0]
+
+        yield held, following.size == 0
+        held = following
+
+
+def hear(descriptor, loudness):
+    with os.fdopen(descriptor, "rb") as stream:
+        while (samples := read_samples(stream, LOUDNESS_PIECE_SAMPLES)).size:
+            loudness.feed(samples)
 
 
 def read_samples(stream, count):
@@ -112,14 +199,19 @@ def onset_curve(decibels, aggregate):
     return librosa.onset.onset_strength(S=decibels, sr=SAMPLE_RATE, hop_length=HOP, aggregate=aggregate)
 
 
-def decoding(path, request):
+def decoding(path, request, loudness_to):
     args = ["ffmpeg", "-loglevel", "error", "-nostdin"]
 
     if request.start_ms is not None:
         args += ["-ss", f"{request.start_ms / 1000:.3f}", "-to", f"{request.end_ms / 1000:.3f}"]
 
     stream = "0:a:0" if request.stream_index is None else f"0:{request.stream_index}"
-    return args + ["-i", path, "-map", stream, "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"]
+    args += ["-i", path, *samples_of(stream, SAMPLE_RATE, "pipe:1")]
+    return args if loudness_to is None else args + samples_of(stream, LOUDNESS_RATE, f"pipe:{loudness_to}")
+
+
+def samples_of(stream, rate, target):
+    return ["-map", stream, "-ac", "1", "-ar", str(rate), "-f", "f32le", target]
 
 
 def chroma_and_key(chroma):
@@ -183,7 +275,7 @@ def fingerprint(samples, duration):
         result = subprocess.run(["fpcalc", "-json", wav.name], capture_output=True)
 
     if result.returncode != 0:
-        raise HTTPException(status_code=422, detail={"unfingerprintable": result.stderr.decode(errors="replace")})
+        raise Unmeasured({"unfingerprintable": result.stderr.decode(errors="replace")})
 
     computed = json.loads(result.stdout)
     return {"acoustic_fingerprint": computed["fingerprint"], "fingerprint_duration_s": duration}

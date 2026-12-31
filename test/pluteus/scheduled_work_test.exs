@@ -64,6 +64,19 @@ defmodule Pluteus.ScheduledWorkTest do
       assert over_nine == over_one,
              "nine holdings cost #{over_nine} queries where one cost #{over_one}"
     end
+
+    test "finding the one input a job is for reads no other holding", %{inbox: inbox} do
+      ingest!(inbox, %{"one.mp3" => media!(:mp3)})
+      Normalize.normalize_due(standard(@flac))
+      [%{input_id: input_id}] = Analysis.inputs()
+
+      over_one = rows_during(fn -> Analysis.input(input_id) end)
+
+      ingest!(inbox, for(n <- 1..8, into: %{}, do: {"#{n}.mp3", media!(:mp3)}))
+      Normalize.normalize_due(standard(@flac))
+
+      assert rows_during(fn -> Analysis.input(input_id) end) == over_one
+    end
   end
 
   defp ingest!(inbox, files) do

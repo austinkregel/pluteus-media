@@ -72,9 +72,12 @@ opens a delivery or counts a session's reports. None of spec-09 is built either:
 there is no ranker, no similarity, no taste model, and `sonicSimilarity` is not
 advertised.
 
-Analysis runs in two tools: one on the BEAM, and a Python sidecar in
-[sidecar/](sidecar/) on an internal network it shares only with the app, with
-storage mounted read-only and no database credentials.
+Analysis runs in a Python sidecar in [sidecar/](sidecar/), on an internal network
+it shares only with the app, with storage mounted read-only and no database
+credentials. It runs two tools over one decode of each recording: `pluteus-native`
+for level, loudness and spectrum, and `pluteus-sidecar` for key, rhythm and
+fingerprint. The app and the sidecar speak one wire schema and are updated
+together.
 
 Library files are fingerprinted by a Go program in
 [storage-service/](storage-service/), on the machine that holds their disks. The app

@@ -1,10 +1,13 @@
-defmodule Pluteus.Analysis.Tool do
-  @moduledoc "The contract every analysing tool implements."
+defmodule Pluteus.Analysis.Analyser do
+  @moduledoc "The contract of whatever runs one or more analysing tools."
 
-  @type description :: %{name: String.t(), version: String.t(), schema_version: pos_integer()}
+  @type tool :: %{name: String.t(), version: String.t()}
+
+  @type description :: %{schema_version: pos_integer(), tools: [tool(), ...]}
 
   @type request :: %{
           path: Path.t(),
+          tools: [String.t(), ...],
           stream_index: non_neg_integer() | nil,
           start_ms: non_neg_integer() | nil,
           end_ms: non_neg_integer() | nil

@@ -375,7 +375,7 @@ defmodule Pluteus.Library.FingerprintTest do
     placed!(music, "An Artist/An Album/01.flac", media!(:flac, tags: %{"album" => "An Album"}))
     placed!(music, "An Artist/An Album/02.flac", media!(:flac, tags: %{"album" => "An Album"}))
     Normalize.normalize_due(fn _class -> nil end)
-    tools = length(Analysis.tools())
+    analysers = length(Analysis.analysers())
 
     close_reading_hours()
     assert :ok = perform_job(ScheduleAnalysis, %{})
@@ -385,7 +385,7 @@ defmodule Pluteus.Library.FingerprintTest do
 
     for _again <- 1..2 do
       assert :ok = perform_job(ScheduleAnalysis, %{})
-      assert length(all_enqueued(worker: AnalyseInput)) == tools
+      assert length(all_enqueued(worker: AnalyseInput)) == analysers
     end
   end
 

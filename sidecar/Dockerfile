@@ -8,7 +8,7 @@ WORKDIR /sidecar
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py .
+COPY app.py level_and_spectrum.py ./
 
 ENV NUMBA_CACHE_DIR=/tmp/numba
 
