@@ -16,10 +16,12 @@ defmodule PluteusWeb.StorageServiceController do
   plug :admitted when action != :join
 
   def join(conn, %{"protocol" => @protocol} = params) do
-    said = Map.take(params, ["name", "version", "roots"])
-
-    case StorageServices.join(conn.assigns.key, said) do
-      {:ok, service} -> json(conn, %{"standing" => StorageServices.standing(service)})
+    with {:ok, stopped} <- stopped(params),
+         said = params |> Map.take(["name", "version", "roots"]) |> Map.merge(stopped),
+         {:ok, service} <- StorageServices.join(conn.assigns.key, said) do
+      json(conn, %{"standing" => StorageServices.standing(service)})
+    else
+      {:invalid, detail} -> invalid(conn, detail)
       {:error, :revoked} -> revoked(conn)
       {:error, :too_many_waiting} -> too_many(conn)
       {:error, %Ecto.Changeset{} = changeset} -> invalid(conn, said_wrong(changeset))
@@ -27,6 +29,15 @@ defmodule PluteusWeb.StorageServiceController do
   end
 
   def join(conn, _params), do: another_protocol(conn)
+
+  defp stopped(%{"stopped" => %{"at" => at, "because" => because}})
+       when is_binary(at) and is_binary(because),
+       do: {:ok, %{"stopped_at" => at, "stopped_because" => because}}
+
+  defp stopped(%{"stopped" => _not_a_stop}),
+    do: {:invalid, "a stop states when it was, and because of what"}
+
+  defp stopped(_never_stopped), do: {:ok, %{}}
 
   def claim(conn, %{"protocol" => @protocol, "roots" => roots}) when is_list(roots) do
     case StorageServices.claim(conn.assigns.service, roots) do
@@ -197,7 +208,7 @@ defmodule PluteusWeb.StorageServiceController do
 
   defp too_long(conn, detail), do: refuse(conn, 413, "too-long", detail)
 
-  defp another_protocol(conn), do: invalid(conn, "the protocol spoken here is #{@protocol}")
+  defp another_protocol(conn), do: invalid(conn, "not protocol #{@protocol}")
 
   defp invalid(conn, detail), do: refuse(conn, 400, "invalid-request", detail)
 
