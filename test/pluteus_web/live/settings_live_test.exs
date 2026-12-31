@@ -543,6 +543,24 @@ defmodule PluteusWeb.SettingsLiveTest do
              )
     end
 
+    test "spec-11 §7 one that stopped says when it last did, and why", %{conn: conn} do
+      key = a_key()
+      service = an_approved_service!(["library"], key)
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      stopped = "#storage-service-#{service.id}-stopped"
+      refute has_element?(live, stopped)
+
+      at = ~U[2026-12-01 03:04:00Z]
+      stop = %{stopped_at: at, stopped_because: "refused with 400 invalid-request"}
+      {:ok, _service} = StorageServices.join(key, Map.merge(said(["library"]), stop))
+      _relayed = render(live)
+
+      assert text(live, stopped) ==
+               "Last stopped #{Clock.at(at, DateTime.utc_now())} · refused with 400 invalid-request"
+
+      assert has_element?(live, "#storage-service-#{service.id}-standing", "Connected")
+    end
+
     test "spec-11 §7 a file neither read nor sent is listed once, with why it last was not",
          %{conn: conn, configured: configured} do
       id = a_placed_song!(configured)

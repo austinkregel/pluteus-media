@@ -63,8 +63,8 @@ with a digest and no sample is recognized when it moves by its digest (spec-04
 
 The service MUST NOT write to, move, rename, copy or remove anything in a library
 root, and its mounts of them SHOULD be read-only. What it keeps is one secret
-(§4.2) and, while it sends one, the sound copied out of one file (§5.4). It holds no
-database credential and no principal's.
+(§4.2), why it last stopped (§5.5) and, while it sends one, the sound copied out of one
+file (§5.4). It holds no database credential and no principal's.
 
 ### 3.1 Its folders
 
@@ -158,9 +158,9 @@ Refusals are problem details, as spec-07 §4 has them.
 | `POST /storage-service/leases/{lease}/report` | whether the report was recorded |
 
 `PUT /storage-service` carries the service's `name`, its `version`, the `protocol`
-it speaks, which is `2`, and the `roots` it serves now. A service sends it when it
-starts and while it waits. A claim carries the `protocol` too. At either, another
-protocol is refused, naming the one spoken.
+it speaks, which is `2`, the `roots` it serves now and, where it has one, why it last
+`stopped` (§5.5). A service sends it when it starts and while it waits. A claim carries
+the `protocol` too. At either, another protocol is refused, naming the one spoken.
 
 A key not yet approved is refused 403 at every path but that one, and a revoked key
 at every path.
@@ -218,6 +218,19 @@ at. A part is `application/octet-stream` and carries its SHA-256 in `Content-Dig
 A part begins where the bytes held end, or before. One that begins before replaces
 everything held from there on, so a part whose answer was lost is sent again. The
 deployment refuses a part beyond the file's own size and 16 MiB for a container.
+
+### 5.5 When the service stops
+
+The deployment is away where it cannot be connected to, where it answers 5xx, and where
+the answer is a 404 that is not problem details: that one is a proxy's, which has no
+route to the deployment. The service then keeps the leases and the report it holds, says
+so in its log, and asks again until it is answered. A service not approved, or one too
+many waiting, asks again too.
+
+Any other error stops the service. It MUST first keep when it stopped, as `at`, an
+[RFC3339] date and time, and the error, as `because`, one line of at most 500 printable
+characters. It sends both as `stopped` whenever it joins, until it stops of another
+error. A service told to stop, and one killed, keeps nothing of it.
 
 ---
 
@@ -310,8 +323,9 @@ has passed since it was written.
 
 The settings page shows an Administrator each service that waits, with its code;
 each approved service, the folders it serves, whether it is connected, and how many
-files it is reading; a revoked service that still asks; and the files that could
-not be read or whose sound could not be sent, each with why.
+files it is reading; a revoked service that still asks; when each last stopped of an
+error, and which; and the files that could not be read or whose sound could not be
+sent, each with why.
 
 A service is connected where it was heard from within three minutes.
 
@@ -359,6 +373,9 @@ one, and is shown waiting.
     beyond what the file could hold, is refused.
 23. Sound no analysis is due for is removed, and so is what no lease or wanted sound
     accounts for.
+24. Why a service last stopped is recorded when it next joins, and a stop without a
+    moment or a reason is refused.
+25. A proxy's 404 neither stops the service nor costs it a lease or a report.
 
 ---
 
@@ -406,7 +423,7 @@ while they last. It reaches none already approved.
 - **[RFC6762]** Cheshire, S., Krochmal, M., *Multicast DNS*.
 - **[RFC6763]** Cheshire, S., Krochmal, M., *DNS-Based Service Discovery*.
 - **[RFC9530]** Polli, R., Pardue, L., *Digest Fields*.
-- **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
+- **[RFC2119]**, **[RFC8174]**, **[RFC3339]** as in spec-01 §18.1.
 
 ### 10.2 Informative
 

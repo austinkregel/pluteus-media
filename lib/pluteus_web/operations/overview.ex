@@ -1046,6 +1046,13 @@ defmodule PluteusWeb.Operations.Overview do
         <p class="tabular-nums text-on-surface-muted">
           {folders_said(@service.roots, @root_names)}<span :if={@standing == :approved}> · reading {Figures.counted(@reading, "file", "files")}</span>
         </p>
+        <p
+          :if={@service.stopped_at}
+          id={"storage-service-#{@service.id}-stopped"}
+          class="tabular-nums wrap-anywhere text-on-surface-muted"
+        >
+          Last stopped {Clock.at(@service.stopped_at, @now)} · <bdi>{@service.stopped_because}</bdi>
+        </p>
         <p :if={@standing != :approved} class="text-on-surface-muted">
           Code <span class="font-mono text-data text-on-surface-strong">{@service.code}</span>
         </p>

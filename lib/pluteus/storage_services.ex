@@ -24,7 +24,9 @@ defmodule Pluteus.StorageServices do
   @container_bytes 16 * 1024 * 1024
   @per_statement 5_000
 
-  @type said :: %{optional(:name | :version | :roots) => term()}
+  @type said :: %{
+          optional(:name | :version | :roots | :stopped_at | :stopped_because) => term()
+        }
 
   @type work :: %{
           asset_id: Ecto.UUID.t(),
