@@ -97,11 +97,13 @@ func newClient(address string, secret []byte) *client {
 	}
 }
 
-func (c *client) join(ctx context.Context, name, version string, roots []string) (standing, error) {
+func (c *client) join(ctx context.Context, name, version string, roots []string, stopped *stop) (standing, error) {
+	said := map[string]any{"name": name, "version": version, "protocol": protocol, "roots": roots}
+	if stopped != nil {
+		said["stopped"] = stopped
+	}
 	var answer standing
-	err := c.send(ctx, http.MethodPut, "", map[string]any{
-		"name": name, "version": version, "protocol": protocol, "roots": roots,
-	}, &answer)
+	err := c.send(ctx, http.MethodPut, "", said, &answer)
 	return answer, err
 }
 
@@ -165,9 +167,13 @@ func (c *client) exchange(ctx context.Context, method, path string, body []byte,
 	if redirected := response.Header.Get("Location"); redirected != "" {
 		return fmt.Errorf("%s %s redirects to %s, which is not followed", method, request.URL, redirected)
 	}
+	itsOwn := strings.HasPrefix(response.Header.Get("Content-Type"), "application/problem+json")
+	if response.StatusCode == http.StatusNotFound && !itsOwn {
+		return &unreached{fmt.Errorf("%s %s answered %s, which is not Pluteus's", method, request.URL, response.Status)}
+	}
 	if response.StatusCode != http.StatusOK {
 		refused := &refusal{Status: response.StatusCode}
-		if !strings.HasPrefix(response.Header.Get("Content-Type"), "application/problem+json") {
+		if !itsOwn {
 			refused.Detail = string(read)
 			return refused
 		}
