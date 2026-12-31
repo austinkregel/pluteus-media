@@ -142,6 +142,7 @@ defmodule PluteusWeb.Router do
       pipe_through [:interface, :administrators]
 
       live "/settings", SettingsLive, :index
+      live "/settings/jobs/:name", SettingsLive, :job
       live "/settings/performance", PerformanceLive, :overview
       live "/settings/performance/work", PerformanceLive, :work
       live "/settings/performance/query/:id", PerformanceLive, :query

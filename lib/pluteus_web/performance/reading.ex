@@ -298,6 +298,14 @@ defmodule PluteusWeb.Performance.Reading do
 
   defp summed({kind, times}), do: {kind, Enum.sum(times)}
 
+  @doc "An axis up to the largest of some counts."
+  @spec counts_axis(non_neg_integer()) :: %{top: pos_integer(), marks: [non_neg_integer()]}
+  def counts_axis(most), do: axis(most, counts())
+
+  @doc "An axis up to the longest of some times in microseconds."
+  @spec times_axis(non_neg_integer()) :: %{top: pos_integer(), marks: [non_neg_integer()]}
+  def times_axis(most), do: axis(most, @heights)
+
   defp axis(most, steps) do
     step = Enum.find(steps, List.last(steps), &(most / &1 <= 3))
     count = max(ceil(most / step), 1)

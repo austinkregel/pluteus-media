@@ -114,6 +114,21 @@ Development is reached at `http://localhost:4100` and no other address.
 The first Administrator is whoever signs in and gives `/onboarding` the one-time
 secret the app logs at start.
 
+### Settings
+
+Administrators open `/settings` from the identity menu:
+
+- **Failures**: each scheduled pass whose latest run failed, and queued work that failed in
+  the last seven days, with its cause. Absent when there are none.
+- **Library**: files still to read and to place, and how many are placed, missing and
+  fingerprinted, for each library root and the inbox.
+- **Passes**: when each runs, how its last 12 runs ended, and a button to run it now.
+- **Storage services**, to approve or revoke, and the deployment's configuration.
+
+A pass or a kind of queued work opens on `/settings/jobs/<name>`: its latest error in full,
+its failures by day, cause and file, and its last 50 runs. Finished jobs are kept for seven
+days. Times are in the zone `TZ` names.
+
 ### Performance
 
 Administrators open `/settings/performance` from Settings:
@@ -161,7 +176,7 @@ all three. A TLS proxy in front sends `X-Forwarded-Proto`.
 | `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
 | `LIBRARY_READING_HOURS` | when library recordings are played through and checks of library files are asked for, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
 | `LIBRARY_CORRUPTION_CHECKS` | `on` has a storage service read every library file again after its root's `days`; `off` unless set |
-| `TZ` | the time zone of those hours, such as `Europe/Paris`; UTC unless set |
+| `TZ` | the time zone of those hours and of the times Settings shows, such as `Europe/Paris`; UTC unless set |
 
 | Volume | |
 |---|---|

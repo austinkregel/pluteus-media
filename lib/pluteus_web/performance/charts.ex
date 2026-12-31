@@ -46,7 +46,8 @@ defmodule PluteusWeb.Performance.Charts do
     "min-w-0 rounded-md bg-surface-raised border-[length:var(--sys-border-width-hairline)] border-border-subtle"
   end
 
-  attr :trail, :list, required: true, doc: "each page above this one, as its name and address"
+  attr :id, :string, default: "performance"
+  attr :trail, :list, default: [], doc: "each page above this one, as its name and address"
   attr :title, :string, required: true
   slot :facts, required: true
   slot :actions
@@ -54,8 +55,8 @@ defmodule PluteusWeb.Performance.Charts do
   def heading(assigns) do
     ~H"""
     <header class="flex flex-wrap items-end justify-between gap-4">
-      <div class="min-w-0">
-        <nav aria-label="Breadcrumb">
+      <div class="min-w-0 grow basis-64">
+        <nav :if={@trail != []} aria-label="Breadcrumb">
           <ol class="flex flex-wrap items-center gap-x-2 text-body-sm text-on-surface-muted">
             <li
               :for={{{name, at}, index} <- Enum.with_index(@trail)}
@@ -63,7 +64,7 @@ defmodule PluteusWeb.Performance.Charts do
             >
               <.icon :if={index > 0} name="hero-chevron-right-micro" />
               <.link
-                id={"performance-trail-#{index}"}
+                id={"#{@id}-trail-#{index}"}
                 navigate={at}
                 class="inline-flex min-h-control-height items-center hover:text-on-surface-strong hover:underline"
               >
@@ -73,13 +74,13 @@ defmodule PluteusWeb.Performance.Charts do
           </ol>
         </nav>
         <h1
-          id="performance-title"
+          id={"#{@id}-title"}
           class="break-words text-title-lg font-semibold text-on-surface-strong"
         >
           {@title}
         </h1>
         <div
-          id="performance-facts"
+          id={"#{@id}-facts"}
           class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-on-surface-muted"
         >
           {render_slot(@facts)}
@@ -303,7 +304,7 @@ defmodule PluteusWeb.Performance.Charts do
   attr :marks, :list, required: true
   attr :said, :any, required: true
 
-  defp axis(assigns) do
+  def axis(assigns) do
     ~H"""
     <div
       aria-hidden="true"
@@ -316,7 +317,7 @@ defmodule PluteusWeb.Performance.Charts do
 
   attr :marks, :list, required: true
 
-  defp gridlines(assigns) do
+  def gridlines(assigns) do
     ~H"""
     <div aria-hidden="true" class="absolute inset-0 flex flex-col justify-between">
       <span
@@ -662,12 +663,14 @@ defmodule PluteusWeb.Performance.Charts do
   attr :shown, :integer, required: true
   attr :of, :integer, required: true
   attr :more, :string, required: true, doc: "where the list shows more"
+  attr :class, :any, default: "xl:px-4"
 
   def shown(assigns) do
     ~H"""
     <div class={[
-      "flex flex-wrap items-center justify-between gap-3 py-2 text-body-sm text-on-surface-muted xl:px-4",
-      "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
+      "flex flex-wrap items-center justify-between gap-3 py-2 text-body-sm text-on-surface-muted",
+      "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle",
+      @class
     ]}>
       <span id={"#{@id}-shown"} class="tabular-nums">
         {Figures.count(@shown)} of {Figures.count(@of)}

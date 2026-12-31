@@ -5,9 +5,12 @@ defmodule PluteusWeb.SettingsLiveTest do
   use Oban.Testing, repo: Pluteus.Jobs.Repo
 
   import Pluteus.IngestFixtures
+  import Pluteus.JobFixtures
   import Pluteus.StorageServiceFixtures
 
   alias Pluteus.Assets
+  alias Pluteus.Catalog
+  alias Pluteus.Ingest.Acquisition
   alias Pluteus.Ingest.Place
   alias Pluteus.Library
   alias Pluteus.Library.Adopt
@@ -16,8 +19,14 @@ defmodule PluteusWeb.SettingsLiveTest do
   alias Pluteus.Principals
   alias Pluteus.Repo
   alias Pluteus.Storage.Mount
+  alias Pluteus.StorageFixtures
   alias Pluteus.StorageServices
   alias Pluteus.Workers.AdoptFromLibrary
+  alias Pluteus.Workers.AdoptSighted
+  alias Pluteus.Workers.AnalyseInput
+  alias Pluteus.Workers.ResolveCredits
+  alias Pluteus.Workers.VerifyAsset
+  alias PluteusWeb.Clock
   alias PluteusWeb.Passes
 
   setup do
@@ -59,38 +68,97 @@ defmodule PluteusWeb.SettingsLiveTest do
     {:ok, live, _html} = live(conn, ~p"/settings")
 
     assert has_element?(live, "#settings-root-music", music.path)
-    assert has_element?(live, "#settings-root-music-mounted", "Mounted")
-    assert has_element?(live, "#settings-root-music", "Not fingerprinted")
-    assert has_element?(live, "#settings-root-shows-mounted", "Not mounted")
+    refute has_element?(live, "#settings-root-music-away")
+    assert has_element?(live, "#settings-root-shows-away", "Not mounted")
+    assert has_element?(live, "#settings-root-shows", "no .pluteus/mount-check")
+    assert has_element?(live, "#settings-mounts", "1 root not mounted")
   end
 
-  test "each root says how often its files are checked for corruption, or that they are not",
+  test "each root and the inbox has its files by stage, and the stages their totals",
        %{conn: conn, configured: configured} do
-    Application.put_env(
-      :pluteus,
-      Library,
-      Keyword.put(configured, :roots, [a_root!("music", true)])
-    )
+    roots = [a_root!("music", true), a_root!("shows", true)]
+    Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, roots))
+
+    for {root, digest} <- [{"music", "a"}, {"music", nil}, {"music", nil}, {"shows", nil}],
+        do: a_library_file!(root, digest)
+
+    {:ok, live, _html} = live(conn, ~p"/settings")
+
+    assert figures(live, "#settings-root-music") == ["3", "0", "0", "0", "33%"]
+    assert figures(live, "#settings-root-shows") == ["1", "0", "0", "0", "0%"]
+    assert figures(live, "#settings-inbox") == ["0", "0", "0", "–", "–"]
+
+    assert text(live, "#settings-to-read") =~ "4 3 in music"
+    assert text(live, "#settings-fingerprinted") =~ "1 25%"
+    assert has_element?(live, "#settings-library-said", "4 files")
+    assert has_element?(live, "#settings-mounts", "2 of 2 roots mounted")
+  end
+
+  defp a_library_file!(root, digest) do
+    id = Ecto.UUID.generate()
+
+    Repo.insert!(%Acquisition{
+      id: id,
+      root: root,
+      inbox_path: "#{id}.flac",
+      inbox_directory: "",
+      location: "library:#{root}/#{id}.flac",
+      state: :stored,
+      size: 1,
+      mtime: 1,
+      sample: "sample",
+      digest: digest,
+      digest_algorithm: digest && "sha256"
+    })
+  end
+
+  defp text(live, selector) do
+    live
+    |> element(selector)
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.text()
+    |> String.split()
+    |> Enum.join(" ")
+  end
+
+  defp figures(live, row) do
+    for cell <- live |> render() |> LazyHTML.from_fragment() |> LazyHTML.query("#{row} > td"),
+        do: cell |> LazyHTML.text() |> String.trim()
+  end
+
+  test "how often files are checked for corruption is given once, and by root where they differ",
+       %{conn: conn, configured: configured} do
+    music = a_root!("music", true)
+    Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music]))
 
     checks = Application.fetch_env!(:pluteus, Assets)
     on_exit(fn -> Application.put_env(:pluteus, Assets, checks) end)
 
     {:ok, live, _html} = live(conn, ~p"/settings")
-    assert live |> element("#settings-root-music") |> render() =~ ~r/Corruption checks.*Off/s
+    assert text(live, "#settings-corruption-checks") == "Off"
 
     Application.put_env(:pluteus, Assets, library_corruption_checks: true)
 
     {:ok, live, _html} = live(conn, ~p"/settings")
-    assert has_element?(live, "#settings-root-music", "Every 90 days")
+    assert text(live, "#settings-corruption-checks") == "Every 90 days"
+
+    shows = %{a_root!("shows", true) | verification_interval_seconds: 30 * 86_400}
+    Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music, shows]))
+
+    {:ok, live, _html} = live(conn, ~p"/settings")
+
+    assert text(live, "#settings-corruption-checks") ==
+             "music every 90 days · shows every 30 days"
   end
 
-  test "the hours in which whole files are read are given with their offset from UTC",
+  test "the hours in which whole files are read are given, and the deployment's offset from UTC",
        %{conn: conn} do
     hours = Application.fetch_env!(:pluteus, ReadingHours)
     on_exit(fn -> Application.put_env(:pluteus, ReadingHours, hours) end)
 
     {:ok, live, _html} = live(conn, ~p"/settings")
-    assert has_element?(live, "#settings-reading-hours", "all day")
+    assert has_element?(live, "#settings-reading-hours", "All day")
 
     Application.put_env(
       :pluteus,
@@ -99,52 +167,271 @@ defmodule PluteusWeb.SettingsLiveTest do
     )
 
     {:ok, live, _html} = live(conn, ~p"/settings")
-    assert has_element?(live, "#settings-reading-hours", "01:00–05:00 · UTC")
+    assert has_element?(live, "#settings-reading-hours", "01:00–05:00")
+    assert has_element?(live, "#settings-time-zone", "UTC")
   end
 
-  test "with no roots configured, the page says so", %{conn: conn, configured: configured} do
+  test "with no roots configured, the page says so and still counts the inbox",
+       %{conn: conn, configured: configured} do
     Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, []))
 
     {:ok, live, _html} = live(conn, ~p"/settings")
 
-    assert has_element?(live, "#settings-roots-none", "None configured")
+    assert has_element?(live, "#settings-roots-none", "No library roots")
+    refute has_element?(live, "#settings-mounts")
+    assert has_element?(live, "#settings-inbox")
   end
 
-  test "every scheduled pass is listed with when it runs next and when it last finished",
-       %{conn: conn} do
-    {:ok, live, _html} = live(conn, ~p"/settings")
+  describe "passes" do
+    test "each is listed with a way to its page and to run it, and what it last did",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/settings")
 
-    for pass <- Operations.passes() do
-      row = "#settings-pass-" <> slug(pass.key)
-      assert has_element?(live, row, Passes.said(pass.worker, pass.args))
-      assert has_element?(live, row, "Never")
+      for pass <- Operations.passes() do
+        name = Passes.said(pass.worker, pass.args)
+        slug = Passes.slug(name)
+
+        assert has_element?(live, "#settings-job-#{slug}-link[href='/settings/jobs/#{slug}']")
+        assert has_element?(live, "#settings-job-#{slug}", "None this week")
+        assert has_element?(live, "#run-#{slug}[aria-label='Run #{name} now']")
+        assert has_element?(live, "#settings-job-#{slug}-link-narrow")
+        assert has_element?(live, "#run-#{slug}-narrow")
+      end
+    end
+
+    test "running one queues it once, and a second press finds it already queued",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      live |> element("#library-run-library-roots") |> render_click()
+      assert has_element?(live, "#flash-info", "Library roots queued")
+      assert_enqueued(worker: AdoptFromLibrary)
+
+      live |> element("#run-library-roots") |> render_click()
+      assert has_element?(live, "#flash-info", "Library roots already queued")
+      assert [_one] = all_enqueued(worker: AdoptFromLibrary)
+    end
+
+    test "one queued elsewhere reaches the open page without a reload", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      row = "#settings-job-library-roots"
+
+      refute has_element?(live, row, "1 waiting")
+
+      {:ok, _job} = Oban.insert(AdoptFromLibrary.new(%{}))
+      _relayed = render(live)
+
+      assert has_element?(live, row, "1 waiting")
+    end
+
+    test "its latest runs are said in words, as their marks show them", %{conn: conn} do
+      finished!(ResolveCredits, ago(20))
+      failed!(ResolveCredits, ago(10), "Interrupted", state: "cancelled")
+      finished!(AdoptFromLibrary, ago(10))
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      assert has_element?(
+               live,
+               "#settings-job-credits [role=img][aria-label='Latest 2 · 1 failed · 1 finished']"
+             )
+
+      assert has_element?(
+               live,
+               "#settings-job-library-roots [role=img][aria-label='Latest 1 finished']"
+             )
+    end
+
+    test "queued work with no pass of its own is listed only while there is some",
+         %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      refute has_element?(live, "#settings-job-new-library-files")
+
+      unfinished!(AdoptSighted, "executing")
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      assert has_element?(live, "#settings-job-new-library-files", "As needed")
+      assert has_element?(live, "#settings-job-new-library-files", "Running")
     end
   end
 
-  test "Run now queues the pass once, and a second press finds it already queued",
-       %{conn: conn} do
-    {:ok, live, _html} = live(conn, ~p"/settings")
+  describe "failures" do
+    test "with none, the page has no list of them", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/settings")
 
-    button = "#roots-run-pluteus-workers-adoptfromlibrary"
+      assert has_element?(live, "#settings-health", "Nothing failing")
+      refute has_element?(live, "#settings-failures")
+    end
 
-    assert live |> element(button) |> render_click() =~ "Queued"
-    assert_enqueued(worker: Pluteus.Workers.AdoptFromLibrary)
+    test "a failing pass leads them, with its cause, and links to its page", %{conn: conn} do
+      failed!(
+        ResolveCredits,
+        ago(30),
+        returned(ResolveCredits, {:cancel, :no_musicbrainz_contact_configured}),
+        state: "cancelled"
+      )
 
-    assert live |> element(button) |> render_click() =~ "Already queued"
-    assert [_one] = all_enqueued(worker: Pluteus.Workers.AdoptFromLibrary)
+      failed!(AnalyseInput, ago(10), unreachable(AnalyseInput, ~c"sidecar", 8000))
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      assert has_element?(live, "#settings-health", "1 pass failing")
+
+      assert text(live, "#settings-failure-credits") =~
+               "Credits Failing No MusicBrainz contact · MUSICBRAINZ_CONTACT not set"
+
+      assert text(live, "#settings-failure-analysis") =~
+               "Analysis 1 this week sidecar:8000 unreachable · Connection refused"
+
+      assert text(live, "#settings-failures") =~ ~r/Credits.*Analysis/
+
+      assert {:ok, _job, _html} =
+               live
+               |> element("#settings-failure-credits")
+               |> render_click()
+               |> follow_redirect(conn, ~p"/settings/jobs/credits")
+    end
+
+    test "a pass that has finished since is not among them", %{conn: conn} do
+      failed!(ResolveCredits, ago(30), "Interrupted", state: "discarded")
+      finished!(ResolveCredits, ago(10))
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      refute has_element?(live, "#settings-failures")
+    end
+
+    test "work that failed while no pass is failing is counted for the week", %{conn: conn} do
+      for minutes <- [10, 20], do: failed!(AnalyseInput, ago(minutes), "Interrupted")
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      assert has_element?(live, "#settings-health", "2 failed this week")
+    end
   end
 
-  test "a job queued elsewhere reaches the open page without a reload", %{conn: conn} do
-    {:ok, live, _html} = live(conn, ~p"/settings")
-    row = "#settings-pass-pluteus-workers-adoptfromlibrary"
+  describe "a job's page" do
+    test "a failing pass gives its error whole, where it runs, and its runs", %{conn: conn} do
+      finished!(ResolveCredits, ago(30))
+      error = returned(ResolveCredits, {:cancel, :no_musicbrainz_contact_configured})
 
-    assert has_element?(live, row, "Idle")
+      for minutes <- [20, 10],
+          do: failed!(ResolveCredits, ago(minutes), error, state: "cancelled")
 
-    {:ok, _job} = Oban.insert(AdoptFromLibrary.new(%{}))
-    _relayed = render(live)
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/credits")
 
-    assert has_element?(live, row, "1 waiting")
+      assert has_element?(live, "#settings-job-title", "Credits")
+      assert has_element?(live, "#settings-job-facts", "Failing")
+      assert has_element?(live, "#settings-job-finished", "1 of the latest 3 finished")
+      assert has_element?(live, "#settings-job-error-heading", "No MusicBrainz contact")
+      assert has_element?(live, "#settings-job-error-said", "Latest 2 runs")
+      assert has_element?(live, "#settings-job-error-text", error)
+      assert has_element?(live, "#settings-job-error", "Pluteus.Workers.ResolveCredits")
+      assert has_element?(live, "#settings-job-runs tbody tr", "Failed")
+      refute has_element?(live, "#settings-job-runs", "Cancelled")
+      assert has_element?(live, "#settings-job-runs-list-shown", "3 of 3")
+    end
+
+    test "queued work's failures are by day, by cause and by file", %{conn: conn} do
+      refused = unreachable(AnalyseInput, ~c"sidecar", 8000)
+      gone = %{"input_id" => Ecto.UUID.generate()}
+
+      for minutes <- [40, 30], do: failed!(AnalyseInput, ago(minutes), refused, args: gone)
+      failed!(AnalyseInput, ago(20), "Interrupted", args: gone, attempt: 2)
+
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/analysis")
+
+      assert has_element?(live, "#settings-job-failed", "3 failed this week")
+      assert has_element?(live, "#settings-job-days-said", "3 this week")
+      assert text(live, "#settings-job-errors-0") =~ "sidecar:8000 unreachable"
+      assert figures(live, "#settings-job-errors-0") |> Enum.at(1) == "2"
+      assert text(live, "#settings-job-errors-1") =~ "Interrupted"
+      assert has_element?(live, "#settings-job-latest-said", "attempt 2 of 4")
+      assert has_element?(live, "#settings-job-files", "No longer held")
+      assert has_element?(live, "#settings-job-files-shown", "3 of 3")
+    end
+
+    test "a failed check links to the holding its file belongs to", %{conn: conn} do
+      {:ok, %{work: work, manifestation: edition}} = Catalog.create_work("Letter from Ada")
+      {:ok, %{digital_item: item}} = Catalog.create_digital_item(edition.id, "Letter")
+
+      {:ok, %{asset: asset}} =
+        Catalog.create_asset(
+          item.id,
+          %{
+            location: StorageFixtures.stored!("letter.png", StorageFixtures.png("letter")),
+            essence: :lossless,
+            verification_interval_seconds: 90 * 86_400,
+            roles: [%{role_class: :acquired, role: "original-scan"}]
+          },
+          "letter.png"
+        )
+
+      %{id: job} =
+        failed!(VerifyAsset, ago(5), "Interrupted", args: %{"asset_id" => asset.id})
+
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/verification")
+
+      assert has_element?(
+               live,
+               "#settings-job-failure-#{job}-holding[href='/works/#{work.id}']"
+             )
+    end
+
+    test "more runs are shown when asked for, and a count that is none is refused",
+         %{conn: conn} do
+      for minutes <- 1..10, do: finished!(ResolveCredits, ago(minutes))
+
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/credits")
+      assert has_element?(live, "#settings-job-runs-list-shown", "8 of 10")
+
+      live |> element("#settings-job-runs-list-more") |> render_click()
+      assert has_element?(live, "#settings-job-runs-list-shown", "10 of 10")
+
+      assert_raise Plug.BadRequestError, fn ->
+        live(conn, ~p"/settings/jobs/credits?runs=none")
+      end
+    end
+
+    test "the reading hours are given for checks, and not for analysis, which runs at any hour",
+         %{conn: conn} do
+      hours = Application.fetch_env!(:pluteus, ReadingHours)
+      on_exit(fn -> Application.put_env(:pluteus, ReadingHours, hours) end)
+      night = Keyword.merge(hours, from: ~T[01:00:00], until: ~T[05:00:00])
+      Application.put_env(:pluteus, ReadingHours, night)
+
+      {:ok, checks, _html} = live(conn, ~p"/settings/jobs/verification")
+      assert has_element?(checks, "#settings-job-facts", "Checked 01:00–05:00")
+
+      {:ok, analysis, _html} = live(conn, ~p"/settings/jobs/analysis")
+      refute has_element?(analysis, "#settings-job-facts", "01:00–05:00")
+    end
+
+    test "every pass and every kind of queued work has one", %{conn: conn} do
+      scheduled = for pass <- Operations.passes(), do: Passes.said(pass.worker, pass.args)
+      queued = for worker <- Passes.named(), do: Passes.said(worker)
+
+      for name <- Enum.uniq(scheduled ++ queued) do
+        {:ok, live, _html} = live(conn, ~p"/settings/jobs/#{Passes.slug(name)}")
+        assert has_element?(live, "#settings-job-title", name)
+      end
+    end
+
+    test "it is run from there too", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/library-roots")
+
+      live |> element("#settings-job-run") |> render_click()
+
+      assert has_element?(live, "#flash-info", "Library roots queued")
+      assert has_element?(live, "#settings-job-activity", "1 waiting")
+    end
+
+    test "a name nothing has is not found", %{conn: conn} do
+      assert_raise PluteusWeb.NotFoundError, fn -> live(conn, ~p"/settings/jobs/nothing") end
+    end
   end
+
+  defp ago(minutes), do: DateTime.add(DateTime.utc_now(), -minutes, :minute)
 
   test "the identity menu offers Settings to an Administrator", %{conn: conn} do
     {:ok, live, _html} = live(conn, ~p"/everything")
@@ -156,7 +443,8 @@ defmodule PluteusWeb.SettingsLiveTest do
     subject = a_subject("bo")
     conn = build_conn() |> signed_in_as(subject) |> on_a_surface()
 
-    assert conn |> get(~p"/settings") |> response(403)
+    for path <- [~p"/settings", ~p"/settings/jobs/credits"],
+        do: assert(conn |> get(path) |> response(403))
 
     {:ok, live, _html} = live(conn, ~p"/everything")
     refute has_element?(live, "#rail-settings")
@@ -176,8 +464,6 @@ defmodule PluteusWeb.SettingsLiveTest do
 
     for pass <- Operations.passes(), do: assert(is_binary(Passes.said(pass.worker, pass.args)))
   end
-
-  defp slug(key), do: key |> String.replace(~r/[^A-Za-z0-9]+/, "-") |> String.downcase()
 
   describe "storage services" do
     defp beside(name \\ "nas", roots \\ ["library"]) do
@@ -247,24 +533,19 @@ defmodule PluteusWeb.SettingsLiveTest do
 
       {:ok, live, _html} = live(conn, ~p"/settings")
 
+      seen = Clock.at(~U[2026-12-01 03:04:00Z], DateTime.utc_now())
+      assert seen =~ "1 Dec"
+
       assert has_element?(
                live,
                "#storage-service-#{service.id}-standing",
-               "Last seen 1 December 2026, 03:04"
+               "Last seen #{seen}"
              )
     end
 
     test "spec-11 §7 a file neither read nor sent is listed once, with why it last was not",
          %{conn: conn, configured: configured} do
-      music = a_root!("music", true)
-      Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music]))
-      File.write!(Path.join(music.path, "01.flac"), media!(:flac, tags: %{"album" => "An Album"}))
-
-      now = DateTime.utc_now()
-      Adopt.pass(now: now, settle_seconds: 60)
-      Adopt.pass(now: DateTime.add(now, 60), settle_seconds: 60)
-      assert [{id, :placed}] = Place.place_due(inbox!())
-
+      id = a_placed_song!(configured)
       :ok = StorageServices.ask(id)
       :ok = StorageServices.want_only([id])
       service = an_approved_service!(["music"])
@@ -277,12 +558,38 @@ defmodule PluteusWeb.SettingsLiveTest do
       refute shown =~ "Missing"
     end
 
+    test "sound that arrives and is not the file's is listed as such",
+         %{conn: conn, configured: configured} do
+      id = a_placed_song!(configured)
+      :ok = StorageServices.want_only([id])
+      service = an_approved_service!(["music"])
+
+      {:ok, [work]} = StorageServices.claim(service, service.roots)
+      assert {:not_recorded, :another_sound} = send_sound(service, work, "another song")
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      assert text(live, "#settings-unread-#{id}") =~ "Sound · Doesn't match the file"
+    end
+
+    defp a_placed_song!(configured) do
+      music = a_root!("music", true)
+      Application.put_env(:pluteus, Library, Keyword.put(configured, :roots, [music]))
+      File.write!(Path.join(music.path, "01.flac"), media!(:flac, tags: %{"album" => "An Album"}))
+
+      now = DateTime.utc_now()
+      Adopt.pass(now: now, settle_seconds: 60)
+      Adopt.pass(now: DateTime.add(now, 60), settle_seconds: 60)
+      assert [{id, :placed}] = Place.place_due(inbox!())
+      id
+    end
+
     defp unread_after(conn, service, id, outcome) do
       {:ok, [work]} = StorageServices.claim(service, service.roots)
       :recorded = StorageServices.report(service, work.lease, outcome)
 
       {:ok, live, _html} = live(conn, ~p"/settings")
-      assert has_element?(live, "#settings-unread h3", ~r/Not read or copied\s+1$/)
+      assert text(live, "#settings-unread-heading") == "Not read or copied"
+      assert text(live, "#settings-unread-said") == "1"
       live |> element("#settings-unread-#{id}") |> render()
     end
 
