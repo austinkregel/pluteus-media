@@ -25,36 +25,65 @@ type report struct {
 	Sample  string `json:"sample,omitempty"`
 	Digest  string `json:"digest,omitempty"`
 	Error   string `json:"error,omitempty"`
+	Sent    int64  `json:"sent,omitempty"`
 }
 
 var changed = report{Outcome: "changed"}
 
-func digest(ctx context.Context, folder *os.Root, path string, size, mtime int64) (report, error) {
+func openedAs(folder *os.Root, path string, size, mtime int64) (*os.File, fs.FileInfo, *report) {
 	if !filepath.IsLocal(path) {
-		return report{Outcome: "unreadable", Error: "OUTSIDE_FOLDER"}, nil
+		return nil, nil, &report{Outcome: "unreadable", Error: "OUTSIDE_FOLDER"}
 	}
 
 	found, err := folder.Stat(path)
 	if err != nil {
-		return stopped(err), nil
+		return nil, nil, notRead(err)
 	}
 	if !found.Mode().IsRegular() || !described(found, size, mtime) {
-		return changed, nil
+		return nil, nil, &changed
 	}
 
 	file, err := folder.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return stopped(err), nil
+		return nil, nil, notRead(err)
 	}
-	defer file.Close()
 
 	before, err := file.Stat()
 	if err != nil {
-		return stopped(err), nil
+		file.Close()
+		return nil, nil, notRead(err)
 	}
 	if !os.SameFile(found, before) || !described(before, size, mtime) {
-		return changed, nil
+		file.Close()
+		return nil, nil, &changed
 	}
+	return file, before, nil
+}
+
+func movedSince(file *os.File, folder *os.Root, path string, before fs.FileInfo) *report {
+	after, err := file.Stat()
+	if err != nil {
+		return notRead(err)
+	}
+	still, err := folder.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return &changed
+	}
+	if err != nil {
+		return notRead(err)
+	}
+	if !unmoved(before, after) || !unmoved(before, still) {
+		return &changed
+	}
+	return nil
+}
+
+func digest(ctx context.Context, folder *os.Root, path string, size, mtime int64) (report, error) {
+	file, before, refused := openedAs(folder, path, size, mtime)
+	if refused != nil {
+		return *refused, nil
+	}
+	defer file.Close()
 
 	whole, count, err := hashed(ctx, file)
 	if ctx.Err() != nil {
@@ -78,19 +107,8 @@ func digest(ctx context.Context, folder *os.Root, path string, size, mtime int64
 		}
 	}
 
-	after, err := file.Stat()
-	if err != nil {
-		return stopped(err), nil
-	}
-	still, err := folder.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return changed, nil
-	}
-	if err != nil {
-		return stopped(err), nil
-	}
-	if !unmoved(before, after) || !unmoved(before, still) {
-		return changed, nil
+	if moved := movedSince(file, folder, path, before); moved != nil {
+		return *moved, nil
 	}
 
 	return report{Outcome: "read", Size: size, Mtime: mtime, Sample: sample, Digest: whole}, nil
@@ -135,6 +153,11 @@ func sampled(file io.ReaderAt, size int64) (string, error) {
 		hash.Write(part)
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func notRead(err error) *report {
+	said := stopped(err)
+	return &said
 }
 
 func stopped(err error) report {

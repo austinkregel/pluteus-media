@@ -25,7 +25,7 @@ dependency. Everything else builds on it.
 | [09 — Search, Ranking and Recommendation](docs/spec-09-search-ranking-and-recommendation.md) | The four operations — search, ranking, similarity, recommendation — and which one reads a principal. The terms gate: what a derived body may be computed from, refused at computation rather than filtered afterwards. Regions as the unit of comparison, component sets over a principal's preferences and over an agent, set generation and sequencing, faces, and what may leave the household. 64 conformance criteria; §19 says where the thirteen things it rests on are specified. | Draft |
 | [10 — Presentation](docs/spec-10-presentation.md) | The render boundary. Surfaces, absence, names at the point of display, browsing without ranking, presentation profiles, the transport, continuity, correction, and the television client contract. 60 conformance criteria; §19 says where the eight things it rests on are specified. | Draft |
 | [10 Annex A — Design Language](docs/spec-10-annex-a-design-language.md) | Tokens, colour, type, space, focus, motion, iconography, components. Heroicons 2.2.0 is the icon base; A.8 gives the construction and reduction rules for the seventeen glyphs drawn on top of it. Normative for the interface; values are a registry. | Draft |
-| [11 — Storage Service](docs/spec-11-storage-service.md) | The service that reads library files whole on the machine that holds them: discovery, approval, leases, what a report may record. 18 conformance criteria. | Draft |
+| [11 — Storage Service](docs/spec-11-storage-service.md) | The service that reads library files whole on the machine that holds them: discovery, approval, leases, what a report may record, how a file's sound is sent. 23 conformance criteria. | Draft |
 
 **01, 02, 03 and 06 gate implementation.** No specification carries an open
 item; the last four, in spec-01, were closed in favour of the answers recorded
@@ -82,7 +82,9 @@ together.
 Library files are fingerprinted by a Go program in
 [storage-service/](storage-service/), on the machine that holds their disks. The app
 reads one whole for its digest only where the file is 3 MiB or smaller, or where a
-file recorded with no sample may have moved.
+file recorded with no sample may have moved. The same program sends the sound of
+each file to the app, a video's audio tracks copied out of it without decoding, and
+the sidecar measures that copy. Library files are analysed only while it is connected.
 
 Everything runs in containers; [CLAUDE.md](CLAUDE.md) states the working
 constraints and the commands.
@@ -157,13 +159,13 @@ all three. A TLS proxy in front sends `X-Forwarded-Proto`.
 | `SIDECAR_URL` | `http://<sidecar>:8000` |
 | `OIDC_ISSUER` and a client | as under [Signing in](#signing-in) |
 | `LIBRARY_ROOTS` | `name:path:days` for each library share, separated by `;`; optional |
-| `LIBRARY_READING_HOURS` | when library files are analysed and their checks are asked for, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
+| `LIBRARY_READING_HOURS` | when library recordings are played through and checks of library files are asked for, as `HH:MM-HH:MM`; `01:00-05:00` unless set, all day where both are the same |
 | `LIBRARY_CORRUPTION_CHECKS` | `on` has a storage service read every library file again after its root's `days`; `off` unless set |
 | `TZ` | the time zone of those hours, such as `Europe/Paris`; UTC unless set |
 
 | Volume | |
 |---|---|
-| `/data/storage` | the household's files; backed up |
+| `/data/storage` | the household's files; backed up, except `arrivals/`, which holds about 20 GB of sound waiting to be analysed |
 | `/data/inbox` | files dropped in to be acquired |
 | `/data/corpora` | downloaded reference data, tens of gigabytes; not backed up |
 
@@ -186,8 +188,11 @@ image for 60 seconds, on a network and volumes of its own:
 ### The storage service
 
 It runs on the machine that holds the library's disks, reads each file whole there
-and reports its SHA-256. Without one, library files are found, placed and played,
-and stay "Not fingerprinted". It connects out to the app and opens no port.
+and reports its SHA-256. Once every file has one, it reads each again and sends its
+sound to the app to be analysed. Without the service, library files are found, placed
+and played, stay "Not fingerprinted", and are not analysed. It connects out to the app
+and opens no port. The app and the service speak one protocol and are updated
+together.
 
     services:
       pluteus-storage:
@@ -217,7 +222,8 @@ as user 1000; `user:` names another where the files are not readable by that one
 
 The first start logs a code and waits. An Administrator approves the request that
 shows the same code, under Storage services in Settings. The secret in `/state` is
-what was approved: a new volume, or another `PLUTEUS_URL`, is a new request.
+what was approved: a new volume, or another `PLUTEUS_URL`, is a new request. `/state`
+also holds the sound of one file while it is sent, a few GB for the longest films.
 
 Discovery takes multicast, which does not leave a container's bridge network. Both
 sides use the host's network for it: the service with `network_mode: host` and no

@@ -13,8 +13,9 @@ A library root is commonly a share on another machine, and reading a file whole
 from there carries every byte of it over the network. This document specifies a
 service that runs on that machine, beside the disks, and does the reading that
 needs a whole file: how it is found, how it joins, what it is given to read, what
-it may report, and what the deployment records of a report. Its first work is the
-digest of a library file (spec-03 §5.1).
+it may send and report, and what the deployment keeps of either. It takes the digest
+of a library file (spec-03 §5.1), and sends a file's sound to be analysed (spec-04
+§8).
 
 Its governing principle: **the service answers for bytes and for nothing else.**
 It learns no name the catalog gives, writes nothing in the library, and reports
@@ -31,6 +32,7 @@ only on what it was given.
 - The protocol between the two
 - Which library files it is given, and in what order
 - What makes a report acceptable, and what is recorded of one
+- How a file's sound is sent, and how long it is kept
 
 ### 1.2 What this document does not specify
 
@@ -50,7 +52,8 @@ BCP 14 key words per spec-01 §2.
 
 A deployment MAY have any number of storage services, or none. It MUST NOT need
 one: a file is found, placed, played and represented with no storage service
-connected, and a library file nothing has read whole has no digest (spec-03 §5.1).
+connected, and a library file nothing has read whole has no digest (spec-03 §5.1)
+and no analysis (spec-04 §8.1).
 
 **The deployment does not itself read a library file whole to take its digest.**
 A file whose sample is every byte of it (spec-04 §4.8) has its digest from
@@ -60,7 +63,8 @@ with a digest and no sample is recognized when it moves by its digest (spec-04
 
 The service MUST NOT write to, move, rename, copy or remove anything in a library
 root, and its mounts of them SHOULD be read-only. What it keeps is one secret
-(§4.2). It holds no database credential and no principal's.
+(§4.2) and, while it sends one, the sound copied out of one file (§5.4). It holds no
+database credential and no principal's.
 
 ### 3.1 Its folders
 
@@ -142,19 +146,21 @@ to the System principal (spec-06 §6.1).
 
 ## 5. The protocol
 
-Requests and answers are JSON. Refusals are problem details, as spec-07 §4 has
-them.
+Requests and answers are JSON, except that a part (§5.4) is sent as its bytes.
+Refusals are problem details, as spec-07 §4 has them.
 
 | Request | Answer |
 | --- | --- |
 | `PUT /storage-service` | the service's standing: `waiting` or `approved` |
 | `POST /storage-service/claims` | work given to it, each with a lease |
 | `POST /storage-service/leases` | the leases it holds, extended |
+| `PUT /storage-service/leases/{lease}/parts/{offset}` | that the part was kept |
 | `POST /storage-service/leases/{lease}/report` | whether the report was recorded |
 
 `PUT /storage-service` carries the service's `name`, its `version`, the `protocol`
-it speaks, which is `1`, and the `roots` it serves now. A service sends it when it
-starts and while it waits. Another protocol is refused, naming the one spoken.
+it speaks, which is `2`, and the `roots` it serves now. A service sends it when it
+starts and while it waits. A claim carries the `protocol` too. At either, another
+protocol is refused, naming the one spoken.
 
 A key not yet approved is refused 403 at every path but that one, and a revoked key
 at every path.
@@ -162,9 +168,13 @@ at every path.
 ### 5.1 Work
 
 A claim carries the `roots` the service serves now. Each piece of work it is
-answered with states its `kind`, its `lease`, and what the kind needs. The kind of
-this document is `digest`, and its work states the `root`, the `path` within it,
-and the `size` and `mtime` the deployment recorded.
+answered with states its `kind`, its `lease`, the `root`, the `path` within it, and
+the `size` and `mtime` the deployment recorded.
+
+| `kind` | What the service does |
+| --- | --- |
+| `digest` | reads the file whole and reports its digest |
+| `audio` | sends the file's sound (§5.4), in what the work's `send` names |
 
 A service given a kind it does not know MUST stop with an error naming it.
 
@@ -185,9 +195,29 @@ Nothing limits its speed otherwise.
 | `outcome` | States |
 | --- | --- |
 | `read` | the `size`, `mtime`, `sample` (spec-04 §4.8) and SHA-256 `digest` of what was read |
+| `sent` | the `size` and `mtime` of the file, and how many bytes of sound were `sent` |
 | `changed` | the file is not the one described, or did not stay it |
 | `missing` | nothing is at the path |
 | `unreadable` | the `error`, as the name of the system's error |
+| `unsendable` | the `error`, as what the copying program said, at most 500 printable characters |
+
+`read` answers work of kind `digest`; `sent` and `unsendable` answer `audio`; the
+others answer either. A report of another kind than its lease is refused.
+
+### 5.4 Sending sound
+
+| `send` | What is sent |
+| --- | --- |
+| `file` | the file, byte for byte |
+| `matroska`, `mp4`, `mov` | every audio stream of the file, in its order, copied without decoding into that container, and nothing else of the file |
+
+The bytes are sent in parts of at most 16 MiB, in order, each at the offset it begins
+at. A part is `application/octet-stream` and carries its SHA-256 in `Content-Digest`
+[RFC9530]; one that does not match is refused.
+
+A part begins where the bytes held end, or before. One that begins before replaces
+everything held from there on, so a part whose answer was lost is sent again. The
+deployment refuses a part beyond the file's own size and 16 MiB for a container.
 
 ---
 
@@ -201,26 +231,29 @@ configured and that are mounted at the deployment. It is given, in order:
 1. files a person asked to have checked, and scheduled checks (spec-03 §5.2);
 2. files without a digest that may be copies: another file has the same size, and
    its sample is the same or was never taken;
-3. every other file without a digest, the earliest adopted first.
+3. every other file without a digest, the earliest adopted first;
+4. where none of those is due, one file whose sound is wanted (§6.4): music and
+   audiobooks first, then films, then every other.
 
 Files of different sizes are different files, and so are files of one size with
 different samples, so the second group is every library file that identical bytes
 can be found in.
 
-**A lease is what makes a report acceptable.** It names one file, one service and a
-moment it ends, two minutes ahead. The service extends its leases while it reads.
-A file under a lease that has not ended is given to no other.
+**A lease is what makes a part or a report acceptable.** It names one file, one kind
+of work, one service and a moment it ends, two minutes ahead. The service extends its
+leases while it reads and sends. Work under a lease that has not ended is given to no
+other.
 
 A service that stops, for whatever reason, stops extending, and what it held is
 given out again when its leases end. Nothing it was reading is recorded in part.
 
 ### 6.2 What is accepted
 
-Everything a service sends is untrusted input. A report names its work by its
-lease alone. It carries no path, no root and no identifier, so there is none to
+Everything a service sends is untrusted input. A part and a report name their work by
+its lease alone. They carry no path, no root and no identifier, so there is none to
 check.
 
-A report MUST be refused where its lease is not held by the service sending it: one
+Either MUST be refused where its lease is not held by the service sending it: one
 never given, one given since to another, or one already reported on.
 
 A digest is recorded only where all of these hold:
@@ -238,13 +271,38 @@ For a file without a digest, the report records the digest and the asset's first
 verification together (spec-03 §5.3). For a file with one, the two digests are
 compared, and the outcome is recorded as any verification's is (spec-03 §5.2).
 
-### 6.3 What is not recorded as a digest
+Sound is kept only where all of these hold:
+
+- the size and modification time reported are those recorded of the file;
+- the file at its location, as the deployment sees it, still has them when the report
+  arrives;
+- as many bytes arrived as were reported sent;
+- what arrived is that file's sound: for a file sent whole, its size and its sample
+  are the recorded ones; for streams copied out, their codecs are those of the
+  file's recorded audio streams, in the same order.
+
+### 6.3 What is not recorded
 
 A file not read is not damage, except where the disk itself failed. `unreadable`
 with `EIO` is recorded as an unreadable verification (spec-03 §5.2). Every other
 outcome, and a report that fails §6.2, is kept beside the file as why it has no
-digest, and the file is given out again after a day, or when a service serving its
-root next starts.
+digest or its sound has not arrived, and the work is given out again after a day, or
+when a service serving its root next starts.
+
+### 6.4 What is kept of sound
+
+The sound of a library file is wanted while an analysis of it is due (spec-04 §8.4),
+and of no other. A file's sound arrives in primary storage, where the analysing
+sidecar reads it, and is removed once no analysis of the file is due, whether each
+measured it or failed for good.
+
+What has arrived and is not yet removed is held to a limit, 20 GiB unless configured
+otherwise. No sound is given out while it is reached; the one file being sent when it
+is reached is still kept.
+
+What arrived under a lease is removed when the lease is reported on. Anything else
+among the arrivals that no lease or wanted sound accounts for is removed once an hour
+has passed since it was written.
 
 ---
 
@@ -253,7 +311,7 @@ root next starts.
 The settings page shows an Administrator each service that waits, with its code;
 each approved service, the folders it serves, whether it is connected, and how many
 files it is reading; a revoked service that still asks; and the files that could
-not be read, each with why.
+not be read or whose sound could not be sent, each with why.
 
 A service is connected where it was heard from within three minutes.
 
@@ -279,7 +337,8 @@ one, and is shown waiting.
 9. A file asked for is given first, then one that may be a copy, then any other.
 10. A file under a lease is given to no other service, and is given again once the
     lease ends.
-11. A report on a lease the service does not hold is refused and records nothing.
+11. A part or a report on a lease the service does not hold, or of another kind of
+    work, is refused and records nothing.
 12. A digest is refused where the size, the modification time or the sample is not
     the recorded one, or where the file changed since.
 13. A recorded digest and its verification are attributed to the System principal.
@@ -291,6 +350,15 @@ one, and is shown waiting.
     used.
 18. A storage service's key is accepted at no other path, and nothing else is
     accepted at its paths.
+19. Sound is given only once no digest is due, one file at a time, music and
+    audiobooks before films and films before the rest.
+20. No sound is given while what has arrived reaches its limit.
+21. Sound is kept only where the file is still the one recorded and what arrived is
+    all of what was sent and is that file's.
+22. A part sent again replaces what followed it; one past the end of what is held, or
+    beyond what the file could hold, is refused.
+23. Sound no analysis is due for is removed, and so is what no lease or wanted sound
+    accounts for.
 
 ---
 
@@ -300,6 +368,14 @@ An approved service is believed about the digest of a file it was given. One tha
 lies can make a sound file look damaged, or two files look alike. Neither changes a
 file: damage is a finding (spec-03 §5.4) and a likeness is a candidate a person
 decides (spec-03 §8.3).
+
+One that sends other sound than the file's, in the same codecs, has that file measured
+wrongly. The measurements are derived and are made again from the file (spec-04 §8.4).
+
+A program that parses media reads library files on the storage server. It is given one
+open file and an empty environment, and is built without network access, without
+decoders beyond those that identify a stream, and with only the containers it copies
+between.
 
 An approved service learns the paths, sizes and modification times of library
 files. It runs where those files are kept, and could read them there.
@@ -329,6 +405,7 @@ while they last. It reaches none already approved.
   Token Usage*.
 - **[RFC6762]** Cheshire, S., Krochmal, M., *Multicast DNS*.
 - **[RFC6763]** Cheshire, S., Krochmal, M., *DNS-Based Service Discovery*.
+- **[RFC9530]** Polli, R., Pardue, L., *Digest Fields*.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
 
 ### 10.2 Informative

@@ -171,7 +171,7 @@ defmodule PluteusWeb.SettingsLive do
             id="settings-reading-hours"
             class="mb-3 text-body-sm text-on-surface-muted"
           >
-            Analysed and checked
+            Checked
             <span class="tabular-nums text-on-surface-strong">{hours_said(@reading_hours)}</span>
           </p>
           <article
@@ -231,7 +231,7 @@ defmodule PluteusWeb.SettingsLive do
           />
           <div :if={@unread.count > 0} id="settings-unread" class="mt-4 text-body-sm">
             <h3 class="font-semibold text-on-surface-strong">
-              Not read <span class="tabular-nums">{@unread.count}</span>
+              Not read or copied <span class="tabular-nums">{@unread.count}</span>
             </h3>
             <ul class="mt-2 flex flex-col gap-1">
               <li
@@ -242,7 +242,7 @@ defmodule PluteusWeb.SettingsLive do
                 <bdi class="break-all font-mono text-data text-on-surface-strong">
                   {file_said(file.location)}
                 </bdi>
-                <span class="text-on-surface-muted">· {unread_said(file)}</span>
+                <span class="wrap-anywhere text-on-surface-muted">· {unread_said(file)}</span>
               </li>
             </ul>
             <p
@@ -487,7 +487,7 @@ defmodule PluteusWeb.SettingsLive do
       </dl>
       <div :if={@standing == :waiting} class="mt-3">
         <p class="mb-3 text-body-sm text-on-surface-muted">
-          Reads every file in its folders and records their digests.
+          Reads every file in its folders, records their digests and copies their sound here to be analysed.
         </p>
         <div class="flex flex-wrap gap-2">
           <.button
@@ -561,6 +561,8 @@ defmodule PluteusWeb.SettingsLive do
   defp unread_said(%{outcome: :missing}), do: "Missing"
   defp unread_said(%{outcome: :another_file}), do: "Another file"
   defp unread_said(%{outcome: :unreadable, error: error}), do: "Unreadable · #{error}"
+  defp unread_said(%{outcome: :another_sound}), do: "Sound · Doesn't match the file"
+  defp unread_said(%{outcome: :unsendable, error: error}), do: "Sound · Not copied · #{error}"
 
   attr :at, :string, required: true
   attr :pass, :string, required: true

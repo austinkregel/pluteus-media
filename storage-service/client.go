@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,7 +15,7 @@ import (
 )
 
 const (
-	protocol       = 1
+	protocol       = 2
 	requestTimeout = time.Minute
 	largestAnswer  = 4 << 20
 )
@@ -35,6 +37,7 @@ type work struct {
 	Path  string `json:"path"`
 	Size  int64  `json:"size"`
 	Mtime int64  `json:"mtime"`
+	Send  string `json:"send"`
 }
 
 type claims struct {
@@ -104,7 +107,7 @@ func (c *client) join(ctx context.Context, name, version string, roots []string)
 
 func (c *client) claim(ctx context.Context, roots []string) (claims, error) {
 	var answer claims
-	err := c.send(ctx, http.MethodPost, "/claims", map[string]any{"roots": roots}, &answer)
+	err := c.send(ctx, http.MethodPost, "/claims", map[string]any{"protocol": protocol, "roots": roots}, &answer)
 	return answer, err
 }
 
@@ -125,13 +128,25 @@ func (c *client) send(ctx context.Context, method, path string, body, answer any
 	if err != nil {
 		return err
 	}
+	return c.exchange(ctx, method, path, encoded, http.Header{"Content-Type": {"application/json"}}, answer)
+}
 
-	request, err := http.NewRequestWithContext(ctx, method, c.address+"/storage-service"+path, bytes.NewReader(encoded))
+func (c *client) part(ctx context.Context, lease string, at int64, part []byte) error {
+	sum := sha256.Sum256(part)
+	var answer recorded
+	return c.exchange(ctx, http.MethodPut, fmt.Sprintf("/leases/%s/parts/%d", url.PathEscape(lease), at), part, http.Header{
+		"Content-Type":   {"application/octet-stream"},
+		"Content-Digest": {"sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"},
+	}, &answer)
+}
+
+func (c *client) exchange(ctx context.Context, method, path string, body []byte, headers http.Header, answer any) error {
+	request, err := http.NewRequestWithContext(ctx, method, c.address+"/storage-service"+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
+	request.Header = headers
 	request.Header.Set("Authorization", "Bearer "+c.key)
-	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
 	response, err := c.http.Do(request)

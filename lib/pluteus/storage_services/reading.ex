@@ -1,17 +1,21 @@
 defmodule Pluteus.StorageServices.Reading do
-  @moduledoc "One library file asked for, leased to a storage service, or not read by one."
+  @moduledoc "One kind of work on a library file: wanted, leased to a storage service, arrived, or not done by one."
 
   use Ecto.Schema
 
   alias Pluteus.Catalog.Asset
   alias Pluteus.StorageServices.Service
 
-  @outcomes ~w(changed missing unreadable another_file)a
+  @kinds ~w(digest audio)a
+  @outcomes ~w(changed missing unreadable another_file unsendable another_sound)a
+
+  @type kind :: :digest | :audio
 
   @primary_key false
   @foreign_key_type UUIDv7
   schema "storage_readings" do
     belongs_to :asset, Asset, primary_key: true, type: UUIDv7
+    field :kind, Ecto.Enum, values: @kinds, primary_key: true
     belongs_to :service, Service, type: UUIDv7
 
     field :asked_at, :utc_datetime_usec
@@ -20,6 +24,8 @@ defmodule Pluteus.StorageServices.Reading do
     field :outcome, Ecto.Enum, values: @outcomes
     field :error, :string
     field :finished_at, :utc_datetime_usec
+    field :arrived_at, :utc_datetime_usec
+    field :sent, :integer
 
     timestamps(type: :utc_datetime_usec)
   end

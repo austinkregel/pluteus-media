@@ -377,8 +377,8 @@ A file whose digest equals another acquisition's is a new acquisition and a
 candidate for spec-03 §8, as in §4.4, once it has a digest. Placement,
 normalization and analysis then proceed as they do for a file taken from the
 inbox, except that placement records a step 1 that read the whole file as the
-asset's first verification, and that analysis waits for the reading hours
-(spec-03 §5.2, §5.3).
+asset's first verification (spec-03 §5.3), and that analysis waits for the file's
+sound (§8.1).
 
 ### 4.9 What the tools maintaining a root change
 
@@ -1104,6 +1104,11 @@ earliest placed digital item until a member names another. The asset read is
 recorded in the derivation's parameters, and naming a different source makes the
 manifestation due for analysis again.
 
+**A master in a library root is analysed from its sound, which a storage service
+sends (spec-11 §5.4), and is never read there by the deployment.** Its analysis is
+queued once the sound has arrived, at any hour, and waits while no storage service
+serves its root. The asset recorded as read is the master.
+
 A derived annotation targets its input or an address on it. Two manifestations
 of one expression — a remaster, a second scan — differ in timing and in pixels,
 and a measurement of one is not a measurement of the other. spec-02 §3.3's
@@ -1159,9 +1164,9 @@ Every tool, whatever it runs on, meets the same contract.
 The deployment asks each tool for its description on a schedule. A version it
 has not recorded makes every manifestation analysed at an earlier version due
 for re-analysis — spec-02 §4.2's query — before anything has been analysed at the
-new version. Re-analysis reads the normalized master again and never re-acquires
-anything. The earlier results stand, superseded, until the household deletes them
-(spec-02 §5.2).
+new version. Re-analysis reads the normalized master again, or its sound sent again
+(§8.1), and never re-acquires anything. The earlier results stand, superseded, until
+the household deletes them (spec-02 §5.2).
 
 ---
 

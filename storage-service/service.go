@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -21,6 +22,8 @@ type service struct {
 	name    string
 	version string
 	library string
+	scratch string
+	ffmpeg  string
 	pluteus *client
 	pauses  pauses
 }
@@ -113,7 +116,7 @@ func (s *service) do(ctx context.Context, given claims) error {
 	held := newLeases()
 	readings := make([]context.Context, len(given.Work))
 	for i, one := range given.Work {
-		if one.Kind != "digest" {
+		if one.Kind != "digest" && one.Kind != "audio" {
 			return fmt.Errorf("%s gave work of an unknown kind %q", s.pluteus.address, one.Kind)
 		}
 		readings[i] = held.take(ctx, one.Lease)
@@ -143,13 +146,16 @@ func (s *service) read(ctx, reading context.Context, one work) error {
 	}
 	defer folder.Close()
 
-	said, err := digest(reading, folder, one.Path, one.Size, one.Mtime)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
+	said, err := s.found(ctx, reading, folder, one)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if reading.Err() != nil || errors.Is(err, errLeaseLost) {
 		log.Printf("Given up, its lease is lost: %s", at)
 		return nil
+	}
+	if err != nil {
+		return err
 	}
 
 	answer, err := s.deliver(ctx, one.Lease, said)
@@ -158,6 +164,13 @@ func (s *service) read(ctx, reading context.Context, one work) error {
 	}
 	logged(at, said, answer, one.Size, time.Since(started))
 	return nil
+}
+
+func (s *service) found(ctx, reading context.Context, folder *os.Root, one work) (report, error) {
+	if one.Kind == "audio" {
+		return s.sound(ctx, reading, folder, one)
+	}
+	return digest(reading, folder, one.Path, one.Size, one.Mtime)
 }
 
 func (s *service) deliver(ctx context.Context, lease string, said report) (recorded, error) {
@@ -219,6 +232,9 @@ func logged(at string, said report, answer recorded, size int64, took time.Durat
 	what := said.Outcome
 	if said.Error != "" {
 		what += " " + said.Error
+	}
+	if said.Sent > 0 {
+		what += fmt.Sprintf(" %d bytes", said.Sent)
 	}
 	if !answer.Recorded {
 		what += ", not recorded: " + answer.Because
