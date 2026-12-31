@@ -211,7 +211,7 @@ together.
 
     services:
       pluteus-storage:
-        image: austinkregel/pluteus-media-storage:0.3.7
+        image: austinkregel/pluteus-media-storage:0.3.9
         restart: unless-stopped
         read_only: true
         cap_drop: [ALL]
@@ -240,13 +240,18 @@ shows the same code, under Storage services in Settings. The secret in `/state` 
 what was approved: a new volume, or another `PLUTEUS_URL`, is a new request. `/state`
 also holds the sound of one file while it is sent, a few GB for the longest films.
 
+While the app cannot be reached, or a proxy in front of it has no route to it, the
+service logs that and asks again every 15 seconds. An error it cannot wait out stops
+it, and `restart` starts it again. Settings then shows when it last stopped and why. A
+service that is killed, for want of memory or with its machine, leaves no reason.
+
 Discovery takes multicast, which does not leave a container's bridge network. Both
 sides use the host's network for it: the service with `network_mode: host` and no
 `PLUTEUS_URL`, and an announcer on the app's machine:
 
     services:
       pluteus-announce:
-        image: austinkregel/pluteus-media-storage:0.3.7
+        image: austinkregel/pluteus-media-storage:0.3.9
         restart: unless-stopped
         network_mode: host
         command: ["announce", "https://pluteus.example.org"]
