@@ -27,7 +27,7 @@ defmodule PluteusWeb.Operations.Job do
 
   @idle %{running: 0, waiting: 0, failed: 0, last_failure: nil}
 
-  @read_at_hours %{"Analysis" => "Analysed", "Verification" => "Checked"}
+  @read_at_hours %{"Verification" => "Checked"}
 
   @ruled "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
 
