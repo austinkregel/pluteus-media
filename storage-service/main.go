@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 const (
@@ -34,7 +35,8 @@ func main() {
 
 func run(ctx context.Context, arguments []string) error {
 	if len(arguments) == 0 {
-		return serve(ctx)
+		err := serve(ctx)
+		return keepingItsStop(state, time.Now(), err)
 	}
 	if arguments[0] == "announce" {
 		return announceWith(ctx, arguments[1:])
@@ -48,6 +50,10 @@ func serve(ctx context.Context) error {
 	}
 
 	secret, err := secretIn(state)
+	if err != nil {
+		return err
+	}
+	stopped, err := lastStop(state)
 	if err != nil {
 		return err
 	}
@@ -75,7 +81,7 @@ func serve(ctx context.Context) error {
 
 	one := &service{
 		name: name, version: version, library: library, scratch: scratch, ffmpeg: ffmpeg,
-		pluteus: newClient(address, secret), pauses: usualPauses,
+		stopped: stopped, pluteus: newClient(address, secret), pauses: usualPauses,
 	}
 	return one.run(ctx)
 }
