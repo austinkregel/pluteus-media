@@ -1050,7 +1050,7 @@ defmodule PluteusWeb.Operations.Overview do
           Code <span class="font-mono text-data text-on-surface-strong">{@service.code}</span>
         </p>
         <p :if={@standing == :waiting} class="text-on-surface-muted">
-          Reads every file in its folders and records their digests.
+          Reads every file in its folders, records their digests and copies their sound here to be analysed.
         </p>
       </div>
       <div :if={@standing == :waiting} class="flex flex-wrap gap-2">
@@ -1118,7 +1118,7 @@ defmodule PluteusWeb.Operations.Overview do
 
   defp unread(assigns) do
     ~H"""
-    <.card id="settings-unread" title="Not read" said={Figures.count(@unread.count)}>
+    <.card id="settings-unread" title="Not read or copied" said={Figures.count(@unread.count)}>
       <ul class="text-body-sm">
         <li
           :for={file <- @unread.latest}
@@ -1128,7 +1128,7 @@ defmodule PluteusWeb.Operations.Overview do
           <bdi class="min-w-0 break-all font-mono text-data text-on-surface-strong">
             {file_said(file.location)}
           </bdi>
-          <span class="text-on-surface-muted">{unread_said(file)}</span>
+          <span class="min-w-0 wrap-anywhere text-on-surface-muted">{unread_said(file)}</span>
         </li>
       </ul>
       <.shown
@@ -1151,6 +1151,8 @@ defmodule PluteusWeb.Operations.Overview do
   defp unread_said(%{outcome: :missing}), do: "Missing"
   defp unread_said(%{outcome: :another_file}), do: "Another file"
   defp unread_said(%{outcome: :unreadable, error: error}), do: "Unreadable · #{error}"
+  defp unread_said(%{outcome: :another_sound}), do: "Sound · Doesn't match the file"
+  defp unread_said(%{outcome: :unsendable, error: error}), do: "Sound · Not copied · #{error}"
 
   attr :places, :map, required: true
   attr :roots, :list, required: true
@@ -1180,7 +1182,7 @@ defmodule PluteusWeb.Operations.Overview do
           </.pair>
         </dl>
         <dl class={[pairs(), "grid-cols-[8.5rem_minmax(0,1fr)] lg:grid-cols-[9.5rem_minmax(0,1fr)]"]}>
-          <.pair label="Analysed and checked" id="settings-reading-hours">
+          <.pair label="Checked" id="settings-reading-hours">
             {Clock.hours(@reading_hours)}
           </.pair>
           <.pair label="Corruption checks" id="settings-corruption-checks">
