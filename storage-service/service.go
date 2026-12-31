@@ -24,6 +24,7 @@ type service struct {
 	library string
 	scratch string
 	ffmpeg  string
+	stopped *stop
 	pluteus *client
 	pauses  pauses
 }
@@ -50,7 +51,7 @@ func (s *service) approved(ctx context.Context) error {
 			return err
 		}
 
-		answer, err := s.pluteus.join(ctx, s.name, s.version, roots)
+		answer, err := s.pluteus.join(ctx, s.name, s.version, roots, s.stopped)
 		pause, err := s.pauseAfter(ctx, err)
 		if err != nil {
 			return err
