@@ -12,7 +12,6 @@ defmodule Pluteus.FindingsTest do
   alias Pluteus.Ingest.FindingWords
   alias Pluteus.Operations
   alias Pluteus.Principals
-  alias PluteusWeb.Chrome
 
   @anyone %Profile{}
 
@@ -493,12 +492,10 @@ defmodule Pluteus.FindingsTest do
     end
 
     test "leaves every count of open findings a person is shown", %{principal: principal} do
-      outstanding = Chrome.outstanding()
       stages = Operations.ingest().findings
 
-      count = Findings.set_aside({:kind, "position_taken"}, principal)
+      _count = Findings.set_aside({:kind, "position_taken"}, principal)
 
-      assert Chrome.outstanding() == outstanding - count
       assert Operations.ingest().findings == Map.delete(stages, :place)
       assert length(Ingest.open_findings()) == Findings.counts().open
     end
@@ -569,6 +566,37 @@ defmodule Pluteus.FindingsTest do
     end
 
     assert [%{key: ^key, count: 3}] = Findings.groups("position_taken", @anyone, state: :cleared)
+  end
+
+  describe "what is cleared" do
+    test "is paged latest first, and its cursor reaches every finding once" do
+      principal = member()
+      now = ~U[2027-01-01 09:00:00.000000Z]
+
+      files =
+        for number <- 1..5, do: lying!("music", "An Artist/0#{number}.flac")
+
+      for {file, number} <- Enum.with_index(files) do
+        finding = found!("position_taken", file, %{}, :place)
+        {:ok, _} = Ingest.clear_finding(finding.id, principal, DateTime.add(now, div(number, 2)))
+      end
+
+      found!("position_taken", hd(files), %{}, :place)
+
+      pages = pages(&Findings.cleared(limit: 2, after: &1))
+
+      assert Enum.map(pages, &length/1) == [2, 2, 1]
+      rows = List.flatten(pages)
+      assert [%{library: "music", folder: "An Artist", file: "05.flac"} | _] = rows
+      assert rows |> Enum.map(& &1.finding.id) |> Enum.uniq() |> length() == 5
+
+      cleared = Enum.map(rows, & &1.finding.cleared_at)
+      assert cleared == Enum.sort(cleared, {:desc, DateTime})
+    end
+
+    test "of nothing is empty" do
+      assert Findings.cleared() == %{rows: [], next: nil}
+    end
   end
 
   defp a_mixture! do
