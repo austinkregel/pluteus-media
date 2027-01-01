@@ -88,16 +88,14 @@ defmodule PluteusWeb.Browser.FindingRecordingsTest do
     Browser.press(browser, "#{context.row}-set-aside")
 
     Browser.await(browser, ~s|return !document.querySelector("#{context.row}")|)
-    Browser.await_element(browser, "#recordings-notice")
+    Browser.await_element(browser, "#last-decided")
 
     assert Browser.evaluate(
              browser,
              ~s|return document.querySelector("#shell-announcement").textContent.trim()|
            ) == "1 set aside"
 
-    {tag, id} = Browser.focused(browser)
-    refute tag == "body", "focus fell to the document after the recording was set aside"
-    refute id == ""
+    assert Browser.focused(browser) == {"div", "last-decided"}
   end
 
   test "§17.7 opening a folder keeps focus on what opened it", context do
