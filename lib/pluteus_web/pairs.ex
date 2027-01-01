@@ -42,6 +42,7 @@ defmodule PluteusWeb.Pairs do
           id: Ecto.UUID.t(),
           work_id: Ecto.UUID.t() | nil,
           own_work_id: Ecto.UUID.t() | nil,
+          manifestation_id: Ecto.UUID.t(),
           name: String.t(),
           label: String.t(),
           at: String.t(),
@@ -252,6 +253,7 @@ defmodule PluteusWeb.Pairs do
       id: id,
       work_id: work_id,
       own_work_id: own_work_id,
+      manifestation_id: manifestation,
       name: name,
       label: label,
       at: at,
@@ -357,8 +359,7 @@ defmodule PluteusWeb.Pairs do
   defp happened(%Candidate{decision: level}, _halves, words) when level in @levels,
     do: "One #{Map.fetch!(words.nouns, Map.fetch!(@level_nouns, level))} now"
 
-  defp happened(%Candidate{decision: :distinct, signal: :matching}, _halves, _words),
-    do: "Decided not the same"
+  defp happened(%Candidate{decision: :distinct}, _halves, _words), do: "Decided not the same"
 
   defp described(level, plan, kept, other, words) do
     said = Surfaces.sameness_said()
