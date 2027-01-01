@@ -149,8 +149,7 @@ defmodule Pluteus.Operations do
       |> Repo.all()
 
     findings =
-      from(f in Finding,
-        where: is_nil(f.cleared_at),
+      from(f in Finding.in_state(Finding, :open),
         group_by: f.stage,
         select: {f.stage, count(f.id)}
       )
