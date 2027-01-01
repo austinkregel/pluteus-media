@@ -4,6 +4,7 @@ defmodule Pluteus.Ingest.Finding do
   use Ecto.Schema
 
   import Ecto.Changeset
+  import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Ingest.FindingWords
 
@@ -28,11 +29,28 @@ defmodule Pluteus.Ingest.Finding do
     field :recorded_at, :utc_datetime_usec
     field :cleared_at, :utc_datetime_usec
     field :cleared_by, UUIDv7
+    field :set_aside_at, :utc_datetime_usec
+    field :set_aside_by, UUIDv7
+    field :reopened_at, :utc_datetime_usec
+    field :reopened_by, UUIDv7
 
     timestamps(type: :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}
+
+  @typedoc "Whether a finding is outstanding, accepted as it is, or asked to be tried again."
+  @type state :: :open | :set_aside | :cleared
+
+  @doc "The findings of a query that are in a state."
+  @spec in_state(Ecto.Queryable.t(), state()) :: Ecto.Query.t()
+  def in_state(findings, :open),
+    do: from(f in findings, where: is_nil(f.cleared_at) and is_nil(f.set_aside_at))
+
+  def in_state(findings, :set_aside),
+    do: from(f in findings, where: is_nil(f.cleared_at) and not is_nil(f.set_aside_at))
+
+  def in_state(findings, :cleared), do: from(f in findings, where: not is_nil(f.cleared_at))
 
   def changeset(finding, attrs) do
     finding
