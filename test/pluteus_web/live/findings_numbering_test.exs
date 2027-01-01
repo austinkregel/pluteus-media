@@ -1,5 +1,5 @@
 defmodule PluteusWeb.FindingsNumberingTest do
-  @moduledoc "Episodes numbered only by their file names, offered on the findings surface."
+  @moduledoc "Episodes numbered only by their file names, offered on the page of their kind."
 
   use PluteusWeb.ConnCase, async: true
 
@@ -14,7 +14,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
 
   @t0 ~U[2026-12-15 12:00:00.000000Z]
 
-  @card "#group-place-numbered_only_by_file_name"
+  @kind "/findings/kinds/numbered_only_by_file_name"
 
   setup %{conn: conn} do
     _system = Principals.system!()
@@ -63,34 +63,28 @@ defmodule PluteusWeb.FindingsNumberingTest do
     position
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 the card says what the file name gives, and offers to number them",
-       %{
-         conn: conn,
-         first: first
-       } do
-    {:ok, live, _html} = live(conn, ~p"/findings")
+  defp number!(conn, acquisition) do
+    {:ok, live, _html} = live(conn, "#{@kind}?finding=#{offer(acquisition).id}")
+    live |> element("#finding-number", "Number it") |> render_click()
+    render_async(live)
+    live
+  end
 
-    assert has_element?(live, "#{@card} h3", "Unplaced episode")
+  test "spec-04 §6.3 spec-10 §16.1 the page says what each file name gives, and offers to number them",
+       %{conn: conn, first: first, next: next} do
+    {:ok, live, _html} = live(conn, @kind)
 
-    assert has_element?(
-             live,
-             "#number-group-place-numbered_only_by_file_name",
-             "Number all 3 from their file names"
-           )
-
-    assert has_element?(live, "#number-#{offer(first).id}", "Number it")
-    assert render(live) =~ "Season 3, episode 7"
+    assert has_element?(live, "#findings-kind-title", "Unplaced episode")
+    assert has_element?(live, "#kind-group", "Pinwheel")
+    assert has_element?(live, "#kind-number", "Number 3 episodes")
+    assert has_element?(live, "#finding-#{offer(first).id}", "Season 3, episode 7")
+    assert has_element?(live, "#finding-#{offer(next).id}", "Season 3, episode 8")
   end
 
   test "spec-04 §6.3 spec-10 §16.1 Number it puts the episode at its place and clears the offer as the person's",
-       %{
-         conn: conn,
-         first: first
-       } do
+       %{conn: conn, first: first} do
     finding = offer(first)
-
-    {:ok, live, _html} = live(conn, ~p"/findings")
-    live |> element("#number-#{finding.id}") |> render_click()
+    live = number!(conn, first)
 
     assert position(first) == 3007
 
@@ -98,18 +92,15 @@ defmodule PluteusWeb.FindingsNumberingTest do
     refute cleared_by in [nil, Principals.system!().id]
 
     assert has_element?(live, "#findings-decided", "· season 3, episode 7")
-    assert has_element?(live, "#findings-decided-open", "Open the episode")
+    assert has_element?(live, "#findings-decided-open[href^='/works/']", "Open the episode")
+    assert has_element?(live, "#finding-state", "Cleared")
+    refute has_element?(live, "#finding-number")
   end
 
   test "spec-04 §6.3 spec-10 §16.1 Number it on a place another episode holds says so where it can be seen",
-       %{
-         conn: conn,
-         first: first,
-         copy: copy
-       } do
-    {:ok, live, _html} = live(conn, ~p"/findings")
-    live |> element("#number-#{offer(first).id}") |> render_click()
-    live |> element("#number-#{offer(copy).id}") |> render_click()
+       %{conn: conn, first: first, copy: copy} do
+    number!(conn, first)
+    live = number!(conn, copy)
 
     assert position(copy) == nil
     assert offer(copy).cleared_at == nil
@@ -121,15 +112,12 @@ defmodule PluteusWeb.FindingsNumberingTest do
            )
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 Number all numbers each it can and says which it left", %{
-    conn: conn,
-    first: first,
-    copy: copy,
-    next: next
-  } do
-    {:ok, live, _html} = live(conn, ~p"/findings")
+  test "spec-04 §6.3 spec-10 §16.1 numbering them all numbers each it can and says which it left",
+       %{conn: conn, first: first, copy: copy, next: next} do
+    {:ok, live, _html} = live(conn, @kind)
 
-    live |> element("#number-group-place-numbered_only_by_file_name") |> render_click()
+    live |> element("#kind-number") |> render_click()
+    render_async(live)
 
     assert position(next) == 3008
     assert Enum.sort([position(first), position(copy)]) == [3007, nil]
@@ -140,20 +128,35 @@ defmodule PluteusWeb.FindingsNumberingTest do
              "2 episodes numbered · 1 not numbered · place taken by another episode"
            )
 
-    assert has_element?(live, @card, "Unplaced episode")
-    assert has_element?(live, @card, "Season 3, episode 7")
+    assert has_element?(live, "#kind-number", "Number 1 episode")
+    assert has_element?(live, "#kind-files", "Season 3, episode 7")
   end
 
-  test "spec-04 §6.3 spec-10 §16.1 Clear leaves the episode without a place", %{
+  test "spec-04 §6.3 spec-10 §16.1 one unticked is not numbered", %{
     conn: conn,
-    first: first
+    first: first,
+    copy: copy,
+    next: next
   } do
+    {:ok, live, _html} = live(conn, @kind)
+    chosen = for file <- [first, next], do: offer(file).id
+
+    live |> form("#kind-choose", %{"chosen" => chosen}) |> render_change()
+    live |> element("#kind-number", "Number 2 episodes") |> render_click()
+    render_async(live)
+
+    assert {position(first), position(copy), position(next)} == {3007, nil, 3008}
+  end
+
+  test "spec-04 §6.3 spec-10 §16.1 setting one aside leaves the episode without a place",
+       %{conn: conn, first: first} do
     finding = offer(first)
 
-    {:ok, live, _html} = live(conn, ~p"/findings")
-    live |> element("#clear-#{finding.id}") |> render_click()
+    {:ok, live, _html} = live(conn, "#{@kind}?finding=#{finding.id}")
+    live |> element("#finding-set_aside") |> render_click()
 
     assert position(first) == nil
-    assert Repo.get!(Finding, finding.id).cleared_at
+    assert %{set_aside_by: by, cleared_at: nil} = Repo.get!(Finding, finding.id)
+    refute by in [nil, Principals.system!().id]
   end
 end
