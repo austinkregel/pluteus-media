@@ -47,6 +47,10 @@ defmodule Pluteus.Ingest.Acquisition do
 
     field :category, :string
 
+    field :said_kind, :string
+    field :said_by, UUIDv7
+    field :said_at, :utc_datetime_usec
+
     field :examined_among, :string
 
     field :decoded_ms, :integer
@@ -83,10 +87,14 @@ defmodule Pluteus.Ingest.Acquisition do
       :sample,
       :digest,
       :digest_algorithm,
-      :mtime
+      :mtime,
+      :said_kind,
+      :said_by,
+      :said_at
     ])
     |> validate_required([:id, :root, :inbox_path, :location, :size, :sample, :mtime])
     |> check_constraint(:digest, name: :measured_once_stored)
+    |> check_constraint(:said_kind, name: :a_said_kind_is_attributed)
     |> put_change(:state, :stored)
     |> put_change(:inbox_directory, directory(attrs[:inbox_path]))
     |> unique_constraint(:inbox_path, name: :acquisitions_one_in_progress_per_path_index)
@@ -132,13 +140,23 @@ defmodule Pluteus.Ingest.Acquisition do
       :media_class,
       :companion_kind,
       :container_tags,
-      :category
+      :category,
+      :said_kind,
+      :said_by,
+      :said_at
     ])
     |> validate_required([:format, :essence, :media_class, :container_tags, :category])
     |> put_change(:state, :identified)
     |> check_constraint(:state, name: :identified_before_placed)
     |> check_constraint(:media_class, name: :a_companion_names_its_kind)
+    |> check_constraint(:said_kind, name: :a_said_kind_is_attributed)
   end
+
+  @doc "What a person said an acquisition not yet identified is."
+  @spec said_changeset(t(), String.t(), Ecto.UUID.t(), DateTime.t()) :: Ecto.Changeset.t()
+  def said_changeset(%__MODULE__{state: state} = acquisition, kind, principal_id, now)
+      when state in [:recorded, :stored],
+      do: change(acquisition, said_kind: kind, said_by: principal_id, said_at: now)
 
   def placed_changeset(acquisition, digital_item_id) do
     acquisition
