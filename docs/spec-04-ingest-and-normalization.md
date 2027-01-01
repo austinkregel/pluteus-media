@@ -647,8 +647,9 @@ its tags are at its start, so a probe reads them and answers with the length the
 whole recording has, and the sound stops after fourteen seconds. Only decoding it
 to its end shows that.
 
-Each recording is played through once: its first audio stream is decoded to its
-end, and the length that came out is recorded on its acquisition record. One that
+Each recording is played through once, and again when a person clears what playing
+it found (§9): its first audio stream is decoded to its end, and the length that
+came out is recorded on its acquisition record. One that
 plays for more than a second less than its file states is recorded as a finding
 (§9) against that record, carrying both lengths, what the decoder complained of and
 what the file's bytes show. The stage reads the file and changes nothing: the
