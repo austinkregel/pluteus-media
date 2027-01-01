@@ -9,9 +9,12 @@ defmodule PluteusWeb.Chrome do
   alias Pluteus.Browse.Entries
   alias Pluteus.Browse.Query
   alias Pluteus.Catalog.Profile
-  alias Pluteus.Dedup
-  alias Pluteus.Ingest
+  alias Pluteus.Dedup.Sets
   alias Pluteus.Surfaces.Registry, as: Surfaces
+  alias PluteusWeb.Performance.Figures
+
+  @typedoc "How many files are damaged, and how many copies and pairs wait for a decision."
+  @type outstanding :: %{damaged: non_neg_integer(), to_decide: non_neg_integer()}
 
   @none Entries.none()
 
@@ -94,7 +97,7 @@ defmodule PluteusWeb.Chrome do
   attr :library, :list, required: true, doc: "the kinds held, from `library/0`"
   attr :continuing, :integer, required: true, doc: "how many are left off, from `continuing/2`"
   attr :contexts, :map, required: true, doc: "the intent each stored modifier carries"
-  attr :findings, :integer, required: true, doc: "how many findings are uncleared"
+  attr :findings, :map, required: true, doc: "what `outstanding/0` counts"
   attr :mode, :string, default: nil, doc: "the current mode, where a surface is one"
   attr :announcement, :string, default: "", doc: "what the live region currently says"
 
@@ -183,7 +186,7 @@ defmodule PluteusWeb.Chrome do
   attr :query, :any, default: nil
   attr :labels, :map, default: %{}
   attr :contexts, :map, required: true
-  attr :findings, :integer, required: true
+  attr :findings, :map, required: true
   attr :page, :string, default: nil
 
   defp rail(assigns) do
@@ -843,15 +846,28 @@ defmodule PluteusWeb.Chrome do
     """
   end
 
-  @doc "The count of uncleared findings, undecided pairs and damaged files."
-  @spec outstanding() :: non_neg_integer()
-  def outstanding,
-    do: Ingest.open_finding_count() + Dedup.undecided_count() + length(Assets.findings())
+  @doc "How many files are damaged, and how many copies and pairs wait for a decision."
+  @spec outstanding() :: outstanding()
+  def outstanding, do: %{damaged: Assets.damaged_count(), to_decide: Sets.waiting_count()}
 
-  attr :findings, :integer, required: true
+  defp foremost(%{damaged: damaged}) when damaged > 0,
+    do: {:error, "#{Figures.count(damaged)} damaged"}
+
+  defp foremost(%{to_decide: to_decide}) when to_decide > 0,
+    do: {:warning, "#{Figures.count(to_decide)} to decide"}
+
+  defp foremost(%{}), do: {nil, "Nothing to decide"}
+
+  defp dot(:error), do: "bg-status-error forced-color-adjust-none"
+  defp dot(:warning), do: "bg-status-warning forced-color-adjust-none"
+
+  attr :findings, :map, required: true
   attr :current, :boolean, default: false
 
   defp findings_link(assigns) do
+    {status, said} = foremost(assigns.findings)
+    assigns = assign(assigns, status: status, said: said)
+
     ~H"""
     <.link
       id="rail-findings"
@@ -861,13 +877,25 @@ defmodule PluteusWeb.Chrome do
     >
       <.outline name="findings" />
       <span class="grow rail-collapsed:sr-only">Findings</span>
-      <.deciding id="rail-findings-count" findings={@findings} />
       <span
-        :if={@findings > 0}
+        id="rail-findings-count"
+        class={[
+          "inline-flex items-center gap-[0.375rem] whitespace-nowrap text-caption leading-[1rem]",
+          "rail-collapsed:sr-only",
+          worded(@status)
+        ]}
+      >
+        <span :if={@status} aria-hidden="true" class={["size-[0.375rem] rounded-full", dot(@status)]}>
+        </span>
+        {@said}
+      </span>
+      <span
+        :if={@status}
         aria-hidden="true"
         class={[
           "absolute end-[0.625rem] top-[0.625rem] hidden size-[0.375rem] rounded-full",
-          "bg-status-warning forced-color-adjust-none rail-collapsed:block"
+          "rail-collapsed:block",
+          dot(@status)
         ]}
       >
       </span>
@@ -875,46 +903,20 @@ defmodule PluteusWeb.Chrome do
     """
   end
 
-  attr :id, :string, required: true
-  attr :findings, :integer, required: true
-
-  defp deciding(%{findings: 0} = assigns) do
-    ~H"""
-    <span
-      id={@id}
-      class="whitespace-nowrap text-caption leading-[1rem] text-on-surface-muted rail-collapsed:sr-only"
-    >
-      Nothing to decide
-    </span>
-    """
-  end
-
-  defp deciding(assigns) do
-    ~H"""
-    <span
-      id={@id}
-      class={[
-        "inline-flex items-center gap-[0.375rem] whitespace-nowrap text-caption leading-[1rem]",
-        "text-on-wash-warning rail-collapsed:sr-only"
-      ]}
-    >
-      <span
-        aria-hidden="true"
-        class="size-[0.375rem] rounded-full bg-status-warning forced-color-adjust-none"
-      >
-      </span>
-      {@findings} to decide
-    </span>
-    """
-  end
+  defp worded(:error), do: "text-on-wash-error"
+  defp worded(:warning), do: "text-on-wash-warning"
+  defp worded(nil), do: "text-on-surface-muted"
 
   attr :identity, :map, required: true
   attr :contexts, :map, required: true
-  attr :findings, :integer, required: true
+  attr :findings, :map, required: true
   attr :query, :any, default: nil
   attr :page, :string, default: nil
 
   defp top_bar(assigns) do
+    {status, said} = foremost(assigns.findings)
+    assigns = assign(assigns, status: status, said: said)
+
     ~H"""
     <div class={[
       "md:hidden flex items-center gap-[0.25rem] ps-[1rem] pe-[0.5rem]",
@@ -944,17 +946,14 @@ defmodule PluteusWeb.Chrome do
         id="top-bar-findings"
         navigate={~p"/findings"}
         aria-current={@page == "findings" && "page"}
-        aria-label={findings_said(@findings)}
+        aria-label={"Findings · #{@said}"}
         class="relative flex size-[3rem] shrink-0 items-center justify-center rounded-md text-on-surface-muted"
       >
         <.outline name="findings" />
         <span
-          :if={@findings > 0}
+          :if={@status}
           aria-hidden="true"
-          class={[
-            "absolute end-[0.75rem] top-[0.75rem] size-[0.375rem] rounded-full",
-            "bg-status-warning forced-color-adjust-none"
-          ]}
+          class={["absolute end-[0.75rem] top-[0.75rem] size-[0.375rem] rounded-full", dot(@status)]}
         >
         </span>
       </.link>
@@ -962,9 +961,6 @@ defmodule PluteusWeb.Chrome do
     </div>
     """
   end
-
-  defp findings_said(0), do: "Findings · Nothing to decide"
-  defp findings_said(findings), do: "Findings · #{findings} to decide"
 
   attr :mode, :string, default: nil
 
