@@ -10,6 +10,7 @@ defmodule Pluteus.RegistriesTest do
   alias Pluteus.Preferences
   alias Pluteus.Presentation
   alias Pluteus.Representation
+  alias Pluteus.Representation.ComposedName
   alias Pluteus.Surfaces.Registry, as: Surfaces
   alias Pluteus.Television.Registry, as: Television
 
@@ -50,6 +51,30 @@ defmodule Pluteus.RegistriesTest do
 
     test "the key frame position is populated" do
       assert Presentation.Registry.key_frame()["proportion"] > 0
+    end
+  end
+
+  describe "the kinds a person can say a file is" do
+    test "spec-04 §6.3 every class evidence can leave undecided has some, and no other has" do
+      for class <- Ingest.vocabularies().classes, class != :companion do
+        sayable? = Ingest.said_kinds(class) != []
+        undecided? = Ingest.category_from_class(class) == nil
+
+        assert sayable? == undecided?,
+               "#{class} files have #{inspect(Ingest.said_kinds(class))}"
+      end
+
+      assert Ingest.said_kinds(:companion) == []
+    end
+
+    test "spec-04 §6.3 each is a companion's kind or a category placement can record, with a name" do
+      for class <- Ingest.vocabularies().classes, kind <- Ingest.said_kinds(class) do
+        category =
+          if kind in Ingest.companion_kinds(), do: Ingest.companion_category(kind), else: kind
+
+        assert category in Ingest.recordable_categories()
+        assert is_binary(ComposedName.category_noun(category))
+      end
     end
   end
 
