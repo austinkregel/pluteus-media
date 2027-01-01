@@ -202,6 +202,7 @@ defmodule PluteusWeb.Router do
     get "/platform-events", PlatformEventController, :index
 
     get "/findings/:id", FindingController, :show
+    get "/findings/:id/picture", FindingController, :picture
     post "/findings/:id/clearing", WriteController, :clear_finding
 
     get "/devices", DeviceController, :index
