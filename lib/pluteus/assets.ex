@@ -250,27 +250,52 @@ defmodule Pluteus.Assets do
             outcome: :mismatched | :unreadable,
             occurred_at: DateTime.t(),
             reason: String.t() | nil,
+            verified_at: DateTime.t() | nil,
             location: String.t(),
             digital_item_id: Ecto.UUID.t()
           }
         ]
   def findings do
-    from(v in Verification,
+    Repo.all(
+      from [v, a] in damaged(),
+        order_by: [desc: v.occurred_at, asc: v.asset_id],
+        select: %{
+          asset_id: v.asset_id,
+          outcome: v.outcome,
+          occurred_at: v.occurred_at,
+          reason: v.reason,
+          verified_at: a.verified_at,
+          location: a.location,
+          digital_item_id: a.digital_item_id
+        }
+    )
+  end
+
+  @doc "How many assets' most recent check found a mismatch or bytes that could not be read."
+  @spec damaged_count() :: non_neg_integer()
+  def damaged_count, do: Repo.aggregate(damaged(), :count)
+
+  defp damaged do
+    later =
+      from l in Verification,
+        where: l.asset_id == parent_as(:found).asset_id,
+        where:
+          fragment(
+            "(?, ?, ?) > (?, ?, ?)",
+            l.occurred_at,
+            l.inserted_at,
+            l.id,
+            parent_as(:found).occurred_at,
+            parent_as(:found).inserted_at,
+            parent_as(:found).id
+          )
+
+    from v in Verification,
+      as: :found,
       join: a in Asset,
       on: a.id == v.asset_id,
-      distinct: v.asset_id,
-      order_by: [desc: v.occurred_at, desc: v.inserted_at],
-      select: %{
-        asset_id: v.asset_id,
-        outcome: v.outcome,
-        occurred_at: v.occurred_at,
-        reason: v.reason,
-        location: a.location,
-        digital_item_id: a.digital_item_id
-      }
-    )
-    |> Repo.all()
-    |> Enum.reject(&(&1.outcome == :verified))
+      where: v.outcome != :verified,
+      where: not exists(later)
   end
 
   @doc "How many assets have been checked, and how many had changed or could not be read when last checked."
@@ -439,7 +464,12 @@ defmodule Pluteus.Assets do
 
   @doc "The assets a schedule has not checked within their interval, each with its digital item and when it fell due."
   @spec overdue(DateTime.t()) :: [
-          %{asset_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t(), due: DateTime.t()}
+          %{
+            asset_id: Ecto.UUID.t(),
+            digital_item_id: Ecto.UUID.t(),
+            location: String.t(),
+            due: DateTime.t()
+          }
         ]
   def overdue(now \\ DateTime.utc_now()) do
     damaged = Enum.map(findings(), & &1.asset_id)
@@ -451,6 +481,7 @@ defmodule Pluteus.Assets do
         select: %{
           asset_id: a.id,
           digital_item_id: a.digital_item_id,
+          location: a.location,
           due:
             type(
               fragment(
