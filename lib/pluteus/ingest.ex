@@ -10,6 +10,7 @@ defmodule Pluteus.Ingest do
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Forensics
   alias Pluteus.Ingest.Identify
+  alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.Sighting
   alias Pluteus.Lifecycle
@@ -152,10 +153,21 @@ defmodule Pluteus.Ingest do
   @spec clear_finding(Ecto.UUID.t(), Ecto.UUID.t(), DateTime.t()) ::
           {:ok, Finding.t()} | {:error, Ecto.Changeset.t()}
   def clear_finding(finding_id, principal_id, now \\ DateTime.utc_now()) do
-    Finding
-    |> Repo.get!(finding_id)
-    |> Finding.clear_changeset(principal_id, now)
-    |> Repo.update()
+    Repo.transaction(fn ->
+      finding = Repo.get!(Finding, finding_id)
+
+      case finding |> Finding.clear_changeset(principal_id, now) |> Repo.update() do
+        {:ok, %Finding{stage: :play} = cleared} ->
+          :ok = PlayThrough.play_again([cleared.acquisition_id])
+          cleared
+
+        {:ok, cleared} ->
+          cleared
+
+        {:error, refused} ->
+          Repo.rollback(refused)
+      end
+    end)
   end
 
   @spec record_finding(map()) :: Finding.t()
