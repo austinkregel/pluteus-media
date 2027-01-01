@@ -76,7 +76,7 @@ defmodule PluteusWeb.FindingsLiveTest do
              )
     end
 
-    test "what was joined is listed by what the two are, and Seen all clears every report",
+    test "what was joined is listed by what the two are, and Mark all seen clears every report",
          %{conn: conn} do
       for scheme <- ["isrc", "openlibrary_work"], do: equated!(scheme)
 
@@ -90,9 +90,9 @@ defmodule PluteusWeb.FindingsLiveTest do
                )
       end
 
-      live |> element("#findings-joined_as_one-all", "Seen all") |> render_click()
+      live |> element("#findings-joined_as_one-all", "Mark all seen") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 seen")
+      assert has_element?(live, "#last-decided", "2 seen")
       refute has_element?(live, "#findings-joined_as_one")
       assert %{open: 0, cleared: 2} = Findings.counts()
       assert cleared_by_person?()
@@ -106,7 +106,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       {:ok, live, _html} = opened(conn)
       live |> element("#findings-not_made-all", "Try all again") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 to be tried again")
+      assert has_element?(live, "#last-decided", "2 to be tried again")
       assert ["position_taken"] = for(f <- Ingest.open_findings(), do: f.kind)
       assert cleared_by_person?()
     end
@@ -145,7 +145,8 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(live, row, "An Artist")
       live |> element("#{row}-act", "Set aside") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 set aside")
+      assert has_element?(live, "#last-decided", "2 set aside")
+      assert has_element?(live, "#last-decided-open[href='/findings/set-aside']")
       refute has_element?(live, row)
       assert has_element?(live, "#findings-tab-set-aside", "2")
 
@@ -243,6 +244,32 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#findings-pairs")
     end
 
+    test "how many copies each file of a place has is said where it holds several",
+         %{conn: conn} do
+      for {name, files} <- [{"Copper Tides", 1}, {"Lantern Bay", 2}] do
+        series = HeldTwiceFixtures.series!(name)
+
+        for file <- 1..files, copy <- 1..2 do
+          HeldTwiceFixtures.episode!(
+            series,
+            {1, file * 10 + copy},
+            "Harbour #{file} #{copy}",
+            "shows/#{name}/E#{file}-#{copy}.mkv",
+            bytes: "#{name} #{file}"
+          )
+        end
+      end
+
+      Dedup.detect()
+      {:ok, live, _html} = opened(conn)
+      %{places: places} = Dedup.Sets.places(@anyone)
+      %{"Copper Tides" => one, "Lantern Bay" => several} = Map.new(places, &{&1.name, &1})
+
+      assert has_element?(live, "#findings-place-#{one.key}", "Season 1")
+      refute has_element?(live, "#findings-place-#{one.key}", "copies each")
+      assert has_element?(live, "#findings-place-#{several.key}", "Season 1 · 2 copies each")
+    end
+
     test "the pairs are counted and open on the first, and the old address of one reaches it",
          %{conn: conn} do
       {:ok, pair} = Dedup.propose(song!("Iron Fist"), song!("Iron Fist (live)"), a_member!())
@@ -318,11 +345,13 @@ defmodule PluteusWeb.FindingsLiveTest do
       row = aside_row(key, at)
 
       assert has_element?(live, row, "An Artist")
-      assert has_element?(live, row, isolated("Ada Lovelace"))
+      assert has_element?(live, row, "By #{isolated("Ada Lovelace")}")
+      assert has_element?(live, row, ~r/When \S/)
 
       live |> element("#{row}-reopen") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 reopened")
+      assert has_element?(live, "#last-decided", "2 reopened")
+      refute has_element?(live, "#last-decided-open")
       assert has_element?(live, "#findings-none", "None")
       assert %{open: 2, set_aside: 0} = Findings.counts()
     end
@@ -353,8 +382,14 @@ defmodule PluteusWeb.FindingsLiveTest do
       [%{key: key, set_aside_at: at}] = Findings.groups_set_aside(@anyone)
 
       {:ok, live, _html} = opened(conn, ~p"/findings/set-aside")
+      assert has_element?(live, "#{aside_row(key, at)}-reopen")
       1 = Findings.reopen({:findings, [one.id]}, member)
-      live |> element("#{aside_row(key, at)}-reopen") |> render_click()
+
+      render_click(live, "reopen", %{
+        "kind" => "position_taken",
+        "group" => key,
+        "at" => DateTime.to_iso8601(at)
+      })
 
       assert has_element?(live, "#flash-error", "Already reopened")
       assert has_element?(live, "#findings-none", "None")
@@ -377,7 +412,9 @@ defmodule PluteusWeb.FindingsLiveTest do
       [earliest | _later] = findings
       latest = List.last(findings)
 
-      assert has_element?(live, "#finding-#{latest.id}", isolated("Ada Lovelace"))
+      for said <- [~r/Kind \S/, "By #{isolated("Ada Lovelace")}", ~r/When \S/],
+          do: assert(has_element?(live, "#finding-#{latest.id}", said))
+
       refute has_element?(live, "#finding-#{earliest.id}")
       assert has_element?(live, "#findings-cleared-list-shown", "50 of 52")
 
@@ -525,20 +562,20 @@ defmodule PluteusWeb.FindingsLiveTest do
       refute has_element?(live, "#unverified")
     end
 
-    test "a file says when it was last sound, or that it never was", %{conn: conn} do
-      sound = held!("A letter once sound")
-      never = held!("A letter never sound")
+    test "a file says when it was last intact, or that it never was", %{conn: conn} do
+      intact = held!("A letter once intact")
+      never = held!("A letter never intact")
 
       {:ok, _} =
-        Assets.record_verification(sound.asset, :verified, ~U[2026-03-04 10:00:00.000000Z])
+        Assets.record_verification(intact.asset, :verified, ~U[2026-03-04 10:00:00.000000Z])
 
-      for %{asset: asset} <- [sound, never],
+      for %{asset: asset} <- [intact, never],
           do: {:ok, _} = Assets.record_verification(asset, :mismatched)
 
       {:ok, live, _html} = opened(conn)
 
-      refute has_element?(live, "#damaged-file-#{sound.asset}", "Never")
-      assert has_element?(live, "#damaged-file-#{never.asset}", ~r/Last sound\s+Never/)
+      refute has_element?(live, "#damaged-file-#{intact.asset}", "Never")
+      assert has_element?(live, "#damaged-file-#{never.asset}", ~r/Last intact\s+Never/)
     end
 
     test "a file that could not be read is a card of its own, with the file error that stopped the read",
@@ -564,7 +601,7 @@ defmodule PluteusWeb.FindingsLiveTest do
       assert has_element?(
                live,
                "#damaged-unreadable-remedy",
-               "Make its storage reachable, or restore it from backup"
+               "Needs its storage reachable, or its backup"
              )
 
       refute has_element?(live, "#damaged-mismatched")
@@ -596,7 +633,11 @@ defmodule PluteusWeb.FindingsLiveTest do
                "Size and modification time unchanged"
              )
 
-      assert has_element?(live, "#damaged-rewritten-remedy", "a new modification time")
+      assert has_element?(
+               live,
+               "#damaged-rewritten-remedy",
+               "Needs its backup, or a new modification time if rewritten on purpose"
+             )
 
       assert has_element?(
                live,
