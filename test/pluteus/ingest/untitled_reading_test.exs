@@ -199,7 +199,7 @@ defmodule Pluteus.Ingest.UntitledReadingTest do
         "One/01.mp3" => tagged(%{"album" => "The Moonstone", "track" => "1"}),
         "Two/02.mp3" => tagged(%{"album" => "the moonstone", "track" => "2"}),
         "The Moonstone/01.mp3" => sound(),
-        "One/02.mp3" => sound()
+        "One/1.mp3" => sound()
       })
 
       named = reading_of(books, "One/01.mp3")
@@ -211,11 +211,11 @@ defmodule Pluteus.Ingest.UntitledReadingTest do
       readings = [
         named,
         reading_of(books, "The Moonstone/01.mp3"),
-        reading_of(books, "One/02.mp3")
+        reading_of(books, "One/1.mp3")
       ]
 
       assert readings == Enum.uniq(readings)
-      assert name_of(reading_of(books, "One/02.mp3")) == "One"
+      assert name_of(reading_of(books, "One/1.mp3")) == "One"
     end
 
     test "in a folder for each disc are a reading for each folder",
@@ -245,6 +245,50 @@ defmodule Pluteus.Ingest.UntitledReadingTest do
       assert [moonstone, white, another] == Enum.uniq([moonstone, white, another])
       assert name_of(moonstone) == "The Moonstone"
       assert name_of(white) == "The Woman in White"
+    end
+
+    test "are each a reading of their own where the folder's numbers do not begin at nought or one",
+         %{books: books, member: member} do
+      shelved = ["Shelf/31 The Moonstone.mp3", "Shelf/32 Kim.mp3", "Shelf/No Name.mp3"]
+      alone = "Another Shelf/47 The Woman in White.mp3"
+      audiobooks!(member, books, untagged([alone | shelved]))
+
+      readings = Enum.map([alone | shelved], &reading_of(books, &1))
+      assert readings == Enum.uniq(readings)
+
+      assert Enum.map(readings, &name_of/1) ==
+               ["47 The Woman in White", "31 The Moonstone", "32 Kim", "No Name"]
+
+      for reading <- readings, do: assert([_only] = played_in_order(reading))
+    end
+
+    test "are one reading where the folder's numbers begin at nought",
+         %{books: books, member: member} do
+      paths = for n <- 0..2, do: "Kim/#{n}.mp3"
+      audiobooks!(member, books, untagged(Enum.reverse(paths)))
+      assert in_order(reading_of(books, "Kim/0.mp3")) == paths
+    end
+
+    test "are one reading whichever of them is placed first", %{books: books, member: member} do
+      configured = Application.fetch_env!(:pluteus, SayKind)
+      on_exit(fn -> Application.put_env(:pluteus, SayKind, configured) end)
+      Application.put_env(:pluteus, SayKind, round_seconds: 0, at_once: 2)
+
+      said = for name <- ["5", "4", "3", "2", "Kim 1"], do: "Kim/#{name}.mp3"
+      audiobooks!(member, books, untagged(said))
+
+      assert in_order(reading_of(books, "Kim/2.mp3")) == Enum.reverse(said)
+
+      scanned = for n <- 3..1//-1, do: "Emma/#{n}.mp3"
+
+      for path <- scanned do
+        filed!(books, path, tagged())
+        scanned!(1)
+      end
+
+      placed = Place.place_due(inbox!())
+      assert hd(placed) == {held!(books, "Emma/3.mp3").id, :placed}
+      assert in_order(reading_of(books, "Emma/1.mp3")) == Enum.reverse(scanned)
     end
   end
 
@@ -386,6 +430,41 @@ defmodule Pluteus.Ingest.UntitledReadingTest do
       audiobooks!(member, books, untagged(["Rudyard/Kim/03.mp3", "Kim/03.mp3"]), 3)
       assert in_order(reading) == for(n <- 1..3, do: "Rudyard/Kim/0#{n}.mp3")
       assert in_order(another) == for(n <- 1..3, do: "Kim/0#{n}.mp3")
+    end
+
+    test "when its first part is gone, for the parts that arrive after",
+         %{books: books, member: member, reading: reading} do
+      File.rm!(Path.join(books.path, "Kim/01.mp3"))
+      scanned!(1)
+      assert held!(books, "Kim/01.mp3").missing_since
+
+      audiobooks!(member, books, untagged(["Kim/04.mp3"]), 2)
+      assert reading_of(books, "Kim/04.mp3") == reading
+
+      File.rm!(Path.join(books.path, "Kim/02.mp3"))
+      File.rm!(Path.join(books.path, "Kim/04.mp3"))
+      scanned!(3)
+      audiobooks!(member, books, untagged(["Kim/Afterword.mp3"]), 4)
+      assert reading_of(books, "Kim/Afterword.mp3") == reading
+    end
+
+    test "when its first part is gone and its folder is moved, for the parts that arrive there",
+         %{books: books, member: member, reading: reading} do
+      File.rm!(Path.join(books.path, "Kim/01.mp3"))
+      moved!(books, "Kim/02.mp3", "Rudyard/Kim/02.mp3")
+      scanned!(1)
+
+      audiobooks!(member, books, untagged(["Rudyard/Kim/04.mp3", "Kim/05.mp3"]), 2)
+      assert reading_of(books, "Rudyard/Kim/04.mp3") == reading
+      assert reading_of(books, "Kim/05.mp3") != reading
+    end
+
+    test "when its first part is replaced, for a part that arrives with it",
+         %{books: books, member: member, reading: reading} do
+      filed!(books, "Kim/01.mp3", sound(duration: 3))
+      audiobooks!(member, books, untagged(["Kim/03.mp3"]), 1)
+
+      assert in_order(reading) == for(n <- 1..3, do: "Kim/0#{n}.mp3")
     end
 
     test "when a part's bytes are replaced, in that part's place",
