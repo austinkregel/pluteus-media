@@ -27,6 +27,7 @@ defmodule PluteusWeb.FindingPairLive do
   alias PluteusWeb.Chrome
   alias PluteusWeb.Compared
   alias PluteusWeb.Deciding
+  alias PluteusWeb.Findings.Acts
   alias PluteusWeb.Interface
   alias PluteusWeb.Native
   alias PluteusWeb.OneByOne
@@ -38,7 +39,6 @@ defmodule PluteusWeb.FindingPairLive do
 
   @called ["First", "Second"]
   @holdings [:manifestation, :digital_item]
-  @overtaken "Already decided by someone else"
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -230,8 +230,8 @@ defmodule PluteusWeb.FindingPairLive do
     |> OneByOne.focus_done()
   end
 
-  defp gone(socket, said),
-    do: socket |> put_flash(:info, said) |> push_navigate(to: ~p"/findings")
+  defp gone(socket, kind \\ :info, said),
+    do: socket |> put_flash(kind, said) |> push_navigate(to: ~p"/findings")
 
   @impl Phoenix.LiveView
   def handle_event("deciding", %{"pair" => id} = params, %{assigns: %{card: %{id: id}}} = socket) do
@@ -253,12 +253,14 @@ defmodule PluteusWeb.FindingPairLive do
   end
 
   def handle_event("seen", _params, %{assigns: %{equation: equation} = assigns} = socket) do
-    for finding <- equation, do: {:ok, _} = Ingest.clear_finding(finding, assigns.principal_id)
+    outcome = Acts.said(:seen, Acts.done(:seen, [{:findings, equation}], assigns.principal_id))
+    socket = assign(socket, equation: [], findings: Chrome.outstanding())
 
     {:noreply,
-     socket
-     |> assign(equation: [], findings: Chrome.outstanding())
-     |> said(%{said: "Cleared", at: nil, opened: nil})}
+     case outcome do
+       {:ok, notice} -> said(socket, notice)
+       {:error, said} -> socket |> said(nil) |> put_flash(:error, said)
+     end}
   end
 
   def handle_event("play", %{"copy" => copy}, %{assigns: assigns} = socket) do
@@ -287,7 +289,8 @@ defmodule PluteusWeb.FindingPairLive do
     end
   end
 
-  defp decided({:error, {:stands, said}}, socket), do: put_flash(socket, :error, said)
+  defp decided({:error, {:stands, said}}, socket),
+    do: put_flash(socket, :error, "Not decided · #{Words.lowercased(said)}")
 
   defp decided({:error, :decided_meanwhile}, %{assigns: %{card: %{id: id}}} = socket) do
     case found(id) do
@@ -296,10 +299,10 @@ defmodule PluteusWeb.FindingPairLive do
         |> assign(:findings, Chrome.outstanding())
         |> shown(candidate)
         |> said(nil)
-        |> put_flash(:error, @overtaken)
+        |> put_flash(:error, Acts.none_left())
 
       {:error, _why} ->
-        gone(socket, @overtaken)
+        gone(socket, :error, Acts.none_left())
     end
   end
 
@@ -340,7 +343,7 @@ defmodule PluteusWeb.FindingPairLive do
           </:facts>
           <:actions>
             <.button :if={@equation != []} type="button" id="pair-seen" phx-click="seen">
-              Seen
+              Mark seen
             </.button>
             <OneByOne.steps
               :if={@position}
