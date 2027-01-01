@@ -86,7 +86,7 @@ defmodule PluteusWeb.Findings.Kind do
       {act,
        case act do
          :number -> "Number all"
-         :seen -> "Seen all"
+         :seen -> "Mark all seen"
          :play_through -> "Play all through again"
          :set_aside -> "Set all aside"
          :try_again -> "Try all again"
@@ -146,9 +146,11 @@ defmodule PluteusWeb.Findings.Kind do
           >
             <bdi class="wrap-anywhere">{Groups.name(group)}</bdi>
           </.link>
-          <bdi class="wrap-anywhere text-on-surface-muted max-md:col-start-1 max-md:row-start-2 max-md:text-caption">
-            {Groups.library(group)}
-          </bdi>
+          <span class="wrap-anywhere text-on-surface-muted max-md:col-start-1 max-md:row-start-2 max-md:text-caption">
+            <span :if={match?([_one], group.libraries)} class="md:sr-only">Library </span><bdi>{Groups.library(
+              group
+            ) || "No library"}</bdi>
+          </span>
           <span class="text-end tabular-nums text-on-surface-muted max-md:hidden">
             {Figures.count(group.folders)}<span class="sr-only"> folders</span>
           </span>
@@ -347,12 +349,12 @@ defmodule PluteusWeb.Findings.Kind do
   defp act_said(:number, count, _say),
     do: "Number #{Figures.counted(count, "episode", "episodes")}"
 
-  defp act_said(:seen, count, _say), do: "Seen #{Figures.count(count)}"
+  defp act_said(:seen, count, _say), do: "Mark #{Figures.count(count)} seen"
   defp act_said(:play_through, count, _say), do: "Play #{Figures.count(count)} through again"
   defp act_said(:set_aside, count, _say), do: "Set aside #{Figures.count(count)}"
   defp act_said(:try_again, count, _say), do: "Try #{Figures.count(count)} again"
 
-  defp working_said(:say), do: "Starting"
+  defp working_said(:say), do: "Adding"
   defp working_said(:number), do: "Numbering"
 
   defp finding_path(finding),
@@ -425,7 +427,7 @@ defmodule PluteusWeb.Findings.Kind do
         {"Findings", ~p"/findings"},
         {Groups.title(@finding.kind), ~p"/findings/kinds/#{@finding.kind}"}
       ]}
-      title={Words.isolated(@name)}
+      title={@name}
     >
       <:facts>
         <span id="finding-state">{state_said(@finding, @state, @by, @now)}</span>
@@ -515,7 +517,7 @@ defmodule PluteusWeb.Findings.Kind do
   defp one_said(:say, nil), do: "Add"
   defp one_said(:say, say), do: "Add as #{say |> Groups.one() |> Words.lowercased()}"
   defp one_said(:number, _say), do: "Number it"
-  defp one_said(:seen, _say), do: "Seen"
+  defp one_said(:seen, _say), do: "Mark seen"
   defp one_said(:play_through, _say), do: "Play through again"
   defp one_said(:set_aside, _say), do: "Set aside"
   defp one_said(:try_again, _say), do: "Try again"
