@@ -470,6 +470,43 @@ defmodule PluteusWeb.FindingCopiesLiveTest do
       assert flash["info"] == "No longer held twice"
     end
 
+    test "a decision that ends after another place was opened is said of the place it decided",
+         %{conn: conn} do
+      [one, two, _three] = three_places!()
+      live = opened!(conn, one)
+      choose(live, "apart")
+      left_while_deciding(live, "apart", ~p"/findings/copies/#{two.key}")
+      settled!(live)
+
+      assert has_element?(live, "#last-decided", "#{isolated("Copper Tides")} · 3 episodes")
+      assert has_element?(live, "#copies-title", "Salt Roads")
+      assert has_element?(live, "#copies-steps-said", "1 of 2 places")
+      assert has_element?(live, "#copies-decision-card-said", "2 selected")
+      planned!(live)
+    end
+
+    test "a refusal that comes after another place was opened names the place refused",
+         %{conn: conn, actor: actor} do
+      [one, two, _three] = three_places!()
+      live = opened!(conn, one)
+      choose(live, "apart")
+
+      {:ok, _outcome} = Sets.decide(one.key, [hd(one.rows).id], :apart, actor)
+      :ok = Actor.set("")
+      left_while_deciding(live, "apart", ~p"/findings/copies/#{two.key}")
+      settled!(live)
+
+      assert has_element?(
+               live,
+               "#flash-error",
+               "#{isolated("Copper Tides")} · 1 changed meanwhile"
+             )
+
+      refute has_element?(live, "#last-decided")
+      assert has_element?(live, "#copies-title", "Salt Roads")
+      planned!(live)
+    end
+
     test "a place that is not there returns to Findings", %{conn: conn} do
       :ok = Actor.set("")
 
@@ -602,6 +639,35 @@ defmodule PluteusWeb.FindingCopiesLiveTest do
 
   defp decide(live, choice),
     do: live |> element("#copies-decision") |> render_submit(%{"choice" => choice})
+
+  defp left_while_deciding(live, choice, to) do
+    leaving =
+      Repo.checkout(fn ->
+        decide(live, choice)
+        leaving = Task.async(fn -> render_patch(live, to) end)
+        reading!(live)
+        leaving
+      end)
+
+    Task.await(leaving)
+  end
+
+  defp reading!(live, left \\ 200)
+  defp reading!(_live, 0), do: flunk("the page never began to open the other place")
+
+  defp reading!(live, left) do
+    if answers?(live.pid) do
+      Process.sleep(10)
+      reading!(live, left - 1)
+    end
+  end
+
+  defp answers?(pid) do
+    _state = :sys.get_state(pid, 250)
+    true
+  catch
+    :exit, {:timeout, _call} -> false
+  end
 
   defp settled!(live, left \\ 200) do
     cond do
