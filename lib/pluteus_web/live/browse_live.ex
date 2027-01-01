@@ -210,7 +210,7 @@ defmodule PluteusWeb.BrowseLive do
     do: {:noreply, assign(socket, acted: {:done, said}, announcement: said, undo: nil)}
 
   def handle_info({:selection, {:proposed, pair}}, socket),
-    do: {:noreply, push_navigate(socket, to: ~p"/findings?pair=#{pair}")}
+    do: {:noreply, push_navigate(socket, to: ~p"/findings/pairs/#{pair}")}
 
   defp parsed(:search, params), do: Query.parse_search(params)
   defp parsed(mode, params), do: Query.parse(Atom.to_string(mode), params)
