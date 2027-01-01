@@ -105,7 +105,7 @@ defmodule PluteusWeb.Browser.FindingsTest do
 
     assert {"input", ^first} = Browser.focused(browser)
     Browser.press(browser, "#kind-set_aside")
-    Browser.await_element(browser, "#findings-decided")
+    Browser.await_element(browser, "#last-decided")
 
     assert announced(browser) == "2 set aside"
 
@@ -139,7 +139,7 @@ defmodule PluteusWeb.Browser.FindingsTest do
     assert Browser.evaluate(browser, "return window.location.pathname") ==
              "/findings/kinds/#{@undecided}"
 
-    refute Browser.showing?(browser, "#findings-decided")
+    refute Browser.showing?(browser, "#last-decided")
     assert [%{kind: "scan"}] = SayKind.runs(5)
   end
 
@@ -214,6 +214,60 @@ defmodule PluteusWeb.Browser.FindingsTest do
            return parseFloat(mark.width) > 0 &&
              mark.backgroundColor !== getComputedStyle(document.body).backgroundColor;
            """)
+  end
+
+  test "A.2.7 the list shown is marked by more than its edge under forced colours" do
+    browser = open!("/findings/set-aside")
+    Browser.emulate_media(browser, %{"forced-colors" => "active"})
+
+    assert Browser.evaluate(browser, """
+           return [...document.querySelectorAll("[id^=findings-tab-]")].map((tab) =>
+             [...tab.querySelectorAll("svg")].some((glyph) => glyph.getClientRects().length > 0));
+           """) == [false, true, false]
+  end
+
+  for {name, path} <- [{"on its own page", "/findings"}, {"on another page", "/people"}] do
+    test "A.2.7 §17.9 what the rail says of the findings is read under forced colours #{name}" do
+      browser = open!(unquote(path))
+      Browser.emulate_media(browser, %{"forced-colors" => "active"})
+
+      %{"said" => said, "words" => words, "mark" => mark} =
+        Browser.evaluate(browser, """
+        const ink = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
+        const light = (colour) => {
+          ink.clearRect(0, 0, 1, 1);
+          ink.fillStyle = colour;
+          ink.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3).map((c) => {
+            const part = c / 255;
+            return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const clear = (colour) => colour.endsWith(", 0)") && colour.startsWith("rgba");
+        const behind = (e) => {
+          const colour = getComputedStyle(e).backgroundColor;
+          return clear(colour) ? behind(e.parentElement) : colour;
+        };
+        const apart = (one, other) => {
+          const [low, high] = [light(one), light(other)].sort((a, b) => a - b);
+          return (high + 0.05) / (low + 0.05);
+        };
+        const count = document.querySelector("#rail-findings-count");
+        const ground = behind(count.parentElement);
+        const glyph = count.querySelector("svg");
+        const mark = getComputedStyle(glyph || count.querySelector("[aria-hidden]"));
+        return {
+          said: count.textContent.trim(),
+          words: apart(getComputedStyle(count).color, ground),
+          mark: apart(glyph ? mark.color : mark.backgroundColor, ground)
+        };
+        """)
+
+      assert said == "1 damaged"
+      assert words >= 4.5, "the words stand #{words} to 1 from their ground"
+      assert mark >= 3, "the mark stands #{mark} to 1 from its ground"
+    end
   end
 
   test "§7. In a right-to-left document a row's name keeps to the side its line starts on",
