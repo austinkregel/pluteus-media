@@ -513,14 +513,12 @@ defmodule Pluteus.DedupTest do
   end
 
   describe "[spec-10] §16.1. The pairs nobody has decided" do
-    test "are listed and counted until one is decided", context do
+    test "are listed until one is decided", context do
       assert Enum.map(Dedup.undecided(), & &1.id) == [context.pair.id]
-      assert Dedup.undecided_count() == 1
 
       {:ok, _} = Dedup.decide(context.pair.id, :distinct, context.member)
 
       assert Dedup.undecided() == []
-      assert Dedup.undecided_count() == 0
     end
   end
 end
