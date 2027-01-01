@@ -1079,15 +1079,19 @@ Which reading a file is part of is decided by the first of these that applies:
 1. Where the file carries a book title, the reading is the one of that title,
    compared trimmed and without case, wherever its files lie.
 2. Where it carries none and lies in a folder in which a file without a book title has
-   a part number, the folder is the reading, and names it. The root and the
+   part number 0 or 1, the folder is the reading, and names it. The root and the
    folder's whole path say which folder, so two folders of one name are two readings,
    and the inbox is a place of its own. Files in the folder that carry a book title are
-   not part of it.
-3. Where no file without a book title in the folder has a part number, each is a reading
-   of its own, named by its title tag or its file name. Nothing there says an
-   order, which a reading split across files needs, and a shelf of whole readings is
-   commonly filed so. A reading wrongly split is corrected by joining it, whereas
-   readings wrongly merged must first be noticed.
+   not part of it. A folder that is a reading already stays one whatever becomes of its
+   first part, and a file that arrives there without a book title is part of it
+   whatever its number.
+3. Where the folder is not a reading by that rule, each file in it without a book title
+   is a reading of its own, named by its title tag or its file name. The parts of a
+   reading are numbered from its first. Names without numbers say no order, and numbers
+   that begin elsewhere are as likely a shelf's, each on a whole reading. A reading
+   wrongly split is corrected by joining it, whereas readings wrongly merged must first
+   be noticed. A folder that holds only later parts of a reading therefore gives a
+   reading for each file.
 4. Where it lies directly in a root or the inbox, which hold files with nothing in
    common, the reading is the one of its title tag or file name.
 
@@ -1515,10 +1519,11 @@ finding of another kind: the file is not what it says it is.
     file ends added or refused with a reason; starting it again while it runs starts
     nothing; stopping it leaves what was added added and the rest undecided.
 65. Audiobook files without a book title in one folder are one reading named by the
-    folder where any of them has a part number, and a reading each where none has. Two
-    folders of one name are two readings. The parts are in order of their numbers, or of
-    their names where the numbers do not say, every part is played, and a moved folder
-    is still the same reading.
+    folder where one of them has part number 0 or 1, whichever is placed first, and a
+    reading each where none has. Two folders of one name are two readings. The parts are
+    in order of their numbers, or of their names where the numbers do not say, and every
+    part is played. A folder that is a reading is still that reading when it is moved and
+    when its first part is gone.
 
 ---
 
