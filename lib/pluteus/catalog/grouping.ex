@@ -7,6 +7,7 @@ defmodule Pluteus.Catalog.Grouping do
   alias Pluteus.Catalog.Embodiment
   alias Pluteus.Catalog.Expression
   alias Pluteus.Catalog.ManifestationPart
+  alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Repo
 
   @doc "The works a grouping carries, in the order the relation carrying it puts them."
@@ -47,11 +48,13 @@ defmodule Pluteus.Catalog.Grouping do
     wholes = carriers |> Map.values() |> Enum.uniq()
     groupings = works_embodied_by(wholes)
     arranged = parts_beneath(wholes)
-    members = Map.new(wholes, &{&1, leaves(&1, arranged)})
+    members = Map.new(wholes, &{&1, leaves(&1, arranged, nil)})
 
     carried =
       Map.new(carriers, fn {id, whole} ->
-        {id, {:carried, Map.fetch!(groupings, whole), Map.fetch!(members, whole)}}
+        live = Map.fetch!(members, whole)
+        with_it = if id in live, do: live, else: leaves(whole, arranged, id)
+        {id, {:carried, Map.fetch!(groupings, whole), with_it}}
       end)
 
     works = manifestation_ids |> Enum.reject(&is_map_key(carried, &1)) |> works_embodied_by()
@@ -99,13 +102,14 @@ defmodule Pluteus.Catalog.Grouping do
   end
 
   defp leaves_under(manifestation_id),
-    do: leaves(manifestation_id, parts_beneath([manifestation_id]))
+    do: leaves(manifestation_id, parts_beneath([manifestation_id]), nil)
 
-  defp leaves(whole, arranged) do
+  defp leaves(whole, arranged, asked) do
     arranged
     |> Map.get(whole, [])
-    |> Enum.flat_map(fn part ->
-      if is_map_key(arranged, part), do: leaves(part, arranged), else: [part]
+    |> Enum.flat_map(fn {part, recycled?} ->
+      under = if is_map_key(arranged, part), do: leaves(part, arranged, asked), else: [part]
+      if recycled?, do: Enum.filter(under, &(&1 == asked)), else: under
     end)
   end
 
@@ -116,13 +120,15 @@ defmodule Pluteus.Catalog.Grouping do
     parts =
       Repo.all(
         from p in ManifestationPart,
+          left_join: r in RecycledRes,
+          on: r.res_id == p.part_id,
           where: p.whole_id in ^wholes,
           order_by: [asc_nulls_last: p.position, asc: p.part_id],
-          select: {p.whole_id, p.part_id}
+          select: {p.whole_id, {p.part_id, not is_nil(r.res_id)}}
       )
 
     parts
-    |> Enum.map(&elem(&1, 1))
+    |> Enum.map(fn {_whole, {part, _recycled?}} -> part end)
     |> parts_beneath(Map.merge(held, Enum.group_by(parts, &elem(&1, 0), &elem(&1, 1))))
   end
 
