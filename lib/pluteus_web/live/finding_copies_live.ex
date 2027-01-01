@@ -9,6 +9,7 @@ defmodule PluteusWeb.FindingCopiesLive do
   alias Pluteus.Catalog.Profile
   alias Pluteus.Dedup.Sets
   alias PluteusWeb.Chrome
+  alias PluteusWeb.Findings.Acts
   alias PluteusWeb.HeldTwice
   alias PluteusWeb.Interface
   alias PluteusWeb.OneByOne
@@ -101,8 +102,8 @@ defmodule PluteusWeb.FindingCopiesLive do
     |> OneByOne.focus_done()
   end
 
-  defp gone(socket, said),
-    do: socket |> put_flash(:info, said) |> push_navigate(to: ~p"/findings")
+  defp gone(socket, kind \\ :info, said),
+    do: socket |> put_flash(kind, said) |> push_navigate(to: ~p"/findings")
 
   defp planned(%{assigns: %{planning?: true}} = socket), do: socket
 
@@ -150,15 +151,21 @@ defmodule PluteusWeb.FindingCopiesLive do
   end
 
   defp plan_told(%{assigns: %{deciding: nil}} = socket, _side, {:ok, {:error, changed}})
-       when elem(changed, 0) == :changed_meanwhile,
-       do: refused(socket, changed)
+       when elem(changed, 0) == :changed_meanwhile do
+    said = HeldTwice.refused(changed, socket.assigns.place)
+
+    case still_held(socket) do
+      {:ok, socket} -> put_flash(socket, :error, said)
+      :gone -> gone(socket, "No longer held twice")
+    end
+  end
 
   defp plan_told(socket, side, outcome) do
     plan =
       case outcome do
         {:ok, {:ok, plan}} -> {:ok, plan}
         {:ok, {:error, reason}} -> {:refused, HeldTwice.refused(reason, socket.assigns.place)}
-        {:exit, reason} -> {:refused, "Stopped · #{stopped(reason)}"}
+        {:exit, reason} -> {:refused, "Not calculated · #{stopped(reason)}"}
       end
 
     socket |> update(:plans, &Map.put(&1, side, plan)) |> planned()
@@ -281,27 +288,40 @@ defmodule PluteusWeb.FindingCopiesLive do
     |> opened(socket.assigns.place.key)
     |> put_flash(
       :error,
-      "#{Words.isolated(HeldTwice.title(place))} · #{HeldTwice.refused(reason, place)}"
+      "#{Words.isolated(HeldTwice.title(place))} #{undecided_said(reason, place)}"
     )
   end
 
   defp notice(place, choice, outcome),
     do: %{said: HeldTwice.done(place, choice, outcome), at: nil, opened: nil}
 
-  defp refused(%{assigns: assigns} = socket, reason) do
+  defp refused(%{assigns: %{place: place}} = socket, reason) do
+    case still_held(socket) do
+      {:ok, socket} ->
+        put_flash(socket, :error, Words.capitalized(undecided_said(reason, place)))
+
+      :gone ->
+        gone(socket, :error, Acts.none_left())
+    end
+  end
+
+  defp still_held(%{assigns: assigns} = socket) do
     case Sets.place(assigns.place.key, assigns.profile) do
       {:ok, place} ->
         left = MapSet.new(place.rows, & &1.id)
 
-        socket
-        |> placed(place, MapSet.intersection(assigns.chosen, left), still(assigns.choice, place))
-        |> assign(:announcement, "")
-        |> put_flash(:error, HeldTwice.refused(reason, assigns.place))
+        {:ok,
+         socket
+         |> placed(place, MapSet.intersection(assigns.chosen, left), still(assigns.choice, place))
+         |> assign(:announcement, "")}
 
       {:error, :no_such_place} ->
-        gone(socket, "No longer held twice")
+        :gone
     end
   end
+
+  defp undecided_said(reason, place),
+    do: "not decided · #{reason |> HeldTwice.refused(place) |> Words.lowercased()}"
 
   defp still({:keep, side} = choice, place),
     do: if(Enum.any?(place.sides, &(&1.key == side)), do: choice)
