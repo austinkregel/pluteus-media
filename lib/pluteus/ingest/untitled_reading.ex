@@ -8,6 +8,7 @@ defmodule Pluteus.Ingest.UntitledReading do
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.Streams
+  alias Pluteus.Lifecycle
   alias Pluteus.Repo
 
   @enforce_keys [:kind, :root, :at, :key]
@@ -30,15 +31,17 @@ defmodule Pluteus.Ingest.UntitledReading do
   def of(%Acquisition{root: root, inbox_directory: directory} = acquisition) do
     beside = beside(acquisition)
 
-    if Enum.any?(beside, & &1.number) do
-      %__MODULE__{
-        kind: :folder,
-        root: root,
-        at: directory,
-        key: key(:folder, [root, directory]),
-        name: directory |> Path.basename() |> String.normalize(:nfc),
-        sequence: Map.fetch!(sequences(beside), acquisition.id)
-      }
+    folder = %__MODULE__{
+      kind: :folder,
+      root: root,
+      at: directory,
+      key: key(:folder, [root, directory]),
+      name: directory |> Path.basename() |> String.normalize(:nfc),
+      sequence: Map.fetch!(sequences(beside), acquisition.id)
+    }
+
+    if numbered_from_the_first?(beside) or lying_at(folder) != [] do
+      folder
     else
       %__MODULE__{
         kind: :file,
@@ -49,6 +52,8 @@ defmodule Pluteus.Ingest.UntitledReading do
       }
     end
   end
+
+  defp numbered_from_the_first?(beside), do: Enum.any?(beside, &(&1.number in [0, 1]))
 
   defp key(kind, place), do: "#{kind}:" <> Jason.encode!(place)
 
@@ -81,24 +86,33 @@ defmodule Pluteus.Ingest.UntitledReading do
   defp at?(%{kind: :file, root: root, at: at}, part),
     do: part.root == root and part.inbox_path == at
 
-  @doc "The placed readings of this kind whose files lie where this one does now, whatever their key."
+  @doc "The live readings of this kind whose files lie where this one does now, whatever their key."
   @spec lying_at(t()) :: [%{manifestation_id: Ecto.UUID.t(), digital_item_id: Ecto.UUID.t()}]
   def lying_at(%__MODULE__{kind: kind} = reading) do
-    from(k in NarrationKey,
-      join: a in Acquisition,
-      on: a.digital_item_id == k.narration_digital_item_id and a.state == :placed,
-      where: fragment("starts_with(?, ?)", k.key, ^"#{kind}:"),
-      where: fragment("? IS NOT DISTINCT FROM ?", a.root, ^reading.root),
-      where: a.inbox_directory == ^directory(reading),
-      distinct: true,
-      order_by: k.narration_digital_item_id,
-      select: %{
-        manifestation_id: k.narration_manifestation_id,
-        digital_item_id: k.narration_digital_item_id
-      }
+    lying = placed_at(kind, reading)
+    live = Lifecycle.live_among(Enum.map(lying, & &1.digital_item_id))
+
+    Enum.filter(
+      lying,
+      &(MapSet.member?(live, &1.digital_item_id) and lies_at?(reading, &1.digital_item_id))
     )
-    |> Repo.all()
-    |> Enum.filter(&lies_at?(reading, &1.digital_item_id))
+  end
+
+  defp placed_at(kind, reading) do
+    Repo.all(
+      from k in NarrationKey,
+        join: a in Acquisition,
+        on: a.digital_item_id == k.narration_digital_item_id and a.state == :placed,
+        where: fragment("starts_with(?, ?)", k.key, ^"#{kind}:"),
+        where: fragment("? IS NOT DISTINCT FROM ?", a.root, ^reading.root),
+        where: a.inbox_directory == ^directory(reading),
+        distinct: true,
+        order_by: k.narration_digital_item_id,
+        select: %{
+          manifestation_id: k.narration_manifestation_id,
+          digital_item_id: k.narration_digital_item_id
+        }
+    )
   end
 
   defp directory(%{kind: :folder, at: at}), do: at
@@ -144,7 +158,7 @@ defmodule Pluteus.Ingest.UntitledReading do
 
     if numbers == Enum.uniq(numbers) do
       numberless
-      |> Enum.with_index(Enum.max(numbers) + 1)
+      |> Enum.with_index(Enum.max(numbers, fn -> 0 end) + 1)
       |> Map.new(fn {file, number} -> {file.id, number} end)
       |> Map.merge(Map.new(numbered, &{&1.id, &1.number}))
     else
