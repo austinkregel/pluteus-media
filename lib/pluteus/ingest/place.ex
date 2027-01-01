@@ -223,7 +223,7 @@ defmodule Pluteus.Ingest.Place do
       Actor.as(Principals.system!().id, fn ->
         contended_rows_in_order(acquisition)
 
-        case place_by_class(acquisition) do
+        case place_as_before(acquisition) || place_by_class(acquisition) do
           :placed -> :placed
           {:finding, kind, detail} -> record_finding(acquisition, kind, detail)
         end
@@ -772,6 +772,34 @@ defmodule Pluteus.Ingest.Place do
   defp lost_item_of(digital_item_id) do
     manifestation = Repo.get!(DigitalItem, digital_item_id).manifestation_id
     if lost_item(manifestation) == digital_item_id, do: digital_item_id
+  end
+
+  defp place_as_before(%Acquisition{root: nil}), do: nil
+
+  defp place_as_before(%Acquisition{} = acquisition) do
+    with digital_item_id when is_binary(digital_item_id) <- item_of_same_file(acquisition),
+         true <- live?(digital_item_id) do
+      take_over(acquisition, digital_item_id)
+    else
+      _none_or_recycled -> nil
+    end
+  end
+
+  defp item_of_same_file(%Acquisition{root: root, inbox_path: path, size: size, sample: sample}) do
+    still_carried =
+      from a in Acquisition,
+        where: a.state == :placed and is_nil(a.missing_since),
+        select: a.digital_item_id
+
+    Repo.one(
+      from a in Acquisition,
+        where: a.root == ^root and a.inbox_path == ^path and a.state == :placed,
+        where: a.size == ^size and a.sample == ^sample and not is_nil(a.missing_since),
+        where: a.digital_item_id not in subquery(still_carried),
+        order_by: [desc: a.id],
+        limit: 1,
+        select: a.digital_item_id
+    )
   end
 
   defp same_companion(%Acquisition{media_class: :companion} = acquisition) do
