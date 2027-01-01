@@ -43,4 +43,8 @@ defmodule PluteusWeb.CausesTest do
 
     assert said("Interrupted") == "Interrupted"
   end
+
+  test "a job that recorded no error says that none was" do
+    assert said(nil) == "No error recorded"
+  end
 end

@@ -8,10 +8,16 @@ defmodule PluteusWeb.SettingsLiveTest do
   import Pluteus.JobFixtures
   import Pluteus.StorageServiceFixtures
 
+  alias Pluteus.Annotations
   alias Pluteus.Assets
   alias Pluteus.Catalog
+  alias Pluteus.Corpus
+  alias Pluteus.Corpus.Snapshot
+  alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
+  alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.Place
+  alias Pluteus.Jobs
   alias Pluteus.Library
   alias Pluteus.Library.Adopt
   alias Pluteus.Library.ReadingHours
@@ -21,9 +27,14 @@ defmodule PluteusWeb.SettingsLiveTest do
   alias Pluteus.Storage.Mount
   alias Pluteus.StorageFixtures
   alias Pluteus.StorageServices
+  alias Pluteus.StorageServices.Reading
+  alias Pluteus.Workers.AcquireCorpus
   alias Pluteus.Workers.AdoptFromLibrary
   alias Pluteus.Workers.AdoptSighted
   alias Pluteus.Workers.AnalyseInput
+  alias Pluteus.Workers.FetchCorpusFile
+  alias Pluteus.Workers.GeneratePresentationAsset
+  alias Pluteus.Workers.ImportCorpus
   alias Pluteus.Workers.ResolveCredits
   alias Pluteus.Workers.VerifyAsset
   alias PluteusWeb.Clock
@@ -308,9 +319,235 @@ defmodule PluteusWeb.SettingsLiveTest do
 
       assert has_element?(live, "#settings-health", "2 failed this week")
     end
+
+    test "work that failed with no error recorded is among them, and says so", %{conn: conn} do
+      failed_unsaid!(ImportCorpus, ago(10), args: %{"corpus" => "open_library"})
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      assert has_element?(live, "#settings-health", "1 failed this week")
+
+      assert text(live, "#settings-failure-reference-data-import") =~
+               "Reference data import 1 this week No error recorded"
+    end
+
+    test "a pass whose latest run failed with no error recorded is failing", %{conn: conn} do
+      finished!(AdoptFromLibrary, ago(20))
+      failed_unsaid!(AdoptFromLibrary, ago(10))
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      assert has_element?(live, "#settings-health", "1 pass failing")
+
+      assert text(live, "#settings-failure-library-roots") =~
+               "Library roots Failing No error recorded"
+
+      assert has_element?(
+               live,
+               "#settings-job-library-roots [role=img][aria-label='Latest 2 · 1 failed · 1 finished']"
+             )
+    end
+  end
+
+  describe "a job of every worker, whatever state it is in" do
+    @errors [
+      [],
+      ["Interrupted"],
+      ["Interrupted", "** (MatchError) no match of right hand side value:\n\n    %{}\n"]
+    ]
+
+    test "leaves every page standing, and each failure on it", %{conn: conn} do
+      passes = for pass <- Operations.passes(), do: {pass.worker, pass.args}
+      jobs = passes ++ queued()
+
+      pages =
+        for {worker, args} <-
+              [{ResolveCredits, %{}}, {AcquireCorpus, %{"corpus" => "imdb"}}] ++ queued(),
+            do: Passes.said(worker, args)
+
+      for state <- job_states(), errors <- @errors do
+        for {worker, args} <- jobs, do: in_state!(worker, state, ago(5), errors, args: args)
+
+        {:ok, live, _html} = live(conn, ~p"/settings")
+
+        if state == "discarded" do
+          for {worker, args} <- jobs do
+            failure = "#settings-failure-#{worker |> Passes.said(args) |> Passes.slug()}"
+            assert text(live, failure) =~ cause(errors)
+          end
+        end
+
+        for name <- pages do
+          {:ok, page, _html} = live(conn, ~p"/settings/jobs/#{Passes.slug(name)}")
+          assert has_element?(page, "#settings-job-title", name)
+        end
+
+        Jobs.Repo.delete_all(Oban.Job)
+      end
+    end
+
+    test "is one this test makes" do
+      made = for {worker, _args} <- queued(), do: inspect(worker)
+
+      assert Enum.sort(made) ==
+               Passes.named() |> Enum.reject(&Operations.scheduled?/1) |> Enum.sort()
+    end
+
+    defp queued do
+      [
+        {AdoptSighted, %{}},
+        {AnalyseInput, %{"input_id" => Ecto.UUID.generate()}},
+        {VerifyAsset, %{"asset_id" => Ecto.UUID.generate()}},
+        {GeneratePresentationAsset,
+         %{"subject_id" => Ecto.UUID.generate(), "profile" => "thumbnail", "ordinal" => 0}},
+        {FetchCorpusFile, %{"corpus" => "imdb", "snapshot_id" => 1, "file" => "names.tsv.gz"}},
+        {ImportCorpus, %{"corpus" => "open_library", "snapshot_id" => 1}}
+      ]
+    end
+
+    defp job_states do
+      %{rows: rows} = Jobs.Repo.query!("SELECT unnest(enum_range(NULL::oban_job_state))::text")
+      List.flatten(rows)
+    end
+
+    defp cause([]), do: "No error recorded"
+    defp cause(["Interrupted"]), do: "Interrupted"
+    defp cause([_earlier, _match_error]), do: "no match of right hand side value: · MatchError"
+  end
+
+  describe "everything the page has words for" do
+    test "a finding of each stage is counted", %{conn: conn} do
+      for stage <- Ecto.Enum.values(Finding, :stage), do: a_finding!(stage)
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+
+      for stage <- Ecto.Enum.values(Finding, :stage) do
+        assert text(live, "#settings-findings-#{stage}") =~ ~r/\A[[:alpha:] -]+1\z/
+      end
+    end
+
+    defp a_finding!(stage) do
+      %{stage: stage, kind: "transient_failure_exhausted", permanent: false, detail: %{}}
+      |> Map.merge(about(stage))
+      |> Ingest.record_finding()
+    end
+
+    defp about(:analyse) do
+      {:ok, %{manifestation: recording}} = Catalog.create_work("Dolphin Dance")
+      {:ok, tool} = Annotations.record_tool_version("measures", "1")
+      %{input_id: recording.id, tool_version_id: tool.id}
+    end
+
+    defp about(stage), do: %{location: "#{stage}"}
+
+    test "a newest snapshot in each state, and each refusal, is said beside its corpus",
+         %{conn: conn} do
+      row = "#settings-job-reference-data-imdb"
+      refused = ~w(size_disagrees digest_disagrees schema_sequence_differs)
+
+      held =
+        for(state <- Ecto.Enum.values(Snapshot, :state) -- [:refused], do: {state, nil}) ++
+          for(why <- refused, do: {:refused, why})
+
+      for {state, why} <- held do
+        Corpus.Repo.delete_all(Snapshot)
+
+        Corpus.Repo.insert!(%Snapshot{
+          corpus: "imdb",
+          stated_on: Date.utc_today(),
+          state: state,
+          refused_because: why,
+          imported_at: if(state == :imported, do: DateTime.utc_now())
+        })
+
+        {:ok, live, _html} = live(conn, ~p"/settings")
+        assert has_element?(live, row, said_of(state))
+      end
+    end
+
+    defp said_of(:fetching), do: "Fetching"
+    defp said_of(:verified), do: "Importing"
+    defp said_of(:refused), do: "Refused"
+    defp said_of(:imported), do: Clock.day(Date.utc_today(), Date.utc_today())
+
+    test "a file in the inbox held back for each reason says which", %{conn: conn} do
+      inbox = inbox!()
+      File.ln_s!("/nowhere", Path.join(inbox, "linked.flac"))
+      File.write!(Path.join(inbox, ".DS_Store"), "")
+      {"", 0} = System.cmd("mkfifo", [Path.join(inbox, "pipe.flac")])
+
+      {:ok, live, _html} = live(conn, ~p"/settings")
+      held = text(live, "#settings-held-back")
+
+      assert held =~ ~r/linked\.flac ?· Symbolic link/
+      assert held =~ ~r/\.DS_Store ?· Ignored/
+      assert held =~ ~r/pipe\.flac ?· Not a regular file/
+    end
+
+    test "a library file not read or copied says why, for each way that ends",
+         %{conn: conn, configured: configured} do
+      id = a_placed_song!(configured)
+
+      for outcome <- Ecto.Enum.values(Reading, :outcome) do
+        Repo.delete_all(Reading)
+
+        Repo.insert!(%Reading{
+          asset_id: id,
+          kind: :digest,
+          outcome: outcome,
+          error: if(outcome in [:unreadable, :unsendable], do: "EIO"),
+          finished_at: DateTime.utc_now()
+        })
+
+        {:ok, live, _html} = live(conn, ~p"/settings")
+        assert text(live, "#settings-unread-#{id}") =~ unread_words(outcome)
+      end
+    end
+
+    defp unread_words(:changed), do: "Changed since adoption"
+    defp unread_words(:missing), do: "Missing"
+    defp unread_words(:unreadable), do: "Unreadable · EIO"
+    defp unread_words(:another_file), do: "Another file"
+    defp unread_words(:unsendable), do: "Sound · Not copied · EIO"
+    defp unread_words(:another_sound), do: "Sound · Doesn't match the file"
   end
 
   describe "a job's page" do
+    test "work that failed with no error recorded says so, with nothing to copy", %{conn: conn} do
+      failed_unsaid!(AnalyseInput, ago(20),
+        args: %{"input_id" => Ecto.UUID.generate()},
+        attempt: 4
+      )
+
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/analysis")
+
+      assert has_element?(live, "#settings-job-failed", "1 failed this week")
+      assert has_element?(live, "#settings-job-errors-0", "Not recorded")
+      refute has_element?(live, "#settings-job-errors-0 [dir=ltr]")
+
+      assert text(live, "#settings-job-latest-said") =~
+               ~r/\ANo error recorded · .* attempt 4 of 4/
+
+      refute has_element?(live, "#settings-job-latest-text")
+      refute has_element?(live, "#settings-job-latest-copy")
+      assert has_element?(live, "#settings-job-files td", "Not recorded")
+    end
+
+    test "a pass that failed with no error recorded says so, and keeps the run", %{conn: conn} do
+      finished!(AdoptFromLibrary, ago(20))
+      failed_unsaid!(AdoptFromLibrary, ago(10))
+
+      {:ok, live, _html} = live(conn, ~p"/settings/jobs/library-roots")
+
+      assert has_element?(live, "#settings-job-facts", "Failing")
+      assert has_element?(live, "#settings-job-finished", "1 of the latest 2 finished")
+      assert has_element?(live, "#settings-job-error-heading", "No error recorded")
+      assert has_element?(live, "#settings-job-error", "Pluteus.Workers.AdoptFromLibrary")
+      refute has_element?(live, "#settings-job-error-text")
+      refute has_element?(live, "#settings-job-error-copy")
+      assert has_element?(live, "#settings-job-runs tbody td", "Not recorded")
+    end
+
     test "a failing pass gives its error whole, where it runs, and its runs", %{conn: conn} do
       finished!(ResolveCredits, ago(30))
       error = returned(ResolveCredits, {:cancel, :no_musicbrainz_contact_configured})

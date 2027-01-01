@@ -19,36 +19,29 @@ defmodule Pluteus.JobFixtures do
 
   @doc "A job that finished at a moment, having taken some milliseconds."
   @spec finished!(module(), DateTime.t(), keyword()) :: Oban.Job.t()
-  def finished!(worker, at, opts \\ []),
-    do: insert!(worker, at, opts, state: "completed", completed_at: exact(at))
+  def finished!(worker, at, opts \\ []), do: in_state!(worker, "completed", at, [], opts)
 
   @doc "A job whose last attempt failed at a moment, discarded unless another state is given."
   @spec failed!(module(), DateTime.t(), String.t(), keyword()) :: Oban.Job.t()
   def failed!(worker, at, error, opts \\ []) do
-    state = Keyword.get(opts, :state, "discarded")
-    attempt = Keyword.get(opts, :attempt, 1)
-
-    ended =
-      case state do
-        "discarded" -> [discarded_at: exact(at)]
-        "cancelled" -> [cancelled_at: exact(at)]
-        "retryable" -> [scheduled_at: at |> DateTime.add(60) |> exact()]
-      end
-
-    errors = [
-      %{"attempt" => attempt, "at" => at |> exact() |> DateTime.to_iso8601(), "error" => error}
-    ]
-
-    insert!(worker, at, opts, [state: state, errors: errors] ++ ended)
+    {state, opts} = Keyword.pop(opts, :state, "discarded")
+    in_state!(worker, state, at, [error], opts)
   end
+
+  @doc "A job discarded at a moment with no error recorded."
+  @spec failed_unsaid!(module(), DateTime.t(), keyword()) :: Oban.Job.t()
+  def failed_unsaid!(worker, at, opts \\ []), do: in_state!(worker, "discarded", at, [], opts)
 
   @doc "A job that is running, or waiting where that state is given."
   @spec unfinished!(module(), String.t(), keyword()) :: Oban.Job.t()
   def unfinished!(worker, state, opts \\ []),
-    do: insert!(worker, DateTime.utc_now(), opts, state: state)
+    do: in_state!(worker, state, DateTime.utc_now(), [], opts)
 
-  defp insert!(worker, at, opts, held) do
+  @doc "A job that reached a state at a moment, with the errors its attempts recorded."
+  @spec in_state!(module(), String.t(), DateTime.t(), [String.t()], keyword()) :: Oban.Job.t()
+  def in_state!(worker, state, at, errors, opts \\ []) do
     began = at |> DateTime.add(-Keyword.get(opts, :took, 14), :millisecond) |> exact()
+    attempt = Keyword.get(opts, :attempt, max(length(errors), 1))
 
     Oban.Job
     |> struct!(
@@ -56,16 +49,34 @@ defmodule Pluteus.JobFixtures do
         worker: inspect(worker),
         queue: to_string(Keyword.get(worker.__opts__(), :queue, :default)),
         args: Keyword.get(opts, :args, %{}),
-        attempt: Keyword.get(opts, :attempt, 1),
+        attempt: attempt,
         max_attempts: Keyword.get(opts, :max_attempts, 4),
         attempted_at: began,
         inserted_at: began,
-        scheduled_at: began
+        scheduled_at: began,
+        state: state,
+        errors: recorded(errors, attempt, at)
       ]
-      |> Keyword.merge(held)
+      |> Keyword.merge(reached(state, at))
     )
     |> Jobs.Repo.insert!()
   end
+
+  defp recorded(errors, attempt, at) do
+    for {error, index} <- Enum.with_index(errors, attempt - length(errors) + 1) do
+      %{
+        "attempt" => index,
+        "at" => at |> exact() |> DateTime.to_iso8601(),
+        "error" => error
+      }
+    end
+  end
+
+  defp reached("completed", at), do: [completed_at: exact(at)]
+  defp reached("discarded", at), do: [discarded_at: exact(at)]
+  defp reached("cancelled", at), do: [cancelled_at: exact(at)]
+  defp reached("retryable", at), do: [scheduled_at: at |> DateTime.add(60) |> exact()]
+  defp reached(_unfinished, _at), do: []
 
   defp exact(%DateTime{microsecond: {micro, _precision}} = at),
     do: %{at | microsecond: {micro, 6}}

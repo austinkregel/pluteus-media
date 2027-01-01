@@ -19,8 +19,10 @@ defmodule PluteusWeb.Causes do
   @timed_out ~r/\A\*\* \(Oban\.TimeoutError\) \S+ timed out after (\d+)ms\z/
   @raised ~r/\A\*\* \(([\w.]+)\) (.+)\z/
 
-  @doc "The cause the first line of an error states, or that line where it is none known."
-  @spec of(String.t()) :: cause()
+  @doc "The cause the first line of an error states, that line where it is none known, or that there is no error."
+  @spec of(String.t() | nil) :: cause()
+  def of(nil), do: %{said: "No error recorded", detail: nil}
+
   def of(error) do
     [line | _trace] = String.split(error, "\n", parts: 2)
 
