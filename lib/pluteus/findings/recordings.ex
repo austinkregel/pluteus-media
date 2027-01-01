@@ -23,7 +23,7 @@ defmodule Pluteus.Findings.Recordings do
 
   @kinds ~w(recording_cut_short recording_partly_unwritten recording_sound_misplaced)
 
-  @causes %{"folder" => :folder, "library" => :library, "inbox" => :inbox}
+  @causes %{"folder" => :folder, "library" => :library, "inbox" => :inbox, "unread" => :unread}
 
   @folders 20
   @rows 50
@@ -43,7 +43,7 @@ defmodule Pluteus.Findings.Recordings do
   @type folder :: %{
           key: String.t(),
           cause: Group.cause(),
-          value: String.t(),
+          value: String.t() | nil,
           library: String.t() | nil,
           count: pos_integer(),
           plays: {float(), float()} | nil,
