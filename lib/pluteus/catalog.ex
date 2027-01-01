@@ -651,11 +651,11 @@ defmodule Pluteus.Catalog do
     |> Repo.insert()
   end
 
-  @doc "The parts of a manifestation, in position order."
+  @doc "The live parts of a manifestation, in position order."
   @spec parts_of(Ecto.UUID.t()) :: [ManifestationPart.t()]
   def parts_of(whole_id) do
     Repo.all(
-      from p in ManifestationPart,
+      from p in ManifestationPart.live(),
         where: p.whole_id == ^whole_id,
         order_by: [asc_nulls_last: p.position, asc: p.part_id]
     )
