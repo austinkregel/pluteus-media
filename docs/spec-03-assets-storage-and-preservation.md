@@ -419,8 +419,10 @@ two become carries its name. Matching, deciding a pair it equated ([spec-05]
 
 A decision records what it moved, and changing it reverses exactly that — what it
 recycled is restored at its original identifiers and what it moved returns —
-before the new decision is carried out. A pair already decided is not decided a
-second time any other way. A pair matching proposed at a level of sameness MAY be
+before the new decision is carried out. Where restoring is refused because
+another part holds the position (spec-01 §14.3), changing the decision is refused
+for the same reason and the decision stands. A pair already decided is not decided
+a second time any other way. A pair matching proposed at a level of sameness MAY be
 decided at any level of sameness, or *distinct*: a person who knows matching's
 "same recording" is wrong may know the two are the same song.
 
