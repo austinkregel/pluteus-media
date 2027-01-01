@@ -901,7 +901,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(
                live,
-               ~s|a#reader-absence-remedy[href="/findings#group-normalize-text_is_not_utf8"]|,
+               ~s|a#reader-absence-remedy[href^="/findings/kinds/text_is_not_utf8?finding="]|,
                "Make again"
              )
     end
@@ -1830,7 +1830,7 @@ defmodule PluteusWeb.SurfaceLiveTest do
 
       assert has_element?(
                live,
-               ~s|a#page-absent-remedy[href="/findings#group-normalize-derivative_not_generated"]|,
+               ~s|a#page-absent-remedy[href^="/findings/kinds/derivative_not_generated?finding="]|,
                "Make again"
              )
 
