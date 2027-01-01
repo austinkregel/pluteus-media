@@ -44,7 +44,10 @@ defmodule PluteusWeb.AgentPairs do
 
     for candidate <- candidates do
       halves = [Map.fetch!(halves, candidate.left_id), Map.fetch!(halves, candidate.right_id)]
-      card(candidate, halves, MapSet.member?(joined, candidate.id), proposers)
+
+      candidate
+      |> card(halves, MapSet.member?(joined, candidate.id), proposers)
+      |> Map.put(:profile, profile)
     end
   end
 
@@ -262,8 +265,10 @@ defmodule PluteusWeb.AgentPairs do
     (narrowed || :artist) |> Agent.kind_word() |> String.downcase()
   end
 
-  defp nouns("person"), do: "people"
-  defp nouns(noun), do: noun <> "s"
+  @doc "The word for several of a kind of agent, from the word for one."
+  @spec nouns(String.t()) :: String.t()
+  def nouns("person"), do: "people"
+  def nouns(noun), do: noun <> "s"
 
   @doc "What a finder says it found for what was typed, which is also what the page announces."
   @spec found_said(String.t(), [map()], non_neg_integer(), atom()) :: String.t()
