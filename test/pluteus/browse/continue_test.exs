@@ -127,6 +127,30 @@ defmodule Pluteus.Browse.ContinueTest do
       assert holdings(ada) == []
     end
 
+    test "passes over an episode in the recycle bin, which is not missing",
+         %{ada: ada, inbox: inbox} do
+      %{episodes: [first, second, third]} =
+        series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv", "103 - Deal.mkv"])
+
+      finished!(ada, first.res, @monday)
+      {:ok, _} = Lifecycle.recycle(second.res, ada.id)
+
+      assert [%{work: opened, missing: 0}] = Continue.entries(ada.id, %Profile{})
+      assert opened == third.work
+    end
+
+    test "follows an episode finished before it went to the recycle bin",
+         %{ada: ada, inbox: inbox} do
+      %{episodes: [first, second]} =
+        series!(inbox, ["101 - Pilot.mkv", "102 - Square Peg.mkv"])
+
+      finished!(ada, first.res, @monday)
+      {:ok, _} = Lifecycle.recycle(first.res, ada.id)
+
+      assert [%{work: opened}] = Continue.entries(ada.id, %Profile{})
+      assert opened == second.work
+    end
+
     test "follows the one finished most recently, not the furthest",
          %{ada: ada, inbox: inbox} do
       %{episodes: [first, second, _third]} =
