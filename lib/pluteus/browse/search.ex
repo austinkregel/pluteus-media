@@ -145,7 +145,9 @@ defmodule Pluteus.Browse.Search do
     |> Resolution.assigned_for(profile)
   end
 
-  defp pattern(term) do
+  @doc "The `ILIKE` pattern of any text that holds a term."
+  @spec pattern(String.t()) :: String.t()
+  def pattern(term) do
     escaped = String.replace(term, ["\\", "%", "_"], &("\\" <> &1))
 
     "%" <> escaped <> "%"
