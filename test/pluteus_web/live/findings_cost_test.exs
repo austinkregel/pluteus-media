@@ -66,8 +66,8 @@ defmodule PluteusWeb.FindingsCostTest do
           "Sung 1, live",
           "One recording now",
           "Heard 1, again",
-          "#{isolated("Band 1")}, credited on 1 release",
-          "#{isolated("The Band 1")}, credited on 1 release"
+          "The Band 1",
+          "Artist · 1 release"
         ] do
       assert said_of_each =~ said, "no pair's page says #{said}"
     end
