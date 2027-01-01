@@ -197,12 +197,17 @@ defmodule PluteusWeb.Operations.Job do
 
     ~H"""
     <.card id="settings-job-error" title={@cause.said} said={@said}>
-      <:actions><.copy id="settings-job-error" /></:actions>
+      <:actions :if={@latest.error}><.copy id="settings-job-error" /></:actions>
       <div class="flex flex-col gap-4 p-4">
         <p :if={@cause.detail} class="break-words text-body-sm text-on-surface-strong">
           {@cause.detail}
         </p>
-        <.error_text id="settings-job-error" error={@latest.error} label="Error" />
+        <.error_text
+          :if={@latest.error}
+          id="settings-job-error"
+          error={@latest.error}
+          label="Error"
+        />
         <dl class="flex flex-wrap gap-x-10 gap-y-3 text-body-sm">
           <.fact label="Worker">
             <span class="break-all font-mono text-data">{inspect(@pass.worker)}</span>
@@ -306,8 +311,8 @@ defmodule PluteusWeb.Operations.Job do
     <.each_day days={@failed.days} now={@now} />
     <.errors errors={@failed.errors} count={@count} now={@now} />
     <.card id="settings-job-latest" title="Latest failure" said={@latest_said}>
-      <:actions><.copy id="settings-job-latest" /></:actions>
-      <div class="p-4">
+      <:actions :if={@latest.error}><.copy id="settings-job-latest" /></:actions>
+      <div :if={@latest.error} class="p-4">
         <.error_text id="settings-job-latest" error={@latest.error} label="Error" />
       </div>
     </.card>
@@ -401,9 +406,11 @@ defmodule PluteusWeb.Operations.Job do
         <tbody>
           <tr :for={{error, index} <- Enum.with_index(@errors)} id={"settings-job-errors-#{index}"}>
             <td class={[ruled(), "py-2 ps-4 pe-2"]}>
-              <span class="block break-words">{Causes.said(error.cause)}</span>
+              <span class="block break-words">
+                {if error.error, do: Causes.said(error.cause), else: "Not recorded"}
+              </span>
               <span
-                :if={error.error != error.cause.said}
+                :if={error.error not in [nil, error.cause.said]}
                 dir="ltr"
                 class="block break-words font-mono text-data text-on-surface-muted"
               >
@@ -449,6 +456,9 @@ defmodule PluteusWeb.Operations.Job do
   end
 
   defp ruled, do: @ruled
+
+  defp error_said(nil), do: "Not recorded"
+  defp error_said(error), do: Causes.of(error).said
 
   attr :class, :any, default: nil
   attr :figures, :boolean, default: false
@@ -516,7 +526,7 @@ defmodule PluteusWeb.Operations.Job do
                 if(@of, do: "max-md:hidden", else: "ps-4")
               ]}
             >
-              {Causes.of(failure.error).said}
+              {error_said(failure.error)}
             </td>
             <td class={[
               ruled(),
@@ -718,7 +728,7 @@ defmodule PluteusWeb.Operations.Job do
                 {ended_said(run)}
               </span>
               <span
-                :if={run.error}
+                :if={run.outcome == :failed}
                 class="block break-words text-caption text-on-surface-muted md:hidden"
               >
                 {Causes.of(run.error).said}
@@ -728,7 +738,7 @@ defmodule PluteusWeb.Operations.Job do
               title={run.error}
               class={[ruled(), "truncate ps-2 pe-4 text-on-surface-muted max-md:hidden"]}
             >
-              {if run.error, do: Causes.of(run.error).said, else: "None"}
+              {if run.outcome == :failed, do: error_said(run.error), else: "None"}
             </td>
           </tr>
         </tbody>
@@ -773,6 +783,8 @@ defmodule PluteusWeb.Operations.Job do
 
   defp ended_said(%{outcome: :failed, state: state}) when state in ["available", "scheduled"],
     do: "Failed · waiting to retry"
+
+  defp ended_said(%{outcome: :failed, state: "suspended"}), do: "Failed · suspended"
 
   defp ended_said(%{outcome: outcome}) when outcome in [:finished, :cancelled],
     do: outcome_said(outcome)
