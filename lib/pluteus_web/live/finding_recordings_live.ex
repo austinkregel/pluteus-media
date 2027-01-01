@@ -15,7 +15,9 @@ defmodule PluteusWeb.FindingRecordingsLive do
   alias PluteusWeb.Causes
   alias PluteusWeb.Chrome
   alias PluteusWeb.Clock
+  alias PluteusWeb.Findings.Acts
   alias PluteusWeb.Interface
+  alias PluteusWeb.OneByOne
   alias PluteusWeb.Performance.Charts
   alias PluteusWeb.Performance.Figures
   alias PluteusWeb.Standing
@@ -34,7 +36,6 @@ defmodule PluteusWeb.FindingRecordingsLive do
   @again_shown 8
   @most_opened 50
   @look_gap_ms 1_000
-  @changed "Already changed"
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -44,7 +45,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
 
     {:ok,
      socket
-     |> assign(:page_title, "Damaged recordings")
+     |> assign(:page_title, "Damaged recordings · Findings")
      |> assign(:profile, profile)
      |> assign(:device_id, session["device_id"])
      |> assign(:identity, Interface.identity(socket.assigns.principal_id, profile))
@@ -120,13 +121,15 @@ defmodule PluteusWeb.FindingRecordingsLive do
   def handle_event("play", %{"finding" => id}, socket),
     do: {:noreply, played(socket, recording(socket, id))}
 
-  def handle_event(_act, _params, %{assigns: %{pending: %{}}} = socket), do: {:noreply, socket}
+  def handle_event(act, _params, %{assigns: %{pending: %{}}} = socket)
+      when act in ["set-aside", "play-again"],
+      do: {:noreply, socket}
 
   def handle_event("set-aside", params, socket),
     do: {:noreply, begun(socket, :set_aside, target(socket, params))}
 
   def handle_event("play-again", params, socket),
-    do: {:noreply, begun(socket, :play_again, target(socket, params))}
+    do: {:noreply, begun(socket, :play_through, target(socket, params))}
 
   defp recording(socket, id) do
     socket.assigns.recordings
@@ -144,12 +147,19 @@ defmodule PluteusWeb.FindingRecordingsLive do
     socket
   end
 
-  defp played(socket, _gone), do: told(socket, @changed, false)
+  defp played(socket, nil), do: told(socket, {:error, Acts.none_left()})
+  defp played(socket, _unplayable), do: told(socket, {:error, "No longer held"})
 
-  defp told(socket, said, set_aside?),
-    do: assign(socket, notice: %{said: said, set_aside?: set_aside?}, announcement: said)
+  defp told(socket, {:ok, notice}) do
+    socket
+    |> assign(notice: notice, announcement: notice.said)
+    |> OneByOne.focus_done()
+  end
 
-  defp begun(socket, _act, nil), do: socket |> told(@changed, false) |> gathered()
+  defp told(socket, {:error, said}),
+    do: socket |> assign(notice: nil, announcement: "") |> put_flash(:error, said)
+
+  defp begun(socket, _act, nil), do: socket |> told({:error, Acts.none_left()}) |> gathered()
 
   defp begun(socket, act, {targets, count}) do
     principal = socket.assigns.principal_id
@@ -160,7 +170,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
     |> start_async(:act, fn -> Actor.as(principal, fn -> act(act, targets, principal) end) end)
   end
 
-  defp act(:play_again, targets, principal), do: Recordings.play_again(targets, principal)
+  defp act(:play_through, targets, principal), do: Recordings.play_again(targets, principal)
 
   defp act(:set_aside, targets, principal),
     do: %{asked: Enum.sum_by(targets, &Findings.set_aside(&1, principal)), left: 0}
@@ -191,23 +201,18 @@ defmodule PluteusWeb.FindingRecordingsLive do
 
   @impl Phoenix.LiveView
   def handle_async(:act, {:ok, outcome}, %{assigns: %{pending: pending}} = socket) do
-    aside? = pending.act == :set_aside and outcome.asked > 0
+    {:noreply,
+     socket |> assign(:pending, nil) |> told(acted_said(pending, outcome)) |> gathered()}
+  end
+
+  def handle_async(:act, {:exit, reason}, %{assigns: %{pending: pending}} = socket) do
+    cause = reason |> banner() |> Causes.of() |> Causes.said()
 
     {:noreply,
      socket
      |> assign(:pending, nil)
-     |> told(acted_said(pending, outcome), aside?)
+     |> told({:error, "#{undone_said(pending.act)} · #{cause}"})
      |> gathered()}
-  end
-
-  def handle_async(:act, {:exit, reason}, socket) do
-    said = reason |> banner() |> Causes.of() |> Causes.said()
-
-    {:noreply,
-     socket
-     |> assign(pending: nil, announcement: said)
-     |> gathered()
-     |> put_flash(:error, said)}
   end
 
   defp banner({%{__exception__: true} = error, _trace}),
@@ -260,7 +265,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
               Latest found {Clock.at(@summary.latest_at, @now)}
             </span>
             <span :if={@summary.unplayed > 0} id="recordings-unplayed">
-              {Figures.count(@summary.unplayed)} not played yet
+              {Figures.count(@summary.unplayed)} not yet played through
             </span>
             <span id="recordings-checks">{checks_said(@checks)}</span>
           </:facts>
@@ -270,36 +275,18 @@ defmodule PluteusWeb.FindingRecordingsLive do
               type="button"
               id="recordings-play-again"
               phx-click="play-again"
+              disabled={@pending != nil}
             >
-              Play through again
+              Play all through again
             </.button>
           </:actions>
         </Charts.heading>
 
-        <p
-          :if={@pending}
+        <OneByOne.pending
           id="recordings-pending"
-          class="flex items-center gap-2 text-body-sm text-on-surface-muted"
-        >
-          <.icon name="hero-arrow-path-micro" class="shrink-0" />
-          {pending_said(@pending.act, @pending.count)}
-        </p>
-
-        <div
-          :if={@notice}
-          id="recordings-notice"
-          class={[Charts.ground(), "flex flex-wrap items-center gap-3 px-4 py-2"]}
-        >
-          <.icon name="hero-check-circle-micro" class="shrink-0 text-on-surface-muted" />
-          <p class="min-w-0 grow text-body-sm text-on-surface-strong">{@notice.said}</p>
-          <.button
-            :if={@notice.set_aside?}
-            id="recordings-notice-open"
-            navigate={~p"/findings/set-aside"}
-          >
-            View set aside
-          </.button>
-        </div>
+          said={@pending && pending_said(@pending.act, @pending.count)}
+        />
+        <OneByOne.done notice={@notice} />
 
         <.again
           :if={told?(@again)}
@@ -313,7 +300,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
           id="recordings-none"
           class={[Charts.ground(), "px-4 py-6 text-body-sm text-on-surface-muted"]}
         >
-          No damaged recordings
+          None
         </p>
 
         <div class="grid items-start gap-6 lg:grid-cols-2">
@@ -325,6 +312,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
             folders={folders}
             recordings={@recordings}
             opened={@opened}
+            pending?={@pending != nil}
             more={more(@shown, @again_shown, kind)}
           />
         </div>
@@ -390,7 +378,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
         id="recordings-again-hours"
         class={["px-4 py-2 text-body-sm text-on-surface-muted", ruled()]}
       >
-        Library files play {Clock.hours(@hours)}
+        Library files played through {Clock.hours(@hours)}
       </p>
       <Charts.shown
         :if={@all > length(@again.rows)}
@@ -410,6 +398,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
   attr :folders, :list, required: true
   attr :recordings, :map, required: true
   attr :opened, :any, required: true
+  attr :pending?, :boolean, required: true
   attr :more, :string, required: true
 
   defp kind(assigns) do
@@ -432,18 +421,20 @@ defmodule PluteusWeb.FindingRecordingsLive do
             id={"#{@kind}-set-aside"}
             phx-click="set-aside"
             phx-value-kind={@kind}
-            aria-label={"Set aside, #{@words.title}"}
+            disabled={@pending?}
+            aria-label={"Set all aside, #{@words.title}"}
           >
-            Set aside
+            Set all aside
           </.button>
           <.button
             type="button"
             id={"#{@kind}-play-again"}
             phx-click="play-again"
             phx-value-kind={@kind}
-            aria-label={"Play through again, #{@words.title}"}
+            disabled={@pending?}
+            aria-label={"Play all through again, #{@words.title}"}
           >
-            Play through again
+            Play all through again
           </.button>
         </div>
       </:actions>
@@ -468,6 +459,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
             row={row}
             columns={@columns}
             wide?={@wide?}
+            pending?={@pending?}
           />
           <.folder
             :if={folder.count > 1}
@@ -475,6 +467,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
             folder={folder}
             columns={@columns}
             wide?={@wide?}
+            pending?={@pending?}
             open?={MapSet.member?(@opened, {@kind, folder.key})}
             rows={Map.get(@recordings, {@kind, folder.key}, [])}
           />
@@ -507,6 +500,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
   attr :folder, :map, required: true
   attr :columns, :string, required: true
   attr :wide?, :boolean, required: true
+  attr :pending?, :boolean, required: true
   attr :open?, :boolean, required: true
   attr :rows, :list, required: true
 
@@ -521,7 +515,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
       )
 
     ~H"""
-    <div id={@id} class={["px-4 py-2 hover:bg-fill-subtle-strong", @columns]}>
+    <div id={@id} class={["px-4 py-2", @columns]}>
       <span class="flex min-w-0 flex-col">
         <span id={"#{@id}-name"} class="break-words text-body-sm text-on-surface-strong">
           <bdi>{@name}</bdi>
@@ -551,13 +545,19 @@ defmodule PluteusWeb.FindingRecordingsLive do
         >
           <.icon name={if @open?, do: "hero-chevron-up-micro", else: "hero-chevron-down-micro"} />
         </button>
-        <.menu id={@id} name={@name} target={%{"kind" => @kind, "key" => @folder.key}} replay?={true} />
+        <.menu
+          id={@id}
+          name={@name}
+          target={%{"kind" => @kind, "key" => @folder.key}}
+          replay?={true}
+          pending?={@pending?}
+        />
       </span>
     </div>
     <div id={"#{@id}-recordings"} hidden={!@open?} class="bg-surface-subtle">
       <ul :if={@open?} aria-label={"Recordings in #{Words.isolated(@name)}"}>
         <li :for={row <- @rows} class={ruled()}>
-          <.recording row={row} columns={@columns} wide?={@wide?} />
+          <.recording row={row} columns={@columns} wide?={@wide?} pending?={@pending?} />
         </li>
         <li
           :if={@folder.count > length(@rows)}
@@ -581,13 +581,14 @@ defmodule PluteusWeb.FindingRecordingsLive do
   attr :row, :map, required: true
   attr :columns, :string, required: true
   attr :wide?, :boolean, required: true
+  attr :pending?, :boolean, required: true
 
   defp recording(assigns) do
     assigns =
       assign(assigns, id: "recording-#{assigns.row.finding.id}", name: name(assigns.row))
 
     ~H"""
-    <div id={@id} class={["px-4 py-2 hover:bg-fill-subtle-strong", @columns]}>
+    <div id={@id} class={["px-4 py-2", @columns]}>
       <span class="flex min-w-0 flex-col items-start">
         <.link
           id={"#{@id}-open"}
@@ -624,6 +625,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
           name={@name}
           target={%{"finding" => @row.finding.id}}
           replay?={@row.standing in [:held, :unplaced]}
+          pending?={@pending?}
         />
       </span>
     </div>
@@ -707,6 +709,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
   attr :name, :string, required: true
   attr :target, :map, required: true
   attr :replay?, :boolean, required: true
+  attr :pending?, :boolean, required: true
 
   defp menu(assigns) do
     ~H"""
@@ -735,6 +738,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
           type="button"
           id={"#{@id}-play-again"}
           phx-click={chosen("play-again", @target, "#{@id}-menu")}
+          disabled={@pending?}
           class={item()}
         >
           Play through again
@@ -743,6 +747,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
           type="button"
           id={"#{@id}-set-aside"}
           phx-click={chosen("set-aside", @target, "#{@id}-menu")}
+          disabled={@pending?}
           class={item()}
         >
           Set aside
@@ -757,7 +762,8 @@ defmodule PluteusWeb.FindingRecordingsLive do
 
   defp item do
     "flex min-h-control-height items-center rounded-md px-3 text-start text-body-sm " <>
-      "text-on-surface-strong hover:bg-fill-subtle-strong"
+      "text-on-surface-strong hover:bg-fill-subtle-strong " <>
+      "disabled:opacity-50 disabled:pointer-events-none"
   end
 
   defp mark do
@@ -780,7 +786,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
     case {row.library, row.folder} do
       {nil, nil} -> []
       {library, folder} when folder in [nil, "."] -> [library || "Inbox"]
-      {library, folder} -> ["#{library || "inbox"}/#{folder}"]
+      {library, folder} -> ["#{library || "Inbox"}/#{folder}"]
     end
   end
 
@@ -815,7 +821,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
   defp under(%{finding: %{kind: @short}, stated_ms: nil}), do: "Length unknown"
 
   defp under(%{finding: %{kind: @misplaced}, sound_ms: sound}) when is_integer(sound),
-    do: "Sound whole · #{Medium.clock(sound)}"
+    do: "Sound intact · #{Medium.clock(sound)}"
 
   defp under(%{finding: %{kind: @unwritten, detail: %{"bytes" => bytes}}, gaps: gaps}) do
     empty = Figures.share(bytes["empty"], bytes["size"])
@@ -831,7 +837,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
   defp gap_said(:within), do: "partway"
   defp gap_said(:end), do: "at the end"
 
-  defp folder_under(@misplaced), do: "Sound whole"
+  defp folder_under(@misplaced), do: "Sound intact"
   defp folder_under(_kind), do: nil
 
   defp range_said(@short, %{plays: {least, most}}),
@@ -863,33 +869,42 @@ defmodule PluteusWeb.FindingRecordingsLive do
   end
 
   defp pending_said(:set_aside, count), do: "Setting #{Figures.count(count)} aside"
-  defp pending_said(:play_again, count), do: "Queueing #{Figures.count(count)}"
+  defp pending_said(:play_through, count), do: "Queueing #{Figures.count(count)}"
 
-  defp acted_said(_pending, %{asked: 0, left: 0}), do: @changed
+  defp acted_said(_pending, %{asked: 0, left: 0}), do: {:error, Acts.none_left()}
 
   defp acted_said(%{act: act, count: count}, %{asked: asked, left: left}) do
     beyond = max(count - asked - left, 0)
 
-    [
-      if(asked > 0, do: asked_said(act, asked), else: "None queued"),
-      if(left > 0, do: "#{Figures.count(left)} missing or in the recycle bin"),
-      if(beyond > 0, do: "#{Figures.count(beyond)} already changed")
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(" · ")
+    said =
+      [
+        if(asked > 0, do: Acts.counted(act, asked), else: undone_said(act)),
+        if(left > 0, do: "#{Figures.count(left)} missing or in the recycle bin"),
+        if(beyond > 0, do: "#{Figures.count(beyond)} already decided")
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(" · ")
+
+    if asked > 0, do: {:ok, Acts.notice(act, said)}, else: {:error, said}
   end
 
-  defp asked_said(:set_aside, count), do: "#{Figures.count(count)} set aside"
-  defp asked_said(:play_again, count), do: "#{Figures.count(count)} waiting to play through"
+  defp undone_said(:set_aside), do: "Not set aside"
+  defp undone_said(:play_through), do: "Not queued"
 
   defp again_said(%{waiting: waiting, whole: whole, damaged: damaged}) do
-    [{waiting, "waiting"}, {whole, "whole"}, {damaged, "still damaged"}]
+    [
+      {waiting, "waiting"},
+      {whole, if(whole == 1, do: "plays to the end", else: "play to the end")},
+      {damaged, "still damaged"}
+    ]
     |> Enum.filter(fn {count, _what} -> count > 0 end)
     |> Enum.map_join(" · ", fn {count, what} -> "#{Figures.count(count)} #{what}" end)
   end
 
   defp outcome_said(%{outcome: :waiting}), do: "Waiting"
-  defp outcome_said(%{outcome: :whole, played_ms: plays}), do: "Whole · #{Medium.clock(plays)}"
+
+  defp outcome_said(%{outcome: :whole, played_ms: plays}),
+    do: "Plays to the end · #{Medium.clock(plays)}"
 
   defp outcome_said(%{outcome: :damaged, played_ms: plays}),
     do: "Still damaged · plays #{Medium.clock(plays)}"
