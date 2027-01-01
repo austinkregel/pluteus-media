@@ -145,7 +145,7 @@ defmodule PluteusWeb.SameAgentTest do
       pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
 
       assert pair.signal == :member
-      assert to == "/findings?pair=#{pair.id}"
+      assert to == "/findings/pairs/#{pair.id}"
     end
   end
 
@@ -157,7 +157,7 @@ defmodule PluteusWeb.SameAgentTest do
 
     test "the card says what the two are and what deciding them moves",
          %{conn: conn, pair: pair, named: named} do
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
 
       assert has_element?(live, "#pair-#{pair.id}", "May be the same")
       refute has_element?(live, "#pair-#{pair.id}", "Nobody has decided")
@@ -187,7 +187,7 @@ defmodule PluteusWeb.SameAgentTest do
 
     test "deciding it keeps the chosen record and recycles the other",
          %{conn: conn, pair: pair, identified: identified, named: named} do
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
 
       live
       |> form("#deciding-#{pair.id}", %{
@@ -211,7 +211,7 @@ defmodule PluteusWeb.SameAgentTest do
     test "keeping a record known only as an artist over a group is refused, saying which to keep",
          %{conn: conn, pair: pair, identified: identified, named: named, member: member} do
       {:ok, _} = as(member, fn -> Catalog.narrow(identified, :collective_agent) end)
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
 
       assert has_element?(live, "#kept-#{pair.id}-#{identified}[checked]")
 
@@ -257,7 +257,7 @@ defmodule PluteusWeb.SameAgentTest do
           pair
         end)
 
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
 
       assert has_element?(live, "label[for=kept-#{pair.id}-#{identified}]", "From the household")
       assert has_element?(live, "label[for=kept-#{pair.id}-#{named}]", "From the files' tags")
