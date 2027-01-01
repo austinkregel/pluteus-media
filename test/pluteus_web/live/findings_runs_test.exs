@@ -77,7 +77,13 @@ defmodule PluteusWeb.FindingsRunsTest do
     {run, _findings} = started!(3, member)
     {:ok, live, _html} = opened(conn, "/findings")
 
-    live |> element("#run-#{run.id}-stop", "Stop") |> render_click()
+    stopping = live |> element("#run-#{run.id}-stop", "Stop") |> render_click()
+
+    assert stopping
+           |> LazyHTML.from_document()
+           |> LazyHTML.query("#shell-announcement")
+           |> LazyHTML.text() =~ "Stopping"
+
     done!()
     reread!(live)
 
