@@ -226,6 +226,27 @@ defmodule PluteusWeb.Browser.FindingsTest do
            """) == [false, true, false]
   end
 
+  test "§7. the rail's row holds counts in the tens of thousands" do
+    browser = open!("/findings")
+
+    for said <- ["1,234 damaged", "12,345 damaged", "12,345 to decide"] do
+      %{"past" => past, "below" => below} =
+        Browser.evaluate(browser, """
+        const row = document.querySelector("#rail-findings");
+        const count = document.querySelector("#rail-findings-count");
+        count.lastChild.textContent = "#{said}";
+        const [outer, inner] = [row, count].map((e) => e.getBoundingClientRect());
+        return {
+          past: inner.right - outer.right + parseFloat(getComputedStyle(row).paddingRight),
+          below: inner.bottom - outer.bottom
+        };
+        """)
+
+      assert past < 0.5, "#{said} runs #{past} px past its row"
+      assert below <= 0, "#{said} runs #{below} px below its row"
+    end
+  end
+
   for {name, path} <- [{"on its own page", "/findings"}, {"on another page", "/people"}] do
     test "A.2.7 §17.9 what the rail says of the findings is read under forced colours #{name}" do
       browser = open!(unquote(path))
