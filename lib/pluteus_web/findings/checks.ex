@@ -16,6 +16,7 @@ defmodule PluteusWeb.Findings.Checks do
   alias PluteusWeb.FindingFacts
   alias PluteusWeb.Findings.Affected
   alias PluteusWeb.Performance.Figures
+  alias PluteusWeb.Standing
 
   @kinds [:mismatched, :rewritten, :unreadable]
   @first 5
@@ -95,9 +96,8 @@ defmodule PluteusWeb.Findings.Checks do
     <span
       :if={@checks.damaged_count > 0}
       id="findings-damaged"
-      class="inline-flex items-center gap-2 text-on-surface-strong"
+      class={[Standing.wash(:error), "tabular-nums"]}
     >
-      <.status_dot status={:error} />
       {Figures.counted(@checks.damaged_count, "file", "files")} damaged
     </span>
     """
@@ -111,9 +111,8 @@ defmodule PluteusWeb.Findings.Checks do
     <span
       :if={@checks.overdue.count > 0}
       id="findings-overdue"
-      class="inline-flex items-center gap-2 text-on-surface-strong"
+      class={[Standing.wash(:warning), "tabular-nums"]}
     >
-      <.status_dot status={:warning} />
       {Figures.counted(@checks.overdue.count, "check", "checks")} overdue
     </span>
     """
@@ -182,7 +181,7 @@ defmodule PluteusWeb.Findings.Checks do
           <span>File</span>
           <span>State</span>
           <span class="text-end">Checked</span>
-          <span class="text-end">Last sound</span>
+          <span class="text-end">Last intact</span>
           <span></span>
         </.columns>
         <ul class="border-border-subtle max-md:border-t-[length:var(--sys-border-width-hairline)]">
@@ -201,12 +200,14 @@ defmodule PluteusWeb.Findings.Checks do
                 <dd class="min-w-0 wrap-anywhere text-on-surface-strong">{file.reason}</dd>
               </dl>
             </.held>
-            <span class="text-on-surface-strong">{state(file)}</span>
+            <span class="text-on-surface-strong">
+              <span class={!file.checking? && Standing.wash(:error)}>{state(file)}</span>
+            </span>
             <span class="tabular-nums text-on-surface-muted md:text-end">
               <span class="md:sr-only">Checked </span>{Clock.at(file.occurred_at, @now)}
             </span>
             <span class="tabular-nums text-on-surface-muted md:text-end">
-              <span class="md:sr-only">Last sound </span>{sound(file.verified_at, @now)}
+              <span class="md:sr-only">Last intact </span>{intact(file.verified_at, @now)}
             </span>
             <span class="md:text-end">
               <.button
@@ -308,7 +309,7 @@ defmodule PluteusWeb.Findings.Checks do
   end
 
   defp file_columns,
-    do: "md:grid-cols-[minmax(0,1fr)_6rem_7rem_7rem_7.5rem]"
+    do: "md:grid-cols-[minmax(0,1fr)_7rem_7rem_7rem_7.5rem]"
 
   defp title(:mismatched, 1), do: "Changed since it arrived"
   defp title(:mismatched, _several), do: "Changed since they arrived"
@@ -321,16 +322,16 @@ defmodule PluteusWeb.Findings.Checks do
   defp remedy(:mismatched), do: "Restore from backup"
 
   defp remedy(:rewritten),
-    do: "Give a deliberately rewritten file a new modification time, or restore it from backup"
+    do: "Needs its backup, or a new modification time if rewritten on purpose"
 
-  defp remedy(:unreadable), do: "Make its storage reachable, or restore it from backup"
+  defp remedy(:unreadable), do: "Needs its storage reachable, or its backup"
 
   defp state(%{checking?: true}), do: "Checking"
   defp state(%{outcome: :mismatched}), do: "Changed"
   defp state(%{outcome: :unreadable}), do: "Unreadable"
 
-  defp sound(nil, _now), do: "Never"
-  defp sound(moment, now), do: Clock.at(moment, now)
+  defp intact(nil, _now), do: "Never"
+  defp intact(moment, now), do: Clock.at(moment, now)
 
   defp overdue_said(0), do: "Oldest due today"
   defp overdue_said(1), do: "Oldest overdue 1 day"
