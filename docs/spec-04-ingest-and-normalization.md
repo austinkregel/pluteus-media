@@ -476,7 +476,8 @@ such a holding is, the new file is that holding's copy:
   of them a new file is.
 
 The rule is for a holding carried by one file. A reading in parts (§6.9) has a
-file per part, and which part a new file stands for is nothing placement reads.
+file per part, and a new file takes the place of the part that lost its file where
+it comes to the same place in the same reading.
 
 The new file's asset realizes the holding's digital item in the old asset's place.
 The old asset is recycled, where replacement has not already recycled it, with
@@ -1073,6 +1074,43 @@ and carry a part sequence (spec-01 §12.1), not tracks of a release: nothing was
 released as a track, and treating them as one would put a reading's arbitrary
 file split into the catalog as though it were arrangement.
 
+Which reading a file is part of is decided by the first of these that applies:
+
+1. Where the file carries a book title, the reading is the one of that title,
+   compared trimmed and without case, wherever its files lie.
+2. Where it carries none and lies in a folder in which a file without a book title has
+   a part number, the folder is the reading, and names it. The root and the
+   folder's whole path say which folder, so two folders of one name are two readings,
+   and the inbox is a place of its own. Files in the folder that carry a book title are
+   not part of it.
+3. Where no file without a book title in the folder has a part number, each is a reading
+   of its own, named by its title tag or its file name. Nothing there says an
+   order, which a reading split across files needs, and a shelf of whole readings is
+   commonly filed so. A reading wrongly split is corrected by joining it, whereas
+   readings wrongly merged must first be noticed.
+4. Where it lies directly in a root or the inbox, which hold files with nothing in
+   common, the reading is the one of its title tag or file name.
+
+A part number is the file's sequence tag, or else the number in its name: the one the
+name begins with, or else the last one in it. A run of more than six digits is no part
+number.
+
+A file that carries a book title takes its sequence tag as its part sequence. In a folder
+that is the reading, a part takes its part number, and the files without one follow the
+numbered ones in the order of their names. Where two files of the folder have the same
+number, as where each disc is numbered from one, the numbers do not say the order, and
+every part takes its place in the order of the names. Names are ordered with the numbers
+in them compared as numbers, so part 2 comes before part 10. A part whose place is
+held by another that still has its file follows the last part. No part displaces
+another, since the two would otherwise be one part and one of them never heard.
+
+A folder for each disc is a reading for each folder. No registry says which folder names
+are a disc's.
+
+A reading a folder names stays that reading when its folder is moved: a file that
+arrives where its parts now lie is part of it, and a file that arrives in the folder they
+left is not. The same holds of a file that is a reading of its own.
+
 **Podcast episode.** A podcast is a serial work (spec-01 §5.4) and each episode
 is a work of its own, connected to it by LRM-R21 and positioned at manifestation
 level — the television shape of Annex A §A.3, for the same reason. Placement
@@ -1476,6 +1514,11 @@ finding of another kind: the file is not what it says it is.
 65. Saying a kind of many files is resumed after an interruption where it stopped; each
     file ends added or refused with a reason; starting it again while it runs starts
     nothing; stopping it leaves what was added added and the rest undecided.
+65. Audiobook files without a book title in one folder are one reading named by the
+    folder where any of them has a part number, and a reading each where none has. Two
+    folders of one name are two readings. The parts are in order of their numbers, or of
+    their names where the numbers do not say, every part is played, and a moved folder
+    is still the same reading.
 
 ---
 
