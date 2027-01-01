@@ -657,7 +657,7 @@
     "recording_sound_misplaced": {
       "title": "Sound start misplaced",
       "attempted": "Playing to the end",
-      "happened": "Sound whole · plays nothing or part",
+      "happened": "Sound intact · plays nothing or part",
       "remedy": "corrected_copy"
     },
     "response_refused": {
