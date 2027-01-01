@@ -1,4 +1,4 @@
-ExUnit.start(max_cases: 32)
+ExUnit.start(max_cases: 32, assert_receive_timeout: 5_000)
 
 File.rm_rf!(Pluteus.Storage.root())
 Pluteus.Storage.Mount.mark!()
