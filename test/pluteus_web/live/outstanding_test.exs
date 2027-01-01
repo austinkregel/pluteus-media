@@ -64,6 +64,20 @@ defmodule PluteusWeb.OutstandingTest do
     assert said(conn) == "1 damaged"
   end
 
+  test "spec-10 §17.9 damage and what waits for a decision differ in shape, not in colour alone",
+       %{conn: conn} do
+    marks = ["#rail-findings-count", "#rail-findings-mark", "#top-bar-findings-mark"]
+
+    proposed!("Harbour")
+    {:ok, live, _html} = live(conn, ~p"/everything")
+    for mark <- marks, do: refute(has_element?(live, "#{mark} svg"), mark)
+    for mark <- tl(marks), do: assert(has_element?(live, "#{mark} span"), mark)
+
+    {:ok, _} = Assets.record_verification(copy!("Changed", "one").asset, :mismatched)
+    {:ok, live, _html} = live(conn, ~p"/everything")
+    for mark <- marks, do: assert(has_element?(live, "#{mark} svg"), mark)
+  end
+
   test "its cost does not grow with what waits" do
     waiting!(1..1)
     few = queries_during(&Chrome.outstanding/0)
