@@ -447,7 +447,7 @@ defmodule PluteusWeb.FindingCopiesLiveTest do
       decide(live, three)
       settled!(live)
 
-      assert has_element?(live, "#flash-error", "1 changed meanwhile")
+      assert has_element?(live, "#flash-error", "Not decided · 1 changed meanwhile")
       refute has_element?(live, "#set-#{first.id}")
       assert has_element?(live, "#copies-decision-card-said", "2 selected")
       assert has_element?(live, "#keep-#{three}[checked]")
@@ -467,7 +467,7 @@ defmodule PluteusWeb.FindingCopiesLiveTest do
       decide(live, "apart")
 
       {"/findings", flash} = assert_redirect(live, 5_000)
-      assert flash["info"] == "No longer held twice"
+      assert flash["error"] == "Already decided"
     end
 
     test "a decision that ends after another place was opened is said of the place it decided",
@@ -499,7 +499,7 @@ defmodule PluteusWeb.FindingCopiesLiveTest do
       assert has_element?(
                live,
                "#flash-error",
-               "#{isolated("Copper Tides")} · 1 changed meanwhile"
+               "#{isolated("Copper Tides")} not decided · 1 changed meanwhile"
              )
 
       refute has_element?(live, "#last-decided")
