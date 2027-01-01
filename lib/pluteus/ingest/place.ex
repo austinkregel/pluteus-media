@@ -40,6 +40,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Sidecar
   alias Pluteus.Ingest.Streams
   alias Pluteus.Ingest.TimeSpanKey
+  alias Pluteus.Ingest.UntitledReading
   alias Pluteus.Library
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
@@ -330,15 +331,26 @@ defmodule Pluteus.Ingest.Place do
 
   defp place_narration(acquisition) do
     tags = embedded_tags(acquisition)
-    book = Streams.first(tags, Registry.audiobook().titled_by) || title(acquisition)
+    stated = Streams.first(tags, Registry.audiobook().titled_by)
 
-    acquisition
-    |> narration_for(book)
-    |> carry_part(acquisition, tags)
+    case stated || UntitledReading.of(acquisition) do
+      %UntitledReading{} = reading ->
+        book = reading.name || title(acquisition)
+
+        acquisition
+        |> narration_for(reading.key, book, reading)
+        |> carry_part(acquisition, reading.sequence)
+
+      _stated_or_in_no_folder ->
+        book = stated || title(acquisition)
+
+        acquisition
+        |> narration_for("narration:" <> String.downcase(String.trim(book)), book, nil)
+        |> carry_part(acquisition, Streams.number(tags, Registry.audiobook().sequenced_by))
+    end
   end
 
-  defp narration_for(acquisition, book) do
-    key = "narration:" <> String.downcase(String.trim(book))
+  defp narration_for(acquisition, key, book, untitled) do
     now = DateTime.utc_now()
 
     {inserted, _} =
@@ -349,12 +361,52 @@ defmodule Pluteus.Ingest.Place do
 
     existing = locked!(NarrationKey, :key, key)
 
-    if inserted == 0 and live?(existing.narration_digital_item_id),
-      do: %{
-        manifestation_id: existing.narration_manifestation_id,
-        digital_item_id: existing.narration_digital_item_id
+    if inserted == 0 and live?(existing.narration_digital_item_id) and
+         (untitled == nil or
+            UntitledReading.lies_at?(untitled, existing.narration_digital_item_id)),
+       do: %{
+         manifestation_id: existing.narration_manifestation_id,
+         digital_item_id: existing.narration_digital_item_id
+       },
+       else: moved_here_or_new(existing, acquisition, book, untitled)
+  end
+
+  defp moved_here_or_new(narration_key, acquisition, book, nil),
+    do: create_narration(narration_key, acquisition, book)
+
+  defp moved_here_or_new(narration_key, acquisition, book, untitled) do
+    :ok = key_moved_away(narration_key, untitled)
+    here = Enum.find(UntitledReading.lying_at(untitled), &live?(&1.digital_item_id))
+
+    if here,
+      do: keyed_by(narration_key, here),
+      else: create_narration(narration_key, acquisition, book)
+  end
+
+  defp key_moved_away(%NarrationKey{narration_digital_item_id: nil}, _untitled), do: :ok
+
+  defp key_moved_away(%NarrationKey{} = moved, untitled) do
+    Repo.insert!(
+      %NarrationKey{
+        key: UntitledReading.key_once_moved(untitled, moved.narration_digital_item_id),
+        narration_manifestation_id: moved.narration_manifestation_id,
+        narration_digital_item_id: moved.narration_digital_item_id
       },
-      else: create_narration(existing, acquisition, book)
+      on_conflict: :nothing
+    )
+
+    :ok
+  end
+
+  defp keyed_by(narration_key, narration) do
+    narration_key
+    |> Ecto.Changeset.change(
+      narration_manifestation_id: narration.manifestation_id,
+      narration_digital_item_id: narration.digital_item_id
+    )
+    |> Repo.update!()
+
+    narration
   end
 
   defp create_narration(narration_key, acquisition, book) do
@@ -368,20 +420,17 @@ defmodule Pluteus.Ingest.Place do
     {:ok, %{digital_item: digital_item}} =
       Catalog.create_digital_item(manifestation.id, automatic(book))
 
-    narration_key
-    |> Ecto.Changeset.change(
-      narration_manifestation_id: manifestation.id,
-      narration_digital_item_id: digital_item.id
-    )
-    |> Repo.update!()
-
-    %{manifestation_id: manifestation.id, digital_item_id: digital_item.id}
+    keyed_by(narration_key, %{
+      manifestation_id: manifestation.id,
+      digital_item_id: digital_item.id
+    })
   end
 
-  defp carry_part(narration, acquisition, tags) do
+  defp carry_part(narration, acquisition, numbered) do
     sequence =
-      Streams.number(tags, Registry.audiobook().sequenced_by) ||
-        next_part(narration.digital_item_id)
+      if numbered == nil or part_held?(narration.digital_item_id, numbered),
+        do: next_part(narration.digital_item_id),
+        else: numbered
 
     {:ok, %{asset: _asset}} =
       Catalog.create_asset(
@@ -491,6 +540,20 @@ defmodule Pluteus.Ingest.Place do
   end
 
   defp stated_duration_ms(_unprobed), do: 0
+
+  defp part_held?(digital_item_id, sequence) do
+    held =
+      Repo.all(
+        from a in Acquisition,
+          join: s in Asset,
+          on: s.id == a.id,
+          where: s.digital_item_id == ^digital_item_id and s.part_sequence == ^sequence,
+          where: a.state == :placed and is_nil(a.missing_since),
+          select: s.id
+      )
+
+    MapSet.size(Lifecycle.live_among(held)) > 0
+  end
 
   defp next_part(digital_item_id) do
     sequences = for asset <- Catalog.assets_of(digital_item_id), do: asset.part_sequence || 0
