@@ -2227,6 +2227,123 @@ defmodule Pluteus.Ingest.PlacementTest do
 
   defp later, do: DateTime.add(@t0, 3_600)
 
+  describe "§4.9, §6.4. A position whose only part is in the recycle bin is free" do
+    defp binned!(acquisition, actor),
+      do: {:ok, _} = Lifecycle.recycle(manifestation_of(acquisition), actor.id)
+
+    defp positions(whole),
+      do: for(part <- Catalog.parts_of(whole), do: {part.position, part.part_id})
+
+    test "an issue is placed at the number of one in the recycle bin",
+         %{inbox: inbox, actor: actor} do
+      first = an_issue(inbox, "Excitebike Weekly", 7)
+      binned!(first, actor)
+
+      second = an_issue(inbox, "Excitebike Weekly", 7)
+
+      assert serial_manifestation(second) == serial_manifestation(first)
+      assert positions(serial_manifestation(second)) == [{7, manifestation_of(second)}]
+    end
+
+    test "a track is placed at the number of one in the recycle bin, on the same disc",
+         %{inbox: inbox, actor: actor} do
+      [first] =
+        ingest!(inbox, %{"KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1))})
+
+      [{1, disc}] = positions(release_of(first))
+      binned!(first, actor)
+
+      [second] =
+        ingest!(
+          inbox,
+          %{"KoB/again.flac" => media!(:flac, frequency: 500, tags: album("Kind of Blue", 1))},
+          later()
+        )
+
+      assert positions(release_of(first)) == [{1, disc}]
+      assert positions(disc) == [{1, manifestation_of(second)}]
+    end
+
+    test "a track of a disc in the recycle bin is placed on a new disc of that number",
+         %{inbox: inbox, actor: actor} do
+      [first] =
+        ingest!(inbox, %{"KoB/01.flac" => media!(:flac, tags: album("Kind of Blue", 1))})
+
+      release = release_of(first)
+      [{1, disc}] = positions(release)
+      {:ok, _} = Lifecycle.recycle(disc, actor.id)
+
+      [second] =
+        ingest!(
+          inbox,
+          %{"KoB/again.flac" => media!(:flac, frequency: 500, tags: album("Kind of Blue", 1))},
+          later()
+        )
+
+      assert [{1, new_disc}] = positions(release)
+      refute new_disc == disc
+      assert positions(new_disc) == [{1, manifestation_of(second)}]
+    end
+
+    test "a file name's number is taken where the episode at it is in the recycle bin",
+         %{inbox: inbox, actor: actor} do
+      prefix = unique_prefix()
+      first = "#{prefix}/TV/Pinwheel/Season 3/Pinwheel - S03E07 - Square Peg.mkv"
+      second = "#{prefix}/TV/Pinwheel/Season 3/Pinwheel - S03E07 - Square Peg (copy).mkv"
+      drop!(inbox, first, media!(:film))
+      drop!(inbox, second, media!(:film, duration: 2))
+      acquire_settled!(inbox, @t0)
+      place_all!(inbox)
+
+      [numbered] = Ingest.acquisitions_from(first)
+      [waiting] = Ingest.acquisitions_from(second)
+      member = a_member()
+      assert {:ok, 3007} = Place.number_from_file_name(hd(offered(numbered)).id, member)
+      binned!(numbered, actor)
+
+      assert {:ok, 3007} = Place.number_from_file_name(hd(offered(waiting)).id, member)
+      assert positions(serial_manifestation(waiting)) == [{3007, manifestation_of(waiting)}]
+    end
+
+    test "a track alone on its release joins at the number of one in the recycle bin",
+         %{inbox: inbox, actor: actor} do
+      [first, second] =
+        inbox
+        |> ingest!(%{
+          "01.flac" => media!(:flac, tags: song("Mixtape", 1, "Miles Davis")),
+          "02.flac" => media!(:flac, frequency: 500, tags: song("Mixtape", 1, "Can"))
+        })
+        |> filed_in("Mixtape")
+
+      assert Place.regroup(first) == :became
+      [{1, disc}] = positions(release_of(first))
+      binned!(first, actor)
+
+      assert Place.regroup(second) == :joined
+      assert positions(disc) == [{1, manifestation_of(second)}]
+    end
+
+    test "a file refused while the position was held is placed when tried again",
+         %{inbox: inbox, actor: actor} do
+      first = an_issue(inbox, "Excitebike Weekly", 7)
+      prefix = unique_prefix()
+      document = comic_info(Series: "Excitebike Weekly", Number: 7)
+      entries = [{"ComicInfo.xml", document}, {"page-1.png", comic_page(1)}]
+      drop!(inbox, "#{prefix}/again.cbz", cbz(entries))
+      [id] = inbox |> acquire_settled!(later()) |> acquired()
+      Place.place_due(inbox)
+      assert [%{kind: "position_taken"} = finding] = Ingest.findings_for_acquisition(id)
+
+      binned!(first, actor)
+      {:ok, _} = Ingest.clear_finding(finding.id, a_member())
+      Place.place_due(inbox)
+
+      assert %{state: :placed} = again = Ingest.get_acquisition!(id)
+      assert [%{cleared_at: %DateTime{}}] = Ingest.findings_for_acquisition(id)
+      assert positions(serial_manifestation(first)) == [{7, manifestation_of(again)}]
+    end
+  end
+
   describe "15. Placements with one grouping key make one release" do
     test "a track finds the release another placement committed under its key",
          %{inbox: inbox} do
