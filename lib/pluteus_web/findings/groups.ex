@@ -107,7 +107,7 @@ defmodule PluteusWeb.Findings.Groups do
   def offered(%Group{kind: @numbered_by_name} = group),
     do: {:open, "Number episodes", address(group)}
 
-  def offered(%Group{kind: @equated}), do: {:act, :seen, "Seen"}
+  def offered(%Group{kind: @equated}), do: {:act, :seen, "Mark seen"}
 
   def offered(%Group{kind: kind}) do
     if section(kind) == "not_made",
