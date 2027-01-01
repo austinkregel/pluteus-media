@@ -580,6 +580,7 @@ defmodule Pluteus.Library.Adopt do
             inbox_path: relative,
             location: Storage.library_location(root.name, relative)
           })
+          |> Map.merge(said_at_path(root, relative))
           |> Acquisition.adopted_changeset()
           |> Repo.insert!()
 
@@ -592,6 +593,18 @@ defmodule Pluteus.Library.Adopt do
       end)
 
     {:adopted, examine(root, acquisition)}
+  end
+
+  defp said_at_path(root, relative) do
+    Repo.one(
+      from a in Acquisition,
+        where: a.root == ^root.name and a.inbox_path == ^relative,
+        where: a.inbox_directory == ^Acquisition.directory(relative),
+        where: not is_nil(a.said_kind),
+        order_by: [desc: a.id],
+        limit: 1,
+        select: map(a, [:said_kind, :said_by, :said_at])
+    ) || %{}
   end
 
   defp move(acquisition, root, relative, measured) do
@@ -697,10 +710,12 @@ defmodule Pluteus.Library.Adopt do
     :ok
   end
 
-  defp examine(root, acquisition) do
+  @doc "Decides what an adopted file is from its bytes and what lies around it, recording what is undecided."
+  @spec examine(Root.t(), Acquisition.t()) :: :identified | :undecided
+  def examine(root, acquisition) do
     case read_bytes(acquisition) do
       {:ok, identified} ->
-        case Category.decide(identified, root, acquisition.inbox_path) do
+        case Category.decide(acquisition, identified, root) do
           %{category: nil} ->
             undecided(acquisition, "category_undecided", %{
               format: identified.format,
