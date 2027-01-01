@@ -8,7 +8,7 @@ defmodule Pluteus.Operations.Failures do
   @type days :: [{Date.t(), DateTime.t()}]
 
   @type error :: %{
-          error: String.t(),
+          error: String.t() | nil,
           count: pos_integer(),
           first: DateTime.t(),
           latest: DateTime.t()
@@ -18,7 +18,7 @@ defmodule Pluteus.Operations.Failures do
           id: integer(),
           args: map(),
           at: DateTime.t(),
-          error: String.t(),
+          error: String.t() | nil,
           attempt: non_neg_integer(),
           max_attempts: pos_integer()
         }
@@ -106,7 +106,9 @@ defmodule Pluteus.Operations.Failures do
   end
 
   @doc "The latest failure of every worker, by worker."
-  @spec latest_of_each(DateTime.t()) :: %{String.t() => %{at: DateTime.t(), error: String.t()}}
+  @spec latest_of_each(DateTime.t()) :: %{
+          String.t() => %{at: DateTime.t(), error: String.t() | nil}
+        }
   def latest_of_each(since) do
     Map.new(
       Jobs.Repo.all(
