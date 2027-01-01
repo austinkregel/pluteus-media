@@ -1518,7 +1518,7 @@ finding of another kind: the file is not what it says it is.
 65. Saying a kind of many files is resumed after an interruption where it stopped; each
     file ends added or refused with a reason; starting it again while it runs starts
     nothing; stopping it leaves what was added added and the rest undecided.
-65. Audiobook files without a book title in one folder are one reading named by the
+66. Audiobook files without a book title in one folder are one reading named by the
     folder where one of them has part number 0 or 1, whichever is placed first, and a
     reading each where none has. Two folders of one name are two readings. The parts are
     in order of their numbers, or of their names where the numbers do not say, and every
