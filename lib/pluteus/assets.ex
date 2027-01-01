@@ -273,6 +273,31 @@ defmodule Pluteus.Assets do
     |> Enum.reject(&(&1.outcome == :verified))
   end
 
+  @doc "How many assets have been checked, and how many had changed or could not be read when last checked."
+  @spec checks() :: %{
+          checked: non_neg_integer(),
+          changed: non_neg_integer(),
+          unreadable: non_neg_integer()
+        }
+  def checks do
+    latest =
+      from v in Verification,
+        join: a in Asset,
+        on: a.id == v.asset_id,
+        distinct: v.asset_id,
+        order_by: [desc: v.occurred_at, desc: v.inserted_at],
+        select: %{asset_id: v.asset_id, outcome: v.outcome}
+
+    Repo.one(
+      from l in subquery(latest),
+        select: %{
+          checked: count(l.asset_id),
+          changed: filter(count(l.asset_id), l.outcome == :mismatched),
+          unreadable: filter(count(l.asset_id), l.outcome == :unreadable)
+        }
+    )
+  end
+
   @doc "Discards an acquired original in favour of a recompression that reproduces it."
   @spec discard_original(Ecto.UUID.t(), Ecto.UUID.t(), String.t(), Ecto.UUID.t()) ::
           {:ok, Pluteus.Lifecycle.Recycling.t()} | {:error, term()}
