@@ -23,8 +23,8 @@ defmodule PluteusWeb.Findings.Runs do
     "unreadable_beside" => "Unreadable file in its folder",
     "several_holdings" => "Several items in its folder",
     "covered" => "Already has a cover",
-    "holding_not_added" => "Its item not added",
-    "no_holding" => "No item of its name"
+    "holding_not_added" => "Item beside it not added",
+    "no_holding" => "No item with its name"
   }
 
   @doc "Has a page hear of every run, stop one, and open what one refused."
@@ -39,7 +39,7 @@ defmodule PluteusWeb.Findings.Runs do
 
   defp asked("stop-run", %{"id" => id}, socket) do
     :ok = SayKind.stop(id)
-    {:halt, assign(socket, :announcement, "Stopped")}
+    {:halt, assign(socket, :announcement, "Stopping")}
   end
 
   defp asked("show-refused", %{"id" => id}, socket) do
