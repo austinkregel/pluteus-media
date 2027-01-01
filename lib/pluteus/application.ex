@@ -20,6 +20,7 @@ defmodule Pluteus.Application do
       Pluteus.Corpus.Repo,
       {DNSCluster, query: Application.get_env(:pluteus, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Pluteus.PubSub},
+      {Task.Supervisor, name: PluteusWeb.Tasks},
       presence(run_name),
       {Oban, :pluteus |> Application.fetch_env!(Oban) |> Keyword.put(:node, run_name)},
       Pluteus.Changes.Consumption,
