@@ -162,7 +162,10 @@ defmodule PluteusWeb.Findings.Runs do
         <ul class={ruled()}>
           <li
             :for={file <- Map.get(@refused, run.id, [])}
-            class={[linked_row(), "md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]"]}
+            class={[
+              if(file.finding_id, do: linked_row(), else: row()),
+              "md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]"
+            ]}
           >
             <span class="flex min-w-0 flex-col">
               <.link
