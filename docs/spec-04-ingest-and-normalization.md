@@ -433,6 +433,8 @@ removes the worse one, so a new file arriving at a new path is how a holding mos
 often gets its next copy. Where placement's own evidence puts a new file where
 such a holding is, the new file is that holding's copy:
 
+- a file at the path the lost file was found at, with the size and sample the lost
+  file had, since only its modification time is new;
 - a track at the same disc and track position of the same release (§6.4);
 - an issue or an episode at the same position in the same serial (§6.9);
 - a companion (§4.6) of the same kind at the path the lost companion's file was
