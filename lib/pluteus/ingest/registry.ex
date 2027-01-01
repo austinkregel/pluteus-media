@@ -298,6 +298,15 @@ defmodule Pluteus.Ingest.Registry do
     %{titled_by: titled_by, sequenced_by: sequenced_by}
   end
 
+  @doc "The number the name of a reading's file gives its part, or nil where it gives none."
+  @spec part_number(String.t()) :: non_neg_integer() | nil
+  def part_number(stem) do
+    numbered = Regex.compile!(Map.fetch!(registry()["audiobooks"], "numbered_in_name"), "u")
+
+    with [digits] <- Regex.run(numbered, stem, capture: :all_but_first),
+         do: String.to_integer(digits)
+  end
+
   @doc "The tags that state when a manifestation was issued, in the order they are read."
   @spec issued_by() :: [String.t()]
   def issued_by, do: registry()["dates"]["issued_by"]
