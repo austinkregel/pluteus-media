@@ -149,6 +149,17 @@ defmodule Pluteus.Findings.RecordingsTest do
       assert [%{artists: ["Various Wrens"]}] = rows(@short)
     end
 
+    test "carry the artist of the album's other tracks where neither it nor the album credits one",
+         %{actor: actor} do
+      album = album!("Lantern Bay")
+      cut_short!(album, 1, "Tide", "music/W/Bay/01.flac", {1_000, 60_000})
+      %{held: held, finding: finding} = cut_short!(album, 2, "Ebb", "music/W/Bay/02.flac", {2, 9})
+      credited!(held.work, :artist, "The Wrens")
+      1 = Findings.set_aside({:findings, [finding.id]}, actor.id)
+
+      assert [%{title: "Tide", artists: ["The Wrens"]}] = rows(@short)
+    end
+
     test "come by how little plays, no more of a folder than are asked for" do
       album = album!("Lantern Bay")
 
