@@ -193,12 +193,12 @@ defmodule PluteusWeb.SelectionTest do
       select(live, two)
 
       live |> element("#selection-same") |> render_click()
-      {"/findings?pair=" <> pair, _flash} = assert_redirect(live)
+      {"/findings/pairs/" <> pair, _flash} = assert_redirect(live)
 
       assert %Candidate{signal: :member, decision: nil} = Repo.get!(Candidate, pair)
 
       :ok = Pluteus.Actor.set("")
-      {:ok, findings, _html} = live(conn, ~p"/findings?pair=#{pair}")
+      {:ok, findings, _html} = live(conn, ~p"/findings/pairs/#{pair}")
 
       assert has_element?(findings, "#deciding-#{pair}")
 
