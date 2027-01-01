@@ -858,8 +858,26 @@ defmodule PluteusWeb.Chrome do
 
   defp foremost(%{}), do: {nil, "Nothing to decide"}
 
-  defp dot(:error), do: "bg-status-error forced-color-adjust-none"
-  defp dot(:warning), do: "bg-status-warning forced-color-adjust-none"
+  attr :id, :string, default: nil
+  attr :status, :atom, required: true, values: [:error, :warning]
+  attr :class, :any, required: true
+
+  defp status_mark(assigns) do
+    ~H"""
+    <span id={@id} aria-hidden="true" class={["items-center justify-center", @class]}>
+      <.icon
+        :if={@status == :error}
+        name="hero-exclamation-circle-micro"
+        class="text-status-error forced-colors:text-inherit forced-color-adjust-none"
+      />
+      <span
+        :if={@status == :warning}
+        class="size-[0.375rem] rounded-full bg-status-warning forced-colors:bg-current forced-color-adjust-none"
+      >
+      </span>
+    </span>
+    """
+  end
 
   attr :findings, :map, required: true
   attr :current, :boolean, default: false
@@ -882,30 +900,24 @@ defmodule PluteusWeb.Chrome do
         class={[
           "inline-flex items-center gap-[0.375rem] whitespace-nowrap text-caption leading-[1rem]",
           "rail-collapsed:sr-only",
-          worded(@status)
+          !@current && worded(@status)
         ]}
       >
-        <span :if={@status} aria-hidden="true" class={["size-[0.375rem] rounded-full", dot(@status)]}>
-        </span>
+        <.status_mark :if={@status} status={@status} class="inline-flex" />
         {@said}
       </span>
-      <span
+      <.status_mark
         :if={@status}
-        aria-hidden="true"
-        class={[
-          "absolute end-[0.625rem] top-[0.625rem] hidden size-[0.375rem] rounded-full",
-          "rail-collapsed:block",
-          dot(@status)
-        ]}
-      >
-      </span>
+        id="rail-findings-mark"
+        status={@status}
+        class="absolute end-[0.25rem] top-[0.25rem] hidden size-[1rem] rail-collapsed:flex"
+      />
     </.link>
     """
   end
 
-  defp worded(:error), do: "text-on-wash-error"
-  defp worded(:warning), do: "text-on-wash-warning"
   defp worded(nil), do: "text-on-surface-muted"
+  defp worded(_status), do: "text-on-surface-strong"
 
   attr :identity, :map, required: true
   attr :contexts, :map, required: true
@@ -950,12 +962,12 @@ defmodule PluteusWeb.Chrome do
         class="relative flex size-[3rem] shrink-0 items-center justify-center rounded-md text-on-surface-muted"
       >
         <.outline name="findings" />
-        <span
+        <.status_mark
           :if={@status}
-          aria-hidden="true"
-          class={["absolute end-[0.75rem] top-[0.75rem] size-[0.375rem] rounded-full", dot(@status)]}
-        >
-        </span>
+          id="top-bar-findings-mark"
+          status={@status}
+          class="absolute end-[0.5rem] top-[0.5rem] flex size-[1rem]"
+        />
       </.link>
       <.identity identity={@identity} contexts={@contexts} page={@page} at="top-bar" />
     </div>
