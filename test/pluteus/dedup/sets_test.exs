@@ -110,6 +110,7 @@ defmodule Pluteus.Dedup.SetsTest do
       waiting = waiting!()
 
       assert Dedup.undecided_count() == 6
+      assert waiting.first_pair == nil
 
       assert waiting.counts == %{
                places: 1,
@@ -350,6 +351,7 @@ defmodule Pluteus.Dedup.SetsTest do
       assert next == newer.id
       assert {:ok, %{position: 2, previous: previous, next: nil}} = Sets.pair(newer.id)
       assert previous == older.id
+      assert Sets.places(%Profile{}).first_pair == older.id
       assert Sets.pair(Ecto.UUID.generate()) == {:error, :no_such_pair}
     end
   end
