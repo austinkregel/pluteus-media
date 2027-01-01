@@ -91,8 +91,8 @@ defmodule PluteusWeb.FindingsNumberingTest do
     assert %{cleared_by: cleared_by} = Repo.get!(Finding, finding.id)
     refute cleared_by in [nil, Principals.system!().id]
 
-    assert has_element?(live, "#findings-decided", "· season 3, episode 7")
-    assert has_element?(live, "#findings-decided-open[href^='/works/']", "Open the episode")
+    assert has_element?(live, "#last-decided", "· season 3, episode 7")
+    assert has_element?(live, "#last-decided-open[href^='/works/']", "Open the episode")
     assert has_element?(live, "#finding-state", "Cleared")
     refute has_element?(live, "#finding-number")
   end
@@ -124,7 +124,7 @@ defmodule PluteusWeb.FindingsNumberingTest do
 
     assert has_element?(
              live,
-             "#findings-decided",
+             "#last-decided",
              "2 episodes numbered · 1 not numbered · place taken by another episode"
            )
 
