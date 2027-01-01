@@ -128,10 +128,6 @@ defmodule Pluteus.Ingest do
   def open_findings,
     do: Repo.all(from f in Finding.in_state(Finding, :open), order_by: f.recorded_at)
 
-  @doc "How many findings are neither cleared nor set aside."
-  @spec open_finding_count() :: non_neg_integer()
-  def open_finding_count, do: Finding |> Finding.in_state(:open) |> Repo.aggregate(:count)
-
   @doc "Every uncleared finding recorded against one input."
   @spec open_findings_for_input(Ecto.UUID.t()) :: [Finding.t()]
   def open_findings_for_input(input_id) do
