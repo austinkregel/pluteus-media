@@ -247,9 +247,8 @@ defmodule PluteusWeb.FindingRecordingsLive do
       transport={@transport}
       page="findings"
     >
+      <Layouts.flash_group flash={@flash} />
       <div id="recordings" class="mx-auto flex max-w-[70rem] flex-col gap-6 px-4 py-6 sm:px-6">
-        <Layouts.flash_group flash={@flash} />
-
         <Charts.heading
           id="recordings"
           trail={[{"Findings", ~p"/findings"}]}
@@ -282,7 +281,7 @@ defmodule PluteusWeb.FindingRecordingsLive do
           id="recordings-pending"
           class="flex items-center gap-2 text-body-sm text-on-surface-muted"
         >
-          <.icon name="hero-arrow-path-micro" class="shrink-0 motion-safe:animate-spin" />
+          <.icon name="hero-arrow-path-micro" class="shrink-0" />
           {pending_said(@pending.act, @pending.count)}
         </p>
 
