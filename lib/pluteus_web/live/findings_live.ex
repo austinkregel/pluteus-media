@@ -229,6 +229,9 @@ defmodule PluteusWeb.FindingsLive do
      |> put_flash(:error, "Already decided by someone else")}
   end
 
+  defp decided({:error, {:stands, said}}, socket, _id),
+    do: {:noreply, put_flash(socket, :error, said)}
+
   defp card!(socket, id) do
     Enum.find(socket.assigns.pairs, &(&1.id == id)) ||
       Enum.find_value(socket.assigns.equations, &(&1.card.id == id && &1.card)) ||
