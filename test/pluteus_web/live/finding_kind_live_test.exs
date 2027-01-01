@@ -72,6 +72,30 @@ defmodule PluteusWeb.FindingKindLiveTest do
       refute has_element?(live, "#kind-all-set_aside")
     end
 
+    test "a group in no library says so, and one in a library says it is one", %{conn: conn} do
+      Ingest.record_finding(%{
+        stage: :normalize,
+        kind: @taken,
+        permanent: false,
+        detail: %{},
+        location: "a6/89/#{Ecto.UUID.generate()}"
+      })
+
+      taken!("music", "Copper Tides/1.flac")
+      found!(@taken, arrived!("Lantern Bay/1.flac"), %{}, :place)
+      {:ok, live, _html} = opened(conn, @taken)
+
+      said =
+        for %{key: key, libraries: libraries, inbox: inbox} <- Findings.groups(@taken, @anyone),
+            into: %{},
+            do: {{libraries, inbox}, "#kind-group-#{key}"}
+
+      assert has_element?(live, said[{["music"], false}], ~r/Library\s*music/)
+      assert has_element?(live, said[{[], true}], "Inbox")
+      refute has_element?(live, said[{[], true}], "Library")
+      assert has_element?(live, said[{[], false}], "No library")
+    end
+
     test "two findings about one holding are a row each, each with its own facts", %{conn: conn} do
       {:ok, tool} = Annotations.record_tool_version("measures", "1")
 
@@ -144,7 +168,8 @@ defmodule PluteusWeb.FindingKindLiveTest do
       refute has_element?(live, "#choose-#{two.id}[checked]")
       live |> element("#kind-set_aside", "Set aside 2") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 set aside")
+      assert has_element?(live, "#last-decided", "2 set aside")
+      assert has_element?(live, "#last-decided-open[href='/findings/set-aside']")
       assert has_element?(live, "#shell-announcement", "2 set aside")
 
       assert [%{id: left}] = Ingest.open_findings()
@@ -160,7 +185,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
       {:ok, live, _html} = opened(conn, @taken)
       live |> element("#kind-try_again", "Try 2 again") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 to be tried again")
+      assert has_element?(live, "#last-decided", "2 to be tried again")
       assert has_element?(live, "#findings-kind-open", "None open")
       assert by_person?(:cleared_by, 2)
     end
@@ -212,7 +237,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
       1 = Findings.set_aside({:findings, [one.id]}, member)
       live |> element("#kind-try_again", "Try 2 again") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "1 to be tried again")
+      assert has_element?(live, "#last-decided", "1 to be tried again")
       assert %{set_aside_by: ^member, cleared_at: nil} = Repo.reload!(one)
       assert Repo.reload!(two).cleared_at
     end
@@ -234,7 +259,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
       {:ok, live, _html} = opened(conn, @taken)
       live |> element("#kind-all-set_aside", "Set all aside") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "2 set aside")
+      assert has_element?(live, "#last-decided", "2 set aside")
       assert Ingest.open_findings() == []
     end
   end
@@ -258,7 +283,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
       live |> element("#kind-say", "Add 1 cover") |> render_click()
       render_async(live)
 
-      assert has_element?(live, "#findings-decided", "Adding 1 cover")
+      assert has_element?(live, "#last-decided", "Adding 1 cover")
       assert [%{id: run, kind: "cover_art", total: 1}] = SayKind.runs(5)
       assert has_element?(live, "#run-#{run}", "0 of 1")
     end
@@ -334,7 +359,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
   end
 
   describe "spec-03 §8.3. What was joined automatically" do
-    test "is listed with each opening its pair, and Seen clears those ticked", %{conn: conn} do
+    test "is listed with each opening its pair, and Mark seen clears those ticked", %{conn: conn} do
       [{one, pair}, {other, _pair}] =
         for number <- 1..2, do: equated!("Song #{number}", "Song #{number}, live")
 
@@ -344,9 +369,9 @@ defmodule PluteusWeb.FindingKindLiveTest do
 
       refute has_element?(live, "#kind-try_again")
       choose(live, [one])
-      live |> element("#kind-seen", "Seen 1") |> render_click()
+      live |> element("#kind-seen", "Mark 1 seen") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "1 seen")
+      assert has_element?(live, "#last-decided", "1 seen")
       assert Repo.reload!(one).cleared_at
       refute Repo.reload!(other).cleared_at
     end
@@ -357,7 +382,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
       {:ok, live, _html} = opened(conn, "equated", finding: one.id)
 
       assert has_element?(live, "#finding-pair[href='/findings/pairs/#{pair}']", "Open the pair")
-      assert has_element?(live, "#finding-seen", "Seen")
+      assert has_element?(live, "#finding-seen", "Mark seen")
     end
   end
 
@@ -374,7 +399,7 @@ defmodule PluteusWeb.FindingKindLiveTest do
       {:ok, live, _html} = opened(conn, "recording_cut_short", finding: one.id)
       live |> element("#finding-play_through", "Play through again") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "1 waiting to play through")
+      assert has_element?(live, "#last-decided", "1 waiting to play through")
       assert Repo.reload!(one).cleared_at
     end
   end
@@ -586,13 +611,23 @@ defmodule PluteusWeb.FindingKindLiveTest do
       refute has_element?(live, "#finding-card dd", ~r/fmt\/|^\s*image\s*$/)
     end
 
+    test "§7. its title is the file's name, in the direction of its own first letter",
+         %{conn: conn} do
+      one = taken!("music", "Copper Tides/1.flac")
+
+      {:ok, live, _html} = opened(conn, @taken, finding: one.id)
+
+      assert has_element?(live, "h1#finding-title[dir=auto]", ~r/\A\s*1\.flac\s*\z/)
+    end
+
     test "it is set aside and reopened by a person, who is named with when", %{conn: conn} do
       one = taken!("music", "Copper Tides/1.flac")
 
       {:ok, live, _html} = opened(conn, @taken, finding: one.id)
       live |> element("#finding-set_aside", "Set aside") |> render_click()
 
-      assert has_element?(live, "#findings-decided", "1 set aside")
+      assert has_element?(live, "#last-decided", "1 set aside")
+      assert has_element?(live, "#last-decided-open[href='/findings/set-aside']")
       assert has_element?(live, "#finding-state", ~r/Set aside .* · No person/)
       refute has_element?(live, "#finding-set_aside")
 
