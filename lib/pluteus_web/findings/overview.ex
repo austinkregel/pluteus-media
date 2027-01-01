@@ -71,12 +71,16 @@ defmodule PluteusWeb.Findings.Overview do
           patch={address(list)}
           aria-current={if list == @list, do: "page"}
           class={[
-            "inline-flex min-h-control-height items-center justify-center gap-2 rounded-sm px-3 text-body-sm max-sm:grow",
+            "group inline-flex min-h-control-height items-center justify-center gap-2 rounded-sm px-3 text-body-sm max-sm:grow",
             "border-[length:var(--sys-border-width-component)] border-transparent text-on-surface-muted",
             "hover:text-on-surface-strong aria-[current=page]:border-border-strong",
             "aria-[current=page]:bg-surface-raised aria-[current=page]:text-on-surface-strong"
           ]}
         >
+          <.icon
+            name="hero-check-circle-micro"
+            class="hidden shrink-0 group-aria-[current=page]:block"
+          />
           {said}
           <span class="tabular-nums text-on-surface-muted">{Figures.count(@counts[state])}</span>
         </.link>
@@ -203,7 +207,7 @@ defmodule PluteusWeb.Findings.Overview do
     ~H"""
     <.card id="findings-decide" title="To decide" said={waiting_said(@waiting)}>
       <.columns :if={@places != []} class={place_columns()}>
-        <span>Held more than once</span>
+        <span>Title</span>
         <span class="text-end">Files</span>
         <span class="text-end">Copies</span>
         <span class="text-end">Repeated</span>
@@ -304,10 +308,10 @@ defmodule PluteusWeb.Findings.Overview do
     end
   end
 
-  defp sides_said(%{name: name, sides: sides}) do
+  defp sides_said(%{name: name, sides: sides} = place) do
     named = sides |> Enum.map(&side(&1, name)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
-    [sides_named(named), if(!match?([_, _ | _], named), do: sided(sides))]
+    [sides_named(named), if(!match?([_, _ | _], named), do: sided(place))]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
@@ -329,8 +333,9 @@ defmodule PluteusWeb.Findings.Overview do
 
   defp side(%{name: other}, _name), do: Words.isolated(other)
 
-  defp sided([%{kind: :folder} | _others] = sides), do: "#{length(sides)} folders"
-  defp sided([%{kind: :copy} | _others] = sides), do: "#{length(sides)} copies each"
+  defp sided(%{sides: [%{kind: :folder} | _others] = sides}), do: "#{length(sides)} folders"
+  defp sided(%{sides: [%{kind: :copy} | _others], sets: 1}), do: nil
+  defp sided(%{sides: [%{kind: :copy} | _others] = sides}), do: "#{length(sides)} copies each"
   defp sided(_wholes), do: nil
 
   attr :sections, :list, required: true
@@ -496,7 +501,7 @@ defmodule PluteusWeb.Findings.Overview do
 
   @doc "The action a section's findings are offered with all at once, or nil where there is none."
   @spec all(String.t()) :: {:seen | :try_again, String.t()} | nil
-  def all("joined_as_one"), do: {:seen, "Seen all"}
+  def all("joined_as_one"), do: {:seen, "Mark all seen"}
   def all("not_made"), do: {:try_again, "Try all again"}
   def all(_section), do: nil
 
@@ -530,15 +535,17 @@ defmodule PluteusWeb.Findings.Overview do
               {Groups.name(group)}
             </bdi>
             <span class="text-caption wrap-anywhere text-on-surface-muted">
-              {Groups.about(group)}<span class="md:hidden"> · {by(@by, group)} · {Clock.at(
+              {Groups.about(group)}<span class="md:hidden"> · By {by(@by, group)} · When {Clock.at(
                 group.set_aside_at,
                 @now
               )}</span>
             </span>
           </span>
-          <span class="wrap-anywhere text-on-surface-muted max-md:hidden">{by(@by, group)}</span>
+          <span class="wrap-anywhere text-on-surface-muted max-md:hidden">
+            <span class="sr-only">By </span>{by(@by, group)}
+          </span>
           <span class="tabular-nums text-on-surface-muted max-md:hidden">
-            {Clock.at(group.set_aside_at, @now)}
+            <span class="sr-only">When </span>{Clock.at(group.set_aside_at, @now)}
           </span>
           <span class="text-end tabular-nums text-on-surface-strong">
             {Figures.count(group.count)}<span class="sr-only"> set aside</span>
@@ -607,12 +614,15 @@ defmodule PluteusWeb.Findings.Overview do
           class={[linked_row(), cleared_columns()]}
         >
           <.found row={row} listed={@listed} />
-          <span class="text-on-surface-muted">{Groups.title(row.finding.kind)}</span>
+          <span class="text-on-surface-muted">
+            <span class="md:sr-only">Kind </span>{Groups.title(row.finding.kind)}
+          </span>
           <span class="wrap-anywhere text-on-surface-muted">
-            {Map.fetch!(@by, row.finding.cleared_by) || "No person"}
+            <span class="md:sr-only">By </span>{Map.fetch!(@by, row.finding.cleared_by) ||
+              "No person"}
           </span>
           <span class="tabular-nums text-on-surface-muted md:text-end">
-            {Clock.at(row.finding.cleared_at, @now)}
+            <span class="md:sr-only">When </span>{Clock.at(row.finding.cleared_at, @now)}
           </span>
         </li>
       </ul>
@@ -636,7 +646,7 @@ defmodule PluteusWeb.Findings.Overview do
     ~H"""
     <.card
       id="findings-results"
-      title={Words.isolated(@find)}
+      title={@find}
       said={Figures.counted(@listed.count, "finding", "findings")}
     >
       <p
@@ -657,7 +667,9 @@ defmodule PluteusWeb.Findings.Overview do
           class={[linked_row(), result_columns()]}
         >
           <.found row={row} listed={@listed} />
-          <span class="text-on-surface-muted">{Groups.title(row.finding.kind)}</span>
+          <span class="text-on-surface-muted">
+            <span class="md:sr-only">Kind </span>{Groups.title(row.finding.kind)}
+          </span>
         </li>
       </ul>
       <.more
