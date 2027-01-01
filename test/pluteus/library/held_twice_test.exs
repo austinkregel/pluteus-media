@@ -12,6 +12,7 @@ defmodule Pluteus.Library.HeldTwiceTest do
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Catalog.Profile
   alias Pluteus.Dedup
+  alias Pluteus.Dedup.Candidate
   alias Pluteus.Dedup.Sets
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
@@ -30,6 +31,8 @@ defmodule Pluteus.Library.HeldTwiceTest do
 
   @misfiled "Copper Tides/Season 1/101.mkv"
   @right "Copper Tides/Season 3/305.mkv"
+  @second ["Copper Tides/Season 1/102.mkv", "Copper Tides/Season 3/306.mkv"]
+  @added ["Copper Tides/Season 1/The Pilot.mkv", "Copper Tides/Season 1/The Harbour.mkv"]
 
   setup do
     configured = Application.fetch_env!(:pluteus, Library)
@@ -47,11 +50,7 @@ defmodule Pluteus.Library.HeldTwiceTest do
     bytes = media!(:film, duration: 1)
     for relative <- [@misfiled, @right], do: filed!(root, relative, bytes)
 
-    filed!(root, "Copper Tides/.plexmatch", """
-    Title: Copper Tides
-    Episode: S01E01: Season 1/101.mkv
-    Episode: S03E05: Season 3/305.mkv
-    """)
+    numbered!(root, [{"S01E01", @misfiled}, {"S03E05", @right}])
 
     {:ok, member} = Principals.create_principal(%{role: "member"})
     scanned!(0)
@@ -62,6 +61,14 @@ defmodule Pluteus.Library.HeldTwiceTest do
     path = Path.join(root.path, relative)
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, bytes)
+  end
+
+  defp numbered!(root, episodes) do
+    lines =
+      for {number, path} <- episodes,
+          do: "Episode: #{number}: #{Path.relative_to(path, "Copper Tides")}\n"
+
+    filed!(root, "Copper Tides/.plexmatch", "Title: Copper Tides\n#{lines}")
   end
 
   defp scanned!(at) do
@@ -180,6 +187,94 @@ defmodule Pluteus.Library.HeldTwiceTest do
     assert [_, _] = Catalog.digital_items_of(kept)
     assert Dedup.undecided() == []
     assert on_disk(root) == files
+  end
+
+  describe "spec-04 §4.9 an episode added where a decision cleared the place" do
+    setup %{root: root, member: member} do
+      second = media!(:film, duration: 2)
+      for relative <- @second, do: filed!(root, relative, second)
+
+      numbered!(root, [
+        {"S01E01", @misfiled},
+        {"S03E05", @right},
+        {"S01E02", "Copper Tides/Season 1/102.mkv"},
+        {"S03E06", "Copper Tides/Season 3/306.mkv"}
+      ])
+
+      scanned!(1_000)
+      cleared = Map.new([@misfiled, hd(@second)], &{&1, carrier(&1)})
+      decided!(member)
+
+      filed!(root, "Copper Tides/Season 1/The Pilot.mkv", media!(:film, duration: 3))
+      filed!(root, "Copper Tides/Season 1/The Harbour.mkv", media!(:film, duration: 4))
+
+      numbered!(root, [
+        {"S01E01", @misfiled},
+        {"S03E05", @right},
+        {"S01E02", "Copper Tides/Season 1/102.mkv"},
+        {"S03E06", "Copper Tides/Season 3/306.mkv"},
+        {"S01E01", "Copper Tides/Season 1/The Pilot.mkv"},
+        {"S01E02", "Copper Tides/Season 1/The Harbour.mkv"}
+      ])
+
+      scanned!(2_000)
+
+      %{cleared: cleared, added: Enum.map(@added, &carrier/1)}
+    end
+
+    test "is placed there, and no position is taken", %{added: [pilot, harbour]} = context do
+      kept = Enum.map([@right, List.last(@second)], &carrier/1)
+      [%{whole_id: series}] = Catalog.wholes_of(pilot)
+
+      assert for(part <- Catalog.parts_of(series), do: {part.position, part.part_id}) ==
+               Enum.zip([1001, 1002, 3005, 3006], [pilot, harbour | kept])
+
+      for {path, recycled} <- context.cleared do
+        assert {:recycled, _, _} = Lifecycle.state(recycled)
+        assert carrier(path) in kept
+      end
+
+      refute "position_taken" in open_findings()
+    end
+
+    test "stands when a decision is undone, which is refused naming it", context do
+      kept = carrier(@right)
+
+      [pair] =
+        Repo.all(
+          from c in Candidate,
+            where: fragment("?->>'manifestation' = ?", c.moved, ^context.cleared[@misfiled])
+        )
+
+      undone =
+        Actor.as(context.member, fn ->
+          Dedup.redecide(pair.id, :distinct, context.member)
+        end)
+
+      assert undone == {:error, {:position_taken, hd(context.added)}}
+
+      scanned!(3_000)
+
+      assert carrier(@misfiled) == kept
+      assert Enum.map(@added, &carrier/1) == context.added
+      assert {:recycled, _, _} = Lifecycle.state(context.cleared[@misfiled])
+    end
+
+    test "stays where it is once the recycle bin's window has closed", context do
+      placed = Enum.map(context.added, &Catalog.wholes_of/1)
+
+      later = DateTime.add(DateTime.utc_now(), Lifecycle.window_days() + 1, :day)
+      Actor.as(Principals.system!().id, fn -> Lifecycle.purge_expired(later) end)
+      scanned!(3_000)
+
+      for {_path, recycled} <- context.cleared,
+          do: assert({:purged, _, _} = Lifecycle.state(recycled))
+
+      for added <- context.added, do: assert({:live, _} = Lifecycle.state(added))
+      assert Enum.map(@added, &carrier/1) == context.added
+      assert Enum.map(context.added, &Catalog.wholes_of/1) == placed
+      refute "position_taken" in open_findings()
+    end
   end
 
   test "§8.3 the episode kept is still held after either file is removed from the root", %{
