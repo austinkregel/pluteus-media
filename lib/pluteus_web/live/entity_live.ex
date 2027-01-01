@@ -360,6 +360,9 @@ defmodule PluteusWeb.EntityLive do
 
       {:error, :decided_meanwhile} ->
         {:noreply, socket |> shown() |> put_flash(:error, "Already decided by someone else")}
+
+      {:error, {:stands, said}} ->
+        {:noreply, put_flash(socket, :error, said)}
     end
   end
 
