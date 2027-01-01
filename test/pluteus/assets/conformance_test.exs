@@ -114,6 +114,23 @@ defmodule Pluteus.Assets.ConformanceTest do
       refute sound.id in ids(Assets.unverified())
     end
 
+    test "the mismatch says when the bytes were last found sound, or that they never were",
+         %{letter: letter} do
+      [once_sound, never_sound] = for _ <- 1..2, do: stored!(letter.id)
+      {:ok, _} = Assets.verify(once_sound.id)
+
+      for asset <- [once_sound, never_sound] do
+        :ok = Storage.put(asset.location, "not the letter")
+        {:ok, _} = Assets.verify(asset.id)
+      end
+
+      last_sound = Map.new(Assets.findings(), &{&1.asset_id, &1.verified_at})
+
+      assert %DateTime{} = last_sound[once_sound.id]
+      assert last_sound[once_sound.id] == Repo.get!(Asset, once_sound.id).verified_at
+      assert Map.fetch!(last_sound, never_sound.id) == nil
+    end
+
     test "the recorded digest and the bytes are left as found", %{letter: letter} do
       asset = stored!(letter.id)
       :ok = Storage.put(asset.location, "not the letter")

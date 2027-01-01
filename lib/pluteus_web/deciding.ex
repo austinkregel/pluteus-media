@@ -19,7 +19,7 @@ defmodule PluteusWeb.Deciding do
   @spec open(map(), Ecto.UUID.t()) :: state()
   def open(%{kind: :agents} = card, principal_id) do
     offered =
-      for half <- card.halves, do: {half.id, Pairs.levels(card, half.id, principal_id)}
+      for half <- kept_first(card), do: {half.id, Pairs.levels(card, half.id, principal_id)}
 
     {kept, levels} =
       Enum.find(offered, List.first(offered), fn {_id, [level]} -> Map.has_key?(level, :said) end)
@@ -28,23 +28,46 @@ defmodule PluteusWeb.Deciding do
   end
 
   def open(card, principal_id) do
-    [first, _second] = card.halves
+    [first, _second] = kept_first(card)
     levels = Pairs.levels(card, first.id, principal_id)
 
     %{kept: first.id, level: still_open(card.candidate.decision, levels), levels: levels}
   end
 
-  defp still_open(decision, levels) do
-    refused? = Enum.any?(levels, &(&1.level == decision and Map.has_key?(&1, :refused)))
-    if refused?, do: nil, else: decision
+  defp kept_first(%{candidate: %Candidate{moved: nil}, halves: halves}), do: halves
+
+  defp kept_first(%{candidate: %Candidate{moved: moved}, halves: halves}) do
+    joined =
+      [moved["holding"], moved["manifestation"], moved["other"]]
+      |> Enum.concat(moved["digital_items"] || [])
+      |> Enum.concat(Map.values(moved["expressions"] || %{}))
+      |> Enum.reject(&is_nil/1)
+
+    Enum.sort_by(halves, fn half ->
+      Enum.any?([half.id, half[:manifestation_id], half[:own_work_id]], &(&1 in joined))
+    end)
   end
+
+  defp still_open(decision, levels), do: if(refused(decision, levels), do: nil, else: decision)
+
+  defp refused(chosen, levels),
+    do: Enum.find(levels, &(&1.level == chosen and Map.has_key?(&1, :refused)))
+
+  @doc "Whether what is chosen can be decided."
+  @spec ready?(state()) :: boolean()
+  def ready?(%{level: level, levels: levels}), do: level != nil and refused(level, levels) == nil
 
   @doc "Updates the panel after a change to the chosen level or the kept name."
   @spec changed(state(), map(), map(), Ecto.UUID.t()) :: state()
   def changed(state, card, params, principal_id) do
     kept = Map.get(params, "kept", state.kept)
     _halves = Pairs.kept_and_other(card.halves, kept)
-    level = params |> Map.get("level") |> level!(card)
+
+    level =
+      case params do
+        %{"level" => level} -> level!(level, card)
+        %{} -> state.level
+      end
 
     levels =
       if kept == state.kept, do: state.levels, else: Pairs.levels(card, kept, principal_id)
@@ -53,12 +76,8 @@ defmodule PluteusWeb.Deciding do
   end
 
   @doc "Reads the level named by the form against the levels offered."
-  @spec level!(String.t() | nil, map()) :: Dedup.level() | :distinct | nil
-  def level!(nil, _card), do: nil
-
-  def level!("distinct", %{candidate: %Candidate{decision: decision}})
-      when not is_nil(decision),
-      do: :distinct
+  @spec level!(String.t(), map()) :: Dedup.level() | :distinct
+  def level!("distinct", _card), do: :distinct
 
   def level!(level, card) do
     Enum.find(Pairs.levels_of(card), &(Atom.to_string(&1) == level)) ||
@@ -93,13 +112,8 @@ defmodule PluteusWeb.Deciding do
 
   @doc "Decides a pair nobody has decided as distinct."
   @spec distinct(map(), Ecto.UUID.t()) :: {:ok, map()} | {:error, :decided_meanwhile}
-  def distinct(%{candidate: %Candidate{decision: nil}} = card, principal_id) do
-    Actor.as(principal_id, fn -> Dedup.decide(card.id, :distinct, principal_id) end)
-    |> case do
-      {:ok, _decided} -> {:ok, notice(card, :distinct, nil)}
-      {:error, {:already_decided, _decision}} -> {:error, :decided_meanwhile}
-    end
-  end
+  def distinct(%{candidate: %Candidate{decision: nil}} = card, principal_id),
+    do: decide(card, %{"level" => "distinct"}, principal_id)
 
   defp carried_out(card, level, halves, principal_id, also) do
     case decision(card.candidate.decision, card.id, level, halves, principal_id) do
@@ -111,6 +125,8 @@ defmodule PluteusWeb.Deciding do
         Repo.rollback(reason)
     end
   end
+
+  defp decision(nil, id, :distinct, nil, principal), do: Dedup.decide(id, :distinct, principal)
 
   defp decision(nil, id, level, {kept, _other}, principal),
     do: Dedup.decide(id, level, principal, kept: kept.id)
@@ -164,17 +180,11 @@ defmodule PluteusWeb.Deciding do
   attr :principal_name, :string, required: true
 
   @doc "The levels and the name that survives, in one form."
-  def panel(%{card: %{kind: :agents}} = assigns) do
-    [level] = assigns.deciding.levels
+  def panel(assigns) do
+    decided? = not is_nil(assigns.card.candidate.decision)
 
     assigns =
-      assigns
-      |> assign(:decided?, not is_nil(assigns.card.candidate.decision))
-      |> assign(:level, level)
-      |> assign(
-        :refused?,
-        assigns.deciding.level == :same_agent and Map.has_key?(level, :refused)
-      )
+      assign(assigns, decided?: decided?, one: if(!decided?, do: one_level(assigns.deciding)))
 
     ~H"""
     <form
@@ -189,53 +199,31 @@ defmodule PluteusWeb.Deciding do
       <input type="hidden" name="pair" value={@card.id} />
 
       <fieldset
-        :if={@decided?}
+        :if={!@one}
         class="flex min-w-0 flex-col gap-1"
         aria-labelledby={"what-#{@card.id}"}
       >
         <h3 id={"what-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
           Decision
         </h3>
-
-        <.choice
-          id={"level-#{@card.id}-same_agent"}
-          name="level"
-          value={:same_agent}
-          checked={@deciding.level == :same_agent}
-          disabled={Map.has_key?(@level, :refused)}
-          label={@level.label}
-          said={if @level[:said], do: Enum.join(@level.said, " "), else: @level.refused}
-        />
-
-        <.choice
-          id={"level-#{@card.id}-distinct"}
-          name="level"
-          value={:distinct}
-          checked={@deciding.level == :distinct}
-          label="Not the same"
-          said="Separates the two again."
-        />
+        <.level_choices card={@card} deciding={@deciding} distinct={@decided?} />
       </fieldset>
 
-      <div :if={!@decided?} class="flex min-w-0 flex-col gap-2">
-        <input type="hidden" name="level" value="same_agent" />
+      <div :if={@one} class="flex min-w-0 flex-col gap-2">
+        <input type="hidden" name="level" value={@one.level} />
         <h3 id={"what-#{@card.id}"} class="text-body-md font-medium text-on-surface-strong">
-          {@level.label}
+          {@one.label}
         </h3>
         <ul
-          :if={@level[:said]}
+          :if={@one[:said]}
           id={"moves-#{@card.id}"}
           aria-labelledby={"what-#{@card.id}"}
           class="flex list-disc flex-col gap-1 ps-5 text-body-sm text-on-surface-muted"
         >
-          <li :for={sentence <- @level.said}>{sentence}</li>
+          <li :for={sentence <- @one.said}>{sentence}</li>
         </ul>
-        <p
-          :if={@level[:refused]}
-          id={"refused-#{@card.id}"}
-          class="text-body-sm text-on-surface-muted"
-        >
-          {@level.refused}
+        <p :if={@one[:refused]} id={"refused-#{@card.id}"} class="text-body-sm text-on-surface-muted">
+          {@one.refused}
         </p>
       </div>
 
@@ -248,36 +236,16 @@ defmodule PluteusWeb.Deciding do
           <h3 id={"name-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
             Name kept
           </h3>
-
-          <.choice
-            :for={half <- @card.halves}
-            id={"kept-#{@card.id}-#{half.id}"}
-            name="kept"
-            value={half.id}
-            checked={@deciding.kept == half.id}
-            label={half.name}
-            said={half.named_by}
-          />
+          <.name_choices card={@card} deciding={@deciding} />
         </fieldset>
 
         <div class="flex flex-col gap-2 sm:flex-row">
-          <.button
-            type="submit"
-            id={"decide-#{@card.id}"}
-            disabled={@refused? or is_nil(@deciding.level)}
-            aria-describedby={
-              cond do
-                @refused? and @decided? -> "level-#{@card.id}-same_agent-said"
-                @refused? -> "refused-#{@card.id}"
-                is_nil(@deciding.level) -> "decide-why-#{@card.id}"
-                true -> nil
-              end
-            }
-            variant="strong"
+          <.decide_button
+            card={@card}
+            deciding={@deciding}
+            refused_by={@one && "refused-#{@card.id}"}
             class="grow"
-          >
-            {decide_label(@deciding)}
-          </.button>
+          />
           <.button
             type="button"
             id={"cancel-#{@card.id}"}
@@ -290,121 +258,118 @@ defmodule PluteusWeb.Deciding do
           </.button>
         </div>
 
-        <p
-          :if={is_nil(@deciding.level)}
-          id={"decide-why-#{@card.id}"}
-          class="text-body-sm text-on-surface-muted"
-        >
-          Needs a choice
-        </p>
-
-        <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} · anything emptied stays {Pairs.window_days()} days in the recycle bin
-        </p>
+        <.recorded card={@card} deciding={@deciding} principal_name={@principal_name} />
       </div>
     </form>
     """
   end
 
-  def panel(assigns) do
-    assigns = assign(assigns, :decided?, not is_nil(assigns.card.candidate.decision))
+  defp one_level(%{levels: [level]}), do: level
+  defp one_level(%{levels: [_level | _others]}), do: nil
 
+  attr :card, :map, required: true
+  attr :deciding, :map, required: true
+  attr :distinct, :boolean, required: true, doc: "whether not the same is among the choices"
+
+  @doc "The levels the two may be one at, each with what deciding it does."
+  def level_choices(assigns) do
     ~H"""
-    <form
-      id={"deciding-#{@card.id}"}
-      phx-change="deciding"
-      phx-submit="decide"
-      class={[
-        "grid gap-8 pt-4 lg:grid-cols-[3fr_2fr]",
-        "border-t-[length:var(--sys-border-width-hairline)] border-border-subtle"
-      ]}
+    <.choice
+      :for={level <- @deciding.levels}
+      id={"level-#{@card.id}-#{level.level}"}
+      name="level"
+      value={level.level}
+      checked={@deciding.level == level.level}
+      disabled={Map.has_key?(level, :refused)}
+      label={level.label}
+      said={level_said(level)}
+    />
+    <.choice
+      :if={@distinct}
+      id={"level-#{@card.id}-distinct"}
+      name="level"
+      value={:distinct}
+      checked={@deciding.level == :distinct}
+      label="Not the same"
+      said={apart_said(@card.candidate.decision)}
+    />
+    """
+  end
+
+  defp level_said(%{refused: refused}), do: refused
+  defp level_said(%{said: said}) when is_list(said), do: Enum.join(said, " ")
+  defp level_said(%{said: said}), do: said
+
+  defp apart_said(decision) when decision in [nil, :distinct], do: "Not raised again"
+  defp apart_said(_made_one), do: "Separates the two again."
+
+  attr :card, :map, required: true
+  attr :deciding, :map, required: true
+
+  @doc "The two names, the kept one chosen."
+  def name_choices(assigns) do
+    ~H"""
+    <.choice
+      :for={half <- @card.halves}
+      id={"kept-#{@card.id}-#{half.id}"}
+      name="kept"
+      value={half.id}
+      checked={@deciding.kept == half.id}
+      label={half.name}
+      said={name_said(half)}
+    />
+    """
+  end
+
+  defp name_said(%{named_by: named_by}), do: named_by
+  defp name_said(%{label: label, name: name}), do: if(label != Words.isolated(name), do: label)
+
+  attr :card, :map, required: true
+  attr :deciding, :map, required: true
+  attr :variant, :string, default: "strong"
+  attr :refused_by, :string, default: nil, doc: "where the one level's refusal is, if not with it"
+  attr :class, :any, default: nil
+
+  @doc "The button that decides, naming what is chosen."
+  def decide_button(assigns) do
+    ~H"""
+    <.button
+      type="submit"
+      id={"decide-#{@card.id}"}
+      disabled={!ready?(@deciding)}
+      aria-describedby={
+        cond do
+          ready?(@deciding) -> nil
+          is_nil(@deciding.level) -> "decide-why-#{@card.id}"
+          true -> @refused_by || "level-#{@card.id}-#{@deciding.level}-said"
+        end
+      }
+      variant={@variant}
+      class={@class}
     >
-      <input type="hidden" name="pair" value={@card.id} />
+      {decide_label(@deciding)}
+    </.button>
+    """
+  end
 
-      <fieldset class="flex min-w-0 flex-col gap-1" aria-labelledby={"what-#{@card.id}"}>
-        <h3 id={"what-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-          Decision
-        </h3>
+  attr :card, :map, required: true
+  attr :deciding, :map, required: true
+  attr :principal_name, :string, required: true
 
-        <.choice
-          :for={level <- @deciding.levels}
-          id={"level-#{@card.id}-#{level.level}"}
-          name="level"
-          value={level.level}
-          checked={@deciding.level == level.level}
-          disabled={Map.has_key?(level, :refused)}
-          label={level.label}
-          said={level[:said] || level.refused}
-        />
+  @doc "Whether a choice is missing, and who the decision is recorded against."
+  def recorded(assigns) do
+    ~H"""
+    <p
+      :if={is_nil(@deciding.level)}
+      id={"decide-why-#{@card.id}"}
+      class="text-body-sm text-on-surface-muted"
+    >
+      Needs a choice
+    </p>
 
-        <.choice
-          :if={@decided?}
-          id={"level-#{@card.id}-distinct"}
-          name="level"
-          value={:distinct}
-          checked={@deciding.level == :distinct}
-          label="Not the same"
-          said="Separates the two again."
-        />
-      </fieldset>
-
-      <div class="flex flex-col gap-4">
-        <fieldset
-          :if={@deciding.level != :distinct}
-          class="flex min-w-0 flex-col gap-1"
-          aria-labelledby={"name-#{@card.id}"}
-        >
-          <h3 id={"name-#{@card.id}"} class="mb-1 text-body-md font-medium text-on-surface-strong">
-            Name kept
-          </h3>
-
-          <.choice
-            :for={half <- @card.halves}
-            id={"kept-#{@card.id}-#{half.id}"}
-            name="kept"
-            value={half.id}
-            checked={@deciding.kept == half.id}
-            label={half.name}
-            said={if half.label != Words.isolated(half.name), do: half.label}
-          />
-        </fieldset>
-
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <.button
-            type="submit"
-            id={"decide-#{@card.id}"}
-            disabled={is_nil(@deciding.level)}
-            aria-describedby={is_nil(@deciding.level) && "decide-why-#{@card.id}"}
-            variant="strong"
-            class="grow"
-          >
-            {decide_label(@deciding)}
-          </.button>
-          <.button
-            type="button"
-            id={"cancel-#{@card.id}"}
-            phx-click="cancel"
-            phx-value-id={@card.id}
-            variant="bare"
-            class="sm:w-28 sm:shrink-0"
-          >
-            Cancel
-          </.button>
-        </div>
-
-        <p
-          :if={is_nil(@deciding.level)}
-          id={"decide-why-#{@card.id}"}
-          class="text-body-sm text-on-surface-muted"
-        >
-          Needs a choice
-        </p>
-
-        <p class="text-body-sm text-on-surface-muted">
-          {recorded_against(@principal_name)} · anything emptied stays {Pairs.window_days()} days in the recycle bin
-        </p>
-      </div>
-    </form>
+    <p class="text-body-sm text-on-surface-muted">
+      {recorded_against(@principal_name)} · anything emptied stays {Pairs.window_days()} days in the recycle bin
+    </p>
     """
   end
 

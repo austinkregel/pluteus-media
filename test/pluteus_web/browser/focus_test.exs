@@ -46,16 +46,20 @@ defmodule PluteusWeb.Browser.FocusTest do
     end
 
     test "the findings surface" do
-      Ingest.record_finding(%{
-        stage: :normalize,
-        kind: "text_is_not_utf8",
-        permanent: false,
-        detail: %{},
-        location: "a6/89/#{Ecto.UUID.generate()}",
-        recorded_at: DateTime.utc_now()
-      })
+      finding =
+        Ingest.record_finding(%{
+          stage: :normalize,
+          kind: "text_is_not_utf8",
+          permanent: false,
+          detail: %{},
+          location: "a6/89/#{Ecto.UUID.generate()}",
+          recorded_at: DateTime.utc_now()
+        })
 
-      assert_identified(open!("/findings"))
+      kind = "/findings/kinds/#{finding.kind}"
+
+      for path <- ["/findings", kind, "#{kind}?finding=#{finding.id}"],
+          do: assert_identified(open!(path))
     end
   end
 

@@ -61,8 +61,7 @@ defmodule Pluteus.Ingest.PlayThrough do
     waiting =
       Repo.all(
         from a in at_hand(mounted),
-          where: a.media_class == :audio and is_nil(a.decoded_ms),
-          where: a.state in [:stored, :identified, :placed],
+          where: is_nil(a.decoded_ms),
           order_by: a.id,
           select: {a.id, a.state}
       )
@@ -72,11 +71,14 @@ defmodule Pluteus.Ingest.PlayThrough do
     for {id, state} <- waiting, state != :placed or MapSet.member?(live, id), do: id
   end
 
-  defp at_hand(mounted) do
+  @doc "The recordings whose files are in primary storage or in the library roots named."
+  @spec at_hand([String.t()]) :: Ecto.Query.t()
+  def at_hand(roots) do
     from a in Acquisition,
+      where: a.media_class == :audio and a.state in [:stored, :identified, :placed],
       where:
         (is_nil(a.root) and not is_nil(a.inbox_released_at)) or
-          (a.root in ^mounted and is_nil(a.inbox_released_at) and is_nil(a.missing_since))
+          (a.root in ^roots and is_nil(a.inbox_released_at) and is_nil(a.missing_since))
   end
 
   defp play(acquisition) do
@@ -232,18 +234,34 @@ defmodule Pluteus.Ingest.PlayThrough do
   defp kind(:misplaced), do: "recording_sound_misplaced"
   defp kind(:unwritten), do: "recording_partly_unwritten"
 
+  @doc "Forgets how long recordings play for, so that each is due to be played through."
+  @spec play_again([Ecto.UUID.t()]) :: :ok
+  def play_again([]), do: :ok
+
+  def play_again(acquisition_ids) do
+    {_count, _} =
+      Repo.update_all(from(a in Acquisition, where: a.id in ^acquisition_ids),
+        set: [decoded_ms: nil, updated_at: DateTime.utc_now()]
+      )
+
+    :ok
+  end
+
   @doc "Clears what playing a file through found, once it no longer carries a holding."
   @spec forget(Ecto.UUID.t(), Ecto.UUID.t()) :: :ok
   def forget(acquisition_id, principal_id) do
+    now = DateTime.utc_now()
+
     open =
       Repo.all(
         from f in Finding,
           where: f.acquisition_id == ^acquisition_id and f.stage == :play,
-          where: is_nil(f.cleared_at),
-          select: f.id
+          where: is_nil(f.cleared_at)
       )
 
-    for id <- open, do: {:ok, _cleared} = Ingest.clear_finding(id, principal_id)
+    for finding <- open,
+        do: finding |> Finding.clear_changeset(principal_id, now) |> Repo.update!()
+
     :ok
   end
 end

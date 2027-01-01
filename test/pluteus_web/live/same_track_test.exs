@@ -61,7 +61,7 @@ defmodule PluteusWeb.SameTrackTest do
       pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
 
       assert pair.signal == :member
-      assert to == "/findings?pair=#{pair.id}"
+      assert to == "/findings/pairs/#{pair.id}"
     end
 
     test "a pair already decided not to be the same is offered disabled, saying so",

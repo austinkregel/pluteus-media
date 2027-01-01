@@ -181,7 +181,7 @@ defmodule PluteusWeb.Surfaces.Reader do
       assign(assigns,
         said: FindingWords.of(assigns.why),
         facts: FindingFacts.facts(assigns.why),
-        at: "#{~p"/findings"}#group-#{assigns.why.stage}-#{assigns.why.kind}"
+        at: ~p"/findings/kinds/#{assigns.why.kind}?#{[finding: assigns.why.id]}"
       )
 
     ~H"""

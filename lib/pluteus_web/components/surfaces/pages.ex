@@ -113,7 +113,7 @@ defmodule PluteusWeb.Surfaces.Pages do
       assign(assigns,
         said: FindingWords.of(why),
         facts: FindingFacts.facts(why),
-        at: "#{~p"/findings"}#group-#{why.stage}-#{why.kind}"
+        at: ~p"/findings/kinds/#{why.kind}?#{[finding: why.id]}"
       )
 
     ~H"""

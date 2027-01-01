@@ -29,7 +29,11 @@ defmodule PluteusWeb.Performance.Charts do
         "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-t-md bg-fill-subtle-strong px-4 py-2",
         "border-b-[length:var(--sys-border-width-hairline)] border-border-subtle"
       ]}>
-        <h2 id={"#{@id}-heading"} class="text-body-md font-semibold text-on-surface-strong">
+        <h2
+          id={"#{@id}-heading"}
+          dir="auto"
+          class="text-body-md font-semibold text-on-surface-strong"
+        >
           {@title}
         </h2>
         <span :if={@said} id={"#{@id}-said"} class="text-body-sm text-on-surface-muted">{@said}</span>
@@ -75,7 +79,8 @@ defmodule PluteusWeb.Performance.Charts do
         </nav>
         <h1
           id={"#{@id}-title"}
-          class="break-words text-title-lg font-semibold text-on-surface-strong"
+          dir="auto"
+          class="w-fit max-w-full break-words text-title-lg font-semibold text-on-surface-strong"
         >
           {@title}
         </h1>

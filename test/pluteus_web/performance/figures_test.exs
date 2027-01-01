@@ -37,6 +37,7 @@ defmodule PluteusWeb.Performance.FiguresTest do
   test "a page is called what the interface calls it" do
     assert Figures.name({:page, "/everything"}) == "Home"
     assert Figures.name({:page, "/findings"}) == "Findings"
+    assert Figures.name({:page, "/findings/kinds/:kind"}) == "Findings · one kind"
     assert Figures.name({:page, "/no/such/page"}) == "/no/such/page"
     assert Figures.name({:job, "PlaceAcquisitions"}) == "PlaceAcquisitions"
   end

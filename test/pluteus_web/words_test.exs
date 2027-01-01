@@ -17,6 +17,23 @@ defmodule PluteusWeb.WordsTest do
     end
   end
 
+  describe "a size in bytes" do
+    test "is said in the largest unit it fills, to one decimal below ten" do
+      assert Words.size(0) == "0 bytes"
+      assert Words.size(1) == "1 byte"
+      assert Words.size(999) == "999 bytes"
+      assert Words.size(1_000) == "1.0 kB"
+      assert Words.size(9_640_000_000) == "9.6 GB"
+      assert Words.size(955_400_000) == "955 MB"
+      assert Words.size(12_345_000_000_000_000) == "12,345 TB"
+    end
+
+    test "is never rounded to a thousand of a unit, or to ten with a decimal" do
+      assert Words.size(999_600_000) == "1.0 GB"
+      assert Words.size(9_960) == "10 kB"
+    end
+  end
+
   describe "a date as stated" do
     test "is said at its own precision, and none is added" do
       assert Words.date("1943") == "1943"

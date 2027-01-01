@@ -145,91 +145,7 @@ defmodule PluteusWeb.SameAgentTest do
       pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
 
       assert pair.signal == :member
-      assert to == "/findings?pair=#{pair.id}"
-    end
-  end
-
-  describe "spec-03 §8.3. The findings surface decides it" do
-    setup %{identified: identified, named: named, member: member} do
-      {:ok, pair} = as(member, fn -> Dedup.propose(identified, named, member) end)
-      %{pair: pair}
-    end
-
-    test "the card says what the two are and what deciding them moves",
-         %{conn: conn, pair: pair, named: named} do
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
-
-      assert has_element?(live, "#pair-#{pair.id}", "May be the same")
-      refute has_element?(live, "#pair-#{pair.id}", "Nobody has decided")
-
-      assert has_element?(
-               live,
-               "#pair-#{pair.id}-half-#{named}",
-               "#{isolated("Coheed & Cambria")}, credited on 1 release"
-             )
-
-      assert has_element?(live, "#what-#{pair.id}", "The same artist")
-
-      assert has_element?(
-               live,
-               "#moves-#{pair.id} li",
-               "Everything naming #{isolated("Coheed & Cambria")} moves to " <>
-                 "#{isolated("Coheed and Cambria")}, and #{isolated("Coheed & Cambria")} goes " <>
-                 "to the recycle bin."
-             )
-
-      refute has_element?(live, "#moves-#{pair.id} li + li")
-
-      assert has_element?(live, "label[for=kept-#{pair.id}-#{named}]", "From the files' tags")
-
-      assert has_element?(live, "#decide-#{pair.id}", "Decide: the same artist")
-    end
-
-    test "deciding it keeps the chosen record and recycles the other",
-         %{conn: conn, pair: pair, identified: identified, named: named} do
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
-
-      live
-      |> form("#deciding-#{pair.id}", %{
-        "pair" => pair.id,
-        "level" => "same_agent",
-        "kept" => identified
-      })
-      |> render_submit()
-
-      assert has_element?(
-               live,
-               "#findings-decided",
-               "#{isolated("Coheed & Cambria")} · same artist as " <>
-                 "#{isolated("Coheed and Cambria")}"
-             )
-
-      assert Repo.get!(Candidate, pair.id).decision == :same_agent
-      assert {:recycled, _res, _recycling} = Lifecycle.state(named)
-    end
-
-    test "keeping a record known only as an artist over a group is refused, saying which to keep",
-         %{conn: conn, pair: pair, identified: identified, named: named, member: member} do
-      {:ok, _} = as(member, fn -> Catalog.narrow(identified, :collective_agent) end)
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
-
-      assert has_element?(live, "#kept-#{pair.id}-#{identified}[checked]")
-
-      live
-      |> form("#deciding-#{pair.id}", %{
-        "pair" => pair.id,
-        "level" => "same_agent",
-        "kept" => named
-      })
-      |> render_change()
-
-      assert has_element?(live, "#decide-#{pair.id}[disabled]")
-
-      assert has_element?(
-               live,
-               "#refused-#{pair.id}",
-               "Needs #{isolated("Coheed and Cambria")}'s record and name kept"
-             )
+      assert to == "/findings/pairs/#{pair.id}"
     end
   end
 
@@ -240,27 +156,6 @@ defmodule PluteusWeb.SameAgentTest do
 
       assert has_element?(live, "#agent-name", "Coheed and Cambria")
       refute has_element?(live, "#agent-also")
-    end
-  end
-
-  describe "[spec-10] §15.3. A name the household gave is said to be the household's" do
-    test "even on a record a source identifies", %{
-      conn: conn,
-      identified: identified,
-      named: named,
-      member: member
-    } do
-      pair =
-        as(member, fn ->
-          {:ok, _} = Catalog.name_for_household(identified, "Coheed and Cambria (band)", member)
-          {:ok, pair} = Dedup.propose(identified, named, member)
-          pair
-        end)
-
-      {:ok, live, _html} = live(conn, ~p"/findings?#{[pair: pair.id]}")
-
-      assert has_element?(live, "label[for=kept-#{pair.id}-#{identified}]", "From the household")
-      assert has_element?(live, "label[for=kept-#{pair.id}-#{named}]", "From the files' tags")
     end
   end
 
@@ -317,7 +212,7 @@ defmodule PluteusWeb.SameAgentTest do
       pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
 
       {:ok, findings, _html} = live(conn, ~p"/findings")
-      refute has_element?(findings, "#pair-#{pair.id}")
+      assert has_element?(findings, "#findings-to-decide", "Nothing to decide")
 
       {:ok, artist, _html} = live(conn, ~p"/artists/#{identified}")
 

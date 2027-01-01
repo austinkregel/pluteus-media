@@ -191,7 +191,7 @@ Every res kind has a collection and an entity URI. The entity URIs are spec-01
 | the household's platform events | `/platform-events` |
 | the principal's own devices | `/devices`, `/devices/{id}` |
 | the principal's own preferences | `/preferences` |
-| findings | `/findings`, `/findings/{id}` |
+| findings | `/findings`, `/findings/{id}`, `/findings/{id}/picture` |
 
 `/platform-events` answers [spec-01] §11.2's platform class — what happened to the
 holdings — which that section makes visible to the household and [spec-06] §6.4
@@ -217,6 +217,14 @@ of its own.
 
 A value outside a key's domain is §4.5's constraint refusal, 422, and the response
 names the domain rather than echoing the value, so a client can offer the choices.
+
+`/findings/{id}/picture` answers the picture held by a file whose kind is
+undecided (spec-04 §6.3), so that a person can see what they are asked to name. The
+file is addressed by its finding and never by a path. Its format is identified from
+its bytes alone, and is one of PNG, JPEG, GIF and WebP; any other bytes, a finding
+of another kind or one cleared, and a file that is gone or is not the one recorded
+are answered 404. The response forbids a client to infer another type and to run
+anything in it.
 
 A representation carries the res's identifier and kind, its preferred name
 resolved under the requesting principal's resolution profile (spec-01 §7.4),

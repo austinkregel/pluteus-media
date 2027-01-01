@@ -12,6 +12,7 @@ defmodule Pluteus.PlaybackTest do
   alias Pluteus.Catalog.Profile
   alias Pluteus.Consumption
   alias Pluteus.Events
+  alias Pluteus.HeldTwiceFixtures
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
@@ -123,6 +124,44 @@ defmodule Pluteus.PlaybackTest do
 
       assert {[%{res_id: ^manifestation, queued_from: nil}], 0} =
                Playback.queue_for(reading, principal.id, profile)
+    end
+  end
+
+  describe "playing one copy of a recording" do
+    setup %{principal: principal} do
+      album = HeldTwiceFixtures.album!("Lantern Bay")
+
+      [first, second] =
+        for {number, title} <- [{1, "Tide"}, {2, "Ebb"}] do
+          path = "music/Lantern Bay/#{number}.flac"
+          HeldTwiceFixtures.track!(album, number, title, path, bytes: title)
+        end
+
+      %{album: album, first: first, second: second, device: a_device(principal)}
+    end
+
+    test "starts at it in the album it is on",
+         %{album: album, first: first, second: second, principal: principal, device: device} do
+      :ok = Playback.play_copy(principal.id, device, second.manifestation)
+
+      queue = Consumption.play_queue(principal.id)
+      entries = Enum.sort_by(queue.entries, & &1.position)
+      assert queue.current_index == 1
+      assert Enum.map(entries, & &1.res_id) == [first.manifestation, second.manifestation]
+      assert Enum.all?(entries, &(&1.queued_from == album.work))
+    end
+
+    test "plays that copy, where the recording's first is another",
+         %{second: second, principal: principal, device: device, profile: profile} do
+      {:ok, %{manifestation: copy}} = Catalog.add_manifestation(second.expression, "Ebb")
+      refute copy.id == Playback.manifestation_for(second.work, principal.id, profile)
+
+      :ok = Playback.play_copy(principal.id, device, copy.id)
+
+      assert %{current_index: 0, entries: [%{res_id: playing, queued_from: nil}]} =
+               Consumption.play_queue(principal.id)
+
+      assert playing == copy.id
     end
   end
 

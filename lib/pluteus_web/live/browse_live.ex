@@ -210,7 +210,7 @@ defmodule PluteusWeb.BrowseLive do
     do: {:noreply, assign(socket, acted: {:done, said}, announcement: said, undo: nil)}
 
   def handle_info({:selection, {:proposed, pair}}, socket),
-    do: {:noreply, push_navigate(socket, to: ~p"/findings?pair=#{pair}")}
+    do: {:noreply, push_navigate(socket, to: ~p"/findings/pairs/#{pair}")}
 
   defp parsed(:search, params), do: Query.parse_search(params)
   defp parsed(mode, params), do: Query.parse(Atom.to_string(mode), params)
@@ -632,20 +632,12 @@ defmodule PluteusWeb.BrowseLive do
   end
 
   defp extent_said(0), do: []
-  defp extent_said(bytes), do: [room(bytes)]
+  defp extent_said(bytes), do: [Words.size(bytes)]
 
   defp acquired_said(nil), do: []
 
   defp acquired_said(at),
     do: ["first acquired #{Calendar.strftime(at, "%-d %B %Y")}"]
-
-  @units ~w(bytes kB MB GB TB)
-
-  defp room(bytes), do: room(bytes / 1, @units)
-
-  defp room(size, [unit]), do: "#{Float.round(size, 1)} #{unit}"
-  defp room(size, [unit | _larger]) when size < 1000, do: "#{Float.round(size, 1)} #{unit}"
-  defp room(size, [_unit | larger]), do: room(size / 1000, larger)
 
   attr :surface, :map, required: true
 

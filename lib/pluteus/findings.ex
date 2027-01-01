@@ -14,6 +14,7 @@ defmodule Pluteus.Findings do
   alias Pluteus.Findings.Registry
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
+  alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Matching.Registry, as: Matching
   alias Pluteus.Repo
 
@@ -172,6 +173,58 @@ defmodule Pluteus.Findings do
     found |> paged(opts) |> Map.put(:count, Repo.aggregate(found, :count))
   end
 
+  @doc "One page of what is cleared, latest first, and the cursor of the next."
+  @spec cleared(keyword()) :: %{rows: [row()], next: String.t() | nil}
+  def cleared(opts \\ []) do
+    limit = Keyword.get(opts, :limit, @limit)
+
+    shown =
+      Finding
+      |> Finding.in_state(:cleared)
+      |> cleared_before(opts[:after])
+      |> order_by([f], desc: f.cleared_at, desc: f.id)
+      |> limit(^(limit + 1))
+      |> select([f], f.id)
+
+    lines =
+      Repo.all(
+        from l in subquery(
+               Causes.located(from(f in Finding, where: f.id in subquery(shown)), :cleared)
+             ),
+             join: f in Finding,
+             on: f.id == l.id,
+             order_by: [desc: f.cleared_at, desc: f.id],
+             select: %{finding: f, library: l.root, path: l.path}
+      )
+
+    {shown, further} = Enum.split(lines, limit)
+
+    %{
+      rows: Enum.map(shown, &row/1),
+      next: if(further != [], do: cleared_cursor(List.last(shown)))
+    }
+  end
+
+  defp cleared_before(findings, nil), do: findings
+
+  defp cleared_before(findings, cursor) do
+    [cleared_at, id] = cursor |> Base.url_decode64!(padding: false) |> Jason.decode!()
+    {:ok, cleared_at, 0} = DateTime.from_iso8601(cleared_at)
+
+    from f in findings,
+      where:
+        fragment(
+          "(?, ?) < (?, ?)",
+          f.cleared_at,
+          f.id,
+          type(^cleared_at, f.cleared_at),
+          type(^id, Ecto.UUID)
+        )
+  end
+
+  defp cleared_cursor(%{finding: %Finding{cleared_at: cleared_at, id: id}}),
+    do: [cleared_at, id] |> Jason.encode!() |> Base.url_encode64(padding: false)
+
   @doc "The identifiers of every open finding of a target, those in `except` left out."
   @spec ids(target(), except: [Ecto.UUID.t()]) :: [Ecto.UUID.t()]
   def ids(target, opts \\ []),
@@ -213,10 +266,20 @@ defmodule Pluteus.Findings do
   @spec try_again(target(), Ecto.UUID.t(), keyword()) :: non_neg_integer()
   def try_again(target, principal_id, opts \\ []) do
     now = now(opts)
+    findings = targeted(target, :open, opts)
 
-    target
-    |> targeted(:open, opts)
-    |> write(cleared_at: now, cleared_by: principal_id, updated_at: now)
+    {:ok, count} =
+      Repo.transaction(fn ->
+        {count, cleared} =
+          Repo.update_all(from(f in findings, select: {f.stage, f.acquisition_id}),
+            set: [cleared_at: now, cleared_by: principal_id, updated_at: now]
+          )
+
+        :ok = PlayThrough.play_again(for {:play, recording} <- cleared, do: recording)
+        count
+      end)
+
+    count
   end
 
   defp now(opts), do: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)

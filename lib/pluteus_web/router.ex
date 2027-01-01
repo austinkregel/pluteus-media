@@ -112,6 +112,13 @@ defmodule PluteusWeb.Router do
 
       live "/search", BrowseLive, :search
 
+      live "/findings/set-aside", FindingsLive, :set_aside
+      live "/findings/cleared", FindingsLive, :cleared
+      live "/findings/kinds/:kind", FindingKindLive, :show
+      live "/findings/recordings", FindingRecordingsLive, :index
+      live "/findings/copies/:key", FindingCopiesLive, :show
+      live "/findings/pairs/:id", FindingPairLive, :show
+
       live "/notices", NoticesLive, :index
 
       live "/account", AccountLive, :index
@@ -195,6 +202,7 @@ defmodule PluteusWeb.Router do
     get "/platform-events", PlatformEventController, :index
 
     get "/findings/:id", FindingController, :show
+    get "/findings/:id/picture", FindingController, :picture
     post "/findings/:id/clearing", WriteController, :clear_finding
 
     get "/devices", DeviceController, :index

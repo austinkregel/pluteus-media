@@ -42,11 +42,11 @@ defmodule PluteusWeb.Choice do
           aria-describedby={@said && "#{@id}-said"}
           class="mt-1 size-4 shrink-0 accent-[color:var(--sys-color-fill-solid)]"
         />
-        <span class="flex grow flex-col gap-0.5">
+        <span class="flex min-w-0 grow flex-col gap-0.5 break-words">
           <span
             dir="auto"
             class={[
-              "text-body-md",
+              "max-w-full self-start text-body-md",
               if(@disabled, do: "text-on-surface-muted", else: "text-on-surface-strong")
             ]}
           >

@@ -245,7 +245,7 @@ defmodule Pluteus.Playback do
           :ok | {:error, {:not_played, String.t()}}
   def play(principal_id, device_id, work_id, %Profile{} = profile) do
     with :ok <- played(work_id) do
-      started(principal_id, device_id, work_id, profile)
+      started(principal_id, device_id, queue_for(work_id, principal_id, profile))
     end
   end
 
@@ -328,8 +328,22 @@ defmodule Pluteus.Playback do
     end
   end
 
-  defp started(principal_id, device_id, work_id, profile) do
-    {entries, index} = queue_for(work_id, principal_id, profile)
+  @doc "Starts one copy of a recording playing on one device, among the members of the grouping that carries it."
+  @spec play_copy(Ecto.UUID.t(), Ecto.UUID.t(), Ecto.UUID.t()) :: :ok
+  def play_copy(principal_id, device_id, manifestation_id) do
+    queue =
+      case Grouping.memberships([manifestation_id]) do
+        %{^manifestation_id => {:carried, grouping, members}} ->
+          {entries(members, grouping), at(members, manifestation_id, grouping)}
+
+        %{} ->
+          {[%{res_id: manifestation_id, queued_from: nil}], 0}
+      end
+
+    started(principal_id, device_id, queue)
+  end
+
+  defp started(principal_id, device_id, {entries, index}) do
     current = Enum.at(entries, index).res_id
 
     {:ok, _queue} =
