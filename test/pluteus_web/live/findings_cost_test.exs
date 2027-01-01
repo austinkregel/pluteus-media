@@ -1,19 +1,24 @@
 defmodule PluteusWeb.FindingsCostTest do
-  @moduledoc "Query cost of opening the findings surface."
+  @moduledoc "Query cost of opening the findings surface and the page of one kind."
 
   use PluteusWeb.ConnCase, async: false
 
   import Pluteus.DataCase, only: [queries_during: 1]
+  import Pluteus.FindingFixtures, only: [found!: 2, lying!: 2, picture!: 2]
 
   alias Pluteus.Actor
+  alias Pluteus.Assets
   alias Pluteus.Catalog
+  alias Pluteus.Catalog.Profile
   alias Pluteus.Dedup
+  alias Pluteus.Findings
+  alias Pluteus.HeldTwiceFixtures
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Credits
   alias Pluteus.Ingest.Place
   alias Pluteus.Principals
 
-  @raised 6
+  @undecided 4
 
   setup %{conn: conn, actor: actor} do
     _system = Principals.system!()
@@ -33,20 +38,23 @@ defmodule PluteusWeb.FindingsCostTest do
     conn: conn,
     actor: actor
   } do
-    written(actor, fn -> outstanding(1) end)
-    one = cost(conn, @raised)
+    for number <- 1..2, do: written(actor, fn -> everything!(number, actor) end)
+    few = costs(conn, 2)
 
-    written(actor, fn -> for number <- 2..11, do: outstanding(number) end)
-    many = cost(conn, 11 * @raised)
+    for number <- 3..11, do: written(actor, fn -> everything!(number, actor) end)
+    many = costs(conn, 11)
 
-    assert many == one,
-           "the findings surface cost #{one} queries for #{@raised} pairs and #{many} for " <>
-             "#{11 * @raised}"
+    assert many == few
   end
 
   test "each kind of pair is said in its own words", %{conn: conn, actor: actor} do
     written(actor, fn -> outstanding(1) end)
-    {:ok, live, _html} = live(conn, ~p"/findings")
+
+    said_of_each =
+      for pair <- Pluteus.Repo.all(Dedup.Candidate), into: "" do
+        {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
+        render(live)
+      end
 
     for said <- [
           "Proposed by #{isolated("Member 1")}",
@@ -61,22 +69,54 @@ defmodule PluteusWeb.FindingsCostTest do
           "#{isolated("Band 1")}, credited on 1 release",
           "#{isolated("The Band 1")}, credited on 1 release"
         ] do
-      assert has_element?(live, "#findings-pairs", said), "the surface does not say #{said}"
+      assert said_of_each =~ said, "no pair's page says #{said}"
     end
   end
 
-  defp cost(conn, pairs) do
-    queries =
-      queries_during(fn ->
-        {:ok, live, _html} = live(conn, ~p"/findings")
+  defp costs(conn, number) do
+    [%{key: pictures} | _rest] = Findings.groups("category_undecided", %Profile{})
+    [%{key: joined} | _rest] = Findings.groups("equated", %Profile{})
 
-        shown =
-          live |> render() |> LazyHTML.from_document() |> LazyHTML.query("article[id^=pair-]")
+    for {at, shown, said} <- [
+          {~p"/findings", "#findings-pairs", "#{@undecided * number} pairs"},
+          {~p"/findings?#{[find: "folder"]}", "#findings-results", "#{2 * number} findings"},
+          {~p"/findings/set-aside", "#findings-tab-set-aside", "#{number}"},
+          {~p"/findings/cleared", "#findings-cleared-list", nil},
+          {~p"/findings/kinds/position_taken", "#findings-kind-open", "#{number} open"},
+          {~p"/findings/kinds/category_undecided?#{[group: pictures]}", "#kind-group",
+           "#{number}"},
+          {~p"/findings/kinds/equated?#{[group: joined]}", "#kind-seen", "Seen #{2 * number}"}
+        ],
+        into: %{},
+        do: {at, length(queries_during(fn -> shows!(conn, at, shown, said) end))}
+  end
 
-        assert Enum.count(shown) == pairs
-      end)
+  defp shows!(conn, at, shown, said) do
+    {:ok, live, _html} = live(conn, at)
+    if said, do: assert(has_element?(live, shown, said), "#{at} does not say #{said}")
+  end
 
-    length(queries)
+  defp everything!(number, actor) do
+    outstanding(number)
+    picture!("books", "Folder #{number}/A scan.jpg")
+    found!("position_taken", lying!("music", "Folder #{number}/01.flac"))
+
+    aside = found!("position_taken", lying!("music", "Apart #{number}/01.flac"))
+    1 = Findings.set_aside({:findings, [aside.id]}, actor)
+
+    cleared = found!("position_taken", lying!("music", "Gone #{number}/01.flac"))
+    1 = Findings.try_again({:findings, [cleared.id]}, actor)
+
+    for copy <- 1..2 do
+      held =
+        HeldTwiceFixtures.held!("Film #{number}", "film", "films/#{number}/#{copy}.mkv",
+          bytes: "film #{number}"
+        )
+
+      if copy == 1, do: {:ok, _} = Assets.record_verification(held.asset, :mismatched)
+    end
+
+    Dedup.detect()
   end
 
   defp written(actor, write) do
