@@ -73,6 +73,18 @@ defmodule PluteusWeb.FindingsRunsTest do
     assert has_element?(live, "#{files}[hidden]")
   end
 
+  test "a refused file that opens nothing is not lit as a link", %{conn: conn, member: member} do
+    {run, findings} = started!(1, member)
+    ended!(findings, member)
+    for finding <- findings, do: Repo.delete!(finding)
+    {:ok, live, _html} = opened(conn, "/findings")
+    live |> element("#run-#{run.id}-show") |> render_click()
+
+    assert has_element?(live, "#run-#{run.id}-files li")
+    refute has_element?(live, "#run-#{run.id}-files li a")
+    refute has_element?(live, ~s|#run-#{run.id}-files li[class*="hover:"]|)
+  end
+
   test "spec-04 §6.3 Stop leaves what was not reached undecided", %{conn: conn, member: member} do
     {run, _findings} = started!(3, member)
     {:ok, live, _html} = opened(conn, "/findings")
