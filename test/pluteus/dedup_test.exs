@@ -427,6 +427,53 @@ defmodule Pluteus.DedupTest do
     end
   end
 
+  describe "§8.3. A decision is not undone over a position another part holds" do
+    setup context do
+      series = HeldTwiceFixtures.series!("Copper Tides")
+      bytes = [bytes: "the harbour"]
+      kept = HeldTwiceFixtures.episode!(series, {3, 5}, "The Harbour", "tv/305.mkv", bytes)
+      other = HeldTwiceFixtures.episode!(series, {1, 1}, "Pilot", "tv/101.mkv", bytes)
+      1 = Dedup.detect()
+      pair = pair!(kept, other)
+
+      {:ok, _} = Dedup.decide(pair.id, :same_manifestation, context.member, kept: kept.holding)
+
+      pilot =
+        HeldTwiceFixtures.episode!(series, {1, 1}, "Pilot", "tv/101 again.mkv",
+          bytes: "the pilot"
+        )
+
+      %{episodes: pair.id, kept: kept, other: other, pilot: pilot}
+    end
+
+    test "it is refused naming the part, and the decision stands", context do
+      before = catalog()
+      decided = Repo.get!(Candidate, context.episodes)
+      refusal = {:error, {:position_taken, context.pilot.manifestation}}
+
+      assert Dedup.redecide(context.episodes, :distinct, context.member) == refusal
+
+      assert Dedup.redecide(context.episodes, :same_manifestation, context.member,
+               kept: context.other.holding
+             ) == refusal
+
+      assert catalog() == before
+      assert Repo.get!(Candidate, context.episodes) == decided
+    end
+
+    test "it is undone once the part holding the position is in the recycle bin", context do
+      {:ok, _} = Lifecycle.recycle(context.pilot.work, context.member)
+
+      assert {:ok, %{decision: :distinct}} =
+               Dedup.redecide(context.episodes, :distinct, context.member)
+
+      assert {:live, _} = Lifecycle.state(context.other.manifestation)
+
+      assert Repo.get!(DigitalItem, context.other.holding).manifestation_id ==
+               context.other.manifestation
+    end
+  end
+
   describe "§8.3. Detection raises no pair there is nothing to decide about" do
     test "bytes one of whose holdings is in the recycle bin", context do
       film!("Lantern Bay", "films/Lantern Bay/film.mkv")
