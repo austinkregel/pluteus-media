@@ -98,14 +98,14 @@ defmodule PluteusWeb.FindingsEquationTest do
 
     assert expressions(compilation) == expressions(album)
 
-    {:ok, live, _html} = live(conn, ~p"/findings")
+    {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair}")
 
     assert has_element?(live, "#pair-#{pair}", "Joined by matching")
     assert has_element?(live, "#pair-#{pair}", "Matching against MusicBrainz")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Album")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "#{isolated("Compilation")}, track 1")
     assert has_element?(live, "#pair-#{pair}", "one recording now")
-    assert has_element?(live, "#rail-findings-count", "1 to decide")
+    assert has_element?(live, "#rail-findings-count", "Nothing to decide")
   end
 
   test "spec-05 §8.4 criterion 18 spec-10 §16.1 Seen clears the report and leaves the equation standing",
@@ -116,16 +116,18 @@ defmodule PluteusWeb.FindingsEquationTest do
        } do
     report = equated!()
 
-    {:ok, live, _html} = live(conn, ~p"/findings")
-    html = live |> element("#seen-#{report.detail["candidate"]}") |> render_click()
+    {:ok, live, _html} = live(conn, ~p"/findings/kinds/equated")
+    pair = "/findings/pairs/#{report.detail["candidate"]}"
+
+    assert has_element?(live, "#finding-#{report.id}-link[href='#{pair}']")
+    live |> element("#kind-seen", "Seen 1") |> render_click()
 
     assert expressions(compilation) == expressions(album)
     assert Repo.get!(Ingest.Finding, report.id).cleared_at
 
-    refute has_element?(live, "#pair-#{report.detail["candidate"]}")
-    refute html =~ "matching did"
-    refute has_element?(live, "#unverified")
-    assert html =~ "Nothing outstanding"
+    refute has_element?(live, "#finding-#{report.id}")
+    assert has_element?(live, "#findings-decided", "1 seen")
+    assert has_element?(live, "#findings-kind-open", "None open")
   end
 
   test "spec-05 §8.4 criterion 18 spec-10 §16.1 Not right? opens on matching's level, and not the same separates the two again",
@@ -137,7 +139,7 @@ defmodule PluteusWeb.FindingsEquationTest do
     report = equated!()
     pair = report.detail["candidate"]
 
-    {:ok, live, _html} = live(conn, ~p"/findings")
+    {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair}")
     live |> element("#not-right-#{pair}") |> render_click()
 
     assert has_element?(live, "#level-#{pair}-same_expression[checked]")
@@ -165,8 +167,8 @@ defmodule PluteusWeb.FindingsEquationTest do
     test "whose half left a position another track has since taken, says what holds it",
          %{conn: conn} do
       pair = equated!().detail["candidate"]
-      {:ok, live, _html} = live(conn, ~p"/findings")
-      {:ok, elsewhere, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair}")
+      {:ok, elsewhere, _html} = live(conn, ~p"/findings/pairs/#{pair}")
 
       elsewhere |> element("#not-right-#{pair}") |> render_click()
       left = Repo.get!(Candidate, pair).left_id
@@ -228,7 +230,7 @@ defmodule PluteusWeb.FindingsEquationTest do
       |> Ecto.Changeset.change(detail: %{"candidate" => following.id})
       |> Repo.update!()
 
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{following.id}")
       live |> element("#not-right-#{following.id}") |> render_click()
       undone!(live, following.id)
 
