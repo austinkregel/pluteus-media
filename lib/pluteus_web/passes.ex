@@ -19,6 +19,7 @@ defmodule PluteusWeb.Passes do
       {"AdoptSighted", "New library files"},
       {"IdentifyAcquisitions", "Identify"},
       {"PlaceAcquisitions", "Place"},
+      {"SayKinds", "Undecided files"},
       {"NormalizeHoldings", "Normalise"},
       {"RescueOrphans", "Interrupted work"}
     ],
