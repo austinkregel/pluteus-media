@@ -352,10 +352,17 @@ defmodule Pluteus.Dedup do
     do: Repo.rollback({:follows, decisions})
 
   defp undone!(%Candidate{decision: level, moved: moved} = candidate) when level in @sameness do
-    for recycling <- moved["recycled"], do: {:ok, _restored} = Lifecycle.restore(recycling)
+    Enum.each(moved["recycled"], &restored!/1)
     put_back(level, moved)
     for following <- following(candidate.id), do: reopened!(following)
     reopened!(candidate)
+  end
+
+  defp restored!(recycling) do
+    case Lifecycle.restore(recycling) do
+      {:ok, _restored} -> :ok
+      {:error, {:position_taken, _holder} = reason} -> Repo.rollback(reason)
+    end
   end
 
   defp following(candidate_id) do
