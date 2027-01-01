@@ -14,6 +14,7 @@ defmodule Pluteus.Findings do
   alias Pluteus.Findings.Registry
   alias Pluteus.Ingest.Finding
   alias Pluteus.Ingest.FindingWords
+  alias Pluteus.Ingest.PlayThrough
   alias Pluteus.Matching.Registry, as: Matching
   alias Pluteus.Repo
 
@@ -213,10 +214,20 @@ defmodule Pluteus.Findings do
   @spec try_again(target(), Ecto.UUID.t(), keyword()) :: non_neg_integer()
   def try_again(target, principal_id, opts \\ []) do
     now = now(opts)
+    findings = targeted(target, :open, opts)
 
-    target
-    |> targeted(:open, opts)
-    |> write(cleared_at: now, cleared_by: principal_id, updated_at: now)
+    {:ok, count} =
+      Repo.transaction(fn ->
+        {count, cleared} =
+          Repo.update_all(from(f in findings, select: {f.stage, f.acquisition_id}),
+            set: [cleared_at: now, cleared_by: principal_id, updated_at: now]
+          )
+
+        :ok = PlayThrough.play_again(for {:play, recording} <- cleared, do: recording)
+        count
+      end)
+
+    count
   end
 
   defp now(opts), do: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
