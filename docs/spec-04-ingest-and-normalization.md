@@ -461,7 +461,9 @@ new master (§8.1). What placement made above the digital item — the work, its
 expressions, their names and categories — is catalog content, and is kept as §6.2
 keeps it from placement running again.
 
-A position whose holding still has its file is taken, as §6.4 has it. Evidence
+A position whose holding still has its file is taken, as §6.4 has it. A position
+whose only part is in the recycle bin is free (spec-01 §14.3), whether that part's
+file is there or not, and a new file there is a holding of its own. Evidence
 that puts a new file nowhere a lost holding is leaves that holding as it was: with
 no asset present, which spec-01 §5.5 represents as a holding whose copies are lost,
 and its finding open for a person to decide.
