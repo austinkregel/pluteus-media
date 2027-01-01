@@ -57,9 +57,10 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
       live = opened!(context)
 
       assert has_element?(live, "h1", "Damaged recordings")
+      assert page_title(live) =~ "Damaged recordings · Findings"
       assert has_element?(live, "#recordings-open", "2 open")
       assert has_element?(live, "#recordings-latest", "Latest found")
-      assert has_element?(live, "#recordings-unplayed", "1 not played yet")
+      assert has_element?(live, "#recordings-unplayed", "1 not yet played through")
       assert has_element?(live, "#recordings-checks", "No files checked")
       assert has_element?(live, "#recordings-trail-0[href='/findings']")
     end
@@ -68,7 +69,7 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
       live = opened!(context)
 
       assert has_element?(live, "#recordings-open", "None open")
-      assert has_element?(live, "#recordings-none", "No damaged recordings")
+      assert has_element?(live, "#recordings-none", "None")
       refute has_element?(live, "#recordings-latest")
       refute has_element?(live, "#recordings-play-again")
       refute has_element?(live, "#recordings-again")
@@ -136,7 +137,7 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
     refute has_element?(live, "#{row}-bar")
   end
 
-  test "a recording whose sound starts in the wrong place plays nothing and is whole", context do
+  test "a recording whose sound starts in the wrong place plays nothing and is intact", context do
     %{finding: finding} =
       written(context, fn ->
         misplaced!(album!("Lantern Bay"), 1, "Tide", "#{@bay}/01.mp3", 200_000)
@@ -147,7 +148,7 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
 
     assert has_element?(live, "##{@misplaced}-said", "1 · needs a corrected copy")
     assert has_element?(live, "#{row}-plays", "Nothing")
-    assert has_element?(live, "#{row}-under", "Sound whole · 3:20")
+    assert has_element?(live, "#{row}-under", "Sound intact · 3:20")
     refute has_element?(live, "#{row}-play")
   end
 
@@ -193,7 +194,7 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
 
       assert has_element?(live, "#{folder!(@unwritten)}-plays", "0:14–2:09")
       assert has_element?(live, "#{folder!(@misplaced)}-plays", "Nothing")
-      assert has_element?(live, "#{folder!(@misplaced)}-under", "Sound whole")
+      assert has_element?(live, "#{folder!(@misplaced)}-under", "Sound intact")
     end
 
     test "past the most it lists leads to the rest", context do
@@ -258,7 +259,8 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
 
       live |> element("#recordings-play-again") |> render_click()
       render_async(live)
-      assert has_element?(live, "#recordings-notice", "None queued · 2 missing or in the recycle")
+      assert has_element?(live, "#flash-error", "Not queued · 2 missing or in the recycle bin")
+      refute has_element?(live, "#last-decided")
       assert has_element?(live, "#recordings-open", "2 open")
     end
 
@@ -346,14 +348,39 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
           ] do
         live |> element(button) |> render_click()
         render_async(live)
-        assert has_element?(live, "#recordings-notice", said)
-        assert has_element?(live, "#recordings-notice-open[href='/findings/set-aside']")
+        assert has_element?(live, "#last-decided", said)
+        assert has_element?(live, "#last-decided-open[href='/findings/set-aside']")
 
         for %{finding: finding} <- acted,
             do: assert(Repo.reload!(finding).set_aside_by == person.id)
       end
 
       assert has_element?(live, "#recordings-none")
+    end
+
+    test "and every button that sets aside or plays through waits until it is done", context do
+      %{finding: finding} = one!(context)
+      live = opened!(context)
+
+      pending =
+        live
+        |> element("#recording-#{finding.id}-set-aside")
+        |> render_click()
+        |> LazyHTML.from_document()
+
+      waiting =
+        for button <- LazyHTML.query(pending, "#recordings button[disabled]"), do: id(button)
+
+      assert Enum.sort(waiting) ==
+               Enum.sort([
+                 "recordings-play-again",
+                 "#{@short}-set-aside",
+                 "#{@short}-play-again",
+                 "recording-#{finding.id}-set-aside",
+                 "recording-#{finding.id}-play-again"
+               ])
+
+      render_async(live)
     end
 
     test "says when it was already done by someone else", context do
@@ -364,8 +391,8 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
       live |> element("##{@short}-set-aside") |> render_click()
       render_async(live)
 
-      assert has_element?(live, "#recordings-notice", "Already changed")
-      refute has_element?(live, "#recordings-notice-open")
+      assert has_element?(live, "#flash-error", "Already decided")
+      refute has_element?(live, "#last-decided")
       assert has_element?(live, "#recordings-none")
       assert Repo.reload!(finding).set_aside_by == context.actor
     end
@@ -382,7 +409,7 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
       live |> element("##{@short}-set-aside") |> render_click()
       render_async(live)
 
-      assert has_element?(live, "#recordings-notice", "1 set aside · 1 already changed")
+      assert has_element?(live, "#last-decided", "1 set aside · 1 already decided")
     end
   end
 
@@ -398,7 +425,7 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
 
       assert Repo.reload!(finding).cleared_by == person.id
       assert Repo.get!(Acquisition, held.asset).decoded_ms == nil
-      assert has_element?(live, "#recordings-notice", "1 waiting to play through")
+      assert has_element?(live, "#last-decided", "1 waiting to play through")
       assert has_element?(live, "#recordings-again-said", "1 waiting")
       assert has_element?(live, "#again-#{held.asset}-outcome", "Waiting")
       assert has_element?(live, "#recordings-none")
@@ -418,10 +445,10 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
       :ok = Operations.announce_change()
 
       assert eventually(fn ->
-               has_element?(live, "#again-#{held.asset}-outcome", "Whole · 9:39")
+               has_element?(live, "#again-#{held.asset}-outcome", "Plays to the end · 9:39")
              end)
 
-      assert has_element?(live, "#recordings-again-said", "1 whole")
+      assert has_element?(live, "#recordings-again-said", "1 plays to the end")
     end
 
     @tag :capture_log
@@ -436,7 +463,8 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
       live |> element("#recording-#{finding.id}-play-again") |> render_click()
       render_async(live)
 
-      assert has_element?(live, "#flash-error", "never_cleared")
+      assert has_element?(live, "#flash-error", ~r/Not queued · .*never_cleared/s)
+      refute has_element?(live, "#last-decided")
       assert has_element?(live, "#recording-#{finding.id}")
       refute has_element?(live, "#recordings-pending")
       assert Repo.reload!(finding).cleared_at == nil
@@ -474,6 +502,11 @@ defmodule PluteusWeb.FindingRecordingsLiveTest do
     |> Repo.get!(asset)
     |> Acquisition.missing_changeset(DateTime.utc_now())
     |> Repo.update!()
+  end
+
+  defp id(element) do
+    [id] = LazyHTML.attribute(element, "id")
+    id
   end
 
   defp at(html, id) do
