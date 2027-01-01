@@ -85,6 +85,7 @@ config :pluteus, Oban, testing: :manual
 config :pluteus, Pluteus.Jobs.Presence, start: false
 
 config :pluteus, PluteusWeb.SettingsLive, reread_gap_ms: 0
+config :pluteus, PluteusWeb.Findings.Reread, gap_ms: 0
 
 config :pluteus, Pluteus.Oidc,
   issuer: "https://auth.test",
