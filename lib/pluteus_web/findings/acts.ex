@@ -1,11 +1,16 @@
 defmodule PluteusWeb.Findings.Acts do
   @moduledoc "What a person does to findings from a page, and how its outcome is said."
 
+  use PluteusWeb, :verified_routes
+
   alias Pluteus.Findings
   alias Pluteus.Repo
   alias PluteusWeb.Performance.Figures
 
   @type act :: :seen | :play_through | :set_aside | :try_again | :reopen
+
+  @typedoc "What was done, and where what it reached is opened, if anywhere."
+  @type notice :: %{said: String.t(), at: String.t() | nil, opened: String.t() | nil}
 
   @by_name %{
     "seen" => :seen,
@@ -43,12 +48,29 @@ defmodule PluteusWeb.Findings.Acts do
   def failure(reason), do: Exception.format_exit(reason)
 
   @doc "What an act did, or that nothing was left for it to do."
-  @spec said(act(), non_neg_integer()) :: {:ok, String.t()} | {:error, String.t()}
+  @spec said(act(), non_neg_integer()) :: {:ok, notice()} | {:error, String.t()}
   def said(:reopen, 0), do: {:error, "Already reopened"}
-  def said(_act, 0), do: {:error, "Already decided"}
-  def said(:set_aside, count), do: {:ok, "#{Figures.count(count)} set aside"}
-  def said(:reopen, count), do: {:ok, "#{Figures.count(count)} reopened"}
-  def said(:seen, count), do: {:ok, "#{Figures.count(count)} seen"}
-  def said(:play_through, count), do: {:ok, "#{Figures.count(count)} waiting to play through"}
-  def said(:try_again, count), do: {:ok, "#{Figures.count(count)} to be tried again"}
+  def said(_act, 0), do: {:error, none_left()}
+  def said(act, count), do: {:ok, notice(act, counted(act, count))}
+
+  @doc "How many findings an act reached, and what it did to them."
+  @spec counted(act(), pos_integer()) :: String.t()
+  def counted(act, count), do: "#{Figures.count(count)} #{done_to(act)}"
+
+  defp done_to(:set_aside), do: "set aside"
+  defp done_to(:reopen), do: "reopened"
+  defp done_to(:seen), do: "seen"
+  defp done_to(:play_through), do: "waiting to play through"
+  defp done_to(:try_again), do: "to be tried again"
+
+  @doc "What is said where nothing is left to act on."
+  @spec none_left() :: String.t()
+  def none_left, do: "Already decided"
+
+  @doc "What an act did, and where what it set aside is opened."
+  @spec notice(act(), String.t()) :: notice()
+  def notice(:set_aside, said),
+    do: %{said: said, at: ~p"/findings/set-aside", opened: "View set aside"}
+
+  def notice(_act, said), do: %{said: said, at: nil, opened: nil}
 end
