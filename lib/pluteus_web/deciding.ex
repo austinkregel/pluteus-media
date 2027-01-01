@@ -29,12 +29,14 @@ defmodule PluteusWeb.Deciding do
 
   def open(card, principal_id) do
     [first, _second] = card.halves
+    levels = Pairs.levels(card, first.id, principal_id)
 
-    %{
-      kept: first.id,
-      level: card.candidate.decision,
-      levels: Pairs.levels(card, first.id, principal_id)
-    }
+    %{kept: first.id, level: still_open(card.candidate.decision, levels), levels: levels}
+  end
+
+  defp still_open(decision, levels) do
+    refused? = Enum.any?(levels, &(&1.level == decision and Map.has_key?(&1, :refused)))
+    if refused?, do: nil, else: decision
   end
 
   @doc "Updates the panel after a change to the chosen level or the kept name."
@@ -65,7 +67,7 @@ defmodule PluteusWeb.Deciding do
 
   @doc "Decides the pair as the person chose, in one transaction with `also`."
   @spec decide(map(), map(), Ecto.UUID.t(), (-> term())) ::
-          {:ok, map()} | {:error, :decided_meanwhile}
+          {:ok, map()} | {:error, :decided_meanwhile | {:stands, String.t()}}
   def decide(card, params, principal_id, also \\ fn -> :ok end) do
     level = params |> Map.fetch!("level") |> level!(card)
 
@@ -78,8 +80,14 @@ defmodule PluteusWeb.Deciding do
       Repo.transaction(fn -> carried_out(card, level, halves, principal_id, also) end)
     end)
     |> case do
-      {:ok, _decided} -> {:ok, notice(card, level, halves)}
-      {:error, {:already_decided, _decision}} -> {:error, :decided_meanwhile}
+      {:ok, _decided} ->
+        {:ok, notice(card, level, halves)}
+
+      {:error, {:already_decided, _decision}} ->
+        {:error, :decided_meanwhile}
+
+      {:error, {kind, _standing} = reason} when kind in [:position_taken, :follows] ->
+        {:error, {:stands, Pairs.standing(reason, card.profile)}}
     end
   end
 
