@@ -822,10 +822,6 @@ defmodule Pluteus.Dedup do
   @spec undecided() :: [Candidate.t()]
   def undecided, do: Repo.all(from c in undecided_pairs(), order_by: [c.detected_at, c.id])
 
-  @doc "How many pairs nobody has decided."
-  @spec undecided_count() :: non_neg_integer()
-  def undecided_count, do: Repo.aggregate(undecided_pairs(), :count)
-
   defp undecided_pairs do
     from c in Candidate,
       where: is_nil(c.decision),
