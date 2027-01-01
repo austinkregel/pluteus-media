@@ -58,7 +58,7 @@ defmodule Pluteus.Dedup.SetsTest do
         Enum.sort(Repo.all(from e in Embodiment, select: {e.manifestation_id, e.expression_id})),
       works: Enum.sort(Repo.all(from e in Expression, select: {e.id, e.work_id})),
       recyclings: Repo.aggregate(Recycling, :count),
-      undecided: Dedup.undecided_count()
+      undecided: length(Dedup.undecided())
     }
   end
 
@@ -109,7 +109,7 @@ defmodule Pluteus.Dedup.SetsTest do
 
       waiting = waiting!()
 
-      assert Dedup.undecided_count() == 6
+      assert [_, _, _, _, _, _] = Dedup.undecided()
       assert waiting.first_pair == nil
 
       assert waiting.counts == %{
@@ -514,7 +514,7 @@ defmodule Pluteus.Dedup.SetsTest do
 
       place = only_place!()
       assert %{sets: 1, copies: 2} = place
-      assert Dedup.undecided_count() == 2
+      assert [_, _] = Dedup.undecided()
 
       decide!(place, {:keep, hd(place.sides).key}, actor)
       assert Dedup.undecided() == []
