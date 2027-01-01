@@ -122,15 +122,14 @@ defmodule Pluteus.Ingest do
     "#{String.slice(hex, -2, 2)}/#{String.slice(hex, -4, 2)}/#{id}"
   end
 
-  @doc "Every uncleared finding."
+  @doc "Every finding neither cleared nor set aside."
   @spec open_findings() :: [Finding.t()]
   def open_findings,
-    do: Repo.all(from f in Finding, where: is_nil(f.cleared_at), order_by: f.recorded_at)
+    do: Repo.all(from f in Finding.in_state(Finding, :open), order_by: f.recorded_at)
 
-  @doc "How many findings are uncleared."
+  @doc "How many findings are neither cleared nor set aside."
   @spec open_finding_count() :: non_neg_integer()
-  def open_finding_count,
-    do: Repo.aggregate(from(f in Finding, where: is_nil(f.cleared_at)), :count)
+  def open_finding_count, do: Finding |> Finding.in_state(:open) |> Repo.aggregate(:count)
 
   @doc "Every uncleared finding recorded against one input."
   @spec open_findings_for_input(Ecto.UUID.t()) :: [Finding.t()]
