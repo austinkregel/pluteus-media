@@ -388,7 +388,7 @@ defmodule PluteusWeb.Chrome do
 
   defp row_face(current) do
     [
-      "flex h-[2.25rem] items-center gap-[0.75rem] ps-[0.75rem] pe-[0.625rem]",
+      "flex min-h-[2.25rem] items-center gap-[0.75rem] ps-[0.75rem] pe-[0.625rem]",
       "rounded-md text-body-sm leading-[1.25rem]",
       "rail-collapsed:size-[3rem] rail-collapsed:justify-center rail-collapsed:gap-0",
       "rail-collapsed:p-0",
@@ -894,17 +894,19 @@ defmodule PluteusWeb.Chrome do
       class={["relative", row_face(@current)]}
     >
       <.outline name="findings" />
-      <span class="grow rail-collapsed:sr-only">Findings</span>
-      <span
-        id="rail-findings-count"
-        class={[
-          "inline-flex items-center gap-[0.375rem] whitespace-nowrap text-caption leading-[1rem]",
-          "rail-collapsed:sr-only",
-          !@current && worded(@status)
-        ]}
-      >
-        <.status_mark :if={@status} status={@status} class="inline-flex" />
-        {@said}
+      <span class="flex min-w-0 grow flex-wrap items-center gap-x-[0.75rem] rail-collapsed:contents">
+        <span class="grow rail-collapsed:sr-only">Findings</span>
+        <span
+          id="rail-findings-count"
+          class={[
+            "inline-flex items-center gap-[0.375rem] whitespace-nowrap text-caption leading-[1rem]",
+            "rail-collapsed:sr-only",
+            !@current && worded(@status)
+          ]}
+        >
+          <.status_mark :if={@status} status={@status} class="inline-flex" />
+          {@said}
+        </span>
       </span>
       <.status_mark
         :if={@status}
