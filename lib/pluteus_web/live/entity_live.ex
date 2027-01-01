@@ -397,7 +397,7 @@ defmodule PluteusWeb.EntityLive do
 
     case Dedup.propose(res.id, id, principal) do
       {:ok, pair} ->
-        {:noreply, push_navigate(socket, to: ~p"/findings?#{[pair: pair.id]}")}
+        {:noreply, push_navigate(socket, to: ~p"/findings/pairs/#{pair.id}")}
 
       {:error, {:already_decided, :distinct}} ->
         {:noreply, put_flash(socket, :error, "Already decided not the same")}
@@ -449,7 +449,7 @@ defmodule PluteusWeb.EntityLive do
 
     case Actor.as(principal, fn -> Dedup.propose(this, id, principal) end) do
       {:ok, pair} ->
-        {:noreply, push_navigate(socket, to: ~p"/findings?#{[pair: pair.id]}")}
+        {:noreply, push_navigate(socket, to: ~p"/findings/pairs/#{pair.id}")}
 
       {:error, {:already_decided, _decision}} ->
         {:noreply,
