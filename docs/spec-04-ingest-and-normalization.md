@@ -1198,6 +1198,13 @@ again, only when:
 A retry that eventually succeeds leaves the record of its failed attempts in
 place.
 
+**A person can set a finding aside, accepting what it concerns as it is.** Who did
+so and when is recorded. Setting aside is not clearing: the failure stays recorded,
+so the item does not become due, and no pass records the finding a second time. A
+person can reopen it, which is recorded in the same way. Asking for a group of
+findings to be tried again leaves out those set aside, and a finding recorded later
+for the same cause is open.
+
 **One file does not hold up the rest.** Where placing a file raises an error, the pass
 places every other file that is due and then fails with that error.
 
@@ -1405,6 +1412,8 @@ finding of another kind: the file is not what it says it is.
 60. A document is never a video, whatever pictures it holds.
 61. A file whose placing raises an error is not placed, every other file due in the same
     pass is, and the pass fails with that error.
+62. A finding set aside carries who set it aside and when, and is not cleared.
+    Setting it aside makes nothing due, and neither does reopening it.
 
 ---
 
