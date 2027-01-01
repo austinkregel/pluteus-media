@@ -7,6 +7,7 @@ defmodule Pluteus.LifecycleTest do
   alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Ingest.Credits
   alias Pluteus.Lifecycle
   alias Pluteus.Principals
 
@@ -318,6 +319,27 @@ defmodule Pluteus.LifecycleTest do
 
       assert {:recycled, _res, _recycling} = Lifecycle.state(kept.id)
       assert {:purged, _res, _tombstone} = Lifecycle.state(gone.id)
+    end
+
+    test "an episode is purged, and the series that inspired it stays", %{ada: ada} do
+      {:ok, %{work: series}} = Catalog.create_work("Pinwheel")
+      {:ok, %{work: episode}} = Catalog.create_work("The Dig")
+      {:ok, _} = Catalog.inspire(series.id, episode.id)
+      {:ok, recycling} = Lifecycle.recycle(episode.id, ada.id)
+
+      assert {:ok, _purged} = Lifecycle.empty(recycling.id, ada.id)
+
+      assert {:live, _res} = Lifecycle.state(series.id)
+      assert Catalog.inspired_by(series.id) == []
+    end
+
+    test "a reading credited to its reader is purged with the credit", %{ada: ada} do
+      {:ok, %{work: work, expression: reading}} = Catalog.create_work("The Dig")
+      :ok = Credits.record({:expression, reading.id}, :narrator, [{"A Reader", nil}])
+      {:ok, recycling} = Lifecycle.recycle(work.id, ada.id)
+
+      assert {:ok, %{purged: purged}} = Lifecycle.empty(recycling.id, ada.id)
+      assert reading.id in purged
     end
 
     test "a purged res cannot be recycled", %{ada: ada} do
