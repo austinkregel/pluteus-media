@@ -21,6 +21,22 @@ defmodule PluteusWeb.Words do
   def figures(count) when is_integer(count) and count >= 0,
     do: count |> Integer.to_string() |> String.replace(~r/\B(?=(\d{3})+\z)/, ",")
 
+  @sizes ~w(kB MB GB TB)
+
+  @doc "A size in bytes, in the largest unit it fills."
+  @spec size(non_neg_integer()) :: String.t()
+  def size(1), do: "1 byte"
+  def size(bytes) when is_integer(bytes) and bytes in 0..999, do: "#{bytes} bytes"
+  def size(bytes) when is_integer(bytes) and bytes > 999, do: size(bytes / 1000, @sizes)
+
+  defp size(amount, [_unit | [_ | _] = larger]) when amount >= 999.5,
+    do: size(amount / 1000, larger)
+
+  defp size(amount, [unit | _larger]) when amount < 9.95,
+    do: "#{:erlang.float_to_binary(amount, decimals: 1)} #{unit}"
+
+  defp size(amount, [unit | _larger]), do: "#{figures(round(amount))} #{unit}"
+
   @doc "A list joined as a sentence joins one."
   @spec listed([String.t(), ...]) :: String.t()
   def listed([one]), do: one
