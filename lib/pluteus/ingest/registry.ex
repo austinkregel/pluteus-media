@@ -431,6 +431,14 @@ defmodule Pluteus.Ingest.Registry do
   @spec file_name_number(String.t()) :: %{String.t() => String.t()} | nil
   def file_name_number(file_name), do: Regex.named_captures(@file_name_marker, file_name)
 
+  @doc "The directory names that file a broad class under a category."
+  @spec directories_filing(String.t(), String.t()) :: [String.t()]
+  def directories_filing(media_class, category) do
+    for {segment, %{"category" => ^category, "classes" => classes}} <- of_segment(),
+        media_class in classes,
+        do: segment
+  end
+
   defp of_segment, do: registry()["path_evidence"]["of_segment"]
   defp of_root, do: registry()["sidecar_documents"]["of_root"]
   defp names_members, do: registry()["sidecar_documents"]["names_members"]
@@ -577,6 +585,16 @@ defmodule Pluteus.Ingest.Registry do
     with :error <- Map.fetch(named, format),
          {:ok, media_type} <- Map.fetch(media_types, format),
          do: {:ok, name_of_media_type(media_type)}
+  end
+
+  @doc "The name of every format the registry names."
+  @spec format_names() :: %{String.t() => String.t()}
+  def format_names do
+    %{"format_names" => %{"of_format" => named}, "media_types" => media_types} = registry()
+
+    for format <- Map.keys(media_types) ++ Map.keys(named), into: %{} do
+      {format, format_name(format)}
+    end
   end
 
   @doc "What a household calls what is served under a media type."
