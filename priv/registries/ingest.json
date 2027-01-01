@@ -640,7 +640,8 @@
       "track",
       "tracknumber",
       "part"
-    ]
+    ],
+    "numbered_in_name": "(?|^\\s*(\\d{1,6})(?!\\d)|(?<!\\d)(\\d{1,6})\\D*$)"
   },
   "dates": {
     "issued_by": [
