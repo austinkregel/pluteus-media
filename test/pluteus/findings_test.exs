@@ -273,7 +273,7 @@ defmodule Pluteus.FindingsTest do
       overview = Findings.overview(@anyone)
 
       assert overview.count == length(FindingWords.kinds())
-      assert Ingest.open_finding_count() == overview.count
+      assert Findings.counts().open == overview.count
 
       listed = for section <- overview.sections, kind <- section.kinds, do: kind.kind
       assert Enum.sort(listed) == FindingWords.kinds()
@@ -299,7 +299,7 @@ defmodule Pluteus.FindingsTest do
       end
 
       assert overview.count == Enum.sum_by(overview.sections, & &1.count)
-      assert overview.count == Ingest.open_finding_count()
+      assert overview.count == Findings.counts().open
     end
   end
 
