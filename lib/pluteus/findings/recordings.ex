@@ -346,22 +346,19 @@ defmodule Pluteus.Findings.Recordings do
     tracks = held |> Map.values() |> Enum.uniq()
     places = Music.places(tracks, profile)
     albums = for {_track, %{album: %{id: album}}} <- places, uniq: true, do: album
-    placed = for track <- tracks, do: %{id: track, album_id: album_of(places, track)}
+    alone = for track <- tracks, do: %{id: track, album_id: nil}
 
     %{
       items: held,
       places: places,
       works: Catalog.works_of_many(tracks),
       names: Shelf.names(tracks, profile),
-      billing: Billing.of(albums, placed, profile),
+      songs_by: Billing.of([], alone, profile).songs,
+      albums_by: Billing.of_albums(albums, profile),
       playables: Playback.for_manifestations(tracks),
       recycled: among(RecycledRes, ids),
       purged: among(Tombstone, ids)
     }
-  end
-
-  defp album_of(places, track) do
-    with %{album: %{id: album}} <- places[track], do: album
   end
 
   defp among(marked, ids) do
@@ -409,17 +406,17 @@ defmodule Pluteus.Findings.Recordings do
       work_id: track && known.works[track],
       manifestation_id: track,
       title: track && known.names[track],
-      artists: if(track, do: artists(known.billing, track, album), else: []),
+      artists: if(track, do: artists(known, track, album), else: []),
       album: album && album.album.name,
       standing: standing,
       playable?: standing == :held and match?({:ok, _playable}, known.playables[track])
     }
   end
 
-  defp artists(billing, track, album) do
+  defp artists(known, track, album) do
     credited =
-      case {Map.fetch!(billing.songs, track), album} do
-        {[], %{album: %{id: id}}} -> Map.fetch!(billing.albums, id)
+      case {Map.fetch!(known.songs_by, track), album} do
+        {[], %{album: %{id: id}}} -> Map.fetch!(known.albums_by, id)
         {credited, _album} -> credited
       end
 
