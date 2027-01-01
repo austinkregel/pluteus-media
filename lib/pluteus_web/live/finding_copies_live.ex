@@ -210,7 +210,7 @@ defmodule PluteusWeb.FindingCopiesLive do
     {:noreply,
      assign(socket,
        choice: choice,
-       deciding: %{ref: ref, sets: length(sets)},
+       deciding: %{ref: ref, sets: length(sets), place: place, choice: choice},
        notice: nil,
        announcement: deciding_said(length(sets))
      )}
@@ -230,11 +230,15 @@ defmodule PluteusWeb.FindingCopiesLive do
   end
 
   @impl Phoenix.LiveView
-  def handle_info({ref, outcome}, %{assigns: %{deciding: %{ref: ref}}} = socket) do
+  def handle_info({ref, outcome}, %{assigns: %{deciding: %{ref: ref} = decision}} = socket) do
     Process.demonitor(ref, [:flush])
+    socket = assign(socket, deciding: nil, findings: Chrome.outstanding())
 
     {:noreply,
-     socket |> assign(deciding: nil, findings: Chrome.outstanding()) |> decided(outcome)}
+     if(socket.assigns.place.key == decision.place.key,
+       do: decided(socket, outcome),
+       else: decided_elsewhere(socket, decision, outcome)
+     )}
   end
 
   def handle_info(
@@ -250,7 +254,7 @@ defmodule PluteusWeb.FindingCopiesLive do
 
   defp decided(%{assigns: assigns} = socket, {:ok, outcome}) do
     %{place: place, choice: choice, profile: profile} = assigns
-    notice = %{said: HeldTwice.done(place, choice, outcome), at: nil, opened: nil}
+    notice = notice(place, choice, outcome)
 
     case {Sets.place(place.key, profile), place.next} do
       {{:ok, left}, _next} ->
@@ -265,6 +269,24 @@ defmodule PluteusWeb.FindingCopiesLive do
   end
 
   defp decided(socket, {:error, reason}), do: refused(socket, reason)
+
+  defp decided_elsewhere(socket, %{place: place, choice: choice}, {:ok, outcome}) do
+    socket
+    |> assign(:arriving, notice(place, choice, outcome))
+    |> opened(socket.assigns.place.key)
+  end
+
+  defp decided_elsewhere(socket, %{place: place}, {:error, reason}) do
+    socket
+    |> opened(socket.assigns.place.key)
+    |> put_flash(
+      :error,
+      "#{Words.isolated(HeldTwice.title(place))} · #{HeldTwice.refused(reason, place)}"
+    )
+  end
+
+  defp notice(place, choice, outcome),
+    do: %{said: HeldTwice.done(place, choice, outcome), at: nil, opened: nil}
 
   defp refused(%{assigns: assigns} = socket, reason) do
     case Sets.place(assigns.place.key, assigns.profile) do
@@ -300,13 +322,13 @@ defmodule PluteusWeb.FindingCopiesLive do
       transport={@transport}
       page="findings"
     >
+      <Layouts.flash_group flash={@flash} />
       <div
         :if={@place}
         id="copies"
         aria-busy={to_string(@deciding != nil)}
         class="mx-auto flex max-w-[70rem] flex-col gap-6 px-4 py-6 sm:px-6"
       >
-        <Layouts.flash_group flash={@flash} />
         <.heading id="copies" trail={[{"Findings", ~p"/findings"}]} title={HeldTwice.title(@place)}>
           <:facts>
             <span
