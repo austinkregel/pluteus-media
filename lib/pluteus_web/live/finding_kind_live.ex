@@ -17,11 +17,11 @@ defmodule PluteusWeb.FindingKindLive do
   alias PluteusWeb.Findings.Groups
   alias PluteusWeb.Findings.Kind
   alias PluteusWeb.Findings.Listing
-  alias PluteusWeb.Findings.Parts
   alias PluteusWeb.Findings.Reread
   alias PluteusWeb.Findings.Runs
   alias PluteusWeb.Interface
   alias PluteusWeb.NotFoundError
+  alias PluteusWeb.OneByOne
   alias PluteusWeb.Pairs
   alias PluteusWeb.Performance.Figures
   alias PluteusWeb.Words
@@ -148,14 +148,8 @@ defmodule PluteusWeb.FindingKindLive do
     socket |> observed() |> told(outcome)
   end
 
-  defp told(socket, {:ok, said}), do: told(socket, {:ok, said, nil})
-
-  defp told(socket, {:ok, said, opened}) do
-    assign(socket,
-      decided: Map.merge(%{said: said, at: nil, opened: nil}, opened || %{}),
-      announcement: said
-    )
-  end
+  defp told(socket, {:ok, notice}),
+    do: assign(socket, decided: notice, announcement: notice.said)
 
   defp told(socket, {:error, said}),
     do: socket |> assign(:decided, nil) |> put_flash(:error, said)
@@ -211,15 +205,18 @@ defmodule PluteusWeb.FindingKindLive do
      socket
      |> assign(:working, nil)
      |> observed()
-     |> told({:error, "#{stopped(work)} · #{Acts.failure(reason)}"})}
+     |> told({:error, "#{stopped(work, socket.assigns)} · #{Acts.failure(reason)}"})}
   end
 
-  defp stopped(:say), do: "Not added"
-  defp stopped(:number), do: "Numbering stopped"
+  defp stopped(:say, _assigns), do: "Not added"
+  defp stopped(:number, %{finding: nil}), do: "Not all numbered"
+  defp stopped(:number, _assigns), do: "Not numbered"
 
-  defp started_said({:ok, run}), do: {:ok, "Adding #{Groups.counted(run.kind, run.total)}"}
-  defp started_said({:error, :none_open}), do: {:error, "Already decided"}
-  defp started_said({:error, :not_sayable}), do: {:error, "Not a kind all of them can be"}
+  defp started_said({:ok, run}),
+    do: {:ok, notice("Adding #{Groups.counted(run.kind, run.total)}")}
+
+  defp started_said({:error, :none_open}), do: {:error, Acts.none_left()}
+  defp started_said({:error, :not_sayable}), do: {:error, "Kind does not fit every file"}
   defp started_said({:error, {:underway, _runs}}), do: {:error, "Already being added"}
 
   defp numbered_said(nil, outcomes, _assigns) do
@@ -227,9 +224,9 @@ defmodule PluteusWeb.FindingKindLive do
     left = left_said(outcomes)
 
     cond do
-      numbered == 0 and left == nil -> {:error, "Already decided"}
+      numbered == 0 and left == nil -> {:error, Acts.none_left()}
       numbered == 0 -> {:error, left}
-      true -> {:ok, Enum.join([episodes(numbered) | List.wrap(left)], " · ")}
+      true -> {:ok, notice(Enum.join([episodes(numbered) | List.wrap(left)], " · "))}
     end
   end
 
@@ -239,15 +236,17 @@ defmodule PluteusWeb.FindingKindLive do
 
     case outcomes do
       %{numbered: 1} ->
-        {:ok, "Numbered #{name} · #{place}", %{at: at, opened: "Open the episode"}}
+        {:ok, %{said: "Numbered #{name} · #{place}", at: at, opened: "Open the episode"}}
 
       %{taken: 1} ->
         {:error, "#{name} not numbered · another episode holds #{place}"}
 
       _decided ->
-        {:error, "Already decided"}
+        {:error, Acts.none_left()}
     end
   end
+
+  defp notice(said), do: %{said: said, at: nil, opened: nil}
 
   defp episode_held(%{affected: affected, holdings: holdings}) do
     {:holding, work} = Enum.find(affected, &match?({:holding, _work}, &1))
@@ -379,10 +378,10 @@ defmodule PluteusWeb.FindingKindLive do
             working={@working}
             now={@now}
           />
-          <Parts.decided :if={@decided} decided={@decided} />
+          <OneByOne.done notice={@decided} />
         <% else %>
           <Kind.header kind={@kind} groups={@groups} working={@working} now={@now} />
-          <Parts.decided :if={@decided} decided={@decided} />
+          <OneByOne.done notice={@decided} />
           <Runs.runs runs={@runs} refused={@refused} now={@now} />
           <Kind.groups
             :if={@groups != []}
