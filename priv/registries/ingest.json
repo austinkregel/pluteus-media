@@ -952,6 +952,13 @@
       "text": "document"
     }
   },
+  "said_kinds": {
+    "of_class": {
+      "image": ["cover_art", "photograph", "scan", "document"],
+      "audio": ["audiobook", "music_recording", "podcast_episode"],
+      "video": ["film", "television_episode", "home_video", "music_video"]
+    }
+  },
   "byte_signatures": [
     {
       "format": "ines",
