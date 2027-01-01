@@ -42,6 +42,15 @@ defmodule Pluteus.OperationsTest do
       refute pass(ResolveCredits).failing?
     end
 
+    test "discarded with no error recorded is a run that failed, when it was discarded" do
+      finished!(ResolveCredits, ago(20))
+      failed_unsaid!(ResolveCredits, ago(10))
+
+      assert %{failing?: true, runs: [failed, %{outcome: :finished}]} = pass(ResolveCredits)
+      assert %{outcome: :failed, state: "discarded", error: nil} = failed
+      assert failed.ended_at == ago(10)
+    end
+
     test "counts what is running and waiting apart from its runs" do
       unfinished!(ResolveCredits, "executing")
       unfinished!(ResolveCredits, "available")
@@ -117,6 +126,17 @@ defmodule Pluteus.OperationsTest do
              ] = Failures.errors(@worker, ago(24 * 60))
 
       assert {first, latest} == {ago(50), ago(40)}
+    end
+
+    test "with no error recorded are counted together, and apart from those with one" do
+      for minutes <- [30, 20], do: failed_unsaid!(AnalyseInput, ago(minutes))
+      failed!(AnalyseInput, ago(5), "Interrupted")
+
+      assert [%{error: nil, count: 2}, %{error: "Interrupted", count: 1}] =
+               Failures.errors(@worker, ago(24 * 60))
+
+      assert [%{error: "Interrupted"}, %{error: nil}, %{error: nil}] =
+               Failures.latest(@worker, ago(24 * 60), 3)
     end
 
     test "are listed latest first, with the whole error and the attempt" do
