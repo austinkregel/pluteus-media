@@ -399,7 +399,7 @@ defmodule PluteusWeb.FindingPairLiveTest do
       {:ok, _} = Actor.as(actor, fn -> Dedup.decide(pair.id, :distinct, actor) end)
       decide(live, pair, %{"level" => "same_work", "kept" => pair.left_id})
 
-      assert has_element?(live, "#flash-error", "Already decided by someone else")
+      assert has_element?(live, "#flash-error p", ~r/\A\s*Already decided\s*\z/)
       assert has_element?(live, "#pair-facts", "Not the same")
       assert has_element?(live, "#level-#{pair.id}-distinct[checked]")
       refute has_element?(live, "#pair-steps")
@@ -586,7 +586,7 @@ defmodule PluteusWeb.FindingPairLiveTest do
       {:ok, _} = Actor.as(actor, fn -> Dedup.redecide(pair.id, :distinct, actor) end)
       decide(live, pair, %{"level" => "same_expression", "kept" => pair.left_id})
 
-      assert has_element?(live, "#flash-error", "Already decided by someone else")
+      assert has_element?(live, "#flash-error", "Already decided")
       assert has_element?(live, "#pair-facts", "Not the same")
       assert Repo.get!(Candidate, pair.id).decision == :distinct
     end
