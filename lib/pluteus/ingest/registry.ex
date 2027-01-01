@@ -255,6 +255,11 @@ defmodule Pluteus.Ingest.Registry do
   def category_from_class(class),
     do: registry()["class_evidence"]["of_class"][Atom.to_string(class)]
 
+  @doc "The kinds a person can say a file of a broad class is, in the order they are offered."
+  @spec said_kinds(atom()) :: [String.t()]
+  def said_kinds(class),
+    do: Map.get(registry()["said_kinds"]["of_class"], Atom.to_string(class), [])
+
   @doc "The separator a container writes between several values in one tag, or nil."
   @spec tag_separator(String.t() | nil) :: String.t() | nil
   def tag_separator(nil), do: nil
