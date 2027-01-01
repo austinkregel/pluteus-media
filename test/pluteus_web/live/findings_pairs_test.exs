@@ -55,7 +55,7 @@ defmodule PluteusWeb.FindingsPairsTest do
   describe "§16.1. A pair nobody has decided is a card" do
     test "saying who proposed it, what may be the same, and counted by the findings link",
          %{conn: conn, pair: pair} do
-      {:ok, live, html} = live(conn, ~p"/findings")
+      {:ok, live, html} = live(conn, ~p"/findings/pairs/#{pair.id}")
 
       assert has_element?(live, "#pair-#{pair.id}", "Needs a decision")
 
@@ -63,9 +63,11 @@ defmodule PluteusWeb.FindingsPairsTest do
       assert has_element?(live, "#pair-#{pair.id}", "May be the same")
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.left_id}")
       assert has_element?(live, "#pair-#{pair.id}-half-#{pair.right_id}")
-      assert html =~ "1 pair to decide"
       refute html =~ ~r/nobody has decided/i
       assert has_element?(live, "#rail-findings-count", "1 to decide")
+
+      {:ok, findings, _html} = live(conn, ~p"/findings")
+      assert has_element?(findings, "#findings-pairs", "1 pair")
     end
 
     test "Decide how opens the levels in the pair's own words, with nothing chosen",
@@ -74,7 +76,7 @@ defmodule PluteusWeb.FindingsPairsTest do
       kept_name = if kept == context.studio, do: "Iron Fist", else: "Iron Fist (live)"
       other_name = if other == context.studio, do: "Iron Fist", else: "Iron Fist (live)"
 
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
       assert has_element?(live, "#decide-how-#{pair.id}[aria-expanded=true]")
@@ -112,7 +114,7 @@ defmodule PluteusWeb.FindingsPairsTest do
 
       {:ok, again} = Dedup.propose(studio.holding, copy.id, member.id)
 
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{again.id}")
       live |> element("#decide-how-#{again.id}") |> render_click()
 
       assert has_element?(live, "#level-#{again.id}-same_manifestation[disabled]")
@@ -139,7 +141,7 @@ defmodule PluteusWeb.FindingsPairsTest do
         |> on_a_surface()
         |> Plug.Conn.put_req_header("accept", "text/html")
 
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
       assert has_element?(live, "#identity-rail-name", "Ada Lovelace")
@@ -157,7 +159,7 @@ defmodule PluteusWeb.FindingsPairsTest do
          %{conn: conn, pair: pair} = context do
       {first, second} = halves(pair, context)
 
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
       chosen = %{"pair" => pair.id, "level" => "same_work", "kept" => second.holding}
@@ -189,7 +191,7 @@ defmodule PluteusWeb.FindingsPairsTest do
 
     test "Not the same decides them distinct, and they are asked about no more",
          %{conn: conn, pair: pair} do
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
       live |> element("#not-the-same-#{pair.id}") |> render_click()
 
       assert Repo.get!(Candidate, pair.id).decision == :distinct
@@ -200,7 +202,7 @@ defmodule PluteusWeb.FindingsPairsTest do
 
     test "a level the surface never offered raises rather than being decided",
          %{conn: conn, pair: pair} do
-      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, live, _html} = live(conn, ~p"/findings/pairs/#{pair.id}")
       live |> element("#decide-how-#{pair.id}") |> render_click()
 
       Process.flag(:trap_exit, true)
