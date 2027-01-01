@@ -108,6 +108,156 @@
     "frame_size": "Frame size",
     "text": "Text frame"
   },
+  "sections": [
+    {
+      "name": "damaged_recordings",
+      "title": "Damaged recordings",
+      "kinds": {
+        "recording_cut_short": "album_folder",
+        "recording_partly_unwritten": "album_folder",
+        "recording_sound_misplaced": "album_folder"
+      }
+    },
+    {
+      "name": "not_taken_in",
+      "title": "Not taken in",
+      "kinds": {
+        "archive_holds_no_content": "format",
+        "archive_holds_too_much": "format",
+        "archive_is_empty": "format",
+        "archive_unreadable": "format",
+        "bytes_without_a_record": "kind",
+        "category_undecided": "format_or_book",
+        "container_document_unreadable": "format",
+        "document_beside_unreadable": "top_folder",
+        "format_unidentifiable": "format",
+        "inbox_file_left_before_it_moved": "top_folder",
+        "library_file_removed": "top_folder",
+        "library_file_unreadable": "top_folder",
+        "program": "extension",
+        "program_under_another_name": "format",
+        "unclassifiable": "format",
+        "undecodable": "format"
+      }
+    },
+    {
+      "name": "not_linked",
+      "title": "Not linked",
+      "kinds": {
+        "companion_describes_several_releases": "top_folder",
+        "disc_not_whole_sectors": "top_folder",
+        "episode_not_in_source": "series",
+        "extra_of_several": "top_folder",
+        "identifier_level_disagrees": "top_folder",
+        "identifier_malformed": "identifier",
+        "identifiers_contradict": "identifier",
+        "musicbrainz_artist_not_found": "kind",
+        "package_unreadable": "format",
+        "position_unreadable": "top_folder",
+        "tags_unreadable": "top_folder"
+      }
+    },
+    {
+      "name": "not_placed",
+      "title": "Not placed",
+      "kinds": {
+        "cue_track_without_length": "top_folder",
+        "evidence_names_two_releases": "top_folder",
+        "numbered_only_by_file_name": "series",
+        "position_taken": "top_folder"
+      }
+    },
+    {
+      "name": "not_made",
+      "title": "Not made",
+      "kinds": {
+        "analysis_failed": "library",
+        "bytes_not_removed": "kind",
+        "derivative_has_no_geometry": "library",
+        "derivative_not_generated": "library",
+        "derivative_not_written": "library",
+        "derivative_unprobeable": "library",
+        "derivative_unreadable": "library",
+        "digest_disagrees": "corpus",
+        "encoding_failed": "library",
+        "holding_has_no_pages": "library",
+        "key_frame_not_taken": "library",
+        "master_unprobeable": "library",
+        "master_unreadable": "library",
+        "measurement_undefined": "library",
+        "normalization_lost_fidelity": "library",
+        "orientation_not_applied": "library",
+        "page_not_held": "library",
+        "page_unreadable": "library",
+        "picture_not_copied": "library",
+        "picture_not_held": "library",
+        "presentation_eviction_overdue": "kind",
+        "publication_entry_missing": "library",
+        "publication_unreadable": "library",
+        "pyramid_not_built": "library",
+        "response_refused": "library",
+        "schema_sequence_differs": "corpus",
+        "size_disagrees": "corpus",
+        "source_unprobeable": "library",
+        "stored_copy_missing": "library",
+        "subtitles_not_read": "library",
+        "subtitles_not_understood": "library",
+        "subtitles_not_utf8": "library",
+        "text_has_no_layout": "library",
+        "text_has_no_pagination": "library",
+        "text_is_not_utf8": "library",
+        "text_not_extractable": "library",
+        "text_not_found": "library",
+        "text_reader_failed": "library",
+        "transient_failure_exhausted": "stage",
+        "trickplay_not_tiled": "library",
+        "waveform_has_no_samples": "library",
+        "waveform_not_decoded": "library",
+        "waveform_unreadable": "library"
+      }
+    },
+    {
+      "name": "joined_as_one",
+      "title": "Joined as one",
+      "kinds": {
+        "equated": "equation"
+      }
+    }
+  ],
+  "groupings": {
+    "album_folder": {"by": "folder", "depth": 2},
+    "corpus": {"by": "corpus"},
+    "equation": {"by": "joined"},
+    "extension": {"by": "extension"},
+    "format": {"by": "format"},
+    "format_or_book": {
+      "by": "format",
+      "pictures_of": {
+        "media_class": "image",
+        "categories": ["ebook", "document"],
+        "filed_by_class": "text"
+      }
+    },
+    "identifier": {"by": "scheme"},
+    "kind": {"by": "kind"},
+    "library": {"by": "library"},
+    "series": {"by": "series"},
+    "stage": {"by": "stage"},
+    "top_folder": {"by": "folder", "depth": 1}
+  },
+  "causes": {
+    "picture_of_a_book": "Pictures named after a book beside them",
+    "picture_of_no_book": "Pictures, no book of that name",
+    "inbox": "Inbox",
+    "unread": "Cause not recorded"
+  },
+  "joined": {
+    "recordings": {"title": "Recordings", "schemes": ["musicbrainz_recording", "isrc"]},
+    "songs": {"title": "Songs", "schemes": ["musicbrainz_work", "iswc"]},
+    "albums": {"title": "Albums", "schemes": ["musicbrainz_release_group", "discogs_master"]},
+    "books": {"title": "Books", "schemes": ["openlibrary_work"]},
+    "films_and_episodes": {"title": "Films and episodes", "schemes": ["imdb_title"]}
+  },
   "detail": [
     {"keys": ["command"], "label": "Tool"},
     {"keys": ["tool"], "label": "Tool"},
