@@ -85,15 +85,29 @@ defmodule PluteusWeb.FindingPairEquationTest do
     assert has_element?(live, "#compared-musicbrainz_recording", @song)
   end
 
-  test "spec-05 §8.4 criterion 18 spec-10 §16.1 Seen clears the report and leaves the equation standing",
+  test "a report someone else cleared meanwhile is said to be already decided",
+       %{conn: conn, report: report} do
+    live = opened!(conn, report.detail["candidate"])
+    {:ok, member} = Principals.create_principal(%{role: "member"})
+    {:ok, cleared} = Ingest.clear_finding(report.id, member.id)
+
+    live |> element("#pair-seen") |> render_click()
+
+    assert has_element?(live, "#flash-error", "Already decided")
+    refute has_element?(live, "#last-decided")
+    refute has_element?(live, "#pair-seen")
+    assert Repo.reload!(report).cleared_by == cleared.cleared_by
+  end
+
+  test "spec-05 §8.4 criterion 18 spec-10 §16.1 Mark seen clears the report and leaves the equation standing",
        %{conn: conn, report: report, compilation: compilation, before: before} do
     live = opened!(conn, report.detail["candidate"])
-    live |> element("#pair-seen") |> render_click()
+    live |> element("#pair-seen", "Mark seen") |> render_click()
 
     assert Repo.reload!(report).cleared_at
     refute expressions(compilation) == before
     refute has_element?(live, "#pair-seen")
-    assert has_element?(live, "#last-decided", "Cleared")
+    assert has_element?(live, "#last-decided", "1 seen")
     assert has_element?(live, "#pair-standing", "Joined by matching")
     refute has_element?(live, "#rail-findings-count", "1 to decide")
   end
@@ -149,7 +163,12 @@ defmodule PluteusWeb.FindingPairEquationTest do
     assert has_element?(live, "#decide-#{pair}[disabled]")
     undone!(live, pair)
 
-    assert has_element?(live, "#flash-error", "Position held by #{isolated("The Wren")}")
+    assert has_element?(
+             live,
+             "#flash-error",
+             "Not decided · position held by #{isolated("The Wren")}"
+           )
+
     assert has_element?(live, "#deciding-#{pair}")
     assert Repo.get!(Candidate, pair) == decided
   end
@@ -184,7 +203,7 @@ defmodule PluteusWeb.FindingPairEquationTest do
     assert has_element?(
              live,
              "#flash-error",
-             "Follows #{isolated("Lantern Bay")} and #{isolated(joined)} · 1 more"
+             "Not decided · follows #{isolated("Lantern Bay")} and #{isolated(joined)} · 1 more"
            )
 
     assert has_element?(live, "#deciding-#{following.id}")
