@@ -97,18 +97,32 @@ defmodule Pluteus.Lifecycle do
     Repo.all(from r in RecycledRes, where: r.recycling_id == ^recycling_id, select: r.res_id)
   end
 
-  @doc "Takes everything one recycling holds back out of the bin."
-  @spec restore(Ecto.UUID.t()) :: {:ok, [Ecto.UUID.t()]} | {:error, atom()}
+  @doc "Takes everything one recycling holds back out of the bin, unless a live part holds a position it had."
+  @spec restore(Ecto.UUID.t()) ::
+          {:ok, [Ecto.UUID.t()]}
+          | {:error, :no_such_recycling | {:position_taken, Ecto.UUID.t()}}
   def restore(recycling_id) do
-    case Repo.get(Recycling, recycling_id) do
-      nil ->
-        {:error, :no_such_recycling}
-
-      %Recycling{} = recycling ->
-        restored = contents(recycling.id)
-        {:ok, _} = Repo.delete(recycling)
-        {:ok, restored}
+    with %Recycling{} = recycling <- Repo.get(Recycling, recycling_id),
+         restored = contents(recycling.id),
+         nil <- position_holder(restored) do
+      {:ok, _} = Repo.delete(recycling)
+      {:ok, restored}
+    else
+      nil -> {:error, :no_such_recycling}
+      holder -> {:error, {:position_taken, holder}}
     end
+  end
+
+  defp position_holder(res_ids) do
+    Repo.one(
+      from h in ManifestationPart.live(),
+        join: p in ManifestationPart,
+        on: p.whole_id == h.whole_id and p.position == h.position,
+        where: p.part_id in ^res_ids,
+        order_by: [p.whole_id, p.position],
+        limit: 1,
+        select: h.part_id
+    )
   end
 
   @doc "Purges one principal's own deletion ahead of its window."
