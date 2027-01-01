@@ -35,6 +35,7 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.ReleaseKey
+  alias Pluteus.Ingest.SaidCover
   alias Pluteus.Ingest.SerialKey
   alias Pluteus.Ingest.Sidecar
   alias Pluteus.Ingest.Streams
@@ -63,7 +64,13 @@ defmodule Pluteus.Ingest.Place do
 
   @doc "One pass of the place stage over every identified acquisition whose directory has settled."
   @spec place_due(Path.t()) :: [{Ecto.UUID.t(), term()}]
-  def place_due(inbox) do
+  def place_due(inbox), do: place_among(inbox, Acquisition)
+
+  @doc "One pass of the place stage over those of the acquisitions named that are due."
+  @spec place_due(Path.t(), [Ecto.UUID.t()]) :: [{Ecto.UUID.t(), term()}]
+  def place_due(inbox, ids), do: place_among(inbox, from(a in Acquisition, where: a.id in ^ids))
+
+  defp place_among(inbox, acquisitions) do
     blocked =
       from f in Finding,
         where: f.stage == :place and is_nil(f.cleared_at),
@@ -71,8 +78,9 @@ defmodule Pluteus.Ingest.Place do
 
     due =
       Repo.all(
-        from a in Acquisition,
+        from a in acquisitions,
           where: a.state == :identified,
+          where: is_nil(a.inbox_released_at) or is_nil(a.root),
           where: a.id not in subquery(blocked),
           order_by: a.id,
           select: struct(a, [:id, :root, :inbox_directory])
@@ -224,7 +232,7 @@ defmodule Pluteus.Ingest.Place do
         contended_rows_in_order(acquisition)
 
         case place_as_before(acquisition) || place_by_class(acquisition) do
-          :placed -> :placed
+          :placed -> link_said_covers(acquisition)
           {:finding, kind, detail} -> record_finding(acquisition, kind, detail)
         end
       end)
@@ -1922,7 +1930,10 @@ defmodule Pluteus.Ingest.Place do
       :ok
     else
       {companions, media} =
-        root |> placed_in(directory) |> Enum.split_with(&(&1.media_class == :companion))
+        root
+        |> placed_in(directory)
+        |> Enum.reject(&SaidCover.said?/1)
+        |> Enum.split_with(&(&1.media_class == :companion))
 
       Actor.as(Principals.system!().id, fn ->
         Enum.each(companions, &link_companion(&1, media))
@@ -2077,6 +2088,35 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
+  defp link_said_covers(acquisition) do
+    covers =
+      if SaidCover.said?(acquisition),
+        do: [Repo.get!(Acquisition, acquisition.id)],
+        else: SaidCover.awaiting(acquisition)
+
+    Enum.each(covers, &link_said_cover/1)
+    :placed
+  end
+
+  defp link_said_cover(cover) do
+    case SaidCover.describes(cover) do
+      {:ok, held} ->
+        subject = manifestation_of(cover)
+        refinement = companion_link(SaidCover.kind())
+
+        for object <- held,
+            do: {:ok, _} = Catalog.associate(subject, object, refinement, :automatic)
+
+        clear_findings(cover, "companion_describes_several_releases")
+
+      {:error, {:several_holdings, releases}} ->
+        record_finding_once(cover, "companion_describes_several_releases", %{releases: releases})
+
+      {:error, _nothing_without_a_cover} ->
+        :ok
+    end
+  end
+
   defp described_by(%Acquisition{companion_kind: "lyrics"} = lyrics, media),
     do: named_after(lyrics, media)
 
@@ -2110,28 +2150,33 @@ defmodule Pluteus.Ingest.Place do
   end
 
   defp describes_release(media) do
-    case media |> Enum.map(&(&1 |> manifestation_of() |> topmost())) |> Enum.uniq() do
+    case media |> Enum.map(&(&1 |> manifestation_of() |> release_of())) |> Enum.uniq() do
       [] -> :none
       [release] -> {:ok, release}
       releases -> {:ambiguous, releases}
     end
   end
 
-  defp topmost(manifestation_id) do
+  @doc "The release a manifestation is part of, or itself where it is part of none."
+  @spec release_of(Ecto.UUID.t()) :: Ecto.UUID.t()
+  def release_of(manifestation_id) do
     case Catalog.wholes_of(manifestation_id) do
       [] -> manifestation_id
-      [%{whole_id: whole} | _] -> topmost(whole)
+      [%{whole_id: whole} | _] -> release_of(whole)
     end
   end
 
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  defp base_name(inbox_path),
+  @doc "The name a file shares with the files named after it."
+  @spec base_name(String.t()) :: String.t()
+  def base_name(inbox_path),
     do: inbox_path |> Path.basename() |> Path.rootname() |> String.normalize(:nfc)
 
-  defp categorize(work_id, acquisition) do
-    {:ok, _} = Catalog.categorize(work_id, @category_scheme, category_of(acquisition), :automatic)
+  defp categorize(work_id, %Acquisition{said_kind: said} = acquisition) do
+    provenance = if said, do: :local, else: :automatic
+    {:ok, _} = Catalog.categorize(work_id, @category_scheme, category_of(acquisition), provenance)
   end
 
   defp category_of(%Acquisition{category: category}) when is_binary(category), do: category
