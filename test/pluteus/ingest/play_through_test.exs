@@ -6,6 +6,7 @@ defmodule Pluteus.Ingest.PlayThroughTest do
 
   import Pluteus.IngestFixtures
 
+  alias Pluteus.Findings
   alias Pluteus.Id3
   alias Pluteus.Ingest
   alias Pluteus.Ingest.Acquisition
@@ -224,6 +225,74 @@ defmodule Pluteus.Ingest.PlayThroughTest do
       assert error.message =~ "ffmpeg exited"
       assert Ingest.findings_for_acquisition(adopted.id) == []
     end
+  end
+
+  describe "a person asks for a recording to be played through again ([spec-04] §9)" do
+    setup %{music: music} do
+      bytes = media!(:flac, tags: tags(1), duration: 8)
+      short = adopted!(music, "#{@relative}.flac", half(bytes))
+      assert [{short.id, :short}] == PlayThrough.pass()
+
+      %{short: short, finding: finding!(short, "recording_cut_short")}
+    end
+
+    for {asked, act} <- [
+          {"by clearing its finding", :clear},
+          {"among the findings of its kind", :kind}
+        ] do
+      test "#{asked}: it is due, and is found again while it still stops early",
+           %{short: short, finding: finding, actor: actor} do
+        ask!(unquote(act), finding, actor.id)
+
+        assert Repo.reload!(finding).cleared_by == actor.id
+        assert [{short.id, :short}] == PlayThrough.pass()
+        assert [_earlier, %{cleared_at: nil, id: again}] = found(short)
+        refute again == finding.id
+        assert [] == PlayThrough.pass()
+      end
+    end
+
+    test "once it plays to its end, no finding is left open", %{music: music, actor: actor} do
+      whole =
+        adopted!(music, "An Artist/An Album/02.flac", media!(:flac, tags: tags(2), duration: 8))
+
+      whole |> Acquisition.played_changeset(4_000) |> Repo.update!()
+
+      misheard =
+        Ingest.record_finding(%{
+          stage: :play,
+          kind: "recording_cut_short",
+          permanent: true,
+          detail: %{"stated_ms" => 8_000, "decoded_ms" => 4_000},
+          acquisition_id: whole.id
+        })
+
+      assert 1 == Findings.try_again({:findings, [misheard.id]}, actor.id)
+      assert [{whole.id, :whole}] == PlayThrough.pass()
+      assert_in_delta Repo.reload!(whole).decoded_ms, 8_000, 100
+      assert [%{cleared_at: %DateTime{}}] = found(whole)
+    end
+
+    test "one whose finding is set aside is not played", %{finding: finding, actor: actor} do
+      assert 1 == Findings.set_aside({:findings, [finding.id]}, actor.id)
+      assert 0 == Findings.try_again({:kind, "recording_cut_short"}, actor.id)
+      assert [] == PlayThrough.pass()
+    end
+
+    test "one whose finding is resolved for a later file keeps the length it played for",
+         %{short: short, finding: finding, actor: actor} do
+      :ok = PlayThrough.forget(short.id, actor.id)
+
+      assert Repo.reload!(finding).cleared_at
+      assert Repo.reload!(short).decoded_ms == finding.detail["decoded_ms"]
+      assert [] == PlayThrough.pass()
+    end
+
+    defp ask!(:clear, finding, principal),
+      do: {:ok, _cleared} = Ingest.clear_finding(finding.id, principal)
+
+    defp ask!(:kind, finding, principal),
+      do: 1 = Findings.try_again({:kind, finding.kind}, principal)
   end
 
   describe "a whole copy takes a short one's place ([spec-04] §4.9)" do
