@@ -126,12 +126,11 @@ defmodule Pluteus.Agents.Page do
     end
   end
 
-  defp length_ms([]), do: nil
-
   defp length_ms(under) do
-    leaves = Enum.filter(under, & &1.leaf?)
-
-    if Enum.all?(leaves, & &1.ms), do: leaves |> Enum.map(& &1.ms) |> Enum.sum()
+    case Enum.filter(under, & &1.leaf?) do
+      [] -> nil
+      leaves -> if Enum.all?(leaves, & &1.ms), do: Enum.sum_by(leaves, & &1.ms)
+    end
   end
 
   defp tree(borne) when map_size(borne) == 0, do: %{}
@@ -148,7 +147,7 @@ defmodule Pluteus.Agents.Page do
            select: %{work_id: r.work_id, manifestation_id: r.manifestation_id}
 
     deeper =
-      from p in ManifestationPart,
+      from p in ManifestationPart.live(),
         join: t in "under",
         on: t.manifestation_id == p.whole_id,
         select: %{work_id: t.work_id, manifestation_id: p.part_id}
