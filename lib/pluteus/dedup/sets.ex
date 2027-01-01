@@ -115,8 +115,19 @@ defmodule Pluteus.Dedup.Sets do
     counted(places, pairs)
   end
 
-  @doc "A page of the places, most bytes repeated first, and how much waits in all; takes `limit` and `offset`."
-  @spec places(Profile.t(), keyword()) :: %{places: [place()], counts: counts()}
+  @doc "How many sets and pairs wait for a decision."
+  @spec waiting_count() :: non_neg_integer()
+  def waiting_count do
+    {sets, pairs} = Copies.gathered(Dedup.undecided())
+    length(sets) + length(pairs)
+  end
+
+  @doc "A page of the places, most bytes repeated first, the first of the pairs, and how much waits in all; takes `limit` and `offset`."
+  @spec places(Profile.t(), keyword()) :: %{
+          places: [place()],
+          first_pair: Ecto.UUID.t() | nil,
+          counts: counts()
+        }
   def places(%Profile{} = profile, opts \\ []) do
     {places, pairs} = waiting()
 
@@ -126,8 +137,11 @@ defmodule Pluteus.Dedup.Sets do
       |> Places.named(profile)
       |> Enum.map(&Map.delete(&1, :rows))
 
-    %{places: shown, counts: counted(places, pairs)}
+    %{places: shown, first_pair: first_id(pairs), counts: counted(places, pairs)}
   end
+
+  defp first_id([]), do: nil
+  defp first_id([%Candidate{id: id} | _others]), do: id
 
   @doc "One place with its sets as `rows`, where it stands among the places, and the keys either side of it."
   @spec place(String.t(), Profile.t()) :: {:ok, map()} | {:error, :no_such_place}
