@@ -324,12 +324,12 @@ defmodule PluteusWeb.FindingPairLive do
       transport={@transport}
       page="findings"
     >
+      <Layouts.flash_group flash={@flash} />
       <div
         :if={@card}
         id="pair"
         class="mx-auto flex max-w-[70rem] flex-col gap-6 px-4 py-6 sm:px-6"
       >
-        <Layouts.flash_group flash={@flash} />
         <.heading id="pair" trail={[{"Findings", ~p"/findings"}]} title={@page_title}>
           <:facts>
             <span :if={@decided} id="pair-standing" class={Standing.quiet()}>{@decided.how}</span>
