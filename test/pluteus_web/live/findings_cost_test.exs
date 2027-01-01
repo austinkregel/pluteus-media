@@ -85,7 +85,8 @@ defmodule PluteusWeb.FindingsCostTest do
           {~p"/findings/kinds/position_taken", "#findings-kind-open", "#{number} open"},
           {~p"/findings/kinds/category_undecided?#{[group: pictures]}", "#kind-group",
            "#{number}"},
-          {~p"/findings/kinds/equated?#{[group: joined]}", "#kind-seen", "Seen #{2 * number}"}
+          {~p"/findings/kinds/equated?#{[group: joined]}", "#kind-seen",
+           "Mark #{2 * number} seen"}
         ],
         into: %{},
         do: {at, length(queries_during(fn -> shows!(conn, at, shown, said) end))}
