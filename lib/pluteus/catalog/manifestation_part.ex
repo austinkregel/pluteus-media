@@ -4,8 +4,10 @@ defmodule Pluteus.Catalog.ManifestationPart do
   use Ecto.Schema
 
   import Ecto.Changeset
+  import Ecto.Query, only: [from: 2]
 
   alias Pluteus.Catalog.Manifestation
+  alias Pluteus.Lifecycle.RecycledRes
 
   @primary_key false
   @foreign_key_type UUIDv7
@@ -34,5 +36,14 @@ defmodule Pluteus.Catalog.ManifestationPart do
     |> unique_constraint([:whole_id, :position], name: :one_part_per_position)
     |> foreign_key_constraint(:whole_id)
     |> foreign_key_constraint(:part_id)
+  end
+
+  @doc "The parts not in the recycle bin, as a query bound as `:part`."
+  @spec live() :: Ecto.Query.t()
+  def live do
+    from p in __MODULE__,
+      as: :part,
+      where:
+        not exists(from r in RecycledRes, where: r.res_id == parent_as(:part).part_id, select: 1)
   end
 end

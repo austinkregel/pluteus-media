@@ -640,7 +640,8 @@
       "track",
       "tracknumber",
       "part"
-    ]
+    ],
+    "numbered_in_name": "(?|^\\s*(\\d{1,6})(?!\\d)|(?<!\\d)(\\d{1,6})\\D*$)"
   },
   "dates": {
     "issued_by": [
@@ -950,6 +951,13 @@
       "software": "video_game",
       "package": "comic_issue",
       "text": "document"
+    }
+  },
+  "said_kinds": {
+    "of_class": {
+      "image": ["cover_art", "photograph", "scan", "document"],
+      "audio": ["audiobook", "music_recording", "podcast_episode"],
+      "video": ["film", "television_episode", "home_video", "music_video"]
     }
   },
   "byte_signatures": [

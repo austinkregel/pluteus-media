@@ -35,10 +35,12 @@ defmodule Pluteus.Ingest.Place do
   alias Pluteus.Ingest.Probe
   alias Pluteus.Ingest.Registry
   alias Pluteus.Ingest.ReleaseKey
+  alias Pluteus.Ingest.SaidCover
   alias Pluteus.Ingest.SerialKey
   alias Pluteus.Ingest.Sidecar
   alias Pluteus.Ingest.Streams
   alias Pluteus.Ingest.TimeSpanKey
+  alias Pluteus.Ingest.UntitledReading
   alias Pluteus.Library
   alias Pluteus.Lifecycle
   alias Pluteus.PlatformEvents
@@ -63,7 +65,13 @@ defmodule Pluteus.Ingest.Place do
 
   @doc "One pass of the place stage over every identified acquisition whose directory has settled."
   @spec place_due(Path.t()) :: [{Ecto.UUID.t(), term()}]
-  def place_due(inbox) do
+  def place_due(inbox), do: place_among(inbox, Acquisition)
+
+  @doc "One pass of the place stage over those of the acquisitions named that are due."
+  @spec place_due(Path.t(), [Ecto.UUID.t()]) :: [{Ecto.UUID.t(), term()}]
+  def place_due(inbox, ids), do: place_among(inbox, from(a in Acquisition, where: a.id in ^ids))
+
+  defp place_among(inbox, acquisitions) do
     blocked =
       from f in Finding,
         where: f.stage == :place and is_nil(f.cleared_at),
@@ -71,8 +79,9 @@ defmodule Pluteus.Ingest.Place do
 
     due =
       Repo.all(
-        from a in Acquisition,
+        from a in acquisitions,
           where: a.state == :identified,
+          where: is_nil(a.inbox_released_at) or is_nil(a.root),
           where: a.id not in subquery(blocked),
           order_by: a.id,
           select: struct(a, [:id, :root, :inbox_directory])
@@ -223,8 +232,8 @@ defmodule Pluteus.Ingest.Place do
       Actor.as(Principals.system!().id, fn ->
         contended_rows_in_order(acquisition)
 
-        case place_by_class(acquisition) do
-          :placed -> :placed
+        case place_as_before(acquisition) || place_by_class(acquisition) do
+          :placed -> link_said_covers(acquisition)
           {:finding, kind, detail} -> record_finding(acquisition, kind, detail)
         end
       end)
@@ -322,15 +331,26 @@ defmodule Pluteus.Ingest.Place do
 
   defp place_narration(acquisition) do
     tags = embedded_tags(acquisition)
-    book = Streams.first(tags, Registry.audiobook().titled_by) || title(acquisition)
+    stated = Streams.first(tags, Registry.audiobook().titled_by)
 
-    acquisition
-    |> narration_for(book)
-    |> carry_part(acquisition, tags)
+    case stated || UntitledReading.of(acquisition) do
+      %UntitledReading{} = reading ->
+        book = reading.name || title(acquisition)
+
+        acquisition
+        |> narration_for(reading.key, book, reading)
+        |> carry_part(acquisition, reading.sequence)
+
+      _stated_or_in_no_folder ->
+        book = stated || title(acquisition)
+
+        acquisition
+        |> narration_for("narration:" <> String.downcase(String.trim(book)), book, nil)
+        |> carry_part(acquisition, Streams.number(tags, Registry.audiobook().sequenced_by))
+    end
   end
 
-  defp narration_for(acquisition, book) do
-    key = "narration:" <> String.downcase(String.trim(book))
+  defp narration_for(acquisition, key, book, untitled) do
     now = DateTime.utc_now()
 
     {inserted, _} =
@@ -341,12 +361,52 @@ defmodule Pluteus.Ingest.Place do
 
     existing = locked!(NarrationKey, :key, key)
 
-    if inserted == 0 and live?(existing.narration_digital_item_id),
-      do: %{
-        manifestation_id: existing.narration_manifestation_id,
-        digital_item_id: existing.narration_digital_item_id
+    if inserted == 0 and live?(existing.narration_digital_item_id) and
+         (untitled == nil or
+            UntitledReading.lies_at?(untitled, existing.narration_digital_item_id)),
+       do: %{
+         manifestation_id: existing.narration_manifestation_id,
+         digital_item_id: existing.narration_digital_item_id
+       },
+       else: moved_here_or_new(existing, acquisition, book, untitled)
+  end
+
+  defp moved_here_or_new(narration_key, acquisition, book, nil),
+    do: create_narration(narration_key, acquisition, book)
+
+  defp moved_here_or_new(narration_key, acquisition, book, untitled) do
+    :ok = key_moved_away(narration_key, untitled)
+    here = Enum.find(UntitledReading.lying_at(untitled), &live?(&1.digital_item_id))
+
+    if here,
+      do: keyed_by(narration_key, here),
+      else: create_narration(narration_key, acquisition, book)
+  end
+
+  defp key_moved_away(%NarrationKey{narration_digital_item_id: nil}, _untitled), do: :ok
+
+  defp key_moved_away(%NarrationKey{} = moved, untitled) do
+    Repo.insert!(
+      %NarrationKey{
+        key: UntitledReading.key_once_moved(untitled, moved.narration_digital_item_id),
+        narration_manifestation_id: moved.narration_manifestation_id,
+        narration_digital_item_id: moved.narration_digital_item_id
       },
-      else: create_narration(existing, acquisition, book)
+      on_conflict: :nothing
+    )
+
+    :ok
+  end
+
+  defp keyed_by(narration_key, narration) do
+    narration_key
+    |> Ecto.Changeset.change(
+      narration_manifestation_id: narration.manifestation_id,
+      narration_digital_item_id: narration.digital_item_id
+    )
+    |> Repo.update!()
+
+    narration
   end
 
   defp create_narration(narration_key, acquisition, book) do
@@ -360,20 +420,17 @@ defmodule Pluteus.Ingest.Place do
     {:ok, %{digital_item: digital_item}} =
       Catalog.create_digital_item(manifestation.id, automatic(book))
 
-    narration_key
-    |> Ecto.Changeset.change(
-      narration_manifestation_id: manifestation.id,
-      narration_digital_item_id: digital_item.id
-    )
-    |> Repo.update!()
-
-    %{manifestation_id: manifestation.id, digital_item_id: digital_item.id}
+    keyed_by(narration_key, %{
+      manifestation_id: manifestation.id,
+      digital_item_id: digital_item.id
+    })
   end
 
-  defp carry_part(narration, acquisition, tags) do
+  defp carry_part(narration, acquisition, numbered) do
     sequence =
-      Streams.number(tags, Registry.audiobook().sequenced_by) ||
-        next_part(narration.digital_item_id)
+      if numbered == nil or part_held?(narration.digital_item_id, numbered),
+        do: next_part(narration.digital_item_id),
+        else: numbered
 
     {:ok, %{asset: _asset}} =
       Catalog.create_asset(
@@ -483,6 +540,20 @@ defmodule Pluteus.Ingest.Place do
   end
 
   defp stated_duration_ms(_unprobed), do: 0
+
+  defp part_held?(digital_item_id, sequence) do
+    held =
+      Repo.all(
+        from a in Acquisition,
+          join: s in Asset,
+          on: s.id == a.id,
+          where: s.digital_item_id == ^digital_item_id and s.part_sequence == ^sequence,
+          where: a.state == :placed and is_nil(a.missing_since),
+          select: s.id
+      )
+
+    MapSet.size(Lifecycle.live_among(held)) > 0
+  end
 
   defp next_part(digital_item_id) do
     sequences = for asset <- Catalog.assets_of(digital_item_id), do: asset.part_sequence || 0
@@ -772,6 +843,34 @@ defmodule Pluteus.Ingest.Place do
   defp lost_item_of(digital_item_id) do
     manifestation = Repo.get!(DigitalItem, digital_item_id).manifestation_id
     if lost_item(manifestation) == digital_item_id, do: digital_item_id
+  end
+
+  defp place_as_before(%Acquisition{root: nil}), do: nil
+
+  defp place_as_before(%Acquisition{} = acquisition) do
+    with digital_item_id when is_binary(digital_item_id) <- item_of_same_file(acquisition),
+         true <- live?(digital_item_id) do
+      take_over(acquisition, digital_item_id)
+    else
+      _none_or_recycled -> nil
+    end
+  end
+
+  defp item_of_same_file(%Acquisition{root: root, inbox_path: path, size: size, sample: sample}) do
+    still_carried =
+      from a in Acquisition,
+        where: a.state == :placed and is_nil(a.missing_since),
+        select: a.digital_item_id
+
+    Repo.one(
+      from a in Acquisition,
+        where: a.root == ^root and a.inbox_path == ^path and a.state == :placed,
+        where: a.size == ^size and a.sample == ^sample and not is_nil(a.missing_since),
+        where: a.digital_item_id not in subquery(still_carried),
+        order_by: [desc: a.id],
+        limit: 1,
+        select: a.digital_item_id
+    )
   end
 
   defp same_companion(%Acquisition{media_class: :companion} = acquisition) do
@@ -1894,7 +1993,10 @@ defmodule Pluteus.Ingest.Place do
       :ok
     else
       {companions, media} =
-        root |> placed_in(directory) |> Enum.split_with(&(&1.media_class == :companion))
+        root
+        |> placed_in(directory)
+        |> Enum.reject(&SaidCover.said?/1)
+        |> Enum.split_with(&(&1.media_class == :companion))
 
       Actor.as(Principals.system!().id, fn ->
         Enum.each(companions, &link_companion(&1, media))
@@ -2049,6 +2151,35 @@ defmodule Pluteus.Ingest.Place do
     end
   end
 
+  defp link_said_covers(acquisition) do
+    covers =
+      if SaidCover.said?(acquisition),
+        do: [Repo.get!(Acquisition, acquisition.id)],
+        else: SaidCover.awaiting(acquisition)
+
+    Enum.each(covers, &link_said_cover/1)
+    :placed
+  end
+
+  defp link_said_cover(cover) do
+    case SaidCover.describes(cover) do
+      {:ok, held} ->
+        subject = manifestation_of(cover)
+        refinement = companion_link(SaidCover.kind())
+
+        for object <- held,
+            do: {:ok, _} = Catalog.associate(subject, object, refinement, :automatic)
+
+        clear_findings(cover, "companion_describes_several_releases")
+
+      {:error, {:several_holdings, releases}} ->
+        record_finding_once(cover, "companion_describes_several_releases", %{releases: releases})
+
+      {:error, _nothing_without_a_cover} ->
+        :ok
+    end
+  end
+
   defp described_by(%Acquisition{companion_kind: "lyrics"} = lyrics, media),
     do: named_after(lyrics, media)
 
@@ -2082,28 +2213,33 @@ defmodule Pluteus.Ingest.Place do
   end
 
   defp describes_release(media) do
-    case media |> Enum.map(&(&1 |> manifestation_of() |> topmost())) |> Enum.uniq() do
+    case media |> Enum.map(&(&1 |> manifestation_of() |> release_of())) |> Enum.uniq() do
       [] -> :none
       [release] -> {:ok, release}
       releases -> {:ambiguous, releases}
     end
   end
 
-  defp topmost(manifestation_id) do
+  @doc "The release a manifestation is part of, or itself where it is part of none."
+  @spec release_of(Ecto.UUID.t()) :: Ecto.UUID.t()
+  def release_of(manifestation_id) do
     case Catalog.wholes_of(manifestation_id) do
       [] -> manifestation_id
-      [%{whole_id: whole} | _] -> topmost(whole)
+      [%{whole_id: whole} | _] -> release_of(whole)
     end
   end
 
   defp manifestation_of(acquisition),
     do: Repo.get!(DigitalItem, acquisition.digital_item_id).manifestation_id
 
-  defp base_name(inbox_path),
+  @doc "The name a file shares with the files named after it."
+  @spec base_name(String.t()) :: String.t()
+  def base_name(inbox_path),
     do: inbox_path |> Path.basename() |> Path.rootname() |> String.normalize(:nfc)
 
-  defp categorize(work_id, acquisition) do
-    {:ok, _} = Catalog.categorize(work_id, @category_scheme, category_of(acquisition), :automatic)
+  defp categorize(work_id, %Acquisition{said_kind: said} = acquisition) do
+    provenance = if said, do: :local, else: :automatic
+    {:ok, _} = Catalog.categorize(work_id, @category_scheme, category_of(acquisition), provenance)
   end
 
   defp category_of(%Acquisition{category: category}) when is_binary(category), do: category

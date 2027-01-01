@@ -7,6 +7,7 @@ defmodule Pluteus.LifecycleTest do
   alias Pluteus.Catalog.Association
   alias Pluteus.Catalog.Profile
   alias Pluteus.Catalog.Resolution
+  alias Pluteus.Ingest.Credits
   alias Pluteus.Lifecycle
   alias Pluteus.Principals
 
@@ -239,6 +240,81 @@ defmodule Pluteus.LifecycleTest do
     end
   end
 
+  describe "§14.3, restoring a part whose position another holds" do
+    setup %{ada: ada} do
+      {:ok, %{work: song, manifestation: recycled}} = Catalog.create_work("So What")
+      {:ok, %{manifestation: holder}} = Catalog.create_work("Freddie Freeloader")
+      {:ok, %{expression: album, manifestation: release}} = Catalog.create_work("Kind of Blue")
+      {:ok, %{manifestation: disc}} = Catalog.add_manifestation(album.id, "disc 1")
+      {:ok, _} = Catalog.add_manifestation_part(release.id, disc.id, 1)
+      {:ok, _} = Catalog.add_manifestation_part(disc.id, recycled.id, 1)
+      {:ok, recycling} = Lifecycle.recycle(song.id, ada.id)
+      {:ok, _} = Catalog.add_manifestation_part(disc.id, holder.id, 1)
+
+      %{
+        album: album.id,
+        release: release.id,
+        disc: disc.id,
+        song: song.id,
+        recycled: recycled.id,
+        holder: holder.id,
+        recycling: recycling.id
+      }
+    end
+
+    test "is refused naming the holder, and changes nothing", context do
+      held = Enum.sort(Lifecycle.contents(context.recycling))
+
+      assert Lifecycle.restore(context.recycling) == {:error, {:position_taken, context.holder}}
+
+      assert Enum.sort(Lifecycle.contents(context.recycling)) == held
+      assert {:recycled, _, _} = Lifecycle.state(context.song)
+      assert [%{part_id: part, position: 1}] = Catalog.parts_of(context.disc)
+      assert part == context.holder
+      assert [%{position: 1}] = Catalog.wholes_of(context.recycled)
+    end
+
+    test "is done once the holder is in the recycle bin itself", %{ada: ada} = context do
+      {:ok, _} = Lifecycle.recycle(context.holder, ada.id)
+
+      assert {:ok, restored} = Lifecycle.restore(context.recycling)
+
+      assert context.recycled in restored
+      assert [%{part_id: part, position: 1}] = Catalog.parts_of(context.disc)
+      assert part == context.recycled
+    end
+
+    test "is refused for a disc of a release as for a track of a disc", %{ada: ada} = context do
+      {:ok, recycling} = Lifecycle.recycle(context.disc, ada.id)
+      {:ok, %{manifestation: again}} = Catalog.add_manifestation(context.album, "disc 1, again")
+      {:ok, _} = Catalog.add_manifestation_part(context.release, again.id, 1)
+
+      assert Lifecycle.restore(recycling.id) == {:error, {:position_taken, again.id}}
+      assert {:recycled, _, _} = Lifecycle.state(context.disc)
+    end
+
+    test "is not refused for parts with no position", %{ada: ada} = context do
+      {:ok, %{manifestation: one}} = Catalog.create_work("Blue in Green")
+      {:ok, %{manifestation: other}} = Catalog.create_work("All Blues")
+      {:ok, _} = Catalog.add_manifestation_part(context.disc, one.id, nil)
+      {:ok, recycling} = Lifecycle.recycle(one.id, ada.id)
+      {:ok, _} = Catalog.add_manifestation_part(context.disc, other.id, nil)
+
+      assert {:ok, _} = Lifecycle.restore(recycling.id)
+      assert [_, _, _] = Catalog.parts_of(context.disc)
+    end
+
+    test "the recycled part's purge leaves the holder where it is", context do
+      later = DateTime.add(DateTime.utc_now(), Lifecycle.window_days() + 1, :day)
+      Lifecycle.purge_expired(later)
+
+      assert {:purged, _, _} = Lifecycle.state(context.recycled)
+      assert [%{part_id: part, position: 1}] = Catalog.parts_of(context.disc)
+      assert part == context.holder
+      assert Catalog.wholes_of(context.recycled) == []
+    end
+  end
+
   describe "§14 and resolution" do
     setup do
       {:ok, %{work: work}} = Catalog.create_work("The Dig")
@@ -318,6 +394,27 @@ defmodule Pluteus.LifecycleTest do
 
       assert {:recycled, _res, _recycling} = Lifecycle.state(kept.id)
       assert {:purged, _res, _tombstone} = Lifecycle.state(gone.id)
+    end
+
+    test "an episode is purged, and the series that inspired it stays", %{ada: ada} do
+      {:ok, %{work: series}} = Catalog.create_work("Pinwheel")
+      {:ok, %{work: episode}} = Catalog.create_work("The Dig")
+      {:ok, _} = Catalog.inspire(series.id, episode.id)
+      {:ok, recycling} = Lifecycle.recycle(episode.id, ada.id)
+
+      assert {:ok, _purged} = Lifecycle.empty(recycling.id, ada.id)
+
+      assert {:live, _res} = Lifecycle.state(series.id)
+      assert Catalog.inspired_by(series.id) == []
+    end
+
+    test "a reading credited to its reader is purged with the credit", %{ada: ada} do
+      {:ok, %{work: work, expression: reading}} = Catalog.create_work("The Dig")
+      :ok = Credits.record({:expression, reading.id}, :narrator, [{"A Reader", nil}])
+      {:ok, recycling} = Lifecycle.recycle(work.id, ada.id)
+
+      assert {:ok, %{purged: purged}} = Lifecycle.empty(recycling.id, ada.id)
+      assert reading.id in purged
     end
 
     test "a purged res cannot be recycled", %{ada: ada} do

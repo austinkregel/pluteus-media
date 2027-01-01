@@ -24,6 +24,7 @@ defmodule Pluteus.Lifecycle do
   alias Pluteus.Catalog.Verification
   alias Pluteus.Catalog.Work
   alias Pluteus.Catalog.WorkCreator
+  alias Pluteus.Catalog.WorkInspiration
   alias Pluteus.Catalog.WorkPart
   alias Pluteus.Changes
   alias Pluteus.Ingest.Finding
@@ -96,18 +97,32 @@ defmodule Pluteus.Lifecycle do
     Repo.all(from r in RecycledRes, where: r.recycling_id == ^recycling_id, select: r.res_id)
   end
 
-  @doc "Takes everything one recycling holds back out of the bin."
-  @spec restore(Ecto.UUID.t()) :: {:ok, [Ecto.UUID.t()]} | {:error, atom()}
+  @doc "Takes everything one recycling holds back out of the bin, unless a live part holds a position it had."
+  @spec restore(Ecto.UUID.t()) ::
+          {:ok, [Ecto.UUID.t()]}
+          | {:error, :no_such_recycling | {:position_taken, Ecto.UUID.t()}}
   def restore(recycling_id) do
-    case Repo.get(Recycling, recycling_id) do
-      nil ->
-        {:error, :no_such_recycling}
-
-      %Recycling{} = recycling ->
-        restored = contents(recycling.id)
-        {:ok, _} = Repo.delete(recycling)
-        {:ok, restored}
+    with %Recycling{} = recycling <- Repo.get(Recycling, recycling_id),
+         restored = contents(recycling.id),
+         nil <- position_holder(restored) do
+      {:ok, _} = Repo.delete(recycling)
+      {:ok, restored}
+    else
+      nil -> {:error, :no_such_recycling}
+      holder -> {:error, {:position_taken, holder}}
     end
+  end
+
+  defp position_holder(res_ids) do
+    Repo.one(
+      from h in ManifestationPart.live(),
+        join: p in ManifestationPart,
+        on: p.whole_id == h.whole_id and p.position == h.position,
+        where: p.part_id in ^res_ids,
+        order_by: [p.whole_id, p.position],
+        limit: 1,
+        select: h.part_id
+    )
   end
 
   @doc "Purges one principal's own deletion ahead of its window."
@@ -395,12 +410,14 @@ defmodule Pluteus.Lifecycle do
           where: a.aggregating_expression_id in ^ids or a.aggregated_expression_id in ^ids
         ),
       work_parts: from(w in WorkPart, where: w.whole_id in ^ids or w.part_id in ^ids),
+      work_inspirations:
+        from(i in WorkInspiration, where: i.inspiration_id in ^ids or i.inspired_id in ^ids),
       manifestation_parts:
         from(p in ManifestationPart, where: p.whole_id in ^ids or p.part_id in ^ids),
       manifestations: from(m in Manifestation, where: m.id in ^ids),
+      credits: from(c in Credit, where: c.work_id in ^ids or c.expression_id in ^ids),
       expressions: from(e in Expression, where: e.id in ^ids),
       work_creators: from(c in WorkCreator, where: c.work_id in ^ids),
-      credits: from(c in Credit, where: c.work_id in ^ids),
       works: from(w in Work, where: w.id in ^ids),
       extents: from(x in Extent, where: x.res_id in ^ids),
       categories: from(c in Category, where: c.res_id in ^ids),

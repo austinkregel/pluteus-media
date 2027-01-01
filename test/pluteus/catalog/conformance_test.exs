@@ -1604,6 +1604,25 @@ defmodule Pluteus.Catalog.ConformanceTest do
     end
   end
 
+  describe "44. A part in the recycle bin leaves its position to another" do
+    test "its whole does not list it, and it is not restored over the part there", context do
+      {:ok, %{manifestation: series}} = Catalog.create_work("Pinwheel")
+      {:ok, %{work: episode, manifestation: first}} = Catalog.create_work("Pilot")
+      {:ok, %{manifestation: second}} = Catalog.create_work("Pilot, again")
+      {:ok, _} = Catalog.add_manifestation_part(series.id, first.id, 1001)
+      {:ok, recycling} = Lifecycle.recycle(episode.id, context.actor.id)
+
+      assert Catalog.parts_of(series.id) == []
+
+      {:ok, _} = Catalog.add_manifestation_part(series.id, second.id, 1001)
+
+      assert Lifecycle.restore(recycling.id) == {:error, {:position_taken, second.id}}
+      assert {:recycled, _, _} = Lifecycle.state(episode.id)
+      assert [%{part_id: part}] = Catalog.parts_of(series.id)
+      assert part == second.id
+    end
+  end
+
   describe "40. Two devices reporting different positions produce two positions" do
     test "§11.4 each names its device, unit, reporting time, session sequence and playing flag" do
       %{principal: principal} = a_household_member()

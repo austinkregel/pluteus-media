@@ -1257,6 +1257,11 @@ visible, and each MUST state what was attempted, what happened, and what may
 be done. A finding MUST NOT be summarized into a count that conceals which
 holdings are affected.
 
+Findings of one kind that share a cause MAY be shown as one group. Every finding
+of the kind is in exactly one group, so the groups' counts add to the kind's. A
+group MUST state how many findings it holds and MUST lead to each of them. One
+whose cause was not recorded is in a group that says so.
+
 ### 16.2 A finding belongs on its holding
 
 **[I]** A finding MUST also be visible on the res it concerns. A person
@@ -1267,6 +1272,13 @@ looking at a scan does not first consult a list of problems.
 spec-03 §5.3 makes *unverified* distinct from *corrupt*: it means the household
 does not currently know. A surface MUST render it as that third thing and MUST
 NOT render an unverified asset as sound.
+
+### 16.4 A finding can be set aside
+
+A person MAY set findings aside, one, a group or a kind at a time, which accepts
+what they concern as it is (spec-04 §9). **[I]** A finding set aside MUST NOT be
+counted among the open ones on any surface. It MUST stay listed, apart from
+them, with who set it aside and when, and MUST be reopenable from there.
 
 ---
 
@@ -1723,10 +1735,11 @@ built, and no code path may supply a value a registry omits.**
 | session silence | how long after its recording would have ended a player that says nothing more is still taken to be playing it (spec-07 §6.5) |
 | what counts as a play | the proportion of a recording, or the length of it, a person hears before the deployment records a play (spec-07 §6.5) |
 
-**Presentation (§6, §9, §12, §17)**
+**Presentation (§6, §9, §12, §16, §17)**
 
 | Registry | Holds |
 | --- | --- |
+| findings | per kind of finding: what it is called, the section it is shown under, and the cause it is grouped by (§16.1) |
 | nomen schemes | including the scheme reserved for an ordering nomen (§6.4) |
 | browse modes | the modes of §9.2 and the default and bounding facets of each (§9.3) |
 | category presentation | per spec-04 §6.3 category: the primary surface, the selectors honoured, and the presentation assets required (§12.1) |
@@ -1899,7 +1912,8 @@ An implementation conforms if it satisfies all of the following.
 49. A value displayed with automatic provenance is correctable from where it is
     displayed.
 50. Every open finding is visible on a surface of its own and on the res it
-    concerns; an unverified asset is rendered as neither sound nor corrupt.
+    concerns; one set aside is counted with none of them and stays listed, to be
+    reopened; an unverified asset is rendered as neither sound nor corrupt.
 51. Every function is operable with four directions, a confirm and a back.
 52. Browsing and searching do not share a results page, and reaching search
     from a mode does not discard the active facet set.

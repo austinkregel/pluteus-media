@@ -122,15 +122,14 @@ defmodule Pluteus.Ingest do
     "#{String.slice(hex, -2, 2)}/#{String.slice(hex, -4, 2)}/#{id}"
   end
 
-  @doc "Every uncleared finding."
+  @doc "Every finding neither cleared nor set aside."
   @spec open_findings() :: [Finding.t()]
   def open_findings,
-    do: Repo.all(from f in Finding, where: is_nil(f.cleared_at), order_by: f.recorded_at)
+    do: Repo.all(from f in Finding.in_state(Finding, :open), order_by: f.recorded_at)
 
-  @doc "How many findings are uncleared."
+  @doc "How many findings are neither cleared nor set aside."
   @spec open_finding_count() :: non_neg_integer()
-  def open_finding_count,
-    do: Repo.aggregate(from(f in Finding, where: is_nil(f.cleared_at)), :count)
+  def open_finding_count, do: Finding |> Finding.in_state(:open) |> Repo.aggregate(:count)
 
   @doc "Every uncleared finding recorded against one input."
   @spec open_findings_for_input(Ecto.UUID.t()) :: [Finding.t()]
@@ -330,7 +329,7 @@ defmodule Pluteus.Ingest do
   end
 
   defp decide(inbox, acquisition, source, stat, identified, take) do
-    case Category.decide(identified, inbox, acquisition.inbox_path) do
+    case Category.decide(acquisition, identified, inbox) do
       %{category: nil} ->
         undecided(acquisition, source, "category_undecided", %{
           format: identified.format,
@@ -353,7 +352,7 @@ defmodule Pluteus.Ingest do
 
     with {:ok, identified} <- Identify.identify(stored),
          %{category: category} = decided when not is_nil(category) <-
-           Category.decide(identified, inbox, stored.inbox_path) do
+           Category.decide(stored, identified, inbox) do
       taken = recorded(stored, Map.merge(identified, decided))
       :ok = resolve_undecided(stored)
       taken
@@ -493,7 +492,7 @@ defmodule Pluteus.Ingest do
 
   defp identify(acquisition, inbox) do
     with {:ok, identified} <- Identify.identify(acquisition),
-         {:ok, decided} <- category_decided(identified, inbox, acquisition.inbox_path) do
+         {:ok, decided} <- category_decided(acquisition, identified, inbox) do
       acquisition
       |> Acquisition.identified_changeset(Map.merge(identified, decided))
       |> Repo.update!()
@@ -514,8 +513,8 @@ defmodule Pluteus.Ingest do
     end
   end
 
-  defp category_decided(identified, inbox, relative) do
-    case Category.decide(identified, inbox, relative) do
+  defp category_decided(acquisition, identified, inbox) do
+    case Category.decide(acquisition, identified, inbox) do
       %{category: category} = decided when is_binary(category) ->
         {:ok, decided}
 

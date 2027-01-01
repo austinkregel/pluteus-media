@@ -19,7 +19,9 @@ defmodule Pluteus.Dedup do
   alias Pluteus.Dedup.Agents
   alias Pluteus.Dedup.Candidate
   alias Pluteus.Lifecycle
+  alias Pluteus.Lifecycle.RecycledRes
   alias Pluteus.Lifecycle.Recycling
+  alias Pluteus.Lifecycle.Tombstone
   alias Pluteus.Principals
   alias Pluteus.Repo
 
@@ -139,7 +141,7 @@ defmodule Pluteus.Dedup do
   @typedoc "What a pair may be decided."
   @type decision :: level() | :place_of_capture | :distinct
 
-  @doc "Records a person's decision about one pair nobody has decided, carrying out every level it names."
+  @doc "Records a person's decision about one pair nobody has decided, carrying out every level it names; `follow: true` admits a pair other decisions made one."
   @spec decide(Ecto.UUID.t(), decision(), Ecto.UUID.t(), keyword()) ::
           {:ok, Candidate.t()} | {:error, term()}
   def decide(candidate_id, decision, principal_id, opts \\ []) do
@@ -256,9 +258,11 @@ defmodule Pluteus.Dedup do
   defp carry_out(level, candidate, opts, principal_id, now) when level in @sameness do
     with {:ok, kept} <- Keyword.fetch(opts, :kept),
          {:ok, {kept, other}} <- halves(candidate, kept),
+         nil <- if(opts[:follow], do: followed(level, kept, other)),
          {:ok, moved} <- resolve(level, kept, other, principal_id, now) do
       moved
     else
+      %{"follows" => _decisions} = followed -> followed
       :error -> Repo.rollback(:names_no_survivor)
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -282,6 +286,55 @@ defmodule Pluteus.Dedup do
 
   defp carry_out(:distinct, _candidate, _opts, _principal_id, _now), do: nil
 
+  defp followed(level, kept, other) do
+    manifestations = Map.new([kept, other], &{&1, manifestation_of!(&1)})
+
+    case Enum.map(manifestations, &standing_as(level, &1)) do
+      [[one], [one]] ->
+        moved = Enum.uniq(Map.keys(manifestations) ++ Map.values(manifestations))
+        %{"kept" => one, "follows" => decisions_moving(level, moved), "recycled" => []}
+
+      _not_one ->
+        nil
+    end
+  end
+
+  defp standing_as(:same_manifestation, {id, id}), do: [carried_by(id)]
+  defp standing_as(:same_manifestation, {_holding, manifestation_id}), do: [manifestation_id]
+
+  defp standing_as(:same_expression, {_half, manifestation_id}),
+    do: for(expression <- Catalog.content_expressions_in(manifestation_id), do: expression.id)
+
+  defp carried_by(manifestation_id) do
+    emptied_by =
+      Repo.one(
+        from c in Candidate,
+          where: c.decision == :same_manifestation,
+          where: fragment("?->>'manifestation' = ?", c.moved, ^manifestation_id),
+          order_by: [desc: c.decided_at, desc: c.id],
+          limit: 1,
+          select: fragment("?->>'kept'", c.moved)
+      )
+
+    if emptied_by, do: carried_by(emptied_by), else: manifestation_id
+  end
+
+  defp decisions_moving(level, moved) do
+    Repo.all(
+      from c in Candidate,
+        where: c.decision == ^level,
+        where:
+          fragment("?->>'manifestation' = ANY(?)", c.moved, type(^moved, {:array, :string})) or
+            fragment(
+              "jsonb_exists_any(?->'digital_items', ?)",
+              c.moved,
+              type(^moved, {:array, :string})
+            ),
+        order_by: c.id,
+        select: c.id
+    )
+  end
+
   defp halves(%Candidate{left_id: kept, right_id: other}, kept), do: {:ok, {kept, other}}
   defp halves(%Candidate{left_id: other, right_id: kept}, kept), do: {:ok, {kept, other}}
   defp halves(%Candidate{}, kept), do: {:error, {:not_in_pair, kept}}
@@ -293,10 +346,32 @@ defmodule Pluteus.Dedup do
 
   defp undone!(%Candidate{decision: :distinct} = candidate), do: reopened!(candidate)
 
+  defp undone!(%Candidate{moved: %{"follows" => []}} = candidate), do: reopened!(candidate)
+
+  defp undone!(%Candidate{moved: %{"follows" => decisions}}),
+    do: Repo.rollback({:follows, decisions})
+
   defp undone!(%Candidate{decision: level, moved: moved} = candidate) when level in @sameness do
-    for recycling <- moved["recycled"], do: {:ok, _restored} = Lifecycle.restore(recycling)
+    Enum.each(moved["recycled"], &restored!/1)
     put_back(level, moved)
+    for following <- following(candidate.id), do: reopened!(following)
     reopened!(candidate)
+  end
+
+  defp restored!(recycling) do
+    case Lifecycle.restore(recycling) do
+      {:ok, _restored} -> :ok
+      {:error, {:position_taken, _holder} = reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp following(candidate_id) do
+    Repo.all(
+      from c in Candidate,
+        where: fragment("jsonb_exists(?->'follows', ?)", c.moved, ^candidate_id),
+        order_by: c.id,
+        lock: "FOR UPDATE"
+    )
   end
 
   defp reopened!(candidate), do: candidate |> Candidate.reopened_changeset() |> Repo.update!()
@@ -767,6 +842,8 @@ defmodule Pluteus.Dedup do
       from a in Asset,
         join: b in Asset,
         on: a.digest == b.digest and a.digital_item_id < b.digital_item_id,
+        where: a.id not in subquery(recycled()) and a.id not in subquery(purged()),
+        where: b.id not in subquery(recycled()) and b.id not in subquery(purged()),
         distinct: true,
         select: {a.digital_item_id, b.digital_item_id, :digest}
     )
@@ -787,8 +864,13 @@ defmodule Pluteus.Dedup do
         on: b.id == m.res_id,
         where: not is_nil(n.scheme),
         where: a.kind in ^decidable and b.kind in ^decidable,
+        where: a.id not in subquery(recycled()) and a.id not in subquery(purged()),
+        where: b.id not in subquery(recycled()) and b.id not in subquery(purged()),
         distinct: true,
         select: {n.res_id, m.res_id, :external_identifier}
     )
   end
+
+  defp recycled, do: from(r in RecycledRes, select: r.res_id)
+  defp purged, do: from(t in Tombstone, select: t.res_id)
 end

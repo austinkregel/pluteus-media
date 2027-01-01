@@ -42,6 +42,7 @@ config :pluteus, Oban,
       {"10 * * * *", Pluteus.Workers.AdoptFromLibrary},
       {"* * * * *", Pluteus.Workers.IdentifyAcquisitions},
       {"* * * * *", Pluteus.Workers.PlaceAcquisitions},
+      {"* * * * *", Pluteus.Workers.SayKinds},
       {"* * * * *", Pluteus.Workers.NormalizeHoldings},
       {"*/5 * * * *", Pluteus.Workers.ScheduleAnalysis},
       {"8-59/10 * * * *", Pluteus.Workers.IndexSound},
@@ -85,6 +86,8 @@ config :pluteus, Pluteus.Ingest,
     software: 90 * 86_400,
     companion: 90 * 86_400
   }
+
+config :pluteus, Pluteus.Ingest.SayKind, round_seconds: 10, at_once: 25
 
 config :pluteus, Pluteus.Library, roots: [], adopt_budget_seconds: 240
 

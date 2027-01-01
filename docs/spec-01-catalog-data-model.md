@@ -1370,6 +1370,13 @@ manifestations (LRM-R26). A part is a work or manifestation in its own right,
 which may be realized and published apart from any whole, so recycling a whole
 leaves its parts, and purge removes only the whole-part link.
 
+A part in the recycle bin is no part of its whole until it is restored: the whole
+lists its live parts only, and the position the part had is free. A position
+holds at most one live part. Restoring a part whose position another live part
+holds MUST be refused, naming the part that holds it, and changes nothing: the
+part holding the position stays there, and the other stays in the recycle bin
+until its window closes or the position is free.
+
 A deletion MAY be extended to what an aggregate selects: deleting an album with
 its tracks. An aggregated expression then recycles with the aggregate when no
 other live aggregate selects it, so a track that also appears on a compilation
@@ -1504,6 +1511,9 @@ and languages may differ.
     consumed.
 43. Purging a res emits no change notification, and the next request for it
     answers 410.
+44. A part in the recycle bin is not listed by its whole and its position takes
+    another part; restoring it while another holds the position is refused,
+    naming that part, and changes nothing.
 
 ---
 

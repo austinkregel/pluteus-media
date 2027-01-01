@@ -198,7 +198,7 @@ defmodule PluteusWeb.SongPageTest do
       {:ok, pair} = Dedup.propose(kept_held.id, demo_held.id, member.id)
       {:ok, _} = Dedup.decide(pair.id, :same_work, member.id, kept: kept_held.id)
 
-      %{pair: pair}
+      %{pair: pair, kept: kept_held.id, demo: demo.id, member: member.id}
     end
 
     test "the recording joined is listed with who joined it, and Not right? separates them",
@@ -225,6 +225,30 @@ defmodule PluteusWeb.SongPageTest do
       refute has_element?(live, "#song-also-#{pair.id}")
       assert has_element?(live, "#song-decided", "· not the same")
       assert has_element?(live, "#song-kind", "Song · 2 recordings")
+    end
+
+    test "spec-03 §8.3 one that left a position another track has since taken says what holds it",
+         %{conn: conn, work: work, pair: pair, kept: kept, demo: demo, member: member} do
+      {:ok, %{manifestation: disc}} = Catalog.create_work("Early Takes")
+      {:ok, _} = Catalog.add_manifestation_part(disc.id, demo, 4)
+      live = opened(conn, work)
+
+      {:ok, _} =
+        Pluteus.Actor.as(member, fn ->
+          {:ok, _} = Dedup.redecide(pair.id, :same_manifestation, member, kept: kept)
+          {:ok, %{manifestation: wren}} = Catalog.create_work("The Wren")
+          Catalog.add_manifestation_part(disc.id, wren.id, 4)
+        end)
+
+      decided = Repo.get!(Candidate, pair.id)
+      live |> element("#decide-how-#{pair.id}") |> render_click()
+      chosen = %{"pair" => pair.id, "level" => "distinct"}
+      live |> element("#deciding-#{pair.id}") |> render_change(chosen)
+      live |> element("#deciding-#{pair.id}") |> render_submit(chosen)
+
+      assert has_element?(live, "#flash-error", ~r/Position held by .*The Wren/)
+      assert has_element?(live, "#deciding-#{pair.id}")
+      assert Repo.get!(Candidate, pair.id) == decided
     end
 
     test "each half is named as its own song, though both are under one now",

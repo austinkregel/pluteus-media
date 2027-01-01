@@ -16,6 +16,7 @@ defmodule Pluteus.DedupTest do
   alias Pluteus.Catalog.Res
   alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
+  alias Pluteus.HeldTwiceFixtures
   alias Pluteus.Lifecycle
   alias Pluteus.Lifecycle.Recycling
   alias Pluteus.Principals
@@ -336,6 +337,179 @@ defmodule Pluteus.DedupTest do
                kept: context.studio.holding
              ) == {:error, :already_one_manifestation}
     end
+  end
+
+  describe "§8.3. A pair other decisions made one is recorded as following them" do
+    setup context do
+      [first, second, third] =
+        for number <- 1..3, do: film!("Lantern Bay", "films/Lantern Bay #{number}/film.mkv")
+
+      3 = Dedup.detect()
+
+      {:ok, _} =
+        Dedup.decide(pair!(first, second).id, :same_manifestation, context.member,
+          kept: first.holding
+        )
+
+      {:ok, _} =
+        Dedup.decide(pair!(first, third).id, :same_manifestation, context.member,
+          kept: first.holding
+        )
+
+      %{first: first, second: second, third: third}
+    end
+
+    test "it moves nothing, and names the decisions it follows", context do
+      before = catalog()
+      left = pair!(context.second, context.third)
+
+      assert {:error, :already_one_manifestation} =
+               Dedup.decide(left.id, :same_manifestation, context.member, kept: left.left_id)
+
+      assert {:ok, %{decision: :same_manifestation, moved: moved}} =
+               Dedup.decide(left.id, :same_manifestation, context.member,
+                 kept: left.left_id,
+                 follow: true
+               )
+
+      assert moved["kept"] == context.first.manifestation
+      assert moved["recycled"] == []
+
+      assert Enum.sort(moved["follows"]) ==
+               Enum.sort([
+                 pair!(context.first, context.second).id,
+                 pair!(context.first, context.third).id
+               ])
+
+      assert catalog() == before
+    end
+
+    test "changing a decision it follows opens it again", context do
+      following = followed!(context)
+      led = pair!(context.first, context.second)
+
+      {:ok, _} = Dedup.redecide(led.id, :distinct, context.member)
+
+      assert Repo.get!(Candidate, following.id).decision == nil
+      assert Repo.get!(Candidate, pair!(context.first, context.third).id).decision
+    end
+
+    test "it is not changed by itself, since the two stay one while the others stand", context do
+      following = followed!(context)
+
+      assert {:error, {:follows, [_, _]}} =
+               Dedup.redecide(following.id, :distinct, context.member)
+    end
+
+    test "a pair that is not one yet is carried out", context do
+      fourth = film!("Lantern Bay", "films/Lantern Bay 4/film.mkv")
+      3 = Dedup.detect()
+
+      assert {:ok, %{moved: %{"digital_items" => [moved]}}} =
+               Dedup.decide(pair!(context.third, fourth).id, :same_manifestation, context.member,
+                 kept: context.third.holding,
+                 follow: true
+               )
+
+      assert moved == fourth.holding
+    end
+
+    defp followed!(context) do
+      left = pair!(context.second, context.third)
+
+      {:ok, following} =
+        Dedup.decide(left.id, :same_manifestation, context.member,
+          kept: left.left_id,
+          follow: true
+        )
+
+      following
+    end
+  end
+
+  describe "§8.3. A decision is not undone over a position another part holds" do
+    setup context do
+      series = HeldTwiceFixtures.series!("Copper Tides")
+      bytes = [bytes: "the harbour"]
+      kept = HeldTwiceFixtures.episode!(series, {3, 5}, "The Harbour", "tv/305.mkv", bytes)
+      other = HeldTwiceFixtures.episode!(series, {1, 1}, "Pilot", "tv/101.mkv", bytes)
+      1 = Dedup.detect()
+      pair = pair!(kept, other)
+
+      {:ok, _} = Dedup.decide(pair.id, :same_manifestation, context.member, kept: kept.holding)
+
+      pilot =
+        HeldTwiceFixtures.episode!(series, {1, 1}, "Pilot", "tv/101 again.mkv",
+          bytes: "the pilot"
+        )
+
+      %{episodes: pair.id, kept: kept, other: other, pilot: pilot}
+    end
+
+    test "it is refused naming the part, and the decision stands", context do
+      before = catalog()
+      decided = Repo.get!(Candidate, context.episodes)
+      refusal = {:error, {:position_taken, context.pilot.manifestation}}
+
+      assert Dedup.redecide(context.episodes, :distinct, context.member) == refusal
+
+      assert Dedup.redecide(context.episodes, :same_manifestation, context.member,
+               kept: context.other.holding
+             ) == refusal
+
+      assert catalog() == before
+      assert Repo.get!(Candidate, context.episodes) == decided
+    end
+
+    test "it is undone once the part holding the position is in the recycle bin", context do
+      {:ok, _} = Lifecycle.recycle(context.pilot.work, context.member)
+
+      assert {:ok, %{decision: :distinct}} =
+               Dedup.redecide(context.episodes, :distinct, context.member)
+
+      assert {:live, _} = Lifecycle.state(context.other.manifestation)
+
+      assert Repo.get!(DigitalItem, context.other.holding).manifestation_id ==
+               context.other.manifestation
+    end
+  end
+
+  describe "§8.3. Detection raises no pair there is nothing to decide about" do
+    test "bytes one of whose holdings is in the recycle bin", context do
+      film!("Lantern Bay", "films/Lantern Bay/film.mkv")
+      binned = film!("Lantern Bay", "films/Lantern Bay again/film.mkv")
+      {:ok, _} = Lifecycle.recycle(binned.work, context.member)
+
+      assert Dedup.detect() == 0
+    end
+
+    test "an identifier shared with a manifestation a decision emptied", context do
+      one = film!("Lantern Bay", "films/Lantern Bay/film.mkv")
+      other = film!("Lantern Bay", "films/Lantern Bay again/film.mkv")
+      1 = Dedup.detect()
+
+      {:ok, _} =
+        Dedup.decide(pair!(one, other).id, :same_manifestation, context.member, kept: one.holding)
+
+      for film <- [one, other] do
+        {:ok, _} =
+          Catalog.create_nomen(%{
+            res_id: film.manifestation,
+            nomen_string: "9780000000002",
+            scheme: "isbn",
+            provenance: :automatic
+          })
+      end
+
+      assert Dedup.detect() == 0
+    end
+  end
+
+  defp film!(title, path), do: HeldTwiceFixtures.held!(title, "film", path, bytes: "lantern bay")
+
+  defp pair!(one, other) do
+    [left, right] = Enum.sort([one.holding, other.holding])
+    Repo.get_by!(Candidate, left_id: left, right_id: right)
   end
 
   describe "[spec-10] §16.1. The pairs nobody has decided" do

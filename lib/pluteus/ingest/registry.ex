@@ -255,6 +255,11 @@ defmodule Pluteus.Ingest.Registry do
   def category_from_class(class),
     do: registry()["class_evidence"]["of_class"][Atom.to_string(class)]
 
+  @doc "The kinds a person can say a file of a broad class is, in the order they are offered."
+  @spec said_kinds(atom()) :: [String.t()]
+  def said_kinds(class),
+    do: Map.get(registry()["said_kinds"]["of_class"], Atom.to_string(class), [])
+
   @doc "The separator a container writes between several values in one tag, or nil."
   @spec tag_separator(String.t() | nil) :: String.t() | nil
   def tag_separator(nil), do: nil
@@ -291,6 +296,15 @@ defmodule Pluteus.Ingest.Registry do
     %{"titled_by" => titled_by, "sequenced_by" => sequenced_by} = registry()["audiobooks"]
 
     %{titled_by: titled_by, sequenced_by: sequenced_by}
+  end
+
+  @doc "The number the name of a reading's file gives its part, or nil where it gives none."
+  @spec part_number(String.t()) :: non_neg_integer() | nil
+  def part_number(stem) do
+    numbered = Regex.compile!(Map.fetch!(registry()["audiobooks"], "numbered_in_name"), "u")
+
+    with [digits] <- Regex.run(numbered, stem, capture: :all_but_first),
+         do: String.to_integer(digits)
   end
 
   @doc "The tags that state when a manifestation was issued, in the order they are read."
@@ -430,6 +444,14 @@ defmodule Pluteus.Ingest.Registry do
   @doc "The season and episode a file's name carries as a media manager writes them, or nil."
   @spec file_name_number(String.t()) :: %{String.t() => String.t()} | nil
   def file_name_number(file_name), do: Regex.named_captures(@file_name_marker, file_name)
+
+  @doc "The directory names that file a broad class under a category."
+  @spec directories_filing(String.t(), String.t()) :: [String.t()]
+  def directories_filing(media_class, category) do
+    for {segment, %{"category" => ^category, "classes" => classes}} <- of_segment(),
+        media_class in classes,
+        do: segment
+  end
 
   defp of_segment, do: registry()["path_evidence"]["of_segment"]
   defp of_root, do: registry()["sidecar_documents"]["of_root"]
@@ -577,6 +599,16 @@ defmodule Pluteus.Ingest.Registry do
     with :error <- Map.fetch(named, format),
          {:ok, media_type} <- Map.fetch(media_types, format),
          do: {:ok, name_of_media_type(media_type)}
+  end
+
+  @doc "The name of every format the registry names."
+  @spec format_names() :: %{String.t() => String.t()}
+  def format_names do
+    %{"format_names" => %{"of_format" => named}, "media_types" => media_types} = registry()
+
+    for format <- Map.keys(media_types) ++ Map.keys(named), into: %{} do
+      {format, format_name(format)}
+    end
   end
 
   @doc "What a household calls what is served under a media type."

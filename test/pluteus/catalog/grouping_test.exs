@@ -5,6 +5,7 @@ defmodule Pluteus.Catalog.GroupingTest do
 
   alias Pluteus.Catalog
   alias Pluteus.Catalog.Grouping
+  alias Pluteus.Lifecycle
 
   describe "§8.3. A release and its tracks are ordered by the whole-part positions" do
     test "the members are the tracks, in position order, and not the media" do
@@ -29,6 +30,46 @@ defmodule Pluteus.Catalog.GroupingTest do
       %{release: release, tracks: [a, b, c]} = a_release(["A", "B", "C"], positions: [3, 1, 2])
 
       assert Grouping.members_of(release) == [b, c, a]
+    end
+  end
+
+  describe "§14.3. A part in the recycle bin is no member" do
+    test "the release carries the others, and the one taking its position", %{actor: actor} do
+      %{release: release, medium: medium, tracks: [_, second, _], sides: [a, b, c]} =
+        a_release(["A", "B", "C"])
+
+      {:ok, _} = Lifecycle.recycle(second, actor.id)
+      assert Grouping.member_manifestations_of(release) == [a, c]
+      assert %{^a => {:carried, ^release, [^a, ^c]}} = Grouping.memberships([a])
+
+      {:ok, %{manifestation: again}} = Catalog.create_work("B, again")
+      {:ok, _} = Catalog.add_manifestation_part(medium, again.id, 2)
+
+      assert Grouping.member_manifestations_of(release) == [a, again.id, c]
+      refute b in Grouping.member_manifestations_of(release)
+    end
+
+    test "one asked about keeps its place among those the release carries", %{actor: actor} do
+      %{release: release, tracks: [_, second, third], sides: [a, b, _c]} =
+        a_release(["A", "B", "C"])
+
+      for track <- [second, third], do: {:ok, _} = Lifecycle.recycle(track, actor.id)
+
+      assert Grouping.memberships([b]) == %{b => {:carried, release, [a, b]}}
+
+      assert Grouping.memberships([a, b]) == %{
+               a => {:carried, release, [a]},
+               b => {:carried, release, [a, b]}
+             }
+    end
+
+    test "a track of a disc in the recycle bin is carried by it still when asked about",
+         %{actor: actor} do
+      %{release: release, medium: medium, sides: [a, _b]} = a_release(["A", "B"])
+      {:ok, _} = Lifecycle.recycle(medium, actor.id)
+
+      assert Grouping.member_manifestations_of(release) == []
+      assert Grouping.memberships([a]) == %{a => {:carried, release, [a]}}
     end
   end
 

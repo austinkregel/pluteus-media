@@ -22,6 +22,7 @@ defmodule PluteusWeb.EntityLiveTest do
   alias Pluteus.Ingest.Normalize
   alias Pluteus.Ingest.Place
   alias Pluteus.Ingest.SerialKey
+  alias Pluteus.Lifecycle
   alias Pluteus.MusicFixtures
   alias Pluteus.Presentation
   alias Pluteus.PrincipalFixtures
@@ -442,6 +443,35 @@ defmodule PluteusWeb.EntityLiveTest do
 
       assert has_element?(live, ~s|[aria-labelledby="entity-season-2"] #member-#{second}|, "3")
       refute has_element?(live, "#entity-members", "2003")
+    end
+
+    test "spec-01 §14.3 an episode in the recycle bin is not listed, nor a season left with none",
+         %{conn: conn, inbox: inbox} do
+      series = a_series(inbox, ["101 - Pilot.mkv"])
+      gone = for n <- 1..2, do: recorded_not_held(series, 1000 + n, "Episode #{n}")
+      first = recorded_not_held(series, 2001, "Homecoming")
+      second = recorded_not_held(series, 2002, "Square Peg")
+      {:ok, member} = Principals.create_principal(%{role: "member"})
+
+      recyclings =
+        for episode <- [second | gone] do
+          {:ok, recycling} = Lifecycle.recycle(work_of(episode), member.id)
+          recycling.id
+        end
+
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-said", "1 of 2 episodes held")
+      refute has_element?(live, "#entity-season-1-choice")
+      live |> element("#entity-season-2-choice") |> render_click()
+      assert has_element?(live, "#member-#{first}")
+      refute has_element?(live, "#member-#{second}")
+
+      for recycling <- recyclings, do: {:ok, _} = Lifecycle.restore(recycling)
+      {:ok, live, _html} = live(interface(conn), ~p"/works/#{series}")
+
+      assert has_element?(live, "#entity-said", "1 of 5 episodes held")
+      assert has_element?(live, "#entity-season-1-choice", "Season 1")
     end
 
     test "a season the page does not list cannot be chosen", %{conn: conn, inbox: inbox} do

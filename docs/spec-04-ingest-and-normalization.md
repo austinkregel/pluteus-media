@@ -133,6 +133,7 @@ holds:
 | played length | how long a recording's sound plays, once it has been played through (§5.4) |
 | essence | per stream and for the whole (§5.2) |
 | media class | §5.3 |
+| what a person said it is | the kind, who said it and when (§6.3) |
 | state | how far the file has come, and any recorded failure (§9); for a file adopted in place, since when it has been missing from its root, and whether a later file now carries its holding (§4.9) |
 | placement | the digital item it was placed under, once placed |
 
@@ -159,7 +160,8 @@ identification fails, or where no evidence decides a category, the bytes are not
 moved: the file stays at the inbox path the household put it at, the record says
 it was examined, and a finding states what could not be decided. The finding is
 not permanent. What answers it is a person — a document placed beside the file, a
-move into a directory that says what it is — and the next pass reads that.
+move into a directory that says what it is, or their saying what it is (§6.3) — and
+the next pass reads that.
 
 The reason the file stays is that the inbox is where a person can act on it. Bytes
 under primary storage are addressed by an identifier and arranged for the
@@ -268,6 +270,7 @@ arrive:
 | --- | --- |
 | lyrics sharing a media file's base name | the track manifestation placed from that file |
 | a metadata sidecar or subtitle sharing a media file's base name | the holding placed from that file |
+| a picture a person said is a cover (§6.3), sharing a file's base name | every holding placed from a file of that name |
 | any other companion | the release placed from the directory's files |
 
 A companion may carry marks the file it describes does not: `film.en.forced.srt`
@@ -280,6 +283,27 @@ directory-level companion is not linked, and the ambiguity is recorded as a
 finding for a person. A companion in a directory that produced no release —
 an `artist.nfo` beside album directories and no media of its own — describes
 nothing this deployment can name, and is not linked.
+
+**A cover a person names is its book's.** A folder of an author's books commonly holds
+a picture beside each, under the book's own name, and no registry pattern tells such a
+picture from a photograph. Where a person says it is a cover, its name says whose: one
+book held as an EPUB and a PDF of one name wears it on both, whether the two are
+editions of one work or works of their own, and the other books in the folder do not.
+Such a cover is linked as soon as it is placed, and to a file of its name placed later
+as that file is. It waits for no other file in the directory, since none of them bears
+on whose it is. A picture is never what a cover describes, so one picture beside another
+of its name leaves the book the only file the two are named after.
+
+A holding keeps the cover it has. A picture a person says is a cover is refused, and its
+finding stays open, where:
+
+- every holding it is named after has a cover;
+- the file it is named after is no holding, because what it is could not be decided or
+  decoded, or because its holding was recycled or purged;
+- it is named after no file there, and the directory produced no release or several.
+
+It is never given to another holding of the directory in place of the one it is named
+after.
 
 The link is an association refining LRM-R1 (spec-01 §7.5) whose type names the
 relation. A deriving tool then reads the companion into what it describes:
@@ -370,8 +394,8 @@ deployment has started. Otherwise a pass leaves it as it was.
 Where identification fails or no evidence decides a category, the record says it
 was examined and a finding states what could not be decided. The file stays
 where it is, as every adopted file does; what answers the finding is a document
-placed beside it, a member's correction, or the tool maintaining the root filing
-the file somewhere that says what it is.
+placed beside it, a person saying what it is (§6.3), or the tool maintaining the
+root filing the file somewhere that says what it is.
 
 A file whose digest equals another acquisition's is a new acquisition and a
 candidate for spec-03 §8, as in §4.4, once it has a digest. Placement,
@@ -425,6 +449,11 @@ the old one. The holding the old file was placed as is recorded as having lost i
 file, with a finding as a removal has, until a new file takes its place or a person
 decides.
 
+What a person said the file at a path is (§6.3) is theirs and not the old file's, so it
+is said of the new one too, where the new bytes are of a class it can be said of. A
+scan replaced with a better scan is still a scan; an EPUB under the picture's name is
+decided by its own evidence.
+
 **A holding outlives its file.** A holding whose file was removed or replaced
 stays in the catalog with everything a person has done with it: its names and
 corrections, its ratings, its resume positions, the annotations members wrote. A
@@ -433,6 +462,8 @@ removes the worse one, so a new file arriving at a new path is how a holding mos
 often gets its next copy. Where placement's own evidence puts a new file where
 such a holding is, the new file is that holding's copy:
 
+- a file at the path the lost file was found at, with the size and sample the lost
+  file had, since only its modification time is new;
 - a track at the same disc and track position of the same release (§6.4);
 - an issue or an episode at the same position in the same serial (§6.9);
 - a companion (§4.6) of the same kind at the path the lost companion's file was
@@ -445,7 +476,8 @@ such a holding is, the new file is that holding's copy:
   of them a new file is.
 
 The rule is for a holding carried by one file. A reading in parts (§6.9) has a
-file per part, and which part a new file stands for is nothing placement reads.
+file per part, and a new file takes the place of the part that lost its file where
+it comes to the same place in the same reading.
 
 The new file's asset realizes the holding's digital item in the old asset's place.
 The old asset is recycled, where replacement has not already recycled it, with
@@ -459,7 +491,9 @@ new master (§8.1). What placement made above the digital item — the work, its
 expressions, their names and categories — is catalog content, and is kept as §6.2
 keeps it from placement running again.
 
-A position whose holding still has its file is taken, as §6.4 has it. Evidence
+A position whose holding still has its file is taken, as §6.4 has it. A position
+whose only part is in the recycle bin is free (spec-01 §14.3), whether that part's
+file is there or not, and a new file there is a holding of its own. Evidence
 that puts a new file nowhere a lost holding is leaves that holding as it was: with
 no asset present, which spec-01 §5.5 represents as a holding whose copies are lost,
 and its finding open for a person to decide.
@@ -697,8 +731,9 @@ Placement acts on evidence that is often incomplete and sometimes wrong. What it
 creates is the household's catalog, and is corrected the way any catalog content
 is.
 
-Every name placement writes, and every category, carries **automatic**
-provenance. A member's correction is local and outranks it under spec-01 §7.5;
+Every name placement writes, and every category it decides from evidence, carries
+**automatic** provenance. A category a person said (§6.3) is a member's, and carries
+**local**. A member's correction is local and outranks it under spec-01 §7.5;
 without that distinction the two would tie, and the older of them — placement's
 — would win. Placement running again MUST NOT overwrite or duplicate a name or
 category, whether placement wrote it or a member did.
@@ -706,11 +741,12 @@ category, whether placement wrote it or a member did.
 ### 6.3 Category
 
 Placement records a category on the work, drawn from the category registry
-(spec-01 §17), with automatic provenance. It is decided from evidence, and from
-nothing else. The evidence, nearest first:
+(spec-01 §17). It is decided from evidence, and from nothing else. The evidence,
+nearest first:
 
 | Evidence | What it is | Example |
 | --- | --- | --- |
+| A person's word | what somebody in the household said this file is | a picture beside a book, said to be its cover |
 | The container's own tags | the holding speaking about itself | a genre of Audiobook; an album and a track number, which say the file is a track of a release |
 | A document beside it | a record somebody kept about it | an `.nfo` whose root element says what it describes; a match file that names the files it is about by path |
 | The inbox path, or the path in a library root | where the household, or a tool maintaining the root, filed it | a segment matched whole and case-folded against the registry |
@@ -766,6 +802,22 @@ determination — leaving nothing, not the catalog, not a surface, not a member
 looking at it, able to tell the two apart. A file nothing decides is not taken
 (§4.3) or placed (§4.8); it stays where it was found until something says what
 it is.
+
+**A person says what an undecided file is**, one file or thousands at once. The registry
+names, for each broad class, the kinds that can be said of it: a picture can be a cover,
+a photograph, a scan or a document, and no person can say it is an audiobook. What they
+said is recorded on the acquisition with who said it and when, answers the finding in
+their name, and is read before any other evidence whenever the file is looked at again:
+when its directory changes, when its documents are read again, when it is moved, when
+its bytes are replaced (§4.9) and when everything is placed again from nothing. Placement
+then places the file as it places any other.
+
+Saying a kind of many files is work like any stage's: what is done and what is left is
+recorded per file, so an interruption loses nothing and repeats nothing. It proceeds in
+rounds with a budget, between which files that have just arrived are adopted, identified
+and placed. Each file ends added, or refused with a reason and its finding still open.
+A file is being said to be one thing at a time. A person may stop the rest; what was
+added stays, and the files not reached stay undecided.
 
 A member's correction outranks whatever evidence decided (§6.2). Normalization's
 standard format is looked up by the broad class, which the bytes decide and which
@@ -1022,6 +1074,47 @@ and carry a part sequence (spec-01 §12.1), not tracks of a release: nothing was
 released as a track, and treating them as one would put a reading's arbitrary
 file split into the catalog as though it were arrangement.
 
+Which reading a file is part of is decided by the first of these that applies:
+
+1. Where the file carries a book title, the reading is the one of that title,
+   compared trimmed and without case, wherever its files lie.
+2. Where it carries none and lies in a folder in which a file without a book title has
+   part number 0 or 1, the folder is the reading, and names it. The root and the
+   folder's whole path say which folder, so two folders of one name are two readings,
+   and the inbox is a place of its own. Files in the folder that carry a book title are
+   not part of it. A folder that is a reading already stays one whatever becomes of its
+   first part, and a file that arrives there without a book title is part of it
+   whatever its number.
+3. Where the folder is not a reading by that rule, each file in it without a book title
+   is a reading of its own, named by its title tag or its file name. The parts of a
+   reading are numbered from its first. Names without numbers say no order, and numbers
+   that begin elsewhere are as likely a shelf's, each on a whole reading. A reading
+   wrongly split is corrected by joining it, whereas readings wrongly merged must first
+   be noticed. A folder that holds only later parts of a reading therefore gives a
+   reading for each file.
+4. Where it lies directly in a root or the inbox, which hold files with nothing in
+   common, the reading is the one of its title tag or file name.
+
+A part number is the file's sequence tag, or else the number in its name: the one the
+name begins with, or else the last one in it. A run of more than six digits is no part
+number.
+
+A file that carries a book title takes its sequence tag as its part sequence. In a folder
+that is the reading, a part takes its part number, and the files without one follow the
+numbered ones in the order of their names. Where two files of the folder have the same
+number, as where each disc is numbered from one, the numbers do not say the order, and
+every part takes its place in the order of the names. Names are ordered with the numbers
+in them compared as numbers, so part 2 comes before part 10. A part whose place is
+held by another that still has its file follows the last part. No part displaces
+another, since the two would otherwise be one part and one of them never heard.
+
+A folder for each disc is a reading for each folder. No registry says which folder names
+are a disc's.
+
+A reading a folder names stays that reading when its folder is moved: a file that
+arrives where its parts now lie is part of it, and a file that arrives in the folder they
+left is not. The same holds of a file that is a reading of its own.
+
 **Podcast episode.** A podcast is a serial work (spec-01 §5.4) and each episode
 is a work of its own, connected to it by LRM-R21 and positioned at manifestation
 level — the television shape of Annex A §A.3, for the same reason. Placement
@@ -1198,6 +1291,13 @@ again, only when:
 A retry that eventually succeeds leaves the record of its failed attempts in
 place.
 
+**A person can set a finding aside, accepting what it concerns as it is.** Who did
+so and when is recorded. Setting aside is not clearing: the failure stays recorded,
+so the item does not become due, and no pass records the finding a second time. A
+person can reopen it, which is recorded in the same way. Asking for a group of
+findings to be tried again leaves out those set aside, and a finding recorded later
+for the same cause is open.
+
 **One file does not hold up the rest.** Where placing a file raises an error, the pass
 places every other file that is due and then fails with that error.
 
@@ -1259,8 +1359,8 @@ finding of another kind: the file is not what it says it is.
     master.
 11. Placement writes a holding's work, expression, manifestation, digital item
     and asset in one transaction, and no asset exists without its digital item.
-12. Names and categories placement writes carry automatic provenance; a member's
-    correction outranks them and survives placement running again.
+12. Names and categories placement writes from evidence carry automatic provenance; a
+    member's correction outranks them and survives placement running again.
 13. Two tracks of one release are placed as track manifestations positioned
     within a medium, which is positioned within the release; the aggregation
     carries no arrangement. Each value of a track's artist tag is a credit on
@@ -1405,6 +1505,25 @@ finding of another kind: the file is not what it says it is.
 60. A document is never a video, whatever pictures it holds.
 61. A file whose placing raises an error is not placed, every other file due in the same
     pass is, and the pass fails with that error.
+62. A finding set aside carries who set it aside and when, and is not cleared.
+    Setting it aside makes nothing due, and neither does reopening it.
+63. A file a person said is of a kind is placed as that kind with local provenance, its
+    finding is answered in their name, and it is still that kind after the library is
+    walked again, a file arrives beside it, its documents are read again, it is moved, or
+    its bytes are replaced by others of a class the kind can be said of.
+64. A picture a person said is a cover describes every holding without a cover that was
+    placed from a file it is named after, whichever is placed first, and no other. Named
+    after no file there, it describes the one release its directory produced. Where there
+    is no such holding, it is refused and its finding stays open.
+65. Saying a kind of many files is resumed after an interruption where it stopped; each
+    file ends added or refused with a reason; starting it again while it runs starts
+    nothing; stopping it leaves what was added added and the rest undecided.
+66. Audiobook files without a book title in one folder are one reading named by the
+    folder where one of them has part number 0 or 1, whichever is placed first, and a
+    reading each where none has. Two folders of one name are two readings. The parts are
+    in order of their numbers, or of their names where the numbers do not say, and every
+    part is played. A folder that is a reading is still that reading when it is moved and
+    when its first part is gone.
 
 ---
 

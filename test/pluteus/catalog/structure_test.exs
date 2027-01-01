@@ -149,6 +149,48 @@ defmodule Pluteus.Catalog.StructureTest do
       assert first == context.freddie.id
     end
 
+    test "§14.3 a part in the recycle bin is not listed, and another takes its position",
+         context do
+      {:ok, _} = Lifecycle.recycle(context.freddie.id, context.actor.id)
+      blue_in_green = manifestation!("Blue in Green")
+      so_what = context.so_what.id
+      taking = blue_in_green.id
+
+      assert [%{part_id: ^so_what}] = Catalog.parts_of(context.medium.id)
+
+      {:ok, _} = Catalog.add_manifestation_part(context.medium.id, taking, 2)
+      Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
+
+      assert [%{part_id: ^so_what, position: 1}, %{part_id: ^taking, position: 2}] =
+               Catalog.parts_of(context.medium.id)
+    end
+
+    test "§14.3 a part restored to a position another holds is refused at commit", context do
+      {:ok, recycling} = Lifecycle.recycle(context.freddie.id, context.actor.id)
+      blue_in_green = manifestation!("Blue in Green")
+      {:ok, _} = Catalog.add_manifestation_part(context.medium.id, blue_in_green.id, 2)
+
+      assert_raise Postgrex.Error, ~r/one_part_per_position/, fn ->
+        Repo.transaction(fn ->
+          Repo.delete!(recycling)
+          Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
+        end)
+      end
+    end
+
+    test "a part moved to a position another holds is refused at commit", context do
+      assert_raise Postgrex.Error, ~r/one_part_per_position/, fn ->
+        Repo.transaction(fn ->
+          Repo.update_all(
+            from(p in ManifestationPart, where: p.part_id == ^context.freddie.id),
+            set: [position: 1]
+          )
+
+          Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
+        end)
+      end
+    end
+
     test "a manifestation is not its own part", context do
       assert {:error, changeset} =
                Catalog.add_manifestation_part(context.medium.id, context.medium.id, 3)

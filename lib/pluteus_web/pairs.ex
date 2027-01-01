@@ -80,7 +80,9 @@ defmodule PluteusWeb.Pairs do
 
   defp holdings_cards(candidates, profile) do
     found = found(candidates, profile)
-    Enum.map(candidates, &holdings_card(&1, found))
+
+    for candidate <- candidates,
+        do: candidate |> holdings_card(found) |> Map.put(:profile, profile)
   end
 
   defp holdings_card(candidate, found) do
@@ -119,10 +121,42 @@ defmodule PluteusWeb.Pairs do
         {:ok, plan} ->
           %{level: level, label: label, said: described(level, plan, kept, other, card.words)}
 
+        {:error, {kind, _standing} = reason} when kind in [:position_taken, :follows] ->
+          %{level: level, label: label, refused: standing(reason, card.profile)}
+
         {:error, reason} ->
           %{level: level, label: label, refused: refused(reason, kept, other, card.words)}
       end
     end
+  end
+
+  @doc "What keeps a decision as it is: what holds a position it cleared, or the pair it follows."
+  @spec standing({:position_taken, Ecto.UUID.t()} | {:follows, [Ecto.UUID.t()]}, Profile.t()) ::
+          String.t()
+  def standing({:position_taken, holder}, profile) do
+    [name] = names_as_works([holder], profile)
+    "Position held by #{name}"
+  end
+
+  def standing({:follows, [first | others]}, profile) do
+    [kept, joined] = Candidate |> Repo.get!(first) |> made_one() |> names_as_works(profile)
+    followed = "Follows #{kept} and #{joined}"
+
+    if others == [], do: followed, else: "#{followed} · #{length(others)} more"
+  end
+
+  defp made_one(%Candidate{decision: :same_manifestation, moved: moved}),
+    do: [moved["kept"], moved["manifestation"]]
+
+  defp made_one(%Candidate{decision: :same_expression, moved: moved}),
+    do: [moved["kept"], moved["from_work"]]
+
+  defp names_as_works(res_ids, profile) do
+    works = Catalog.works_of_many(res_ids)
+    named = Enum.map(res_ids, &Map.get(works, &1, &1))
+    names = named |> Enum.uniq() |> names(profile)
+
+    for id <- named, do: names |> Map.fetch!(id) |> isolated()
   end
 
   @doc "The noun a level makes the two one of."

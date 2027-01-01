@@ -9,7 +9,9 @@ defmodule PluteusWeb.FindingsEquationTest do
   alias Pluteus.Catalog
   alias Pluteus.Catalog.DigitalItem
   alias Pluteus.Corpus
+  alias Pluteus.Dedup
   alias Pluteus.Dedup.Candidate
+  alias Pluteus.HeldTwiceFixtures
   alias Pluteus.Ingest
   alias Pluteus.Lifecycle
   alias Pluteus.Matching.Music
@@ -157,5 +159,103 @@ defmodule PluteusWeb.FindingsEquationTest do
     assert Repo.get!(Candidate, pair).decision == :distinct
     assert Repo.get!(Ingest.Finding, report.id).cleared_at
     assert html =~ "· not the same"
+  end
+
+  describe "spec-03 §8.3 an equation that cannot be undone as it stands" do
+    test "whose half left a position another track has since taken, says what holds it",
+         %{conn: conn} do
+      pair = equated!().detail["candidate"]
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      {:ok, elsewhere, _html} = live(conn, ~p"/findings")
+
+      elsewhere |> element("#not-right-#{pair}") |> render_click()
+      left = Repo.get!(Candidate, pair).left_id
+      chosen = %{"pair" => pair, "level" => "same_manifestation", "kept" => left}
+      elsewhere |> element("#deciding-#{pair}") |> render_submit(chosen)
+
+      %{decision: :same_manifestation, moved: %{"manifestation" => recycled}} =
+        decided = Repo.get!(Candidate, pair)
+
+      [%{whole_id: disc, position: position}] = Catalog.wholes_of(recycled)
+      {:ok, member} = Principals.create_principal(%{role: "member"})
+
+      {:ok, _} =
+        Pluteus.Actor.as(member.id, fn ->
+          {:ok, %{manifestation: wren}} = Catalog.create_work("The Wren")
+          Catalog.add_manifestation_part(disc, wren.id, position)
+        end)
+
+      live |> element("#not-right-#{pair}") |> render_click()
+
+      assert has_element?(
+               live,
+               "#level-#{pair}-same_expression-said",
+               "Position held by #{isolated("The Wren")}"
+             )
+
+      assert has_element?(live, "#level-#{pair}-same_expression[disabled]")
+      assert has_element?(live, "#decide-#{pair}[disabled]")
+      undone!(live, pair)
+
+      assert has_element?(live, "#flash-error", "Position held by #{isolated("The Wren")}")
+      assert has_element?(live, "#deciding-#{pair}")
+      assert Repo.get!(Candidate, pair) == decided
+    end
+
+    test "that other decisions made one, says the pair it follows", %{conn: conn} do
+      report = equated!()
+      {:ok, member} = Principals.create_principal(%{role: "member"})
+
+      [one, two, three] =
+        Pluteus.Actor.as(member.id, fn ->
+          for name <- ["Lantern Bay", "The Wren", "Harbour"],
+              do: HeldTwiceFixtures.held!(name, "film", "films/#{name}.mkv", bytes: "one film")
+        end)
+
+      following =
+        Pluteus.Actor.as(member.id, fn ->
+          3 = Dedup.detect()
+          same!(one, two, member)
+          same!(one, three, member)
+          same!(two, three, member)
+        end)
+
+      assert %{"follows" => [first, _second]} = following.moved
+      %{left_id: left, right_id: right} = Repo.get!(Candidate, first)
+      joined = if two.holding in [left, right], do: "The Wren", else: "Harbour"
+
+      report
+      |> Ecto.Changeset.change(detail: %{"candidate" => following.id})
+      |> Repo.update!()
+
+      {:ok, live, _html} = live(conn, ~p"/findings")
+      live |> element("#not-right-#{following.id}") |> render_click()
+      undone!(live, following.id)
+
+      assert has_element?(
+               live,
+               "#flash-error",
+               "Follows #{isolated("Lantern Bay")} and #{isolated(joined)} · 1 more"
+             )
+
+      assert has_element?(live, "#deciding-#{following.id}")
+      assert Repo.get!(Candidate, following.id).moved == following.moved
+    end
+
+    defp undone!(live, pair) do
+      chosen = %{"pair" => pair, "level" => "distinct"}
+      live |> element("#deciding-#{pair}") |> render_change(chosen)
+      live |> element("#deciding-#{pair}") |> render_submit(chosen)
+    end
+
+    defp same!(kept, other, member) do
+      [left, right] = Enum.sort([kept.holding, other.holding])
+      pair = Repo.get_by!(Candidate, left_id: left, right_id: right)
+
+      {:ok, decided} =
+        Dedup.decide(pair.id, :same_manifestation, member.id, kept: kept.holding, follow: true)
+
+      decided
+    end
   end
 end

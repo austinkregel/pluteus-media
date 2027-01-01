@@ -509,6 +509,29 @@ defmodule Pluteus.Library.AdoptTest do
       assert input.source_id == item
     end
 
+    test "a file replaced or removed before it was placed is not placed, and the one in its place is",
+         %{music: music} do
+      replaced = "An Artist/An Album/01.flac"
+      removed = "An Artist/An Album/02.flac"
+      path = filed!(music, replaced, media!(:flac, tags: track_tags(1)))
+      filed!(music, removed, media!(:flac, tags: track_tags(2), frequency: 660))
+      adopt_settled!()
+
+      [old, gone] = Repo.all(from a in Acquisition, order_by: a.inbox_path)
+      assert old.state == :identified
+
+      filed!(music, replaced, media!(:flac, tags: track_tags(1), frequency: 880))
+      File.touch!(path, old.mtime + 100)
+      File.rm!(Path.join(music.path, removed))
+      pass_at!(@settle * 2)
+      pass_at!(@settle * 3)
+
+      assert [{new_id, :placed}] = Place.place_due(inbox!())
+      assert Repo.get!(Acquisition, new_id).inbox_path == replaced
+      refute new_id == old.id
+      assert [nil, nil] = for(a <- [old, gone], do: Repo.reload!(a).digital_item_id)
+    end
+
     test "a track at the position of one that still has its file is a finding", %{music: music} do
       {_old, item} = placed_track!(music, "An Artist/An Album/01.flac", 1)
 
