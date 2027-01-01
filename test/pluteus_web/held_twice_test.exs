@@ -89,7 +89,7 @@ defmodule PluteusWeb.HeldTwiceTest do
 
       rows = for n <- 1..2, do: for(s <- ~w(a b c), do: copy(s, nil, "Take #{n}", "film"))
 
-      assert ["inbox/drop", "films", "No folder"] = labels(place(sides, rows))
+      assert ["Inbox/drop", "films", "No folder"] = labels(place(sides, rows))
     end
   end
 
@@ -244,7 +244,7 @@ defmodule PluteusWeb.HeldTwiceTest do
       copy = copy("a", 1, "Harbour", "television_episode", directory: "Tides")
 
       assert HeldTwice.path(copy) == "music/Tides/Harbour.bin"
-      assert HeldTwice.path(%{copy | root: nil}) == "inbox/Tides/Harbour.bin"
+      assert HeldTwice.path(%{copy | root: nil}) == "Inbox/Tides/Harbour.bin"
       assert HeldTwice.path(%{copy | directory: "."}) == "music/Harbour.bin"
       assert HeldTwice.path(%{copy | file: nil}) == nil
     end
