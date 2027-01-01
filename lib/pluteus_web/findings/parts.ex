@@ -79,33 +79,6 @@ defmodule PluteusWeb.Findings.Parts do
     """
   end
 
-  attr :decided, :map, required: true
-
-  def decided(assigns) do
-    ~H"""
-    <div
-      id="findings-decided"
-      class={[
-        "flex flex-wrap items-center gap-3 rounded-md px-4 py-2",
-        "bg-surface-subtle border-[length:var(--sys-border-width-hairline)] border-border-subtle"
-      ]}
-    >
-      <.icon name="hero-check-circle-mini" class="shrink-0 text-on-surface-muted" />
-      <p class="min-w-0 grow basis-40 wrap-anywhere text-body-sm text-on-surface-strong">
-        {@decided.said}
-      </p>
-      <.button
-        :if={@decided.at}
-        id="findings-decided-open"
-        navigate={@decided.at}
-        class="shrink-0"
-      >
-        {@decided.opened}
-      </.button>
-    </div>
-    """
-  end
-
   attr :part, :integer, required: true
   attr :whole, :integer, required: true
 
