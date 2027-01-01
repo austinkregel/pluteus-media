@@ -374,7 +374,8 @@ carrying exactly the same name, are one agent, and detection decides the pair
 
 A candidate is raised by one of §8.2's signals, by matching ([spec-05] §8.5), or
 by a member, who MAY propose a pair no signal found — two scans of one letter
-differ in every byte.
+differ in every byte. An identical digest or a shared identifier raises nothing
+about a half in the recycle bin or purged.
 
 A decision names the level at which the two are one:
 
@@ -422,6 +423,28 @@ before the new decision is carried out. A pair already decided is not decided a
 second time any other way. A pair matching proposed at a level of sameness MAY be
 decided at any level of sameness, or *distinct*: a person who knows matching's
 "same recording" is wrong may know the two are the same song.
+
+Undecided pairs of identical bytes MAY be decided together. Holdings of one
+digest are one set of copies, however many pairs they make, and the sets whose
+copies lie in the same wholes — a season of a series, a release — or else in the
+same folders are one place, decided all at once or in part. Each pair is recorded
+as a decision of its own, and either all of them are carried out or none. Where a
+set was decided in part, or gained a copy, after the person read it, the decision
+is refused and names the set.
+
+Keeping one side of a place decides each set *same manifestation*: every file
+stays a digital item, and what the other copies were catalogued as is recycled.
+It is not *same holding*, since each file adopted as it is holds the Normalized
+role itself, and a digital item has one normalized master for each of its parts.
+A set holding a companion (spec-04 §4.6) is decided *same expression*, so each
+copy goes on describing what it describes.
+
+Deciding some pairs of a set of three or more copies makes the rest one. Each of
+those is recorded at the same level as following the decisions that made it one,
+and moves nothing. It is not changed by itself, and changing a decision it
+follows opens it again. A copy decided *distinct* from one already joined is not
+joined by way of another, and its undecided pairs with the joined copies are
+decided *distinct*.
 
 Children are every res one level below, so a manifestation's are its digital
 items and its items alike. Moving one kind and not the other would leave the res
