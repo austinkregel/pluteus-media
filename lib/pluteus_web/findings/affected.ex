@@ -44,7 +44,7 @@ defmodule PluteusWeb.Findings.Affected do
   @doc "What is affected, in words alone."
   @spec said(Affects.affected(), holdings()) :: String.t()
   def said({:holding, work}, holdings), do: Map.fetch!(holdings, work).name
-  def said({:arrived, path}, _holdings), do: "inbox/#{path}"
+  def said({:arrived, path}, _holdings), do: "Inbox/#{path}"
   def said({:in_library, root, path}, _holdings), do: "#{root}/#{path}"
   def said({:bytes, location}, _holdings), do: "storage/#{location}"
   def said({:corpus, corpus}, _holdings), do: Matching.name!(corpus)
