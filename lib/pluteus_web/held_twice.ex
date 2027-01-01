@@ -94,7 +94,7 @@ defmodule PluteusWeb.HeldTwice do
   @doc "A folder as it is said: its library root, or the inbox, and where it is beneath."
   @spec folder(String.t() | nil, String.t() | nil) :: String.t()
   def folder(nil, nil), do: "No folder"
-  def folder(nil, directory), do: folder("inbox", directory)
+  def folder(nil, directory), do: folder("Inbox", directory)
   def folder(root, directory) when directory in [nil, "."], do: root
   def folder(root, directory), do: "#{root}/#{directory}"
 
