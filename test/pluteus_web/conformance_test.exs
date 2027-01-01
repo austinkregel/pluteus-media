@@ -126,4 +126,26 @@ defmodule PluteusWeb.ConformanceTest do
       assert get(conn, "/expressions/#{expression.id}").status == 200
     end
   end
+
+  describe "spec-01 §15.44 A part in the recycle bin leaves its position to another" do
+    test "restoring it over the part there is refused, and the answer names that part", %{
+      conn: conn,
+      principal: principal,
+      viewer: viewer
+    } do
+      {:ok, %{manifestation: series}} = Catalog.create_work("Pinwheel")
+      {:ok, %{work: episode, manifestation: first}} = Catalog.create_work("Pilot")
+      {:ok, %{manifestation: second}} = Catalog.create_work("Pilot, again")
+      {:ok, _} = Catalog.add_manifestation_part(series.id, first.id, 1001)
+      {:ok, recycling} = Lifecycle.recycle(episode.id, principal.id)
+      {:ok, _} = Catalog.add_manifestation_part(series.id, second.id, 1001)
+
+      answer = post(conn, "/recyclings/#{recycling.id}/restoration")
+
+      assert answer.status == 422
+      assert answer.resp_body =~ "position_taken"
+      assert answer.resp_body =~ second.id
+      assert get(viewer(viewer), "/works/#{episode.id}").status == 410
+    end
+  end
 end
