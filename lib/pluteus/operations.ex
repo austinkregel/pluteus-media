@@ -206,6 +206,9 @@ defmodule Pluteus.Operations do
   defp run(%Oban.Job{state: "cancelled", errors: []} = job),
     do: run(job, :cancelled, job.cancelled_at, nil)
 
+  defp run(%Oban.Job{state: "discarded", errors: []} = job),
+    do: run(job, :failed, job.discarded_at, nil)
+
   defp run(%Oban.Job{errors: []}), do: nil
 
   defp run(%Oban.Job{errors: errors} = job) do
