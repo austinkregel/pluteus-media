@@ -14,10 +14,10 @@ defmodule PluteusWeb.FindingsLive do
   alias PluteusWeb.Findings.Groups
   alias PluteusWeb.Findings.Listing
   alias PluteusWeb.Findings.Overview
-  alias PluteusWeb.Findings.Parts
   alias PluteusWeb.Findings.Reread
   alias PluteusWeb.Findings.Runs
   alias PluteusWeb.Interface
+  alias PluteusWeb.OneByOne
   alias PluteusWeb.Pairs
   alias PluteusWeb.Performance.Figures
 
@@ -136,7 +136,7 @@ defmodule PluteusWeb.FindingsLive do
      socket
      |> assign(:asking, nil)
      |> observed()
-     |> put_flash(:error, "Checks not queued · #{Acts.failure(reason)}")}
+     |> put_flash(:error, "Not queued · #{Acts.failure(reason)}")}
   end
 
   defp asked_to_check(%{assigns: %{asking: nil}} = socket, asking, ids, again) do
@@ -159,8 +159,8 @@ defmodule PluteusWeb.FindingsLive do
     socket = socket |> observed() |> listed()
 
     case outcome do
-      {:ok, said} ->
-        assign(socket, decided: %{said: said, at: nil, opened: nil}, announcement: said)
+      {:ok, notice} ->
+        assign(socket, decided: notice, announcement: notice.said)
 
       {:error, said} ->
         socket |> assign(:decided, nil) |> put_flash(:error, said)
@@ -268,7 +268,7 @@ defmodule PluteusWeb.FindingsLive do
           checks={@checks}
           find={@find}
         />
-        <Parts.decided :if={@decided} decided={@decided} />
+        <OneByOne.done notice={@decided} />
         <Overview.results :if={@find != ""} listed={@listed} find={@find} />
         <%= if @find == "" do %>
           <%= if @live_action == :index do %>
