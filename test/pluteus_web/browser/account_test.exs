@@ -41,6 +41,7 @@ defmodule PluteusWeb.Browser.AccountTest do
     Browser.await(browser, "return document.activeElement.id === 'app-password'")
     refute Browser.showing?(browser, "#app-password-form")
 
+    await_live_view_focusing_twice(browser)
     Browser.press(browser, "#app-password-done")
 
     Browser.await(browser, """
@@ -74,5 +75,13 @@ defmodule PluteusWeb.Browser.AccountTest do
            const page = document.documentElement;
            return page.scrollWidth <= page.clientWidth;
            """)
+  end
+
+  defp await_live_view_focusing_twice(browser) do
+    true =
+      Browser.evaluate(browser, """
+      return new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
+      """)
   end
 end
