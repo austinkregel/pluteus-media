@@ -106,22 +106,17 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "spec-07 §3.1 1. The native API refuses an app password" do
-    test "one without a session reaches nothing", context do
+  describe "spec-07 §3.5 The native API reads no app password from a query string" do
+    test "however the OpenSubsonic surface would take it", context do
       %{conn: conn, password: password} = context
 
-      assert conn |> get("/devices", %{"apiKey" => password}) |> response(401)
+      for path <- ["/works", "/devices"] do
+        assert conn |> get(path, %{"apiKey" => password}) |> response(401)
 
-      assert conn
-             |> get("/devices", %{"u" => context.ada.username, "p" => password})
-             |> response(401)
-    end
-
-    test "in a header or not", %{conn: conn, password: password} do
-      assert conn
-             |> put_req_header("x-api-key", password)
-             |> get("/works")
-             |> response(401)
+        assert conn
+               |> get(path, %{"u" => context.ada.username, "p" => password})
+               |> response(401)
+      end
     end
   end
 
@@ -375,7 +370,7 @@ defmodule PluteusWeb.AppPasswordsTest do
     end
   end
 
-  describe "spec-06 17. An app password identifies its principal only on the exempt surface, and not once its device is revoked" do
+  describe "spec-06 17. An app password identifies its principal only on the exempt requests, and not once its device is revoked" do
     test "both conditions together, so neither carries the rule alone", context do
       %{conn: conn, password: password, device_id: id, ada: ada} = context
 

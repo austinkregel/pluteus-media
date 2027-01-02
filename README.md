@@ -114,6 +114,25 @@ Development is reached at `http://localhost:4100` and no other address.
 The first Administrator is whoever signs in and gives `/onboarding` the one-time
 secret the app logs at start.
 
+### Connecting other programs
+
+A program signs in with an app password, made under Account. Each allows one or more of:
+
+| Account | Name | |
+|---|---|---|
+| Read the library | `read_catalog` | names, credits, pictures, text, findings and changes |
+| Play and download | `stream` | the files |
+| Plays, stars and playlists | `own_consumption` | that person's own |
+
+Music apps use the address and username shown there, and need all three. Other programs
+read JSON from the native API with the app password in a header:
+
+    curl -H "Authorization: Bearer <app password>" "https://pluteus.example.org/works?limit=10"
+
+It opens reading and nothing else; every write needs a signed-in browser.
+[Spec-07](docs/spec-07-wire-protocol.md) §3.5 lists the requests it opens, and §4 what
+they answer. Revoking it under Account refuses its next request.
+
 ### Settings
 
 Administrators open `/settings` from the identity menu:

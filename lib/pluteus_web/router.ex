@@ -33,7 +33,7 @@ defmodule PluteusWeb.Router do
     plug :accepts, ["json", "html"]
     plug PluteusWeb.Negotiate
     plug :fetch_session
-    plug PluteusWeb.Authenticate
+    plug PluteusWeb.AuthenticateClient
     plug :protect_from_forgery
     plug PluteusWeb.Surface
   end
@@ -57,7 +57,7 @@ defmodule PluteusWeb.Router do
     plug :accepts, ["json", "html"]
     plug PluteusWeb.Negotiate
     plug :fetch_session
-    plug PluteusWeb.Authenticate
+    plug PluteusWeb.AuthenticateClient
     plug PluteusWeb.Surface
     plug PluteusWeb.Representation
 

@@ -63,6 +63,63 @@ defmodule PluteusWeb.AccountLiveTest do
     end
   end
 
+  describe "spec-07 §3.4 What an app password grants is chosen here, and shown" do
+    test "everything, where nothing is unchecked", %{conn: conn, ada: ada} do
+      {:ok, live, _html} = live(conn, ~p"/account")
+      live |> form("#app-password-form", app: %{name: "Feishin"}) |> render_submit()
+
+      assert [%{granted: granted}] = Principals.app_passwords_of(ada.id)
+      assert granted == [:read_catalog, :stream, :own_consumption]
+    end
+
+    test "only what is checked, which its row says", %{conn: conn, ada: ada} do
+      {:ok, live, _html} = live(conn, ~p"/account")
+
+      live
+      |> form("#app-password-form",
+        app: %{name: "Hub", stream: "false", own_consumption: "false"}
+      )
+      |> render_submit()
+
+      assert [%{granted: [:read_catalog], device_id: id}] = Principals.app_passwords_of(ada.id)
+
+      allowed = live |> element("#app-password-allows-#{id}") |> render()
+      assert allowed =~ "Read the library"
+      refute allowed =~ "Play and download"
+      refute allowed =~ "Plays, stars and playlists"
+    end
+
+    test "and something has to be", %{conn: conn, ada: ada} do
+      {:ok, live, _html} = live(conn, ~p"/account")
+
+      refute has_element?(live, "#app-allows[aria-describedby]")
+      assert has_element?(live, "#app-allows-refused[role=status]")
+
+      refused = submit_with_nothing_allowed(live, "Hub")
+
+      assert refused =~ ~s(value="Hub")
+      assert has_element?(live, "#app-allows[aria-describedby=app-allows-refused]")
+      assert has_element?(live, "#app-allows-refused", "Needs at least one")
+      assert Principals.app_passwords_of(ada.id) == []
+    end
+
+    test "which is said beside a missing name", %{conn: conn, ada: ada} do
+      {:ok, live, _html} = live(conn, ~p"/account")
+
+      assert submit_with_nothing_allowed(live, "") =~ "Needs a name"
+      assert has_element?(live, "#app-allows-refused", "Needs at least one")
+      assert Principals.app_passwords_of(ada.id) == []
+    end
+
+    defp submit_with_nothing_allowed(live, name) do
+      live
+      |> form("#app-password-form",
+        app: %{name: name, read_catalog: "false", stream: "false", own_consumption: "false"}
+      )
+      |> render_submit()
+    end
+  end
+
   describe "spec-07 §3.2 An app password is revoked here" do
     test "once the person has said so twice", %{conn: conn, ada: ada} do
       %{device: device, password: password} = PrincipalFixtures.an_app_password(ada.id, "Phone")

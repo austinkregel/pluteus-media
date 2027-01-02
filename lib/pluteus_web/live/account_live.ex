@@ -52,15 +52,19 @@ defmodule PluteusWeb.AccountLive do
 
   def handle_event("create", %{"app" => %{"name" => name} = params}, socket) do
     principal = socket.assigns.principal
-    granted = Authorization.grantable_to(principal)
+    chosen = for operation <- offered(principal), params[operation] == "true", do: operation
 
-    if String.trim(name) == "" do
-      form = to_form(params, as: :app, errors: [name: {"Needs a name", []}])
-      {:noreply, assign(socket, :app_form, form)}
-    else
-      {:ok, created} = Principals.create_app_password(principal.id, String.trim(name), granted)
+    named = String.trim(name)
 
-      {:noreply, socket |> assign(:created, created) |> asking_for_a_name() |> listing()}
+    case unnamed(named) ++ unchosen(chosen) do
+      [] ->
+        {:ok, granted} = Authorization.grant(principal, chosen)
+        {:ok, created} = Principals.create_app_password(principal.id, named, granted)
+
+        {:noreply, socket |> assign(:created, created) |> asking_for_a_name() |> listing()}
+
+      errors ->
+        {:noreply, assign(socket, :app_form, to_form(params, as: :app, errors: errors))}
     end
   end
 
@@ -90,8 +94,24 @@ defmodule PluteusWeb.AccountLive do
     )
   end
 
-  defp asking_for_a_name(socket),
-    do: assign(socket, :app_form, to_form(%{"name" => ""}, as: :app))
+  defp asking_for_a_name(%{assigns: %{principal: principal}} = socket) do
+    everything = Map.new(offered(principal), &{&1, "true"})
+
+    assign(socket, :app_form, to_form(Map.put(everything, "name", ""), as: :app))
+  end
+
+  defp unnamed(""), do: [name: {"Needs a name", []}]
+  defp unnamed(_named), do: []
+
+  defp unchosen([]), do: [allows: {"Needs at least one", []}]
+  defp unchosen(_chosen), do: []
+
+  defp offered(principal),
+    do: principal |> Authorization.grantable_to() |> Enum.map(&Atom.to_string/1)
+
+  defp allowing(:read_catalog), do: "Read the library"
+  defp allowing(:stream), do: "Play and download"
+  defp allowing(:own_consumption), do: "Plays, stars and playlists"
 
   defp listing(socket) do
     assign(socket, :app_passwords, Principals.app_passwords_of(socket.assigns.principal.id))
@@ -246,6 +266,31 @@ defmodule PluteusWeb.AccountLive do
               dir="auto"
               phx-mounted={@closed && JS.focus()}
             />
+            <fieldset
+              id="app-allows"
+              aria-describedby={@app_form[:allows].errors != [] && "app-allows-refused"}
+            >
+              <legend class="text-body-sm text-on-surface-muted">Allows</legend>
+              <.input
+                :for={operation <- Authorization.grantable_to(@principal)}
+                field={@app_form[operation]}
+                id={"app-allows-#{operation}"}
+                type="checkbox"
+                label={allowing(operation)}
+              />
+              <div id="app-allows-refused" role="status">
+                <p
+                  :for={{said, _values} <- @app_form[:allows].errors}
+                  class="mb-4 flex items-center gap-2 text-body-sm text-on-surface-strong"
+                >
+                  <.icon
+                    name="hero-exclamation-circle-mini"
+                    class="shrink-0 text-status-error"
+                  />
+                  {said}
+                </p>
+              </div>
+            </fieldset>
             <.button id="app-password-create" type="submit">Create app password</.button>
           </.form>
 
@@ -265,6 +310,12 @@ defmodule PluteusWeb.AccountLive do
                 </p>
                 <p class="text-body-sm text-on-surface-muted">
                   Created {Calendar.strftime(held.bound_at, "%-d %B %Y")}
+                </p>
+                <p
+                  id={"app-password-allows-#{held.device_id}"}
+                  class="text-body-sm text-on-surface-muted"
+                >
+                  {Enum.map_join(held.granted, " · ", &allowing/1)}
                 </p>
               </div>
 

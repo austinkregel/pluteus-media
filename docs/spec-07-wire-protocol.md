@@ -2,7 +2,7 @@
 
 **Specification 07**
 **Status:** Draft
-**Version:** 0.4
+**Version:** 0.5
 **Depends on:** spec-01 (Catalog Data Model), spec-02 (Annotations and Derived
 Data), spec-03 (Assets, Storage and Preservation), spec-04 (Ingest and
 Normalization), spec-06 (Principals, Auth and Authorization), spec-08 (Playback
@@ -53,10 +53,10 @@ BCP 14 key words per spec-01 §2.
 
 ### 3.1 The session
 
-The native API, its WebSocket and every page admit a request only from a signed-in
-session. An app password (§3.2) is not accepted there. The pages a person signs in
-and out on, the surfaces §3.4 admits an app password on, and the paths a storage
-service speaks to (spec-11 §5) are the only routes answered without one.
+Every page, the WebSocket, and every native API request §3.5 does not open to an app
+password (§3.2) admit a request only from a signed-in session. The pages a person
+signs in and out on, the requests §3.4 admits an app password on, and the paths a
+storage service speaks to (spec-11 §5) are the only ones answered without one.
 
 A session starts when a browser returns from the provider with an identity that
 holds (spec-06 §3.2). It is a cookie, encrypted, kept from scripts, not sent with
@@ -79,10 +79,10 @@ asked for a page.
 
 ### 3.2 App passwords
 
-A music client on a phone cannot follow a browser through the identity
-provider's sign-in. It signs in with an app password: a credential a principal
-makes for one device while signed in, and which the device
-proves it holds on every request.
+A music client on a phone, and another program that reads the library for a person,
+cannot follow a browser through the identity provider's sign-in. Each signs in with
+an app password: a credential a principal makes for one device while signed in, and
+which the device proves it holds on every request.
 
 An app password is not the password a person signs in to the identity provider
 with, which the deployment never sees. The deployment generates each one, and a
@@ -106,11 +106,12 @@ password is that device's, and nothing it does is attributed to anyone else.
   principal's, which spec-06 §6.6 audits. Revoking one MUST erase both stored
   forms.
 - A revoked app password, or one whose principal is retired, MUST be refused.
-- It is accepted only on the surfaces §3.4 names. It is never accepted where a
-  session is expected, in a header or otherwise.
-- It MAY be presented in an `X-API-Key` header rather than in the query string,
-  and SHOULD be where a client can: §8 notes that query strings reach access
-  logs, and a header does not.
+- It is accepted only where §3.4 names. A page, the socket, and a native API request
+  §3.5 does not open never accept one, in a header or otherwise.
+- On the OpenSubsonic surface it MAY be presented in an `X-API-Key` header rather
+  than in the query string, and SHOULD be where a client can: §8 notes that query
+  strings reach access logs, and a header does not. On the native API it is
+  accepted in a header alone (§3.5).
 
 **A principal has a username, which a client sends beside an app password.** The
 deployment MUST give every principal the identity provider admits one, which is
@@ -122,8 +123,9 @@ The encryption key is the deployment's configuration. A deployment MUST NOT star
 without one, and one that has lost its key cannot open the app passwords it
 holds: each has to be made again.
 
-On the paths §3.4 accepts it on, an app password is the whole of a request's
-authentication, and a session there is not read.
+On the OpenSubsonic and projected surfaces an app password is the whole of a
+request's authentication, and a session there is not read. On the native API it is
+the whole of it wherever one is presented, and a session beside it is not read.
 
 ### 3.3 Attribution
 
@@ -135,15 +137,14 @@ accumulates history of its own (spec-06 §4).
 
 ### 3.4 Where an app password is accepted, and what it grants
 
-Three surfaces, and an app password is accepted on two of them:
-
 | Surface | Authentication |
 | --- | --- |
-| the native API and its socket (§4, §5) | a session (§3.1) |
+| every page, and the native API's socket (§5.2) | a session (§3.1) |
+| the native API (§4, §5.1) | a session, or an app password for the reads §3.5 names |
 | the OpenSubsonic surface (§6) | an app password |
 | the projected surface spec-10 §18 serves | an app password |
 
-The third exists because a television client cannot follow a browser through the
+The last exists because a television client cannot follow a browser through the
 provider's sign-in any more than a phone's music player can. Its enrolment is
 the OIDC device authorization grant [RFC8628], which spec-06 §4 recommends for
 an input-constrained client: the deployment asks the provider's
@@ -160,9 +161,21 @@ a provider's scopes carry.
 
 **An app password is made with a grant, and the grant may be narrower than its
 principal's role.** The grant is recorded with the credential (spec-06 §4.2) and
-is checked on every request. One made for a television grants reading the
-catalog, streaming, and writing its own principal's consumption; it MUST NOT
-grant administration, identity mapping, or the catalog writes of spec-10 §15.
+is checked on every request. It names one or more of three operations:
+
+| Operation | Covers |
+| --- | --- |
+| `read_catalog` | what the household holds and what is known of it: names, credits, pictures, text, findings and changes |
+| `stream` | the bytes of a holding |
+| `own_consumption` | reading and writing the principal's own plays, stars, ratings, playlists, queue and bookmarks |
+
+One made for a television grants all three. No grant names administration, identity
+mapping, or the catalog writes of spec-10 §15.
+
+The principal making an app password MUST be able to choose what it grants, and MUST
+be shown what each one it holds grants. One made with no choice stated grants all
+three. A grant naming nothing, or an operation that is not one of the three, is
+refused.
 
 The grant MUST NOT widen when the principal's role changes. An app password is a
 credential for a device, and a device that becomes administrative because the
@@ -172,6 +185,46 @@ person who enrolled it was promoted is a surprise in the wrong direction.
 §4.1), each separately revocable, so that a household television can switch
 viewer without re-enrolling. Revoking one leaves the others, and a request
 presenting one acts as that one's principal and no other.
+
+### 3.5 An app password on the native API
+
+An app password is presented in one of two headers:
+
+| Header | Value |
+| --- | --- |
+| `Authorization` | `Bearer` and the app password [RFC6750] |
+| `X-API-Key` | the app password |
+
+It MUST NOT be read from a query string or a body. An `Authorization` header of
+another scheme presents none. A request presenting two is refused as malformed.
+
+It opens the reads below, by `GET` or `HEAD`, to a credential granted the operation
+beside them:
+
+| Request | Operation |
+| --- | --- |
+| a collection, a res, its presentation assets and its image tiles | `read_catalog` |
+| `/changes`, `/platform-events`, `/findings`, `/findings/{id}`, `/findings/{id}/picture` | `read_catalog` |
+| `/assets/{id}/content` | `stream` |
+
+Every other request on the native API MUST be refused to one: every write, `/devices`,
+which makes and revokes credentials, and `/preferences`, which are the principal's
+presentation of the interface. **A route neither table row names is refused**, so that
+one added later is closed until it is classified.
+
+A request made with one acts as its principal and no other (§3.3): names resolve by
+that principal's preferences, whichever principals share the device. What it reads is
+the household's. **No read above carries what any principal has played, starred, rated,
+queued, bookmarked or listed**, the requesting principal's own included.
+
+A request that asks for the interface (§4.1) is a page's, and an app password
+presented with it is not read.
+
+An app password that is unknown or revoked, or whose principal is retired, is
+answered 401, and the three are not told apart. One that does not grant what was
+asked is answered 403 naming the operation, or naming none where no grant would open
+it. Every 401 on the native API carries a `WWW-Authenticate` header naming the
+`Bearer` scheme [RFC9110] §11.6.1.
 
 ---
 
@@ -340,6 +393,8 @@ because without them §4.1 and §6.1 have operations no request could perform:
   device and names it, or a `device_id`, which takes a further credential on a
   device that already exists. Both together are refused: the label is the device's,
   and a second principal enrolling does not rename the screen for the first.
+  Either takes an optional `granted`, the list of operations the app password
+  grants (§3.4).
 - `DELETE /devices/{id}` takes an optional `principal_id`, naming whose credential
   to revoke. Absent, it is the requesting principal's own. Another's is the
   Administrator power [spec-06] §6.1's row carries, and is refused to anyone else
@@ -371,6 +426,8 @@ Every error is problem details [RFC9457] with a type this system defines.
 | the res is purged | 410 | `purged` |
 | the request is malformed, or a selector invalid at the level (spec-01 §8.5) | 400 | `invalid-request` |
 | a constraint refuses the write | 422 | `constraint`, naming it |
+| no session, and no app password that signs in | 401 | `unauthenticated` |
+| an app password that does not open the request (§3.5) | 403 | `not-granted`, naming the operation where a grant would open it |
 | a consumption datum of another principal | 404 | `not-found` |
 
 The last row is deliberate. Answering 403 would confirm that another principal's
@@ -693,8 +750,8 @@ missing. The native API (§4.5) is where the difference is told.
 
 ## 7. Conformance
 
-1. Every route but §3.1's exceptions refuses a request without a session, and
-   refuses an app password. The socket refuses the same.
+1. Every request but §3.1's exceptions is refused without a session, whether or not
+   it presents an app password. The socket refuses the same.
 2. An app password is shown once, stored encrypted and at most as a digest
    besides, opens only for the credential it was sealed for, is bound to one
    device of one principal, and is refused once revoked or once its principal is
@@ -754,10 +811,9 @@ missing. The native API (§4.5) is where the difference is told.
     dimensions is refused, except that an OpenSubsonic `size` maps to the
     smallest profile at or above it; the response names the profile served, and
     an ungenerated artefact is not an error.
-26. An app password is refused on the native API and accepted on the OpenSubsonic
-    and projected surfaces; its grant is checked on every request, is refused
-    for administration and identity mapping, and does not widen when its
-    principal's role changes.
+26. An app password's grant is checked on every request, names no administration,
+    identity mapping or catalog write, and does not widen when its principal's role
+    changes. A grant naming nothing or an unknown operation is refused.
 27. One device holds app passwords for several principals, each separately
     revocable, and a request acts as the principal of the one it presented.
 28. A page at another origin reads the OpenSubsonic surface's answers and no
@@ -769,14 +825,27 @@ missing. The native API (§4.5) is where the difference is told.
     counts for itself is none.
 30. Every agent a song's credit names is browsable by identifier, whether or not
     an album is credited to it.
+31. On the native API an app password in either header opens exactly the reads §3.5
+    names, each to a credential granted its operation, and is refused for every
+    other route. In a query string it signs nobody in, and a session beside one in a
+    header is not read.
+32. Every native API route is either named by §3.5 or refused to an app password.
+33. On the native API an app password acts as its own principal alone. What a
+    principal consumes changes no answer one is given, and a request made with one
+    changes nothing of another principal's.
 
 ---
 
 ## 8. Security considerations
 
-An app password alone reaches the OpenSubsonic surface from anywhere the
-deployment is reached. What bounds it is that it is generated with §3.2's entropy,
-that it reaches no other surface, and that its principal revokes it.
+An app password alone reaches the OpenSubsonic surface, and the native API's reads,
+from anywhere the deployment is reached. What bounds it is that it is generated with
+§3.2's entropy, that it does no more than its grant says, and that its principal
+revokes it.
+
+One granted `read_catalog` reads everything the household holds and the text of it,
+and a program holding it can send that anywhere. Nothing here bounds what a program
+does with what it has read.
 
 A session lives in the browser and nowhere else, so a copy of its cookie signs in
 until its time is up or its principal is retired; signing out ends the browser's
@@ -798,8 +867,9 @@ Either alone yields none, so a copy of the database SHOULD NOT be kept beside th
 key.
 
 An app password grants what its recorded grant says and no more (§3.4). It does
-not grant administration, identity mapping, or anything on the native API, which a
-stolen phone's or television's therefore cannot reach.
+not grant administration, identity mapping, or any write to the catalog, which a
+stolen phone's or television's therefore cannot reach. It cannot make another
+credential, so revoking it ends everything it opened.
 
 One held in a television's device storage cannot be kept secret from whoever
 holds the television. Its damage is bounded by that grant and by revocation, and
@@ -820,11 +890,12 @@ consumption data, which travels only on a principal's own topic.
 - **[spec-08]** *Playback and Transcode Negotiation*, this system. §5 is the
   declaration `getTranscodeDecision` carries, §6 the path it answers, §10.3 why
   its parameters may not be reconstructed, and §13.1 the cut §6.7 serves.
-- **[RFC8628]** OAuth 2.0 Device Authorization Grant, by which §3.4's third
-  surface enrols.
+- **[RFC6750]** OAuth 2.0 Bearer Token Usage, §2.1 (the `Authorization` header).
+- **[RFC8628]** OAuth 2.0 Device Authorization Grant, by which the projected
+  surface of §3.4 enrols.
 - **[OPENSUBSONIC]** OpenSubsonic API, <https://opensubsonic.github.io/>: the
   `subsonic-response` fields, the endpoints of §6.3, and the extensions of §6.2.
-- **[RFC9110]** HTTP Semantics, §14 (range requests).
+- **[RFC9110]** HTTP Semantics, §11.6.1 (`WWW-Authenticate`) and §14 (range requests).
 - **[RFC9457]** Problem Details for HTTP APIs.
 - **[RFC2119]**, **[RFC8174]** as in spec-01 §18.1.
 

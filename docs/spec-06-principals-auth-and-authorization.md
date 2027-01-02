@@ -77,10 +77,10 @@ header can be set by anyone able to reach the deployment.
 A person is keyed on `sub`. The `email` claim names a new principal's username
 and nothing else; it MUST NOT be used to find an existing one.
 
-A signed-in browser holds a session (spec-07 §3.1). Two surfaces are exempt from
-it: those spec-07 §3.4 admits an app password on, which serve clients that cannot
-follow a browser through the provider's sign-in. There a request is identified by
-an app password (§4) instead.
+A signed-in browser holds a session (spec-07 §3.1). The requests spec-07 §3.4 admits
+an app password on are exempt from it, since they serve clients that cannot follow a
+browser through the provider's sign-in. There a request is identified by an app
+password (§4) instead.
 
 A storage service is not a principal. It is identified by a key of its own, at its
 own paths alone (spec-11 §4).
@@ -154,7 +154,7 @@ A client that cannot sign in through a browser, such as a music player on
 a phone, holds an app password (spec-07 §3.2). It is its device's credential: a
 principal makes it while signed in, which binds the device
 to that principal, and revoking the device revokes it. An app password
-identifies its principal only on the surfaces §3.2 exempts, and nowhere else.
+identifies its principal only on the requests §3.2 exempts, and nowhere else.
 
 **There is no shared or ambient session.** Every playback MUST be attributable
 to a principal. A device is not an identity and MUST NOT accumulate consumption
@@ -405,7 +405,7 @@ consumed.
 15. Every catalog write records the acting principal.
 16. An audit record readable by an Administrator carries no indication of what
     any principal consumed.
-17. An app password identifies its principal only on the surfaces §3.2 exempts
+17. An app password identifies its principal only on the requests §3.2 exempts
     from a session, and not once its device is revoked.
 18. A device holds credentials for several principals, each separately
     revocable; revoking one leaves the others usable and no credential is
@@ -459,8 +459,9 @@ household that wants this prevented needs a distinction §6.2 does not provide.
 ### 9.1 Normative
 
 - **[spec-01]** *Catalog Data Model*, this system.
-- **[spec-07]** *Wire Protocol*, this system. §3.4 names the two surfaces §3.2
-  exempts from a session and admits an app password on.
+- **[spec-07]** *Wire Protocol*, this system. §3.4 names the surfaces §3.2
+  exempts from a session and admits an app password on, and §3.5 which of the
+  native API's requests are among them.
 - **[spec-11]** *Storage Service*, this system. §4 is how one joins and is revoked.
 - **[OIDC-CORE]** OpenID Connect Core 1.0.
 - **[RFC7591]** Richer, J., et al., *OAuth 2.0 Dynamic Client Registration
