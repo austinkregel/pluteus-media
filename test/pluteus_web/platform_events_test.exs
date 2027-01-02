@@ -55,7 +55,10 @@ defmodule PluteusWeb.PlatformEventsTest do
       assert answer.(context.ada_subject) == answer.(context.bo_subject)
     end
 
-    test "an app password does not reach it", %{conn: conn, ada_subject: ada_subject} do
+    test "an app password in a query string does not reach it", %{
+      conn: conn,
+      ada_subject: ada_subject
+    } do
       %{"app_password" => password} =
         conn
         |> signed_in_as(ada_subject)
