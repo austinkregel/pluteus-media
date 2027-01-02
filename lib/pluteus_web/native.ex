@@ -26,6 +26,9 @@ defmodule PluteusWeb.Native do
     annotation: "annotations"
   }
 
+  @collections Map.values(@paths)
+  @household_lists ~w(changes platform-events findings)
+
   @default_limit 50
   @maximum_limit 500
 
@@ -53,6 +56,27 @@ defmodule PluteusWeb.Native do
   end
 
   def collection_at(_not_a_collection), do: nil
+
+  @doc "The operation an app password must grant to make a request, or nil where none opens it."
+  @spec opened_by(String.t(), [String.t()]) :: atom() | nil
+  def opened_by("GET", ["assets", _id, "content"]), do: :stream
+
+  def opened_by("GET", [path]) when path in @household_lists, do: :read_catalog
+  def opened_by("GET", ["findings", _id]), do: :read_catalog
+  def opened_by("GET", ["findings", _id, "picture"]), do: :read_catalog
+
+  def opened_by("GET", [collection | within]) when collection in @collections,
+    do: if(readable?(within), do: :read_catalog)
+
+  def opened_by(_method, _path), do: nil
+
+  defp readable?([]), do: true
+  defp readable?([_id]), do: true
+  defp readable?([_id, "presentation", _profile]), do: true
+  defp readable?([_id, "presentation", _profile, _page]), do: true
+  defp readable?([_id, "iiif", "info.json"]), do: true
+  defp readable?([_id, "iiif", _region, _size, _rotation, _quality]), do: true
+  defp readable?(_another_path), do: false
 
   @doc "The path segments the primary surfaces are addressed at, beneath a work."
   @spec surfaces() :: [String.t()]
