@@ -14,25 +14,45 @@ defmodule PluteusWeb.DeviceController do
     invalid(conn, "a device is named when it is first enrolled, not again")
   end
 
-  def create(conn, %{"device_id" => device_id}) when is_binary(device_id) do
+  def create(conn, %{"device_id" => device_id} = params) when is_binary(device_id) do
     principal = conn.assigns.principal
 
-    case Ecto.UUID.cast(device_id) do
-      {:ok, _} -> enrol_on(conn, principal, Repo.get(Device, device_id))
+    with {:ok, _uuid} <- Ecto.UUID.cast(device_id),
+         {:ok, granted} <- granted(principal, params) do
+      enrol_on(conn, principal, Repo.get(Device, device_id), granted)
+    else
       :error -> invalid(conn, "device_id is not an identifier")
+      {:error, detail} -> invalid(conn, detail)
     end
   end
 
-  def create(conn, %{"label" => label}) when is_binary(label) and label != "" do
+  def create(conn, %{"label" => label} = params) when is_binary(label) and label != "" do
     principal = conn.assigns.principal
 
-    {:ok, created} =
-      Principals.create_app_password(principal.id, label, Authorization.grantable_to(principal))
+    case granted(principal, params) do
+      {:ok, granted} ->
+        {:ok, created} = Principals.create_app_password(principal.id, label, granted)
+        created(conn, created)
 
-    created(conn, created)
+      {:error, detail} ->
+        invalid(conn, detail)
+    end
   end
 
   def create(conn, _params), do: invalid(conn, "a device needs a label naming it")
+
+  defp granted(principal, %{"granted" => names}) when is_list(names) do
+    case Authorization.grant(principal, names) do
+      {:ok, granted} -> {:ok, granted}
+      {:error, :empty} -> {:error, "granted names at least one operation"}
+      {:error, {:unknown, name}} -> {:error, "#{inspect(name)} is not an operation to grant"}
+    end
+  end
+
+  defp granted(_principal, %{"granted" => _not_a_list}),
+    do: {:error, "granted is a list of operations"}
+
+  defp granted(principal, _unstated), do: {:ok, Authorization.grantable_to(principal)}
 
   def index(conn, _params) do
     json(conn, %{
@@ -57,11 +77,9 @@ defmodule PluteusWeb.DeviceController do
     end
   end
 
-  defp enrol_on(conn, _principal, nil), do: invalid(conn, "no such device")
+  defp enrol_on(conn, _principal, nil, _granted), do: invalid(conn, "no such device")
 
-  defp enrol_on(conn, principal, %Device{} = device) do
-    granted = Authorization.grantable_to(principal)
-
+  defp enrol_on(conn, principal, %Device{} = device, granted) do
     case Principals.create_app_password_on(device, principal.id, granted) do
       {:ok, created} -> created(conn, created)
       {:error, _changeset} -> invalid(conn, "this principal is already enrolled on that device")
