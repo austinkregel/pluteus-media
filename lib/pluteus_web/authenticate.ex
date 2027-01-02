@@ -35,7 +35,15 @@ defmodule PluteusWeb.Authenticate do
     if conn.method in ["GET", "HEAD"] and Negotiate.interface?(conn),
       do:
         conn |> Phoenix.Controller.redirect(to: ReturnTo.carried(conn, "/auth/sign-in")) |> halt(),
-      else: refuse(conn, 401, "unauthenticated", "no one is signed in")
+      else: refuse_unauthenticated(conn, "no one is signed in")
+  end
+
+  @doc "Answers 401 with the scheme an app password is presented in, and halts."
+  @spec refuse_unauthenticated(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
+  def refuse_unauthenticated(conn, detail) do
+    conn
+    |> put_resp_header("www-authenticate", "Bearer")
+    |> refuse(401, "unauthenticated", detail)
   end
 
   defp refuse(conn, status, type, detail) do
